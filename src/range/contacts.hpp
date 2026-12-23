@@ -1,11 +1,12 @@
 #pragma once
 #include "sight.hpp"
+#include "../entities.hpp"
 
 namespace top::range {
 struct Impact {
     Vec point{};
     Surface surface{};
-    int soldierId{};
+    PersistentId soldierId{};
     std::int64_t born{};
     bool operator==(const Impact&) const = default;
 };
@@ -22,7 +23,7 @@ struct Contacts {
         tick=0;
         ++epoch;
     }
-    void add(Vec at,Surface surface,int soldierId=0) {
+    void add(Vec at,Surface surface,PersistentId soldierId=0) {
         entries.push_back({at,surface,soldierId,tick});
     }
 };

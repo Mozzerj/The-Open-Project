@@ -1,10 +1,23 @@
 #pragma once
 #include "score.hpp"
+#include "world.hpp"
 #include "shapes.hpp"
 #include <array>
 #include <cstdint>
 
 namespace top::range {
+inline float height_node(int ix, int iz) {
+    float x = float(ix), z = float(iz);
+    float d = std::sqrt(length2(x,z));
+    float fade = saturate((d-44)/35);
+    // Level service road through the floor of the valley.
+    float verge = saturate((std::abs(x)-4)/16);
+    return fade*verge*(5 + 3*std::sin(.075f*x+.08f*z) + 2*std::sin(.11f*z-.06f*x)
+                 + .7f*std::sin(.25f*x)*std::cos(.23f*z)+.14f*std::sin(x*.91f+z*.38f));
+}
+
+constexpr Terrain ridgeTerrain{height_node,114.f};
+
 struct SceneOutput : MeshOutput {
     Sight collision;
     bool visuals=true;
@@ -14,7 +27,7 @@ struct SceneOutput : MeshOutput {
     }
 };
 struct Scene : Shapes<SceneOutput> {
-    World world;
+    World world{ridgeTerrain};
     std::uint32_t seed=417;
     float random() { seed=seed*1664525u+1013904223u; return float(seed>>8)/16777216; }
     void box(float x,float y,float z,float w,float h,float d,unsigned colour,
@@ -156,7 +169,7 @@ struct Scene : Shapes<SceneOutput> {
         }
     }
     void pine(float x,float z,float h) {
-        float y=ground(x,z);
+        float y=world.terrain.ground(x,z);
         box(x,y-.45f,z,.30f,h*.76f,.30f,0x4b3930,true);
         float hue=.7f+random()*.45f;
         for (int ring=0;ring<5;++ring) {
@@ -212,7 +225,7 @@ struct Scene : Shapes<SceneOutput> {
         if(visuals) mesh.reserve(550000);
         collision.reserve(350000);
         for (int z=-144;z<144;z+=2) for (int x=-144;x<144;x+=2) {
-            auto node=[](int i,int j){return Vec{float(i),height_node(i,j),float(j)};};
+            auto node=[this](int i,int j){return Vec{float(i),world.terrain.node(i,j),float(j)};};
             quad(node(x,z),node(x+2,z),node(x+2,z+2),node(x,z+2),rgb(0xffffff),1);
         }
         // Distant ridges outside the traversable area.

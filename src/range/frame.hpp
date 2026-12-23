@@ -1,4 +1,6 @@
 #pragma once
+#include "player.hpp"
+#include <span>
 #include "mesh.hpp"
 #include "score.hpp"
 

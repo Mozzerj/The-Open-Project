@@ -1,4 +1,28 @@
-# Ridge · First architecture migration · 23 December 2026
+# Ridge · Actor and host migration · 23 December 2026
+
+Feature work remains paused. Baseline `e584e09`. Both existing layouts,
+controls, shader source, scoring and weapon settings remain in place.
+
+In `src/range`, **actors.hpp** owns the entity store and pose publication.
+**ridge_motion.hpp** and **player_pose.hpp** provide targets for common
+limb solvers. **scene.hpp** supplies terrain to **world.hpp**. **client.hpp**
+coordinates local frames. **renderer.hpp** and **windows.cpp** release
+resources on startup failure and normal exit. See [ownership](RIDGE.md)
+and [paired results](results/ridge-actors.md).
+
+Linux passed `python3 tests/build.py --render` and the headless range
+test under address and undefined behaviour sanitizers with leak detection
+disabled. The selected trace across 4,800 ticks, eight audio clips and
+31 offscreen images matched. Timing remains inconclusive. The live
+fixture still uses two scripted soldiers with inline pose evaluation.
+The broader engine acceptance gates remain open.
+
+Next, verify the native Windows host with `Windows-Test.bat` and
+`Windows-Test.bat depot` from this revision. Check movement, lean,
+PiP, sound, hits, freeze, suspend, reset and Esc replay. Save each log
+before the next launch. Investigate any difference before resuming features.
+
+## Ridge · First architecture migration · 23 December 2026
 
 The owner authorised restructuring and paused new features until the
 migration is done. Baseline `deb724f`. No changes to the launcher, input
@@ -18,11 +42,6 @@ the 4,800-tick trace with generated audio and a range run with address and
 undefined behaviour sanitizers (leak detection disabled). Windows remains
 unverified. Use launcher 18 for the range and `Windows-Test.bat depot` for
 the old scene. Check controls, sound, reset, PiP and exit verification.
-
-Next structural change is to isolate the two scripted actor slots from
-the shared identity and pose interfaces. Preserve collision, timing,
-camera and movement with a reference comparison. Continue to exclude
-new gameplay. The broader architecture is still a proposal.
 
 ## Engine architecture R001 · 23 December 2026
 

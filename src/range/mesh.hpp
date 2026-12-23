@@ -1,5 +1,7 @@
 #pragma once
-#include "world.hpp"
+#include "math.hpp"
+#include <cstdint>
+#include <vector>
 
 namespace top::range {
 struct Vertex { Vec pos, colour; float material; };

@@ -1,10 +1,9 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
-#include "session.hpp"
+#include "client.hpp"
+#include "scene.hpp"
 #include "../peak_memory.hpp"
-#include "presentation.hpp"
-#include "audio_events.hpp"
 #include "audio_windows.hpp"
 #include <stdexcept>
 #include <thread>
@@ -126,10 +125,8 @@ PROC resolve(const char* symbol) {
 
 void play(HWND window,HDC dc,Scene::Layout layout) {
     Scene scene(layout);
-    const auto& geometry=scene.collision;
-    Simulation simulation(scene.world,geometry);
-    Presentation presentation(resolve,scene);
-    RangeAudio sounds;
+    LocalClient local(resolve,scene.world,scene.collision,scene.mesh);
+    auto& simulation=local.simulation;
     scene.mesh.clear();
     scene.mesh.shrink_to_fit();
     Audio audio;
@@ -167,29 +164,25 @@ void play(HWND window,HDC dc,Scene::Layout layout) {
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
-        bool pending=simulation.depot().pending;
-        if (!simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls))
-            throw std::runtime_error("Simulation rejected an input");
-        const auto& depot=simulation.depot();
-        if(depot.pending && !pending)
-            std::cout<<"Infantry return pending. Step away from their positions."<<std::endl;
-        const auto& listener=simulation.player();
-        sounds.update(audio.mixer,!muted && audio.available(),geometry,listener,
-                      simulation.weapon(),depot,simulation.contacts());
-        audio.update(listener);
+        bool pending=simulation.actors().pending;
+        local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,
+                    audio,muted,client.right,client.bottom,pip,review);
         last=now;
-        presentation.draw(listener,client.right,client.bottom,pip,simulation.weapon(),
-                          simulation.score(),review,&depot,true,&simulation.contacts());
+        const auto& actors=simulation.actors();
+        if(actors.pending && !pending)
+            std::cout<<"Infantry return pending. Step away from their positions."<<std::endl;
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
         ++frames;
         // Keep the desktop test from spinning at uncapped frame rates.
         std::this_thread::sleep_until(now+std::chrono::microseconds(8333));
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
+            const auto& patrol=actors.get(infantry::patrolId);
+            const auto& guard=actors.get(infantry::guardId);
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
-                     <<" patrolTick="<<depot.units[0].phase<<" guardTick="<<depot.units[1].phase
-                     <<" infantry="<<depot.active<<" waiting="<<depot.units[0].waiting
-                     <<" patrolHits="<<depot.units[0].contacts<<" guardHits="<<depot.units[1].contacts<<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.contacts().entries.size()
+                     <<" patrolTick="<<patrol.phase<<" guardTick="<<guard.phase
+                     <<" infantry="<<actors.active<<" waiting="<<patrol.waiting
+                     <<" patrolHits="<<patrol.contacts<<" guardHits="<<guard.contacts<<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.contacts().entries.size()
                      <<" eye="<<simulation.player().eye<<" lean="<<simulation.player().lean
                      <<" pip="<<pip<<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
             report=now;
@@ -206,11 +199,28 @@ void play(HWND window,HDC dc,Scene::Layout layout) {
     std::cout<<"Range ticks="<<simulation.ticks()<<" frames="<<frames
              <<" median_ms="<<percentile(.50)<<" p95_ms="<<percentile(.95)
              <<" p99_ms="<<percentile(.99)
-             <<" reduced_light_frames="<<presentation.omittedLightFrames()
+             <<" reduced_light_frames="<<local.presentation.omittedLightFrames()
              <<" dropped_voices="<<audio.mixer.droppedVoices()<<" peak_process_bytes="<<top::peak_resident_bytes()<<'\n';
     if (!frames) throw std::runtime_error("No displayed frames");
     std::cout<<"PASS headless 3D input replay\n";
 }
+
+struct DesktopWindow {
+    HWND window{};
+    HDC dc{};
+    HGLRC context{};
+    DesktopWindow()=default;
+    DesktopWindow(const DesktopWindow&)=delete;
+    DesktopWindow& operator=(const DesktopWindow&)=delete;
+    ~DesktopWindow() {
+        if(context) {
+            wglMakeCurrent(nullptr,nullptr);
+            wglDeleteContext(context);
+        }
+        if(dc) ReleaseDC(window,dc);
+        if(window) DestroyWindow(window);
+    }
+};
 } // namespace
 
 int main(int argc,char** argv) try {
@@ -223,11 +233,14 @@ int main(int argc,char** argv) try {
     require(RegisterClassW(&wc)!=0,"RegisterClass");
     RECT box{0,0,1280,720};
     require(AdjustWindowRect(&box,WS_OVERLAPPEDWINDOW,FALSE)!=FALSE,"AdjustWindowRect");
-    auto window=CreateWindowExW(0,wc.lpszClassName,L"The Open Project / Ridge 01",
+    DesktopWindow desktop;
+    auto& [window,dc,context]=desktop;
+    window=CreateWindowExW(0,wc.lpszClassName,L"The Open Project / Ridge 01",
         WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,box.right-box.left,box.bottom-box.top,
         nullptr,nullptr,wc.hInstance,nullptr);
     require(window!=nullptr,"CreateWindow");
-    HDC dc=GetDC(window);
+    dc=GetDC(window);
+    require(dc!=nullptr,"GetDC");
     PIXELFORMATDESCRIPTOR fmt{};
     fmt.nSize=sizeof(fmt);
     fmt.nVersion=1;
@@ -237,13 +250,9 @@ int main(int argc,char** argv) try {
     fmt.cDepthBits=24;
     int format=ChoosePixelFormat(dc,&fmt);
     require(format && SetPixelFormat(dc,format,&fmt),"Pixel format");
-    auto context=wglCreateContext(dc);
+    context=wglCreateContext(dc);
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
     play(window,dc,argc>1 && std::string(argv[1])=="depot" ? Scene::Layout::depot : Scene::Layout::range);
-    wglMakeCurrent(nullptr,nullptr);
-    wglDeleteContext(context);
-    ReleaseDC(window,dc);
-    DestroyWindow(window);
 } catch(const std::exception& error) {
     ClipCursor(nullptr);
     std::cerr<<"FAIL Ridge 01: "<<error.what()<<std::endl;

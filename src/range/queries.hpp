@@ -1,4 +1,5 @@
 #pragma once
+#include "world.hpp"
 #include "sight.hpp"
 #include "soldier.hpp"
 
@@ -13,14 +14,14 @@ struct Hit {
 struct Queries {
     const World& world;
     const Sight& geometry;
-    const infantry::Depot* depot=nullptr;
+    infantry::BodyView actors{};
 
     Hit trace(Vec origin,Vec dir,float limit,float minimum=0) const {
         Hit result;
         result.distance=geometry.trace(origin,dir,limit,minimum,&result.surface);
-        if(depot) {
-            auto body=depot->trace(origin,dir,limit,minimum);
-            if(body.index>=0 && (result.distance<0 || body.distance<result.distance))
+        if(!actors.bodies.empty()) {
+            auto body=actors.trace(origin,dir,limit,minimum);
+            if(body && (result.distance<0 || body.distance<result.distance))
                 return {body.distance,Surface::ordinary,body};
         }
         return result;
@@ -36,8 +37,8 @@ struct Queries {
         constexpr Vec pad{.04f,.04f,.04f};
         for (const auto& box:world.solids)
             if (boxEntry({box.lo-pad,box.hi+pad},start,dir,.60f+margin)>=0) return true;
-        if(depot && (depot->trace(eye,offset*(1/length),length+margin).index>=0 ||
-                     depot->trace(start,dir,.60f+margin).index>=0)) return true;
+        if(actors.trace(eye,offset*(1/length),length+margin) ||
+           actors.trace(start,dir,.60f+margin)) return true;
         return geometry.trace(start,dir,.60f+margin)>=0;
     }
 };

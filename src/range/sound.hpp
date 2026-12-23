@@ -1,5 +1,7 @@
 #pragma once
-#include "world.hpp"
+#include "player.hpp"
+#include <cstdint>
+#include <vector>
 #include <array>
 
 namespace top::range {

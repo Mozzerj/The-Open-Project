@@ -1,7 +1,8 @@
 // Linux-only optional offscreen OpenGL test. No display server required.
-#include "../src/range/session.hpp"
-#include "../src/range/presentation.hpp"
+#include "../src/range/client.hpp"
 #include <fstream>
+#include <string_view>
+#include "../src/range/scene.hpp"
 extern "C" {
 void* eglGetDisplay(void*);
 unsigned eglInitialize(void*,int*,int*);
@@ -17,6 +18,30 @@ unsigned eglTerminate(void*);
 }
 #define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while(false)
 using namespace top::range;
+// Fail after the buffers and textures have been allocated. A second
+// renderer must be able to use the same context after unwinding.
+void checkFailedBake() {
+    using Proc=decltype(eglGetProcAddress(""));
+    static int releases=0;
+    auto resolve=[](std::string_view name) -> Proc {
+        if(name=="glCheckFramebufferStatus")
+            return reinterpret_cast<Proc>(+[](UInt){return 0u;});
+        if(name=="glDeleteProgram")
+            return reinterpret_cast<Proc>(+[](UInt id) {
+                reinterpret_cast<void(*)(UInt)>(eglGetProcAddress("glDeleteProgram"))(id);
+                ++releases;
+            });
+        return eglGetProcAddress(name.data());
+    };
+    try {
+        Renderer failed(resolve,Mesh{});
+    } catch(const std::runtime_error& error) {
+        CHECK(std::string_view(error.what())=="Shadow framebuffer incomplete");
+        CHECK(releases==1);
+        return;
+    }
+    throw std::runtime_error("Expected framebuffer failure");
+}
 int main(int argc,char** argv) try {
     constexpr int w=1280,h=720,end=0x3038;
     void* d=eglGetDisplay(nullptr);
@@ -30,6 +55,7 @@ int main(int argc,char** argv) try {
     auto surface=eglCreatePbufferSurface(d,cfg,dims);
     auto context=eglCreateContext(d,cfg,nullptr,nullptr);
     CHECK(context && surface && eglMakeCurrent(d,surface,surface,context));
+    checkFailedBake();
     {
         Scene scene;
         // A flat unoccluded surface should never shadow itself. Keep a real
@@ -38,10 +64,10 @@ int main(int argc,char** argv) try {
             Scene floor(Scene::Empty{});
             floor.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.65f,.65f,.65f});
             floor.box(-2.15f,0,18.55f,.5f,1.2f,.5f,0x999999);
-            Presentation plane(eglGetProcAddress,floor);
+            Presentation plane(eglGetProcAddress,floor.world,floor.collision,floor.mesh);
             Player observer;
             observer.pitch=-1.45f;
-            plane.draw(observer,w,h,true,{}, {},false,nullptr,false);
+            plane.draw(observer,w,h,true,{}, {},false,{},false);
             const auto pixels=plane.capture(w,h);
             int brightest=0,darkest=255,shadow=255;
             for(int y=160;y<560;++y) for(int x=160;x<1120;++x) {
@@ -55,7 +81,7 @@ int main(int argc,char** argv) try {
             CHECK(brightest-darkest<=9 && darkest-shadow>30);
         }
         const auto& geometry=scene.collision;
-        Presentation render(eglGetProcAddress,scene);
+        Presentation render(eglGetProcAddress,scene.world,scene.collision,scene.mesh);
         Player p;
         render.draw(p,w,h);
         auto first=render.capture(w,h);
@@ -67,10 +93,14 @@ int main(int argc,char** argv) try {
             CHECK(image.good());
         };
         if (argc>=2) save(argv[1],first);
+        auto advanceActors=[&](infantry::Actors& cast,int ticks) {
+            Player stationary;
+            for(int i=0;i<ticks;++i) CHECK(cast.tick(scene.world,stationary,{}));
+        };
         auto actors=[&](Player camera,int tick,int index) {
-            infantry::Depot soldiers;
-            for(auto& unit:soldiers.units) unit.phase=tick%1600;
-            render.draw(camera,w,h,true,{}, {},false,&soldiers);
+            infantry::Actors soldiers;
+            advanceActors(soldiers,tick);
+            render.draw(camera,w,h,true,{}, {},false,soldiers.view());
             auto frame=render.capture(w,h);
             if (index && argc>index) save(argv[index],frame);
             return frame;
@@ -84,17 +114,20 @@ int main(int argc,char** argv) try {
         auto standing=actors(visitor,30,15);
         auto crouched=actors(visitor,430,16);
         CHECK(standing!=crouched && actors(visitor,30,0)==standing);
-        infantry::Depot physical;
-        for(auto& unit:physical.units) unit.phase=30;
+        infantry::Actors physical;
+        advanceActors(physical,30);
         auto drawSoldiers=[&] {
-            render.draw(visitor,w,h,true,{}, {},false,&physical);
+            render.draw(visitor,w,h,true,{}, {},false,physical.view());
             return render.capture(w,h);
         };
         CHECK(drawSoldiers()==standing);
-        physical.units[1].record({0,1,infantry::Region::gear},{2.3f,1.25f,13.6f},{0,0,-420});
+        CHECK(physical.record({0,physical.handle(infantry::guardId),infantry::Region::gear},
+                              {2.3f,1.25f,13.6f},{0,0,-420})==infantry::guardId);
         CHECK(drawSoldiers()==standing);
-        physical.units[1].reaction.remaining=36;
-        CHECK(drawSoldiers()!=standing);
+        advanceActors(physical,9);
+        auto reacted=drawSoldiers();
+        CHECK(reacted!=standing);
+        CHECK(reacted!=actors(visitor,39,0));
         physical.active=false;
         render.draw(visitor,w,h);
         auto clearRoad=render.capture(w,h);
@@ -245,7 +278,7 @@ int main(int argc,char** argv) try {
         strikes.add({3.1f,1.56f,-10.4675f},Surface::steel);
         strikes.tick=10;
         auto impacts=[&] {
-            render.draw(p,w,h,true,{}, {},false,nullptr,true,&strikes);
+            render.draw(p,w,h,true,{}, {},false,{},true,&strikes);
             return render.capture(w,h);
         };
         auto sparks=impacts();
@@ -355,15 +388,30 @@ int main(int argc,char** argv) try {
         render.draw(Player{},w,h);
         CHECK(first==render.capture(w,h));
         Scene lane(Scene::Layout::range);
-        const auto& rangeSight=lane.collision;
-        Presentation bay(eglGetProcAddress,lane);
-        Simulation test(lane.world,rangeSight);
+        LocalClient local(eglGetProcAddress,lane.world,lane.collision,lane.mesh);
+        auto& bay=local.presentation;
+        auto& test=local.simulation;
+        struct SilentOutput {
+            Mixer mixer;
+            int updates{};
+            bool available() const { return false; }
+            void update(const Player&) { ++updates; }
+        } silent;
         auto show=[&](int index) {
-            bay.draw({},w,h,true,{}, {},false,&test.depot(),true,&test.contacts());
+            bay.draw({},w,h,true,{}, {},false,test.actors().view(),true,&test.contacts());
             auto frame=bay.capture(w,h);
             if(argc>index) save(argv[index],frame);
             return frame;
         };
+        Input idle{};
+        local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);
+        CHECK(test.ticks()==1 && silent.updates==1);
+        auto firstTick=bay.capture(w,h);
+        bay.draw(test.player(),w,h,true,test.weapon(),test.score(),false,test.actors().view(),true,&test.contacts());
+        CHECK(firstTick==bay.capture(w,h));
+        idle.keys=reset;
+        local.frame(std::chrono::milliseconds(10),idle,silent,true,w,h,true,false);
+        CHECK(test.ticks()==2 && silent.updates==2);
         auto empty=show(26);
         Input aim{0,155,-14};
         aim.selectRifle=aim.observing=true;
@@ -380,7 +428,7 @@ int main(int argc,char** argv) try {
             if(i==350) show(30);
         }
         auto clear=show(31);
-        bay.draw({},w,h,true,{}, {},false,&test.depot());
+        bay.draw({},w,h,true,{}, {},false,test.actors().view());
         CHECK(clear==bay.capture(w,h));
         CHECK(test.verify());
     }

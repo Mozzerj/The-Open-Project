@@ -7,10 +7,12 @@
 The first Ridge refactor separated the session, simulation tick,
 projectile flight, contact readers, physical geometry, presentation and
 audio adapters. See [current ownership](../RIDGE.md) and the
-[comparison record](../results/ridge-refactor.md). The table below
-describes the original baseline. Shared entity storage, a common character
-pose implementation and replacement of fixture-specific policies remain
-open. Existing shader and mixer limits are still present.
+[comparison record](../results/ridge-refactor.md). The [second comparison](../results/ridge-actors.md)
+covers shared entity storage, pose publication, common limb solvers,
+terrain sampling, local frame coordination and graphics lifetime.
+The table below describes the original baseline. The two authored roles,
+fixed capacities, shader and mixer limits remain fixture choices.
+The wider engine acceptance gates below remain separate.
 
 ## Original baseline
 

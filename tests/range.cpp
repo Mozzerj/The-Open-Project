@@ -14,15 +14,15 @@ using namespace std::chrono_literals;
 
 void checkAnimation() {
     namespace rig=top::range::infantry;
-    for(int actor:{0,1}) {
+    for(auto actor:{rig::Role::patrol,rig::Role::guard}) {
         auto last=rig::animate(actor,1599);
         for(int tick=0;tick<1600;++tick) {
             auto p=rig::animate(actor,tick);
             CHECK(rig::length(p.pelvis.o-last.pelvis.o)<.04f);
             CHECK(rig::length(p.head.z-last.head.z)<.07f);
-            if(actor==0) CHECK(rig::length(p.boot[tick/50%2].o-rig::footprint(tick/50).o)<.00001f);
+            if(actor==rig::Role::patrol) CHECK(rig::length(p.boot[tick/50%2].o-rig::footprint(tick/50).o)<.00001f);
             for(int i:{0,1}) {
-                CHECK(rig::length(p.boot[i].o-last.boot[i].o)<(actor==0 ? .055f : .00001f));
+                CHECK(rig::length(p.boot[i].o-last.boot[i].o)<(actor==rig::Role::patrol ? .055f : .00001f));
                 CHECK(rig::length(p.boot[i].z-last.boot[i].z)<.08f);
                 for(float z:{-.096f,.178f}) CHECK(p.boot[i].point({0,-.105f,z}).y>=-.0001f);
                 CHECK(std::abs(rig::length(p.thigh[i].o-p.shin[i].o)-.448f)<.0001f);
@@ -33,13 +33,13 @@ void checkAnimation() {
             last=p;
         }
     }
-    CHECK(rig::animate(1,0).head.o.y-rig::animate(1,400).head.o.y>.3f);
-    CHECK(rig::animate(1,230).weapon.o.y-rig::animate(1,0).weapon.o.y>.14f);
+    CHECK(rig::animate(rig::Role::guard,0).head.o.y-rig::animate(rig::Role::guard,400).head.o.y>.3f);
+    CHECK(rig::animate(rig::Role::guard,230).weapon.o.y-rig::animate(rig::Role::guard,0).weapon.o.y>.14f);
 }
 
 void checkFirstPerson() {
     namespace rig=top::range::infantry;
-    World flat;
+    World flat{ridgeTerrain};
     Player p;
     flat.solids.push_back({{-1,0,16},{1,2,17}});
     for(int i=0;i<80;++i) CHECK(flat.tick(p,{forward}));
@@ -76,7 +76,7 @@ void checkFirstPerson() {
         previous=h;
     }
     CHECK(previous.left.o==start.left.o && previous.mag.o==start.mag.o);
-    World ledge;
+    World ledge{ridgeTerrain};
     ledge.solids.push_back({{0,0,17},{1,.18f,19}});
     Player straddle;
     straddle.feet.y=.18f;
@@ -99,38 +99,38 @@ void checkDepot(const World& world,const Sight& ridge) {
     namespace rig=top::range::infantry;
     RangeState state;
     auto& p=state.player;
-    auto& d=state.depot;
+    auto& d=state.actors;
     int steps=0;
     for(int i=0;i<1600;++i) {
-        auto previous=d;
+        int previous=d.footPhase();
         CHECK(d.tick(world,p,{}));
-        CHECK(!d.units[0].waiting);
-        footfalls(previous,d,[&](Cue cue,float gain,Vec source) {
-            CHECK(cue==Cue::step && gain>0 && source==rig::footprint(d.units[0].phase/50).o);
+        CHECK(!d.get(rig::patrolId).waiting);
+        footfalls(previous,d.footPhase(),[&](Cue cue,float gain,Vec source) {
+            CHECK(cue==Cue::step && gain>0 && source==rig::footprint(d.get(rig::patrolId).phase/50).o);
             ++steps;
         });
     }
-    CHECK(steps==32 && d==rig::Depot{});
+    CHECK(steps==32 && d==rig::Actors{});
     p.feet={-2.35f,0,10};
     for(int i=0;i<600;++i) {
         CHECK(d.tick(world,p,{}));
-        CHECK(!World::overlaps(p.feet,d.units[0].hull()));
+        CHECK(!World::overlaps(p.feet,d.get(rig::patrolId).hull()));
     }
-    CHECK(d.units[0].waiting && d.units[1].phase==600);
-    int held=d.units[0].phase;
+    CHECK(d.get(rig::patrolId).waiting && d.get(rig::guardId).phase==600);
+    int held=d.get(rig::patrolId).phase;
     CHECK(held%50==0);
-    World barricade;
+    World barricade{ridgeTerrain};
     barricade.solids.push_back({{-3,0,8},{-2,2,9}});
     Player away;
-    rig::Depot stopped;
+    rig::Actors stopped;
     for(int i=0;i<300;++i) CHECK(stopped.tick(barricade,away,{}));
-    CHECK(stopped.units[0].waiting && stopped.units[0].feet().z<8);
+    CHECK(stopped.get(rig::patrolId).waiting && stopped.get(rig::patrolId).feet().z<8);
     barricade.solids.clear();
-    CHECK(stopped.tick(barricade,away,{}) && !stopped.units[0].waiting);
+    CHECK(stopped.tick(barricade,away,{}) && !stopped.get(rig::patrolId).waiting);
     for(int i=0;i<40;++i) CHECK(d.tick(world,p,{right}));
-    CHECK(!d.units[0].waiting && d.units[0].phase>held);
+    CHECK(!d.get(rig::patrolId).waiting && d.get(rig::patrolId).phase>held);
     // A frozen guard remains solid. Never silently restore inside the player.
-    d=rig::Depot{};
+    d.restart();
     d.frozen=true;
     p=Player{};
     p.feet.x=2.35f;
@@ -140,9 +140,9 @@ void checkDepot(const World& world,const Sight& ridge) {
     toggle.toggleInfantry=true;
     CHECK(d.tick(world,p,toggle) && !d.active);
     for(int i=0;i<17;++i) CHECK(d.tick(world,p,{forward}));
-    CHECK(World::overlaps(p.feet,d.units[1].hull()));
+    CHECK(World::overlaps(p.feet,d.get(rig::guardId).hull()));
     CHECK(d.tick(world,p,toggle) && d.pending && !d.active);
-    CHECK(d.trace({2.35f,1,17},{0,0,-1},5).index<0);
+    CHECK(d.view().trace({2.35f,1,17},{0,0,-1},5).distance<0);
     for(int i=0;i<36;++i) CHECK(d.tick(world,p,{back}));
     CHECK(d.active && !d.pending && d.frozen);
     p.feet={1.68f,0,13.55f};
@@ -150,14 +150,22 @@ void checkDepot(const World& world,const Sight& ridge) {
     CHECK(p.lean>0 && p.lean<.20f);
     // The same ray clears the head once the guard crouches.
     Vec origin{2.35f,1.64f,16},dir{0,0,-1};
-    auto hit=d.trace(origin,dir,4);
-    CHECK(hit.index==1 && hit.region==rig::Region::head && hit.distance>2);
-    CHECK(d.trace(origin,dir,hit.distance-.01f).index<0);
-    d.units[1].phase=430;
-    CHECK(d.trace(origin,dir,4).index<0);
-    d.units[1].phase=0;
+    auto hit=d.view().trace(origin,dir,4);
+    CHECK(hit.target==d.handle(rig::guardId) && hit.region==rig::Region::head && hit.distance>2);
+    CHECK(d.view().trace(origin,dir,hit.distance-.01f).distance<0);
+    d.frozen=false;
+    for(int i=0;i<430;++i) CHECK(d.tick(world,p,{}));
+    CHECK(d.view().trace(origin,dir,4).distance<0);
+    d.restart();
+    auto guard=d.handle(rig::guardId);
+    CHECK(guard.slot==hit.target.slot && guard!=hit.target);
+    CHECK(!d.record(hit,origin,dir*420));
+    rig::Actors other;
+    hit.target=other.handle(rig::guardId);
+    CHECK(!d.record(hit,origin,dir*420) && d.get(rig::guardId).contacts==0);
+    d.frozen=true;
     auto front=rig::Frame{}.turn(-.48f).z;
-    CHECK(d.trace(Vec{2.35f,.12f,13.55f}+front*2,front*(-1),4).index<0);
+    CHECK(d.view().trace(Vec{2.35f,.12f,13.55f}+front*2,front*(-1),4).distance<0);
     // Intercept a fast round crossing the whole body in one step. Cover
     // must win when closer, and a soldier cannot add to panel scores.
     Scene wall(Scene::Empty{});
@@ -165,18 +173,18 @@ void checkDepot(const World& world,const Sight& ridge) {
     const auto& cover=wall.collision;
     p=Player{};
     p.feet={2.35f,0,16};
-    CHECK(d.trace(p.camera(),p.look(),cover.measure(p),.08f).index<0);
-    CHECK(d.trace(p.camera(),p.look(),ridge.measure(p),.08f).index==1);
+    CHECK(d.view().trace(p.camera(),p.look(),cover.measure(p),.08f).distance<0);
+    CHECK(d.view().trace(p.camera(),p.look(),ridge.measure(p),.08f).target==d.handle(rig::guardId));
     auto& gun=state.weapon;
     auto& score=state.score;
     auto& strikes=state.contacts;
     state.flight.rounds[0]={origin,dir*420,3};
     state.fireStep(world,cover,{});
-    CHECK(strikes.entries.size()==1 && !strikes.entries[0].soldierId && d.units[1].contacts==0);
+    CHECK(strikes.entries.size()==1 && !strikes.entries[0].soldierId && d.get(rig::guardId).contacts==0);
     state.flight.rounds[0]={origin,dir*420,3};
     state.fireStep(world,ridge,{});
-    CHECK(strikes.entries.size()==2 && strikes.entries[1].soldierId==2 && d.units[1].contacts==1);
-    CHECK(responseFor(strikes.entries[1])==Response::body && !state.flight.rounds[0].ticks && !score.count && d.units[1].reaction.region==rig::Region::head);
+    CHECK(strikes.entries.size()==2 && strikes.entries[1].soldierId==2 && d.get(rig::guardId).contacts==1);
+    CHECK(responseFor(strikes.entries[1])==Response::body && !state.flight.rounds[0].ticks && !score.count && d.get(rig::guardId).reaction.region==rig::Region::head);
     p.feet.z=14.22f;
     p.armed=true;
     p.aim=1;
@@ -191,26 +199,26 @@ void checkDepot(const World& world,const Sight& ridge) {
     focus.mx=221;
     focus.my=15;
     for(int i=0;i<3;++i) CHECK(sim.pump(80ms,focus));
-    CHECK(sim.depot().frozen && !focus.toggleFreeze);
+    CHECK(sim.actors().frozen && !focus.toggleFreeze);
     focus.fire=true;
     CHECK(sim.pump(30ms,focus));
-    CHECK(sim.depot().units[1].contacts==1 && sim.contacts().entries[0].soldierId==2);
+    CHECK(sim.actors().get(rig::guardId).contacts==1 && sim.contacts().entries[0].soldierId==2);
     focus.toggleFreeze=true;
     CHECK(sim.pump(70ms,focus));
-    CHECK(!sim.depot().frozen && sim.depot().units[1].reaction.remaining==38);
-    CHECK(sim.pump(50ms,toggle) && !sim.depot().active);
+    CHECK(!sim.actors().frozen && sim.actors().get(rig::guardId).reaction.remaining==38);
+    CHECK(sim.pump(50ms,toggle) && !sim.actors().active);
     Input resetAll{reset};
-    CHECK(sim.pump(10ms,resetAll) && sim.depot()==rig::Depot{} && sim.contacts().entries.empty() && sim.verify());
+    CHECK(sim.pump(10ms,resetAll) && sim.actors()==rig::Actors{} && sim.contacts().entries.empty() && sim.verify());
 }
 
 void checkResponses() {
     namespace rig=top::range::infantry;
     using rig::Region;
-    rig::Soldier guard{2};
+    rig::Soldier guard{rig::Role::guard};
     auto base=guard.pose();
     auto pose=[&](Region region,int side,Vec velocity) {
         auto soldier=guard;
-        soldier.record({0,1,region,side},base.chest.point({side*.2f,.36f,0}),velocity);
+        soldier.record({0,{},region,side},base.chest.point({side*.2f,.36f,0}),velocity,base.chest);
         soldier.reaction.remaining=34;
         auto hit=soldier.pose();
         soldier.reaction.remaining=0;
@@ -315,6 +323,48 @@ void checkHeadless() {
     CHECK(responseFor(ordinary.contacts.entries.front())==Response::dirt);
 }
 
+float levelSurface(int,int) { return 2.f; }
+
+void checkPublication(const World& world,const Sight& geometry) {
+    namespace rig=top::range::infantry;
+    top::Batch workers(2,2);
+    RangeState serial,parallel(&workers);
+    Simulation session(world,geometry,&workers);
+    for(int tick=0;tick<200;++tick) {
+        Input in{};
+        in.observing=true;
+        if(!tick) {
+            in.selectRifle=true;
+            in.mx=221;
+            in.my=15;
+        }
+        in.toggleFreeze=tick==0 || tick==27;
+        in.fire=tick==24;
+        in.toggleInfantry=tick==72 || tick==87;
+        if(tick==150) in.keys=reset;
+        auto revision=serial.actors.view().revision;
+        CHECK(serial.tick(world,geometry,in) && parallel.tick(world,geometry,in));
+        CHECK(session.pump(10ms,in));
+        CHECK(serial==parallel && session.actors()==serial.actors);
+        auto a=serial.actors.view(),b=parallel.actors.view();
+        CHECK(a.revision==b.revision && a.bodies.size()==b.bodies.size());
+        if(tick<24) CHECK(a.revision==revision);
+        if(tick==26) CHECK(serial.actors.get(rig::guardId).contacts==1);
+        for(std::size_t i=0;i<a.bodies.size();++i) {
+            auto& x=a.bodies[i];
+            auto& y=b.bodies[i];
+            CHECK(x.handle!=y.handle && x.role==y.role && x.joints==y.joints);
+            CHECK(x.joints==serial.actors.get(rig::roster[i].id).pose());
+        }
+    }
+    CHECK(session.verify());
+    top::Batch small(1,1);
+    bool rejected=false;
+    try { rig::Actors invalid(&small); }
+    catch(const std::runtime_error&) { rejected=true; }
+    CHECK(rejected);
+}
+
 int main() {
     checkConsumers();
     checkHeadless();
@@ -396,7 +446,7 @@ int main() {
         for(int i=0;i<20;++i) CHECK(world.tick(tilted,{}));
         CHECK(tilted.viewRight()==tilted.lateral() && tilted.camera()==tilted.uprightView());
     }
-    World sill;
+    World sill{ridgeTerrain};
     sill.solids.push_back({{.36f,0,17},{.55f,1.5f,19}});
     Player atSill;
     for(int i=0;i<30;++i) CHECK(sill.tick(atSill,{leanRight}));
@@ -413,13 +463,16 @@ int main() {
     for (std::size_t i=0;i<scene.mesh.size();i+=3) {
         if (scene.mesh[i].material!=1) continue;
         auto p=(scene.mesh[i].pos+scene.mesh[i+1].pos+scene.mesh[i+2].pos)*(1.f/3);
-        CHECK(std::abs(p.y-ground(p.x,p.z))<.0001f);
+        CHECK(std::abs(p.y-world.terrain.ground(p.x,p.z))<.0001f);
     }
     CHECK(bearing(0)==0 && bearing(-.001f)==0 && bearing(-1.5707963f)==270);
     CHECK(bearing(1.5707963f)==90 && bearing(-3.1415926f)==180);
     Player observer;
     const auto& ridge=scene.collision;
     checkDepot(world,ridge);
+    checkPublication(world,ridge);
+    World plateau(Terrain{levelSurface,3.f});
+    CHECK(plateau.support({1,2,-1},3)==2 && !plateau.clear({4,2,0},1));
     {
         RangeState pair;
         auto& simultaneous=pair.contacts;
@@ -467,7 +520,7 @@ int main() {
     // The more distant face still stops a moving round on tick three.
     Sight panel(fixture);
     RangeState range;
-    range.depot.active=false;
+    range.actors.active=false;
     auto& shooter=range.player;
     auto& gun=range.weapon;
     auto& impacts=range.contacts;
@@ -517,7 +570,7 @@ int main() {
     CHECK(gun.ammo==3 && gun.reserve==0);
     // The nearest right-hand panel should stop an aimed shot.
     RangeState panels;
-    panels.depot.active=false;
+    panels.actors.active=false;
     auto& target=panels.player;
     target.armed=true;
     target.aim=1;
@@ -568,7 +621,7 @@ int main() {
     // Holding aim against a real container must stay stable. Leaning
     // around its corner restores the sight without replaying a blocked click.
     RangeState corner;
-    corner.depot.active=false;
+    corner.actors.active=false;
     auto& cover=corner.player;
     cover.feet={-4.65f,0,10.65f};
     cover.pitch=0;
@@ -603,7 +656,7 @@ int main() {
     CHECK(carried.ammo==19 && corner.contacts.entries.size()==1);
     // A side edge can touch the gun even when the centre ray misses.
     Sight empty;
-    World edge;
+    World edge{ridgeTerrain};
     edge.solids.push_back({{.03f,1.5f,17.4f},{.3f,2,17.6f}});
     Player side;
     side.armed=true;
@@ -651,7 +704,7 @@ int main() {
     CHECK(peek.feet.x==-4.65f && peek.lean==.43f && ridge.measure(peek)>1);
     for(int i=0;i<20;++i) CHECK(world.tick(peek,{leanLeft|leanRight}));
     CHECK(peek.lean==0 && ridge.measure(peek)==blocked);
-    World thin;
+    World thin{ridgeTerrain};
     thin.solids.push_back({{.34f,0,17},{.35f,3,19}});
     for(int i=0;i<20;++i) CHECK(thin.tick(p,{leanLeft}));
     CHECK(p.camera().x==-.43f);
@@ -690,7 +743,7 @@ int main() {
     CHECK(!p.grounded && p.feet.y>0);
     for(int i=0;i<100;++i) CHECK(world.tick(p,{}));
     CHECK(p.grounded && p.feet.y==0);
-    World wall;
+    World wall{ridgeTerrain};
     // Straight input must stay on the heading through starts, speed changes
     // and braking. Checking only the final position misses cancelling errors.
     for (int angle=-18; angle<=18; ++angle) {
@@ -713,10 +766,10 @@ int main() {
     for (int i=0;i<50;++i) CHECK(wall.tick(diagonal,{forward|right}));
     CHECK(std::abs(length2(diagonal.velocity.x,diagonal.velocity.z)-3.6f*3.6f)<.001f);
     Player hillside;
-    hillside.feet={62,ground(62,61),61};
+    hillside.feet={62,wall.terrain.ground(62,61),61};
     for(int i=0;i<180;++i) {
         CHECK(wall.tick(hillside,{left|sprint}));
-        CHECK(hillside.grounded && hillside.feet.y==ground(hillside.feet.x,hillside.feet.z));
+        CHECK(hillside.grounded && hillside.feet.y==wall.terrain.ground(hillside.feet.x,hillside.feet.z));
     }
     wall.solids.push_back({{-15,0,10},{15,4,11}});
     p=Player{};
@@ -754,7 +807,7 @@ int main() {
         for(int i=0;i<340;++i) CHECK(world.tick(walker,{forward}));
         CHECK(walker.feet.y==0 && walker.feet.z<depot.z-4);
     }
-    World steps;
+    World steps{ridgeTerrain};
     steps.solids.push_back({{-2,0,14},{2,.2f,17}});
     steps.solids.push_back({{-2,1.9f,14},{2,2.1f,17}});
     Player low;
@@ -764,7 +817,7 @@ int main() {
     CHECK(low.feet.y==.2f && low.feet.z<16);
     for(int i=0;i<60;++i) CHECK(steps.tick(low,{}));
     CHECK(low.eye<1.6f && steps.clear(low.feet,low.eye+.14f));
-    World ledge;
+    World ledge{ridgeTerrain};
     ledge.solids.push_back({{-1,0,17},{1,1,19}});
     Player drop;
     drop.feet.y=1;

@@ -1,5 +1,6 @@
 #pragma once
-#include "world.hpp"
+#include "math.hpp"
+#include <cstdint>
 #include <array>
 
 namespace top::range {

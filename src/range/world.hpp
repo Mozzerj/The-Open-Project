@@ -1,102 +1,24 @@
 #pragma once
-#include <cstdint>
-#include <algorithm>
-#include <cmath>
-#include <vector>
+#include "player.hpp"
 #include <span>
+#include <vector>
 
 namespace top::range {
-struct Vec {
-    float x{}, y{}, z{};
-    Vec operator+(Vec b) const { return {x+b.x,y+b.y,z+b.z}; }
-    Vec operator-(Vec b) const { return {x-b.x,y-b.y,z-b.z}; }
-    Vec operator*(float k) const { return {x*k,y*k,z*k}; }
-    bool operator==(const Vec&) const = default;
-};
-inline float length2(float x, float z) { return x*x + z*z; }
-inline float saturate(float x) { return std::clamp(x,0.f,1.f); }
-inline float height_node(int ix, int iz) {
-    float x = float(ix), z = float(iz);
-    float d = std::sqrt(length2(x,z));
-    float fade = saturate((d-44)/35);
-    // Level service road through the floor of the valley.
-    float verge = saturate((std::abs(x)-4)/16);
-    return fade*verge*(5 + 3*std::sin(.075f*x+.08f*z) + 2*std::sin(.11f*z-.06f*x)
-                 + .7f*std::sin(.25f*x)*std::cos(.23f*z)+.14f*std::sin(x*.91f+z*.38f));
-}
-
-// Match the two triangles emitted per two-metre cell, including negative cells.
-inline float ground(float x, float z) {
-    int i = int(std::floor(x/2))*2, j = int(std::floor(z/2))*2;
-    float a = (x-i)/2, b = (z-j)/2;
-    auto l = height_node(i,j), r = height_node(i+2,j+2);
-    return a >= b ? l*(1-a)+height_node(i+2,j)*(a-b)+r*b
-                  : l*(1-b)+height_node(i,j+2)*(b-a)+r*a;
-}
-struct Box { Vec lo, hi; };
-// Entry distance along a finite ray. A parallel ray inside a slab is valid.
-inline float boxEntry(Box b, Vec eye, Vec dir, float limit, float near_t=0) {
-    if (near_t>limit) return -1;
-    auto slab=[&](float lo,float hi,float origin,float v) {
-        if (v==0) return origin>=lo && origin<=hi;
-        float a=(lo-origin)/v, z=(hi-origin)/v;
-        near_t=std::max(near_t,std::min(a,z));
-        limit=std::min(limit,std::max(a,z));
-        return near_t<=limit;
-    };
-    return slab(b.lo.x,b.hi.x,eye.x,dir.x) && slab(b.lo.y,b.hi.y,eye.y,dir.y)
-        && slab(b.lo.z,b.hi.z,eye.z,dir.z) ? near_t : -1.f;
-}
-enum Keys : unsigned {
-    forward=1, back=2, left=4, right=8, sprint=16, crouch=32, jump=64, reset=128,
-    leanLeft=256, leanRight=512, prone=1024
-};
-constexpr unsigned validKeys=forward|back|left|right|sprint|crouch|jump|reset|leanLeft|leanRight|prone;
-struct Input {
-    unsigned keys{};
-    int mx{}, my{};
-    bool observing{};
-    bool selectRifle{},selectOptics{},fire{},reload{};
-    bool toggleFreeze{},toggleInfantry{};
-    bool operator==(const Input&) const = default;
-};
-struct Player {
-    Vec feet{0,0,18}, velocity{};
-    float yaw{}, pitch{-.035f}, eye=1.68f;
-    bool grounded=true, observing=false;
-    bool armed{};
-    float aim{},kick{},lowered{};
-    float sightAlignment() const { return aim*(1-lowered); }
-    static constexpr float zoom=4;
-    Vec look() const {
-        float v=std::cos(pitch+kick);
-        return {std::sin(yaw)*v,std::sin(pitch+kick),-std::cos(yaw)*v};
+struct Terrain {
+    float (&node)(int,int);
+    float limit;
+    // Match the two triangles emitted per two-metre cell, including negative cells.
+    float ground(float x, float z) const {
+        int i = int(std::floor(x/2))*2, j = int(std::floor(z/2))*2;
+        float a = (x-i)/2, b = (z-j)/2;
+        auto l = node(i,j), r = node(i+2,j+2);
+        return a >= b ? l*(1-a)+node(i+2,j)*(a-b)+r*b
+                      : l*(1-b)+node(i,j+2)*(b-a)+r*a;
     }
-    float stepOffset{}, lean{};
-    float stride{};
-    Vec gait{}; // Smoothed local movement, for the visible body only.
-    Vec uprightView() const { return feet + Vec{0,eye+stepOffset,0}; }
-    Vec lateral() const { return {std::cos(yaw),0,std::sin(yaw)}; }
-    // The feet stay planted. The eye follows a torso arc, while the
-    // player's head compensates for part of the roll.
-    static constexpr float pivot=1.04f;
-    static float dip(float offset) {
-        return pivot-std::sqrt(pivot*pivot-offset*offset);
-    }
-    Vec camera() const { return uprightView()+lateral()*lean-Vec{0,dip(lean),0}; }
-    Vec viewRight() const {
-        Vec r=lateral(),d=look();
-        Vec up{-r.z*d.y,r.z*d.x-r.x*d.z,r.x*d.y};
-        float roll=lean*.61f;
-        return r*std::cos(roll)-up*std::sin(roll);
-    }
-    Vec viewUp() const {
-        Vec r=viewRight(),d=look();
-        return {r.y*d.z-r.z*d.y,r.z*d.x-r.x*d.z,r.x*d.y-r.y*d.x};
-    }
-    bool operator==(const Player&) const = default;
 };
 struct World {
+    Terrain terrain;
+    explicit World(Terrain surface) : terrain(surface) {}
     std::vector<Box> solids;
     static bool overlaps(Vec p,const Box& b) {
         float dx=p.x-std::clamp(p.x,b.lo.x,b.hi.x);
@@ -104,13 +26,13 @@ struct World {
         return length2(dx,dz)<.32f*.32f;
     }
     bool clear(Vec p, float height) const {
-        if (std::abs(p.x)>114 || std::abs(p.z)>114) return false;
+        if (std::abs(p.x)>terrain.limit || std::abs(p.z)>terrain.limit) return false;
         for (const auto& b : solids)
             if (p.y<b.hi.y && p.y+height>b.lo.y && overlaps(p,b)) return false;
         return true;
     }
     float support(Vec p,float ceiling) const {
-        float floor=ground(p.x,p.z);
+        float floor=terrain.ground(p.x,p.z);
         for (const auto& b:solids)
             if (b.hi.y>floor && b.hi.y<=ceiling && overlaps(p,b)) floor=b.hi.y;
         return floor;
@@ -191,7 +113,7 @@ struct World {
         constexpr float step=.22f;
         Vec previousFeet=p.feet;
         float start=p.feet.y;
-        bool onSolid=start>ground(p.feet.x,p.feet.z);
+        bool onSolid=start>terrain.ground(p.feet.x,p.feet.z);
         float body=p.eye+.14f;
         for (int axis=0;axis<2;++axis) {
             Vec q=p.feet;
@@ -207,7 +129,7 @@ struct World {
             if (!occupied && clear(q,body) && (q.y<=p.feet.y || clear(raised,body))) p.feet=q;
             else velocity=0;
         }
-        if (p.grounded && (onSolid || p.feet.y>ground(p.feet.x,p.feet.z)))
+        if (p.grounded && (onSolid || p.feet.y>terrain.ground(p.feet.x,p.feet.z)))
             p.stepOffset+=start-p.feet.y;
         v.y-=.0981f;
         float floor=support(p.feet,p.feet.y);

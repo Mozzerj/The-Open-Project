@@ -1,17 +1,17 @@
 #pragma once
 #include "range_cues.hpp"
 #include "sound.hpp"
-#include "soldier.hpp"
+#include "ridge_motion.hpp"
 #include "rifle.hpp"
 
 namespace top::range {
 // At most eight ticks elapse per pump, well below a 50-tick stride.
 template<class Play>
-void footfalls(const infantry::Depot& before,const infantry::Depot& now,Play play) {
-    if(!before.active || !now.active || now.frozen) return;
-    int a=before.units[0].phase,b=now.units[0].phase;
-    if(a/50==b/50 || (b-a+1600)%1600>8) return;
-    auto at=infantry::footprint(b/50).o;
+void footfalls(int before,int now,Play play) {
+    using namespace infantry;
+    if(before<0 || now<0 || before/strideTicks==now/strideTicks ||
+       (now-before+cycleTicks)%cycleTicks>8) return;
+    auto at=footprint(now/strideTicks).o;
     play(Cue::step,.46f,at);
 }
 
@@ -49,10 +49,10 @@ inline void fireReflections(Mixer& mixer,const Player& p,const Sight& geometry) 
 class RangeAudio {
     ContactReader reader;
     Rifle previous;
-    infantry::Depot patrol;
+    int patrol{};
 public:
     void update(Mixer& mixer,bool enabled,const Sight& geometry,const Player& listener,
-                const Rifle& weapon,const infantry::Depot& depot,const Contacts& log) {
+                const Rifle& weapon,int patrolPhase,const Contacts& log) {
         const bool resetAudio=reader.changed(log);
         auto arrivals=reader.read(log);
         if(resetAudio) {
@@ -65,12 +65,12 @@ public:
                 mixer.start(cue,gain,source,listener);
                 if(cue==Cue::shot) fireReflections(mixer,listener,geometry);
             };
-            footfalls(patrol,depot,play);
+            footfalls(patrol,patrolPhase,play);
             soundEvents(previous,weapon,listener,play);
             impactSounds(arrivals,play);
         }
         previous=weapon;
-        patrol=depot;
+        patrol=patrolPhase;
     }
 };
 } // namespace top::range

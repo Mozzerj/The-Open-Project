@@ -12,7 +12,7 @@ class Simulation {
         Player end{};
         Rifle weapon{};
         Projectiles flight{};
-        infantry::Depot depot{};
+        infantry::ActorSnapshot actors{};
         std::size_t contacts{};
     };
     const World& world_;
@@ -21,9 +21,10 @@ class Simulation {
     FixedStep clock_{std::chrono::milliseconds(10),8};
     std::vector<Run> tape_;
 public:
-    Simulation(const World& world,const Sight& geometry) : world_(world),geometry_(geometry) { clock_.start(); }
+    Simulation(const World& world,const Sight& geometry,Batch* workers=nullptr)
+        : world_(world),geometry_(geometry),state_(workers) { clock_.start(); }
     const Player& player() const { return state_.player; }
-    const infantry::Depot& depot() const { return state_.depot; }
+    const infantry::Actors& actors() const { return state_.actors; }
     const Rifle& weapon() const { return state_.weapon; }
     const Contacts& contacts() const { return state_.contacts; }
     const Score& score() const { return state_.score; }
@@ -38,7 +39,7 @@ public:
             run.end=player();
             run.weapon=weapon();
             run.flight=state_.flight;
-            run.depot=depot();
+            run.actors=actors().snapshot();
             run.contacts=contacts().entries.size();
             input.toggleFreeze=input.toggleInfantry=false;
             input.selectRifle=input.selectOptics=input.fire=input.reload=false;
@@ -57,7 +58,7 @@ public:
                 ++n;
             }
             if(replay.player!=r.end || replay.weapon!=r.weapon || replay.flight!=r.flight ||
-               replay.depot!=r.depot || replay.contacts.entries.size()!=r.contacts) return false;
+               replay.actors.snapshot()!=r.actors || replay.contacts.entries.size()!=r.contacts) return false;
         }
         return n==ticks() && replay==state_;
     }

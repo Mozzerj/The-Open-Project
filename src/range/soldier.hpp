@@ -1,5 +1,6 @@
 #pragma once
-#include "animation.hpp"
+#include "ridge_motion.hpp"
+#include "../entities.hpp"
 
 namespace top::range::infantry {
 struct Kit {
@@ -8,7 +9,8 @@ struct Kit {
 };
 struct Contact {
     float distance=-1;
-    int index=-1;
+    Handle target{};
+    explicit operator bool() const { return distance>=0; }
     Region region=Region::none;
     int side{};
 };
@@ -16,21 +18,20 @@ struct Contact {
 // The route is still scripted. Each soldier owns its progress, equipment
 // and contact history. Derive the same pose on headless and visual hosts.
 struct Soldier {
-    int id;
+    Role role{};
     Kit kit{};
     int phase{};
     int contacts{};
     Response reaction{};
     bool waiting{};
     bool operator==(const Soldier&) const = default;
-    Pose pose() const { return animate(id-1,phase,reaction); }
-    Vec feet() const { return anchor(id-1,phase); }
+    Pose pose() const { return animate(role,phase,reaction); }
+    Vec feet() const { return anchor(role,phase); }
     Box hull() const {
         Vec at=feet();
         return {at-Vec{.31f,0,.31f},at+Vec{.31f,1.86f,.31f}};
     }
-    void record(Contact hit,Vec point,Vec velocity) {
-        const auto chest=pose().chest;
+    void record(Contact hit,Vec point,Vec velocity,const Frame& chest) {
         Vec v=unit(velocity),d=point-chest.o;
         float force=saturate(length(velocity)/420.f);
         ++contacts;
@@ -38,15 +39,24 @@ struct Soldier {
                   std::clamp(dot(d,chest.x)/.205f,-1.f,1.f),
                   std::clamp(dot(d,chest.y)/.6f,-1.f,1.f),force,hit.side,45};
     }
+};
+
+// Published only after the pose barrier. Queries and skinning share these frames.
+struct Body {
+    Handle handle;
+    Role role;
+    Kit kit;
+    Pose joints;
+    Box hull;
     // Trace in each joint's local frame. A gap between limbs stays open.
-    void trace(int index,Vec origin,Vec dir,float minimum,float& limit,Contact& result) const {
-        auto p=pose();
+    void trace(Vec origin,Vec dir,float minimum,float& limit,Contact& result) const {
+        const auto& p=joints;
         int side=0;
         auto test=[&](Region part,const Frame& joint,Vec centre,Vec radius) {
             auto local=[&](Vec v){ return Vec{dot(v,joint.x),dot(v,joint.y),dot(v,joint.z)}; };
             float t=boxEntry({centre-radius,centre+radius},local(origin-joint.o),local(dir),limit,minimum);
-            if(t>=0 && (result.index<0 || t<limit)) {
-                result={t,index,part,side};
+            if(t>=0 && (!result || t<limit)) {
+                result={t,handle,part,side};
                 limit=t;
             }
         };
@@ -70,60 +80,13 @@ struct Soldier {
     }
 };
 
-struct Depot {
-    std::array<Soldier,2> units{{{1},{2}}};
-    bool active=true,frozen=false,pending=false;
-    bool operator==(const Depot&) const = default;
-
-    Contact trace(Vec eye,Vec dir,float limit,float minimum=0) const {
+struct BodyView {
+    std::span<const Body> bodies;
+    std::uint64_t world{},revision{};
+    Contact trace(Vec origin,Vec dir,float limit,float minimum=0) const {
         Contact result;
-        if(active) for(int i:{0,1}) units[i].trace(i,eye,dir,minimum,limit,result);
+        for(const Body& body:bodies) body.trace(origin,dir,minimum,limit,result);
         return result;
-    }
-    static bool overlaps(const Soldier& unit,const Player& p) {
-        auto b=unit.hull();
-        return (p.feet.y<b.hi.y && p.feet.y+p.eye+.14f>b.lo.y && World::overlaps(p.feet,b))
-            || World::overlaps(p.camera(),b);
-    }
-    bool tick(const World& world,Player& p,Input in) {
-        if(in.keys&~validKeys) return false;
-        if(in.keys&reset) {
-            *this=Depot{};
-            return world.tick(p,in);
-        }
-        if(in.toggleFreeze) frozen=!frozen;
-        if(in.toggleInfantry) {
-            pending=!active && !pending;
-            active=false;
-        }
-        // Never put a solid soldier on top of the player when restoring.
-        if(pending && !overlaps(units[0],p) && !overlaps(units[1],p)) {
-            active=true;
-            pending=false;
-        }
-        if(!active) return world.tick(p,in);
-        std::array<Box,2> bodies{units[0].hull(),units[1].hull()};
-        if(!world.tick(p,in,bodies)) return false;
-        if(!frozen) for(int i:{0,1}) {
-            auto& u=units[i];
-            if(u.reaction.remaining) --u.reaction.remaining;
-            Soldier next=u;
-            next.phase=(u.phase+1)%1600;
-            auto blocked=[&](const Soldier& candidate) {
-                return overlaps(candidate,p) || !world.clear(candidate.feet(),1.86f)
-                    || World::overlaps(candidate.feet(),units[1].hull());
-            };
-            u.waiting=i==0 && blocked(next);
-            // Anticipate an occupied landing before lifting the next boot.
-            // Still test every tick if the player cuts in partway through.
-            if(i==0 && u.phase%50==0 && !u.waiting) {
-                Soldier landing=u;
-                landing.phase=(u.phase+50)%1600;
-                u.waiting=blocked(landing);
-            }
-            if(!u.waiting) u.phase=next.phase;
-        }
-        return true;
     }
 };
 } // namespace top::range::infantry

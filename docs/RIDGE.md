@@ -9,8 +9,10 @@ third-party assets or additional Windows packages are required.
 
 ## Ownership
 
-- **world.hpp** owns the metre-scale coordinate system with Y up, the
-  player and movement. **session.hpp** owns the 10 ms clock, input
+- **math.hpp** provides metre-scale geometry with Y up. **player.hpp**
+  defines input and player state. **world.hpp** handles movement, support
+  and collision using the terrain sampler and bounds from **scene.hpp**.
+  **session.hpp** owns the 10 ms clock, input
   consumption and diagnostic tape. Looking forward starts along
   negative Z. Mouse deltas and jump/reset edges are consumed once on the
   next tick. A pump can process up to eight ticks, retaining any backlog.
@@ -28,6 +30,10 @@ third-party assets or additional Windows packages are required.
   uses the same diagonal. The player is confined to a 228 m square inside
   this tile. Distant peaks are scenery. Thin hardware and foliage are
   visual details. Collision uses tree trunks, boxes and perimeter rails.
+- **client.hpp** runs the local session, audio update and draw in order.
+  **windows.cpp** owns the window, context, devices, input and timing.
+  The renderer releases partial allocations if setup fails while the
+  context is current. The headless session has no graphics dependency.
 - **presentation.hpp** prepares posed geometry, rifle presentation,
   the range reading and effects once for both views. **frame.hpp**
   describes the borrowed draw data. The renderer consumes the frame
@@ -222,11 +228,21 @@ poses. Equipment switching is instant.
 
 ## Physical infantry
 
-**soldier.hpp** owns two fixed identities, each with a kit, script phase,
-wait flag, impact history and short reaction timer. The common 100 Hz
-simulation advances these records and checks them during replay. The
-Windows client plays spatial footfalls at patrol foot contacts. The
-renderer uses the same poses for normal and magnified views.
+**actors.hpp** owns the two placements and the live entity store.
+Each **soldier.hpp** record holds its role, kit, phase, wait state and
+contact response. Persistent IDs identify the patrol and guard in replay
+and impact history. Reset recreates the same placements with new handles.
+A stale handle or one from another world cannot deliver a hit.
+
+**ridge_motion.hpp** provides the authored patrol and guard motion.
+**player_pose.hpp** computes camera-relative targets. Both paths use
+the skeleton and arm and leg solvers in **animation.hpp**.
+The default simulation derives changed world poses inline. An optional
+host batch can do the same work in parallel. The owner publishes the
+results together before tracing and republishes a struck body before
+the next projectile. A borrowed view lasts until the next mutation.
+Both rendering passes and collision read those joints. The audio
+adapter takes the patrol phase for spatial footfalls.
 
 The player moves against the previous soldier positions. Each movement
 box spans 62 cm horizontally and 1.86 m vertically even when crouching.

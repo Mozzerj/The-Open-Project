@@ -84,6 +84,7 @@ class Renderer {
         if (!ok) {
             char log[4096]{};
             GetShaderInfoLog(shader,sizeof(log),nullptr,log);
+            DeleteShader(shader);
             throw std::runtime_error(std::string("Shader compile: ")+log);
         }
         AttachShader(program,shader);
@@ -114,13 +115,17 @@ class Renderer {
         check("Shadow pass");
     }
 
-public:
     template<class Resolver>
-    Renderer(Resolver resolve,const Mesh& mesh) {
+    explicit Renderer(Resolver resolve) {
 #define LOAD(ret,name,...) name=reinterpret_cast<decltype(name)>(resolve("gl" #name)); \
         if (!name) throw std::runtime_error("OpenGL 3.3 required, missing gl" #name);
         RANGE_FUNCTIONS(LOAD)
 #undef LOAD
+    }
+public:
+    // Finish dispatch first so destruction runs even on partial GPU setup.
+    template<class Resolver>
+    Renderer(Resolver resolve,const Mesh& mesh) : Renderer(resolve) {
         std::cout << "OpenGL " << GetString(0x1F02) << " device=" << GetString(0x1F01)
                   << " triangles=" << mesh.size()/3 << std::endl;
         program=CreateProgram();

@@ -1,4 +1,5 @@
 #pragma once
+#include <vector>
 #include "score.hpp"
 #include <cstdint>
 #include <string>
