@@ -42,7 +42,7 @@ int main(int argc,char** argv) try {
             Renderer plane(eglGetProcAddress,scene.mesh,floorSight);
             Player observer;
             observer.pitch=-1.45f;
-            plane.draw(observer,w,h);
+            plane.draw(observer,w,h,true,{}, {},false,-1,false);
             const auto pixels=plane.capture(w,h);
             int brightest=0,darkest=255,shadow=255;
             for(int y=160;y<560;++y) for(int x=160;x<1120;++x) {
@@ -172,6 +172,35 @@ int main(int argc,char** argv) try {
         auto hip=drawRifle();
         CHECK(hip!=first);
         if (argc>=8) save(argv[7],hip);
+        auto personal=[&](Player body,Rifle gun,int index) {
+            render.draw(body,w,h,true,gun);
+            auto frame=render.capture(w,h);
+            if(index && argc>index) save(argv[index],frame);
+            return frame;
+        };
+        Player down;
+        down.pitch=-1.49f;
+        auto boots=personal(down,{},18);
+        CHECK(boots!=first);
+        for(int i=0;i<16;++i) CHECK(scene.world.tick(down,{crouch}));
+        CHECK(personal(down,{},19)!=boots);
+        for(int i=0;i<16;++i) CHECK(scene.world.tick(down,{prone}));
+        personal(down,{},22);
+        down=Player{};
+        down.pitch=-1.49f;
+        for(int i=0;i<34;++i) CHECK(scene.world.tick(down,{forward}));
+        CHECK(personal(down,{},23)!=boots);
+        down.armed=true;
+        personal(down,{},24);
+        auto reloading=range.weapon();
+        reloading.loading=105;
+        auto release=personal(range.player(),reloading,20);
+        reloading.loading=97;
+        personal(range.player(),reloading,25);
+        reloading.loading=75;
+        auto removed=personal(range.player(),reloading,21);
+        CHECK(removed!=release && release!=hip);
+        CHECK(personal(range.player(),{},0)==hip);
         equip.observing=true;
         for(int i=0;i<4;++i) CHECK(range.pump(std::chrono::milliseconds(50),equip));
         auto ads=drawRifle();

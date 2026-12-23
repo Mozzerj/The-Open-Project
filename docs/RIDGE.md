@@ -54,11 +54,14 @@ Rounds expire after 80 ticks. The latest hit is highlighted in world
 space for 0.9 seconds. Input replay compares the entire rifle state,
 including active rounds. The simulation has no graphics dependency.
 
-**viewmodel.hpp** generates an original camera-space carbine. Its render
-pass uses separate depth from the environment. Lowering is a visual
-rotation with a firing interlock. Individual mesh parts can overlap
-scenery during the transition. There are no animated hands,
-penetration, damage or rigid-body weapon physics. The red dot follows
+**viewmodel.hpp** generates the carbine and detachable magazine.
+**first_person.hpp** places the weapon, magazine and gloved hands in
+one moving frame. The 150-tick reload uses the rifle timer. A single
+magazine mesh leaves the frame and returns as the replacement. The
+existing insertion cue and ammunition transfer occur at reload completion.
+The armed sleeves and rifle use separate depth from the environment
+and can overlap scenery during lowering. The firing interlock remains
+active. There is no penetration, damage or rigid-body weapon physics. The red dot follows
 the view direction. Close impacts can fall below the dot because the
 muzzle is lower. Values are provisional game settings.
 
@@ -166,8 +169,22 @@ The reading is display-only and covers static geometry. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm build/feet.ppm build/knees.ppm build/release.ppm build/removed.ppm build/floor.ppm build/step.ppm build/armed.ppm build/change.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
+
+## Player body
+
+Movement advances a stride phase from horizontal distance travelled
+after collision resolution. The replay compares that phase and smoothed
+local movement with the recorded player state. Body animation reads these
+values without changing the camera or movement. The boots, legs, vest
+and relaxed arms use the infantry model in eye space. The camouflage
+uses unposed coordinates so the pattern stays attached during movement.
+
+The body is hidden during rangefinder magnification. This rig is for
+first-person viewing only. Foot height uses the player support plane, so
+individual boots can float or intersect stairs. Hands use fixed finger
+poses. Equipment switching is instant.
 
 ## Infantry animation preview
 
@@ -197,4 +214,4 @@ initial view. The README previews use the additional infantry captures above.
 The initial implementation renders the entire static mesh and uses a
 linear obstacle scan. The scene has no gameplay AI, vehicle
 simulation, mission scripts, multiplayer, terrain streaming or production
-character controller. The display is first-person without a player avatar. No hardware performance target has been certified.
+character controller. No hardware performance target has been certified.

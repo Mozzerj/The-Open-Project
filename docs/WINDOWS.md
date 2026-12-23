@@ -2,13 +2,27 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 14**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 15**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Player body and reload check
+
+1. Look straight down at spawn. Walk, strafe and stop. Check that the
+   boots and knees move and the sleeves swing. Hold **Ctrl** to crouch,
+   then **Z** to crawl. Check for gaps or fabric covering the view.
+2. Press **1**, aim with **right mouse** and take a shot. Press **R**.
+   The left glove should leave the fore-end, remove the magazine, fit a
+   replacement and return. Check that the sight comes back to centre.
+3. Try walking, leaning and sprinting with the rifle. Check that your
+   grip follows the rifle as it lowers near the container. Press **2**
+   to put it away. **F6** and **F7** only affect the two depot soldiers.
+4. Press **Esc** and check the replay verdict in Windows-Test.log.
+   Send a screenshot or short clip if you spot an awkward pose.
 
 ## Infantry animation check
 
@@ -56,12 +70,12 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
    behind the second pair of barriers.
 2. Click **left mouse** once and hold it briefly. Look for the kick,
    a short impact mark and a count of 019. Holding should not repeat shots.
-3. Press **R** and wait 1.5 seconds. You should stay in place as the rifle lowers and returns,
+3. Press **R** and wait 1.5 seconds. You should stay in place as the rifle turns sideways and returns,
    with 020 loaded and 059 in reserve. Try a shot while leaning.
 4. Press **2** and hold right mouse to check the rangefinder. Tab out
    and click to resume. The resume click should never fire a shot.
 5. **F9** resets the entire range. **Esc** closes it and checks the replay.
-   Animated hands and character damage are still absent.
+   Character damage is still absent.
 
 ## Sound and effects
 

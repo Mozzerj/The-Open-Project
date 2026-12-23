@@ -4,6 +4,8 @@ constexpr auto vertex_source = R"GLSL(#version 330 core
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 tint;
 layout(location=2) in float material;
+layout(location=3) in vec3 pattern;
+out vec3 cloth;
 uniform vec3 eye;
 uniform vec3 strike;
 uniform vec3 forwardDir;
@@ -50,13 +52,9 @@ void main(){
         return;
     }
     if(mode==4){
-        vec3 local=position+vec3(.16,-.10,0.)*(1.-pose.x);
-        float a=lowReady*.73;
-        vec2 pivot=vec2(-.07,.18);
-        local.yz=pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*(local.yz-pivot);
-        local.xy+=vec2(.065,-.085)*lowReady;
-        local.y-=.16*pose.z;
-        local.z-=pose.y*1.3;
+        cloth=pattern;
+        kind=int(material);
+        vec3 local=position;
         world=local;
         colour=tint;
         gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
@@ -95,6 +93,7 @@ in vec3 world;
 in vec3 colour;
 in vec3 lightCoord;
 flat in int kind;
+in vec3 cloth;
 uniform vec3 eye;
 uniform int mode;
 uniform vec3 pose;
@@ -217,7 +216,16 @@ void main(){
         float lighting=.57+.65*abs(dot(n,normalize(vec3(-.42,.9,.25))));
         float grain=hash(floor((world.xy+world.z)*1150.));
         vec3 bounce=effects.x*vec3(.52,.24,.06)*smoothstep(.14,.64,world.z);
-        outputColour=vec4(colour*lighting*(.95+.1*grain)+bounce,1.);
+        vec3 paint=colour;
+        if(kind==1){
+            vec2 uv=(cloth.xy+cloth.z*vec2(.69,-.72))*vec2(13.,19.);
+            float patch=.62*noise(uv)+.26*noise(uv*3.4)+.12*noise(uv*9.);
+            float blur=clamp(length(fwidth(uv))*.27,.016,.23);
+            paint=mix(vec3(.24,.235,.17),vec3(.385,.41,.28),smoothstep(.36-blur,.36+blur,patch));
+            paint=mix(paint,vec3(.51,.46,.335),smoothstep(.56-blur,.56+blur,patch));
+            paint=mix(paint,vec3(.62,.575,.44),smoothstep(.69-blur,.69+blur,patch));
+        }
+        outputColour=vec4(paint*lighting*(.95+.1*grain)+bounce,1.);
         return;
     }
     if(mode==5){

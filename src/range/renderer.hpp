@@ -1,7 +1,7 @@
 #pragma once
 #include "rifle.hpp"
 #include "card.hpp"
-#include "infantry.hpp"
+#include "first_person.hpp"
 #include "shaders.hpp"
 #include <cstddef>
 #include <iostream>
@@ -32,7 +32,6 @@ using Byte = unsigned char;
  F(void,Uniform1i,int,int) F(void,Uniform1f,int,float) F(void,Uniform3f,int,float,float,float) \
  F(void,GenVertexArrays,int,UInt*) F(void,BindVertexArray,UInt) \
  F(void,GenBuffers,int,UInt*) F(void,BindBuffer,UInt,UInt) \
- F(void,BufferSubData,UInt,std::ptrdiff_t,std::ptrdiff_t,const void*) \
  F(void,BufferData,UInt,std::ptrdiff_t,const void*,UInt) \
  F(void,VertexAttribPointer,UInt,int,UInt,Byte,int,const void*) F(void,EnableVertexAttribArray,UInt) \
  F(void,GenTextures,int,UInt*) F(void,BindTexture,UInt,UInt) F(void,TexParameteri,UInt,UInt,int) \
@@ -52,11 +51,14 @@ class Renderer {
     const Sight& sight;
     UInt sheet{},actorVao{},actorBuffer{};
     infantry::Model patrol{true},guard{false};
+    infantry::FirstPerson body{patrol};
+    UInt bodyVao{},bodyBuffer{};
     Mesh animated;
+    std::vector<infantry::BodyVertex> local;
     std::int64_t lastPose=-1;
-    void layout() {
+    void layout(int stride=sizeof(Vertex)) {
         for (UInt i=0;i<3;++i) {
-            VertexAttribPointer(i,i==2?1:3,0x1406,0,sizeof(Vertex),
+            VertexAttribPointer(i,i==2?1:3,0x1406,0,stride,
                                 reinterpret_cast<void*>(i*3*sizeof(float)));
             EnableVertexAttribArray(i);
         }
@@ -72,7 +74,7 @@ class Renderer {
     }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
-    int gunCount{},pose{},strike{},status{},lowReady{};
+    int pose{},strike{},status{},lowReady{};
     int scale{},instrument{},lens{},effects{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
@@ -170,13 +172,18 @@ public:
         GenBuffers(1,&buffer);
         BindBuffer(0x8892,buffer);
         vertices=int(mesh.size());
-        Mesh gun=carbine();
-        gunCount=int(gun.size());
-        BufferData(0x8892,(vertices+gunCount)*sizeof(Vertex),nullptr,0x88E4);
-        BufferSubData(0x8892,0,vertices*sizeof(Vertex),mesh.data());
-        BufferSubData(0x8892,vertices*sizeof(Vertex),gunCount*sizeof(Vertex),gun.data());
+        BufferData(0x8892,vertices*sizeof(Vertex),mesh.data(),0x88E4);
         static_assert(sizeof(Vertex)==7*sizeof(float));
         layout();
+        GenVertexArrays(1,&bodyVao);
+        BindVertexArray(bodyVao);
+        GenBuffers(1,&bodyBuffer);
+        BindBuffer(0x8892,bodyBuffer);
+        using infantry::BodyVertex;
+        layout(sizeof(BodyVertex));
+        VertexAttribPointer(3,3,0x1406,0,sizeof(BodyVertex),
+                            reinterpret_cast<void*>(offsetof(BodyVertex,pattern)));
+        EnableVertexAttribArray(3);
         GenVertexArrays(1,&actorVao);
         BindVertexArray(actorVao);
         GenBuffers(1,&actorBuffer);
@@ -192,6 +199,8 @@ public:
         DeleteFramebuffers(1,&fbo);
         DeleteTextures(1,&sheet);
         DeleteTextures(1,&shadow);
+        DeleteVertexArrays(1,&bodyVao);
+        DeleteBuffers(1,&bodyBuffer);
         DeleteVertexArrays(1,&actorVao);
         DeleteBuffers(1,&actorBuffer);
         DeleteVertexArrays(1,&vao);
@@ -199,7 +208,7 @@ public:
         DeleteProgram(program);
     }
     void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={},
-              const Score& score={},bool review=false,std::int64_t actorTick=-1) {
+              const Score& score={},bool review=false,std::int64_t actorTick=-1,bool showBody=true) {
         if (width<=0 || height<=0) return;
         static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
         Uniform1i(hitCount,score.count);
@@ -261,10 +270,19 @@ public:
             Uniform3f(instrument,float(bearing(p.yaw)),sight.measure(p),float(std::min(width,height)));
             DrawArrays(triangles,0,3);
         }
-        if (p.armed) {
-            Clear(depth_bit);
+        if (showBody && !p.observing) {
+            int lowerCount=body.build(patrol,p,gun,local);
+            BindVertexArray(bodyVao);
+            BindBuffer(0x8892,bodyBuffer);
+            BufferData(0x8892,local.size()*sizeof(infantry::BodyVertex),local.data(),0x88E0);
             Uniform1i(mode,4);
-            DrawArrays(triangles,vertices,gunCount);
+            DrawArrays(triangles,0,lowerCount);
+            // Keep sleeves and weapon together in front of the carrier.
+            if(p.armed) Clear(depth_bit);
+            DrawArrays(triangles,lowerCount,int(local.size())-lowerCount);
+            BindVertexArray(vao);
+        }
+        if (p.armed) {
             if (gun.flashTicks()) particles(7,1);
             Disable(depth_test);
             Uniform1i(mode,5);

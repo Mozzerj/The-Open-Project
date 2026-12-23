@@ -1,4 +1,4 @@
-#include "../src/range/animation.hpp"
+#include "../src/range/first_person.hpp"
 #include "../src/range/sound.hpp"
 #include <chrono>
 #include <iostream>
@@ -31,7 +31,51 @@ void checkAnimation() {
     CHECK(rig::animate(1,230).weapon.o.y-rig::animate(1,0).weapon.o.y>.14f);
 }
 
+void checkFirstPerson() {
+    namespace rig=top::range::infantry;
+    World flat;
+    Player p;
+    flat.solids.push_back({{-1,0,16},{1,2,17}});
+    for(int i=0;i<80;++i) CHECK(flat.tick(p,{forward}));
+    CHECK(p.stride>0 && p.gait==Vec{});
+    float stopped=p.stride;
+    CHECK(flat.tick(p,{forward}) && p.stride==stopped);
+    CHECK(flat.tick(p,{reset}) && p==Player{});
+    for(int i=0;i<20;++i) CHECK(flat.tick(p,{right}));
+    CHECK(p.gait.x>.9f && p.gait.z==0);
+    p.armed=true;
+    p.aim=1;
+    auto sight=rig::handling(p,{});
+    CHECK(rig::length(sight.rifle.o)<.00001f);
+    p.aim=0;
+    Rifle gun;
+    auto start=rig::handling(p,gun);
+    auto previous=start;
+    for(int i=0;i<=Rifle::reloadTime;++i) {
+        gun.loading=Rifle::reloadTime-i;
+        auto h=rig::handling(p,gun);
+        CHECK(rig::length(h.left.o-previous.left.o)<.06f);
+        CHECK(rig::length(h.right.o-h.rifle.point({.033f,-.184f,.217f}))<.00001f);
+        if(i>=40 && i<=110) CHECK(rig::length(h.left.o-h.mag.point({-.039f,-.21f,.346f}))<.00001f);
+        if(i==75) CHECK(rig::length(h.mag.o-h.rifle.o)>.3f);
+        previous=h;
+    }
+    CHECK(previous.left.o==start.left.o && previous.mag.o==start.mag.o);
+    for(unsigned stance:{unsigned(crouch),unsigned(prone),0u}) {
+        for(int i=0;i<34;++i) {
+            CHECK(flat.tick(p,{stance|back}));
+            p.pitch=-1.49f;
+            auto pose=rig::bodyPose(p,rig::handling(p,{}));
+            for(int side:{0,1}) {
+                CHECK(std::abs(rig::length(pose.thigh[side].o-pose.shin[side].o)-.448f)<.0001f);
+                CHECK(std::abs(rig::length(pose.shin[side].o-pose.boot[side].o)-.448f)<.0001f);
+            }
+        }
+    }
+}
+
 int main() {
+    checkFirstPerson();
     checkAnimation();
     std::vector<Clip> bank;
     for(int i=0;i<int(Cue::count);++i) {

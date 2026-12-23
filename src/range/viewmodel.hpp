@@ -4,13 +4,33 @@
 
 namespace top::range {
 // Local coordinates in metres, with positive Z pointing down the view.
-inline Mesh carbine() {
+inline Mesh magazine() {
+    Scene mag(Scene::Empty{});
+    mag.box(0,-.263f,.35f,.05f,.157f,.082f,0x383c3b);
+    mag.box(0,-.269f,.35f,.056f,.012f,.088f,0x222626);
+    for(int i:{-1,1}) for(float z:{.327f,.349f,.371f})
+        mag.box(i*.025f,-.248f,z,.003f,.118f,.009f,0x262a29);
+    return std::move(mag.mesh);
+}
+inline Mesh carbine(bool fitted=true) {
     Scene model(Scene::Empty{});
     constexpr unsigned metal=0x373c3e, rubber=0x202526, sand=0x978666;
     model.box(0,-.114f,.27f,.082f,.056f,.29f,sand);
     model.box(0,-.085f,.265f,.074f,.028f,.27f,metal);
     model.box(0,-.13f,.16f,.065f,.051f,.14f,rubber);
-    model.box(0,-.245f,.35f,.05f,.135f,.082f,metal);
+    if (fitted) model.mesh=magazine();
+    model.box(0,-.151f,.35f,.068f,.043f,.097f,rubber);
+    model.box(0,-.24f,.219f,.045f,.12f,.05f,rubber);
+    // Receiver plates, catch, pins and grip ribs visible when canted.
+    for(int side:{-1,1}) {
+        model.box(side*.041f,-.086f,.305f,.005f,.016f,.16f,0x6c614e);
+        model.box(side*.044f,-.082f,.303f,.003f,.007f,.138f,rubber);
+        model.box(side*.044f,-.107f,.27f,.011f,.013f,.032f,metal);
+        for(int j=0;j<4;++j)
+            model.box(side*.05f,-.106f,.259f+.007f*j,.002f,.012f,.003f,0x585a54);
+        for(int j=0;j<8;++j)
+            model.box(side*.022f,-.232f+.01f*j,.219f,.005f,.004f,.044f,0x3a3b37);
+    }
     model.box(0,-.103f,.505f,.066f,.061f,.216f,sand);
     model.box(0,-.08f,.66f,.02f,.02f,.12f,rubber);
     model.box(0,-.084f,.694f,.028f,.028f,.047f,metal);

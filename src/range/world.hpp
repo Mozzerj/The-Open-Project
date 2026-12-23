@@ -71,6 +71,8 @@ struct Player {
         return {std::sin(yaw)*v,std::sin(pitch+kick),-std::cos(yaw)*v};
     }
     float stepOffset{}, lean{};
+    float stride{};
+    Vec gait{}; // Smoothed local movement, for the visible body only.
     Vec uprightView() const { return feet + Vec{0,eye+stepOffset,0}; }
     Vec lateral() const { return {std::cos(yaw),0,std::sin(yaw)}; }
     // The feet stay planted. The eye follows a torso arc, while the
@@ -183,6 +185,7 @@ struct World {
         // A grounded cylinder can step onto a low tread, but must fit
         // both above the old footprint and at the new position.
         constexpr float step=.22f;
+        Vec previousFeet=p.feet;
         float start=p.feet.y;
         bool onSolid=start>ground(p.feet.x,p.feet.z);
         float body=p.eye+.14f;
@@ -210,6 +213,17 @@ struct World {
         p.stepOffset=std::clamp(p.stepOffset*.75f,-.18f,.18f);
         if (std::abs(p.stepOffset)<.0001f ||
             (p.stepOffset>0 && !clear(p.feet,body+p.stepOffset))) p.stepOffset=0;
+        Vec travel=p.feet-previousFeet;
+        float distance=std::sqrt(length2(travel.x,travel.z));
+        Vec motion{};
+        if (p.grounded && distance>0) {
+            float cycle=crawling ? .84f : running ? 2.55f : (k&crouch) ? 1.12f : 1.72f;
+            p.stride=std::fmod(p.stride+distance/cycle,1.f);
+            motion=Vec{c*travel.x+t*travel.z,0,t*travel.x-c*travel.z}*
+                   (1/std::max(distance,crawling ? .0085f : .018f));
+        }
+        p.gait=p.gait+(motion-p.gait)*.19f;
+        if (length2(p.gait.x,p.gait.z)<.000001f) p.gait={};
         updateLean(p,k,running);
         return true;
     }

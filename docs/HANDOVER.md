@@ -1,4 +1,23 @@
-# Ridge 01 · Infantry animation · 23 December 2026
+# Ridge 01 · First-person body · 23 December 2026
+
+Launcher 15 follows c89edf2. Look down and walk, then equip with 1,
+fire and reload with R. The README includes a captured animation.
+
+- world.hpp records stride and local motion in the replayed player.
+  first_person.hpp poses the body and hands. viewmodel.hpp separates
+  the magazine. renderer.hpp and shaders.hpp draw the moving rig and
+  fabric. Movement, camera, ammunition and shot rules remain unchanged.
+- Linux passed python3 tests/build.py --render plus tests/range.cpp
+  under ASan and UBSan with leak detection disabled. Tests cover a
+  blocked stride, stance changes, grip continuity, magazine travel and
+  sight alignment. The flat shadow fixture uses a body-free camera.
+  Inspected offscreen captures of movement, crouch, prone, aim and reload.
+- Limits include fixed finger poses, shared ground height under both
+  boots and potential clipping near cover. No external player model yet.
+- Next, check the player body section of docs/WINDOWS.md on Windows.
+  Verify sight return, the grip at low ready and boot placement on stairs.
+
+## Ridge 01 · Infantry animation · 23 December 2026
 
 Launcher 14 follows 770a82b. Two original low-poly infantry rigs now
 demonstrate walking, turning, scanning, raising a rifle and crouching.

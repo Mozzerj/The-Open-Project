@@ -29,6 +29,10 @@ and **Esc** closes the window and checks the replay.
 
 [Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)
 
+Look down while walking to see [your boots, webbing and sleeves](docs/player-walk.jpg).
+Try crouching and crawling. The body follows movement without adding
+camera bob.
+
 Press **1** to equip the prototype rifle. Hold **right mouse** to aim,
 click **left mouse** to fire and press **R** to reload. Four painted
 practice panels stand behind the striped barriers. **F9** resets the range,
@@ -55,7 +59,7 @@ click again to fire.
 
 [Close to the container](docs/ridge-lowered.jpg) · [Leaning clear](docs/ridge-raised.jpg)
 
-![Ridge 01, rifle at the ready](docs/ridge-hip.jpg)
+![First-person shot and magazine change captured in Ridge 01](docs/player-reload.gif)
 
 [View through the red dot](docs/ridge-ads.jpg)
 
