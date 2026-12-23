@@ -1,4 +1,17 @@
-# Ridge · Actor and host migration · 23 December 2026
+# Ridge · Windows range verification · 23 December 2026
+
+Launcher 18 passed the native range run on `aa21a1f`, including the
+3,308-tick replay and the additional tests. See the [run record](results/ridge-actors.md).
+The mismatch at tick 3001 is the deliberate omitted-work check in
+`tests/check.py`. Keep that negative control.
+
+This follow-up addresses MSVC warnings in `src/range/scene.hpp`,
+`src/range/player_pose.hpp` and `tests/spatial.cpp`. No gameplay changes.
+The native depot run and MSVC warning check after cleanup remain open.
+Run `Windows-Test.bat depot`, check movement, audio, lean, optics and reset,
+then exit with Esc and retain the log. Feature work remains paused.
+
+## Ridge · Actor and host migration · 23 December 2026
 
 Feature work remains paused. Baseline `e584e09`. Both existing layouts,
 controls, shader source, scoring and weapon settings remain in place.
@@ -16,11 +29,6 @@ disabled. The selected trace across 4,800 ticks, eight audio clips and
 31 offscreen images matched. Timing remains inconclusive. The live
 fixture still uses two scripted soldiers with inline pose evaluation.
 The broader engine acceptance gates remain open.
-
-Next, verify the native Windows host with `Windows-Test.bat` and
-`Windows-Test.bat depot` from this revision. Check movement, lean,
-PiP, sound, hits, freeze, suspend, reset and Esc replay. Save each log
-before the next launch. Investigate any difference before resuming features.
 
 ## Ridge · First architecture migration · 23 December 2026
 

@@ -200,11 +200,12 @@ struct Scene : Shapes<SceneOutput> {
                         box(x+d,k*.95f,-33.26f-k*.24f,.055f,.94f,.06f,frame);
                 }
             }
+            const float railX=21.f*float(side);
             for(int j=0;j<8;++j) {
                 float z=9-j*6.f;
-                box(21*side,0,z,.13f,1.38f,.13f,frame,true);
-                box(21*side,1.18f,z,.14f,.15f,.14f,0xe2b554);
-                if(j<7) box(21*side,.83f,z-3,.045f,.045f,6,frame);
+                box(railX,0,z,.13f,1.38f,.13f,frame,true);
+                box(railX,1.18f,z,.14f,.15f,.14f,0xe2b554);
+                if(j<7) box(railX,.83f,z-3,.045f,.045f,6,frame);
             }
             for(float z:{-10.f,-25.f}) {
                 Vec c=Score::centre((z<-20 ? 2 : 0)+(side>0));

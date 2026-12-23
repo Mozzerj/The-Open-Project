@@ -91,9 +91,9 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         } else {
             Vec relaxed=shoulder+base.x*(s*.121f)-base.y*(.61f-.15f*bend)
                          +base.z*(.196f-.21f*s*swing*walk+.10f*bend);
-            Vec reach=base.point({s*.26f,.087f+.08f*up,.31f-.18f*s*swing*walk});
+            Vec crawlTarget=base.point({s*.26f,.087f+.08f*up,.31f-.18f*s*swing*walk});
             pose.hand[i]=base;
-            pose.hand[i].o=blend(relaxed,reach,crawl);
+            pose.hand[i].o=blend(relaxed,crawlTarget,crawl);
         }
         Vec wrist=p.armed ? pose.hand[i].point({s*.016f,-.027f,-.055f}) : pose.hand[i].o;
         Vec pole=p.armed ? Vec{s*.5f,-1,.18f} : base.x*(s*.54f)-base.z-base.y*.35f;

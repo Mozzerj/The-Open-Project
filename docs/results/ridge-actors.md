@@ -47,5 +47,21 @@ overlap with only two samples each. Performance is inconclusive. The
 new path computes joint frames for changed bodies even when no ray
 is cast. This makes the same poses available to all consumers and
 adds work on idle headless ticks. Check that cost before extrapolating
-beyond two actors. Native Windows, minimum hardware and GPU frame time
-remain unverified.
+beyond two actors. Minimum hardware and isolated GPU frame time remain unverified.
+
+## Windows range run on aa21a1f
+
+Launcher 18 built with x64 MSVC 19.52.37032. The 103,754-triangle
+range ran at 1280 × 720 on a GeForce RTX 3060 Ti with stereo XAudio2
+initialised. The log records 2,133 frames and 3,308 ticks. Median, p95
+and p99 frame intervals were 15.48, 16.49 and 17.26 ms. No reduced
+light frames or dropped voices were reported. A late sample shows
+40 shots and 40 impacts. The score counts panel hits separately.
+
+The input replay and additional tests passed. The log covers one
+interactive run. It cannot establish perceived sound direction, camera
+quality or a performance change. The depot needs its own native run.
+The follow-up uses a float rail coordinate, names the crawl hand target
+separately from leg reach and checks spatial fixture creation explicitly.
+The Linux suite passed after cleanup and all 31 offscreen frames matched aa21a1f.
+MSVC warning clearance requires a fresh build.

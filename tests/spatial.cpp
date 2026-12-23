@@ -25,8 +25,8 @@ void boundaries() {
     CHECK(hits.empty());
     auto a = store.create(9, {-4, 3, 0}).value();
     auto b = store.create(2, {-4, 3, 0}).value();
-    store.create(3, {-4, 4, 0}).value();
-    store.create(10, {-4, 3, -1}).value();
+    CHECK(store.create(3, {-4, 4, 0}));
+    CHECK(store.create(10, {-4, 3, -1}));
     Spatial frozen(store, 16);
     frozen.query({}, 5, hits);
     CHECK(hits == Hits({1, 0}));
@@ -45,8 +45,8 @@ void boundaries() {
     CHECK(!within({lo, 0, 0}, {hi, 0, 0}, UINT32_MAX));
     CHECK(within({}, {UINT32_MAX, 0, 0}, UINT32_MAX));
     CHECK(!within({}, {UINT32_MAX, 1, 0}, UINT32_MAX));
-    store.create(20, {hi, 0, hi}).value();
-    store.create(21, {lo, 0, lo}).value();
+    CHECK(store.create(20, {hi, 0, hi}));
+    CHECK(store.create(21, {lo, 0, lo}));
     Spatial limits(store, 1);
     for (auto edge : {lo, hi}) {
         limits.query({edge, 0, edge}, 1, hits);
@@ -170,7 +170,7 @@ void buffer_limits() {
     // A modest change can keep a reusable list, but a large drop releases it.
     Store small_store(32);
     for (int i = 0; i < 24; ++i)
-        small_store.create(i + 1, {}).value();
+        CHECK(small_store.create(i + 1, {}));
     Spatial snapshot(small_store, 96);
     Hits hits;
     hits.reserve(128);
@@ -185,7 +185,7 @@ void buffer_limits() {
     // High row counts must not multiply the exemption by every entity.
     Store large(8192);
     for (int i = 0; i < 8192; ++i)
-        large.create(i + 1, {i < 24 ? 0 : i, 0, 0}).value();
+        CHECK(large.create(i + 1, {i < 24 ? 0 : i, 0, 0}));
     hits.reserve(128);
     Spatial(large, 96).query({}, 0, hits);
     CHECK(hits.size() == 24 && hits.capacity() < 128);
@@ -195,9 +195,9 @@ void crowded_edges() {
     Store store(256);
     // Interleaved IDs in two dense cells and one sparse cell.
     for (std::size_t i = 0; i < 192; ++i)
-        store.create(192 - i, {static_cast<int>(i % 2) * 64,
-                              static_cast<int>(i % 5), -1}).value();
-    store.create(193, {-1, 1, -1}).value();
+        CHECK(store.create(192 - i, {static_cast<int>(i % 2) * 64,
+                              static_cast<int>(i % 5), -1}));
+    CHECK(store.create(193, {-1, 1, -1}));
     Spatial index(store, 64);
     Hits expected, actual;
     for (auto radius : {0, 32, 33, 64, 75, 128, 1}) {
@@ -209,7 +209,7 @@ void crowded_edges() {
     // A dense column spanning the entire signed range must never be included whole.
     Store tower(65);
     for (int i = 1; i <= 65; ++i)
-        tower.create(i, {0, i == 65 ? INT64_MIN : INT64_MAX, 0}).value();
+        CHECK(tower.create(i, {0, i == 65 ? INT64_MIN : INT64_MAX, 0}));
     Spatial column(tower, 96);
     column.query({0, INT64_MAX, 0}, 0, actual);
     CHECK(actual.size() == 64 && actual.back() == 63);
@@ -275,7 +275,7 @@ int main(int argc, char** argv) {
     std::mt19937 random(20261223);
     for (std::size_t i = 0; i < count; ++i) {
         auto coord = [&]() { return static_cast<int>(random() % 4096) - 2048; };
-        store.create(1 + (i * 53) % count, {coord(), coord() / 16, coord()}).value();
+        CHECK(store.create(1 + (i * 53) % count, {coord(), coord() / 16, coord()}));
     }
     if (argc == 2 && std::string_view(argv[1]) == "--reuse") {
         reuse(store, pool);
@@ -307,7 +307,7 @@ int main(int argc, char** argv) {
     for (std::size_t i = 0; i < 1024; ++i) {
         auto old = store.rows()[i].handle;
         CHECK(store.erase(old));
-        store.create(count + i + 1, {static_cast<int>(i % 32), 1, static_cast<int>(i / 32)}).value();
+        CHECK(store.create(count + i + 1, {static_cast<int>(i % 32), 1, static_cast<int>(i / 32)}));
         CHECK(!store.get(old));
     }
     scene(store, pool, 2);
