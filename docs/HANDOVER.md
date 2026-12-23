@@ -1,3 +1,11 @@
+# Project review · 23 December 2026
+
+[Research and owner discussion](../AGENTS.md) are required before implementation.
+See the [review of bd3c9ad](results/project-review-2026-12-23.md) for regression
+results, the prone inventory issue, limits on repeated gear, replay cost and
+the proposed ownership model. The local soldier inventory experiment is paused
+and excluded from main. Discuss the proposal with the owner before coding.
+
 # Ridge · Crate pockets and equipment presentation · 23 December 2026
 
 **inventory.hpp** and **simulation.hpp** validate access to stored
