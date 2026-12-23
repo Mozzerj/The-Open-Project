@@ -1,0 +1,172 @@
+#pragma once
+#include "scene.hpp"
+#include "shaders.hpp"
+#include <cstddef>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+// Small OpenGL 3.3 dispatch table. The host supplies current-context symbols.
+namespace top::range {
+using UInt = unsigned;
+using Byte = unsigned char;
+#ifdef _WIN32
+#define RANGE_CALL __stdcall
+#else
+#define RANGE_CALL
+#endif
+#define RANGE_FUNCTIONS(F) \
+ F(const Byte*,GetString,UInt) F(UInt,GetError) \
+ F(void,Viewport,int,int,int,int) F(void,Enable,UInt) F(void,Disable,UInt) \
+ F(void,Clear,UInt) F(void,DrawArrays,UInt,int,int) \
+ F(UInt,CreateShader,UInt) F(void,ShaderSource,UInt,int,const char* const*,const int*) \
+ F(void,CompileShader,UInt) F(void,GetShaderiv,UInt,UInt,int*) \
+ F(void,GetShaderInfoLog,UInt,int,int*,char*) F(void,DeleteShader,UInt) \
+ F(UInt,CreateProgram) F(void,AttachShader,UInt,UInt) F(void,LinkProgram,UInt) \
+ F(void,GetProgramiv,UInt,UInt,int*) F(void,GetProgramInfoLog,UInt,int,int*,char*) \
+ F(void,UseProgram,UInt) F(int,GetUniformLocation,UInt,const char*) \
+ F(void,Uniform1i,int,int) F(void,Uniform1f,int,float) F(void,Uniform3f,int,float,float,float) \
+ F(void,GenVertexArrays,int,UInt*) F(void,BindVertexArray,UInt) \
+ F(void,GenBuffers,int,UInt*) F(void,BindBuffer,UInt,UInt) \
+ F(void,BufferData,UInt,std::ptrdiff_t,const void*,UInt) \
+ F(void,VertexAttribPointer,UInt,int,UInt,Byte,int,const void*) F(void,EnableVertexAttribArray,UInt) \
+ F(void,GenTextures,int,UInt*) F(void,BindTexture,UInt,UInt) F(void,TexParameteri,UInt,UInt,int) \
+ F(void,TexImage2D,UInt,int,int,int,int,int,UInt,UInt,const void*) \
+ F(void,GenFramebuffers,int,UInt*) F(void,BindFramebuffer,UInt,UInt) \
+ F(void,FramebufferTexture2D,UInt,UInt,UInt,UInt,int) F(UInt,CheckFramebufferStatus,UInt) \
+ F(void,DrawBuffer,UInt) F(void,ReadBuffer,UInt) \
+ F(void,ReadPixels,int,int,int,int,UInt,UInt,void*) \
+ F(void,DeleteTextures,int,const UInt*) F(void,DeleteBuffers,int,const UInt*) \
+ F(void,DeleteFramebuffers,int,const UInt*) F(void,DeleteVertexArrays,int,const UInt*) \
+ F(void,DeleteProgram,UInt)
+
+class Renderer {
+#define DECLARE(ret,name,...) ret (RANGE_CALL *name)(__VA_ARGS__) = nullptr;
+    RANGE_FUNCTIONS(DECLARE)
+#undef DECLARE
+    UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
+    int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
+    static constexpr UInt texture=0x0DE1, framebuffer=0x8D40, depth_test=0x0B71;
+    static constexpr UInt triangles=4, depth_bit=0x100, colour_bit=0x4000;
+
+    void check(const char* phase) {
+        if (auto code=GetError()) throw std::runtime_error(std::string(phase)+" GL error "+std::to_string(code));
+    }
+    void compile(UInt kind,const char* code) {
+        auto shader=CreateShader(kind);
+        ShaderSource(shader,1,&code,nullptr);
+        CompileShader(shader);
+        int ok=0;
+        GetShaderiv(shader,0x8B81,&ok);
+        if (!ok) {
+            char log[4096]{};
+            GetShaderInfoLog(shader,sizeof(log),nullptr,log);
+            throw std::runtime_error(std::string("Shader compile: ")+log);
+        }
+        AttachShader(program,shader);
+        DeleteShader(shader);
+    }
+    void bake() {
+        GenTextures(1,&shadow);
+        BindTexture(texture,shadow);
+        TexImage2D(texture,0,0x81A6,2048,2048,0,0x1902,0x1405,nullptr);
+        for (UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601); // linear
+        for (UInt key:{0x2802,0x2803}) TexParameteri(texture,key,0x812F); // clamp
+        TexParameteri(texture,0x884C,0x884E); // depth comparison
+        BindTexture(texture,0);
+        GenFramebuffers(1,&fbo);
+        BindFramebuffer(framebuffer,fbo);
+        FramebufferTexture2D(framebuffer,0x8D00,texture,shadow,0);
+        DrawBuffer(0);
+        ReadBuffer(0);
+        if (CheckFramebufferStatus(framebuffer)!=0x8CD5)
+            throw std::runtime_error("Shadow framebuffer incomplete");
+        Viewport(0,0,2048,2048);
+        Enable(depth_test);
+        Clear(depth_bit);
+        Uniform1i(mode,0);
+        DrawArrays(triangles,0,vertices);
+        BindFramebuffer(framebuffer,0);
+        BindTexture(texture,shadow);
+        check("Shadow pass");
+    }
+
+public:
+    template<class Resolver>
+    Renderer(Resolver resolve,const Mesh& mesh) {
+#define LOAD(ret,name,...) name=reinterpret_cast<decltype(name)>(resolve("gl" #name)); \
+        if (!name) throw std::runtime_error("OpenGL 3.3 required, missing gl" #name);
+        RANGE_FUNCTIONS(LOAD)
+#undef LOAD
+        std::cout << "OpenGL " << GetString(0x1F02) << " device=" << GetString(0x1F01)
+                  << " triangles=" << mesh.size()/3 << std::endl;
+        program=CreateProgram();
+        compile(0x8B31,vertex_source);
+        compile(0x8B30,fragment_source);
+        LinkProgram(program);
+        int ok=0;
+        GetProgramiv(program,0x8B82,&ok);
+        if (!ok) {
+            char log[4096]{};
+            GetProgramInfoLog(program,sizeof(log),nullptr,log);
+            throw std::runtime_error(std::string("Shader link: ")+log);
+        }
+        UseProgram(program);
+        mode=GetUniformLocation(program,"mode");
+        eye=GetUniformLocation(program,"eye");
+        direction=GetUniformLocation(program,"forwardDir");
+        lateral=GetUniformLocation(program,"rightDir");
+        aspect=GetUniformLocation(program,"aspect");
+        Uniform1i(GetUniformLocation(program,"shadowMap"),0);
+        GenVertexArrays(1,&vao);
+        BindVertexArray(vao);
+        GenBuffers(1,&buffer);
+        BindBuffer(0x8892,buffer);
+        vertices=int(mesh.size());
+        BufferData(0x8892,vertices*sizeof(Vertex),mesh.data(),0x88E4);
+        static_assert(sizeof(Vertex)==7*sizeof(float));
+        for (UInt i=0;i<3;++i) {
+            VertexAttribPointer(i,i==2?1:3,0x1406,0,sizeof(Vertex),
+                                reinterpret_cast<void*>(i*3*sizeof(float)));
+            EnableVertexAttribArray(i);
+        }
+        bake();
+    }
+    Renderer(const Renderer&)=delete;
+    Renderer& operator=(const Renderer&)=delete;
+    ~Renderer() {
+        UseProgram(0);
+        DeleteFramebuffers(1,&fbo);
+        DeleteTextures(1,&shadow);
+        DeleteVertexArrays(1,&vao);
+        DeleteBuffers(1,&buffer);
+        DeleteProgram(program);
+    }
+    void draw(const Player& p,int width,int height) {
+        if (width<=0 || height<=0) return;
+        auto at=p.camera();
+        float c=std::cos(p.yaw),s=std::sin(p.yaw),v=std::cos(p.pitch);
+        Viewport(0,0,width,height);
+        Uniform3f(eye,at.x,at.y,at.z);
+        Uniform3f(direction,s*v,std::sin(p.pitch),-c*v);
+        Uniform3f(lateral,c,0,s);
+        Uniform1f(aspect,float(width)/height);
+        Clear(colour_bit|depth_bit);
+        Disable(depth_test);
+        Uniform1i(mode,2);
+        DrawArrays(triangles,0,3);
+        Enable(depth_test);
+        Uniform1i(mode,1);
+        DrawArrays(triangles,0,vertices);
+        check("Scene");
+    }
+    std::vector<Byte> capture(int width,int height) {
+        std::vector<Byte> pixels(std::size_t(width)*height*4);
+        ReadPixels(0,0,width,height,0x1908,0x1401,pixels.data());
+        check("Readback");
+        return pixels;
+    }
+};
+#undef RANGE_CALL
+#undef RANGE_FUNCTIONS
+} // namespace top::range

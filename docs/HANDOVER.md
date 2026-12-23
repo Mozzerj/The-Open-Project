@@ -1,4 +1,30 @@
-# Windows launcher 3 · 23 December 2026
+# Ridge 01 · 23 December 2026
+
+Parent fc12f98, main. First playable 3D engine experiment. The new default
+Windows-Test.bat builds Ridge 01 and its simulation test. Yard remains a
+regression. [Windows instructions](WINDOWS.md) and [engine notes](RIDGE.md)
+describe controls, scope, files and limits.
+
+- src/range/world.hpp integrates the existing fixed-step clock with a
+  first-person controller, terrain and collision. scene.hpp generates the
+  test world. renderer.hpp and shaders.hpp handle GL. windows.cpp owns WGL,
+  relative mouse input, focus, timing and replay reporting.
+- tests/range.cpp covers movement and geometry without a display.
+  tests/range_gl.cpp provides an optional Linux graphics test through
+  tests/build.py --render. docs/ridge-01.jpg is an actual starting frame.
+- Linux GCC 14.2, Mesa 25.0.7 llvmpipe OpenGL 4.5 compatibility, 1280 by
+  720, 113,458 triangles. The release suite and offscreen render passed,
+  including camera movement, replay and exact repeated-frame comparison.
+  Address and undefined behaviour checks on the simulation passed with
+  leak detection disabled. No native Windows result for Ridge yet.
+
+## Next action
+
+Check launcher 4 output for driver identification, first frame, controls,
+timings and replay. Verify behaviour on a real GPU before interpreting
+performance. Stage 02 editor triggers, networking and scripting remain open.
+
+## Windows launcher 3 · fc12f98
 
 The Windows log for 08473be ended immediately after the marker before
 VsDevCmd. No exit code, compilation or scene result was recorded. The
@@ -11,9 +37,9 @@ setting PATH, INCLUDE and LIB inside setlocal. Compiler discovery, header
 checks and SDK setup have separate log markers. No engine changes.
 See [Windows steps](WINDOWS.md).
 
-Linux checks cover launcher structure and the existing portable tests.
-Native execution remains unverified. Next check the launcher 3 log for
-the first missing marker or compiler diagnostic, then the replay result.
+The owner’s Windows log confirmed MSVC x64, the SDK, Yard compilation
+and replay. Additional tests had just started at the end of that log.
+The 3D launcher retains the working compiler discovery.
 
 ## Windows launcher 2 · 08473be
 

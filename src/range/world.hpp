@@ -1,0 +1,138 @@
+#pragma once
+#include "../fixed_step.hpp"
+#include <algorithm>
+#include <cmath>
+#include <vector>
+
+namespace top::range {
+struct Vec {
+    float x{}, y{}, z{};
+    Vec operator+(Vec b) const { return {x+b.x,y+b.y,z+b.z}; }
+    Vec operator-(Vec b) const { return {x-b.x,y-b.y,z-b.z}; }
+    Vec operator*(float k) const { return {x*k,y*k,z*k}; }
+    bool operator==(const Vec&) const = default;
+};
+inline float length2(float x, float z) { return x*x + z*z; }
+inline float saturate(float x) { return std::clamp(x,0.f,1.f); }
+inline float height_node(int ix, int iz) {
+    float x = float(ix), z = float(iz);
+    float d = std::sqrt(length2(x,z));
+    float fade = saturate((d-44)/35);
+    // Level service road through the floor of the valley.
+    float verge = saturate((std::abs(x)-4)/16);
+    return fade*verge*(5 + 3*std::sin(.075f*x+.08f*z) + 2*std::sin(.11f*z-.06f*x)
+                 + .7f*std::sin(.25f*x)*std::cos(.23f*z)+.14f*std::sin(x*.91f+z*.38f));
+}
+
+// Match the two triangles emitted per two-metre cell, including negative cells.
+inline float ground(float x, float z) {
+    int i = int(std::floor(x/2))*2, j = int(std::floor(z/2))*2;
+    float a = (x-i)/2, b = (z-j)/2;
+    auto l = height_node(i,j), r = height_node(i+2,j+2);
+    return a >= b ? l*(1-a)+height_node(i+2,j)*(a-b)+r*b
+                  : l*(1-b)+height_node(i,j+2)*(b-a)+r*a;
+}
+struct Box { Vec lo, hi; };
+enum Keys : unsigned { forward=1, back=2, left=4, right=8, sprint=16, crouch=32, jump=64, reset=128 };
+struct Input {
+    unsigned keys{};
+    int mx{}, my{};
+    bool operator==(const Input&) const = default;
+};
+struct Player {
+    Vec feet{0,0,18}, velocity{};
+    float yaw{}, pitch{-.035f}, eye=1.68f;
+    bool grounded=true;
+    Vec camera() const { return feet + Vec{0,eye,0}; }
+    bool operator==(const Player&) const = default;
+};
+struct World {
+    std::vector<Box> solids;
+    bool clear(Vec p, float height) const {
+        if (std::abs(p.x)>114 || std::abs(p.z)>114) return false;
+        for (auto b : solids) {
+            if (p.y>=b.hi.y || p.y+height<=b.lo.y) continue;
+            float dx=p.x-std::clamp(p.x,b.lo.x,b.hi.x);
+            float dz=p.z-std::clamp(p.z,b.lo.z,b.hi.z);
+            if (length2(dx,dz)<.32f*.32f) return false;
+        }
+        return true;
+    }
+    bool tick(Player& p, Input in) const {
+        if (in.keys>255) return false;
+        if (in.keys&reset) { p=Player{}; return true; }
+        p.yaw=std::remainder(p.yaw+in.mx*.0022f,6.2831853f);
+        p.pitch=std::clamp(p.pitch-in.my*.0022f,-1.49f,1.49f);
+        auto k=in.keys;
+        float eye=(k&crouch) ? 1.05f : 1.68f;
+        float next_eye=p.eye+std::clamp(eye-p.eye,-.04f,.04f);
+        if (clear(p.feet,next_eye+.14f)) p.eye=next_eye;
+        float f=float(bool(k&forward))-float(bool(k&back));
+        float s=float(bool(k&right))-float(bool(k&left));
+        float speed=(k&crouch) ? 1.8f : (k&sprint) ? 6.4f : 3.6f;
+        if (f && s) speed*=.70710678f;
+        float c=std::cos(p.yaw), t=std::sin(p.yaw);
+        float accel=p.grounded ? .29f : .035f;
+        auto& v=p.velocity;
+        v.x+=std::clamp((t*f+c*s)*speed-v.x,-accel,accel);
+        v.z+=std::clamp((t*s-c*f)*speed-v.z,-accel,accel);
+        if ((k&jump) && !(k&crouch) && p.grounded) { v.y=3.25f; p.grounded=false; }
+        // Separate axes allow sliding along walls. Max step is below the body radius.
+        for (int axis=0;axis<2;++axis) {
+            Vec q=p.feet;
+            float& velocity=axis ? v.z : v.x;
+            (axis ? q.z : q.x)+=velocity*.01f;
+            float floor=ground(q.x,q.z);
+            if (p.grounded || q.y<floor) q.y=floor;
+            if (clear(q,p.eye+.14f)) p.feet=q;
+            else velocity=0;
+        }
+        v.y-=.0981f;
+        float floor=ground(p.feet.x,p.feet.z);
+        Vec q=p.feet;
+        q.y=std::max(floor,q.y+v.y*.01f);
+        if (clear(q,p.eye+.14f)) p.feet=q;
+        else v.y=0;
+        p.grounded=p.feet.y<=floor;
+        if (p.grounded) v.y=0;
+        return true;
+    }
+};
+
+struct Run { Input input; int ticks; Player end; };
+class Simulation {
+    const World& world_;
+    FixedStep clock_{std::chrono::milliseconds(10),8};
+    std::vector<Run> tape_;
+    Player player_;
+public:
+    explicit Simulation(const World& world) : world_(world) { clock_.start(); }
+    const Player& player() const { return player_; }
+    auto ticks() const { return clock_.completed(); }
+    bool pump(std::chrono::nanoseconds elapsed, Input& input) {
+        return clock_.pump(elapsed,[&](auto) {
+            if (!world_.tick(player_,input)) return false;
+            if (tape_.empty() || tape_.back().input!=input || tape_.back().ticks>=60000)
+                tape_.push_back({input,0,{}});
+            ++tape_.back().ticks;
+            tape_.back().end=player_;
+            input.mx=input.my=0;
+            input.keys &= ~(jump|reset);
+            return true;
+        });
+    }
+    bool verify() {
+        if (!clock_.stop()) return false;
+        Player replay;
+        std::int64_t n=0;
+        for (const auto& r:tape_) {
+            for (int i=0;i<r.ticks;++i) {
+                if (!world_.tick(replay,r.input)) return false;
+                ++n;
+            }
+            if (replay!=r.end) return false;
+        }
+        return n==ticks() && replay==player_;
+    }
+};
+} // namespace top::range

@@ -4,7 +4,7 @@ set "TOP_PUSHED="
 set "TOP_ROOT=%~dp0"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Yard 01 - launcher 3
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 4
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -64,28 +64,28 @@ if not exist "build\" mkdir "build" >> "%TOP_LOG%" 2>&1
 if not exist "build\" goto :failed
 set "TOP_FLAGS=/std:c++20 /EHsc /O2 /W4"
 
-set "TOP_STAGE=building the yard test"
+set "TOP_STAGE=building the 3D test"
 echo [2/5] Building and running the movement test...
->> "%TOP_LOG%" echo [2/5] Compiling tests\yard.cpp
-cl.exe %TOP_FLAGS% tests\yard.cpp /Fobuild\yard_test.obj /Febuild\yard_test.exe >> "%TOP_LOG%" 2>&1
+>> "%TOP_LOG%" echo [2/5] Compiling tests\range.cpp
+cl.exe %TOP_FLAGS% tests\range.cpp /Fobuild\range_test.obj /Febuild\range_test.exe >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
-set "TOP_STAGE=running the yard test"
->> "%TOP_LOG%" echo Running the offscreen route and replay test
-build\yard_test.exe >> "%TOP_LOG%" 2>&1
+set "TOP_STAGE=running the 3D test"
+>> "%TOP_LOG%" echo Running the terrain, collision and replay test
+build\range_test.exe >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
 
 set "TOP_STAGE=building the desktop window"
-echo [3/5] Building Yard 01...
->> "%TOP_LOG%" echo [3/5] Compiling src\yard\windows.cpp
-cl.exe %TOP_FLAGS% src\yard\windows.cpp /Fobuild\Yard.obj /Febuild\Yard.exe User32.lib Gdi32.lib >> "%TOP_LOG%" 2>&1
+echo [3/5] Building Ridge 01...
+>> "%TOP_LOG%" echo [3/5] Compiling src\range\windows.cpp
+cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe User32.lib Gdi32.lib OpenGL32.lib Psapi.lib >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
 
 set "TOP_STAGE=running the desktop window"
-echo [4/5] WASD to move, visit 1, 2, 3 in order. R resets. Esc closes.
->> "%TOP_LOG%" echo [4/5] Opening Yard 01. Press Esc to return.
-build\Yard.exe >> "%TOP_LOG%" 2>&1
+echo [4/5] WASD to move, mouse to look. Tab releases the cursor. Esc closes.
+>> "%TOP_LOG%" echo [4/5] Opening Ridge 01. Press Esc to return.
+build\Ridge.exe >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
-findstr /B /C:"Yard ticks=" /C:"PASS headless" "%TOP_LOG%"
+findstr /B /C:"Range ticks=" /C:"PASS headless" "%TOP_LOG%"
 
 set "TOP_STAGE=checking optional Python tools"
 echo [5/5] Checking for Python to run the remaining tests...
@@ -97,7 +97,7 @@ set "TOP_PY=python"
 python -c "import sys; print(sys.version); sys.exit(sys.version_info < (3,10))" >> "%TOP_LOG%" 2>&1
 if "%errorlevel%"=="0" goto :regressions
 >> "%TOP_LOG%" echo SKIP additional tests - Python 3.10 or newer unavailable
-echo Yard passed. Additional tests skipped because Python was unavailable.
+echo Ridge passed. Additional tests skipped because Python was unavailable.
 goto :finished
 
 :regressions

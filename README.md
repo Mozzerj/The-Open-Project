@@ -1,16 +1,24 @@
 # The Open Project
 
-A military sandbox in early development. **Yard 01** is the first playable
-movement test. Walk around a top-down container yard and visit three
-checkpoints. The same C++20 simulation runs with or without the display.
+A C++20 military sandbox in early development. **Ridge 01** is the first
+first-person 3D test. Explore a road through a supply depot and the
+surrounding hills. The simulation uses a fixed time step and runs without
+a graphics context. The desktop client adds an OpenGL view.
+
+![Ridge 01, actual offscreen starting frame](docs/ridge-01.jpg)
 
 ## Windows quick start
 
-Extract the complete project and double-click **Windows-Test.bat**.
-It needs Visual Studio 2022+ or Build Tools with Desktop development with
-C++ and a Windows SDK. The launcher builds and runs the scene directly.
-Python 3.10+ enables additional tests after the window closes. Use **WASD** to move, **R** to reset and **Esc** to exit.
-See [Windows test instructions](docs/WINDOWS.md) for the route and log.
+Update the complete project and double-click **Windows-Test.bat**. You
+need Visual Studio 2022+ or Build Tools with Desktop development with C++,
+a Windows SDK and a driver supporting OpenGL 3.3. Python 3.10+ enables
+additional tests after the window closes. No asset downloads are needed.
+
+Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
+crouch. **Space** jumps, **R** resets, **Tab** releases the mouse,
+and **Esc** closes the window and checks the replay.
+
+[Windows test instructions](docs/WINDOWS.md) · [3D engine notes](docs/RIDGE.md)
 
 ## Build and test
 
@@ -29,8 +37,10 @@ py -3 tests\build.py
 py -3 tests\measure.py build\probe.exe build\run-001.csv
 ```
 
-The first command builds six C++20 test executables and runs the tests.
-Windows also builds the native yard window. Linux runs the scene offscreen.
+The first command runs seven C++20 tests, including the earlier top-down
+yard regression. Windows also builds the native Ridge window. On Linux,
+add `--render` to `python3 tests/build.py` for the optional offscreen EGL
+test. The standard suite has no graphics dependency.
 Python is only used for tooling. The expected negative test prints a work
 mismatch at tick 3001. Measurement is optional and requires a new output
 filename each time. It alternates steady and stalled runs and rejects missing

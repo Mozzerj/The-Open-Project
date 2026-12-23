@@ -1,0 +1,185 @@
+#pragma once
+#include "world.hpp"
+#include <array>
+#include <cstdint>
+
+namespace top::range {
+struct Vertex { Vec pos, colour; float material; };
+using Mesh = std::vector<Vertex>;
+inline Vec rgb(unsigned c) {
+    return {float(c>>16)/255,float((c>>8)&255)/255,float(c&255)/255};
+}
+struct Scene {
+    World world;
+    Mesh mesh;
+    std::uint32_t seed=417;
+    float random() { seed=seed*1664525u+1013904223u; return float(seed>>8)/16777216; }
+    void tri(Vec a,Vec b,Vec c,Vec colour,float m=0) {
+        for (auto p:{a,b,c}) mesh.push_back({p,colour,m});
+    }
+    void quad(Vec a,Vec b,Vec c,Vec d,Vec colour,float m=0) {
+        tri(a,b,c,colour,m); tri(a,c,d,colour,m);
+    }
+    // Ground-centred boxes. Only the main solids enter the collision world.
+    void box(float x,float y,float z,float w,float h,float d,unsigned colour,
+             bool solid=false,float m=2) {
+        Vec a{x-w/2,y,z-d/2}, b{x+w/2,y+h,z+d/2};
+        if (solid) world.solids.push_back({a,b});
+        Vec u{w,0,0},v{0,h,0},s{0,0,d},c=rgb(colour);
+        quad(a,a+u,a+u+v,a+v,c,m);
+        quad(a,a+s,a+s+v,a+v,c,m);
+        quad(b,b-u,b-u-v,b-v,c,m);
+        quad(b,b-s,b-s-v,b-v,c,m);
+        quad(a+v,a+v+u,b,a+v+s,c,m);
+        quad(a,a+u,a+u+s,a+s,c*.7f,m);
+    }
+    void beam(Vec a,Vec b,float w,unsigned colour) {
+        Vec u{w,0,0},v{0,0,w},c=rgb(colour);
+        quad(a-u,b-u,b+u,a+u,c);
+        quad(a-v,b-v,b+v,a+v,c);
+    }
+    void container(float x,float y,float z,unsigned paint) {
+        box(x,y,z,2.5f,2.6f,6.1f,paint,true);
+        for (int side:{-1,1}) {
+            for (int i=-13;i<=13;++i)
+                box(x+side*1.25f,y+.12f,z+i*.21f,.065f,2.36f,.12f,paint);
+            for (float h:{0.f,2.48f})
+                box(x+side*1.25f,y+h,z,.10f,.12f,6.2f,0x343d39);
+            float face=z+side*3.06f;
+            for (int k=-1;k<=1;++k)
+                box(x+k*1.19f,y,face,.055f,2.61f,.08f,0x303734);
+            for (float off:{-.94f,-.31f,.31f,.94f}) {
+                box(x+off,y+.08f,face,.044f,2.44f,.09f,0xb1b4a4);
+                box(x+off,y+.91f,face,.22f,.055f,.13f,0x40443f);
+            }
+            box(x+.62f,y+1.79f,face,.42f,.25f,.055f,0xe9dec1);
+            for (int i=0;i<3;++i)
+                box(x+.61f,y+1.83f+i*.066f,face,.32f,.018f,.065f,0x393934);
+            box(x-.54f,y+1.24f,face,.29f,.25f,.055f,0xe1a132);
+        }
+    }
+    void tower(float x,float z) {
+        constexpr unsigned steel=0x494e45;
+        for (int a:{-1,1}) for (int b:{-1,1}) {
+            float px=x+a*1.65f,pz=z+b*1.65f;
+            box(px,0,pz,.35f,6,.35f,steel,true);
+            box(px,0,pz,.65f,.7f,.65f,0x99978b,true);
+            beam({px,.6f,pz},{x-a*1.65f,5.7f,pz},.08f,steel);
+            beam({px,.6f,pz},{px,5.7f,z-b*1.65f},.08f,steel);
+        }
+        // Concrete plinth closes off the braced footprint.
+        box(x,0,z,3.65f,1.15f,3.65f,0xaaa795,true);
+        box(x,5.8f,z,5.4f,.32f,5.4f,steel);
+        box(x,6.12f,z,4,1.15f,4,0xb4ac88);
+        box(x,7.27f,z,4,1.18f,4,0x385460,false,4);
+        box(x,8.45f,z,4.9f,.24f,4.9f,steel);
+        for (int a:{-1,1}) {
+            for (int i=-2;i<=2;++i) {
+                box(x+i,7.22f,z+a*2,.075f,1.25f,.09f,steel);
+                box(x+a*2,7.22f,z+i,.09f,1.25f,.075f,steel);
+                box(x+i*1.28f,6,z+a*2.58f,.055f,1,.055f,steel);
+                box(x+a*2.58f,6,z+i*1.28f,.055f,1,.055f,steel);
+            }
+            box(x,7,z+a*2.58f,5.2f,.055f,.055f,steel);
+            box(x+a*2.58f,7,z,.055f,.055f,5.2f,steel);
+        }
+        box(x-1,8.6f,z,.09f,4.5f,.09f,steel);
+        for (int i=0;i<4;++i) box(x-1,10+i*.7f,z,1.55f-i*.27f,.055f,.055f,steel);
+        box(x-1,13,z,.15f,.19f,.15f,0xf34127);
+    }
+    void shed(float x,float z) {
+        box(x,0,z,13,5,12,0x78847c,true);
+        for (int a:{-1,1}) {
+            float end=z+a*6;
+            tri({x-6.5f,5,end},{x,7,end},{x+6.5f,5,end},rgb(0x69756a));
+            quad({x,7.1f,z-6.4f},{x,7.1f,z+6.4f},{x+a*6.9f,5,z+6.4f},
+                 {x+a*6.9f,5,z-6.4f},rgb(0x394345),2);
+            box(x,0,end,7.5f,4.6f,.12f,0x49514d);
+            for (int i=1;i<23;++i) box(x,i*.20f,end,7.4f,.022f,.15f,0x242c28);
+            for (int i=-5;i<=5;++i)
+                box(x+a*6.51f,3,z+i,.11f,1.13f,.91f,0x425766,false,4);
+            for (int i:{-1,1})
+                box(x+i*3.82f,0,end,.18f,4.65f,.18f,0xbba34a);
+        }
+    }
+    void power_line() {
+        constexpr unsigned pole=0x584633, cable=0x353938;
+        for (int i=0;i<=6;++i) {
+            float z=28.f-11*i;
+            box(-4.04f,0,z,.17f,6.7f,.17f,pole,true);
+            box(-4.04f,6.17f,z,1.72f,.12f,.11f,pole);
+            box(-4.04f,.7f,z,.18f,.33f,.18f,0xe0c28a);
+            for (float x:{-4.74f,-4.04f,-3.34f}) {
+                box(x,6.28f,z,.09f,.19f,.09f,0x495453);
+                if (i==6) continue;
+                auto point=[&](float t) {return Vec{x,6.47f-1.4f*t*(1-t),z-11*t};};
+                for (int j=0;j<8;++j)
+                    beam(point(j/8.f),point((j+1)/8.f),.016f,cable);
+            }
+        }
+    }
+    void pine(float x,float z,float h) {
+        float y=ground(x,z);
+        box(x,y-.45f,z,.30f,h*.76f,.30f,0x4b3930,true);
+        float hue=.7f+random()*.45f;
+        for (int ring=0;ring<5;++ring) {
+            float bottom=y+h*(.15f+.15f*ring), r=h*(.195f-.025f*ring);
+            Vec peak{x,bottom+h*(.43f-.04f*ring),z};
+            for (int i=0;i<10;++i) {
+                float a=i*.628319f+ring*1.2f;
+                float span=r*(.76f+.42f*random());
+                auto branch=[&](float angle) {
+                    return Vec{x+span*std::cos(angle),bottom-random()*.55f,z+span*std::sin(angle)};
+                };
+                tri(peak,branch(a),branch(a+.84f),rgb(0x35503c)*(hue+ring*.055f),5);
+            }
+        }
+    }
+    Scene() {
+        mesh.reserve(550000);
+        for (int z=-144;z<144;z+=2) for (int x=-144;x<144;x+=2) {
+            auto node=[](int i,int j){return Vec{float(i),height_node(i,j),float(j)};};
+            quad(node(x,z),node(x+2,z),node(x+2,z+2),node(x,z+2),rgb(0xffffff),1);
+        }
+        // Distant ridges outside the traversable area.
+        auto ridge=[](int i,int j) {
+            float a=i*.015625f, d=127.f+j*9;
+            float h=std::max(0.f,std::sin((j-2)*.115f))*(47+16*std::sin(9*a+.085f*j)
+                   +11*std::cos(18*a)+6*std::sin(39*a+j*.25f)+4*std::sin(81*a+j*.67f)+3*std::cos(51*a-j*.9f));
+            return Vec{d*std::sin(a),h-6,d*std::cos(a)};
+        };
+        for (int i=0;i<403;++i) for (int j=0;j<31;++j)
+            quad(ridge(i,j),ridge(i+1,j),ridge(i+1,j+1),ridge(i,j+1),rgb(0x757d79),6);
+        container(-5.7f,0,7,0xb14a2b);
+        container(-8.5f,0,7,0x536753);
+        container(-8.5f,2.6f,7,0x3f6270);
+        container(6.7f,0,11,0x466462);
+        container(9.4f,0,11,0xa18a52);
+        container(8,0,-20,0xba5734);
+        container(10.7f,0,-20,0x4e6768);
+        power_line();
+        tower(7,-5);
+        shed(-14,-12);
+        shed(19,-9);
+        for (int side:{-1,1}) {
+            for (float z:{4.f,-10.f,-25.f}) {
+                float x=side*3.1f;
+                box(x,0,z,2.5f,.91f,.65f,0xb8b6a7,true);
+                box(x,.45f,z,2.38f,.28f,.68f,0xf8b52f,false,3);
+            }
+            for (int i=-5;i<=5;++i) {
+                float z=i*6.f;
+                box(side*28.f,0,z,.15f,2.3f,.15f,0x404745,true);
+                if (i<5) world.solids.push_back({{side*28.f-.02f,0,z},{side*28.f+.02f,2.25f,z+6}});
+                if (i<5) for (float y:{.45f,1.6f,2.2f})
+                    box(side*28.f,y,z+3,.04f,.045f,6,0x5c6259);
+            }
+        }
+        for (int i=0;i<630;++i) {
+            float x=random()*246-123,z=random()*246-123;
+            if (length2(x,z)<37*37 || std::abs(x)<5) continue;
+            pine(x,z,5+random()*9);
+        }
+    }
+};
+} // namespace top::range

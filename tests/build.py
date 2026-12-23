@@ -25,17 +25,23 @@ def build(name, source, *libraries):
             f"/Fo{out / name}.obj", f"/Fe{target}", "Psapi.lib", *libraries)
     else:
         run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-Wall",
-            "-pthread", "-Wextra", "-Wpedantic", "-Werror", source, "-o", target)
+            "-pthread", "-Wextra", "-Wpedantic", "-Werror", source, "-o", target, *libraries)
     return target
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--regressions-only", action="store_true",
-                        help="skip Yard when the native Windows launcher already ran it")
-    regressions_only = parser.parse_args().regressions_only
+                        help="skip Ridge when the native Windows launcher already ran it")
+    parser.add_argument("--render", action="store_true",
+                        help="also run the Linux EGL offscreen graphics test")
+    args = parser.parse_args()
+    if args.render and windows:
+        parser.error("Use Windows-Test.bat for the native graphics test")
+    regressions_only = args.regressions_only
     if not regressions_only:
-        run(build("yard_test", "tests/yard.cpp"))
+        run(build("range_test", "tests/range.cpp"))
+    run(build("yard_test", "tests/yard.cpp"))
     run(build("runtime", "tests/runtime.cpp"))
     run(build("entities", "tests/entities.cpp"))
     run(build("movement", "tests/movement.cpp"))
@@ -45,5 +51,9 @@ if __name__ == "__main__":
     print("PASS spatial reuse and capacity recovery", flush=True)
     run(sys.executable, "tests/check.py", build("probe", "src/probe.cpp"))
     if windows and not regressions_only:
-        build("Yard", "src/yard/windows.cpp", "User32.lib", "Gdi32.lib")
+        build("Ridge", "src/range/windows.cpp", "User32.lib", "Gdi32.lib", "OpenGL32.lib")
+    if args.render:
+        gl = build("range_gl", "tests/range_gl.cpp", "-l:libEGL.so.1")
+        subprocess.run([gl, out / "ridge.ppm"], cwd=root, check=True, timeout=120,
+                       env={**os.environ, "EGL_PLATFORM": "surfaceless"})
     print("PASS additional tests" if regressions_only else "PASS automated suite", flush=True)
