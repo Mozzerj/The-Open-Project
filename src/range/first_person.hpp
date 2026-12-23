@@ -11,32 +11,26 @@ struct Handling {
 inline Handling handling(const Player& p,const Rifle& gun) {
     float t=1-float(gun.loading)/Rifle::reloadTime;
     auto ramp=[&](float a,float b){ return ease((t-a)/(b-a)); };
-    float roll=ramp(.02f,.25f)-ramp(.76f,1);
+    float settle=ramp(0,.21f)-ramp(.80f,1);
     float grip=ramp(.07f,.26f)-ramp(.74f,.94f);
     float away=ramp(.26f,.47f)-ramp(.54f,.74f);
-    float low=p.lowered*(1-roll),a=-.79f*roll;
+    // Let the muzzle settle below the sightline. Keep the full low-ready
+    // angle when sprinting or beside cover, including during a reload.
+    float low=p.lowered+(1-p.lowered)*.14f*settle;
     Frame gunFrame=Frame{}.pitch(.73f*low);
     Vec pivot{0,-.07f,.18f};
     gunFrame.o=pivot-gunFrame.point(pivot)
               +Vec{.16f*(1-p.aim)+.065f*low,-.10f*(1-p.aim)-.085f*low,-p.kick*1.3f};
-    // Cant about the receiver, exposing the magazine well on the left.
-    Vec centre{0,-.09f,.32f};
-    Vec fixed=gunFrame.point(centre);
-    Vec x=gunFrame.x,y=gunFrame.y;
-    gunFrame.x=x*std::cos(a)+y*std::sin(a);
-    gunFrame.y=y*std::cos(a)-x*std::sin(a);
-    gunFrame=gunFrame.turn(-.59f*roll);
-    gunFrame.o=gunFrame.o+(fixed-gunFrame.point(centre))+Vec{-.02f,.114f,.123f}*roll;
     // Small motion around the muzzle leaves the camera and aimed sight still.
     Vec tip{0,-.07f,.72f},muzzle=gunFrame.point(tip);
-    float phase=p.stride*2*pi,amount=length(p.gait)*(1-p.aim)*(1-roll);
+    float phase=p.stride*2*pi,amount=length(p.gait)*(1-p.aim)*(1-.6f*settle);
     gunFrame=gunFrame.turn(.023f*amount*std::sin(phase)).pitch(.016f*amount*std::cos(2*phase));
     gunFrame.o=gunFrame.o+(muzzle-gunFrame.point(tip));
     Frame mag=gunFrame.at({0,-.19f*away,0});
-    mag.o=mag.o+Vec{-.13f,-.29f,-.16f}*ease((away-.32f)/.68f);
+    mag.o=mag.o+Vec{-.19f,-.18f,-.12f}*ease((away-.32f)/.68f);
     Frame left=gunFrame;
     left.o=blend(gunFrame.point({-.044f,-.122f,.47f}),mag.point({-.039f,-.21f,.346f}),grip)
-           +Vec{-.057f,-.045f,0}*(4*grip*(1-grip));
+           +Vec{-.103f,-.014f,.018f}*(4*grip*(1-grip));
     return {gunFrame,mag,left,gunFrame.at({.033f,-.184f,.217f})};
 }
 
@@ -47,7 +41,24 @@ inline Frame bodyBase(const Player& p) {
     Vec side=p.lateral();
     return {view(p.feet-p.camera()),view(side),view({0,1,0}),view({side.z,0,-side.x})};
 }
-inline Pose bodyPose(const Player& p,const Handling& h) {
+// Sample each sole separately. The collision cylinder can already be
+// on the next tread while a trailing boot still rests on the lower one.
+inline float soleOffset(const World& world,const Player& p,Vec foot,float yaw) {
+    Vec right=p.lateral(),ahead{right.z,0,-right.x};
+    Vec ankle=p.feet+right*foot.x+ahead*foot.z;
+    Vec along=ahead*std::cos(yaw)+right*std::sin(yaw);
+    float highest=p.feet.y-.20f;
+    for(float z:{-.07f,.04f,.15f}) {
+        Vec q=ankle+along*z;
+        highest=std::max(highest,ground(q.x,q.z));
+        for(const auto& b:world.solids)
+            if(b.hi.y>highest && b.hi.y<=p.feet.y+.22f &&
+               q.x>=b.lo.x && q.x<=b.hi.x && q.z>=b.lo.z && q.z<=b.hi.z)
+                highest=b.hi.y;
+    }
+    return std::min(.22f,highest-p.feet.y);
+}
+inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     Frame base=bodyBase(p);
     float crawl=ease((1.05f-p.eye)/.63f),bend=ease((1.68f-p.eye)/.63f);
     float phase=2*pi*p.stride,walk=length(p.gait);
@@ -65,7 +76,8 @@ inline Pose bodyPose(const Player& p,const Handling& h) {
         Vec foot={s*(.135f+.07f*bend)+p.gait.x*step*.38f,
                   .105f+.112f*up+(p.grounded ? 0.f : .085f),
                   .125f-s*.056f+p.gait.z*step-1.76f*crawl};
-        pose.boot[i]=base.at(foot).turn(s*.15f).pitch(.19f*up);
+        if(p.grounded && crawl<1) foot.y+=soleOffset(world,p,foot,s*.15f)*(1-crawl);
+        pose.boot[i]=base.at(foot).turn(s*.15f).pitch(-.22f*s*swing*up);
         Vec hip=pose.pelvis.point({s*.104f,0,0});
         // Lower the leading hip on a long stride to keep the foot in reach.
         float reach=length(hip-pose.boot[i].o);
@@ -97,8 +109,6 @@ inline Pose bodyPose(const Player& p,const Handling& h) {
     return pose;
 }
 
-// Preserve the unposed coordinates so the fabric print stays on each limb.
-struct BodyVertex { Vec pos,colour; float fabric; Vec pattern; };
 struct FirstPerson {
     Mesh rifle=carbine(false),mag=magazine();
     std::array<Mesh,2> gloves;
@@ -127,16 +137,13 @@ struct FirstPerson {
             gloves[i].swap(builder.part.mesh);
         }
     }
-    int build(const Model& model,const Player& p,const Rifle& gun,std::vector<BodyVertex>& mesh) const {
+    int build(const Model& model,const World& world,const Player& p,const Rifle& gun,std::vector<BodyVertex>& mesh) const {
         mesh.clear();
         auto append=[&](const Mesh& part,const Frame& f) {
-            for(const auto& v:part) {
-                float fabric=v.colour==rgb(0x747559) ? 1.f : 0.f;
-                mesh.push_back({f.point(v.pos),v.colour,fabric,v.pos});
-            }
+            appendSection(mesh,part,f);
         };
         Handling h=handling(p,gun);
-        Pose pose=bodyPose(p,h);
+        Pose pose=bodyPose(p,h,world);
         const auto& parts=model.sections;
         append(parts[0],pose.pelvis);
         append(parts[1],pose.chest);

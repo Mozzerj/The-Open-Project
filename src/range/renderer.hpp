@@ -49,12 +49,12 @@ class Renderer {
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
     const Sight& sight;
+    const World& world;
     UInt sheet{},actorVao{},actorBuffer{};
     infantry::Model patrol{true},guard{false};
     infantry::FirstPerson body{patrol};
     UInt bodyVao{},bodyBuffer{};
-    Mesh animated;
-    std::vector<infantry::BodyVertex> local;
+    std::vector<infantry::BodyVertex> animated,local;
     std::int64_t lastPose=-1;
     void layout(int stride=sizeof(Vertex)) {
         for (UInt i=0;i<3;++i) {
@@ -63,13 +63,20 @@ class Renderer {
             EnableVertexAttribArray(i);
         }
     }
+    void bodyLayout() {
+        using infantry::BodyVertex;
+        layout(sizeof(BodyVertex));
+        VertexAttribPointer(3,3,0x1406,0,sizeof(BodyVertex),
+                            reinterpret_cast<void*>(offsetof(BodyVertex,pattern)));
+        EnableVertexAttribArray(3);
+    }
     void updateActors(std::int64_t tick) {
         if (tick==lastPose) return;
         animated.clear();
         patrol.skin(infantry::animate(0,tick),animated);
         guard.skin(infantry::animate(1,tick),animated);
         BindBuffer(0x8892,actorBuffer);
-        BufferData(0x8892,animated.size()*sizeof(Vertex),animated.data(),0x88E0);
+        BufferData(0x8892,animated.size()*sizeof(infantry::BodyVertex),animated.data(),0x88E0);
         lastPose=tick;
     }
     int hitCount{},hitList{},cachedShots=-1;
@@ -125,7 +132,9 @@ class Renderer {
 
 public:
     template<class Resolver>
-    Renderer(Resolver resolve,const Mesh& mesh,const Sight& geometry) : sight(geometry) {
+    Renderer(Resolver resolve,const Scene& scene,const Sight& geometry)
+        : sight(geometry),world(scene.world) {
+        const auto& mesh=scene.mesh;
 #define LOAD(ret,name,...) name=reinterpret_cast<decltype(name)>(resolve("gl" #name)); \
         if (!name) throw std::runtime_error("OpenGL 3.3 required, missing gl" #name);
         RANGE_FUNCTIONS(LOAD)
@@ -179,16 +188,12 @@ public:
         BindVertexArray(bodyVao);
         GenBuffers(1,&bodyBuffer);
         BindBuffer(0x8892,bodyBuffer);
-        using infantry::BodyVertex;
-        layout(sizeof(BodyVertex));
-        VertexAttribPointer(3,3,0x1406,0,sizeof(BodyVertex),
-                            reinterpret_cast<void*>(offsetof(BodyVertex,pattern)));
-        EnableVertexAttribArray(3);
+        bodyLayout();
         GenVertexArrays(1,&actorVao);
         BindVertexArray(actorVao);
         GenBuffers(1,&actorBuffer);
         BindBuffer(0x8892,actorBuffer);
-        layout();
+        bodyLayout();
         BindVertexArray(vao);
         bake();
     }
@@ -271,7 +276,7 @@ public:
             DrawArrays(triangles,0,3);
         }
         if (showBody && !p.observing) {
-            int lowerCount=body.build(patrol,p,gun,local);
+            int lowerCount=body.build(patrol,world,p,gun,local);
             BindVertexArray(bodyVao);
             BindBuffer(0x8892,bodyBuffer);
             BufferData(0x8892,local.size()*sizeof(infantry::BodyVertex),local.data(),0x88E0);

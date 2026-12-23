@@ -56,7 +56,8 @@ including active rounds. The simulation has no graphics dependency.
 
 **viewmodel.hpp** generates the carbine and detachable magazine.
 **first_person.hpp** places the weapon, magazine and gloved hands in
-one moving frame. The 150-tick reload uses the rifle timer. A single
+one moving frame. The 150-tick reload uses the rifle timer. The rifle
+dips slightly from the hip and stays down if already at low ready. A single
 magazine mesh leaves the frame and returns as the replacement. The
 existing insertion cue and ammunition transfer occur at reload completion.
 The armed sleeves and rifle use separate depth from the environment
@@ -182,8 +183,10 @@ and relaxed arms use the infantry model in eye space. The camouflage
 uses unposed coordinates so the pattern stays attached during movement.
 
 The body is hidden during rangefinder magnification. This rig is for
-first-person viewing only. Foot height uses the player support plane, so
-individual boots can float or intersect stairs. Hands use fixed finger
+first-person viewing only. Each grounded boot samples the heel, middle
+and toe against terrain and solid boxes. The vertical correction is
+limited to 20 cm down and 22 cm up. Visible gaps can remain on steep
+slopes and at drops. Hands use fixed finger
 poses. Equipment switching is instant.
 
 ## Infantry animation preview
@@ -195,7 +198,8 @@ Movement, bullets and rangefinder rays pass through the models.
 
 Each model has 16 rigid sections. The walker alternates planted feet
 every half second and turns in four steps at each end of a 16-second
-loop. The guard repeats an eight-second scan and crouch. The rifle
+loop. The head and shoulders lead the turns. The guard pauses between
+glances during an eight-second scan and crouch cycle. The rifle
 defines both hand positions. Two-link inverse kinematics place elbows
 and knees between the body and those hand and foot anchors. The renderer
 uploads each new pose once and reuses it in the main view and optic.

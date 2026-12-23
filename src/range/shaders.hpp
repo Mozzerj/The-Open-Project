@@ -67,6 +67,7 @@ void main(){
         gl_Position=vec4(p,.999999,1.);
         return;
     }
+    cloth=pattern;
     world=position;
     colour=tint;
     kind=int(material);
@@ -185,6 +186,17 @@ vec3 optics(vec2 p){
     discard;
     return vec3(0.);
 }
+vec3 surfaceColour(){
+    if(kind!=10 && kind!=11) return colour;
+    vec2 uv=(cloth.xy+cloth.z*vec2(.69,-.72))*vec2(13.,19.);
+    float patch=.62*noise(uv)+.26*noise(uv*3.4)+.12*noise(uv*9.);
+    float blur=clamp(length(fwidth(uv))*.27,.016,.23);
+    vec3 paint=mix(vec3(.24,.235,.17),vec3(.385,.41,.28),smoothstep(.36-blur,.36+blur,patch));
+    paint=mix(paint,vec3(.51,.46,.335),smoothstep(.56-blur,.56+blur,patch));
+    paint=mix(paint,vec3(.62,.575,.44),smoothstep(.69-blur,.69+blur,patch));
+    if(kind==11) paint=paint*vec3(1.11,1.,.96)+vec3(.03,.017,.012);
+    return mix(paint,colour,smoothstep(.5,1.9,length(fwidth(uv))));
+}
 void main(){
     if(mode==0) return;
     if(mode==8){
@@ -216,15 +228,7 @@ void main(){
         float lighting=.57+.65*abs(dot(n,normalize(vec3(-.42,.9,.25))));
         float grain=hash(floor((world.xy+world.z)*1150.));
         vec3 bounce=effects.x*vec3(.52,.24,.06)*smoothstep(.14,.64,world.z);
-        vec3 paint=colour;
-        if(kind==1){
-            vec2 uv=(cloth.xy+cloth.z*vec2(.69,-.72))*vec2(13.,19.);
-            float patch=.62*noise(uv)+.26*noise(uv*3.4)+.12*noise(uv*9.);
-            float blur=clamp(length(fwidth(uv))*.27,.016,.23);
-            paint=mix(vec3(.24,.235,.17),vec3(.385,.41,.28),smoothstep(.36-blur,.36+blur,patch));
-            paint=mix(paint,vec3(.51,.46,.335),smoothstep(.56-blur,.56+blur,patch));
-            paint=mix(paint,vec3(.62,.575,.44),smoothstep(.69-blur,.69+blur,patch));
-        }
+        vec3 paint=surfaceColour();
         outputColour=vec4(paint*lighting*(.95+.1*grain)+bounce,1.);
         return;
     }
@@ -259,7 +263,7 @@ void main(){
     vec3 view=eye-world;
     if(dot(n,view)<0.) n=-n;
     float dist=length(view);
-    vec3 albedo=colour;
+    vec3 albedo=surfaceColour();
     vec2 p=world.xz;
     // Fade detail that is finer than a screen pixel at shallow view angles.
     float footprint=max(length(dFdx(p)),length(dFdy(p)));

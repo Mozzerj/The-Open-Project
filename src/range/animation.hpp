@@ -58,12 +58,13 @@ inline Pose animate(int actor,std::int64_t tick) {
     Pose p;
     float t=float(tick%1600)*.01f;
     float breathing=std::sin(t*pi*.5f);
-    float bend=0,raise=0,twist=0,bob=0;
+    float bend=0,raise=0,twist=0,bob=0,lead=0;
     Frame root;
     if (actor==0) {
         // Half-second contacts. Only the airborne foot interpolates.
         int n=int((tick/50)%32);
         float f=float(tick%50)/50, wave=std::sin(pi*f);
+        wave*=wave;
         auto a=route(n),b=route(n+1);
         float yaw=(n==31 ? 2*pi : b.yaw);
         root=Frame{blend((route(n-1).pos+a.pos)*.5f,(a.pos+b.pos)*.5f,f)}.turn(a.yaw+(yaw-a.yaw)*ease(f));
@@ -72,9 +73,12 @@ inline Pose animate(int actor,std::int64_t tick) {
         float start=route(n-1).yaw,end=route(n+1).yaw;
         if (end<start) end+=2*pi;
         Vec foot=blend(from.o,to.o,ease(f))+Vec{0,.115f*wave,0};
-        p.boot[1-n%2]=Frame{foot}.turn(start+(end-start)*ease(f)).pitch(.19f*std::sin(2*pi*f));
-        twist=.105f*std::cos(2*pi*t);
-        bob=.037f*wave;
+        p.boot[1-n%2]=Frame{foot}.turn(start+(end-start)*ease(f)).pitch(.24f*wave*std::sin(2*pi*f));
+        // Look into each turn before the shoulders and feet follow.
+        float turn=std::fmod(t,8.f);
+        lead=.61f*(ease((turn-5.4f)/.62f)-ease((turn-7.1f)/.76f));
+        twist=.09f*std::cos(2*pi*t);
+        bob=.029f*wave;
         root.o=root.o+root.x*(-.036f*std::sin(2*pi*t));
     } else {
         root=Frame{{2.35f,0,13.55f}}.turn(-.48f);
@@ -83,19 +87,22 @@ inline Pose animate(int actor,std::int64_t tick) {
         bend=ease((phase-2.7f)/.85f)-ease((phase-5.65f)/.9f);
         raise=ease((phase-1.5f)/.8f)-ease((phase-5.1f)/.65f);
         twist=.12f*std::sin(t*pi*.25f);
+        // Pause at each end of a scan instead of rotating constantly.
+        lead=.48f*(ease(phase/.45f)-ease((phase-1.06f)/.46f))
+            -.54f*(ease((phase-6.1f)/.52f)-ease((phase-7.42f)/.58f));
         root.o=root.o+root.x*(.024f*breathing);
     }
-    p.pelvis=root.at({0,.90f+bob-.32f*bend,-.118f*bend}).turn(twist);
-    p.chest=p.pelvis.at({0,.085f+.006f*breathing,0}).turn(-1.65f*twist).pitch(.085f+.34f*bend);
+    p.pelvis=root.at({0,.90f+bob-.29f*bend,-.145f*bend}).turn(twist);
+    p.chest=p.pelvis.at({0,.085f+.006f*breathing,0}).turn(-1.65f*twist+.28f*lead).pitch(.085f+.34f*bend);
     p.head=p.chest.at({0,.64f,.032f}).pitch(-.07f-.31f*bend)
-        .turn((1-raise)*.39f*std::sin(t*pi*.75f));
+        .turn(lead+(actor==0 ? .20f*std::sin(t*pi*.75f) : 0));
     // Both hands attach to the same moving weapon before solving elbows.
     p.weapon=p.chest.at({-.14f+.045f*raise,.335f+.177f*raise,.105f})
         .turn(.84f*(1-raise)).pitch(.39f*(1-raise)-.31f*bend);
     for(int i:{0,1}) {
         float sign=i ? 1.f : -1.f;
         Vec hip=p.pelvis.point({sign*.105f,0,0}),ankle=p.boot[i].o;
-        Vec knee=hinge(hip,ankle,root.z+root.x*(sign*(.13f+.52f*bend)),.448f);
+        Vec knee=hinge(hip,ankle,root.z+root.x*(sign*(.13f+.24f*bend)),.448f);
         p.thigh[i]=limb(hip,knee,root.x);
         p.shin[i]=limb(knee,ankle,root.x);
         Vec shoulder=p.chest.point({sign*.202f,.443f,0});

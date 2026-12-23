@@ -1,4 +1,24 @@
-# Ridge 01 · First-person body · 23 December 2026
+# Ridge 01 · Low reload and infantry refinement · 23 December 2026
+
+Launcher 16 follows 81eb5d3. The tester preferred a clear sightline
+during reloads. The rifle now dips slightly and stays low near cover.
+Most of the magazine exchange happens below the screen.
+
+- first_person.hpp also samples the ground under each boot. renderer.hpp
+  now takes the scene so it can read collision boxes without changing
+  movement. Camera, ammo transfer and reload duration are unchanged.
+- animation.hpp leads turns with the head, eases boot lift and pauses
+  scans. infantry.hpp and shaders.hpp share the fabric pattern with
+  both depot models and add helmet, headset and knee strap details.
+- Linux passed python3 tests/build.py --render and the range test under
+  ASan and UBSan with leak detection disabled. New checks cover muzzle
+  height, screen clearance below the HUD, sole contact, head continuity
+  and a split-height ledge. Updated captures include a live reload.
+- Next, verify launcher 16 on Windows near cover and on the shed stairs.
+  Boots can still float over larger drops. The two soldiers remain
+  scripted previews without collision or damage.
+
+## Ridge 01 · First-person body · 23 December 2026
 
 Launcher 15 follows c89edf2. Look down and walk, then equip with 1,
 fire and reload with R. The README includes a captured animation.

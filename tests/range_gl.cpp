@@ -39,7 +39,7 @@ int main(int argc,char** argv) try {
         scene.box(-2.15f,0,18.55f,.5f,1.2f,.5f,0x999999);
         {
             Sight floorSight(scene.mesh);
-            Renderer plane(eglGetProcAddress,scene.mesh,floorSight);
+            Renderer plane(eglGetProcAddress,scene,floorSight);
             Player observer;
             observer.pitch=-1.45f;
             plane.draw(observer,w,h,true,{}, {},false,-1,false);
@@ -57,7 +57,7 @@ int main(int argc,char** argv) try {
         }
         scene.mesh=std::move(original);
         Sight geometry(scene.mesh);
-        Renderer render(eglGetProcAddress,scene.mesh,geometry);
+        Renderer render(eglGetProcAddress,scene,geometry);
         Player p;
         render.draw(p,w,h);
         auto first=render.capture(w,h);
@@ -193,13 +193,16 @@ int main(int argc,char** argv) try {
         down.armed=true;
         personal(down,{},24);
         auto reloading=range.weapon();
-        reloading.loading=105;
+        reloading.loading=131;
         auto release=personal(range.player(),reloading,20);
         reloading.loading=97;
         personal(range.player(),reloading,25);
         reloading.loading=75;
         auto removed=personal(range.player(),reloading,21);
         CHECK(removed!=release && release!=hip);
+        // Exclude the top 48 pixels where the ammo counter turns amber.
+        for(const auto* frame:{&release,&removed})
+            CHECK(std::equal(frame->begin()+2*w*h,frame->end()-48*4*w,first.begin()+2*w*h));
         CHECK(personal(range.player(),{},0)==hip);
         equip.observing=true;
         for(int i=0;i<4;++i) CHECK(range.pump(std::chrono::milliseconds(50),equip));

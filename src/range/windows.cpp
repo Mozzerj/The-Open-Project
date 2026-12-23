@@ -128,7 +128,7 @@ void play(HWND window,HDC dc) {
     Scene scene;
     Sight geometry(scene.mesh);
     Simulation simulation(scene.world,geometry);
-    Renderer renderer(resolve,scene.mesh,geometry);
+    Renderer renderer(resolve,scene,geometry);
     scene.mesh.clear();
     scene.mesh.shrink_to_fit();
     Audio audio;

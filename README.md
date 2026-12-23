@@ -34,7 +34,9 @@ Try crouching and crawling. The body follows movement without adding
 camera bob.
 
 Press **1** to equip the prototype rifle. Hold **right mouse** to aim,
-click **left mouse** to fire and press **R** to reload. Four painted
+click **left mouse** to fire and press **R** to reload. The rifle stays
+low while the support hand changes magazines below your line of sight.
+Four painted
 practice panels stand behind the striped barriers. **F9** resets the range,
 including ammunition, equipment and scores.
 

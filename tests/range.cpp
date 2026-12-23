@@ -15,10 +15,12 @@ void checkAnimation() {
         for(int tick=0;tick<1600;++tick) {
             auto p=rig::animate(actor,tick);
             CHECK(rig::length(p.pelvis.o-last.pelvis.o)<.04f);
+            CHECK(rig::length(p.head.z-last.head.z)<.07f);
             if(actor==0) CHECK(rig::length(p.boot[tick/50%2].o-rig::footprint(tick/50).o)<.00001f);
             for(int i:{0,1}) {
                 CHECK(rig::length(p.boot[i].o-last.boot[i].o)<(actor==0 ? .055f : .00001f));
                 CHECK(rig::length(p.boot[i].z-last.boot[i].z)<.08f);
+                for(float z:{-.096f,.178f}) CHECK(p.boot[i].point({0,-.105f,z}).y>=-.0001f);
                 CHECK(std::abs(rig::length(p.thigh[i].o-p.shin[i].o)-.448f)<.0001f);
                 CHECK(std::abs(rig::length(p.shin[i].o-p.boot[i].o)-.448f)<.0001f);
                 CHECK(std::abs(rig::length(p.sleeve[i].o-p.forearm[i].o)-.344f)<.0001f);
@@ -49,11 +51,20 @@ void checkFirstPerson() {
     CHECK(rig::length(sight.rifle.o)<.00001f);
     p.aim=0;
     Rifle gun;
+    Player stationary;
+    stationary.armed=true;
     auto start=rig::handling(p,gun);
     auto previous=start;
     for(int i=0;i<=Rifle::reloadTime;++i) {
         gun.loading=Rifle::reloadTime-i;
         auto h=rig::handling(p,gun);
+        for(float low:{0.f,1.f}) {
+            stationary.lowered=low;
+            auto rest=rig::handling(stationary,{}).rifle;
+            auto loading=rig::handling(stationary,gun).rifle;
+            CHECK(loading.point({0,-.07f,.72f}).y<=rest.point({0,-.07f,.72f}).y+.00001f);
+            CHECK(loading.point({0,0,.324f}).y<=rest.point({0,0,.324f}).y+.00001f);
+        }
         CHECK(rig::length(h.left.o-previous.left.o)<.06f);
         CHECK(rig::length(h.right.o-h.rifle.point({.033f,-.184f,.217f}))<.00001f);
         if(i>=40 && i<=110) CHECK(rig::length(h.left.o-h.mag.point({-.039f,-.21f,.346f}))<.00001f);
@@ -61,11 +72,17 @@ void checkFirstPerson() {
         previous=h;
     }
     CHECK(previous.left.o==start.left.o && previous.mag.o==start.mag.o);
+    World ledge;
+    ledge.solids.push_back({{0,0,17},{1,.18f,19}});
+    Player straddle;
+    straddle.feet.y=.18f;
+    auto stancePose=rig::bodyPose(straddle,{},ledge);
+    CHECK(std::abs(rig::dot(stancePose.boot[1].o-stancePose.boot[0].o,rig::bodyBase(straddle).y)-.18f)<.001f);
     for(unsigned stance:{unsigned(crouch),unsigned(prone),0u}) {
         for(int i=0;i<34;++i) {
             CHECK(flat.tick(p,{stance|back}));
             p.pitch=-1.49f;
-            auto pose=rig::bodyPose(p,rig::handling(p,{}));
+            auto pose=rig::bodyPose(p,rig::handling(p,{}),flat);
             for(int side:{0,1}) {
                 CHECK(std::abs(rig::length(pose.thigh[side].o-pose.shin[side].o)-.448f)<.0001f);
                 CHECK(std::abs(rig::length(pose.shin[side].o-pose.boot[side].o)-.448f)<.0001f);

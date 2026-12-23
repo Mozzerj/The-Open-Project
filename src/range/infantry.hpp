@@ -3,11 +3,18 @@
 #include "viewmodel.hpp"
 
 namespace top::range::infantry {
+// Keep material coordinates local to the joint to prevent texture sliding.
+struct BodyVertex { Vec pos,colour; float material; Vec pattern; };
+inline void appendSection(std::vector<BodyVertex>& mesh,const Mesh& part,const Frame& f) {
+    for(const auto& v:part) mesh.push_back({f.point(v.pos),v.colour,v.material,v.pos});
+}
 // Rigid joint sections with overlapping cuffs. Bake local geometry once,
 // then transform it for both the main view and the PiP pass.
 struct Model {
     Scene part{Scene::Empty{}};
     std::array<Mesh,16> sections;
+    unsigned fabric;
+    float print;
     void finish(int i) { sections[i].swap(part.mesh); }
     void box(Vec c,Vec size,unsigned colour) {
         part.box(c.x,c.y-size.y*.5f,c.z,size.x,size.y,size.z,colour,false,0);
@@ -24,8 +31,9 @@ struct Model {
             if (!first) for(int i=0;i<12;++i) {
                 Vec a=point(previous,i),b=point(previous,i+1);
                 Vec c=point(ring,i+1),d=point(ring,i);
-                if (previous.y>0) part.tri(a,b,c,rgb(colour));
-                if (ring.y>0) part.tri(a,c,d,rgb(colour));
+                float material=colour==fabric ? print : 0;
+                if (previous.y>0) part.tri(a,b,c,rgb(colour),material);
+                if (ring.y>0) part.tri(a,c,d,rgb(colour),material);
             }
             first=false;
             previous=ring;
@@ -37,7 +45,9 @@ struct Model {
                  {.66f*y,.78f*x,.78f*z},{y,0,0}},colour);
     }
     explicit Model(bool scout) {
-        unsigned fabric=scout ? 0x747559 : 0x777661, kit=scout ? 0x524e3c : 0x70634a;
+        fabric=scout ? 0x747559 : 0x777661;
+        print=scout ? 10.f : 11.f;
+        unsigned kit=scout ? 0x524e3c : 0x70634a;
         constexpr unsigned trim=0x3c3c2f,web=0x968566,black=0x272824,boot=0x584a3a;
         oval({0,.01f,0},{.202f,.144f,.14f},fabric);
         oval({0,.084f,0},{.214f,.057f,.15f},trim);
@@ -87,8 +97,19 @@ struct Model {
         box({0,.1f,.155f},{.066f,.066f,.028f},black);
         box({0,.101f,.174f},{.038f,.042f,.018f},kit);
         for(float s:{-1.f,1.f}) box({s*.137f,.085f,0},{.02f,.038f,.135f},trim);
+        // Helmet rail fasteners, rear battery case and headset boom.
+        box({0,.079f,-.159f},{.122f,.069f,.042f},trim);
+        for(float side:{-1.f,1.f}) {
+            for(int n=-2;n<=2;++n)
+                box({side*.148f,.087f,n*.027f},{.009f,.013f,.013f},black);
+            box({side*.059f,.08f,-.178f},{.014f,.074f,.012f},black);
+        }
+        part.beam({.142f,-.02f,.017f},{.119f,-.069f,.146f},.009f,black);
+        part.beam({.119f,-.069f,.146f},{.046f,-.066f,.166f},.009f,black);
+        oval({.043f,-.066f,.164f},{.028f,.015f,.018f},black);
         finish(2);
         part.mesh=carbine();
+        for(auto& v:part.mesh) v.material=0;
         box({0,-.161f,.205f},{.043f,.117f,.051f},black);
         box({0,-.091f,.09f},{.063f,.088f,.175f},trim);
         finish(3);
@@ -104,6 +125,9 @@ struct Model {
                       {-.18f,.086f,.091f},{-.09f,.075f,.081f},{.028f,.079f,.082f},{.068f,0,0}},fabric);
             oval({0,0,.056f},{.084f,.098f,.051f},trim);
             oval({0,-.009f,.092f},{.061f,.073f,.023f},kit);
+            for(float y:{-.058f,.026f})
+                oval({0,y,0},{.087f,.017f,.091f},trim);
+            box({side*.078f,-.056f,0},{.018f,.034f,.051f},black);
             finish(k+1);
             oval({0,-.026f,.043f},{.078f,.073f,.145f},boot);
             oval({0,.035f,0},{.073f,.104f,.082f},boot);
@@ -114,6 +138,8 @@ struct Model {
                       {-.09f,.089f,.093f},{.027f,.081f,.082f},{.072f,0,0}},fabric);
             box({side*.075f,-.139f,0},{.036f,.129f,.108f},kit);
             box({side*.094f,-.115f,0},{.006f,.041f,.091f},scout ? 0x829ba2 : 0xc39743);
+            for(int j=0;j<3;++j)
+                box({side*.099f,-.162f,.031f*(j-1)},{.009f,.02f,.014f},trim);
             finish(k+3);
             shell({},{{-.34f,0,0},{-.305f,.045f,.05f},{-.23f,.055f,.06f},
                       {-.105f,.072f,.073f},{.01f,.068f,.068f},{.048f,0,0}},fabric);
@@ -126,12 +152,9 @@ struct Model {
             finish(k+5);
         }
     }
-    void skin(const Pose& pose,Mesh& mesh) const {
+    void skin(const Pose& pose,std::vector<BodyVertex>& mesh) const {
         auto append=[&](int section,const Frame& f) {
-            for (auto v:sections[section]) {
-                v.pos=f.point(v.pos);
-                mesh.push_back(v);
-            }
+            appendSection(mesh,sections[section],f);
         };
         append(0,pose.pelvis);
         append(1,pose.chest);
