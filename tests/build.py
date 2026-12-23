@@ -16,11 +16,12 @@ def run(*args):
     subprocess.run(args, cwd=root, check=True, timeout=120)
 
 
-def build(name, source):
+def build(name, source, *libraries):
+    print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
     if windows:
         run("cl", "/nologo", "/std:c++20", "/EHsc", "/O2", "/W4", source,
-            f"/Fo{out / name}.obj", f"/Fe{target}", "Psapi.lib")
+            f"/Fo{out / name}.obj", f"/Fe{target}", "Psapi.lib", *libraries)
     else:
         run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-Wall",
             "-pthread", "-Wextra", "-Wpedantic", "-Werror", source, "-o", target)
@@ -28,6 +29,7 @@ def build(name, source):
 
 
 if __name__ == "__main__":
+    run(build("yard_test", "tests/yard.cpp"))
     run(build("runtime", "tests/runtime.cpp"))
     run(build("entities", "tests/entities.cpp"))
     run(build("movement", "tests/movement.cpp"))
@@ -36,3 +38,6 @@ if __name__ == "__main__":
     measure_reuse.check_retention(measure_reuse.run(spatial))
     print("PASS spatial reuse and capacity recovery", flush=True)
     run(sys.executable, "tests/check.py", build("probe", "src/probe.cpp"))
+    if windows:
+        build("Yard", "src/yard/windows.cpp", "User32.lib", "Gdi32.lib")
+    print("PASS automated suite", flush=True)

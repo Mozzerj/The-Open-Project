@@ -1,9 +1,16 @@
 # The Open Project
 
-A military sandbox in early development. This first C++20 experiment runs a
-fixed-step simulation without a window, graphics driver, network or game assets.
-It checks one rule that matters for distant units. Changing what an observer
-can see must leave authoritative simulation results unchanged.
+A military sandbox in early development. **Yard 01** is the first playable
+movement test. Walk around a top-down container yard and visit three
+checkpoints. The same C++20 simulation runs with or without the display.
+
+## Windows quick start
+
+Extract the complete project and double-click **Windows-Test.bat**.
+It needs Python 3.10+ and Visual Studio 2022+ or Build Tools with Desktop
+development with C++ and a Windows SDK. The launcher runs the suite and
+opens the scene. Use **WASD** to move, **R** to reset and **Esc** to exit.
+See [Windows test instructions](docs/WINDOWS.md) for the route and log.
 
 ## Build and test
 
@@ -22,7 +29,8 @@ py -3 tests\build.py
 py -3 tests\measure.py build\probe.exe build\run-001.csv
 ```
 
-The first command builds all five C++20 executables and runs the tests.
+The first command builds six C++20 test executables and runs the tests.
+Windows also builds the native yard window. Linux runs the scene offscreen.
 Python is only used for tooling. The expected negative test prints a work
 mismatch at tick 3001. Measurement is optional and requires a new output
 filename each time. It alternates steady and stalled runs and rejects missing

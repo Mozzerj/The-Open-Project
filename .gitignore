@@ -4,3 +4,5 @@
 /build/
 
 __pycache__/
+
+/Windows-Test.log

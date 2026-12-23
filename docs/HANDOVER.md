@@ -1,4 +1,36 @@
-# Sustained movement · 23 December 2026
+# Yard 01 · 23 December 2026
+
+Parent bfd3986 on main. Early interactive experiment for movement and
+presentation. The test scene is disposable. Checkpoint geometry and rules
+are local to the yard fixture. No shipping mission API, editor, network
+participant or production renderer was selected.
+
+- src/yard/world.hpp uses the existing 10 ms fixed-step clock, fixed-point
+  motion, axis-by-axis collision and three ordered checkpoint triggers.
+  Session replays input runs against a fresh state when it closes.
+- src/yard/view.hpp draws a read-only state into a 960 by 600 software
+  framebuffer. src/yard/windows.cpp presents it with Win32 and GDI.
+  Inactive windows pause and clear held controls. This is a top-down test.
+- tests/yard.cpp drives the route directly and with grouped clock advances
+  and offscreen drawing. It checks collisions, invalid input, reset and
+  replay divergence. The first scripted route hit C07. The corrected path
+  takes the open road below it, with the collision geometry unchanged.
+- Windows-Test.bat, tests/build.py and [Windows instructions](WINDOWS.md)
+  provide the build, manual test and log. Renamed potential Windows macro
+  conflicts in src/spatial.hpp and tests/spatial.cpp.
+
+Linux GCC 14.2 release checks use python3 tests/build.py. The scene test
+also runs under address and undefined behaviour sanitizers with leak
+detection disabled. The Win32 host and batch launcher require a real
+Windows check. No Windows compilation or frame-rate claim yet.
+
+## Next action
+
+Review the Windows log and any control or presentation defects. Keep the
+offscreen path as the regression control. Later Stage 02 work includes
+scripted triggers, editor live testing and a second participant.
+
+## Sustained movement checkpoint · bfd3986
 
 Stage 01, main from 113ee58 via instrumented baseline 9624885. See
 [movement measurements](MOVEMENT.md) for evidence and reproduction.
@@ -13,13 +45,6 @@ live list memory for fewer allocation calls. Tail timing remains uncertain.
   sanitizer runs with -O1 -g -pthread -fno-sanitize-recover=all and
   -fsanitize=thread or -fsanitize=address,undefined. Leak detection was
   disabled. Windows, minimum hardware and managed E001 remain unverified.
-
-## Next action
-
-Use a small interactive scene to exercise the same fixed-step movement
-through player input and a read-only view. Keep headless operation available
-and check a recorded input sequence against both paths. This is early
-integration work. Stage 01 still needs cross-platform evidence.
 
 ## Dense query checkpoint · 113ee58
 

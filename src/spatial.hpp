@@ -52,14 +52,14 @@ class Spatial {
 
         bool covered(Point centre, std::uint32_t radius) const {
             // The most distant corner combines the farther endpoint on each axis.
-            auto far = [](std::int64_t a, std::int64_t b, std::int64_t c) {
+            auto farthest = [](std::int64_t a, std::int64_t b, std::int64_t c) {
                 if (c <= a) return b;
                 if (c >= b) return a;
                 return static_cast<std::uint64_t>(c) - static_cast<std::uint64_t>(a) >
                        static_cast<std::uint64_t>(b) - static_cast<std::uint64_t>(c) ? a : b;
             };
-            return within({far(low.x, high.x, centre.x), far(low.y, high.y, centre.y),
-                           far(low.z, high.z, centre.z)}, centre, radius);
+            return within({farthest(low.x, high.x, centre.x), farthest(low.y, high.y, centre.y),
+                           farthest(low.z, high.z, centre.z)}, centre, radius);
         }
     };
     std::unordered_map<Cell, Bucket, Hash> buckets_;

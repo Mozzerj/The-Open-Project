@@ -168,10 +168,10 @@ void scene(const Store& store, Batch& pool, int frame) {
 
 void buffer_limits() {
     // A modest change can keep a reusable list, but a large drop releases it.
-    Store small(32);
+    Store small_store(32);
     for (int i = 0; i < 24; ++i)
-        small.create(i + 1, {}).value();
-    Spatial snapshot(small, 96);
+        small_store.create(i + 1, {}).value();
+    Spatial snapshot(small_store, 96);
     Hits hits;
     hits.reserve(128);
     const auto initial = hits.capacity();
