@@ -1,6 +1,5 @@
 #pragma once
 #include "animation.hpp"
-#include "sight.hpp"
 
 namespace top::range::infantry {
 struct Kit {

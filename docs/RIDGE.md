@@ -10,16 +10,28 @@ third-party assets or additional Windows packages are required.
 ## Ownership
 
 - **world.hpp** owns the metre-scale coordinate system with Y up, the
-  player and movement. **rifle.hpp** owns the fixed 10 ms simulation. Looking forward starts along
+  player and movement. **session.hpp** owns the 10 ms clock, input
+  consumption and diagnostic tape. Looking forward starts along
   negative Z. Mouse deltas and jump/reset edges are consumed once on the
   next tick. A pump can process up to eight ticks, retaining any backlog.
   The replay compares end states for each run of identical inputs within
   the same executable. Cross-platform bitwise determinism is unproven.
-- **scene.hpp** produces static triangles and collision boxes together.
+- **simulation.hpp** owns range state and the order of a single tick.
+  It updates the player and infantry, processes a discharge, then advances
+  every active projectile. A nearer soldier intercepts a round before
+  scoring. A static surface wins ties. Reset clears all run state.
+- **scene.hpp** emits both collision and optional graphics data using
+  **shapes.hpp**. Physical tags are independent of shader numbers. The
+  headless layout can omit every render vertex. **queries.hpp** combines
+  the static triangle index with the current soldier poses.
   The 288 m terrain mesh uses two triangles per 2 m cell. Ground height
   uses the same diagonal. The player is confined to a 228 m square inside
   this tile. Distant peaks are scenery. Thin hardware and foliage are
   visual details. Collision uses tree trunks, boxes and perimeter rails.
+- **presentation.hpp** prepares posed geometry, rifle presentation,
+  the range reading and effects once for both views. **frame.hpp**
+  describes the borrowed draw data. The renderer consumes the frame
+  synchronously before any source storage changes.
 - **renderer.hpp** uploads the scene once, renders an orthographic depth
   map for static sunlight and draws a procedural sky and perspective scene
   using a depth buffer. **shaders.hpp** implements material shading,
@@ -47,12 +59,14 @@ small movements do not cause repeated raising and lowering. The rifle
 also lowers on a sprint. Blocked clicks are discarded, including during
 the return to ready. Holding aim restores the sight when clear.
 
-The sight and projectiles share the static triangle index and soldier contact tests. A fired
-round advances under gravity using segment tests each tick. A surface
-stops the round.
-Rounds expire after 80 ticks. The latest scenery hit is highlighted in world
-space for 0.9 seconds. Input replay compares the entire rifle state,
-including active rounds. The simulation has no graphics dependency.
+**rifle.hpp** handles readiness, cooldown, ammunition, recoil and the
+initial discharge. **projectiles.hpp** stores rounds independently of
+the rifle. It uses the shared queries to sweep each movement under
+gravity until contact or expiry at 80 ticks. The seven flight slots
+cover the existing single rifle at its shortest interval. Trying to
+replace an occupied slot raises an error. Each ordinary scenery hit has
+a 0.9 second mark. Replay compares the weapon, active rounds, actors,
+score and contact history. The simulation has no graphics dependency.
 
 **viewmodel.hpp** generates the carbine and detachable magazine.
 **first_person.hpp** places the weapon, magazine and gloved hands in
@@ -94,8 +108,8 @@ totals. Scores do not persist across sessions.
 
 ## Sound and effects
 
-**sound.hpp** synthesises eight deterministic 48 kHz mono clips. Live
-simulation transitions trigger the shot, magazine release and insertion,
+**sound.hpp** synthesises eight deterministic 48 kHz mono clips.
+**audio_events.hpp** translates live transitions into the shot, magazine release and insertion,
 empty click, footstep, panel ring, blast or generic impact. The mixer places each clip
 at a world position, delays onset by travel distance and updates the
 direction relative to the listener every 10 ms of mixed audio. Stereo
@@ -109,12 +123,21 @@ transfer function, surround output or sound transmission through walls.
 It skips playback when no output device is available.
 Replay verification never calls the audio backend.
 
-**effects.hpp** stores a world position, type, soldier ID and birth tick
-per impact. The capacity matches the 80 available rounds. The simulation
-checks this history on replay. The mixer consumes every new entry since
-the previous frame. Only the muzzle flash uses the rifle cooldown.
-The renderer ages each contact independently in the main view and PiP.
-Dust and sparks use a 1.2 second window and respect scene depth.
+**contacts.hpp** records point, surface, soldier ID and tick for the
+current run. The record index and reset epoch identify a contact. The
+range retains this small history for diagnostic comparison until
+reset. It has no fixed 80-event cutoff. A long-running mission with
+resupply would need bounded retention and per-consumer acknowledgement.
+
+**range_cues.hpp** maps physical contacts to fixture responses. Audio
+and effects have separate cursors. Muted playback advances its cursor.
+Reset invalidates active effects and clears the pending software mix.
+**effects.hpp** advances live instances once per frame, submitting
+particle batches and transient light requests through **frame.hpp**.
+Dust and spark batches retire after 120 ticks and blasts after 600.
+The original shader still draws one transient light. The Windows log
+counts frames where other lights were omitted and requests rejected
+by the existing 32-voice mixer. Neither changes simulation behaviour.
 
 The Windows client starts in the open range. Pass `depot` to load the
 original fixture. Only the four bullseyes count towards the score. Steel

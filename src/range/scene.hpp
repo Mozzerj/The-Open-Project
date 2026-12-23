@@ -1,43 +1,29 @@
 #pragma once
 #include "score.hpp"
-#include "effects.hpp"
+#include "shapes.hpp"
 #include <array>
 #include <cstdint>
 
 namespace top::range {
-struct Vertex { Vec pos, colour; float material; };
-using Mesh = std::vector<Vertex>;
-inline Vec rgb(unsigned c) {
-    return {float(c>>16)/255,float((c>>8)&255)/255,float(c&255)/255};
-}
-struct Scene {
+struct SceneOutput : MeshOutput {
+    Sight collision;
+    bool visuals=true;
+    void tri(Vec a,Vec b,Vec c,Vec colour,float m=0,Surface surface=Surface::ordinary) {
+        collision.triangle(a,b,c,surface);
+        if(visuals) MeshOutput::tri(a,b,c,colour,m);
+    }
+};
+struct Scene : Shapes<SceneOutput> {
     World world;
-    Mesh mesh;
     std::uint32_t seed=417;
     float random() { seed=seed*1664525u+1013904223u; return float(seed>>8)/16777216; }
-    void tri(Vec a,Vec b,Vec c,Vec colour,float m=0) {
-        for (auto p:{a,b,c}) mesh.push_back({p,colour,m});
-    }
-    void quad(Vec a,Vec b,Vec c,Vec d,Vec colour,float m=0) {
-        tri(a,b,c,colour,m); tri(a,c,d,colour,m);
-    }
-    // Ground-centred boxes. Only the main solids enter the collision world.
     void box(float x,float y,float z,float w,float h,float d,unsigned colour,
-             bool solid=false,float m=2) {
-        Vec a{x-w/2,y,z-d/2}, b{x+w/2,y+h,z+d/2};
-        if (solid) world.solids.push_back({a,b});
-        Vec u{w,0,0},v{0,h,0},s{0,0,d},c=rgb(colour);
-        quad(a,a+u,a+u+v,a+v,c,m);
-        quad(a,a+s,a+s+v,a+v,c,m);
-        quad(b,b-u,b-u-v,b-v,c,m);
-        quad(b,b-s,b-s-v,b-v,c,m);
-        quad(a+v,a+v+u,b,a+v+s,c,m);
-        quad(a,a+u,a+u+s,a+s,c*.7f,m);
-    }
-    void beam(Vec a,Vec b,float w,unsigned colour) {
-        Vec u{w,0,0},v{0,0,w},c=rgb(colour);
-        quad(a-u,b-u,b+u,a+u,c);
-        quad(a-v,b-v,b+v,a+v,c);
+             bool solid=false,float m=2,Surface surface=Surface::ordinary) {
+        if(solid) {
+            Vec a{x-w/2,y,z-d/2};
+            world.solids.push_back({a,{x+w/2,a.y+h,z+d/2}});
+        }
+        Shapes<SceneOutput>::box(x,y,z,w,h,d,colour,m,surface);
     }
     void container(float x,float y,float z,unsigned paint) {
         box(x,y,z,2.5f,2.6f,6.1f,paint,true);
@@ -210,19 +196,21 @@ struct Scene {
             for(float z:{-10.f,-25.f}) {
                 Vec c=Score::centre((z<-20 ? 2 : 0)+(side>0));
                 box(c.x,0,c.z,.095f,1.14f,.09f,frame,true);
-                box(c.x,c.y-Score::half,c.z,2*Score::half,2*Score::half,.065f,0xe4dfc6,true,8);
+                box(c.x,c.y-Score::half,c.z,2*Score::half,2*Score::half,.065f,0xe4dfc6,true,8,Surface::panel);
             }
         }
         for(float x:{-11.f,-8.f,-5.f}) {
             box(x,0,-6,.11f,1.45f,.14f,frame,true);
-            box(x,.94f,-6,.72f,.89f,.14f,0xced2cd,true,steelPlate);
-            box(x,1.83f,-6,.36f,.29f,.14f,0xced2cd,true,steelPlate);
+            box(x,.94f,-6,.72f,.89f,.14f,0xced2cd,true,13,Surface::steel);
+            box(x,1.83f,-6,.36f,.29f,.14f,0xced2cd,true,13,Surface::steel);
         }
         box(8.5f,0,-6,.12f,1.05f,.14f,frame,true);
-        box(8.5f,.85f,-6,1.44f,1.44f,.135f,0x252622,true,blastPlate);
+        box(8.5f,.85f,-6,1.44f,1.44f,.135f,0x252622,true,12,Surface::demonstration);
     }
-    explicit Scene(Layout layout=Layout::depot) {
-        mesh.reserve(550000);
+    explicit Scene(Layout layout=Layout::depot,bool draw=true) {
+        visuals=draw;
+        if(visuals) mesh.reserve(550000);
+        collision.reserve(350000);
         for (int z=-144;z<144;z+=2) for (int x=-144;x<144;x+=2) {
             auto node=[](int i,int j){return Vec{float(i),height_node(i,j),float(j)};};
             quad(node(x,z),node(x+2,z),node(x+2,z+2),node(x,z+2),rgb(0xffffff),1);
@@ -278,7 +266,7 @@ struct Scene {
                     box(x,0,z-.5f,.095f,1.14f,.09f,0x383e38,true);
                     Vec centre=Score::centre((z<-20 ? 2 : 0)+(side>0));
                     box(centre.x,centre.y-Score::half,centre.z,2*Score::half,2*Score::half,
-                        .065f,0xe4dfc6,true,8);
+                        .065f,0xe4dfc6,true,8,Surface::panel);
                 }
             }
             for (int i=-5;i<=5;++i) {

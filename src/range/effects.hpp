@@ -1,31 +1,41 @@
 #pragma once
-#include "world.hpp"
-#include <array>
-#include <cstdint>
+#include "range_cues.hpp"
+#include "frame.hpp"
 
 namespace top::range {
-// One contact per non-penetrating round. The range starts with 80 rounds
-// and clears this history on reset. No per-frame copies into the input tape.
-enum class Effect { dust,steel,body,blast };
-constexpr int blastPlate=12,steelPlate=13;
-struct Impact {
-    Vec point{};
-    Effect type{};
-    int soldierId{};
-    std::int64_t born{};
-    bool operator==(const Impact&) const = default;
-};
-struct Effects {
-    std::array<Impact,80> entries{};
-    int count{};
-    std::int64_t tick{};
-    bool operator==(const Effects&) const = default;
-    void add(Vec p,Effect type,int id=0) {
-        if(count==int(entries.size())) return;
-        entries[count++]={p,type,id,tick};
+// One instance per contact. Build once per displayed frame, independent of
+// the number of camera passes. Only active instances survive the next update.
+class Effects {
+    struct Instance {
+        Vec point;
+        std::int64_t born;
+        Response response;
+    };
+    ContactReader reader;
+    std::vector<Instance> active;
+    EffectFrame frame;
+public:
+    const EffectFrame& update(const Contacts& log) {
+        if(reader.changed(log)) active.clear();
+        for(const Impact& hit:reader.read(log)) {
+            auto response=responseFor(hit);
+            if(response!=Response::body) active.push_back({hit.point,hit.born,response});
+        }
+        frame.particles.clear();
+        frame.lights.clear();
+        std::size_t keep=0;
+        for(auto e:active) {
+            auto ticks=log.tick-e.born;
+            bool blast=e.response==Response::blast;
+            if(ticks>=(blast ? 600 : 120)) continue;
+            float age=ticks*.01f;
+            active[keep++]=e;
+            float recipe=blast ? 3.f : e.response==Response::metal ? 1.f : 0.f;
+            frame.particles.push_back({e.point,float(e.born%977),age,recipe,blast ? 228 : 27});
+            if(blast && ticks<25) frame.lights.push_back({e.point,std::exp(-age*24)});
+        }
+        active.resize(keep);
+        return frame;
     }
-    float age(const Impact& e) const { return (tick-e.born)*.01f; }
-    const Impact* begin() const { return entries.data(); }
-    const Impact* end() const { return begin()+count; }
 };
 } // namespace top::range

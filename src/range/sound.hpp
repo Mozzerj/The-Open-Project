@@ -1,5 +1,6 @@
 #pragma once
-#include "rifle.hpp"
+#include "world.hpp"
+#include <array>
 
 namespace top::range {
 enum class Cue { shot, release, insert, click, thud, ring, step, blast, count };
@@ -109,6 +110,7 @@ class Mixer {
         Ears ears{};
         float filtered[2]{};
     };
+    std::size_t dropped{};
     std::array<Voice,32> voices{};
     std::array<Clip,static_cast<std::size_t>(Cue::count)> clips;
 public:
@@ -117,13 +119,16 @@ public:
     Mixer() {
         for (std::size_t i=0;i<clips.size();++i) clips[i]=synthesize(static_cast<Cue>(i));
     }
+    std::size_t droppedVoices() const { return dropped; }
     void clear() { voices={}; }
-    void start(Cue cue,float level,Vec source,const Player& listener,float extraPath=0) {
+    bool start(Cue cue,float level,Vec source,const Player& listener,float extraPath=0) {
         for (auto& v:voices) if (!v.active) {
             float path=distanceTo(source-listener.camera())+extraPath;
             v={true,cue,source,level,-int(path*sampleRate/343.f),spatialise(listener,source,level)};
-            return;
+            return true;
         }
+        ++dropped;
+        return false;
     }
     void mix(const Player& listener,Block& out) {
         std::array<float,frames*2> sum{};
@@ -153,45 +158,4 @@ public:
             out[i]=std::int16_t(std::clamp(sum[i],-32767.f,32767.f));
     }
 };
-
-// At most eight ticks elapse per pump, well below a 50-tick stride.
-template<class Play>
-void footfalls(const infantry::Depot& before,const infantry::Depot& now,Play play) {
-    if(!before.active || !now.active || now.frozen) return;
-    int a=before.units[0].phase,b=now.units[0].phase;
-    if(a/50==b/50 || (b-a+1600)%1600>8) return;
-    auto at=infantry::footprint(b/50).o;
-    play(Cue::step,.46f,at);
-}
-
-// Only live transitions generate cues. Replaying simulation input is silent.
-template<class Play>
-void soundEvents(const Rifle& before,const Rifle& now,const Player& p,Play play) {
-    Vec ear=p.camera(),right=p.viewRight(),up=p.viewUp();
-    Vec receiver=ear+p.look()*.24f+right*.15f-up*.22f;
-    if (now.shots>before.shots)
-        play(Cue::shot,.74f,ear+p.look()*.72f+right*(.16f*(1-p.aim))-up*(.17f-.10f*p.aim));
-    if (now.emptyClicks>before.emptyClicks) play(Cue::click,.4f,receiver);
-    if (!before.loading && now.loading) play(Cue::release,.45f,receiver);
-    if (before.loading && !now.loading && now.reserve<before.reserve) play(Cue::insert,.5f,receiver);
-}
-
-template<class Play>
-void impactSounds(const Effects& events,int first,Play play) {
-    for(int i=first;i<events.count;++i) {
-        const auto& e=events.entries[i];
-        Cue cue=e.type==Effect::blast ? Cue::blast : e.type==Effect::steel ? Cue::ring : Cue::thud;
-        play(cue,cue==Cue::blast ? 1.f : .78f,e.point);
-    }
-}
-
-// Approximate early reflections off nearby scenery. Use the return point
-// as a secondary source and include the outward path in the onset delay.
-inline void fireReflections(Mixer& mixer,const Player& p,const Sight& geometry) {
-    Vec origin=p.camera(),axis=p.lateral();
-    for (Vec dir:{axis,axis*(-1),Vec{0,1,0},Vec{-axis.z,0,axis.x}}) {
-        float t=geometry.trace(origin,dir,32,.15f);
-        if (t>0) mixer.start(Cue::shot,.19f/(1+.05f*t),origin+dir*t,p,t);
-    }
-}
 } // namespace top::range

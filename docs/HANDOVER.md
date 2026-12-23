@@ -1,4 +1,30 @@
-# Engine architecture R001 · 23 December 2026
+# Ridge · First architecture migration · 23 December 2026
+
+The owner authorised restructuring and paused new features until the
+migration is done. Baseline `deb724f`. No changes to the launcher, input
+bindings, shader source, score rules or rifle tuning. See the current
+[ownership notes](RIDGE.md) and [paired results](results/ridge-refactor.md).
+
+In `src/range`, session and tick state are separate from the rifle.
+Projectile queries use physical tags and can run without a render mesh.
+Contact history feeds independent audio and effects readers. The client
+prepares one borrowed frame for the renderer. Reset clears pending mix
+voices and live effects. Integer deadlines fix a one-tick expiry edge.
+The shader still uses one transient light. Mixer saturation and reduced
+lighting are counted in the Windows log.
+
+Linux passed `python3 tests/build.py --render`, all 30 frame comparisons,
+the 4,800-tick trace with generated audio and a range run with address and
+undefined behaviour sanitizers (leak detection disabled). Windows remains
+unverified. Use launcher 18 for the range and `Windows-Test.bat depot` for
+the old scene. Check controls, sound, reset, PiP and exit verification.
+
+Next structural change is to isolate the two scripted actor slots from
+the shared identity and pose interfaces. Preserve collision, timing,
+camera and movement with a reference comparison. Continue to exclude
+new gameplay. The broader architecture is still a proposal.
+
+## Engine architecture R001 · 23 December 2026
 
 The owner requested a whole-engine design before further features.
 [Start here](architecture/README.md). The nine documents in

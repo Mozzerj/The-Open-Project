@@ -3,21 +3,19 @@
 #include "viewmodel.hpp"
 
 namespace top::range::infantry {
-// Keep material coordinates local to the joint to prevent texture sliding.
-struct BodyVertex { Vec pos,colour; float material; Vec pattern; };
 inline void appendSection(std::vector<BodyVertex>& mesh,const Mesh& part,const Frame& f) {
     for(const auto& v:part) mesh.push_back({f.point(v.pos),v.colour,v.material,v.pos});
 }
 // Rigid joint sections with overlapping cuffs. Bake local geometry once,
 // then transform it for both the main view and the PiP pass.
 struct Model {
-    Scene part{Scene::Empty{}};
+    MeshBuilder part;
     std::array<Mesh,16> sections;
     unsigned fabric;
     float print;
     void finish(int i) { sections[i].swap(part.mesh); }
     void box(Vec c,Vec size,unsigned colour) {
-        part.box(c.x,c.y-size.y*.5f,c.z,size.x,size.y,size.z,colour,false,0);
+        part.box(c.x,c.y-size.y*.5f,c.z,size.x,size.y,size.z,colour,0);
     }
     // Elliptical cross sections (height, width radius, depth radius).
     void shell(Vec centre,std::initializer_list<Vec> rings,unsigned colour) {

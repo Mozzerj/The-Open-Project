@@ -1,8 +1,10 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include "session.hpp"
 #include "../peak_memory.hpp"
-#include "renderer.hpp"
+#include "presentation.hpp"
+#include "audio_events.hpp"
 #include "audio_windows.hpp"
 #include <stdexcept>
 #include <thread>
@@ -124,9 +126,10 @@ PROC resolve(const char* symbol) {
 
 void play(HWND window,HDC dc,Scene::Layout layout) {
     Scene scene(layout);
-    Sight geometry(scene.mesh);
+    const auto& geometry=scene.collision;
     Simulation simulation(scene.world,geometry);
-    Renderer renderer(resolve,scene,geometry);
+    Presentation presentation(resolve,scene);
+    RangeAudio sounds;
     scene.mesh.clear();
     scene.mesh.shrink_to_fit();
     Audio audio;
@@ -164,27 +167,19 @@ void play(HWND window,HDC dc,Scene::Layout layout) {
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
-        const auto priorDepot=simulation.depot();
-        const Rifle previous=simulation.weapon();
-        int priorContacts=simulation.effects().count;
+        bool pending=simulation.depot().pending;
         if (!simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls))
             throw std::runtime_error("Simulation rejected an input");
         const auto& depot=simulation.depot();
-        if(depot.pending && !priorDepot.pending)
+        if(depot.pending && !pending)
             std::cout<<"Infantry return pending. Step away from their positions."<<std::endl;
         const auto& listener=simulation.player();
-        if (!muted && audio.available()) {
-            auto playSound=[&](Cue cue,float gain,Vec source) {
-                audio.mixer.start(cue,gain,source,listener);
-                if (cue==Cue::shot) fireReflections(audio.mixer,listener,geometry);
-            };
-            footfalls(priorDepot,depot,playSound);
-            soundEvents(previous,simulation.weapon(),listener,playSound);
-            impactSounds(simulation.effects(),priorContacts,playSound);
-            audio.update(listener);
-        }
+        sounds.update(audio.mixer,!muted && audio.available(),geometry,listener,
+                      simulation.weapon(),depot,simulation.contacts());
+        audio.update(listener);
         last=now;
-        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon(),simulation.score(),review,&depot,true,&simulation.effects());
+        presentation.draw(listener,client.right,client.bottom,pip,simulation.weapon(),
+                          simulation.score(),review,&depot,true,&simulation.contacts());
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
         ++frames;
         // Keep the desktop test from spinning at uncapped frame rates.
@@ -194,7 +189,7 @@ void play(HWND window,HDC dc,Scene::Layout layout) {
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
                      <<" patrolTick="<<depot.units[0].phase<<" guardTick="<<depot.units[1].phase
                      <<" infantry="<<depot.active<<" waiting="<<depot.units[0].waiting
-                     <<" patrolHits="<<depot.units[0].contacts<<" guardHits="<<depot.units[1].contacts<<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.weapon().impacts
+                     <<" patrolHits="<<depot.units[0].contacts<<" guardHits="<<depot.units[1].contacts<<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.contacts().entries.size()
                      <<" eye="<<simulation.player().eye<<" lean="<<simulation.player().lean
                      <<" pip="<<pip<<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
             report=now;
@@ -210,7 +205,9 @@ void play(HWND window,HDC dc,Scene::Layout layout) {
     };
     std::cout<<"Range ticks="<<simulation.ticks()<<" frames="<<frames
              <<" median_ms="<<percentile(.50)<<" p95_ms="<<percentile(.95)
-             <<" p99_ms="<<percentile(.99)<<" peak_process_bytes="<<top::peak_resident_bytes()<<'\n';
+             <<" p99_ms="<<percentile(.99)
+             <<" reduced_light_frames="<<presentation.omittedLightFrames()
+             <<" dropped_voices="<<audio.mixer.droppedVoices()<<" peak_process_bytes="<<top::peak_resident_bytes()<<'\n';
     if (!frames) throw std::runtime_error("No displayed frames");
     std::cout<<"PASS headless 3D input replay\n";
 }

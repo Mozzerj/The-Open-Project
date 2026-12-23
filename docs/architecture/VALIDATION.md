@@ -2,7 +2,17 @@
 
 [Design index](README.md) · Baseline `3d73662` · Design checks only · §§1, 17–20
 
-## What exists
+## Implementation checkpoint
+
+The first Ridge refactor separated the session, simulation tick,
+projectile flight, contact readers, physical geometry, presentation and
+audio adapters. See [current ownership](../RIDGE.md) and the
+[comparison record](../results/ridge-refactor.md). The table below
+describes the original baseline. Shared entity storage, a common character
+pose implementation and replacement of fixture-specific policies remain
+open. Existing shader and mixer limits are still present.
+
+## Original baseline
 
 The prototype has a GPU-free simulation path and a working visual range. It does not yet exercise the complete proposed engine. The following findings come from source inspection. Each row describes a reversible change boundary for a future authorised task. Keep original inputs, compare outputs, and remove a temporary adapter only after its replacement passes. Avoid a second live authority.
 
@@ -18,7 +28,7 @@ The prototype has a GPU-free simulation path and a working visual range. It does
 | [Soldier](../../src/range/soldier.hpp) has two scripted units, a replaceable reaction and pose-derived hit boxes. [First person](../../src/range/first_person.hpp) has a separate body path | Extract shared gameplay anchors and a pose interface before unifying views | Compare standing, crouching, stepping, opposite limb hits, arm reach, lean, low reload and camera stability. Keep the old pose fixtures |
 | [Windows host](../../src/range/windows.cpp) handles input, simulation, drawing, sound and diagnostics | Restrict it to host assembly and device adapters. Retain [Windows-Test.bat](../../Windows-Test.bat) | Launch range and depot, compare controls, audio and exit diagnostics. Preserve the old launcher route until parity |
 
-**First isolated change if implementation is authorised.** Capture the baseline, then extract the range session owner from the weapon header with identical tick order, inputs and outputs. Leave visual appearance, weapon tuning, controls, test layouts and score unchanged. Move the contact contract next only after comparison. No new weapon, particle type, editor screen, inspector or gameplay mode is needed to prove the split.
+**Original extraction procedure.** Capture the baseline, then extract the range session owner from the weapon header with identical tick order, inputs and outputs. Leave visual appearance, weapon tuning, controls, test layouts and score unchanged. Move the contact contract next only after comparison. No new weapon, particle type, editor screen, inspector or gameplay mode is needed to prove the split.
 
 **Boundary test for effects.** Use the same two timestamped contacts from a rifle and a synthetic non-weapon source. Add a burst longer than the old array, a moving listener, an epoch reset and two blast positions in one frame. Require independent instance keys, correctly timed audio and distinct light contributions with available capacity. With a reduced budget, require explicit reduction counts and equal committed world results. With no devices, require the same authoritative events and state. A late join restores active occlusion without stale flashes. A projectile striking an ordinary plate cannot request an explosion.
 

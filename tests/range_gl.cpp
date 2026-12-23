@@ -1,5 +1,6 @@
 // Linux-only optional offscreen OpenGL test. No display server required.
-#include "../src/range/renderer.hpp"
+#include "../src/range/session.hpp"
+#include "../src/range/presentation.hpp"
 #include <fstream>
 extern "C" {
 void* eglGetDisplay(void*);
@@ -33,13 +34,11 @@ int main(int argc,char** argv) try {
         Scene scene;
         // A flat unoccluded surface should never shadow itself. Keep a real
         // blocker at the left so disabling shadows cannot satisfy the test.
-        auto original=std::move(scene.mesh);
-        scene.mesh.clear();
-        scene.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.65f,.65f,.65f});
-        scene.box(-2.15f,0,18.55f,.5f,1.2f,.5f,0x999999);
         {
-            Sight floorSight(scene.mesh);
-            Renderer plane(eglGetProcAddress,scene,floorSight);
+            Scene floor(Scene::Empty{});
+            floor.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.65f,.65f,.65f});
+            floor.box(-2.15f,0,18.55f,.5f,1.2f,.5f,0x999999);
+            Presentation plane(eglGetProcAddress,floor);
             Player observer;
             observer.pitch=-1.45f;
             plane.draw(observer,w,h,true,{}, {},false,nullptr,false);
@@ -55,9 +54,8 @@ int main(int argc,char** argv) try {
             std::cout<<"Flat ground red="<<darkest<<".."<<brightest<<" shadow="<<shadow<<std::endl;
             CHECK(brightest-darkest<=9 && darkest-shadow>30);
         }
-        scene.mesh=std::move(original);
-        Sight geometry(scene.mesh);
-        Renderer render(eglGetProcAddress,scene,geometry);
+        const auto& geometry=scene.collision;
+        Presentation render(eglGetProcAddress,scene);
         Player p;
         render.draw(p,w,h);
         auto first=render.capture(w,h);
@@ -230,7 +228,7 @@ int main(int argc,char** argv) try {
         CHECK(range.pump(std::chrono::milliseconds(30),equip));
         CHECK(range.weapon().ammo==19 && drawRifle()!=ads);
         for(int i=0;i<3;++i) CHECK(range.pump(std::chrono::milliseconds(50),equip));
-        CHECK(range.weapon().impacts==1 && range.verify());
+        CHECK(range.contacts().entries.size()==1 && range.verify());
         // Keep all other state fixed while checking transient feedback.
         Player hipPlayer;
         hipPlayer.armed=true;
@@ -243,8 +241,8 @@ int main(int argc,char** argv) try {
         flash.cooldown-=4;
         render.draw(hipPlayer,w,h,true,flash);
         CHECK(render.capture(w,h)==hip);
-        Effects strikes;
-        strikes.add({3.1f,1.56f,-10.4675f},Effect::steel);
+        Contacts strikes;
+        strikes.add({3.1f,1.56f,-10.4675f},Surface::steel);
         strikes.tick=10;
         auto impacts=[&] {
             render.draw(p,w,h,true,{}, {},false,nullptr,true,&strikes);
@@ -252,10 +250,12 @@ int main(int argc,char** argv) try {
         };
         auto sparks=impacts();
         if(argc>=13) save(argv[12],sparks);
-        strikes.entries[0].type=Effect::dust;
+        strikes.reset();
+        strikes.add({3.1f,1.56f,-10.4675f},Surface::ordinary);
+        strikes.tick=10;
         auto dust=impacts();
         CHECK(dust!=sparks && sparks!=first);
-        strikes.add({-3.1f,1.56f,-10.4675f},Effect::dust);
+        strikes.add({-3.1f,1.56f,-10.4675f},Surface::ordinary);
         auto both=impacts();
         int changed=0;
         for(int y=0;y<h;++y) for(int x=0;x<w;++x) {
@@ -266,6 +266,11 @@ int main(int argc,char** argv) try {
         CHECK(changed>0);
         strikes.tick=131;
         CHECK(impacts()==first);
+        strikes.add({3,1,0},Surface::demonstration);
+        strikes.add({-3,1,0},Surface::demonstration);
+        CHECK(impacts()!=first && render.omittedLightFrames()==1);
+        strikes.reset();
+        CHECK(impacts()==first && render.omittedLightFrames()==1);
         Player close;
         close.feet={-4.65f,0,10.65f};
         close.pitch=0;
@@ -273,7 +278,7 @@ int main(int argc,char** argv) try {
         Rifle atWall;
         Input hold;
         hold.observing=true;
-        for(int i=0;i<30;++i) atWall.tick(close,hold,scene.world,geometry);
+        for(int i=0;i<30;++i) atWall.tick(close,hold,Queries{scene.world,geometry});
         CHECK(atWall.blocked && close.lowered==1);
         render.draw(close,w,h,true,atWall);
         auto lowered=render.capture(w,h);
@@ -282,7 +287,7 @@ int main(int argc,char** argv) try {
         hold.keys=leanRight;
         for(int i=0;i<40;++i) {
             CHECK(scene.world.tick(close,hold));
-            atWall.tick(close,hold,scene.world,geometry);
+            atWall.tick(close,hold,Queries{scene.world,geometry});
         }
         render.draw(close,w,h,true,atWall);
         auto raised=render.capture(w,h);
@@ -350,11 +355,11 @@ int main(int argc,char** argv) try {
         render.draw(Player{},w,h);
         CHECK(first==render.capture(w,h));
         Scene lane(Scene::Layout::range);
-        Sight rangeSight(lane.mesh);
-        Renderer bay(eglGetProcAddress,lane,rangeSight);
+        const auto& rangeSight=lane.collision;
+        Presentation bay(eglGetProcAddress,lane);
         Simulation test(lane.world,rangeSight);
         auto show=[&](int index) {
-            bay.draw({},w,h,true,{}, {},false,&test.depot(),true,&test.effects());
+            bay.draw({},w,h,true,{}, {},false,&test.depot(),true,&test.contacts());
             auto frame=bay.capture(w,h);
             if(argc>index) save(argv[index],frame);
             return frame;
@@ -364,8 +369,8 @@ int main(int argc,char** argv) try {
         aim.selectRifle=aim.observing=true;
         for(int i=0;i<20;++i) CHECK(test.pump(std::chrono::milliseconds(10),aim));
         aim.fire=true;
-        for(int i=0;i<9 && !test.effects().count;++i) CHECK(test.pump(std::chrono::milliseconds(10),aim));
-        CHECK(test.effects().count==1 && test.effects().entries[0].type==Effect::blast);
+        for(int i=0;i<9 && test.contacts().entries.empty();++i) CHECK(test.pump(std::chrono::milliseconds(10),aim));
+        CHECK(test.contacts().entries.size()==1 && test.contacts().entries[0].surface==Surface::demonstration);
         auto detonation=show(27);
         CHECK(empty!=detonation);
         for(int i=1;i<=610;++i) {

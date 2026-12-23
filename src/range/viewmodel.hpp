@@ -1,11 +1,11 @@
 #pragma once
-#include "scene.hpp"
+#include "shapes.hpp"
 #include <utility>
 
 namespace top::range {
 // Local coordinates in metres, with positive Z pointing down the view.
 inline Mesh magazine() {
-    Scene mag(Scene::Empty{});
+    MeshBuilder mag;
     mag.box(0,-.263f,.35f,.05f,.157f,.082f,0x383c3b);
     mag.box(0,-.269f,.35f,.056f,.012f,.088f,0x222626);
     for(int i:{-1,1}) for(float z:{.327f,.349f,.371f})
@@ -13,7 +13,7 @@ inline Mesh magazine() {
     return std::move(mag.mesh);
 }
 inline Mesh carbine(bool fitted=true) {
-    Scene model(Scene::Empty{});
+    MeshBuilder model;
     constexpr unsigned metal=0x373c3e, rubber=0x202526, sand=0x978666;
     model.box(0,-.114f,.27f,.082f,.056f,.29f,sand);
     model.box(0,-.085f,.265f,.074f,.028f,.27f,metal);

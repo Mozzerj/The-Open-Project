@@ -1,7 +1,9 @@
 #pragma once
-#include "scene.hpp"
+#include "world.hpp"
 
 namespace top::range {
+enum class Surface : std::uint8_t { ordinary, panel, steel, demonstration };
+
 inline int bearing(float yaw) {
     return (int(std::round(yaw*57.2957795f))%360+360)%360;
 }
@@ -9,40 +11,41 @@ inline int bearing(float yaw) {
 // Keep positions only. Nearby triangles are usually emitted together, so
 // reject whole batches before doing two-sided ray/triangle intersections.
 class Sight {
+    static constexpr std::size_t batchVertices=32*3;
     struct Batch { Box bounds; std::size_t start,end; };
     std::vector<Vec> points;
-    std::vector<unsigned char> materials;
+    std::vector<Surface> surfaces;
     std::vector<Batch> batches;
     static float dot(Vec a, Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
     static Vec cross(Vec a, Vec b) {
         return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
     }
 public:
-    explicit Sight(const Mesh& mesh) {
-        constexpr std::size_t size=32*3;
-        points.reserve(mesh.size());
-        materials.reserve(mesh.size()/3);
-        for (const auto& vertex:mesh) {
-            if (points.size()%3==0) materials.push_back(static_cast<unsigned char>(vertex.material));
-            points.push_back(vertex.pos);
+    void reserve(std::size_t vertices) {
+        points.reserve(vertices);
+        surfaces.reserve(vertices/3);
+        batches.reserve(vertices/batchVertices+1);
+    }
+    void triangle(Vec a,Vec b,Vec c,Surface surface=Surface::ordinary) {
+        if(points.size()%batchVertices==0)
+            batches.push_back({{a,a},points.size(),points.size()});
+        auto& batch=batches.back();
+        auto& lo=batch.bounds.lo;
+        auto& hi=batch.bounds.hi;
+        for(Vec v:{a,b,c}) {
+            points.push_back(v);
+            lo={std::min(lo.x,v.x),std::min(lo.y,v.y),std::min(lo.z,v.z)};
+            hi={std::max(hi.x,v.x),std::max(hi.y,v.y),std::max(hi.z,v.z)};
         }
-        for (std::size_t i=0;i<points.size();i+=size) {
-            Vec lo=points[i],hi=lo;
-            auto end=std::min(i+size,points.size());
-            for (auto j=i+1;j<end;++j) {
-                Vec v=points[j];
-                lo={std::min(lo.x,v.x),std::min(lo.y,v.y),std::min(lo.z,v.z)};
-                hi={std::max(hi.x,v.x),std::max(hi.y,v.y),std::max(hi.z,v.z)};
-            }
-            batches.push_back({{lo,hi},i,end});
-        }
+        batch.end=points.size();
+        surfaces.push_back(surface);
     }
     // Slant distance in metres. Match the camera clipping planes.
     float measure(const Player& p) const {
         return trace(p.camera(),p.look(),500,.08f);
     }
     // Unit direction and inclusive segment ends, including thin surfaces.
-    float trace(Vec eye,Vec dir,float limit,float minimum=0,int* material=nullptr) const {
+    float trace(Vec eye,Vec dir,float limit,float minimum=0,Surface* surface=nullptr) const {
         float best=limit;
         bool found=false;
         for (const auto& batch:batches) {
@@ -62,7 +65,7 @@ public:
                 if (t>=minimum && t<=best) {
                     best=t;
                     found=true;
-                    if (material) *material=materials[i/3];
+                    if (surface) *surface=surfaces[i/3];
                 }
             }
         }

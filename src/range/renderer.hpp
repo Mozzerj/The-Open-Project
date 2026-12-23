@@ -1,7 +1,6 @@
 #pragma once
-#include "rifle.hpp"
+#include "frame.hpp"
 #include "card.hpp"
-#include "first_person.hpp"
 #include "shaders.hpp"
 #include <cstddef>
 #include <iostream>
@@ -48,15 +47,8 @@ class Renderer {
 #define DECLARE(ret,name,...) ret (RANGE_CALL *name)(__VA_ARGS__) = nullptr;
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
-    const Sight& sight;
-    const World& world;
-    UInt sheet{},actorVao{},actorBuffer{};
-    infantry::Model patrol{true},guard{false};
-    infantry::FirstPerson body{patrol};
-    UInt bodyVao{},bodyBuffer{};
-    std::vector<infantry::BodyVertex> animated,local;
-    infantry::Depot lastPose{};
-    bool poseUploaded=false;
+    UInt sheet{},actorVao{},actorBuffer{},bodyVao{},bodyBuffer{};
+    std::uint64_t uploadedRevision{},skippedLights{};
     void layout(int stride=sizeof(Vertex)) {
         for (UInt i=0;i<3;++i) {
             VertexAttribPointer(i,i==2?1:3,0x1406,0,stride,
@@ -70,16 +62,6 @@ class Renderer {
         VertexAttribPointer(3,3,0x1406,0,sizeof(BodyVertex),
                             reinterpret_cast<void*>(offsetof(BodyVertex,pattern)));
         EnableVertexAttribArray(3);
-    }
-    void updateActors(const infantry::Depot& depot) {
-        if (poseUploaded && depot==lastPose) return;
-        animated.clear();
-        patrol.skin(depot.units[0].pose(),animated);
-        guard.skin(depot.units[1].pose(),animated);
-        BindBuffer(0x8892,actorBuffer);
-        BufferData(0x8892,animated.size()*sizeof(infantry::BodyVertex),animated.data(),0x88E0);
-        lastPose=depot;
-        poseUploaded=true;
     }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
@@ -134,9 +116,7 @@ class Renderer {
 
 public:
     template<class Resolver>
-    Renderer(Resolver resolve,const Scene& scene,const Sight& geometry)
-        : sight(geometry),world(scene.world) {
-        const auto& mesh=scene.mesh;
+    Renderer(Resolver resolve,const Mesh& mesh) {
 #define LOAD(ret,name,...) name=reinterpret_cast<decltype(name)>(resolve("gl" #name)); \
         if (!name) throw std::runtime_error("OpenGL 3.3 required, missing gl" #name);
         RANGE_FUNCTIONS(LOAD)
@@ -215,14 +195,23 @@ public:
         DeleteBuffers(1,&buffer);
         DeleteProgram(program);
     }
-    void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={},
-              const Score& score={},bool review=false,const infantry::Depot* depot=nullptr,bool showBody=true,const Effects* events=nullptr) {
+    std::uint64_t omittedLightFrames() const { return skippedLights; }
+    void draw(const RenderFrame& frame,int width,int height) {
+        const auto& p=frame.player;
+        const auto& gun=frame.gun;
+        const auto& score=frame.score;
+        const auto& animated=frame.actors;
+        bool pip=frame.pip;
         if (width<=0 || height<=0) return;
         static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
         Uniform1i(hitCount,score.count);
         if (score.count) Uniform3fv(hitList,score.count,&score.hits.front().x);
-        bool present=depot && depot->active;
-        if (present) updateActors(*depot);
+        bool present=!animated.empty();
+        if(present && uploadedRevision!=frame.actorRevision) {
+            BindBuffer(0x8892,actorBuffer);
+            BufferData(0x8892,animated.size_bytes(),animated.data(),0x88E0);
+            uploadedRevision=frame.actorRevision;
+        }
         auto at=p.camera();
         auto axis=p.viewRight();
         auto look=p.look();
@@ -259,27 +248,19 @@ public:
                 DrawArrays(triangles,0,int(animated.size()));
                 BindVertexArray(vao);
             }
-            if(events) for(const auto& e:*events) {
-                float age=events->age(e);
-                if(e.type==Effect::body || age>=(e.type==Effect::blast ? 6.f : 1.2f)) continue;
-                Uniform3f(strike,e.point.x,e.point.y,e.point.z);
-                Uniform3f(effects,float(e.born%977),age,float(e.type));
-                particles(6,e.type==Effect::blast ? 228 : 27);
+            for(const auto& batch:frame.fx.particles) {
+                Uniform3f(strike,batch.point.x,batch.point.y,batch.point.z);
+                Uniform3f(effects,batch.seed,batch.age,batch.recipe);
+                particles(6,batch.count);
             }
-            Uniform3f(effects,gun.flashTicks()*.25f,0,0);
+            Uniform3f(effects,gun.flash,0,0);
         };
-        float flash=0;
-        Vec light{};
-        if(events) for(const auto& e:*events) {
-            float age=events->age(e);
-            if(e.type==Effect::blast && age<.25f) {
-                light=e.point;
-                flash=std::exp(-age*24);
-            }
-        }
-        Uniform3f(ignition,light.x,light.y,light.z);
-        Uniform3f(status,float(gun.ammo),float(gun.reserve),flash);
-        float lowering=std::sin(3.14159265f*gun.loading/Rifle::reloadTime);
+        // Ridge's existing shader has one transient light slot.
+        if(frame.fx.lights.size()>1) ++skippedLights;
+        auto light=frame.fx.lights.empty() ? Light{} : frame.fx.lights.back();
+        Uniform3f(ignition,light.point.x,light.point.y,light.point.z);
+        Uniform3f(status,float(gun.ammo),float(gun.reserve),light.intensity);
+        float lowering=std::sin(3.14159265f*gun.reload);
         Uniform1f(lowReady,p.lowered);
         Uniform3f(pose,p.aim,p.kick,lowering);
         Clear(colour_bit|depth_bit);
@@ -291,16 +272,12 @@ public:
             view(Player::zoom,pip ? diameter*.40f : 0);
             Disable(depth_test);
             Uniform1i(mode,3);
-            float range=sight.measure(p);
-            if(present) {
-                auto contact=depot->trace(at,look,range<0 ? 500.f : range,.08f);
-                if(contact.index>=0) range=contact.distance;
-            }
-            Uniform3f(instrument,float(bearing(p.yaw)),range,float(std::min(width,height)));
+            Uniform3f(instrument,frame.bearing,frame.distance,diameter);
             DrawArrays(triangles,0,3);
         }
-        if (showBody && !p.observing) {
-            int lowerCount=body.build(patrol,world,p,gun,local);
+        if (!frame.local.empty()) {
+            auto local=frame.local;
+            int lowerCount=frame.lowerCount;
             BindVertexArray(bodyVao);
             BindBuffer(0x8892,bodyBuffer);
             BufferData(0x8892,local.size()*sizeof(infantry::BodyVertex),local.data(),0x88E0);
@@ -312,12 +289,12 @@ public:
             BindVertexArray(vao);
         }
         if (p.armed) {
-            if (gun.flashTicks()) particles(7,1);
+            if (gun.flash) particles(7,1);
             Disable(depth_test);
             Uniform1i(mode,5);
             DrawArrays(triangles,0,3);
         }
-        if (review) {
+        if (frame.review) {
             if (cachedShots!=gun.shots || cachedScore!=score) {
                 Card card(score,gun.shots);
                 ActiveTexture(0x84C1);

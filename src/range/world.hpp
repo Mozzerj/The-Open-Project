@@ -1,5 +1,5 @@
 #pragma once
-#include "../fixed_step.hpp"
+#include <cstdint>
 #include <algorithm>
 #include <cmath>
 #include <vector>

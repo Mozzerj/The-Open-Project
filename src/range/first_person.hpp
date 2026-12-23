@@ -1,6 +1,5 @@
 #pragma once
 #include "infantry.hpp"
-#include "rifle.hpp"
 
 namespace top::range::infantry {
 // A single camera-space transform drives the weapon, both grips and the
@@ -8,8 +7,8 @@ namespace top::range::infantry {
 struct Handling {
     Frame rifle,mag,left,right;
 };
-inline Handling handling(const Player& p,const Rifle& gun) {
-    float t=1-float(gun.loading)/Rifle::reloadTime;
+inline Handling handling(const Player& p,float reload) {
+    float t=1-reload;
     auto ramp=[&](float a,float b){ return ease((t-a)/(b-a)); };
     float settle=ramp(0,.21f)-ramp(.80f,1);
     float grip=ramp(.07f,.26f)-ramp(.74f,.94f);
@@ -137,12 +136,12 @@ struct FirstPerson {
             gloves[i].swap(builder.part.mesh);
         }
     }
-    int build(const Model& model,const World& world,const Player& p,const Rifle& gun,std::vector<BodyVertex>& mesh) const {
+    int build(const Model& model,const World& world,const Player& p,float reload,std::vector<BodyVertex>& mesh) const {
         mesh.clear();
         auto append=[&](const Mesh& part,const Frame& f) {
             appendSection(mesh,part,f);
         };
-        Handling h=handling(p,gun);
+        Handling h=handling(p,reload);
         Pose pose=bodyPose(p,h,world);
         const auto& parts=model.sections;
         append(parts[0],pose.pelvis);

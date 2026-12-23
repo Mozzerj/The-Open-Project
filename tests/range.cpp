@@ -1,5 +1,9 @@
+#include "../src/range/session.hpp"
+#include "../src/range/scene.hpp"
 #include "../src/range/first_person.hpp"
-#include "../src/range/sound.hpp"
+#include "../src/range/audio_events.hpp"
+#include "../src/range/weapon_view.hpp"
+#include "../src/range/effects.hpp"
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -53,15 +57,15 @@ void checkFirstPerson() {
     Rifle gun;
     Player stationary;
     stationary.armed=true;
-    auto start=rig::handling(p,gun);
+    auto start=rig::handling(p,weaponView(gun).reload);
     auto previous=start;
     for(int i=0;i<=Rifle::reloadTime;++i) {
         gun.loading=Rifle::reloadTime-i;
-        auto h=rig::handling(p,gun);
+        auto h=rig::handling(p,weaponView(gun).reload);
         for(float low:{0.f,1.f}) {
             stationary.lowered=low;
             auto rest=rig::handling(stationary,{}).rifle;
-            auto loading=rig::handling(stationary,gun).rifle;
+            auto loading=rig::handling(stationary,weaponView(gun).reload).rifle;
             CHECK(loading.point({0,-.07f,.72f}).y<=rest.point({0,-.07f,.72f}).y+.00001f);
             CHECK(loading.point({0,0,.324f}).y<=rest.point({0,0,.324f}).y+.00001f);
         }
@@ -93,8 +97,9 @@ void checkFirstPerson() {
 
 void checkDepot(const World& world,const Sight& ridge) {
     namespace rig=top::range::infantry;
-    Player p;
-    rig::Depot d;
+    RangeState state;
+    auto& p=state.player;
+    auto& d=state.depot;
     int steps=0;
     for(int i=0;i<1600;++i) {
         auto previous=d;
@@ -157,27 +162,27 @@ void checkDepot(const World& world,const Sight& ridge) {
     // must win when closer, and a soldier cannot add to panel scores.
     Scene wall(Scene::Empty{});
     wall.box(2.35f,0,15,2,2,.1f,0xcccccc);
-    Sight cover(wall.mesh);
+    const auto& cover=wall.collision;
     p=Player{};
     p.feet={2.35f,0,16};
     CHECK(d.trace(p.camera(),p.look(),cover.measure(p),.08f).index<0);
     CHECK(d.trace(p.camera(),p.look(),ridge.measure(p),.08f).index==1);
-    Rifle gun;
-    Score score;
-    Effects strikes;
-    gun.rounds[0]={origin,dir*420,3};
-    gun.tick(p,{},world,cover,&score,&d,&strikes);
-    CHECK(gun.impacts==1 && !strikes.entries[0].soldierId && d.units[1].contacts==0);
-    gun.rounds[0]={origin,dir*420,3};
-    gun.tick(p,{},world,ridge,&score,&d,&strikes);
-    CHECK(gun.impacts==2 && strikes.entries[1].soldierId==2 && d.units[1].contacts==1);
-    CHECK(strikes.entries[1].type==Effect::body && !gun.rounds[0].ticks && !score.count && d.units[1].reaction.region==rig::Region::head);
+    auto& gun=state.weapon;
+    auto& score=state.score;
+    auto& strikes=state.contacts;
+    state.flight.rounds[0]={origin,dir*420,3};
+    state.fireStep(world,cover,{});
+    CHECK(strikes.entries.size()==1 && !strikes.entries[0].soldierId && d.units[1].contacts==0);
+    state.flight.rounds[0]={origin,dir*420,3};
+    state.fireStep(world,ridge,{});
+    CHECK(strikes.entries.size()==2 && strikes.entries[1].soldierId==2 && d.units[1].contacts==1);
+    CHECK(responseFor(strikes.entries[1])==Response::body && !state.flight.rounds[0].ticks && !score.count && d.units[1].reaction.region==rig::Region::head);
     p.feet.z=14.22f;
     p.armed=true;
     p.aim=1;
     Input aim;
     aim.observing=aim.fire=true;
-    gun.tick(p,aim,world,ridge,&score,&d,&strikes);
+    state.fireStep(world,ridge,aim);
     CHECK(gun.blocked && !gun.shots);
     // Live input, including a multi-tick freeze and a real aimed shot.
     Simulation sim(world,ridge);
@@ -189,13 +194,13 @@ void checkDepot(const World& world,const Sight& ridge) {
     CHECK(sim.depot().frozen && !focus.toggleFreeze);
     focus.fire=true;
     CHECK(sim.pump(30ms,focus));
-    CHECK(sim.depot().units[1].contacts==1 && sim.effects().entries[0].soldierId==2);
+    CHECK(sim.depot().units[1].contacts==1 && sim.contacts().entries[0].soldierId==2);
     focus.toggleFreeze=true;
     CHECK(sim.pump(70ms,focus));
     CHECK(!sim.depot().frozen && sim.depot().units[1].reaction.remaining==38);
     CHECK(sim.pump(50ms,toggle) && !sim.depot().active);
     Input resetAll{reset};
-    CHECK(sim.pump(10ms,resetAll) && sim.depot()==rig::Depot{} && !sim.effects().count && sim.verify());
+    CHECK(sim.pump(10ms,resetAll) && sim.depot()==rig::Depot{} && sim.contacts().entries.empty() && sim.verify());
 }
 
 void checkResponses() {
@@ -228,7 +233,91 @@ void checkResponses() {
     CHECK(rig::length(a.head.o-base.head.o)>rig::length(pose(Region::torso,0,shot*.5f).head.o-base.head.o));
 }
 
+void checkConsumers() {
+    Contacts contacts;
+    Effects visuals;
+    ContactReader sound;
+    for(int i=0;i<96;++i) contacts.add({float(i),0,0},Surface::ordinary);
+    CHECK(visuals.update(contacts).particles.size()==96);
+    CHECK(visuals.update(contacts).particles.size()==96);
+    CHECK(sound.read(contacts).size()==96 && sound.read(contacts).empty());
+    contacts.tick=120;
+    CHECK(visuals.update(contacts).particles.empty());
+    contacts.add({1,0,0},Surface::demonstration);
+    contacts.add({2,0,0},Surface::demonstration);
+    const auto& frame=visuals.update(contacts);
+    CHECK(frame.lights.size()==2 && frame.lights[0].point.x==1 && frame.lights[1].point.x==2);
+    CHECK(sound.read(contacts).size()==2);
+    contacts.tick+=25;
+    CHECK(visuals.update(contacts).lights.empty() && frame.particles.size()==2);
+    contacts.reset();
+    contacts.add({},Surface::ordinary,2);
+    CHECK(visuals.update(contacts).particles.empty());
+    CHECK(sound.read(contacts).size()==1);
+
+    Mixer mixer;
+    RangeAudio audio;
+    Sight empty;
+    Player listener;
+    Mixer::Block block{};
+    auto silent=[&] {
+        mixer.mix(listener,block);
+        return std::all_of(block.begin(),block.end(),[](auto sample){return sample==0;});
+    };
+    audio.update(mixer,false,empty,listener,{}, {},contacts);
+    audio.update(mixer,true,empty,listener,{}, {},contacts);
+    CHECK(silent());
+    contacts.add(listener.camera(),Surface::steel);
+    audio.update(mixer,true,empty,listener,{}, {},contacts);
+    CHECK(!silent());
+    contacts.reset();
+    audio.update(mixer,true,empty,listener,{}, {},contacts);
+    CHECK(silent());
+    for(int i=0;i<32;++i) CHECK(mixer.start(Cue::thud,1,{},listener));
+    CHECK(!mixer.start(Cue::thud,1,{},listener) && mixer.droppedVoices()==1);
+}
+
+void checkHeadless() {
+    Scene visible(Scene::Layout::range),headless(Scene::Layout::range,false);
+    CHECK(!visible.mesh.empty() && headless.mesh.empty());
+    RangeState a,b;
+    Effects effects;
+    for(int i=0;i<200;++i) {
+        Input action;
+        action.observing=true;
+        action.selectRifle=i==0;
+        action.mx=i==0 ? 155 : 0;
+        action.my=i==0 ? -14 : 0;
+        action.fire=i>=20 && i%20==0;
+        CHECK(a.tick(visible.world,visible.collision,action));
+        CHECK(b.tick(headless.world,headless.collision,action));
+        if(i%3==0) effects.update(a.contacts);
+        CHECK(a==b);
+    }
+    CHECK(!a.contacts.entries.empty());
+    CHECK(a.contacts.entries.front().surface==Surface::demonstration);
+    CHECK(!a.score.count);
+    // Actual plate and synthetic contact must select the same recipe.
+    Contacts synthetic;
+    synthetic.add(a.contacts.entries.front().point,Surface::demonstration);
+    Effects fixture;
+    const auto& demo=fixture.update(synthetic);
+    const auto& live=effects.update(a.contacts);
+    CHECK(demo.particles.size()==1 && !live.particles.empty());
+    CHECK(demo.particles.front().recipe==live.particles.front().recipe);
+    // A plate with the same paint and an ordinary contact tag stays ordinary.
+    Scene painted(Scene::Empty{});
+    painted.box(0,0,10,2,2,.1f,0x252622,true,12);
+    RangeState ordinary;
+    ordinary.flight.launch({0,1,11},{0,0,-200});
+    ordinary.fireStep(painted.world,painted.collision,{});
+    CHECK(ordinary.contacts.entries.size()==1 && !ordinary.score.count);
+    CHECK(responseFor(ordinary.contacts.entries.front())==Response::dirt);
+}
+
 int main() {
+    checkConsumers();
+    checkHeadless();
     checkResponses();
     checkFirstPerson();
     checkAnimation();
@@ -242,13 +331,13 @@ int main() {
         CHECK(peak>2000 && peak<=16384 && std::abs(sample.back())<40);
         bank.push_back(std::move(sample));
     }
-    auto cues=[](const Rifle& before,const Rifle& after,const Effects* strikes=nullptr) {
+    auto cues=[](const Rifle& before,const Rifle& after,const Contacts* strikes=nullptr) {
         std::vector<Cue> events;
         soundEvents(before,after,{},[&](Cue cue,float gain,Vec) {
             CHECK(gain>0 && gain<=1);
             events.push_back(cue);
         });
-        if(strikes) impactSounds(*strikes,0,[&](Cue c,float,Vec){events.push_back(c);});
+        if(strikes) impactSounds(strikes->entries,[&](Cue c,float,Vec){events.push_back(c);});
         return events;
     };
     // Check rendered PCM, including the travel delay and movement of a
@@ -329,23 +418,23 @@ int main() {
     CHECK(bearing(0)==0 && bearing(-.001f)==0 && bearing(-1.5707963f)==270);
     CHECK(bearing(1.5707963f)==90 && bearing(-3.1415926f)==180);
     Player observer;
-    Sight ridge(scene.mesh);
+    const auto& ridge=scene.collision;
     checkDepot(world,ridge);
     {
-        Player listener;
-        Rifle pair;
-        Effects simultaneous;
-        pair.rounds[0]={{0,1,17},{0,-200,0},3};
-        pair.rounds[1]={{1,1,17},{0,-200,0},3};
-        pair.tick(listener,{},world,ridge,nullptr,nullptr,&simultaneous);
-        CHECK(simultaneous.count==2);
+        RangeState pair;
+        auto& simultaneous=pair.contacts;
+        pair.flight.rounds[0]={{0,1,17},{0,-200,0},3};
+        pair.flight.rounds[1]={{1,1,17},{0,-200,0},3};
+        pair.fireStep(world,ridge,{});
+        CHECK(simultaneous.entries.size()==2);
         int heard=0;
         auto hear=[&](Cue cue,float,Vec source) {
             CHECK(cue==Cue::thud && source.x==float(heard));
             ++heard;
         };
-        impactSounds(simultaneous,0,hear);
-        impactSounds(simultaneous,2,hear);
+        ContactReader cursor;
+        impactSounds(cursor.read(simultaneous),hear);
+        impactSounds(cursor.read(simultaneous),hear);
         CHECK(heard==2);
     }
     // Between the container stacks the shot should produce early reflections.
@@ -361,91 +450,93 @@ int main() {
     observer.pitch=1.4f;
     CHECK(ridge.measure(observer)<0);
     // A thin, non-colliding surface covers the more distant surface.
-    Mesh fixture;
+    Sight fixture;
     auto surface=[&](float z) {
-        for (Vec v : {Vec{-2,0,z},Vec{2,0,z},Vec{0,3,z}})
-            fixture.push_back({v,{},0});
+        fixture.triangle({-2,0,z},{2,0,z},{0,3,z});
     };
     surface(-20);
     for (int i=0;i<32;++i) surface(-40);
     surface(8);
+    Sight distant=fixture;
     surface(17.99f); // clipped by the camera
     observer.pitch=0;
-    CHECK(Sight(fixture).measure(observer)==10);
+    CHECK(fixture.measure(observer)==10);
     observer.feet.x=3;
-    CHECK(Sight(fixture).measure(observer)<0);
+    CHECK(fixture.measure(observer)<0);
     // A face between the eye and muzzle must prevent firing entirely.
     // The more distant face still stops a moving round on tick three.
     Sight panel(fixture);
-    Player shooter;
+    RangeState range;
+    range.depot.active=false;
+    auto& shooter=range.player;
+    auto& gun=range.weapon;
+    auto& impacts=range.contacts;
     shooter.pitch=0;
     shooter.armed=true;
     shooter.aim=1;
     Input trigger;
     trigger.observing=true;
     trigger.fire=true;
-    Rifle gun;
-    gun.tick(shooter,trigger,world,panel);
-    CHECK(gun.blocked && !gun.shots && !gun.impacts && gun.ammo==20);
-    CHECK(cues({},gun).empty() && gun.flashTicks()==0);
+    range.fireStep(world,panel,trigger);
+    CHECK(gun.blocked && !gun.shots && impacts.entries.empty() && gun.ammo==20);
+    CHECK(cues({},gun).empty() && weaponView(gun).flash==0);
     CHECK(shooter.kick==0 && shooter.lowered>0);
     shooter.lowered=0;
-    fixture.resize(fixture.size()-3);
-    Sight distant(fixture);
     gun=Rifle{};
     shooter.kick=0;
-    gun.tick(shooter,trigger,world,distant);
-    CHECK(gun.shots==1 && !gun.impacts && gun.rounds[0].ticks && shooter.kick>0);
-    CHECK(cues({},gun)==std::vector{Cue::shot} && gun.flashTicks()==4);
+    range.fireStep(world,distant,trigger);
+    CHECK(gun.shots==1 && impacts.entries.empty() && range.flight.rounds[0].ticks && shooter.kick>0);
+    CHECK(cues({},gun)==std::vector{Cue::shot} && weaponView(gun).flash==1);
     CHECK(cues(gun,gun).empty());
     Rifle inFlight=gun;
-    Effects impacts;
-    float height=gun.rounds[0].position.y;
-    gun.tick(shooter,trigger,world,distant);
-    CHECK(gun.shots==1 && !gun.impacts && gun.rounds[0].position.y<height);
-    gun.tick(shooter,trigger,world,distant,nullptr,nullptr,&impacts);
-    CHECK(gun.impacts==1 && std::abs(impacts.entries[0].point.z-8)<.0001f && !gun.rounds[0].ticks);
+    float height=range.flight.rounds[0].position.y;
+    range.fireStep(world,distant,trigger);
+    CHECK(gun.shots==1 && impacts.entries.empty() && range.flight.rounds[0].position.y<height);
+    range.fireStep(world,distant,trigger);
+    CHECK(impacts.entries.size()==1 && std::abs(impacts.entries[0].point.z-8)<.0001f && !range.flight.rounds[0].ticks);
     CHECK(cues(inFlight,gun,&impacts)==std::vector{Cue::thud});
     Rifle beforeReload=gun;
     Input reload;
     reload.reload=true;
-    gun.tick(shooter,reload,world,distant);
+    range.fireStep(world,distant,reload);
     CHECK(cues(beforeReload,gun)==std::vector{Cue::release});
-    for(int i=1;i<Rifle::reloadTime;++i) gun.tick(shooter,trigger,world,distant);
+    for(int i=1;i<Rifle::reloadTime;++i) range.fireStep(world,distant,trigger);
     CHECK(gun.ammo==19 && gun.reserve==60 && gun.loading==1);
     Rifle finishing=gun;
-    gun.tick(shooter,{},world,distant);
+    range.fireStep(world,distant,{});
     CHECK(cues(finishing,gun)==std::vector{Cue::insert});
     CHECK(cues(finishing,{}).empty());
     CHECK(gun.ammo==20 && gun.reserve==59 && !gun.loading);
     gun.ammo=0;
     gun.reserve=3;
     Rifle emptyMag=gun;
-    gun.tick(shooter,trigger,world,distant);
+    range.fireStep(world,distant,trigger);
     CHECK(gun.shots==1 && cues(emptyMag,gun)==std::vector{Cue::click});
-    gun.tick(shooter,reload,world,distant);
-    for(int i=0;i<Rifle::reloadTime;++i) gun.tick(shooter,{},world,distant);
+    range.fireStep(world,distant,reload);
+    for(int i=0;i<Rifle::reloadTime;++i) range.fireStep(world,distant,{});
     CHECK(gun.ammo==3 && gun.reserve==0);
     // The nearest right-hand panel should stop an aimed shot.
-    Player target;
+    RangeState panels;
+    panels.depot.active=false;
+    auto& target=panels.player;
     target.armed=true;
     target.aim=1;
     target.yaw=std::atan2(3.1f,28.5f);
     target.pitch=-.0042f;
-    Rifle practice;
-    Effects group;
-    practice.tick(target,trigger,world,ridge,nullptr,nullptr,&group);
-    for(int i=0;i<8;++i) practice.tick(target,{},world,ridge,nullptr,nullptr,&group);
-    CHECK(group.entries[0].type==Effect::steel && cues({},practice,&group)==(std::vector{Cue::shot,Cue::ring}));
-    CHECK(practice.impacts==1 && std::abs(group.entries[0].point.z+10.4675f)<.002f);
+    auto& practice=panels.weapon;
+    auto& group=panels.contacts;
+    panels.fireStep(world,ridge,trigger);
+    for(int i=0;i<8;++i) panels.fireStep(world,ridge,{});
+    CHECK(responseFor(group.entries[0])==Response::metal && cues({},practice,&group)==(std::vector{Cue::shot,Cue::ring}));
+    CHECK(group.entries.size()==1 && std::abs(group.entries[0].point.z+10.4675f)<.002f);
     CHECK(std::abs(group.entries[0].point.x-3.1f)<.02f);
     Score card;
     for(int id=0;id<4;++id) {
         Vec face=Score::centre(id)+Vec{0,0,.0325f};
         // A support post used to protrude through the lower painted face.
-        int material=0;
+        Surface material{};
         float t=ridge.trace(face+Vec{0,-.25f,1},{0,0,-1},2,0,&material);
-        CHECK(material==8 && std::abs(t-1)<.0001f);
+        CHECK(material==Surface::panel && std::abs(t-1)<.0001f);
         card.record(face);
         card.record(face+Vec{.12f,0,0});
         card.record(face+Vec{0,-.25f,0});
@@ -476,17 +567,19 @@ int main() {
     Simulation firing(world,ridge);
     // Holding aim against a real container must stay stable. Leaning
     // around its corner restores the sight without replaying a blocked click.
-    Player cover;
+    RangeState corner;
+    corner.depot.active=false;
+    auto& cover=corner.player;
     cover.feet={-4.65f,0,10.65f};
     cover.pitch=0;
     Input aim;
     aim.observing=true;
     aim.selectRifle=true;
-    Rifle carried;
+    auto& carried=corner.weapon;
     auto advance=[&](int count) {
         for(int i=0;i<count;++i) {
             CHECK(world.tick(cover,aim));
-            carried.tick(cover,aim,world,ridge);
+            corner.fireStep(world,ridge,aim);
             aim.selectRifle=aim.fire=false;
         }
     };
@@ -494,7 +587,7 @@ int main() {
     CHECK(cover.lowered==1 && carried.blocked && cover.sightAlignment()==0);
     aim.fire=true;
     advance(1);
-    CHECK(carried.ammo==20 && !carried.shots && !carried.impacts);
+    CHECK(carried.ammo==20 && !carried.shots && corner.contacts.entries.empty());
     aim.keys=leanRight;
     advance(40);
     CHECK(!carried.blocked && cover.sightAlignment()==1 && !carried.shots);
@@ -507,16 +600,16 @@ int main() {
     CHECK(!carried.blocked && cover.lowered==0 && cover.sightAlignment()==1);
     aim.fire=true;
     advance(1);
-    CHECK(carried.ammo==19 && carried.impacts==1);
+    CHECK(carried.ammo==19 && corner.contacts.entries.size()==1);
     // A side edge can touch the gun even when the centre ray misses.
-    Sight empty(Mesh{});
+    Sight empty;
     World edge;
     edge.solids.push_back({{.03f,1.5f,17.4f},{.3f,2,17.6f}});
     Player side;
     side.armed=true;
     side.aim=1;
     Rifle atEdge;
-    atEdge.tick(side,trigger,edge,empty);
+    atEdge.tick(side,trigger,Queries{edge,empty});
     CHECK(atEdge.blocked && !atEdge.shots);
     // Sprint lowers the model. Switching equipment clears the pose.
     Simulation fast(world,ridge);
