@@ -49,20 +49,28 @@ struct Player {
         float v=std::cos(pitch);
         return {std::sin(yaw)*v,std::sin(pitch),-std::cos(yaw)*v};
     }
-    Vec camera() const { return feet + Vec{0,eye,0}; }
+    float stepOffset{};
+    Vec camera() const { return feet + Vec{0,eye+stepOffset,0}; }
     bool operator==(const Player&) const = default;
 };
 struct World {
     std::vector<Box> solids;
+    static bool overlaps(Vec p,const Box& b) {
+        float dx=p.x-std::clamp(p.x,b.lo.x,b.hi.x);
+        float dz=p.z-std::clamp(p.z,b.lo.z,b.hi.z);
+        return length2(dx,dz)<.32f*.32f;
+    }
     bool clear(Vec p, float height) const {
         if (std::abs(p.x)>114 || std::abs(p.z)>114) return false;
-        for (auto b : solids) {
-            if (p.y>=b.hi.y || p.y+height<=b.lo.y) continue;
-            float dx=p.x-std::clamp(p.x,b.lo.x,b.hi.x);
-            float dz=p.z-std::clamp(p.z,b.lo.z,b.hi.z);
-            if (length2(dx,dz)<.32f*.32f) return false;
-        }
+        for (const auto& b : solids)
+            if (p.y<b.hi.y && p.y+height>b.lo.y && overlaps(p,b)) return false;
         return true;
+    }
+    float support(Vec p,float ceiling) const {
+        float floor=ground(p.x,p.z);
+        for (const auto& b:solids)
+            if (b.hi.y>floor && b.hi.y<=ceiling && overlaps(p,b)) floor=b.hi.y;
+        return floor;
     }
     bool tick(Player& p, Input in) const {
         if (in.keys>255) return false;
@@ -96,24 +104,36 @@ struct World {
             v.z+=dz*fraction;
         }
         if ((k&jump) && !(k&crouch) && p.grounded) { v.y=3.25f; p.grounded=false; }
-        // Separate axes allow sliding along walls. Max step is below the body radius.
+        // A grounded cylinder can step onto a low tread, but must fit
+        // both above the old footprint and at the new position.
+        constexpr float step=.22f;
+        float start=p.feet.y;
+        bool onSolid=start>ground(p.feet.x,p.feet.z);
+        float body=p.eye+.14f;
         for (int axis=0;axis<2;++axis) {
             Vec q=p.feet;
             float& velocity=axis ? v.z : v.x;
             (axis ? q.z : q.x)+=velocity*.01f;
-            float floor=ground(q.x,q.z);
-            if (p.grounded || q.y<floor) q.y=floor;
-            if (clear(q,p.eye+.14f)) p.feet=q;
+            float floor=support(q,p.grounded ? start+step : q.y);
+            if (p.grounded && floor>=start-step && floor<=start+step) q.y=floor;
+            Vec raised{p.feet.x,q.y,p.feet.z};
+            if (clear(q,body) && (q.y<=p.feet.y || clear(raised,body))) p.feet=q;
             else velocity=0;
         }
+        if (p.grounded && (onSolid || p.feet.y>ground(p.feet.x,p.feet.z)))
+            p.stepOffset+=start-p.feet.y;
         v.y-=.0981f;
-        float floor=ground(p.feet.x,p.feet.z);
+        float floor=support(p.feet,p.feet.y);
         Vec q=p.feet;
         q.y=std::max(floor,q.y+v.y*.01f);
-        if (clear(q,p.eye+.14f)) p.feet=q;
+        if (clear(q,body)) p.feet=q;
         else v.y=0;
         p.grounded=p.feet.y<=floor;
         if (p.grounded) v.y=0;
+        // Ease the view across discrete risers without changing collision.
+        p.stepOffset=std::clamp(p.stepOffset*.75f,-.18f,.18f);
+        if (std::abs(p.stepOffset)<.0001f ||
+            (p.stepOffset>0 && !clear(p.feet,body+p.stepOffset))) p.stepOffset=0;
         return true;
     }
 };

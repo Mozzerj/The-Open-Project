@@ -2,13 +2,25 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 5**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 6**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Picture-in-picture and stairs
+
+1. Hold **right mouse**. Move across the tower and check that only the
+   image inside the lens is magnified. Tap **P** to switch to the black
+   surround, then tap it again. Report any stutter or flicker in either view.
+2. Release the button and press **R**. Strafe left past the red container
+   until lined up with the open shed beyond it. Walk forward through the
+   wide entrance. Both sheds open towards the spawn end of the road.
+3. Walk up the yellow-railed stairs on the right without jumping. Turn
+   left onto the platform, then come back down. Check for snagging,
+   unexpected drops or camera jolts. The space underneath is accessible.
 
 ## Quick rangefinder check
 

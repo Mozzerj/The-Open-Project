@@ -31,14 +31,31 @@ third-party assets or additional Windows packages are required.
   and limits the loop to approximately 120 frames per second. Recorded
   intervals include presentation and pacing, excluding pause gaps.
 
+## Sheds and footing
+
+Both sheds have a raised front shutter, a rear mezzanine and 15 steps.
+The back wall is solid. Windows are decorative. Lighting approximates
+spill from the nearest fixture and uses the two fixed shed locations.
+The walls, stairs, rails, support posts and stored crates use
+simple collision shapes. Guardrails block the full space between posts.
+
+The controller checks the highest support under its circular footprint.
+While grounded it can change height by up to 22 cm per tick if the body
+fits. Larger drops use gravity. The camera smooths height changes over
+solid steps. Stair treads are 18 cm high. Inclined roofs and decorative
+overhead fittings have no exact collision surface.
+
 ## Observation
 
-Holding the right button selects a 4× smaller projection tangent for
-both sky and world. The fixed-step simulation records the button and
+By default, right mouse draws the normal scene, clears depth, then
+draws the sky and world again at 4× inside a circular mask. Both views
+share a camera position, direction, static shadow map and simulation tick.
+The second pass submits the whole mesh again. P swaps to a single
+magnified view with a black surround. P is a display setting only. The fixed-step simulation records the button and
 scales mouse rotation by 1/4. Releasing capture clears the held input.
 North is negative Z. The bearing increases clockwise and wraps at 360°.
 
-**sight.hpp** retains about 3.9 MiB of vertex positions plus bounds for
+**sight.hpp** retains about 4 MiB of vertex positions plus bounds for
 groups of 32 triangles. While observing, each frame casts one ray from
 the eye through the open centre of the reticle. It rejects missed bounds
 and tests the remaining triangles on both sides. Range is the nearest
@@ -48,8 +65,8 @@ The reading is display-only and covers static geometry. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm`.
-The second image is the test camera at yaw 0.296 and pitch 0.237 radians.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm`.
+The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Evidence and limits
 

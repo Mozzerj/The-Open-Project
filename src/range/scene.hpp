@@ -88,18 +88,68 @@ struct Scene {
         box(x-1,13,z,.15f,.19f,.15f,0xf34127);
     }
     void shed(float x,float z) {
-        box(x,0,z,13,5,12,0x78847c,true);
-        for (int a:{-1,1}) {
-            float end=z+a*6;
+        constexpr unsigned siding=0x78847c, steel=0x394345, safety=0xe3a235;
+        // Raised shutters at the front and a solid rear wall.
+        box(x,0,z-5.9f,13,5,.2f,siding,true);
+        for(int side:{-1,1}) {
+            float end=z+side*6;
+            float edge=x+side*6.4f;
             tri({x-6.5f,5,end},{x,7,end},{x+6.5f,5,end},rgb(0x69756a));
-            quad({x,7.1f,z-6.4f},{x,7.1f,z+6.4f},{x+a*6.9f,5,z+6.4f},
-                 {x+a*6.9f,5,z-6.4f},rgb(0x394345),2);
-            box(x,0,end,7.5f,4.6f,.12f,0x49514d);
-            for (int i=1;i<23;++i) box(x,i*.20f,end,7.4f,.022f,.15f,0x242c28);
-            for (int i=-5;i<=5;++i)
-                box(x+a*6.51f,3,z+i,.11f,1.13f,.91f,0x425766,false,4);
-            for (int i:{-1,1})
-                box(x+i*3.82f,0,end,.18f,4.65f,.18f,0xbba34a);
+            quad({x,7.1f,z-6.4f},{x,7.1f,z+6.4f},{x+side*6.9f,5,z+6.4f},
+                 {x+side*6.9f,5,z-6.4f},rgb(steel),2);
+            box(edge,0,z,.2f,5,11.6f,siding,true);
+            box(x+side*5.125f,0,z+5.9f,2.75f,5,.2f,siding,true);
+            box(x+side*3.85f,0,z+6,.2f,4.4f,.15f,steel);
+            box(x+side*3.85f,.1f,z+6,.21f,1.05f,.16f,safety,false,3);
+            for(int i=-5;i<=5;++i)
+                box(x+side*6.51f,3,z+i,.11f,1.13f,.91f,0x425766,false,4);
+            for(int i=-4;i<=4;i+=4) {
+                box(x+side*6.18f,0,z+i,.22f,5,.16f,steel,true);
+                box(x+side*3.1f,4.85f,z+i,6.2f,.16f,.14f,steel);
+                box(x+side*3.1f,4.79f,z+i,2,.055f,.2f,0xffedc6,false,7);
+            }
+        }
+        box(x,4.3f,z+5.9f,7.5f,.7f,.2f,0x49514d,true);
+        for(int i=0;i<4;++i) box(x,4.32f+i*.17f,z+6,7.5f,.03f,.06f,steel);
+        // Rear mezzanine. Leave the right-hand stair entrance open.
+        box(x,2.5f,z-4,12.6f,.2f,3.6f,steel,true);
+        for(float off:{-5.8f,0.f,5.8f}) box(x+off,0,z-2.45f,.2f,2.5f,.2f,steel,true);
+        auto guard=[&](float l,float r) {
+            float mid=x+(l+r)*.5f;
+            for(float h:{3.2f,3.7f}) box(mid,h,z-2.25f,r-l,.06f,.07f,safety);
+            for(float i=l;i<=r;i+=1.3f) box(x+i,2.7f,z-2.25f,.06f,1,.06f,safety);
+            box(x+r,2.7f,z-2.25f,.06f,1,.06f,safety);
+            world.solids.push_back({{x+l,2.7f,z-2.3f},{x+r,3.76f,z-2.2f}});
+        };
+        guard(-6.2f,1.5f);
+        guard(3.5f,6.2f);
+        for(int i=0;i<15;++i) {
+            float h=(i+1)*.18f, centre=z+3.02f-i*.36f;
+            box(x+2.5f,0,centre,2,h,.36f,0x626c67,true);
+            box(x+2.5f,h-.035f,centre+.165f,2,.04f,.044f,safety);
+            for(float side:{1.5f,3.5f}) {
+                box(x+side,h,centre,.065f,1,.065f,safety);
+
+                world.solids.push_back({{x+side-.04f,0,centre-.18f},
+                                        {x+side+.04f,h+1.01f,centre+.18f}});
+            }
+        }
+        for(float side:{1.5f,3.5f}) {
+            Vec a{x+side,1.09f,z+3.2f}, b{x+side,3.79f,z-2.2f};
+            Vec u{.037f,0,0},v{0,.037f,0},paint=rgb(safety);
+            quad(a-u+v,b-u+v,b+u+v,a+u+v,paint);
+            quad(a-u-v,b-u-v,b+u-v,a+u-v,paint);
+            for(float sign:{-1.f,1.f}) {
+                Vec l=a+u*sign,r=b+u*sign;
+                quad(l-v,r-v,r+v,l+v,paint);
+            }
+        }
+        // Stacked stores leave a clear lane along the left of the stairs.
+        for(int i=0;i<3;++i) {
+            float cx=x-4.6f, cz=z+2.7f-i*2.1f;
+            box(cx,0,cz,2.2f,1.15f,1.6f,0x91805b,true);
+            for(float d:{-.75f,.75f}) box(cx+d,0,cz,.08f,1.17f,1.63f,steel);
+            if(i==1) box(cx,1.15f,cz,1.9f,.91f,1.45f,0x77734d,true);
         }
     }
     void power_line() {

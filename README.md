@@ -2,7 +2,8 @@
 
 A C++20 military sandbox in early development. **Ridge 01** is the first
 first-person 3D test. Explore a road through a supply depot and the
-surrounding hills. The simulation uses a fixed time step and runs without
+surrounding hills. Both sheds are open. Climb the stairs on the right to
+reach the rear platform. The simulation uses a fixed time step and runs without
 a graphics context. The desktop client adds an OpenGL view.
 
 ![Ridge 01, actual offscreen starting frame](docs/ridge-01.jpg)
@@ -18,11 +19,14 @@ Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. **Space** jumps, **R** resets, **Tab** releases the mouse,
 and **Esc** closes the window and checks the replay.
 
-Hold **right mouse** for the 4× rangefinder. **AZ** is the clockwise
+Hold **right mouse** for the 4× picture-in-picture rangefinder.
+Press **P** to switch between PiP and full-screen magnification. **AZ** is the clockwise
 bearing from north. **RNG** is the distance in metres to the centre of
 the reticle. Aim at the sky to see a missing return, displayed as dashes.
 
-![Ridge 01, tower through the rangefinder](docs/ridge-optics.jpg)
+![Ridge 01, picture-in-picture rangefinder](docs/ridge-pip.jpg)
+
+[Inside the sheds](docs/ridge-shed.jpg) · [Full-screen optics](docs/ridge-optics.jpg)
 
 [Windows test instructions](docs/WINDOWS.md) · [3D engine notes](docs/RIDGE.md)
 

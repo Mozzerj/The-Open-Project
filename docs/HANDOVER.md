@@ -1,4 +1,24 @@
-# Ridge 01 · Observation · 23 December 2026
+# Ridge 01 · Picture-in-picture and sheds · 23 December 2026
+
+The Windows tester reported that the rangefinder looked good on parent
+6fec774. Launcher 6 now defaults to PiP. Press P for the previous view.
+
+- src/range/renderer.hpp and shaders.hpp render a second masked projection
+  and add approximate shed lighting. windows.cpp handles the display toggle
+  and logs its state. The second draw can affect frame time.
+- src/range/scene.hpp opens both sheds. world.hpp supports walking on
+  raised surfaces, stairs, overhead clearance and falling off ledges.
+- tests/range.cpp checks both stair routes, clearance, drops and rail
+  collision. tests/range_gl.cpp compares PiP centre samples to the 4×
+  view and the exterior to the normal frame. The full Linux suite passed
+  with Mesa, as did the range simulation under address and undefined
+  behaviour sanitizers with leak checks off.
+- Windows-Test.bat, README.md, docs/WINDOWS.md, docs/RIDGE.md and the
+  spawn, PiP and shed JPEGs document the controls and test. Next check
+  Windows frame pacing in both modes and camera comfort on stairs.
+  The rangefinder still has no physical equipment model.
+
+## Ridge 01 · Observation · 23 December 2026
 
 The Windows tester reported improved movement and ground appearance on
 parent 1e31022. The next build adds a 4× rangefinder on held right mouse.

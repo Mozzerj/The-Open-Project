@@ -87,6 +87,7 @@ float visibility(vec3 normal,float incidence){
 }
 // Each hex digit is a row of four pixels. 0-9, A Z R G N - M and degree.
 uniform vec3 instrument;
+uniform vec3 lens; // centre in pixels, radius zero for a full viewport
 bool glyph(vec2 p,int id){
     const int font[18]=int[18](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000);
     ivec2 cell=ivec2(floor(p));
@@ -126,8 +127,18 @@ vec3 optics(vec2 p){
     return vec3(0.);
 }
 void main(){
-    if(mode==3){outputColour=vec4(optics(world.xy),1.);return;}
     if(mode==0) return;
+    if(lens.z>0.){
+        vec2 uv=(gl_FragCoord.xy-lens.xy)/lens.z;
+        float radius=length(uv);
+        if(mode==3){
+            if(radius>1.075) discard;
+            if(radius>1.04) outputColour=vec4(.11,.12,.11,1.);
+            else outputColour=vec4(optics(uv),1.);
+            return;
+        }
+        if(radius>1.) discard;
+    } else if(mode==3){outputColour=vec4(optics(world.xy),1.);return;}
     if(mode==2){outputColour=vec4(sky(normalize(world)),1.);return;}
     vec3 n=normalize(cross(dFdx(world),dFdy(world)));
     vec3 view=eye-world;
@@ -161,6 +172,15 @@ void main(){
     float lit=visibility(n,nd);
     vec3 ambient=vec3(.52,.58,.65)*(.85+.15*n.y);
     vec3 c=albedo*(ambient+vec3(.74,.65,.49)*lit*nd);
+    // Approximate spill from the six overhead fixtures in each shed.
+    vec3 local=world-(world.x<0. ? vec3(-14.,0.,-12.) : vec3(19.,0.,-9.));
+    if(abs(local.x)<6.4 && abs(local.z)<6. && world.y<5.){
+        vec3 lamp=vec3(sign(local.x)*3.1,4.78,round(local.z/4.)*4.)-local;
+        float falloff=max(0.,dot(n,lamp))*inversesqrt(.01+dot(lamp,lamp));
+        if(abs(local.z+4.)<1.8 && world.y<2.5) falloff*=.15;
+        c+=albedo*vec3(.65,.63,.53)*falloff/(1.+.055*dot(lamp,lamp));
+    }
+    if(kind==7) c=vec3(1.,.99,.91);
     if(kind==4) c=mix(colour,sky(reflect(-normalize(view),n)),.39);
     c+=.026*(hash(floor(world.xz*100.+world.y*30.))-.5)*exp(-dist*.08)*(1.-smoothstep(.004,.012,footprint));
     float fog=1.-exp(-dist*(kind==6?.0049:.0031));

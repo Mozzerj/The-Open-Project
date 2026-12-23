@@ -71,7 +71,7 @@ int main(int argc,char** argv) try {
         scout.yaw=std::atan2(7.f,23.f);
         scout.pitch=.237f;
         scout.observing=true;
-        render.draw(scout,w,h);
+        render.draw(scout,w,h,false);
         auto view=render.capture(w,h);
         if (argc>=3) save(argv[2],view);
         CHECK(view[0]<10 && view[4*(w/2+w*h/2)]>10);
@@ -81,12 +81,36 @@ int main(int argc,char** argv) try {
             if(view[index]>240 && view[index+1]>140 && view[index+2]<80) ++lit;
         }
         CHECK(lit>250);
+        scout.observing=false;
+        render.draw(scout,w,h);
+        auto wide=render.capture(w,h);
+        scout.observing=true;
+        render.draw(scout,w,h);
+        auto pip=render.capture(w,h);
+        if (argc>=4) save(argv[3],pip);
+        CHECK(pip!=wide && pip!=view);
+        for(int y=0;y<h;++y) for(int x=0;x<w;++x) {
+            float r2=length2(x+.5f-w/2,y+.5f-h/2);
+            for(int channel=0;channel<3;++channel) {
+                auto i=4*(x+y*w)+channel;
+                if(r2>315*315) CHECK(pip[i]==wide[i]);
+                if(r2<80*80 && std::abs(x-w/2)>12 && std::abs(y-h/2)>12)
+                    CHECK(pip[i]==view[i]);
+            }
+        }
+        Player inside;
+        inside.feet={-14,0,-7};
+        inside.pitch=.2f;
+        render.draw(inside,w,h);
+        auto shed=render.capture(w,h);
+        CHECK(shed!=first && shed!=wide);
+        if (argc>=5) save(argv[4],shed);
         // Check the mask stays round in a portrait viewport.
-        render.draw(scout,480,720);
+        render.draw(scout,480,720,false);
         auto portrait=render.capture(480,720);
         CHECK(portrait[4*(240+480*80)]<10 && portrait[4*(240+480*360)]>10);
         scout.pitch=1.4f;
-        render.draw(scout,w,h);
+        render.draw(scout,w,h,false);
         auto sky=render.capture(w,h);
         CHECK(sky!=view && sky[0]<10);
         render.draw(Player{},w,h);

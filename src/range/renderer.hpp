@@ -45,7 +45,7 @@ class Renderer {
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
     Sight sight;
-    int scale{},instrument{};
+    int scale{},instrument{},lens{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
     static constexpr UInt texture=0x0DE1, framebuffer=0x8D40, depth_test=0x0B71;
@@ -114,6 +114,7 @@ public:
             throw std::runtime_error(std::string("Shader link: ")+log);
         }
         UseProgram(program);
+        lens=GetUniformLocation(program,"lens");
         scale=GetUniformLocation(program,"halfFovTan");
         instrument=GetUniformLocation(program,"instrument");
         mode=GetUniformLocation(program,"mode");
@@ -146,7 +147,7 @@ public:
         DeleteBuffers(1,&buffer);
         DeleteProgram(program);
     }
-    void draw(const Player& p,int width,int height) {
+    void draw(const Player& p,int width,int height,bool pip=true) {
         if (width<=0 || height<=0) return;
         auto at=p.camera();
         float c=std::cos(p.yaw),s=std::sin(p.yaw);
@@ -154,17 +155,26 @@ public:
         Viewport(0,0,width,height);
         Uniform3f(eye,at.x,at.y,at.z);
         Uniform3f(direction,look.x,look.y,look.z);
-        Uniform1f(scale,.62f/(p.observing ? Player::zoom : 1));
         Uniform3f(lateral,c,0,s);
         Uniform1f(aspect,float(width)/height);
+        const float diameter=float(std::min(width,height));
+        auto view=[&](float zoom,float radius) {
+            Uniform3f(lens,width*.5f,height*.5f,radius);
+            Uniform1f(scale,.62f/zoom);
+            Disable(depth_test);
+            Uniform1i(mode,2);
+            DrawArrays(triangles,0,3);
+            Enable(depth_test);
+            Uniform1i(mode,1);
+            DrawArrays(triangles,0,vertices);
+        };
         Clear(colour_bit|depth_bit);
-        Disable(depth_test);
-        Uniform1i(mode,2);
-        DrawArrays(triangles,0,3);
-        Enable(depth_test);
-        Uniform1i(mode,1);
-        DrawArrays(triangles,0,vertices);
+        if (!p.observing || pip) view(1,0);
         if (p.observing) {
+            // Preserve the unmagnified colour outside the lens. The second
+            // projection needs its own depth values, even for the same mesh.
+            if (pip) Clear(depth_bit);
+            view(Player::zoom,pip ? diameter*.40f : 0);
             Disable(depth_test);
             Uniform1i(mode,3);
             Uniform3f(instrument,float(bearing(p.yaw)),sight.measure(p),float(std::min(width,height)));

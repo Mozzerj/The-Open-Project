@@ -100,6 +100,49 @@ int main() {
     p.feet.x=6.7f;
     for(int i=0;i<300;++i) CHECK(world.tick(p,{forward|sprint}));
     CHECK(p.feet.z>=14.37f && p.feet.z<14.44f);
+    // Cross each doorway, climb onto the landing, then back down.
+    for (Vec depot : {Vec{-14,0,-12},Vec{19,0,-9}}) {
+        Player walker;
+        walker.feet=depot+Vec{2.5f,0,7};
+        for (unsigned keys : {unsigned(forward),unsigned(back)}) {
+            for(int i=0;i<320;++i) {
+                float y=walker.camera().y;
+                CHECK(world.tick(walker,{keys}));
+                CHECK(walker.grounded && world.clear(walker.feet,1.82f));
+                CHECK(std::abs(walker.camera().y-y)<.075f);
+            }
+            CHECK(std::abs(walker.feet.y-(keys==forward ? 2.7f : 0.f))<.001f);
+        }
+        CHECK(walker.feet.z>depot.z+6);
+        walker.feet=depot+Vec{-2,2.7f,-4};
+        walker.velocity={};
+        for(int i=0;i<100;++i) CHECK(world.tick(walker,{back|sprint}));
+        CHECK(walker.feet.y==2.7f && walker.feet.z<depot.z-2.6f);
+        walker.feet=depot+Vec{-2,0,7};
+        for(int i=0;i<340;++i) CHECK(world.tick(walker,{forward}));
+        CHECK(walker.feet.y==0 && walker.feet.z<depot.z-4);
+    }
+    World steps;
+    steps.solids.push_back({{-2,0,14},{2,.2f,17}});
+    steps.solids.push_back({{-2,1.9f,14},{2,2.1f,17}});
+    Player low;
+    for(int i=0;i<50;++i) CHECK(steps.tick(low,{forward}));
+    CHECK(low.feet.y==0 && low.feet.z>=17.32f);
+    for(int i=0;i<100;++i) CHECK(steps.tick(low,{forward|crouch}));
+    CHECK(low.feet.y==.2f && low.feet.z<16);
+    for(int i=0;i<60;++i) CHECK(steps.tick(low,{}));
+    CHECK(low.eye<1.6f && steps.clear(low.feet,low.eye+.14f));
+    World ledge;
+    ledge.solids.push_back({{-1,0,17},{1,1,19}});
+    Player drop;
+    drop.feet.y=1;
+    CHECK(ledge.tick(drop,{jump}) && !drop.grounded);
+    for(int i=0;i<80;++i) CHECK(ledge.tick(drop,{}));
+    CHECK(drop.feet.y==1 && drop.grounded);
+    for(int i=0;i<50;++i) CHECK(ledge.tick(drop,{forward}));
+    CHECK(!drop.grounded && drop.feet.y>0);
+    for(int i=0;i<60;++i) CHECK(ledge.tick(drop,{}));
+    CHECK(drop.grounded && drop.feet.y==0);
     Simulation session(world);
     Input input{forward|sprint,24,-8};
     CHECK(session.pump(5ms,input) && input.mx==24);
@@ -111,5 +154,5 @@ int main() {
         CHECK(session.pump(10ms,input));
     }
     CHECK(session.verify());
-    std::cout<<"PASS 3D rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
+    std::cout<<"PASS 3D stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
 }

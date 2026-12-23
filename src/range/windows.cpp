@@ -10,6 +10,7 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
+bool pip=true;
 bool running=true, focused=false, captured=false, restart=true;
 
 void require(bool ok,const char* operation) {
@@ -77,6 +78,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                 controls.keys|=key_for(key);
                 if (!(data&(1L<<30))) {
                     if (key==VK_SPACE) controls.keys|=jump;
+                    if (key=='P') pip=!pip;
                     if (key=='R') controls.keys|=reset;
                 }
             }
@@ -131,14 +133,14 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Hold RMB for rangefinder  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Hold RMB for rangefinder  /  P toggles PiP  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
         if (!simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls))
             throw std::runtime_error("Simulation rejected an input");
         last=now;
-        renderer.draw(simulation.player(),client.right,client.bottom);
+        renderer.draw(simulation.player(),client.right,client.bottom,pip);
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
         ++frames;
         // Keep the desktop test from spinning at uncapped frame rates.
@@ -146,7 +148,7 @@ void play(HWND window,HDC dc) {
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
-                     <<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
+                     <<" pip="<<pip<<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
             report=now;
         }
     }
