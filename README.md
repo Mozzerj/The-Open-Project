@@ -41,7 +41,9 @@ Run `build/spatial` (Windows `build\spatial.exe`) to test exact 3D point
 queries, movement, overlapping positions, slot reuse and dependent jobs.
 Record five validated runs with
 `python3 tests/measure_spatial.py build/spatial build/spatial-001.csv`.
-Use a fresh output path. See [measurements and limitations](docs/SPATIAL.md).
+Use a fresh output path. Run `build/spatial --reuse` to follow the same
+output buffers through crowd formation and dispersal. The standard suite
+also checks capacity recovery. See [measurements and limitations](docs/SPATIAL.md).
 
 ## Entity experiment
 

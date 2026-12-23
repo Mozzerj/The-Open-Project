@@ -1,4 +1,25 @@
-# Spatial query handover · 23 December 2026
+# Dense spatial queries · 23 December 2026
+
+Stage 01, main based on 48880f4. The clustered output and memory experiment
+passed. See [spatial measurements](SPATIAL.md) for reproduction, results and
+the additional time spent releasing buffers after dispersal.
+
+- src/spatial.hpp caches ID order for crowded cells and trims oversized hits.
+- tests/spatial.cpp exercises exact order and repeated snapshots.
+  tests/measure_reuse.py compares revisions. tests/build.py includes the
+  capacity regression. Both measurement tables are under docs/results.
+- Linux release suite passed. Both spatial modes passed ThreadSanitizer and
+  AddressSanitizer with undefined behaviour checks using the prior flags.
+  Leak detection was disabled. Windows and the managed comparison remain open.
+
+## Next action
+
+Test sustained changes in density across multiple cells, including altitude
+separation. Measure tail times and allocation churn before adjusting the
+trimming policy. Treat positions as points until an explicit collision
+representation is introduced.
+
+## Spatial checkpoint · 48880f4
 
 Stage 01 on main, parent 61249b0. The heavier E004 fixture now exercises
 two dependent stages. See [spatial results](SPATIAL.md) for the commands,
@@ -11,13 +32,6 @@ measured costs and open risks.
 - Linux release suite and spatial thread, address and undefined behaviour
   checks passed. Leak detection was disabled in the address run. Windows,
   managed E001 and long-running worker fairness remain unverified.
-
-## Next action
-
-Profile neighbour list allocation and sorting in the clustered case. Test
-reusable output buffers and compare against the same ordered hit lists,
-including peak memory and results after a dense scene becomes sparse.
-Keep the existing full-scan reference.
 
 ## Entity checkpoint · 61249b0
 

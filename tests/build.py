@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 
+import measure_reuse
+
 root = Path(__file__).resolve().parents[1]
 windows = os.name == "nt"
 out = root / "build"
@@ -28,5 +30,8 @@ def build(name, source):
 if __name__ == "__main__":
     run(build("runtime", "tests/runtime.cpp"))
     run(build("entities", "tests/entities.cpp"))
-    run(build("spatial", "tests/spatial.cpp"))
+    spatial = build("spatial", "tests/spatial.cpp")
+    run(spatial)
+    measure_reuse.check_retention(measure_reuse.run(spatial))
+    print("PASS spatial reuse and capacity recovery", flush=True)
     run(sys.executable, "tests/check.py", build("probe", "src/probe.cpp"))

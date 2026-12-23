@@ -1,4 +1,6 @@
+#include "../src/peak_memory.hpp"
 #include "../src/spatial.hpp"
+#include <string_view>
 #include "../src/stages.hpp"
 #include <array>
 #include <chrono>
@@ -164,9 +166,84 @@ void scene(const Store& store, Batch& pool, int frame) {
     }
 }
 
-int main() {
-    boundaries();
-    barriers();
+void crowded_edges() {
+    Store store(256);
+    // Interleaved IDs in two dense cells and one sparse cell.
+    for (std::size_t i = 0; i < 192; ++i)
+        store.create(192 - i, {static_cast<int>(i % 2) * 64,
+                              static_cast<int>(i % 5), -1}).value();
+    store.create(193, {-1, 1, -1}).value();
+    Spatial index(store, 64);
+    Hits expected, actual;
+    for (auto radius : {0, 32, 33, 64, 75, 128, 1}) {
+        Point centre{32, 0, -1};
+        scan(store.rows(), centre, radius, expected);
+        index.query(centre, radius, actual);
+        CHECK(actual == expected);
+    }
+    // A dense column spanning the entire signed range must never be included whole.
+    Store tower(65);
+    for (int i = 1; i <= 65; ++i)
+        tower.create(i, {0, i == 65 ? INT64_MIN : INT64_MAX, 0}).value();
+    Spatial column(tower, 96);
+    column.query({0, INT64_MAX, 0}, 0, actual);
+    CHECK(actual.size() == 64 && actual.back() == 63);
+}
+
+void reuse(Store& store, Batch& pool) {
+    const auto count = store.rows().size();
+    Lists lists(count);
+    Scores scores(count);
+    const std::vector<Store::Row> original(store.rows().begin(), store.rows().end());
+    std::vector<std::size_t> previous(count);
+    for (int frame = 0; frame < 4; ++frame) {
+        if (frame == 1 || frame == 3) {
+            for (int i = 0; i < 1024; ++i) {
+                const auto& row = original[i];
+                CHECK(store.set(row.handle, frame == 1 ? Point{i % 32, 1, i / 32} : row.value));
+            }
+        }
+        auto start = Clock::now();
+        Spatial index(store, 96);
+        auto rows = index.rows();
+        std::array stages{
+            Stage{count, [&](auto i) {
+                index.query(rows[i].value, 120, lists[i]);
+                return true;
+            }},
+            Stage{count, [&](auto i) {
+                scores[i] = score(lists, i);
+                return true;
+            }}
+        };
+        CHECK(run_stages(stages, &pool).finished_stages == 2);
+        const auto elapsed = micros(start);
+        Hits reference;
+        std::size_t hits = 0, capacity = 0, changed = 0;
+        std::uint64_t checksum = 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            scan(store.rows(), store.rows()[i].value, 120, reference);
+            CHECK(lists[i] == reference);
+            CHECK(scores[i] == score(lists, i));
+            hits += lists[i].size();
+            capacity += lists[i].capacity();
+            changed += lists[i].capacity() != previous[i];
+            previous[i] = lists[i].capacity();
+            checksum = checksum * 31 + scores[i];
+        }
+        if (frame == 2)
+            CHECK(changed == 0);
+        auto peak = peak_resident_bytes();
+        CHECK(peak > 0);
+        std::cout << "frame=" << frame << " hits=" << hits << " checksum=" << checksum
+                  << " elapsed_us=" << elapsed << " capacity_bytes=" << capacity * sizeof(std::size_t)
+                  << " resized_lists=" << changed << " peak_bytes=" << peak << '\n';
+    }
+    std::cout << "PASS spatial reuse\n";
+}
+
+int main(int argc, char** argv) {
+
     constexpr std::size_t count = 4096;
     Store store(count);
     Batch pool(4, count);
@@ -175,6 +252,14 @@ int main() {
         auto coord = [&]() { return static_cast<int>(random() % 4096) - 2048; };
         store.create(1 + (i * 53) % count, {coord(), coord() / 16, coord()}).value();
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--reuse") {
+        reuse(store, pool);
+        return 0;
+    }
+    CHECK(argc == 1);
+    boundaries();
+    crowded_edges();
+    barriers();
     // Include non-entity origins, narrow cells, wide queries and negative seams.
     for (auto width : {1u, 7u, 96u, 4096u}) {
         Spatial index(store, width);

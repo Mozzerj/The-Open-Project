@@ -42,7 +42,27 @@ class Spatial {
     using Row = Entities<Point>::Row;
     std::int64_t width_;
     std::vector<Row> rows_;
-    std::unordered_map<Cell, std::size_t, Hash> heads_;
+    struct Bucket {
+        std::size_t head{}, count{}, ordered{};
+    };
+    struct Ordered {
+        Point low, high;
+        std::vector<std::size_t> indices;
+
+        bool covered(Point centre, std::uint32_t radius) const {
+            // The most distant corner combines the farther endpoint on each axis.
+            auto far = [](std::int64_t a, std::int64_t b, std::int64_t c) {
+                if (c <= a) return b;
+                if (c >= b) return a;
+                return static_cast<std::uint64_t>(c) - static_cast<std::uint64_t>(a) >
+                       static_cast<std::uint64_t>(b) - static_cast<std::uint64_t>(c) ? a : b;
+            };
+            return within({far(low.x, high.x, centre.x), far(low.y, high.y, centre.y),
+                           far(low.z, high.z, centre.z)}, centre, radius);
+        }
+    };
+    std::unordered_map<Cell, Bucket, Hash> buckets_;
+    std::vector<Ordered> ordered_;
     std::vector<std::size_t> next_;
 
     std::int64_t cell(std::int64_t value) const {
@@ -54,13 +74,36 @@ public:
         : width_(width), rows_(store.rows().begin(), store.rows().end()) {
         if (!width)
             throw std::invalid_argument("zero cell width");
-        heads_.reserve(rows_.size());
+        buckets_.reserve(rows_.size());
         next_.reserve(rows_.size());
         // One-based list links leave zero as the empty sentinel.
         for (const auto& row : rows_) {
-            auto& head = heads_[{cell(row.value.x), cell(row.value.z)}];
-            next_.push_back(head);
-            head = next_.size();
+            auto& bucket = buckets_[{cell(row.value.x), cell(row.value.z)}];
+            next_.push_back(bucket.head);
+            bucket.head = next_.size();
+            ++bucket.count;
+        }
+        // Avoid allocating a separate ordered list for small cells.
+        constexpr std::size_t dense_threshold = 64;
+        for (auto& entry : buckets_) {
+            auto& bucket = entry.second;
+            if (bucket.count < dense_threshold)
+                continue;
+            auto point = rows_[bucket.head - 1].value;
+            auto& block = ordered_.emplace_back(Ordered{point, point, {}});
+            bucket.ordered = ordered_.size();
+            block.indices.reserve(bucket.count);
+            for (auto n = bucket.head; n; n = next_[n - 1]) {
+                auto p = rows_[n - 1].value;
+                block.low = {std::min(block.low.x, p.x), std::min(block.low.y, p.y),
+                             std::min(block.low.z, p.z)};
+                block.high = {std::max(block.high.x, p.x), std::max(block.high.y, p.y),
+                              std::max(block.high.z, p.z)};
+                block.indices.push_back(n - 1);
+            }
+            std::sort(block.indices.begin(), block.indices.end(), [&](auto a, auto b) {
+                return rows_[a].id < rows_[b].id;
+            });
         }
     }
 
@@ -70,6 +113,7 @@ public:
     // Includes the origin entity if present. No result truncation.
     void query(Point origin, std::uint32_t radius, std::vector<std::size_t>& hits) const {
         hits.clear();
+        const Ordered* covered = nullptr;
         auto check = [&](std::size_t i) {
             if (within(rows_[i].value, origin, radius))
                 hits.push_back(i);
@@ -89,10 +133,17 @@ public:
         } else {
             for (auto x = left;; ++x) {
                 for (auto z = bottom;; ++z) {
-                    auto it = heads_.find({x, z});
-                    if (it != heads_.end())
-                        for (auto n = it->second; n; n = next_[n - 1])
-                            check(n - 1);
+                    auto it = buckets_.find({x, z});
+                    if (it != buckets_.end()) {
+                        const auto& bucket = it->second;
+                        if (!covered && bucket.ordered &&
+                            ordered_[bucket.ordered - 1].covered(origin, radius)) {
+                            covered = &ordered_[bucket.ordered - 1];
+                        } else {
+                            for (auto n = bucket.head; n; n = next_[n - 1])
+                                check(n - 1);
+                        }
+                    }
                     if (z == top)
                         break;
                 }
@@ -100,9 +151,29 @@ public:
                     break;
             }
         }
-        std::sort(hits.begin(), hits.end(), [&](auto a, auto b) {
-            return rows_[a].id < rows_[b].id;
-        });
+        auto by_id = [&](auto a, auto b) { return rows_[a].id < rows_[b].id; };
+        std::sort(hits.begin(), hits.end(), by_id);
+        if (covered)
+            merge(hits, covered->indices);
+        // Release exceptional crowd-sized buffers once their live range collapses.
+        // Leave ordinary small fluctuations alone to avoid repeated reallocations.
+        if (hits.capacity() > 64 && hits.size() < hits.capacity() / 4)
+            std::vector<std::size_t>(hits).swap(hits);
+    }
+
+private:
+    void merge(std::vector<std::size_t>& hits, const std::vector<std::size_t>& block) const {
+        // Merge backwards so unread hits survive and no temporary list is needed.
+        auto by_id = [&](auto a, auto b) { return rows_[a].id < rows_[b].id; };
+        auto i = hits.size(), j = block.size();
+        hits.resize(i + j);
+        while (j) {
+            auto out = i + j - 1;
+            if (i && by_id(block[j - 1], hits[i - 1]))
+                hits[out] = hits[--i];
+            else
+                hits[out] = block[--j];
+        }
     }
 };
 } // namespace top
