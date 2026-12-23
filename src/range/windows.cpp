@@ -57,7 +57,10 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (key==SIZE_MINIMIZED) capture(window,false);
             else if (captured) capture(window,true);
             return 0;
-        case WM_LBUTTONDOWN: if (!captured) capture(window,true); return 0;
+        case WM_LBUTTONDOWN:
+            if (!captured) capture(window,true);
+            else controls.fire=true;
+            return 0;
         case WM_RBUTTONDOWN: controls.observing=captured; return 0;
         case WM_RBUTTONUP: controls.observing=false; return 0;
         case WM_SETCURSOR:
@@ -81,6 +84,11 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                 controls.keys|=key_for(key);
                 if (!(data&(1L<<30))) {
                     if (key==VK_SPACE) controls.keys|=jump;
+                    if (key=='1' || key=='2') {
+                        controls.selectRifle=key=='1';
+                        controls.selectOptics=key=='2';
+                    }
+                    if (key=='F') controls.reload=true;
                     if (key=='P') pip=!pip;
                     if (key=='R') controls.keys|=reset;
                 }
@@ -104,8 +112,9 @@ PROC resolve(const char* symbol) {
 
 void play(HWND window,HDC dc) {
     Scene scene;
-    Simulation simulation(scene.world);
-    Renderer renderer(resolve,scene.mesh);
+    Sight geometry(scene.mesh);
+    Simulation simulation(scene.world,geometry);
+    Renderer renderer(resolve,scene.mesh,geometry);
     scene.mesh.clear();
     scene.mesh.shrink_to_fit();
     RAWINPUTDEVICE mouse{1,2,0,window};
@@ -136,14 +145,14 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Q,E lean  /  Z prone  /  RMB rangefinder  /  P toggles PiP  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  F reload  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
         if (!simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls))
             throw std::runtime_error("Simulation rejected an input");
         last=now;
-        renderer.draw(simulation.player(),client.right,client.bottom,pip);
+        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon());
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
         ++frames;
         // Keep the desktop test from spinning at uncapped frame rates.
@@ -151,6 +160,7 @@ void play(HWND window,HDC dc) {
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
+                     <<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.weapon().impacts
                      <<" eye="<<simulation.player().eye<<" lean="<<simulation.player().lean
                      <<" pip="<<pip<<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
             report=now;

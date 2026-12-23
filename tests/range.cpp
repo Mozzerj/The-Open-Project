@@ -1,4 +1,4 @@
-#include "../src/range/sight.hpp"
+#include "../src/range/rifle.hpp"
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -39,7 +39,66 @@ int main() {
     CHECK(Sight(fixture).measure(observer)==10);
     observer.feet.x=3;
     CHECK(Sight(fixture).measure(observer)<0);
-    Simulation optics(world);
+    // The same thin face stops a travelling round and a shot fired
+    // with the muzzle beyond the face. The first hit takes three ticks.
+    Sight panel(fixture);
+    Player shooter;
+    shooter.pitch=0;
+    shooter.armed=true;
+    shooter.aim=1;
+    Input trigger;
+    trigger.observing=true;
+    trigger.fire=true;
+    Rifle gun;
+    gun.tick(shooter,trigger,panel);
+    CHECK(gun.shots==1 && gun.impacts==1 && gun.impact.z>17.98f);
+    fixture.resize(fixture.size()-3);
+    Sight distant(fixture);
+    gun=Rifle{};
+    shooter.kick=0;
+    gun.tick(shooter,trigger,distant);
+    CHECK(gun.shots==1 && !gun.impacts && gun.rounds[0].ticks && shooter.kick>0);
+    float height=gun.rounds[0].position.y;
+    gun.tick(shooter,trigger,distant);
+    CHECK(gun.shots==1 && !gun.impacts && gun.rounds[0].position.y<height);
+    gun.tick(shooter,trigger,distant);
+    CHECK(gun.impacts==1 && std::abs(gun.impact.z-8)<.0001f && !gun.rounds[0].ticks);
+    Input reload;
+    reload.reload=true;
+    gun.tick(shooter,reload,distant);
+    for(int i=1;i<Rifle::reloadTime;++i) gun.tick(shooter,trigger,distant);
+    CHECK(gun.ammo==19 && gun.reserve==60 && gun.loading==1);
+    gun.tick(shooter,{},distant);
+    CHECK(gun.ammo==20 && gun.reserve==59 && !gun.loading);
+    gun.ammo=0;
+    gun.reserve=3;
+    gun.tick(shooter,trigger,distant);
+    CHECK(gun.shots==1);
+    gun.tick(shooter,reload,distant);
+    for(int i=0;i<Rifle::reloadTime;++i) gun.tick(shooter,{},distant);
+    CHECK(gun.ammo==3 && gun.reserve==0);
+    // The nearest right-hand panel should stop an aimed shot.
+    Player target;
+    target.armed=true;
+    target.aim=1;
+    target.yaw=std::atan2(3.1f,28.5f);
+    target.pitch=-.0042f;
+    Rifle practice;
+    practice.tick(target,trigger,ridge);
+    for(int i=0;i<8;++i) practice.tick(target,{},ridge);
+    CHECK(practice.impacts==1 && std::abs(practice.impact.z+10.4675f)<.002f);
+    CHECK(std::abs(practice.impact.x-3.1f)<.02f);
+    Simulation firing(world,ridge);
+    trigger.selectRifle=true;
+    CHECK(firing.pump(5ms,trigger) && trigger.fire);
+    CHECK(firing.pump(75ms,trigger) && !trigger.fire && !trigger.selectRifle);
+    CHECK(firing.pump(80ms,trigger) && firing.weapon().shots==1);
+    trigger.selectOptics=true;
+    trigger.fire=true;
+    CHECK(firing.pump(10ms,trigger) && firing.player().observing && firing.weapon().shots==1);
+    trigger.keys=reset;
+    CHECK(firing.pump(10ms,trigger) && firing.weapon()==Rifle{} && firing.verify());
+    Simulation optics(world,ridge);
     Input held{0,100,-100,true};
     CHECK(optics.pump(30ms,held) && optics.player().observing);
     CHECK(std::abs(optics.player().yaw-.055f)<.00001f);
@@ -83,7 +142,7 @@ int main() {
     }
     for(int i=0;i<240;++i) CHECK(world.tick(crawl,{forward}));
     CHECK(crawl.feet.z<4.8f && crawl.eye==1.68f);
-    Simulation posture(world);
+    Simulation posture(world,ridge);
     for(unsigned keys:{unsigned(leanRight),prone|leanLeft,unsigned(crouch),0u}) {
         Input control{keys,4,0,true};
         for(int i=0;i<10;++i) CHECK(posture.pump(50ms,control));
@@ -184,7 +243,7 @@ int main() {
     CHECK(!drop.grounded && drop.feet.y>0);
     for(int i=0;i<60;++i) CHECK(ledge.tick(drop,{}));
     CHECK(drop.grounded && drop.feet.y==0);
-    Simulation session(world);
+    Simulation session(world,ridge);
     Input input{forward|sprint,24,-8};
     CHECK(session.pump(5ms,input) && input.mx==24);
     CHECK(session.pump(95ms,input) && input.mx==0 && session.ticks()==8);
@@ -195,5 +254,5 @@ int main() {
         CHECK(session.pump(10ms,input));
     }
     CHECK(session.verify());
-    std::cout<<"PASS 3D lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
+    std::cout<<"PASS 3D rifle, lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
 }

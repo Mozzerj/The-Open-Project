@@ -1,5 +1,6 @@
 #pragma once
-#include "sight.hpp"
+#include "rifle.hpp"
+#include "viewmodel.hpp"
 #include "shaders.hpp"
 #include <cstddef>
 #include <iostream>
@@ -28,6 +29,7 @@ using Byte = unsigned char;
  F(void,Uniform1i,int,int) F(void,Uniform1f,int,float) F(void,Uniform3f,int,float,float,float) \
  F(void,GenVertexArrays,int,UInt*) F(void,BindVertexArray,UInt) \
  F(void,GenBuffers,int,UInt*) F(void,BindBuffer,UInt,UInt) \
+ F(void,BufferSubData,UInt,std::ptrdiff_t,std::ptrdiff_t,const void*) \
  F(void,BufferData,UInt,std::ptrdiff_t,const void*,UInt) \
  F(void,VertexAttribPointer,UInt,int,UInt,Byte,int,const void*) F(void,EnableVertexAttribArray,UInt) \
  F(void,GenTextures,int,UInt*) F(void,BindTexture,UInt,UInt) F(void,TexParameteri,UInt,UInt,int) \
@@ -44,7 +46,8 @@ class Renderer {
 #define DECLARE(ret,name,...) ret (RANGE_CALL *name)(__VA_ARGS__) = nullptr;
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
-    Sight sight;
+    const Sight& sight;
+    int gunCount{},pose{},strike{},status{};
     int scale{},instrument{},lens{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
@@ -95,7 +98,7 @@ class Renderer {
 
 public:
     template<class Resolver>
-    Renderer(Resolver resolve,const Mesh& mesh) : sight(mesh) {
+    Renderer(Resolver resolve,const Mesh& mesh,const Sight& geometry) : sight(geometry) {
 #define LOAD(ret,name,...) name=reinterpret_cast<decltype(name)>(resolve("gl" #name)); \
         if (!name) throw std::runtime_error("OpenGL 3.3 required, missing gl" #name);
         RANGE_FUNCTIONS(LOAD)
@@ -114,6 +117,9 @@ public:
             throw std::runtime_error(std::string("Shader link: ")+log);
         }
         UseProgram(program);
+        pose=GetUniformLocation(program,"pose");
+        strike=GetUniformLocation(program,"strike");
+        status=GetUniformLocation(program,"status");
         lens=GetUniformLocation(program,"lens");
         scale=GetUniformLocation(program,"halfFovTan");
         instrument=GetUniformLocation(program,"instrument");
@@ -128,7 +134,11 @@ public:
         GenBuffers(1,&buffer);
         BindBuffer(0x8892,buffer);
         vertices=int(mesh.size());
-        BufferData(0x8892,vertices*sizeof(Vertex),mesh.data(),0x88E4);
+        Mesh gun=carbine();
+        gunCount=int(gun.size());
+        BufferData(0x8892,(vertices+gunCount)*sizeof(Vertex),nullptr,0x88E4);
+        BufferSubData(0x8892,0,vertices*sizeof(Vertex),mesh.data());
+        BufferSubData(0x8892,vertices*sizeof(Vertex),gunCount*sizeof(Vertex),gun.data());
         static_assert(sizeof(Vertex)==7*sizeof(float));
         for (UInt i=0;i<3;++i) {
             VertexAttribPointer(i,i==2?1:3,0x1406,0,sizeof(Vertex),
@@ -147,7 +157,7 @@ public:
         DeleteBuffers(1,&buffer);
         DeleteProgram(program);
     }
-    void draw(const Player& p,int width,int height,bool pip=true) {
+    void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={}) {
         if (width<=0 || height<=0) return;
         auto at=p.camera();
         auto axis=p.lateral();
@@ -168,8 +178,12 @@ public:
             Uniform1i(mode,1);
             DrawArrays(triangles,0,vertices);
         };
+        Uniform3f(strike,gun.impact.x,gun.impact.y,gun.impact.z);
+        Uniform3f(status,float(gun.ammo),float(gun.reserve),float(gun.mark));
+        float lowering=std::sin(3.14159265f*gun.loading/Rifle::reloadTime);
+        Uniform3f(pose,p.aim,p.kick,lowering);
         Clear(colour_bit|depth_bit);
-        if (!p.observing || pip) view(1,0);
+        if (!p.observing || pip) view(1+p.aim*.55f,0);
         if (p.observing) {
             // Preserve the unmagnified colour outside the lens. The second
             // projection needs its own depth values, even for the same mesh.
@@ -178,6 +192,14 @@ public:
             Disable(depth_test);
             Uniform1i(mode,3);
             Uniform3f(instrument,float(bearing(p.yaw)),sight.measure(p),float(std::min(width,height)));
+            DrawArrays(triangles,0,3);
+        }
+        if (p.armed) {
+            Clear(depth_bit);
+            Uniform1i(mode,4);
+            DrawArrays(triangles,vertices,gunCount);
+            Disable(depth_test);
+            Uniform1i(mode,5);
             DrawArrays(triangles,0,3);
         }
         check("Scene");

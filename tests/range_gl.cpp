@@ -38,7 +38,8 @@ int main(int argc,char** argv) try {
         scene.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.65f,.65f,.65f});
         scene.box(-2.15f,0,18.55f,.5f,1.2f,.5f,0x999999);
         {
-            Renderer plane(eglGetProcAddress,scene.mesh);
+            Sight floorSight(scene.mesh);
+            Renderer plane(eglGetProcAddress,scene.mesh,floorSight);
             Player observer;
             observer.pitch=-1.45f;
             plane.draw(observer,w,h);
@@ -55,7 +56,8 @@ int main(int argc,char** argv) try {
             CHECK(brightest-darkest<=9 && darkest-shadow>30);
         }
         scene.mesh=std::move(original);
-        Renderer render(eglGetProcAddress,scene.mesh);
+        Sight geometry(scene.mesh);
+        Renderer render(eglGetProcAddress,scene.mesh,geometry);
         Player p;
         render.draw(p,w,h);
         auto first=render.capture(w,h);
@@ -137,8 +139,29 @@ int main(int argc,char** argv) try {
         CHECK(sky!=view && sky[0]<10);
         render.draw(Player{},w,h);
         CHECK(first==render.capture(w,h));
+        Simulation range(scene.world,geometry);
+        Input equip;
+        equip.selectRifle=true;
+        CHECK(range.pump(std::chrono::milliseconds(10),equip));
+        auto drawRifle=[&] {
+            render.draw(range.player(),w,h,true,range.weapon());
+            return render.capture(w,h);
+        };
+        auto hip=drawRifle();
+        CHECK(hip!=first);
+        if (argc>=8) save(argv[7],hip);
+        equip.observing=true;
+        for(int i=0;i<4;++i) CHECK(range.pump(std::chrono::milliseconds(50),equip));
+        auto ads=drawRifle();
+        CHECK(ads!=hip && ads[centre]>240 && ads[centre+1]<60);
+        if (argc>=9) save(argv[8],ads);
+        equip.fire=true;
+        CHECK(range.pump(std::chrono::milliseconds(30),equip));
+        CHECK(range.weapon().ammo==19 && drawRifle()!=ads);
+        for(int i=0;i<3;++i) CHECK(range.pump(std::chrono::milliseconds(50),equip));
+        CHECK(range.weapon().impacts==1 && range.verify());
         // Rendered input must produce exactly the same state on headless replay.
-        Simulation live(scene.world);
+        Simulation live(scene.world,geometry);
         for(int i=0;i<30;++i) {
             Input keys{forward | sprint, i%3-1, 0};
             CHECK(live.pump(std::chrono::milliseconds(50),keys));

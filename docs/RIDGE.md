@@ -10,7 +10,7 @@ third-party assets or additional Windows packages are required.
 ## Ownership
 
 - **world.hpp** owns the metre-scale coordinate system with Y up, the
-  player and the fixed 10 ms simulation. Looking forward starts along
+  player and movement. **rifle.hpp** owns the fixed 10 ms simulation. Looking forward starts along
   negative Z. Mouse deltas and jump/reset edges are consumed once on the
   next tick. A pump can process up to eight ticks, retaining any backlog.
   The replay compares end states for each run of identical inputs within
@@ -30,6 +30,28 @@ third-party assets or additional Windows packages are required.
   releases the cursor. Click to resume. The test requests 1280 by 720
   and limits the loop to approximately 120 frames per second. Recorded
   intervals include presentation and pacing, excluding pause gaps.
+
+## Rifle prototype
+
+The simulation owns a 20-round magazine and 60 reserve rounds. F starts
+a 150-tick top-up. Switching to optics cancels it without transferring
+ammunition. A left-button edge requests one shot. A 12-tick cooldown,
+an empty magazine, reloading and active sprinting prevent firing. Reset
+clears the rifle, all shots in flight and the last impact.
+
+The sight and projectiles share the static triangle index. Each shot
+first checks from the eye to the offset muzzle, then advances a round
+under gravity using segment tests each tick. A surface stops the round.
+Rounds expire after 80 ticks. The latest hit is highlighted in world
+space for 0.9 seconds. Input replay compares the entire rifle state,
+including active rounds. The simulation has no graphics dependency.
+
+**viewmodel.hpp** generates an original camera-space carbine. Its render
+pass uses separate depth from the environment, so nearby walls can
+appear behind the model. It has no animated hands, audio, penetration,
+damage, target scoring or physical barrel contact. The red dot follows
+the view direction. Close impacts can fall below the dot because the
+muzzle is lower. Values are provisional game settings.
 
 ## Lean and prone
 
@@ -82,7 +104,7 @@ The reading is display-only and covers static geometry. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Evidence and limits
@@ -97,7 +119,6 @@ and compares pixels after movement, rotation and restoration of the
 initial view. The README image is a JPEG export of that frame.
 
 The initial implementation renders the entire static mesh and uses a
-linear obstacle scan. The scene has no gameplay AI, weapons, vehicle
+linear obstacle scan. The scene has no gameplay AI, vehicle
 simulation, mission scripts, multiplayer, terrain streaming or production
-character controller. The display is first-person without an avatar or
-weapon model. No hardware performance target has been certified.
+character controller. The display is first-person without a player avatar. No hardware performance target has been certified.

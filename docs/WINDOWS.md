@@ -2,13 +2,27 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 7**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 8**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Rifle check
+
+1. Press **1**. The top right should show 020 loaded and 060 in reserve.
+   Hold **right mouse** to raise the red dot. Look at the painted panels
+   behind the second pair of barriers.
+2. Click **left mouse** once and hold it briefly. Look for the kick,
+   a short impact mark and a count of 019. Holding should not repeat shots.
+3. Press **F** and wait 1.5 seconds. The rifle should lower and return,
+   with 020 loaded and 059 in reserve. Try a shot while leaning.
+4. Press **2** and hold right mouse to check the rangefinder. Tab out
+   and click to resume. The resume click should never fire a shot.
+5. **R** resets the entire range. **Esc** closes it and checks the replay.
+   Sound, hands and character damage are still absent.
 
 ## Lean and crawl
 

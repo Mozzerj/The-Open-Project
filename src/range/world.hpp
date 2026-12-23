@@ -55,16 +55,19 @@ struct Input {
     unsigned keys{};
     int mx{}, my{};
     bool observing{};
+    bool selectRifle{},selectOptics{},fire{},reload{};
     bool operator==(const Input&) const = default;
 };
 struct Player {
     Vec feet{0,0,18}, velocity{};
     float yaw{}, pitch{-.035f}, eye=1.68f;
     bool grounded=true, observing=false;
+    bool armed{};
+    float aim{},kick{};
     static constexpr float zoom=4;
     Vec look() const {
-        float v=std::cos(pitch);
-        return {std::sin(yaw)*v,std::sin(pitch),-std::cos(yaw)*v};
+        float v=std::cos(pitch+kick);
+        return {std::sin(yaw)*v,std::sin(pitch+kick),-std::cos(yaw)*v};
     }
     float stepOffset{}, lean{};
     Vec uprightView() const { return feet + Vec{0,eye+stepOffset,0}; }
@@ -112,8 +115,10 @@ struct World {
     bool tick(Player& p, Input in) const {
         if (in.keys & ~validKeys) return false;
         if (in.keys&reset) { p=Player{}; return true; }
-        p.observing=in.observing;
-        const float sensitivity=.0022f/(p.observing ? Player::zoom : 1);
+        if (in.selectRifle) p.armed=true;
+        if (in.selectOptics) p.armed=false;
+        p.observing=in.observing && !p.armed;
+        const float sensitivity=.0022f/(p.observing ? Player::zoom : 1+p.aim*.55f);
         p.yaw=std::remainder(p.yaw+in.mx*sensitivity,6.2831853f);
         p.pitch=std::clamp(p.pitch-in.my*sensitivity,-1.49f,1.49f);
         auto k=in.keys;
@@ -182,40 +187,4 @@ struct World {
     }
 };
 
-struct Run { Input input; int ticks; Player end; };
-class Simulation {
-    const World& world_;
-    FixedStep clock_{std::chrono::milliseconds(10),8};
-    std::vector<Run> tape_;
-    Player player_;
-public:
-    explicit Simulation(const World& world) : world_(world) { clock_.start(); }
-    const Player& player() const { return player_; }
-    auto ticks() const { return clock_.completed(); }
-    bool pump(std::chrono::nanoseconds elapsed, Input& input) {
-        return clock_.pump(elapsed,[&](auto) {
-            if (!world_.tick(player_,input)) return false;
-            if (tape_.empty() || tape_.back().input!=input || tape_.back().ticks>=60000)
-                tape_.push_back({input,0,{}});
-            ++tape_.back().ticks;
-            tape_.back().end=player_;
-            input.mx=input.my=0;
-            input.keys &= ~(jump|reset);
-            return true;
-        });
-    }
-    bool verify() {
-        if (!clock_.stop()) return false;
-        Player replay;
-        std::int64_t n=0;
-        for (const auto& r:tape_) {
-            for (int i=0;i<r.ticks;++i) {
-                if (!world_.tick(replay,r.input)) return false;
-                ++n;
-            }
-            if (replay!=r.end) return false;
-        }
-        return n==ticks() && replay==player_;
-    }
-};
 } // namespace top::range

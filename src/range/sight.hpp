@@ -34,8 +34,12 @@ public:
     }
     // Slant distance in metres. Match the camera clipping planes.
     float measure(const Player& p) const {
-        Vec eye=p.camera(),dir=p.look();
-        float best=500;
+        return trace(p.camera(),p.look(),500,.08f);
+    }
+    // Unit direction and inclusive segment ends, including thin surfaces.
+    float trace(Vec eye,Vec dir,float limit,float minimum=0) const {
+        float best=limit;
+        bool found=false;
         for (const auto& batch:batches) {
             if (boxEntry(batch.bounds,eye,dir,best)<0) continue;
             for (auto i=batch.start;i+2<batch.end;i+=3) {
@@ -50,10 +54,10 @@ public:
                 float y=dot(dir,q)/det;
                 if (y<0 || x+y>1) continue;
                 float t=dot(v,q)/det;
-                if (t>=.08f && t<best) best=t;
+                if (t>=minimum && t<=best) { best=t; found=true; }
             }
         }
-        return best<500 ? best : -1;
+        return found ? best : -1;
     }
 };
 } // namespace top::range

@@ -10,6 +10,7 @@ uniform vec3 rightDir;
 uniform float aspect;
 uniform float halfFovTan;
 uniform int mode;
+uniform vec3 pose;
 out vec3 world;
 out vec3 colour;
 out vec3 lightCoord;
@@ -17,6 +18,16 @@ flat out int kind;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
 void main(){
     vec3 up=cross(rightDir,forwardDir);
+    if(mode==4){
+        vec3 local=position+vec3(.16,-.10,0.)*(1.-pose.x);
+        local.y-=.16*pose.z;
+        local.z-=pose.y*1.3;
+        world=local;
+        colour=tint;
+        gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
+                         1.00032*local.z-.160026,local.z);
+        return;
+    }
     if(mode>=2){
         vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
         world=mode==3 ? vec3(p*vec2(aspect,1.)/min(aspect,1.),0.) : forwardDir+halfFovTan*(p.x*aspect*rightDir+p.y*up);
@@ -45,6 +56,7 @@ in vec3 lightCoord;
 flat in int kind;
 uniform vec3 eye;
 uniform int mode;
+uniform vec3 pose;
 uniform sampler2DShadow shadowMap;
 out vec4 outputColour;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
@@ -87,6 +99,8 @@ float visibility(vec3 normal,float incidence){
 }
 // Each hex digit is a row of four pixels. 0-9, A Z R G N - M and degree.
 uniform vec3 instrument;
+uniform vec3 status;
+uniform vec3 strike;
 uniform vec3 lens; // centre in pixels, radius zero for a full viewport
 bool glyph(vec2 p,int id){
     const int font[18]=int[18](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000);
@@ -128,6 +142,28 @@ vec3 optics(vec2 p){
 }
 void main(){
     if(mode==0) return;
+    if(mode==4){
+        vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+        float lighting=.57+.65*abs(dot(n,normalize(vec3(-.42,.9,.25))));
+        float grain=hash(floor((world.xy+world.z)*1150.));
+        outputColour=vec4(colour*lighting*(.95+.1*grain),1.);
+        return;
+    }
+    if(mode==5){
+        vec2 d=gl_FragCoord.xy-lens.xy;
+        float unit=max(1.,min(lens.x,lens.y)/180.);
+        if(pose.x>.97 && length(d)<1.35*unit){
+            outputColour=vec4(1.,.13,.045,1.);
+            return;
+        }
+        vec2 p=vec2(d.x-lens.x+unit*52.,lens.y-d.y-unit*13.)/unit;
+        if(p.x< -3. || p.x>41. || p.y< -3. || p.y>9.) discard;
+        bool lit=digits(p,int(status.x)) || digits(p-vec2(23,0),int(status.y));
+        if(abs(p.x-18.)<.6 && p.y>=0. && p.y<6.) lit=true;
+        vec3 ink=pose.z>.01 || status.x==0. ? vec3(1.,.55,.15) : vec3(.9,.93,.81);
+        outputColour=vec4(lit ? ink : vec3(.045,.055,.05),1.);
+        return;
+    }
     if(lens.z>0.){
         vec2 uv=(gl_FragCoord.xy-lens.xy)/lens.z;
         float radius=length(uv);
@@ -180,9 +216,18 @@ void main(){
         if(abs(local.z+4.)<1.8 && world.y<2.5) falloff*=.15;
         c+=albedo*vec3(.65,.63,.53)*falloff/(1.+.055*dot(lamp,lamp));
     }
+    if(kind==8){
+        float r=length(vec2(abs(world.x)-3.1,world.y-1.56));
+        c*=r<.095 ? vec3(1.,.23,.05) : r<.22 || (r>.32 && r<.36) ? vec3(.21) : vec3(1.);
+    }
     if(kind==7) c=vec3(1.,.99,.91);
     if(kind==4) c=mix(colour,sky(reflect(-normalize(view),n)),.39);
     c+=.026*(hash(floor(world.xz*100.+world.y*30.))-.5)*exp(-dist*.08)*(1.-smoothstep(.004,.012,footprint));
+    if(status.z>0.){
+        float radius=length(world-strike);
+        float size=max(.028,dist*.0027);
+        if(radius<size) c=mix(c,status.z>82. ? vec3(1.,.52,.12) : vec3(.055,.047,.04),min(1.,status.z/15.));
+    }
     float fog=1.-exp(-dist*(kind==6?.0049:.0031));
     outputColour=vec4(mix(c,haze,fog),1.);
 }

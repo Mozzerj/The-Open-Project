@@ -22,7 +22,17 @@ and **Esc** closes the window and checks the replay.
 
 [Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)
 
-Hold **right mouse** for the 4× picture-in-picture rangefinder.
+Press **1** to equip the prototype rifle. Hold **right mouse** to aim,
+click **left mouse** to fire and press **F** to reload. Four painted
+practice panels stand behind the striped barriers. **R** resets the range,
+including ammunition and equipment.
+
+![Ridge 01, rifle at the ready](docs/ridge-hip.jpg)
+
+[View through the red dot](docs/ridge-ads.jpg)
+
+Press **2** to return to the rangefinder, selected by default.
+Hold **right mouse** for 4× picture-in-picture magnification.
 Press **P** to switch between PiP and full-screen magnification. **AZ** is the clockwise
 bearing from north. **RNG** is the distance in metres to the centre of
 the reticle. Aim at the sky to see a missing return, displayed as dashes.

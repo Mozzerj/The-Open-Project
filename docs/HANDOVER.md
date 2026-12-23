@@ -1,4 +1,25 @@
-# Ridge 01 · Lean and prone · 23 December 2026
+# Ridge 01 · Rifle prototype · 23 December 2026
+
+Parent 3319573. Launcher 8 keeps the rangefinder selected on spawn.
+Press 1 for the rifle, 2 for optics, F to reload and R for a full reset.
+
+- src/range/rifle.hpp owns the simulation loop moved from world.hpp,
+  weapon state, round integration and replay. sight.hpp supplies segment
+  tests against the static mesh. scene.hpp adds four practice panels.
+- viewmodel.hpp, renderer.hpp and shaders.hpp draw the carbine, raised
+  sight, recoil, ammunition and last impact. windows.cpp handles input
+  and logs shots and impacts. Controls and current limits are in README.md,
+  Windows-Test.bat, docs/WINDOWS.md and docs/RIDGE.md. Updated JPEGs
+  show spawn, leaning, hip and sight views from the graphics test.
+- tests/range.cpp covers thin cover, muzzle obstruction, gravity, panel
+  contact, reload timing, empty fire, partial refill, switching, reset
+  and replay. tests/range_gl.cpp checks the sight, firing and replay.
+  Linux automated suite with Mesa passed, including the existing checks.
+  Address and undefined behaviour checks passed with leak checks off.
+- Next verify launcher 8 on Windows. The rifle is a camera-space model.
+  No hands, physical weapon contact, sound, scoring or damage yet.
+
+## Ridge 01 · Lean and prone · 23 December 2026
 
 The tester liked the previous build (3d4e73a). Ground textures remain
 temporary. Launcher 7 adds Q/E leaning and held Z for prone movement.
