@@ -39,8 +39,8 @@ int main() {
     CHECK(Sight(fixture).measure(observer)==10);
     observer.feet.x=3;
     CHECK(Sight(fixture).measure(observer)<0);
-    // The same thin face stops a travelling round and a shot fired
-    // with the muzzle beyond the face. The first hit takes three ticks.
+    // A face between the eye and muzzle must prevent firing entirely.
+    // The more distant face still stops a moving round on tick three.
     Sight panel(fixture);
     Player shooter;
     shooter.pitch=0;
@@ -50,32 +50,34 @@ int main() {
     trigger.observing=true;
     trigger.fire=true;
     Rifle gun;
-    gun.tick(shooter,trigger,panel);
-    CHECK(gun.shots==1 && gun.impacts==1 && gun.impact.z>17.98f);
+    gun.tick(shooter,trigger,world,panel);
+    CHECK(gun.blocked && !gun.shots && !gun.impacts && gun.ammo==20);
+    CHECK(shooter.kick==0 && shooter.lowered>0);
+    shooter.lowered=0;
     fixture.resize(fixture.size()-3);
     Sight distant(fixture);
     gun=Rifle{};
     shooter.kick=0;
-    gun.tick(shooter,trigger,distant);
+    gun.tick(shooter,trigger,world,distant);
     CHECK(gun.shots==1 && !gun.impacts && gun.rounds[0].ticks && shooter.kick>0);
     float height=gun.rounds[0].position.y;
-    gun.tick(shooter,trigger,distant);
+    gun.tick(shooter,trigger,world,distant);
     CHECK(gun.shots==1 && !gun.impacts && gun.rounds[0].position.y<height);
-    gun.tick(shooter,trigger,distant);
+    gun.tick(shooter,trigger,world,distant);
     CHECK(gun.impacts==1 && std::abs(gun.impact.z-8)<.0001f && !gun.rounds[0].ticks);
     Input reload;
     reload.reload=true;
-    gun.tick(shooter,reload,distant);
-    for(int i=1;i<Rifle::reloadTime;++i) gun.tick(shooter,trigger,distant);
+    gun.tick(shooter,reload,world,distant);
+    for(int i=1;i<Rifle::reloadTime;++i) gun.tick(shooter,trigger,world,distant);
     CHECK(gun.ammo==19 && gun.reserve==60 && gun.loading==1);
-    gun.tick(shooter,{},distant);
+    gun.tick(shooter,{},world,distant);
     CHECK(gun.ammo==20 && gun.reserve==59 && !gun.loading);
     gun.ammo=0;
     gun.reserve=3;
-    gun.tick(shooter,trigger,distant);
+    gun.tick(shooter,trigger,world,distant);
     CHECK(gun.shots==1);
-    gun.tick(shooter,reload,distant);
-    for(int i=0;i<Rifle::reloadTime;++i) gun.tick(shooter,{},distant);
+    gun.tick(shooter,reload,world,distant);
+    for(int i=0;i<Rifle::reloadTime;++i) gun.tick(shooter,{},world,distant);
     CHECK(gun.ammo==3 && gun.reserve==0);
     // The nearest right-hand panel should stop an aimed shot.
     Player target;
@@ -84,11 +86,65 @@ int main() {
     target.yaw=std::atan2(3.1f,28.5f);
     target.pitch=-.0042f;
     Rifle practice;
-    practice.tick(target,trigger,ridge);
-    for(int i=0;i<8;++i) practice.tick(target,{},ridge);
+    practice.tick(target,trigger,world,ridge);
+    for(int i=0;i<8;++i) practice.tick(target,{},world,ridge);
     CHECK(practice.impacts==1 && std::abs(practice.impact.z+10.4675f)<.002f);
     CHECK(std::abs(practice.impact.x-3.1f)<.02f);
     Simulation firing(world,ridge);
+    // Holding aim against a real container must stay stable. Leaning
+    // around its corner restores the sight without replaying a blocked click.
+    Player cover;
+    cover.feet={-4.65f,0,10.65f};
+    cover.pitch=0;
+    Input aim;
+    aim.observing=true;
+    aim.selectRifle=true;
+    Rifle carried;
+    auto advance=[&](int count) {
+        for(int i=0;i<count;++i) {
+            CHECK(world.tick(cover,aim));
+            carried.tick(cover,aim,world,ridge);
+            aim.selectRifle=aim.fire=false;
+        }
+    };
+    advance(40);
+    CHECK(cover.lowered==1 && carried.blocked && cover.sightAlignment()==0);
+    aim.fire=true;
+    advance(1);
+    CHECK(carried.ammo==20 && !carried.shots && !carried.impacts);
+    aim.keys=leanRight;
+    advance(40);
+    CHECK(!carried.blocked && cover.sightAlignment()==1 && !carried.shots);
+    CHECK(cover.yaw==0 && cover.pitch==0 && cover.feet.x==-4.65f);
+    aim.keys=0;
+    advance(40);
+    CHECK(carried.blocked && cover.lowered==1);
+    aim.keys=back;
+    advance(32);
+    CHECK(!carried.blocked && cover.lowered==0 && cover.sightAlignment()==1);
+    aim.fire=true;
+    advance(1);
+    CHECK(carried.ammo==19 && carried.impacts==1);
+    // A side edge can touch the gun even when the centre ray misses.
+    Sight empty(Mesh{});
+    World edge;
+    edge.solids.push_back({{.03f,1.5f,17.4f},{.3f,2,17.6f}});
+    Player side;
+    side.armed=true;
+    side.aim=1;
+    Rifle atEdge;
+    atEdge.tick(side,trigger,edge,empty);
+    CHECK(atEdge.blocked && !atEdge.shots);
+    // Sprint lowers the model. Switching equipment clears the pose.
+    Simulation fast(world,ridge);
+    Input run{forward|sprint};
+    run.selectRifle=true;
+    for(int i=0;i<7;++i) CHECK(fast.pump(50ms,run));
+    CHECK(fast.player().lowered==1 && !fast.weapon().blocked);
+    run.fire=true;
+    CHECK(fast.pump(10ms,run) && !fast.weapon().shots);
+    run.selectOptics=true;
+    CHECK(fast.pump(10ms,run) && fast.player().lowered==0 && fast.verify());
     trigger.selectRifle=true;
     CHECK(firing.pump(5ms,trigger) && trigger.fire);
     CHECK(firing.pump(75ms,trigger) && !trigger.fire && !trigger.selectRifle);

@@ -160,7 +160,7 @@ void play(HWND window,HDC dc) {
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
-                     <<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.weapon().impacts
+                     <<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.weapon().impacts
                      <<" eye="<<simulation.player().eye<<" lean="<<simulation.player().lean
                      <<" pip="<<pip<<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
             report=now;

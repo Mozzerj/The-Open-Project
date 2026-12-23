@@ -160,6 +160,28 @@ int main(int argc,char** argv) try {
         CHECK(range.weapon().ammo==19 && drawRifle()!=ads);
         for(int i=0;i<3;++i) CHECK(range.pump(std::chrono::milliseconds(50),equip));
         CHECK(range.weapon().impacts==1 && range.verify());
+        Player close;
+        close.feet={-4.65f,0,10.65f};
+        close.pitch=0;
+        close.armed=true;
+        Rifle atWall;
+        Input hold;
+        hold.observing=true;
+        for(int i=0;i<30;++i) atWall.tick(close,hold,scene.world,geometry);
+        CHECK(atWall.blocked && close.lowered==1);
+        render.draw(close,w,h,true,atWall);
+        auto lowered=render.capture(w,h);
+        if (argc>=10) save(argv[9],lowered);
+        CHECK(lowered[centre]<240 || lowered[centre+1]>60);
+        hold.keys=leanRight;
+        for(int i=0;i<40;++i) {
+            CHECK(scene.world.tick(close,hold));
+            atWall.tick(close,hold,scene.world,geometry);
+        }
+        render.draw(close,w,h,true,atWall);
+        auto raised=render.capture(w,h);
+        if (argc>=11) save(argv[10],raised);
+        CHECK(!atWall.blocked && raised[centre]>240 && raised[centre+1]<60);
         // Rendered input must produce exactly the same state on headless replay.
         Simulation live(scene.world,geometry);
         for(int i=0;i<30;++i) {

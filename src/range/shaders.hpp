@@ -11,6 +11,7 @@ uniform float aspect;
 uniform float halfFovTan;
 uniform int mode;
 uniform vec3 pose;
+uniform float lowReady;
 out vec3 world;
 out vec3 colour;
 out vec3 lightCoord;
@@ -20,6 +21,10 @@ void main(){
     vec3 up=cross(rightDir,forwardDir);
     if(mode==4){
         vec3 local=position+vec3(.16,-.10,0.)*(1.-pose.x);
+        float a=lowReady*.73;
+        vec2 pivot=vec2(-.07,.18);
+        local.yz=pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*(local.yz-pivot);
+        local.xy+=vec2(.065,-.085)*lowReady;
         local.y-=.16*pose.z;
         local.z-=pose.y*1.3;
         world=local;
@@ -57,6 +62,7 @@ flat in int kind;
 uniform vec3 eye;
 uniform int mode;
 uniform vec3 pose;
+uniform float lowReady;
 uniform sampler2DShadow shadowMap;
 out vec4 outputColour;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
@@ -152,7 +158,7 @@ void main(){
     if(mode==5){
         vec2 d=gl_FragCoord.xy-lens.xy;
         float unit=max(1.,min(lens.x,lens.y)/180.);
-        if(pose.x>.97 && length(d)<1.35*unit){
+        if(lowReady==0. && pose.x>.97 && length(d)<1.35*unit){
             outputColour=vec4(1.,.13,.045,1.);
             return;
         }
@@ -160,7 +166,7 @@ void main(){
         if(p.x< -3. || p.x>41. || p.y< -3. || p.y>9.) discard;
         bool lit=digits(p,int(status.x)) || digits(p-vec2(23,0),int(status.y));
         if(abs(p.x-18.)<.6 && p.y>=0. && p.y<6.) lit=true;
-        vec3 ink=pose.z>.01 || status.x==0. ? vec3(1.,.55,.15) : vec3(.9,.93,.81);
+        vec3 ink=lowReady>0. || pose.z>.01 || status.x==0. ? vec3(1.,.55,.15) : vec3(.9,.93,.81);
         outputColour=vec4(lit ? ink : vec3(.045,.055,.05),1.);
         return;
     }

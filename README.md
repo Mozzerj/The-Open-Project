@@ -27,6 +27,13 @@ click **left mouse** to fire and press **R** to reload. Four painted
 practice panels stand behind the striped barriers. **F9** resets the range,
 including ammunition and equipment.
 
+The rifle lowers near obstacles and during sprints. While lowered, the
+ammo counter turns amber and the rifle cannot fire. Hold aim as you
+step back or lean past the edge. Wait for the sight to return, then
+click again to fire.
+
+[Close to the container](docs/ridge-lowered.jpg) · [Leaning clear](docs/ridge-raised.jpg)
+
 ![Ridge 01, rifle at the ready](docs/ridge-hip.jpg)
 
 [View through the red dot](docs/ridge-ads.jpg)

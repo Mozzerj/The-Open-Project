@@ -1,4 +1,22 @@
-# Ridge 01 · Reload binding · 23 December 2026
+# Ridge 01 · Rifle clearance · 23 December 2026
+
+Parent 2bb04ab. Launcher 10 adds automatic lowering and prevents shots
+while obstructed, sprinting or returning to ready. R still reloads.
+
+- src/range/rifle.hpp checks barrel clearance. world.hpp adjusts sight
+  alignment, renderer.hpp and shaders.hpp rotate the model and show
+  readiness, and windows.cpp logs obstruction state.
+- tests/range.cpp and tests/range_gl.cpp cover thin surfaces, edge
+  contact, sprint, recovery, input replay, blocked ammunition use and
+  sight alignment around the red container. The Linux automated suite
+  with Mesa passed. Address and undefined behaviour checks passed on
+  the simulation with leak detection disabled.
+- README.md, Windows-Test.bat, docs/WINDOWS.md, docs/RIDGE.md and the
+  lowered and raised JPEGs cover controls, limits and the test route.
+  Next verify the transition on Windows. Clearance is approximate and
+  does not provide full rigid-body contact.
+
+## Ridge 01 · Reload binding · 23 December 2026
 
 Launcher 9 moves reload to R and range reset to F9. F is unbound.
 Updated src/range/windows.cpp, Windows-Test.bat, README.md and the Ridge

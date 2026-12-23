@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 9**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 10**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
@@ -23,6 +23,19 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
    and click to resume. The resume click should never fire a shot.
 5. **F9** resets the entire range. **Esc** closes it and checks the replay.
    Sound, hands and character damage are still absent.
+
+## Rifle clearance
+
+1. Reset with **F9** and press **1**. Approach the red container on
+   the left, facing its doors. Hold **right mouse** and walk up close.
+   Check the rifle lowers, the dot disappears and the ammo turns amber.
+2. Click once. The counter should stay at 020 and there should be no kick.
+   Keep aiming and step backwards. The sight should return without firing.
+3. Repeat just inside the right edge of the doors. Hold **E** to lean
+   clear. The rifle should rise when the barrel clears the edge. Release
+   **E** to tuck it back down. Check for flickering near the threshold.
+4. Sprint on clear ground. The weapon should lower while running and
+   return when you slow down. Check that the rangefinder still works on **2**.
 
 ## Lean and crawl
 

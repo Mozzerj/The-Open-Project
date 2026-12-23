@@ -47,7 +47,7 @@ class Renderer {
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
     const Sight& sight;
-    int gunCount{},pose{},strike{},status{};
+    int gunCount{},pose{},strike{},status{},lowReady{};
     int scale{},instrument{},lens{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
@@ -117,6 +117,7 @@ public:
             throw std::runtime_error(std::string("Shader link: ")+log);
         }
         UseProgram(program);
+        lowReady=GetUniformLocation(program,"lowReady");
         pose=GetUniformLocation(program,"pose");
         strike=GetUniformLocation(program,"strike");
         status=GetUniformLocation(program,"status");
@@ -181,9 +182,10 @@ public:
         Uniform3f(strike,gun.impact.x,gun.impact.y,gun.impact.z);
         Uniform3f(status,float(gun.ammo),float(gun.reserve),float(gun.mark));
         float lowering=std::sin(3.14159265f*gun.loading/Rifle::reloadTime);
+        Uniform1f(lowReady,p.lowered);
         Uniform3f(pose,p.aim,p.kick,lowering);
         Clear(colour_bit|depth_bit);
-        if (!p.observing || pip) view(1+p.aim*.55f,0);
+        if (!p.observing || pip) view(1+p.sightAlignment()*.55f,0);
         if (p.observing) {
             // Preserve the unmagnified colour outside the lens. The second
             // projection needs its own depth values, even for the same mesh.

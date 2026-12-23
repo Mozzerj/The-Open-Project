@@ -39,17 +39,26 @@ ammunition. A left-button edge requests one shot. A 12-tick cooldown,
 an empty magazine, reloading and active sprinting prevent firing. Reset
 clears the rifle, all shots in flight and the last impact.
 
-The sight and projectiles share the static triangle index. Each shot
-first checks from the eye to the offset muzzle, then advances a round
-under gravity using segment tests each tick. A surface stops the round.
+The rifle checks the requested raised pose every armed tick. Two rays
+test the static mesh along the eye-to-muzzle line and the barrel axis.
+Expanded collision boxes approximate the width of the weapon. The check
+extends 2 cm beyond the muzzle on approach and 8 cm while blocked so
+small movements do not cause repeated raising and lowering. The rifle
+also lowers on a sprint. Blocked clicks are discarded, including during
+the return to ready. Holding aim restores the sight when clear.
+
+The sight and projectiles share the static triangle index. A fired
+round advances under gravity using segment tests each tick. A surface
+stops the round.
 Rounds expire after 80 ticks. The latest hit is highlighted in world
 space for 0.9 seconds. Input replay compares the entire rifle state,
 including active rounds. The simulation has no graphics dependency.
 
 **viewmodel.hpp** generates an original camera-space carbine. Its render
-pass uses separate depth from the environment, so nearby walls can
-appear behind the model. It has no animated hands, audio, penetration,
-damage, target scoring or physical barrel contact. The red dot follows
+pass uses separate depth from the environment. Lowering is a visual
+rotation with a firing interlock. Individual mesh parts can overlap
+scenery during the transition. There are no animated hands, audio,
+penetration, damage, target scoring or rigid-body weapon physics. The red dot follows
 the view direction. Close impacts can fall below the dot because the
 muzzle is lower. Values are provisional game settings.
 
@@ -104,7 +113,7 @@ The reading is display-only and covers static geometry. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Evidence and limits

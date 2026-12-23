@@ -13,6 +13,7 @@ struct Rifle {
     std::array<Round,7> rounds{};
     static_assert(7*interval>=lifetime);
     Vec impact{};
+    bool blocked{};
     int ammo=capacity,reserve=60,cooldown{},loading{},mark{},shots{},impacts{};
     bool operator==(const Rifle&) const = default;
 
@@ -21,7 +22,21 @@ struct Rifle {
         mark=90;
         ++impacts;
     }
-    void tick(Player& p,Input input,const Sight& geometry) {
+    // Probe the requested pose even while the rendered weapon is down.
+    // Otherwise lowering clears the obstruction and raises it again each tick.
+    static bool obstructed(const World& world,const Sight& geometry,Vec eye,
+                           Vec dir,Vec offset,float margin) {
+        float length=std::sqrt(length2(offset.x,offset.z)+offset.y*offset.y);
+        if (geometry.trace(eye,offset*(1/length),length+margin)>=0) return true;
+        // The receiver and barrel run parallel to the view, offset from
+        // the eye. Give this segment width, including at the edge of cover.
+        Vec start=eye+offset-dir*.60f;
+        constexpr Vec pad{.04f,.04f,.04f};
+        for (const auto& box:world.solids)
+            if (boxEntry({box.lo-pad,box.hi+pad},start,dir,.60f+margin)>=0) return true;
+        return geometry.trace(start,dir,.60f+margin)>=0;
+    }
+    void tick(Player& p,Input input,const World& world,const Sight& geometry) {
         if (input.keys&reset) { *this=Rifle{}; return; }
         if (mark) --mark;
         if (cooldown) --cooldown;
@@ -32,22 +47,21 @@ struct Rifle {
             reserve-=transfer;
         }
         if (p.armed && input.reload && !loading && ammo<capacity && reserve) loading=reloadTime;
-        bool ready=p.armed && !loading && !((input.keys&sprint) && length2(p.velocity.x,p.velocity.z)>16);
+        bool sprinting=(input.keys&sprint) && length2(p.velocity.x,p.velocity.z)>16;
+        bool ready=p.armed && !loading && !sprinting;
         float target=ready && input.observing ? 1.f : 0.f;
         p.aim=p.armed ? std::clamp(p.aim+std::clamp(target-p.aim,-.06f,.06f),0.f,1.f) : 0;
         p.kick*=.89f;
         if (p.kick<.00001f) p.kick=0;
-        if (ready && input.fire && !cooldown && ammo) {
-            Vec dir=p.look(),eye=p.camera();
-            Vec rightAxis=p.lateral();
-            Vec up{-rightAxis.z*dir.y,rightAxis.z*dir.x-rightAxis.x*dir.z,rightAxis.x*dir.y};
-            Vec offset=dir*.72f+rightAxis*(.16f*(1-p.aim))-up*(.07f+.10f*(1-p.aim));
-            float length=std::sqrt(length2(offset.x,offset.z)+offset.y*offset.y);
-            Vec bore=offset*(1/length);
-            // Trace the reach of the weapon before spawning a moving round.
-            float obstruction=geometry.trace(eye,bore,length);
-            if (obstruction>=0) hit(eye+bore*obstruction);
-            else rounds[shots%rounds.size()]={eye+offset,dir*420.f,lifetime};
+        Vec dir=p.look(),eye=p.camera(),rightAxis=p.lateral();
+        Vec up{-rightAxis.z*dir.y,rightAxis.z*dir.x-rightAxis.x*dir.z,rightAxis.x*dir.y};
+        Vec offset=dir*.72f+rightAxis*(.16f*(1-p.aim))-up*(.07f+.10f*(1-p.aim));
+        // A little extra clearance on release prevents boundary chatter.
+        blocked=p.armed && obstructed(world,geometry,eye,dir,offset,blocked ? .08f : .02f);
+        float low=blocked || sprinting ? 1.f : 0.f;
+        p.lowered=p.armed ? p.lowered+std::clamp(low-p.lowered,-.07f,.12f) : 0;
+        if (ready && !blocked && p.lowered==0 && input.fire && !cooldown && ammo) {
+            rounds[shots%rounds.size()]={eye+offset,dir*420.f,lifetime};
             p.kick+=.024f-.010f*p.aim;
             ++shots;
             --ammo;
@@ -87,7 +101,7 @@ public:
     bool pump(std::chrono::nanoseconds elapsed, Input& input) {
         return clock_.pump(elapsed,[&](auto) {
             if (!world_.tick(player_,input)) return false;
-            rifle_.tick(player_,input,geometry_);
+            rifle_.tick(player_,input,world_,geometry_);
             if (tape_.empty() || tape_.back().input!=input || tape_.back().ticks>=60000)
                 tape_.push_back({input,0,{},{}});
             ++tape_.back().ticks;
@@ -107,7 +121,7 @@ public:
         for (const auto& r:tape_) {
             for (int i=0;i<r.ticks;++i) {
                 if (!world_.tick(replay,r.input)) return false;
-                weapon.tick(replay,r.input,geometry_);
+                weapon.tick(replay,r.input,world_,geometry_);
                 ++n;
             }
             if (replay!=r.end || weapon!=r.weapon) return false;

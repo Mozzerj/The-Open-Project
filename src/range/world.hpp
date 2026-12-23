@@ -63,7 +63,8 @@ struct Player {
     float yaw{}, pitch{-.035f}, eye=1.68f;
     bool grounded=true, observing=false;
     bool armed{};
-    float aim{},kick{};
+    float aim{},kick{},lowered{};
+    float sightAlignment() const { return aim*(1-lowered); }
     static constexpr float zoom=4;
     Vec look() const {
         float v=std::cos(pitch+kick);
@@ -118,7 +119,7 @@ struct World {
         if (in.selectRifle) p.armed=true;
         if (in.selectOptics) p.armed=false;
         p.observing=in.observing && !p.armed;
-        const float sensitivity=.0022f/(p.observing ? Player::zoom : 1+p.aim*.55f);
+        const float sensitivity=.0022f/(p.observing ? Player::zoom : 1+p.sightAlignment()*.55f);
         p.yaw=std::remainder(p.yaw+in.mx*sensitivity,6.2831853f);
         p.pitch=std::clamp(p.pitch-in.my*sensitivity,-1.49f,1.49f);
         auto k=in.keys;
