@@ -39,8 +39,12 @@ struct Rifle {
             if (boxEntry({box.lo-pad,box.hi+pad},start,dir,.60f+margin)>=0) return true;
         return geometry.trace(start,dir,.60f+margin)>=0;
     }
-    void tick(Player& p,Input input,const World& world,const Sight& geometry) {
-        if (input.keys&reset) { *this=Rifle{}; return; }
+    void tick(Player& p,Input input,const World& world,const Sight& geometry,Score* score=nullptr) {
+        if (input.keys&reset) {
+            *this=Rifle{};
+            if (score) *score=Score{};
+            return;
+        }
         if (mark) --mark;
         if (cooldown) --cooldown;
         if (!p.armed) loading=0;
@@ -82,6 +86,7 @@ struct Rifle {
             float t=geometry.trace(round.position,dir,distance,0,&material);
             if (t>=0) {
                 hit(round.position+dir*t,material);
+                if (panel && score) score->record(impact);
                 round.ticks=0;
             } else {
                 round.position=round.position+delta;
@@ -96,6 +101,7 @@ class Simulation {
     const World& world_;
     const Sight& geometry_;
     Rifle rifle_;
+    Score score_;
     FixedStep clock_{std::chrono::milliseconds(10),8};
     std::vector<Run> tape_;
     Player player_;
@@ -103,11 +109,12 @@ public:
     Simulation(const World& world,const Sight& geometry) : world_(world),geometry_(geometry) { clock_.start(); }
     const Player& player() const { return player_; }
     const Rifle& weapon() const { return rifle_; }
+    const Score& score() const { return score_; }
     auto ticks() const { return clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input) {
         return clock_.pump(elapsed,[&](auto) {
             if (!world_.tick(player_,input)) return false;
-            rifle_.tick(player_,input,world_,geometry_);
+            rifle_.tick(player_,input,world_,geometry_,&score_);
             if (tape_.empty() || tape_.back().input!=input || tape_.back().ticks>=60000)
                 tape_.push_back({input,0,{},{}});
             ++tape_.back().ticks;
@@ -123,16 +130,17 @@ public:
         if (!clock_.stop()) return false;
         Player replay;
         Rifle weapon;
+        Score replayScore;
         std::int64_t n=0;
         for (const auto& r:tape_) {
             for (int i=0;i<r.ticks;++i) {
                 if (!world_.tick(replay,r.input)) return false;
-                weapon.tick(replay,r.input,world_,geometry_);
+                weapon.tick(replay,r.input,world_,geometry_,&replayScore);
                 ++n;
             }
             if (replay!=r.end || weapon!=r.weapon) return false;
         }
-        return n==ticks() && replay==player_;
+        return n==ticks() && replay==player_ && replayScore==score_;
     }
 };
 } // namespace top::range

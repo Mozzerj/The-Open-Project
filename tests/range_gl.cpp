@@ -207,6 +207,50 @@ int main(int argc,char** argv) try {
         auto raised=render.capture(w,h);
         if (argc>=11) save(argv[10],raised);
         CHECK(!atWall.blocked && raised[centre]>240 && raised[centre+1]<60);
+        // Exercise the normal input, flight and replay path for this sheet.
+        Simulation trial(scene.world,geometry);
+        auto advance=[&](Input in,int ticks) {
+            for(int i=0;i<ticks;++i) CHECK(trial.pump(std::chrono::milliseconds(10),in));
+        };
+        Input select;
+        select.selectRifle=true;
+        advance(select,1);
+        int oldX=0,oldY=0;
+        for(auto point:std::array<std::array<int,2>,10>{{
+                {-49,-15},{-46,-14},{-50,-12},{49,-15},{51,-15},
+                {47,-13},{-32,-15},{32,-14},{35,-16},{0,0}}}) {
+            Input turn{0,point[0]-oldX,point[1]-oldY};
+            oldX=point[0];
+            oldY=point[1];
+            advance(turn,1);
+            Input focus;
+            focus.observing=true;
+            advance(focus,20);
+            focus.fire=true;
+            advance(focus,85);
+            advance({},20);
+        }
+        const auto& group=trial.score();
+        std::cout<<"Card shots="<<trial.weapon().shots<<" hits="<<group.count
+                 <<" points="<<group.total<<std::endl;
+        CHECK(trial.weapon().shots==10 && group.count==9 && group.total==63);
+        for(int count:group.counts) CHECK(count>0);
+        render.draw(trial.player(),w,h,true,trial.weapon(),group,true);
+        auto card=render.capture(w,h);
+        if (argc>=14) save(argv[13],card);
+        render.draw(trial.player(),w,h,true,trial.weapon(),group,false);
+        auto normal=render.capture(w,h);
+        CHECK(card!=normal);
+        render.draw(trial.player(),w,h,true,trial.weapon(),group,true);
+        CHECK(card==render.capture(w,h));
+        Player inspect;
+        inspect.feet={-3.1f,0,-9};
+        inspect.pitch=-.08f;
+        render.draw(inspect,w,h,true,{},group);
+        auto marked=render.capture(w,h);
+        render.draw(inspect,w,h);
+        CHECK(marked!=render.capture(w,h));
+        CHECK(trial.verify());
         // Rendered input must produce exactly the same state on headless replay.
         Simulation live(scene.world,geometry);
         for(int i=0;i<30;++i) {

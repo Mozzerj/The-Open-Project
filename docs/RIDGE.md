@@ -58,9 +58,35 @@ including active rounds. The simulation has no graphics dependency.
 pass uses separate depth from the environment. Lowering is a visual
 rotation with a firing interlock. Individual mesh parts can overlap
 scenery during the transition. There are no animated hands,
-penetration, damage, target scoring or rigid-body weapon physics. The red dot follows
+penetration, damage or rigid-body weapon physics. The red dot follows
 the view direction. Close impacts can fall below the dot because the
 muzzle is lower. Values are provisional game settings.
+
+## Range card
+
+**score.hpp** locates the four panel centres and scores impacts on the
+front or back face. They are plotted from the spawn viewpoint even
+when shooting from behind. Distance from the centre determines points.
+
+| Radius from centre | Points |
+| --- | ---: |
+| Up to 9.5 cm | 10 |
+| Over 9.5 through 22 cm | 7 |
+| Over 22 through 32 cm | 4 |
+| Rest of the square face | 1 |
+
+Edges, support posts and other surfaces do not score. Accuracy divides
+face hits by rounds fired, rounded to the nearest percent. A round still
+in flight counts as fired. Empty or blocked clicks never enter the count.
+All 80 possible face hits fit in a fixed array. Simulation owns this
+array and checks the final result against a fresh replay. Each hit is
+recorded at contact, independently of the temporary impact effects.
+
+The renderer marks faces in world space. **card.hpp** draws a 1024 by
+512 review sheet when requested and caches it until the result changes.
+Holding T suppresses new trigger clicks while time continues. F9 clears
+the card and restores ammunition. Closing the window logs the final
+totals. Scores do not persist across sessions.
 
 ## Sound and effects
 
@@ -140,7 +166,7 @@ The reading is display-only and covers static geometry. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Evidence and limits

@@ -2,13 +2,24 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 12**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 13**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Range card check
+
+1. Press **1** and hold **right mouse**. Shoot one painted panel and
+   then the road. If the panel rings, hold **T** and check for two shots,
+   one hit and 50% accuracy. Look for a gold dot on the matching panel.
+2. Release **T**, hit another panel and check the card again. The first
+   dot should be turquoise. Switch to the rangefinder with **2** and
+   inspect the panel up close. A mark should remain after the sparks fade.
+3. Press **F9** and hold **T** to check that all four groups are clear.
+   The last totals before closing appear in Windows-Test.log.
 
 ## Check lean and stereo positioning
 

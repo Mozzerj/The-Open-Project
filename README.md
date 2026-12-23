@@ -26,7 +26,13 @@ and **Esc** closes the window and checks the replay.
 Press **1** to equip the prototype rifle. Hold **right mouse** to aim,
 click **left mouse** to fire and press **R** to reload. Four painted
 practice panels stand behind the striped barriers. **F9** resets the range,
-including ammunition and equipment.
+including ammunition, equipment and scores.
+
+Hold **T** to inspect your shot groups on all four panels. The latest
+hit is gold. Earlier hits are turquoise. Each hit scores 10, 7, 4 or
+1 point from the centre outwards. Accuracy includes all shots fired.
+
+![Range card from a ten-shot replay test](docs/ridge-card.jpg)
 
 **M** toggles sound. A shot produces a quick muzzle flash. Practice
 panels ring and throw sparks, while other surfaces produce a thud and

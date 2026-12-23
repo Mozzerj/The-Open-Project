@@ -11,7 +11,7 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
-bool pip=true, muted=false, toggleBeacon=false;
+bool review=false, pip=true, muted=false, toggleBeacon=false;
 bool running=true, focused=false, captured=false, restart=true;
 
 void require(bool ok,const char* operation) {
@@ -20,6 +20,7 @@ void require(bool ok,const char* operation) {
 
 void capture(HWND window,bool enabled) {
     controls={};
+    review=false;
     restart=true;
     captured=false;
     ClipCursor(nullptr);
@@ -60,7 +61,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             return 0;
         case WM_LBUTTONDOWN:
             if (!captured) capture(window,true);
-            else controls.fire=true;
+            else if (!review) controls.fire=true;
             return 0;
         case WM_RBUTTONDOWN: controls.observing=captured; return 0;
         case WM_RBUTTONUP: controls.observing=false; return 0;
@@ -89,6 +90,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                         controls.selectRifle=key=='1';
                         controls.selectOptics=key=='2';
                     }
+                    if (key=='T') review=true;
                     if (key=='R') controls.reload=true;
                     if (key=='M') {
                         muted=!muted;
@@ -100,7 +102,10 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                 }
             }
             return 0;
-        case WM_KEYUP: controls.keys&=~key_for(key); return 0;
+        case WM_KEYUP:
+            if (key=='T') review=false;
+            controls.keys&=~key_for(key);
+            return 0;
         case WM_CLOSE: running=false; return 0;
         case WM_ERASEBKGND: return TRUE;
         case WM_DESTROY: running=false; return 0;
@@ -157,7 +162,7 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F9 reset  /  F8 sound test  /  M mute  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F9 reset  /  T scores  /  F8 sound test  /  M mute  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
@@ -185,7 +190,7 @@ void play(HWND window,HDC dc) {
             audio.update(listener);
         }
         last=now;
-        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon());
+        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon(),simulation.score(),review);
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
         ++frames;
         // Keep the desktop test from spinning at uncapped frame rates.
@@ -200,6 +205,8 @@ void play(HWND window,HDC dc) {
         }
     }
     capture(window,false);
+    std::cout<<"Range score shots="<<simulation.weapon().shots<<" hits="<<simulation.score().count
+             <<" points="<<simulation.score().total<<std::endl;
     require(simulation.verify(),"Headless replay");
     std::sort(intervals.begin(),intervals.end());
     auto percentile=[&](double q) {

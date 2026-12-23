@@ -1,5 +1,5 @@
 #pragma once
-#include "world.hpp"
+#include "score.hpp"
 #include <array>
 #include <cstdint>
 
@@ -232,8 +232,10 @@ struct Scene {
                 box(x,.45f,z,2.38f,.28f,.68f,0xf8b52f,false,3);
                 if (z<0) {
                     // Painted practice panels sit behind the road barriers.
-                    box(x,0,z-.5f,.095f,1.45f,.09f,0x383e38,true);
-                    box(x,1.14f,z-.5f,.84f,.84f,.065f,0xe4dfc6,true,8);
+                    box(x,0,z-.5f,.095f,1.14f,.09f,0x383e38,true);
+                    Vec centre=Score::centre((z<-20 ? 2 : 0)+(side>0));
+                    box(centre.x,centre.y-Score::half,centre.z,2*Score::half,2*Score::half,
+                        .065f,0xe4dfc6,true,8);
                 }
             }
             for (int i=-5;i<=5;++i) {

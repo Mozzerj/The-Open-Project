@@ -194,6 +194,40 @@ int main() {
     CHECK(practice.panel && cues({},practice)==(std::vector{Cue::shot,Cue::ring}));
     CHECK(practice.impacts==1 && std::abs(practice.impact.z+10.4675f)<.002f);
     CHECK(std::abs(practice.impact.x-3.1f)<.02f);
+    Score card;
+    for(int id=0;id<4;++id) {
+        Vec face=Score::centre(id)+Vec{0,0,.0325f};
+        // A support post used to protrude through the lower painted face.
+        int material=0;
+        float t=ridge.trace(face+Vec{0,-.25f,1},{0,0,-1},2,0,&material);
+        CHECK(material==8 && std::abs(t-1)<.0001f);
+        card.record(face);
+        card.record(face+Vec{.12f,0,0});
+        card.record(face+Vec{0,-.25f,0});
+        card.record(face+Vec{.4f,.3f,0});
+        CHECK(card.counts[id]==4 && card.scores[id]==22);
+    }
+    CHECK(card.total==88 && card.count==16);
+    card.record(Score::centre(0)); // Side or interior contact is not a face hit.
+    card.record({0,1,0});
+    CHECK(card.total==88 && card.count==16);
+    for(int i=0;i<90;++i) card.record(Score::centre(2)-Vec{0,0,.0325f});
+    CHECK(card.count==80 && card.total==728);
+    Simulation scored(world,ridge);
+    Input turn{0,49,-15};
+    turn.selectRifle=true;
+    CHECK(scored.pump(10ms,turn));
+    Input raised;
+    raised.observing=true;
+    for(int i=0;i<4;++i) CHECK(scored.pump(50ms,raised));
+    raised.fire=true;
+    CHECK(scored.pump(10ms,raised) && scored.score().count==0);
+    CHECK(scored.pump(80ms,raised) && scored.score().count==1);
+    CHECK(scored.score().total==10 && scored.score().counts[1]==1);
+    raised.selectOptics=true;
+    CHECK(scored.pump(10ms,raised) && scored.score().total==10);
+    raised.keys=reset;
+    CHECK(scored.pump(10ms,raised) && scored.score()==Score{} && scored.verify());
     Simulation firing(world,ridge);
     // Holding aim against a real container must stay stable. Leaning
     // around its corner restores the sight without replaying a blocked click.
@@ -414,5 +448,5 @@ int main() {
         CHECK(session.pump(10ms,input));
     }
     CHECK(session.verify());
-    std::cout<<"PASS 3D sound cues, rifle, lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
+    std::cout<<"PASS 3D scoring, sound cues, rifle, lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
 }

@@ -1,4 +1,23 @@
-# Ridge 01 · Lean and spatial stereo · 23 December 2026
+# Ridge 01 · Range card · 23 December 2026
+
+The tester reported improved lean and sound on parent d094af9. Launcher
+13 adds live review on held T and clears groups with F9.
+
+- src/range/score.hpp and rifle.hpp count face hits on contact and replay
+  them. scene.hpp shortens posts that protruded through the target faces.
+  The same ten-shot input went from seven to nine hits, with one planned
+  road miss. The resulting score is 63 points.
+- card.hpp, renderer.hpp and shaders.hpp draw the sheet and persistent
+  marks. windows.cpp handles review input and logs the final totals.
+- tests/range.cpp and tests/range_gl.cpp cover scoring radii, both faces,
+  post clearance, capacity, equipment changes, replay, reset and
+  rendering. The Linux suite including Mesa passed. The simulation passed
+  address and undefined behaviour checks with leak detection off.
+- README.md, Windows-Test.bat, docs/RIDGE.md, docs/WINDOWS.md and
+  docs/ridge-card.jpg cover use and verification. Next check the new
+  shaders and review control on Windows. Scores last until reset or exit.
+
+## Ridge 01 · Lean and spatial stereo · 23 December 2026
 
 Parent a3b4756 shifted the eye horizontally and played mono clips with
 distance gain. The tester reported no visible tilt or direction.

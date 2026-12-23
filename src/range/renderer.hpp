@@ -1,5 +1,6 @@
 #pragma once
 #include "rifle.hpp"
+#include "card.hpp"
 #include "viewmodel.hpp"
 #include "shaders.hpp"
 #include <cstddef>
@@ -27,6 +28,7 @@ using Byte = unsigned char;
  F(UInt,CreateProgram) F(void,AttachShader,UInt,UInt) F(void,LinkProgram,UInt) \
  F(void,GetProgramiv,UInt,UInt,int*) F(void,GetProgramInfoLog,UInt,int,int*,char*) \
  F(void,UseProgram,UInt) F(int,GetUniformLocation,UInt,const char*) \
+ F(void,Uniform3fv,int,int,const float*) F(void,ActiveTexture,UInt) \
  F(void,Uniform1i,int,int) F(void,Uniform1f,int,float) F(void,Uniform3f,int,float,float,float) \
  F(void,GenVertexArrays,int,UInt*) F(void,BindVertexArray,UInt) \
  F(void,GenBuffers,int,UInt*) F(void,BindBuffer,UInt,UInt) \
@@ -48,6 +50,9 @@ class Renderer {
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
     const Sight& sight;
+    UInt sheet{};
+    int hitCount{},hitList{},cachedShots=-1;
+    Score cachedScore{};
     int gunCount{},pose{},strike{},status{},lowReady{};
     int scale{},instrument{},lens{},effects{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
@@ -132,6 +137,15 @@ public:
         lateral=GetUniformLocation(program,"rightDir");
         aspect=GetUniformLocation(program,"aspect");
         Uniform1i(GetUniformLocation(program,"shadowMap"),0);
+        hitCount=GetUniformLocation(program,"hitCount");
+        hitList=GetUniformLocation(program,"hits[0]");
+        Uniform1i(GetUniformLocation(program,"sheet"),1);
+        GenTextures(1,&sheet);
+        ActiveTexture(0x84C1);
+        BindTexture(texture,sheet);
+        for (UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601);
+        for (UInt key:{0x2802,0x2803}) TexParameteri(texture,key,0x812F);
+        ActiveTexture(0x84C0);
         GenVertexArrays(1,&vao);
         BindVertexArray(vao);
         GenBuffers(1,&buffer);
@@ -155,13 +169,18 @@ public:
     ~Renderer() {
         UseProgram(0);
         DeleteFramebuffers(1,&fbo);
+        DeleteTextures(1,&sheet);
         DeleteTextures(1,&shadow);
         DeleteVertexArrays(1,&vao);
         DeleteBuffers(1,&buffer);
         DeleteProgram(program);
     }
-    void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={}) {
+    void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={},
+              const Score& score={},bool review=false) {
         if (width<=0 || height<=0) return;
+        static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
+        Uniform1i(hitCount,score.count);
+        if (score.count) Uniform3fv(hitList,score.count,&score.hits.front().x);
         auto at=p.camera();
         auto axis=p.viewRight();
         auto look=p.look();
@@ -217,6 +236,19 @@ public:
             if (gun.flashTicks()) particles(7,1);
             Disable(depth_test);
             Uniform1i(mode,5);
+            DrawArrays(triangles,0,3);
+        }
+        if (review) {
+            if (cachedShots!=gun.shots || cachedScore!=score) {
+                Card card(score,gun.shots);
+                ActiveTexture(0x84C1);
+                TexImage2D(texture,0,0x8051,Card::width,Card::height,0,0x1907,0x1401,card.pixels.data());
+                ActiveTexture(0x84C0);
+                cachedShots=gun.shots;
+                cachedScore=score;
+            }
+            Disable(depth_test);
+            Uniform1i(mode,8);
             DrawArrays(triangles,0,3);
         }
         check("Scene");

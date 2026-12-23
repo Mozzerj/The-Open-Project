@@ -137,6 +137,9 @@ float visibility(vec3 normal,float incidence){
 // Each hex digit is a row of four pixels. 0-9, A Z R G N - M and degree.
 uniform vec3 instrument;
 uniform vec3 status;
+uniform int hitCount;
+uniform vec3 hits[80];
+uniform sampler2D sheet;
 uniform vec3 strike;
 uniform vec3 lens; // centre in pixels, radius zero for a full viewport
 bool glyph(vec2 p,int id){
@@ -179,6 +182,13 @@ vec3 optics(vec2 p){
 }
 void main(){
     if(mode==0) return;
+    if(mode==8){
+        vec2 uv=(gl_FragCoord.xy-lens.xy)/min(lens.x*.92,lens.y*1.8);
+        uv=uv*vec2(.5,-1.)+.5;
+        if(any(lessThan(uv,vec2(0))) || any(greaterThan(uv,vec2(1)))) discard;
+        outputColour=vec4(texture(sheet,uv).rgb,1.);
+        return;
+    }
     if(mode==6){
         if(lens.z>0. && length(gl_FragCoord.xy-lens.xy)>lens.z) discard;
         float r=length(world.xy);
@@ -274,6 +284,9 @@ void main(){
     if(kind==8){
         float r=length(vec2(abs(world.x)-3.1,world.y-1.56));
         c*=r<.095 ? vec3(1.,.23,.05) : r<.22 || (r>.32 && r<.36) ? vec3(.21) : vec3(1.);
+        float nearest=1.;
+        for(int i=0;i<hitCount;++i) nearest=min(nearest,length(world-hits[i]));
+        if(nearest<.019) c=nearest<.012 ? vec3(.045) : vec3(.77,.71,.59);
     }
     if(kind==7) c=vec3(1.,.99,.91);
     if(kind==4) c=mix(colour,sky(reflect(-normalize(view),n)),.39);
