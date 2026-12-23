@@ -24,7 +24,7 @@ third-party assets or additional Windows packages are required.
   map for static sunlight and draws a procedural sky and perspective scene
   using a depth buffer. **shaders.hpp** implements material shading,
   atmospheric haze and filtered shadows. The map covers the central area
-  and fades at its edges. No moving shadow casters yet.
+  and fades at its edges. Infantry shadows project onto the flat road separately.
 - **windows.cpp** owns raw relative mouse input, keyboard focus, the
   resizable client, WGL context, presentation and telemetry. Losing focus
   releases the cursor. Click to resume. The test requests 1280 by 720
@@ -166,8 +166,22 @@ The reading is display-only and covers static geometry. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
+
+## Infantry animation preview
+
+The desktop client advances the two characters at the simulation tick
+rate of 100 Hz. F6 pauses this clock while the camera stays free. F7
+toggles drawing. Neither control changes the input replay or range score.
+Movement, bullets and rangefinder rays pass through the models.
+
+Each model has 16 rigid sections. The walker alternates planted feet
+every half second and turns in four steps at each end of a 16-second
+loop. The guard repeats an eight-second scan and crouch. The rifle
+defines both hand positions. Two-link inverse kinematics place elbows
+and knees between the body and those hand and foot anchors. The renderer
+uploads each new pose once and reuses it in the main view and optic.
 
 ## Evidence and limits
 
@@ -178,7 +192,7 @@ On a Linux host supporting surfaceless EGL, run
 `python3 tests/build.py --render` for the additional GPU API test. It links
 libEGL.so.1, loads OpenGL functions at runtime, saves `build/ridge.ppm`
 and compares pixels after movement, rotation and restoration of the
-initial view. The README image is a JPEG export of that frame.
+initial view. The README previews use the additional infantry captures above.
 
 The initial implementation renders the entire static mesh and uses a
 linear obstacle scan. The scene has no gameplay AI, vehicle

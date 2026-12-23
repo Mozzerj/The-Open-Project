@@ -1,7 +1,7 @@
 #pragma once
 #include "rifle.hpp"
 #include "card.hpp"
-#include "viewmodel.hpp"
+#include "infantry.hpp"
 #include "shaders.hpp"
 #include <cstddef>
 #include <iostream>
@@ -50,7 +50,26 @@ class Renderer {
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
     const Sight& sight;
-    UInt sheet{};
+    UInt sheet{},actorVao{},actorBuffer{};
+    infantry::Model patrol{true},guard{false};
+    Mesh animated;
+    std::int64_t lastPose=-1;
+    void layout() {
+        for (UInt i=0;i<3;++i) {
+            VertexAttribPointer(i,i==2?1:3,0x1406,0,sizeof(Vertex),
+                                reinterpret_cast<void*>(i*3*sizeof(float)));
+            EnableVertexAttribArray(i);
+        }
+    }
+    void updateActors(std::int64_t tick) {
+        if (tick==lastPose) return;
+        animated.clear();
+        patrol.skin(infantry::animate(0,tick),animated);
+        guard.skin(infantry::animate(1,tick),animated);
+        BindBuffer(0x8892,actorBuffer);
+        BufferData(0x8892,animated.size()*sizeof(Vertex),animated.data(),0x88E0);
+        lastPose=tick;
+    }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
     int gunCount{},pose{},strike{},status{},lowReady{};
@@ -157,11 +176,13 @@ public:
         BufferSubData(0x8892,0,vertices*sizeof(Vertex),mesh.data());
         BufferSubData(0x8892,vertices*sizeof(Vertex),gunCount*sizeof(Vertex),gun.data());
         static_assert(sizeof(Vertex)==7*sizeof(float));
-        for (UInt i=0;i<3;++i) {
-            VertexAttribPointer(i,i==2?1:3,0x1406,0,sizeof(Vertex),
-                                reinterpret_cast<void*>(i*3*sizeof(float)));
-            EnableVertexAttribArray(i);
-        }
+        layout();
+        GenVertexArrays(1,&actorVao);
+        BindVertexArray(actorVao);
+        GenBuffers(1,&actorBuffer);
+        BindBuffer(0x8892,actorBuffer);
+        layout();
+        BindVertexArray(vao);
         bake();
     }
     Renderer(const Renderer&)=delete;
@@ -171,16 +192,19 @@ public:
         DeleteFramebuffers(1,&fbo);
         DeleteTextures(1,&sheet);
         DeleteTextures(1,&shadow);
+        DeleteVertexArrays(1,&actorVao);
+        DeleteBuffers(1,&actorBuffer);
         DeleteVertexArrays(1,&vao);
         DeleteBuffers(1,&buffer);
         DeleteProgram(program);
     }
     void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={},
-              const Score& score={},bool review=false) {
+              const Score& score={},bool review=false,std::int64_t actorTick=-1) {
         if (width<=0 || height<=0) return;
         static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
         Uniform1i(hitCount,score.count);
         if (score.count) Uniform3fv(hitList,score.count,&score.hits.front().x);
+        if (actorTick>=0) updateActors(actorTick);
         auto at=p.camera();
         auto axis=p.viewRight();
         auto look=p.look();
@@ -209,6 +233,14 @@ public:
             Enable(depth_test);
             Uniform1i(mode,1);
             DrawArrays(triangles,0,vertices);
+            if (actorTick>=0) {
+                BindVertexArray(actorVao);
+                Uniform1i(mode,9);
+                DrawArrays(triangles,0,int(animated.size()));
+                Uniform1i(mode,1);
+                DrawArrays(triangles,0,int(animated.size()));
+                BindVertexArray(vao);
+            }
             if (gun.mark>53) particles(6,16);
         };
         Uniform3f(effects,gun.flashTicks()*.25f,(90-gun.mark)*.01f,gun.panel ? 1.f : 0.f);

@@ -1,4 +1,23 @@
-# Ridge 01 · Range card · 23 December 2026
+# Ridge 01 · Infantry animation · 23 December 2026
+
+Launcher 14 follows 770a82b. Two original low-poly infantry rigs now
+demonstrate walking, turning, scanning, raising a rifle and crouching.
+
+- src/range/animation.hpp solves planted feet, weapon grips and joint
+  angles. infantry.hpp builds and poses the equipment and body meshes.
+  renderer.hpp and shaders.hpp draw both characters and project their
+  shadows onto the road. windows.cpp handles F6 freeze and F7 visibility.
+- Linux passed python3 tests/build.py --render and the range test under
+  ASan and UBSan with leak detection disabled. tests/range.cpp checks
+  both rigs across 1,600 ticks. tests/range_gl.cpp checks changing poses,
+  repeated frames, loop closure and restoration when hidden. Rechecked
+  offscreen rendering after correcting shadow lighting.
+- The models are scripted visual previews. No player body, character AI,
+  collision or damage yet. The shadow projection assumes level ground.
+- Next, check launcher 14 on Windows using docs/WINDOWS.md and inspect
+  boot contact through the turns and rifle alignment in the crouch.
+
+## Ridge 01 · Range card · 23 December 2026
 
 The tester reported improved lean and sound on parent d094af9. Launcher
 13 adds live review on held T and clears groups with F9.

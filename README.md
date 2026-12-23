@@ -6,7 +6,13 @@ surrounding hills. Both sheds are open. Climb the stairs on the right to
 reach the rear platform. The simulation uses a fixed time step and runs without
 a graphics context. The desktop client adds an OpenGL view.
 
-![Ridge 01, actual offscreen starting frame](docs/ridge-01.jpg)
+![Two infantry models on the depot road](docs/infantry-depot.jpg)
+
+The soldier on the left [walks and turns](docs/infantry-walk.jpg).
+The [guard on the right](docs/infantry-guard.jpg) scans the road, raises
+the rifle and [crouches](docs/infantry-crouch.jpg). Press **F6** to freeze
+or resume both animations and **F7** to hide or show the models. These
+scripted characters have no collision, AI or hit detection yet.
 
 ## Windows quick start
 

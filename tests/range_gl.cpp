@@ -69,6 +69,28 @@ int main(int argc,char** argv) try {
             CHECK(image.good());
         };
         if (argc>=2) save(argv[1],first);
+        auto actors=[&](Player camera,int tick,int index) {
+            render.draw(camera,w,h,true,{}, {},false,tick);
+            auto frame=render.capture(w,h);
+            if (index && argc>index) save(argv[index],frame);
+            return frame;
+        };
+        auto depot=actors(Player{},310,14);
+        CHECK(depot!=first);
+        Player visitor;
+        visitor.feet={1.2f,0,15.25f};
+        visitor.pitch=-.32f;
+        visitor.yaw=.59f;
+        auto standing=actors(visitor,30,15);
+        auto crouched=actors(visitor,430,16);
+        CHECK(standing!=crouched && actors(visitor,30,0)==standing);
+        visitor.feet={-.58f,0,11.95f};
+        visitor.yaw=-.91f;
+        auto walker=actors(visitor,375,17);
+        CHECK(walker==actors(visitor,1975,0));
+        CHECK(walker!=actors(visitor,402,0));
+        render.draw(Player{},w,h);
+        CHECK(first==render.capture(w,h));
         Player scout;
         scout.yaw=std::atan2(7.f,23.f);
         scout.pitch=.237f;

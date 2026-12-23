@@ -2,13 +2,25 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 13**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 14**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Infantry animation check
+
+1. Watch the soldier by the red container for 16 seconds. Look for a
+   planted boot during each step and smooth turns at both ends.
+2. Watch the guard on the right raise the rifle, crouch and stand.
+   Press **F6** mid-crouch and walk around the frozen pose to check
+   the knees, hand grips and shadows. Press **F6** again to resume.
+3. Press **F7** to hide both characters and their shadows for the range
+   checks. Press it again to bring them back. The models are visual only.
+   If you see a glitch, send a screenshot and Windows-Test.log so the
+   animation tick can help locate the pose.
 
 ## Range card check
 

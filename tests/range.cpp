@@ -1,3 +1,4 @@
+#include "../src/range/animation.hpp"
 #include "../src/range/sound.hpp"
 #include <chrono>
 #include <iostream>
@@ -7,7 +8,31 @@ using namespace top::range;
 using namespace std::chrono_literals;
 #define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while (false)
 
+void checkAnimation() {
+    namespace rig=top::range::infantry;
+    for(int actor:{0,1}) {
+        auto last=rig::animate(actor,1599);
+        for(int tick=0;tick<1600;++tick) {
+            auto p=rig::animate(actor,tick);
+            CHECK(rig::length(p.pelvis.o-last.pelvis.o)<.04f);
+            if(actor==0) CHECK(rig::length(p.boot[tick/50%2].o-rig::footprint(tick/50).o)<.00001f);
+            for(int i:{0,1}) {
+                CHECK(rig::length(p.boot[i].o-last.boot[i].o)<(actor==0 ? .055f : .00001f));
+                CHECK(rig::length(p.boot[i].z-last.boot[i].z)<.08f);
+                CHECK(std::abs(rig::length(p.thigh[i].o-p.shin[i].o)-.448f)<.0001f);
+                CHECK(std::abs(rig::length(p.shin[i].o-p.boot[i].o)-.448f)<.0001f);
+                CHECK(std::abs(rig::length(p.sleeve[i].o-p.forearm[i].o)-.344f)<.0001f);
+                CHECK(std::abs(rig::length(p.forearm[i].o-p.hand[i].o)-.344f)<.0001f);
+            }
+            last=p;
+        }
+    }
+    CHECK(rig::animate(1,0).head.o.y-rig::animate(1,400).head.o.y>.3f);
+    CHECK(rig::animate(1,230).weapon.o.y-rig::animate(1,0).weapon.o.y>.14f);
+}
+
 int main() {
+    checkAnimation();
     std::vector<Clip> bank;
     for(int i=0;i<int(Cue::count);++i) {
         Clip sample=synthesize(static_cast<Cue>(i));

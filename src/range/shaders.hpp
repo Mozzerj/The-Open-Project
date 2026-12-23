@@ -63,7 +63,7 @@ void main(){
                          1.00032*local.z-.160026,local.z);
         return;
     }
-    if(mode>=2){
+    if(mode>=2 && mode!=9){
         vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
         world=mode==3 ? vec3(p*vec2(aspect,1.)/min(aspect,1.),0.) : forwardDir+halfFovTan*(p.x*aspect*rightDir+p.y*up);
         gl_Position=vec4(p,.999999,1.);
@@ -72,12 +72,18 @@ void main(){
     world=position;
     colour=tint;
     kind=int(material);
+    // Project the two depot actors onto their flat strip of service road.
+    if(mode==9){
+        world-=sun*(position.y/sun.y);
+        world.y=.006;
+        kind=1;
+    }
     vec3 sx=normalize(cross(vec3(0,1,0),sun));
     vec3 sy=cross(sun,sx);
     vec3 clip=vec3(dot(position,sx)/85.,dot(position,sy)/85.,-dot(position,sun)/220.);
     lightCoord=.5+.5*clip;
     if(mode==0){gl_Position=vec4(clip,1.);return;}
-    vec3 d=position-eye;
+    vec3 d=world-eye;
     float depth=dot(d,forwardDir);
     gl_Position=vec4(dot(d,rightDir)/(halfFovTan*aspect),dot(d,up)/halfFovTan,
                      1.00032*depth-.160026,depth);
@@ -270,7 +276,7 @@ void main(){
     if(kind==3 && fract((world.x-world.y)*2.3)<.5) albedo=vec3(.13,.14,.12);
     if(kind==6) albedo=mix(colour,vec3(.99,1.,1.),smoothstep(35.,49.,world.y+noise(p*.15)*12.)*smoothstep(.15,.75,n.y));
     float nd=max(0.,dot(n,sun));
-    float lit=visibility(n,nd);
+    float lit=mode==9 ? 0. : visibility(n,nd);
     vec3 ambient=vec3(.52,.58,.65)*(.85+.15*n.y);
     vec3 c=albedo*(ambient+vec3(.74,.65,.49)*lit*nd);
     // Approximate spill from the six overhead fixtures in each shed.

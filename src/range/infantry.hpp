@@ -1,0 +1,147 @@
+#pragma once
+#include "animation.hpp"
+#include "viewmodel.hpp"
+
+namespace top::range::infantry {
+// Rigid joint sections with overlapping cuffs. Bake local geometry once,
+// then transform it for both the main view and the PiP pass.
+struct Model {
+    Scene part{Scene::Empty{}};
+    std::array<Mesh,16> sections;
+    void finish(int i) { sections[i].swap(part.mesh); }
+    void box(Vec c,Vec size,unsigned colour) {
+        part.box(c.x,c.y-size.y*.5f,c.z,size.x,size.y,size.z,colour,false,0);
+    }
+    // Elliptical cross sections (height, width radius, depth radius).
+    void shell(Vec centre,std::initializer_list<Vec> rings,unsigned colour) {
+        Vec previous{};
+        bool first=true;
+        for (Vec ring:rings) {
+            auto point=[&](Vec r,int i) {
+                float a=(i%12)*pi/6;
+                return centre+Vec{r.y*std::cos(a),r.x,r.z*std::sin(a)};
+            };
+            if (!first) for(int i=0;i<12;++i) {
+                Vec a=point(previous,i),b=point(previous,i+1);
+                Vec c=point(ring,i+1),d=point(ring,i);
+                if (previous.y>0) part.tri(a,b,c,rgb(colour));
+                if (ring.y>0) part.tri(a,c,d,rgb(colour));
+            }
+            first=false;
+            previous=ring;
+        }
+    }
+    void oval(Vec c,Vec radius,unsigned colour) {
+        auto [x,y,z]=radius;
+        shell(c,{{-y,0,0},{-.66f*y,.78f*x,.78f*z},{0,x,z},
+                 {.66f*y,.78f*x,.78f*z},{y,0,0}},colour);
+    }
+    explicit Model(bool scout) {
+        unsigned fabric=scout ? 0x747559 : 0x777661, kit=scout ? 0x524e3c : 0x70634a;
+        constexpr unsigned trim=0x3c3c2f,web=0x968566,black=0x272824,boot=0x584a3a;
+        oval({0,.01f,0},{.202f,.144f,.14f},fabric);
+        oval({0,.084f,0},{.214f,.057f,.15f},trim);
+        box({0,.085f,.145f},{.08f,.048f,.025f},black);
+        finish(0);
+        // Jacket, plate carrier, webbing, magazines and pack.
+        shell({},{{-.06f,0,0},{-.04f,.19f,.14f},{.19f,.176f,.134f},
+                  {.41f,.237f,.144f},{.49f,.177f,.112f},{.53f,0,0}},fabric);
+        shell({},{{.06f,0,0},{.065f,.199f,.153f},{.355f,.225f,.17f},
+                  {.463f,.152f,.141f},{.472f,0,0}},kit);
+        box({0,.298f,-.185f},{.317f,.36f,.142f},kit);
+        box({0,.277f,-.272f},{.26f,.24f,.052f},trim);
+        for(float y:{.225f,.295f,.365f})
+            box({0,y,-.301f},{.24f,.019f,.012f},kit);
+        for(int i=-1;i<=1;++i) {
+            float x=i*.099f;
+            box({x,.19f,.184f},{.088f,.155f,.073f},trim);
+            box({x,.231f,.181f},{.071f,.134f,.05f},black);
+            box({x,.182f,.195f},{.085f,.123f,.064f},kit);
+            for(float y:{.15f,.192f,.23f}) box({x,y,.229f},{.079f,.012f,.008f},web);
+        }
+        for(float s:{-1.f,1.f}) {
+            box({s*.126f,.4f,.116f},{.063f,.172f,.054f},trim);
+            box({s*.126f,.492f,0},{.063f,.048f,.231f},kit);
+            box({s*.126f,.408f,.151f},{.056f,.036f,.025f},black);
+            box({s*.21f,.113f,-.044f},{.085f,.147f,.118f},kit);
+        }
+        box({-.144f,.443f,-.169f},{.071f,.171f,.079f},black);
+        box({-.144f,.631f,-.169f},{.009f,.234f,.009f},black);
+        box({0,.365f,.165f},{.14f,.061f,.015f},trim);
+        box({0,.365f,.174f},{.089f,.011f,.006f},web);
+        oval({0,.531f,0},{.112f,.095f,.108f},trim);
+        finish(1);
+        // Balaclava, goggle gasket, smoked lenses, headset and helmet shell.
+        oval({0,.005f,.01f},{.111f,.149f,.119f},0x373931);
+        oval({0,-.043f,.087f},{.086f,.076f,.064f},0x484a3c);
+        oval({0,.022f,.087f},{.124f,.06f,.065f},black);
+        for(float s:{-1.f,1.f}) {
+            oval({s*.053f,.022f,.131f},{.054f,.038f,.027f},0x273c43);
+            box({s*.053f,.034f,.156f},{.063f,.007f,.004f},0x829a9c);
+            oval({s*.117f,-.003f,0},{.033f,.068f,.055f},black);
+            oval({s*.135f,-.002f,0},{.023f,.049f,.043f},kit);
+        }
+        shell({},{{.047f,0,0},{.047f,.148f,.168f},{.096f,.142f,.151f},
+                  {.151f,.107f,.118f},{.18f,.054f,.063f},{.19f,0,0}},fabric);
+        shell({},{{.042f,.148f,.168f},{.061f,.149f,.17f}},trim);
+        box({0,.1f,.155f},{.066f,.066f,.028f},black);
+        box({0,.101f,.174f},{.038f,.042f,.018f},kit);
+        for(float s:{-1.f,1.f}) box({s*.137f,.085f,0},{.02f,.038f,.135f},trim);
+        finish(2);
+        part.mesh=carbine();
+        box({0,-.161f,.205f},{.043f,.117f,.051f},black);
+        box({0,-.091f,.09f},{.063f,.088f,.175f},trim);
+        finish(3);
+        for(int i:{0,1}) {
+            float side=i ? 1.f : -1.f;
+            int k=4+i*6;
+            shell({},{{-.467f,0,0},{-.427f,.083f,.086f},{-.32f,.087f,.088f},
+                      {-.245f,.095f,.104f},{-.07f,.103f,.122f},{.05f,.084f,.08f},{.08f,0,0}},fabric);
+            box({side*.091f,-.221f,0},{.063f,.155f,.147f},kit);
+            box({side*.104f,-.173f,0},{.061f,.047f,.151f},trim);
+            finish(k);
+            shell({},{{-.461f,0,0},{-.385f,.073f,.071f},{-.32f,.067f,.078f},
+                      {-.18f,.086f,.091f},{-.09f,.075f,.081f},{.028f,.079f,.082f},{.068f,0,0}},fabric);
+            oval({0,0,.056f},{.084f,.098f,.051f},trim);
+            oval({0,-.009f,.092f},{.061f,.073f,.023f},kit);
+            finish(k+1);
+            oval({0,-.026f,.043f},{.078f,.073f,.145f},boot);
+            oval({0,.035f,0},{.073f,.104f,.082f},boot);
+            box({0,-.09f,.041f},{.145f,.03f,.273f},black);
+            for(float z:{.07f,.095f,.12f}) box({0,.024f,z},{.09f,.012f,.011f},trim);
+            finish(k+2);
+            shell({},{{-.38f,0,0},{-.33f,.068f,.075f},{-.23f,.076f,.079f},
+                      {-.09f,.089f,.093f},{.027f,.081f,.082f},{.072f,0,0}},fabric);
+            box({side*.075f,-.139f,0},{.036f,.129f,.108f},kit);
+            box({side*.094f,-.115f,0},{.006f,.041f,.091f},scout ? 0x829ba2 : 0xc39743);
+            finish(k+3);
+            shell({},{{-.34f,0,0},{-.305f,.045f,.05f},{-.23f,.055f,.06f},
+                      {-.105f,.072f,.073f},{.01f,.068f,.068f},{.048f,0,0}},fabric);
+            oval({0,.005f,-.028f},{.068f,.075f,.059f},trim);
+            oval({0,-.27f,0},{.061f,.039f,.06f},kit);
+            finish(k+4);
+            oval({},{.056f,.059f,.07f},trim);
+            for(int j=0;j<4;++j)
+                box({side*.031f,-.024f+j*.015f,.034f},{.042f,.012f,.049f},black);
+            finish(k+5);
+        }
+    }
+    void skin(const Pose& pose,Mesh& mesh) const {
+        auto append=[&](int section,const Frame& f) {
+            for (auto v:sections[section]) {
+                v.pos=f.point(v.pos);
+                mesh.push_back(v);
+            }
+        };
+        append(0,pose.pelvis);
+        append(1,pose.chest);
+        append(2,pose.head);
+        append(3,pose.weapon);
+        for(int i:{0,1}) {
+            int k=4+i*6;
+            append(k,pose.thigh[i]); append(k+1,pose.shin[i]); append(k+2,pose.boot[i]);
+            append(k+3,pose.sleeve[i]); append(k+4,pose.forearm[i]); append(k+5,pose.hand[i]);
+        }
+    }
+};
+} // namespace top::range::infantry
