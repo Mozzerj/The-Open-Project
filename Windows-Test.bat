@@ -4,7 +4,7 @@ set "TOP_PUSHED="
 set "TOP_ROOT=%~dp0"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 8
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 9
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -81,7 +81,7 @@ cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe U
 if not "%errorlevel%"=="0" goto :failed
 
 set "TOP_STAGE=running the desktop window"
-echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB aim, LMB fire, F reload. Tab releases the cursor. Esc closes.
+echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB aim, LMB fire, R reload, F9 reset. Tab releases the cursor. Esc closes.
 >> "%TOP_LOG%" echo [4/5] Opening Ridge 01. Press Esc to return.
 build\Ridge.exe >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed

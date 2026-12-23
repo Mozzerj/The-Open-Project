@@ -17,14 +17,14 @@ additional tests after the window closes. No asset downloads are needed.
 
 Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
-left or right. **Space** jumps, **R** resets, **Tab** releases the mouse,
+left or right. **Space** jumps, **F9** resets, **Tab** releases the mouse,
 and **Esc** closes the window and checks the replay.
 
 [Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)
 
 Press **1** to equip the prototype rifle. Hold **right mouse** to aim,
-click **left mouse** to fire and press **F** to reload. Four painted
-practice panels stand behind the striped barriers. **R** resets the range,
+click **left mouse** to fire and press **R** to reload. Four painted
+practice panels stand behind the striped barriers. **F9** resets the range,
 including ammunition and equipment.
 
 ![Ridge 01, rifle at the ready](docs/ridge-hip.jpg)

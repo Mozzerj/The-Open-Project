@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 8**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 9**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
@@ -17,11 +17,11 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
    behind the second pair of barriers.
 2. Click **left mouse** once and hold it briefly. Look for the kick,
    a short impact mark and a count of 019. Holding should not repeat shots.
-3. Press **F** and wait 1.5 seconds. The rifle should lower and return,
+3. Press **R** and wait 1.5 seconds. You should stay in place as the rifle lowers and returns,
    with 020 loaded and 059 in reserve. Try a shot while leaning.
 4. Press **2** and hold right mouse to check the rangefinder. Tab out
    and click to resume. The resume click should never fire a shot.
-5. **R** resets the entire range. **Esc** closes it and checks the replay.
+5. **F9** resets the entire range. **Esc** closes it and checks the replay.
    Sound, hands and character damage are still absent.
 
 ## Lean and crawl
@@ -30,7 +30,7 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
    inside its right edge and hold **E**. You should see down the road.
    Try **right mouse** while leaning. Release E and check the view centres.
    Turn sideways beside the wall and lean towards it to check clearance.
-2. Press **R**, then strafe left until you face the yellow and black
+2. Press **F9**, then strafe left until you face the yellow and black
    striped bench beyond the stacked containers, in line with the stairs
    in the left shed. Walk towards the bench. Crouching should stop you.
 3. Hold **Z** and **W** to crawl underneath. Release Z halfway through
@@ -42,7 +42,7 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 1. Hold **right mouse**. Move across the tower and check that only the
    image inside the lens is magnified. Tap **P** to switch to the black
    surround, then tap it again. Report any stutter or flicker in either view.
-2. Release the button and press **R**. Strafe left past the red container
+2. Release the button and press **F9**. Strafe left past the red container
    until lined up with the open shed beyond it. Walk forward through the
    wide entrance. Both sheds open towards the spawn end of the road.
 3. Walk up the yellow-railed stairs on the right without jumping. Turn
@@ -56,7 +56,7 @@ spawn should read **AZ 000°** and **RNG 048 M**. Look up at empty sky
 for dashes, then aim at the tower windows to the right. Expect roughly
 23 m near the centre of the window bank. Release to restore normal zoom.
 Try Tab while zoomed, release the button and click back into the window.
-You should be at normal zoom. Press R before trying the movement route.
+You should be at normal zoom. Press F9 before trying the movement route.
 
 ## Try this route
 
@@ -71,7 +71,7 @@ You should be at normal zoom. Press R before trying the movement route.
 4. Press **Tab** to pause and release the mouse. Click inside to resume.
    Try Alt+Tab while moving, then release the key before coming back.
    Resize the window. Check for stuck input or a distorted picture.
-5. Press **R** to reset. Press **Esc** to exit. Wait for the console to
+5. Press **F9** to reset. Press **Esc** to exit. Wait for the console to
    finish, including optional Python tests. A deliberate missing update
    at tick 3001 is expected. Look for **PASS headless 3D input replay**
    and **END Windows test**.
@@ -90,7 +90,7 @@ A missing OpenGL function or shader error is recorded in the log.
 
 ## Straight walking and ground check
 
-Press R, turn about 20 degrees off the road and leave the mouse still.
+Press F9, turn about 20 degrees off the road and leave the mouse still.
 On clear ground, hold W briefly, add Shift, release Shift and then release
 W. Watch for sideways movement as you start and stop. Reset and walk down
 the road, looking across the surface and then down at your feet. If you

@@ -88,9 +88,9 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                         controls.selectRifle=key=='1';
                         controls.selectOptics=key=='2';
                     }
-                    if (key=='F') controls.reload=true;
+                    if (key=='R') controls.reload=true;
                     if (key=='P') pip=!pip;
-                    if (key=='R') controls.keys|=reset;
+                    if (key==VK_F9) controls.keys|=reset;
                 }
             }
             return 0;
@@ -145,7 +145,7 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  F reload  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F9 reset  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }

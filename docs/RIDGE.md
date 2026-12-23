@@ -33,7 +33,7 @@ third-party assets or additional Windows packages are required.
 
 ## Rifle prototype
 
-The simulation owns a 20-round magazine and 60 reserve rounds. F starts
+The simulation owns a 20-round magazine and 60 reserve rounds. R starts
 a 150-tick top-up. Switching to optics cancels it without transferring
 ammunition. A left-button edge requests one shot. A 12-tick cooldown,
 an empty magazine, reloading and active sprinting prevent firing. Reset

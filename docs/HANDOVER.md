@@ -1,4 +1,11 @@
-# Ridge 01 · Rifle prototype · 23 December 2026
+# Ridge 01 · Reload binding · 23 December 2026
+
+Launcher 9 moves reload to R and range reset to F9. F is unbound.
+Updated src/range/windows.cpp, Windows-Test.bat, README.md and the Ridge
+and Windows guides. Verify on Windows that R preserves position and F9
+restores the starting equipment. Earlier entries describe older builds.
+
+## Ridge 01 · Rifle prototype · 23 December 2026
 
 Parent 3319573. Launcher 8 keeps the rangefinder selected on spawn.
 Press 1 for the rifle, 2 for optics, F to reload and R for a full reset.
