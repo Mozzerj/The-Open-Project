@@ -11,7 +11,7 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
-bool pip=true, muted=false;
+bool pip=true, muted=false, toggleBeacon=false;
 bool running=true, focused=false, captured=false, restart=true;
 
 void require(bool ok,const char* operation) {
@@ -95,6 +95,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                         std::cout<<"Audio muted="<<muted<<std::endl;
                     }
                     if (key=='P') pip=!pip;
+                    if (key==VK_F8) toggleBeacon=true;
                     if (key==VK_F9) controls.keys|=reset;
                 }
             }
@@ -123,7 +124,10 @@ void play(HWND window,HDC dc) {
     scene.mesh.clear();
     scene.mesh.shrink_to_fit();
     Audio audio;
-    std::cout<<"Audio "<<(audio.available() ? "XAudio2 ready" : "unavailable, continuing silently")<<std::endl;
+    Vec beacon{};
+    bool beaconOn=false;
+    auto nextPing=Clock::now();
+    std::cout<<"Audio "<<(audio.available() ? "XAudio2 ready (stereo)" : "unavailable, continuing silently")<<std::endl;
     RAWINPUTDEVICE mouse{1,2,0,window};
     require(RegisterRawInputDevices(&mouse,1,sizeof(mouse))!=FALSE,"Raw mouse");
     ShowWindow(window,SW_SHOW);
@@ -153,15 +157,33 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F9 reset  /  M mute  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F9 reset  /  F8 sound test  /  M mute  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
         const Rifle previous=simulation.weapon();
         if (!simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls))
             throw std::runtime_error("Simulation rejected an input");
-        if (!muted) soundEvents(previous,simulation.weapon(),simulation.player().camera(),
-            [&](Cue cue,float gain) { audio.play(cue,gain); });
+        const auto& listener=simulation.player();
+        if (toggleBeacon) {
+            toggleBeacon=false;
+            beaconOn=!beaconOn;
+            Vec axis=listener.lateral();
+            beacon=listener.camera()+Vec{axis.z,0,-axis.x}*8.f;
+            nextPing=now;
+            std::cout<<"Audio test beacon="<<beaconOn<<std::endl;
+        }
+        if (!muted && audio.available()) {
+            soundEvents(previous,simulation.weapon(),listener,[&](Cue cue,float gain,Vec source) {
+                audio.mixer.start(cue,gain,source,listener);
+                if (cue==Cue::shot) fireReflections(audio.mixer,listener,geometry);
+            });
+            if (beaconOn && now>=nextPing) {
+                audio.mixer.start(Cue::ring,.52f,beacon,listener);
+                nextPing=now+std::chrono::milliseconds(950);
+            }
+            audio.update(listener);
+        }
         last=now;
         renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon());
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");

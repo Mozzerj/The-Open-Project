@@ -17,7 +17,8 @@ additional tests after the window closes. No asset downloads are needed.
 
 Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
-left or right. **Space** jumps, **F9** resets, **Tab** releases the mouse,
+left or right. The view tilts and dips while your feet stay planted.
+**Space** jumps, **F9** resets, **Tab** releases the mouse,
 and **Esc** closes the window and checks the replay.
 
 [Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)
@@ -29,7 +30,9 @@ including ammunition and equipment.
 
 **M** toggles sound. A shot produces a quick muzzle flash. Practice
 panels ring and throw sparks, while other surfaces produce a thud and
-dust. The client synthesises its own sounds and uses Windows XAudio2.
+dust. The client mixes these sounds in stereo using Windows XAudio2.
+**F8** toggles a sound test. Stand still and turn right. The repeating
+ping should move to your left as you turn.
 
 [Hip-fire flash](docs/ridge-flash.jpg)
 

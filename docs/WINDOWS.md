@@ -2,13 +2,29 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 11**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 12**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Check lean and stereo positioning
+
+1. Face the road. Hold **Q** and **E** separately. The horizon should
+   tilt in opposite directions, with a slight drop in eye height. Release
+   to return upright. Both keys together centre the camera. Try aiming
+   near the red container. Cover can limit how far you lean.
+2. With stereo headphones or speakers, press **F8** once. A repeated
+   ping starts eight metres ahead and stays at that point. Turn 90°
+   right and it should be on your left. Turn back through the centre,
+   then 90° left and it should be on your right.
+3. Face away from the ping to check the softer rear sound. Walk away to
+   check distance falloff. Press **F8** again to stop. Report reversed
+   channels, dropouts or crackle with the log and your output device.
+4. Try the rifle between the container stacks and then on the open road.
+   Listen for short reflections. A shot directly ahead can sound centred.
 
 ## Rifle check
 

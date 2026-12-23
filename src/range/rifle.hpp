@@ -56,8 +56,8 @@ struct Rifle {
         p.aim=p.armed ? std::clamp(p.aim+std::clamp(target-p.aim,-.06f,.06f),0.f,1.f) : 0;
         p.kick*=.89f;
         if (p.kick<.00001f) p.kick=0;
-        Vec dir=p.look(),eye=p.camera(),rightAxis=p.lateral();
-        Vec up{-rightAxis.z*dir.y,rightAxis.z*dir.x-rightAxis.x*dir.z,rightAxis.x*dir.y};
+        Vec dir=p.look(),eye=p.camera(),rightAxis=p.viewRight();
+        Vec up=p.viewUp();
         Vec offset=dir*.72f+rightAxis*(.16f*(1-p.aim))-up*(.07f+.10f*(1-p.aim));
         // A little extra clearance on release prevents boundary chatter.
         blocked=p.armed && obstructed(world,geometry,eye,dir,offset,blocked ? .08f : .02f);

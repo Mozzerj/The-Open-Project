@@ -20,14 +20,79 @@ int main() {
     }
     auto cues=[](const Rifle& before,const Rifle& after) {
         std::vector<Cue> events;
-        soundEvents(before,after,{},[&](Cue cue,float gain) {
+        soundEvents(before,after,{},[&](Cue cue,float gain,Vec) {
             CHECK(gain>0 && gain<=1);
             events.push_back(cue);
         });
         return events;
     };
+    // Check rendered PCM, including the travel delay and movement of a
+    // stationary sound between ears as the player turns mid-clip.
+    Player ears;
+    ears.pitch=0;
+    Vec source=ears.camera()+Vec{8,0,0};
+    Mixer mix;
+    Mixer::Block pcm{};
+    auto energy=[&](int ch) {
+        double e=0;
+        for(int i=ch;i<int(pcm.size());i+=2) e+=double(pcm[i])*pcm[i];
+        return e;
+    };
+    mix.start(Cue::ring,.6f,source,ears);
+    mix.mix(ears,pcm);
+    mix.mix(ears,pcm);
+    CHECK(energy(0)==0 && energy(1)==0);
+    mix.mix(ears,pcm);
+    CHECK(energy(1)>energy(0)*4 && energy(0)>0);
+    auto onset=[&](int ch) {
+        int i=0;
+        while(i<Mixer::frames && !pcm[2*i+ch]) ++i;
+        return i;
+    };
+    CHECK(onset(0)>onset(1)+25);
+    ears.yaw=3.14159265f;
+    mix.mix(ears,pcm);
+    mix.mix(ears,pcm);
+    CHECK(energy(0)>energy(1)*4 && energy(1)>0);
+    mix.clear();
+    mix.mix(ears,pcm);
+    CHECK(energy(0)==0 && energy(1)==0);
+    ears.yaw=0;
+    auto front=spatialise(ears,ears.camera()+Vec{0,0,-8},1);
+    auto rear=spatialise(ears,ears.camera()+Vec{0,0,8},1);
+    auto farAway=spatialise(ears,ears.camera()+Vec{0,0,-50},1);
+    CHECK(front.gain[0]==front.gain[1] && front.gain[0]>farAway.gain[0]);
+    CHECK(front.filter[0]>rear.filter[0] && front.gain[1]>rear.gain[1]);
+    CHECK(spatialise(ears,ears.camera()+Vec{0,-8,0},1).filter[0]<front.filter[0]);
     Scene scene;
     auto& world=scene.world;
+    for (int side:{-1,1}) {
+        Player tilted;
+        tilted.pitch=.4f;
+        tilted.yaw=.7f;
+        auto direction=tilted.look();
+        auto foot=tilted.feet;
+        for(int i=0;i<20;++i) CHECK(world.tick(tilted,{side<0 ? leanLeft : leanRight}));
+        CHECK(tilted.feet==foot && tilted.look()==direction);
+        CHECK(tilted.camera().y<1.60f && tilted.camera().y>1.57f);
+        CHECK(tilted.viewRight().y*side<-.22f);
+        CHECK(std::abs(dotAudio(tilted.viewRight(),direction))<.0001f);
+        CHECK(std::abs(dotAudio(tilted.viewRight(),tilted.viewUp()))<.0001f);
+        CHECK(std::abs(distanceTo(tilted.viewUp())-1)<.0001f);
+        for(int i=0;i<20;++i) CHECK(world.tick(tilted,{}));
+        CHECK(tilted.viewRight()==tilted.lateral() && tilted.camera()==tilted.uprightView());
+    }
+    World sill;
+    sill.solids.push_back({{.36f,0,17},{.55f,1.5f,19}});
+    Player atSill;
+    for(int i=0;i<30;++i) CHECK(sill.tick(atSill,{leanRight}));
+    CHECK(atSill.lean>.31f && atSill.lean<.33f);
+    CHECK(std::abs(atSill.camera().y-1.63f)<.0001f);
+    const auto steady=atSill.camera();
+    for(int i=0;i<100;++i) {
+        CHECK(sill.tick(atSill,{leanRight}));
+        CHECK(atSill.camera()==steady);
+    }
     CHECK(scene.mesh.size()%3==0 && !scene.mesh.empty());
     CHECK(world.clear(Player{}.feet,1.82f));
     // Test each terrain triangle's centroid against the collision surface.
@@ -40,6 +105,15 @@ int main() {
     CHECK(bearing(1.5707963f)==90 && bearing(-3.1415926f)==180);
     Player observer;
     Sight ridge(scene.mesh);
+    // Between the container stacks the shot should produce early reflections.
+    ears.feet.z=9;
+    fireReflections(mix,ears,ridge);
+    double reflected=0;
+    for (int i=0;i<25;++i) {
+        mix.mix(ears,pcm);
+        reflected+=energy(0)+energy(1);
+    }
+    CHECK(reflected>0);
     CHECK(std::abs(ridge.measure(observer)-observer.eye/std::sin(-observer.pitch))<.001f);
     observer.pitch=1.4f;
     CHECK(ridge.measure(observer)<0);

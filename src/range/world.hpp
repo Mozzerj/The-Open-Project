@@ -34,8 +34,8 @@ inline float ground(float x, float z) {
 }
 struct Box { Vec lo, hi; };
 // Entry distance along a finite ray. A parallel ray inside a slab is valid.
-inline float boxEntry(Box b, Vec eye, Vec dir, float limit) {
-    float near_t=0;
+inline float boxEntry(Box b, Vec eye, Vec dir, float limit, float near_t=0) {
+    if (near_t>limit) return -1;
     auto slab=[&](float lo,float hi,float origin,float v) {
         if (v==0) return origin>=lo && origin<=hi;
         float a=(lo-origin)/v, z=(hi-origin)/v;
@@ -73,7 +73,23 @@ struct Player {
     float stepOffset{}, lean{};
     Vec uprightView() const { return feet + Vec{0,eye+stepOffset,0}; }
     Vec lateral() const { return {std::cos(yaw),0,std::sin(yaw)}; }
-    Vec camera() const { return uprightView()+lateral()*lean; }
+    // The feet stay planted. The eye follows a torso arc, while the
+    // player's head compensates for part of the roll.
+    static constexpr float pivot=1.04f;
+    static float dip(float offset) {
+        return pivot-std::sqrt(pivot*pivot-offset*offset);
+    }
+    Vec camera() const { return uprightView()+lateral()*lean-Vec{0,dip(lean),0}; }
+    Vec viewRight() const {
+        Vec r=lateral(),d=look();
+        Vec up{-r.z*d.y,r.z*d.x-r.x*d.z,r.x*d.y};
+        float roll=lean*.61f;
+        return r*std::cos(roll)-up*std::sin(roll);
+    }
+    Vec viewUp() const {
+        Vec r=viewRight(),d=look();
+        return {r.y*d.z-r.z*d.y,r.z*d.x-r.x*d.z,r.x*d.y-r.y*d.x};
+    }
     bool operator==(const Player&) const = default;
 };
 struct World {
@@ -105,10 +121,21 @@ struct World {
         // changes. Testing just the endpoint can put the eye past thin cover.
         Vec origin=p.uprightView(),dir=p.lateral()*(next<0 ? -1.f : 1.f);
         constexpr Vec padding{.18f,.13f,.18f};
+        // Invert the arc to intersect the vertical and horizontal
+        // intervals. A low sill only blocks once the head dips far enough.
+        auto arcDistance=[](float drop) {
+            return std::sqrt(drop*(2*Player::pivot-drop));
+        };
         float distance=std::abs(next);
+        float maxDrop=Player::dip(next);
         for (const auto& b:solids) {
-            if (origin.y+padding.y<b.lo.y || origin.y-padding.y>b.hi.y) continue;
-            float entry=boxEntry({b.lo-padding,b.hi+padding},origin,dir,distance);
+            float first=origin.y-padding.y-b.hi.y,last=origin.y+padding.y-b.lo.y;
+            if (last<0 || first>maxDrop) continue;
+            float begin=first>0 ? arcDistance(first) : 0;
+            float end=last<maxDrop ? std::min(distance,arcDistance(last)) : distance;
+            Box bounds{b.lo-padding,b.hi+padding};
+            bounds.lo.y=bounds.hi.y=origin.y;
+            float entry=boxEntry(bounds,origin,dir,end,begin);
             if (entry>=0) distance=entry;
         }
         p.lean=std::copysign(distance,next);

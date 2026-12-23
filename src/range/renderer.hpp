@@ -163,7 +163,7 @@ public:
     void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={}) {
         if (width<=0 || height<=0) return;
         auto at=p.camera();
-        auto axis=p.lateral();
+        auto axis=p.viewRight();
         auto look=p.look();
         Viewport(0,0,width,height);
         Uniform3f(eye,at.x,at.y,at.z);

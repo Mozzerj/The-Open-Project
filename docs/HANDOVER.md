@@ -1,4 +1,24 @@
-# Ridge 01 · Sound and impact effects · 23 December 2026
+# Ridge 01 · Lean and spatial stereo · 23 December 2026
+
+Parent a3b4756 shifted the eye horizontally and played mono clips with
+distance gain. The tester reported no visible tilt or direction.
+
+- src/range/world.hpp sweeps the dipping eye against low cover. The first
+  attempt oscillated at a sill. Intersecting the horizontal and vertical
+  intervals now holds a stable position for 100 ticks. renderer.hpp and
+  rifle.hpp share the tilted basis with the camera and listener.
+- sound.hpp mixes stereo blocks, travel delay, filtering and reflections.
+  audio_windows.hpp streams them through XAudio2. windows.cpp adds F8.
+- tests/range.cpp covers both lean directions, low cover, channel energy,
+  onset delays, rotation and reflections. The Linux suite and Mesa render
+  passed. The final mixer interpolation and reflection test passed in
+  the rebuilt range test and under address and undefined behaviour
+  sanitizers with leak detection off.
+- Windows-Test.bat launcher 12, README.md, docs/WINDOWS.md, docs/RIDGE.md
+  and the peek and raised screenshots document the changes. Next check
+  stereo output and frame stalls on Windows. No native playback test here.
+
+## Ridge 01 · Sound and impact effects · 23 December 2026
 
 Parent e20c1b1. Launcher 11 adds synthesised weapon audio and M to mute.
 

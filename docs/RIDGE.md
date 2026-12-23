@@ -66,9 +66,18 @@ muzzle is lower. Values are provisional game settings.
 
 **sound.hpp** synthesises six deterministic 48 kHz mono clips. Live
 simulation transitions trigger the shot, magazine release and insertion,
-empty click, panel ring or generic impact. Impact gain decreases with
-distance. **audio_windows.hpp** owns 16 XAudio2 voices and immutable PCM
-buffers. It skips playback when no voice or output device is available.
+empty click, panel ring or generic impact. The mixer places each clip
+at a world position, delays onset by travel distance and updates the
+direction relative to the listener every 10 ms of mixed audio. Stereo
+cues use ear delays, gain and high-frequency filtering. Four short rays
+approximate early reflections from nearby geometry. F8 places a fixed
+repeating test source eight metres ahead. M silences playback.
+
+**audio_windows.hpp** streams up to 32 mixed sounds to one stereo XAudio2
+voice with four 10 ms buffers. A long frame can starve the queue. This
+is an approximate stereo simulation without a measured head-related
+transfer function, surround output or sound transmission through walls.
+It skips playback when no output device is available.
 Repeated impacts within one display frame share the latest cue and effect.
 Replay verification never calls the audio backend.
 
@@ -81,7 +90,10 @@ panels have a dedicated material response. Slow frames can miss a flash.
 
 Q and E move the viewpoint up to 43 cm along the player's local right
 axis in either direction. Both keys together centre the view. Sprint or
-loss of footing returns the camera towards centre. The view stays level.
+loss of footing returns the camera towards centre. Full lean rolls the
+camera 15 degrees and lowers it about 9 cm along a circular arc. The
+rifle, camera and listener share a rotated frame. The look direction
+and foot position are unchanged by the lean.
 The simulation sweeps the eye from the centre to the requested offset
 against expanded solid boxes every tick, including while turning. The
 renderer and rangefinder use that same eye position. Decorative hardware

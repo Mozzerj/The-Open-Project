@@ -56,17 +56,110 @@ inline Clip synthesize(Cue cue) {
     return samples;
 }
 
-// Consume the live frame's state transitions only. Verification is silent.
+// A world source keeps its position while the listener moves. Local cues
+// start at the weapon. All positions use the same metre scale as the renderer.
+struct Ears {
+    float gain[2]{}, filter[2]{};
+    int lag[2]{};
+};
+
+inline float dotAudio(Vec a,Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
+inline float distanceTo(Vec d) { return std::sqrt(dotAudio(d,d)); }
+inline Ears spatialise(const Player& listener,Vec source,float level) {
+    Vec d=source-listener.camera();
+    float distance=distanceTo(d);
+    Vec unit=d*(1/std::max(distance,.001f));
+    float pan=std::clamp(dotAudio(unit,listener.viewRight()),-1.f,1.f);
+    float behind=std::max(0.f,-dotAudio(unit,listener.look()));
+    float below=std::max(0.f,-dotAudio(unit,listener.viewUp()));
+    float gain=level*(1-.22f*behind)/(1+.035f*distance);
+    Ears result;
+    for (int ch=0;ch<2;++ch) {
+        float side=ch ? pan : -pan;
+        float shadow=std::max(0.f,-side);
+        result.gain[ch]=gain*std::sqrt(.5f+.445f*side);
+        result.lag[ch]=int(std::round(shadow*.00063f*sampleRate));
+        result.filter[ch]=1/(1+3.8f*shadow+2.4f*behind+.7f*below+.012f*distance);
+    }
+    return result;
+}
+
+class Mixer {
+    struct Voice {
+        bool active{};
+        Cue cue{};
+        Vec source{};
+        float level{};
+        int cursor{};
+        Ears ears{};
+        float filtered[2]{};
+    };
+    std::array<Voice,32> voices{};
+    std::array<Clip,static_cast<std::size_t>(Cue::count)> clips;
+public:
+    static constexpr int frames=sampleRate/100;
+    using Block=std::array<std::int16_t,2*frames>;
+    Mixer() {
+        for (std::size_t i=0;i<clips.size();++i) clips[i]=synthesize(static_cast<Cue>(i));
+    }
+    void clear() { voices={}; }
+    void start(Cue cue,float level,Vec source,const Player& listener,float extraPath=0) {
+        for (auto& v:voices) if (!v.active) {
+            float path=distanceTo(source-listener.camera())+extraPath;
+            v={true,cue,source,level,-int(path*sampleRate/343.f),spatialise(listener,source,level)};
+            return;
+        }
+    }
+    void mix(const Player& listener,Block& out) {
+        std::array<float,frames*2> sum{};
+        for (auto& v:voices) {
+            if (!v.active) continue;
+            const auto& clip=clips[static_cast<std::size_t>(v.cue)];
+            Ears next=spatialise(listener,v.source,v.level);
+            for (int i=0;i<frames;++i,++v.cursor) {
+                if (v.cursor<0) continue;
+                float f=float(i+1)/frames;
+                for (int ch=0;ch<2;++ch) {
+                    // Interpolate the ear delay to avoid sample jumps on turns.
+                    float lag=v.ears.lag[ch]+(next.lag[ch]-v.ears.lag[ch])*f;
+                    int whole=int(lag),index=v.cursor-whole;
+                    auto read=[&](int j) { return j>=0 && j<int(clip.size()) ? float(clip[j]) : 0.f; };
+                    float sample=std::lerp(read(index),read(index-1),lag-whole);
+                    float filter=std::lerp(v.ears.filter[ch],next.filter[ch],f);
+                    v.filtered[ch]+=filter*(sample-v.filtered[ch]);
+                    float gain=v.ears.gain[ch]+(next.gain[ch]-v.ears.gain[ch])*f;
+                    sum[2*i+ch]+=gain*v.filtered[ch];
+                }
+            }
+            v.ears=next;
+            if (v.cursor>=int(clip.size())+64) v.active=false;
+        }
+        for (std::size_t i=0;i<out.size();++i)
+            out[i]=std::int16_t(std::clamp(sum[i],-32767.f,32767.f));
+    }
+};
+
+// Only live transitions generate cues. Replaying simulation input is silent.
 template<class Play>
-void soundEvents(const Rifle& before,const Rifle& now,Vec ear,Play play) {
-    if (now.shots>before.shots) play(Cue::shot,.56f);
-    if (now.emptyClicks>before.emptyClicks) play(Cue::click,.32f);
-    if (!before.loading && now.loading) play(Cue::release,.36f);
-    if (before.loading && !now.loading && now.reserve<before.reserve) play(Cue::insert,.4f);
-    if (now.impacts>before.impacts) {
-        Vec d=now.impact-ear;
-        float distance=std::sqrt(length2(d.x,d.z)+d.y*d.y);
-        play(now.panel ? Cue::ring : Cue::thud,.55f/(1+distance*.035f));
+void soundEvents(const Rifle& before,const Rifle& now,const Player& p,Play play) {
+    Vec ear=p.camera(),right=p.viewRight(),up=p.viewUp();
+    Vec receiver=ear+p.look()*.24f+right*.15f-up*.22f;
+    if (now.shots>before.shots)
+        play(Cue::shot,.74f,ear+p.look()*.72f+right*(.16f*(1-p.aim))-up*(.17f-.10f*p.aim));
+    if (now.emptyClicks>before.emptyClicks) play(Cue::click,.4f,receiver);
+    if (!before.loading && now.loading) play(Cue::release,.45f,receiver);
+    if (before.loading && !now.loading && now.reserve<before.reserve) play(Cue::insert,.5f,receiver);
+    if (now.impacts>before.impacts)
+        play(now.panel ? Cue::ring : Cue::thud,.78f,now.impact);
+}
+
+// Approximate early reflections off nearby scenery. Use the return point
+// as a secondary source and include the outward path in the onset delay.
+inline void fireReflections(Mixer& mixer,const Player& p,const Sight& geometry) {
+    Vec origin=p.camera(),axis=p.lateral();
+    for (Vec dir:{axis,axis*(-1),Vec{0,1,0},Vec{-axis.z,0,axis.x}}) {
+        float t=geometry.trace(origin,dir,32,.15f);
+        if (t>0) mixer.start(Cue::shot,.19f/(1+.05f*t),origin+dir*t,p,t);
     }
 }
 } // namespace top::range
