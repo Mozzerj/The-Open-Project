@@ -21,10 +21,11 @@ def build(name, source):
             f"/Fo{out / name}.obj", f"/Fe{target}", "Psapi.lib")
     else:
         run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-Wall",
-            "-Wextra", "-Wpedantic", "-Werror", source, "-o", target)
+            "-pthread", "-Wextra", "-Wpedantic", "-Werror", source, "-o", target)
     return target
 
 
 if __name__ == "__main__":
     run(build("runtime", "tests/runtime.cpp"))
+    run(build("entities", "tests/entities.cpp"))
     run(sys.executable, "tests/check.py", build("probe", "src/probe.cpp"))

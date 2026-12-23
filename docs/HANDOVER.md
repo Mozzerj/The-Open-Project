@@ -1,4 +1,24 @@
-# Runtime handover · 23 December 2026
+# Entity and worker handover · 23 December 2026
+
+Stage 01 on main, parent 173bf0e. E003 passed for synthetic derived values.
+E004 remains partial. The fixed-step entity fixture is separate from the
+original timing control, whose workload and checks are unchanged. See
+[entity measurements](ENTITIES.md) for evidence and limits.
+
+- src/entities.hpp owns identity, packed rows and changed handles.
+- src/batch.hpp runs one bounded batch with persistent workers.
+- src/changes.hpp computes into scratch and publishes after success.
+- tests/entities.cpp exercises these together through the fixed-step clock.
+  tests/build.py builds all three programs. The full Linux suite passed.
+- Windows, leak detection and the separate managed E001 comparison remain open.
+
+## Next action
+
+Measure a heavier read-only component calculation with explicit dependencies
+between batches. Test sustained overload and worker fairness before choosing
+a scheduling policy. Keep cheap updates on the owner thread by default.
+
+## Runtime checkpoint · 173bf0e
 
 Stage 01, main based on 05ee9a8. The native fixed-step experiment covers
 parts of E002, E004 and E012. The managed E001 host still needs .NET 10.
@@ -37,13 +57,6 @@ re-entry, fractional carry, backlog draining, invalid input, failed ticks,
 skipped work and invalid telemetry. A preliminary getrusage measurement
 varied with the launcher. src/peak_memory.hpp now reads Linux VmHWM.
 A 64 MB Python parent produced 1,703,936 bytes versus 1,708,032 directly.
-
-## Next action
-
-Test the same suite on Windows, including the peak working set API. On
-Linux, compare a sparse indexed update against the full scan with identity
-reuse and stale-handle checks (E003). Multithreaded scheduling, persistent
-overload policy and the managed comparison are open.
 
 ## Previous checkpoint · 05ee9a8
 
