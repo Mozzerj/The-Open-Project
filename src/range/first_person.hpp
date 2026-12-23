@@ -38,14 +38,18 @@ struct FirstPerson {
     int build(const Model& model,const World& world,const Player& p,float reload,std::vector<BodyVertex>& mesh,
               bool showMagazine=true,Fittings fittings={},const Inventory* kit=nullptr) const {
         mesh.clear();
-        auto jacket=kit ? kit->contents(Store::jacket) : Store::uniform;
+        auto worn=[&](Store socket) {
+            int id=kit ? kit->first(socket) : -1;
+            return id<0 ? Item::count : kit->kind(id);
+        };
+        auto jacket=kit ? worn(Store::jacket) : Item::uniform;
         auto append=[&](const Mesh& part,const Frame& f) {
             auto start=mesh.size();
             appendSection(mesh,part,f);
-            if(jacket!=Store::uniform) for(auto j=start;j<mesh.size();++j) {
+            if(jacket!=Item::uniform) for(auto j=start;j<mesh.size();++j) {
                 auto& v=mesh[j];
                 if(v.material!=10) continue;
-                if(jacket==Store::fieldUniform) { v.material=11; v.colour=rgb(0x968362); }
+                if(jacket==Item::fieldUniform) { v.material=11; v.colour=rgb(0x968362); }
                 else { v.material=0; v.colour=rgb(0x3f4844); }
             }
         };
@@ -53,13 +57,13 @@ struct FirstPerson {
         Pose pose=bodyPose(p,h,world);
         const auto& parts=model.sections;
         append(parts[0],pose.pelvis);
-        if(!kit || (jacket==Store::uniform && kit->stowed(Store::vest) && kit->stowed(Store::pack))) {
+        if(!kit || (jacket==Item::uniform && worn(Store::carrier)==Item::vest && worn(Store::ruck)==Item::pack)) {
             append(parts[1],pose.chest);
         } else {
-            if(jacket==Store::none) append(undershirt,pose.chest);
+            if(jacket==Item::count) append(undershirt,pose.chest);
             for(Store slot:{Store::jacket,Store::carrier,Store::ruck}) {
                 int id=kit->first(slot);
-                if(id>=0) append(gearModel(kit->kinds[id],*kit),pose.chest);
+                if(id>=0) append(gearModel(kit->kind(id),*kit),pose.chest);
             }
         }
         for(int i:{0,1}) {

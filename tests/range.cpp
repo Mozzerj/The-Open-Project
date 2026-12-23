@@ -476,21 +476,104 @@ void checkPublication(const World& world,const Sight& geometry) {
     CHECK(rejected);
 }
 
+void checkComponents() {
+    Inventory kit;
+    auto original=kit;
+    int pack=kit.add(Item::pack,Store::crate);
+    CHECK(pack>=0 && kit.owner(contentsOf(pack))==pack);
+    int aid=kit.add(Item::aid,contentsOf(pack));
+    CHECK(aid>=0 && kit.used(contentsOf(pack))==9 && kit.used(contentsOf(21))==18);
+    CHECK(kit.load()==original.load());
+    auto take=kit.request({pack,Store::crate,Store::ruck});
+    CHECK(kit.move(take,false)==Result::unreachable);
+    CHECK(kit.move(take,true)==Result::ok && kit.where(21)==Store::crate);
+    CHECK(kit.where(aid)==contentsOf(pack) && kit.where(9)==contentsOf(21));
+    CHECK(kit.move({pack,Store::ruck,contentsOf(pack)},true)==Result::incompatible);
+    CHECK(kit.move({21,Store::crate,contentsOf(pack)},true)==Result::incompatible);
+    CHECK(kit.move({21,Store::crate,Store::ruck},true)==Result::ok);
+    auto returned=kit;
+    CHECK(kit.move(take,true)==Result::stale && kit==returned);
+    CHECK(kit.move({aid,contentsOf(pack),contentsOf(21)},false)==Result::unreachable);
+    CHECK(kit.move({aid,contentsOf(pack),contentsOf(21)},true)==Result::ok);
+    CHECK(kit.used(contentsOf(pack))==0 && kit.used(contentsOf(21))==27);
+    CHECK(kit.move({21,Store::ruck,Store::crate},true)==Result::ok);
+    InventoryMenu menu;
+    menu.sync(kit,true,false,Result::ok,false);
+    CHECK(menu.state.quantity(21)==1 && menu.state.quantity(pack)==1);
+    CHECK(menu.state.visible(0,pack) && menu.state.visible(0,21));
+
+    // Explicit host capabilities, independent of a soldier or vehicle type.
+    Inventory stock(loadout,{0,60,true});
+    int rack=stock.addHost({bit(Store::primary)});
+    int bin=stock.addHost({0,6,false});
+    CHECK(stock.add(Item::pack,{Store::crate,bin})==-1);
+    CHECK(stock.add(Item::radio,{Store::radio,rack})==-1);
+    int med=stock.add(Item::dressing,{Store::crate,bin});
+    CHECK(med>=0 && stock.add(Item::water,{Store::crate,bin})==-1);
+    Transfer withdraw{med,{Store::crate,bin},Store::crate};
+    CHECK(stock.move(withdraw,true)==Result::unreachable);
+    GroundAccess access;
+    access.nearby.add(bin);
+    CHECK(stock.move(withdraw,true,access)==Result::ok);
+    int a=stock.add(Item::rifle,Store::primary);
+    int b=stock.add(Item::rifle,{Store::primary,rack});
+    int x=stock.add(Item::mag,{Store::well,a});
+    int y=stock.add(Item::mag,{Store::well,b});
+    CHECK(a>=0 && b>=0 && x>=0 && y>=0);
+    CHECK(stock.add(Item::mag,{Store::well,a})==-1);
+    CHECK(stock.add(Item::brake,{Store::optic,b})==-1);
+    CHECK(stock.add(Item::brake,{Store::muzzle,b})>=0);
+    CHECK(stock.add(Item::reflex,{Store::optic,a})>=0);
+    stock.mag(x).order={1,2};
+    stock.mag(y).order={61,62};
+    stock.mag(x).count=stock.mag(y).count=2;
+    stock.cycle();
+    CHECK(stock.chamber(a)==2 && !stock.chamber(b) && stock.loaded(a)==1 && stock.loaded(b)==2);
+    CHECK(stock.fittings().reflex && !stock.fittings().brake);
+    access.placement=Vec{0,0,17};
+    CHECK(stock.move({a,Store::primary,Store::ground},false,access)==Result::ok);
+    CHECK(!stock.hasRifle() && !stock.load());
+    access.nearby.add(rack);
+    CHECK(stock.move({b,{Store::primary,rack},Store::primary},false,access)==Result::ok);
+    stock.cycle();
+    CHECK(stock.chamber()==62 && stock.seated()==y && stock.fittings().brake && !stock.fittings().reflex);
+    CHECK(stock.move({b,Store::primary,{Store::primary,rack}},false,access)==Result::ok);
+    access.nearby.add(a);
+    CHECK(stock.move({a,Store::ground,Store::primary},false,access)==Result::ok);
+    CHECK(stock.chamber()==2 && stock.seated()==x && stock.fittings().reflex && !stock.fittings().brake);
+    CHECK(stock.chamber(b)==62 && stock.seated(b)==y && stock.mag(y).order[0]==61);
+
+    Scene scene(Scene::Layout::grid,false);
+    Player viewer;
+    viewer.pitch=-1.04f;
+    Inventory large(loadout,{0,600,true});
+    for(int i=0;i<70;++i) CHECK(large.add(Item::dressing,Store::crate)==i);
+    GroundItems loose{viewer,large,{scene.world,scene.collision}};
+    Transfer drop{69,Store::crate,Store::ground};
+    CHECK(large.move(drop,true,loose.access(drop))==Result::ok && loose.nearby().contains(69));
+    Transfer bad{69,Store::ground,contentsOf(99999)};
+    CHECK(large.move(bad,false,loose.access(bad))==Result::unreachable);
+    CHECK(large.where(69)==Store::ground);
+    auto old=original.request({1,contentsOf(20),contentsOf(21)});
+    original.resetStock();
+    CHECK(original.move(old,false)==Result::stale);
+}
+
 void checkInventory() {
     Inventory bag;
     const auto initial=bag;
     InventoryMenu menu;
-    menu.sync(initial,true,true,false,Result::ok,false);
+    menu.sync(initial,true,false,Result::ok,false);
     CHECK(menu.state.total(2)==3 && menu.state.quantity(1)==1);
     auto partial=initial;
-    partial.order[3]=partial.order[2];
-    menu.sync(partial,true,true,false,Result::ok,false);
+    partial.mag(3).order=partial.mag(2).order;
+    menu.sync(partial,true,false,Result::ok,false);
     CHECK(menu.state.quantity(2)==2);
-    partial.order[1]=partial.order[2];
-    menu.sync(partial,true,true,false,Result::ok,false);
+    partial.mag(1).order=partial.mag(2).order;
+    menu.sync(partial,true,false,Result::ok,false);
     CHECK(menu.state.total(2)==1 && menu.state.quantity(1)==3);
-    partial.rounds[1]=9;
-    menu.sync(partial,true,true,false,Result::ok,false);
+    partial.mag(1).count=9;
+    menu.sync(partial,true,false,Result::ok,false);
     CHECK(menu.state.total(2)==2 && menu.state.item(2,1)==2);
     Transfer request;
     menu.point(30,269,1280,720);
@@ -505,40 +588,40 @@ void checkInventory() {
     menu.point(508,403,640,720);
     menu.down();
     menu.up(request);
-    CHECK(request.id==1 && request.from==Store::vest && request.to==Store::pack);
+    CHECK(request.id==1 && request.from==contentsOf(20) && request.to==contentsOf(21));
     CHECK(menu.point(1250,14,1280,720));
 
-    CHECK(bag.move({-2,Store::vest,Store::pack},true)==Result::stale);
-    CHECK(bag.move({Inventory::count,Store::pack,Store::crate},true)==Result::stale);
+    CHECK(bag.move({-2,contentsOf(20),contentsOf(21)},true)==Result::stale);
+    CHECK(bag.move({bag.count(),contentsOf(21),Store::crate},true)==Result::stale);
     CHECK(bag.move({0,Store::well,Store::crate},true)==Result::incompatible);
-    CHECK(bag.move({1,Store::vest,Store::head},true)==Result::incompatible);
-    CHECK(bag.move({11,Store::crate,Store::uniform},true)==Result::full);
-    CHECK(bag.move({1,Store::vest,Store::crate},false)==Result::unreachable);
+    CHECK(bag.move({1,contentsOf(20),Store::head},true)==Result::incompatible);
+    CHECK(bag.move({11,Store::crate,contentsOf(19)},true)==Result::full);
+    CHECK(bag.move({1,contentsOf(20),Store::crate},false)==Result::unreachable);
     CHECK(bag==initial);
-    CHECK(bag.move({4,Store::head,Store::pack},false)==Result::ok);
-    CHECK(bag.move({4,Store::head,Store::pack},false)==Result::stale);
-    CHECK(bag.move({4,Store::pack,Store::head},false)==Result::ok && bag==initial);
+    CHECK(bag.move({4,Store::head,contentsOf(21)},false)==Result::ok);
+    CHECK(bag.move({4,Store::head,contentsOf(21)},false)==Result::stale);
+    CHECK(bag.move({4,contentsOf(21),Store::head},false)==Result::ok && bag==initial);
     Scene lane(Scene::Layout::range,false);
     auto& world=lane.world;
     auto& sight=lane.collision;
     Simulation trial(world,sight);
     Input input;
-    input.transfer={11,Store::crate,Store::pack};
+    input.transfer={11,Store::crate,contentsOf(21)};
     CHECK(!trial.crateInReach() && trial.pump(10ms,input));
     CHECK(trial.lastTransfer()==Result::unreachable && trial.inventory()==initial);
     input.mx=-436;
     input.my=289;
     CHECK(trial.pump(10ms,input) && trial.crateInReach());
-    input.transfer={11,Store::crate,Store::pack};
+    input.transfer={11,Store::crate,contentsOf(21)};
     CHECK(trial.pump(5ms,input) && input.transfer.id==11);
     CHECK(trial.pump(35ms,input) && input.transfer.id==-1 && trial.lastTransfer()==Result::ok);
-    CHECK(trial.inventory().load(true)==initial.load(true)+2400);
+    CHECK(trial.inventory().load()==initial.load()+2400);
     input.keys=reset;
     CHECK(trial.pump(10ms,input) && trial.inventory()==initial && trial.verify());
 
     RangeState light,heavy;
     heavy.inventory=bag;
-    CHECK(heavy.inventory.move({11,Store::crate,Store::pack},true)==Result::ok);
+    CHECK(heavy.inventory.move({11,Store::crate,contentsOf(21)},true)==Result::ok);
     for(int i=0;i<50;++i) CHECK(light.tick(world,sight,{forward}) && heavy.tick(world,sight,{forward}));
     CHECK(light.player.feet==heavy.player.feet && light.player.velocity==heavy.player.velocity);
     CHECK(light.tick(world,sight,{jump}) && heavy.tick(world,sight,{jump}));
@@ -546,14 +629,14 @@ void checkInventory() {
 
     RangeState slow;
     auto& kit=slow.inventory;
-    for(int i:{1,2,3}) CHECK(kit.move({i,Store::vest,Store::crate},true)==Result::ok);
+    for(int i:{1,2,3}) CHECK(kit.move({i,contentsOf(20),Store::crate},true)==Result::ok);
     CHECK(kit.carried()==0 && kit.replacement()==Inventory::none);
-    CHECK(kit.move({2,Store::crate,Store::pack},true)==Result::ok);
+    CHECK(kit.move({2,Store::crate,contentsOf(21)},true)==Result::ok);
     Input load;
     load.selectRifle=load.reload=true;
     CHECK(slow.tick(world,sight,load) && slow.weapon.fetching==100);
     Input move;
-    move.transfer={2,Store::pack,Store::vest};
+    move.transfer={2,contentsOf(21),contentsOf(20)};
     CHECK(slow.tick(world,sight,move) && slow.lastTransfer==Result::busy);
     for(int i=1;i<250;++i) CHECK(slow.tick(world,sight,{}));
     CHECK(!slow.weapon.loading && kit.seated()==2 && slow.weapon.ammo(kit)==21 && kit.carried()==19);
@@ -562,11 +645,11 @@ void checkInventory() {
 void checkEquipmentWork() {
     Inventory kit;
     const auto original=kit;
-    CHECK(kit.move({15,Store::pack,Store::optic},false)==Result::incompatible);
-    CHECK(kit.move({1,Store::vest,Store::well,0},false)==Result::incompatible);
-    CHECK(kit.move({1,Store::vest,Store::vest,2},false)==Result::full);
-    CHECK(kit.move({1,Store::vest,Store::vest,1},false)==Result::stale);
-    CHECK(kit.move({1,Store::vest,Store::pack,9},false)==Result::incompatible);
+    CHECK(kit.move({15,contentsOf(21),Store::optic},false)==Result::incompatible);
+    CHECK(kit.move({1,contentsOf(20),Store::well,0},false)==Result::incompatible);
+    CHECK(kit.move({1,contentsOf(20),contentsOf(20),2},false)==Result::full);
+    CHECK(kit.move({1,contentsOf(20),contentsOf(20),1},false)==Result::stale);
+    CHECK(kit.move({1,contentsOf(20),contentsOf(21),9},false)==Result::incompatible);
     CHECK(kit==original);
     CHECK(kit.move({14,Store::optic,Store::crate},true)==Result::ok);
     for(int i=0;i<69;++i) CHECK(kit.advance(true)==Result::ok);
@@ -593,11 +676,11 @@ void checkEquipmentWork() {
     shoot(5);
     shoot(7);
     const auto& bag=session.inventory();
-    CHECK(bag.rounds[0]==14 && bag.rounds[1]==13 && bag.seated()==2);
-    auto chamber=session.weapon().chambered;
-    auto donor=bag.order[0];
+    CHECK(bag.mag(0).count==14 && bag.mag(1).count==13 && bag.seated()==2);
+    auto chamber=session.inventory().chamber();
+    auto donor=bag.mag(0).order;
     InventoryMenu menu;
-    menu.sync(bag,false,true,false,Result::ok,false);
+    menu.sync(bag,false,false,Result::ok,false);
     Input pack;
     auto click=[&](int x,int y) {
         menu.point(x,y,1280,720);
@@ -610,21 +693,24 @@ void checkEquipmentWork() {
     click(700,361);
     CHECK(pack.transfer.id==0 && pack.transfer.target==1);
     pump(25,pack);
-    CHECK(bag.work.active() && bag.rounds[0]==14);
+    CHECK(bag.work.active() && bag.mag(0).count==14);
     pump(26);
-    CHECK(bag.rounds[0]==12 && bag.rounds[1]==15);
+    CHECK(bag.mag(0).count==12 && bag.mag(1).count==15);
     Input cancel;
     cancel.cancelWork=true;
     pump(40,cancel);
-    CHECK(!bag.work.active() && bag.rounds[1]==15 && bag.order[1][14]==donor[12]);
+    CHECK(!bag.work.active() && bag.mag(1).count==15 && bag.mag(1).order[14]==donor[12]);
+    pump(1,pack);
+    CHECK(session.lastTransfer()==Result::stale && !bag.work.active());
+    pack.transfer=bag.request(pack.transfer);
     pump(126,pack);
-    CHECK(bag.rounds[1]==20 && bag.rounds[0]==7 && !bag.work.active());
-    for(int i=0;i<7;++i) CHECK(bag.order[1][13+i]==donor[13-i]);
-    CHECK(session.weapon().chambered==chamber);
+    CHECK(bag.mag(1).count==20 && bag.mag(0).count==7 && !bag.work.active());
+    for(int i=0;i<7;++i) CHECK(bag.mag(1).order[13+i]==donor[13-i]);
+    CHECK(session.inventory().chamber()==chamber);
     std::array<bool,81> seen{};
     seen[chamber]=true;
-    for(int i=0;i<4;++i) for(int j=0;j<bag.rounds[i];++j) {
-        auto token=bag.order[i][j];
+    for(int i=0;i<4;++i) for(int j=0;j<bag.mag(i).count;++j) {
+        auto token=bag.mag(i).order[j];
         CHECK(token>0 && token<=80 && !seen[token]);
         seen[token]=true;
     }
@@ -633,13 +719,13 @@ void checkEquipmentWork() {
         Input action;
         action.transfer={id,from,to};
         pump(170,action);
-        CHECK(bag.work.active() && bag.location[id]==from);
+        CHECK(bag.work.active() && bag.where(id)==bag.resolve(from));
         pump(1);
-        CHECK(!bag.work.active() && bag.location[id]==to);
+        CHECK(!bag.work.active() && bag.where(id)==bag.resolve(to));
     };
-    fit(14,Store::optic,Store::pack);
-    fit(15,Store::pack,Store::muzzle);
-    fit(16,Store::pack,Store::rail);
+    fit(14,Store::optic,contentsOf(21));
+    fit(15,contentsOf(21),Store::muzzle);
+    fit(16,contentsOf(21),Store::rail);
     auto parts=weaponView(session.weapon(),bag).fittings;
     CHECK(!parts.reflex && parts.grip && parts.brake);
     struct Limit {
@@ -657,7 +743,7 @@ void checkEquipmentWork() {
     CHECK(!modified.tick(b,fire,loaded,Limit{.76f}) && modified.blocked);
     b.lowered=0;
     CHECK(modified.tick(b,fire,loaded,Limit{1.f}) && b.kick<a.kick);
-    fit(14,Store::pack,Store::optic);
+    fit(14,contentsOf(21),Store::optic);
     CHECK(bag.fittings().reflex);
     Input restart;
     restart.keys=reset;
@@ -686,7 +772,7 @@ void checkGroundAndLoads() {
         CHECK(kit.nextRound(3,j)==Ammo::tracer);
     }
     InventoryMenu menu;
-    menu.sync(kit,false,gun.chambered,false,Result::ok,false);
+    menu.sync(kit,false,false,Result::ok,false);
     Input load;
     menu.point(700,365,1280,720);
     menu.down();
@@ -694,7 +780,7 @@ void checkGroundAndLoads() {
     menu.up(load.transfer);
     CHECK(load.transfer.to==Store::well && load.transfer.id==2);
     step(load,151);
-    CHECK(kit.seated()==2 && gun.chambered==20 && session.player().armed);
+    CHECK(kit.seated()==2 && kit.chamber()==20 && session.player().armed);
     for(int j=0;j<7;++j) {
         Input shoot;
         shoot.fire=true;
@@ -703,19 +789,19 @@ void checkGroundAndLoads() {
         CHECK(session.flight().rounds[j].ammo==type && session.flight().rounds[j].ticks);
         step({},11);
     }
-    CHECK(gun.shots==7 && gun.chambered==54);
+    CHECK(gun.shots==7 && kit.chamber()==54);
     Input reload;
     reload.keys=sprint;
     reload.reload=true;
     step(reload,151);
-    CHECK(kit.location[2]==Store::ground && kit.rounds[2]==13 && kit.seated()==1);
-    CHECK(session.nearby()==0);
-    move({2,Store::ground,Store::vest},Result::unreachable);
+    CHECK(kit.where(2)==Store::ground && kit.mag(2).count==13 && kit.seated()==1);
+    CHECK(session.nearby().ids.empty());
+    move({2,Store::ground,contentsOf(20)},Result::unreachable);
     step({0,0,465});
-    CHECK(session.nearby()==(1u<<2));
-    move({2,Store::ground,Store::vest});
-    CHECK(kit.order[2][12]==53 && session.nearby()==0);
-    menu.sync(kit,false,gun.chambered,false,Result::ok,false);
+    CHECK(session.nearby().ids==std::vector<int>{2});
+    move({2,Store::ground,contentsOf(20)});
+    CHECK(kit.mag(2).order[12]==53 && session.nearby().ids.empty());
+    menu.sync(kit,false,false,Result::ok,false);
     Transfer single;
     auto click=[&](int x,int y,bool shift=false) {
         menu.point(x,y,1280,720);
@@ -728,19 +814,19 @@ void checkGroundAndLoads() {
     CHECK(single.id==3 && single.target==2 && single.single);
     move(single);
     step({},25);
-    CHECK(kit.rounds[3]==19 && kit.rounds[2]==14 && !kit.work.active());
-    CHECK(kit.nextRound(2)==Ammo::tracer && kit.order[2][13]==80);
+    CHECK(kit.mag(3).count==19 && kit.mag(2).count==14 && !kit.work.active());
+    CHECK(kit.nextRound(2)==Ammo::tracer && kit.mag(2).order[13]==80);
     auto before=kit;
     move({17,Store::primary,Store::ground});
-    CHECK(!kit.hasRifle() && !session.player().armed && kit.load(true)<before.load(true));
-    move({14,Store::optic,Store::pack},Result::unreachable);
-    move({2,Store::vest,Store::well},Result::incompatible);
+    CHECK(!kit.hasRifle() && !session.player().armed && kit.load()<before.load());
+    move({14,Store::optic,contentsOf(21)},Result::unreachable);
+    move({2,contentsOf(20),Store::well},Result::incompatible);
     Input attempt;
     attempt.fire=attempt.selectRifle=true;
     step(attempt);
     CHECK(gun.shots==7 && !session.player().armed);
     move({17,Store::ground,Store::primary});
-    CHECK(kit==before && gun.chambered==54 && session.player().armed);
+    CHECK(kit==before && kit.chamber()==54 && session.player().armed);
     move({18,Store::observer,Store::ground});
     Input lens;
     lens.observing=lens.selectOptics=true;
@@ -748,15 +834,15 @@ void checkGroundAndLoads() {
     CHECK(!session.player().observing);
     move({18,Store::ground,Store::observer});
     move({4,Store::head,Store::ground});
-    move({4,Store::ground,Store::uniform},Result::full);
+    move({4,Store::ground,contentsOf(19)},Result::full);
     move({4,Store::ground,Store::head});
     CHECK(kit==before);
     move({14,Store::optic,Store::ground});
     step({},70);
-    CHECK(kit.location[14]==Store::ground);
+    CHECK(kit.where(14)==Store::ground);
     move({14,Store::ground,Store::optic});
     step({0,0,-465},70);
-    CHECK(session.lastTransfer()==Result::unreachable && kit.location[14]==Store::ground);
+    CHECK(session.lastTransfer()==Result::unreachable && kit.where(14)==Store::ground);
     step({reset});
     CHECK(kit==original && session.verify());
 
@@ -768,7 +854,7 @@ void checkGroundAndLoads() {
     CHECK(!loose.visible({0,0,17},true) && !loose.visible({0,0,21},false));
     CHECK(!loose.place(2));
     Inventory unplaced;
-    CHECK(unplaced.move({2,Store::vest,Store::ground},false)==Result::blocked && unplaced==original);
+    CHECK(unplaced.move({2,contentsOf(20),Store::ground},false)==Result::blocked && unplaced==original);
 }
 
 void checkWearables() {
@@ -796,13 +882,13 @@ void checkWearables() {
         int original=kit.first(slot),replacement=original+3;
         CHECK(kit.used(pocket)>0);
         move({replacement,Store::crate,slot});
-        CHECK(kit.first(slot)==replacement && kit.location[original]==Store::crate);
+        CHECK(kit.first(slot)==replacement && kit.where(original)==Store::crate);
         CHECK(kit.limit(kit.contents(slot))>kit.limit(pocket));
         CHECK(kit.used(kit.contents(slot))==0 && kit.used(pocket)==initial.used(pocket));
         int child=kit.first(pocket);
         const auto stored=kit;
         InventoryMenu menu;
-        auto sync=[&] { menu.sync(kit,s.crateInReach(),20,false,s.lastTransfer(),false); };
+        auto sync=[&] { menu.sync(kit,s.crateInReach(),false,s.lastTransfer(),false); };
         auto click=[&](int x,int y) {
             Transfer request;
             menu.point(x,y,1280,720);
@@ -825,7 +911,7 @@ void checkWearables() {
         step({0,-436,289});
         move({child,pocket,Store::crate});
         move({child,Store::crate,kit.contents(slot)});
-        CHECK(kit.load(true)==stored.load(true)+kit.grams(child));
+        CHECK(kit.load()==stored.load()+kit.grams(child));
         move({child,kit.contents(slot),pocket});
         CHECK(kit==stored);
         move({replacement,slot,pocket},Result::incompatible);
@@ -834,59 +920,59 @@ void checkWearables() {
             CHECK(kit.carried()==0 && kit.replacement()==-1);
             move({2,pocket,Store::well},Result::incompatible);
             move({2,pocket,pocket,3},Result::incompatible);
-            move({2,pocket,Store::pack});
-            CHECK(kit.carried()==20 && kit.order==initial.order);
-            move({2,Store::pack,pocket});
+            move({2,pocket,contentsOf(21)});
+            CHECK(kit.carried()==20 && kit.magazines==initial.magazines);
+            move({2,contentsOf(21),pocket});
         }
         move({original,Store::crate,slot});
         CHECK(kit==initial);
     }
-    move({15,Store::pack,Store::fieldPack});
-    move({15,Store::fieldPack,Store::muzzle});
+    move({15,contentsOf(21),contentsOf(24)});
+    move({15,contentsOf(24),Store::muzzle});
     for(int i=0;i<169;++i) step({});
     step({0,436,-289});
-    CHECK(s.lastTransfer()==Result::unreachable && kit.location[15]==Store::fieldPack);
+    CHECK(s.lastTransfer()==Result::unreachable && kit.where(15)==contentsOf(24));
     step({0,-436,289});
-    move({15,Store::fieldPack,Store::muzzle});
+    move({15,contentsOf(24),Store::muzzle});
     for(int i=0;i<170;++i) step({});
     CHECK(kit.fittings().brake);
     step({reset});
     step({0,-436,289});
     move({22,Store::crate,Store::ruck},Result::incompatible);
-    move({23,Store::crate,Store::pack},Result::incompatible);
+    move({23,Store::crate,contentsOf(21)},Result::incompatible);
     move({23,Store::crate,Store::carrier});
-    move({12,Store::crate,Store::fieldVest});
+    move({12,Store::crate,contentsOf(23)});
     move({20,Store::crate,Store::carrier});
     step({0,436,176});
     CHECK(!s.crateInReach());
     move({23,Store::crate,Store::carrier},Result::unreachable);
     move({20,Store::carrier,Store::ground});
-    auto pos=kit.ground[20];
-    CHECK(kit.carried()==0 && kit.returnSlot()==Store::uniform);
-    CHECK(kit.load(true)==initial.load(true)-2050 && s.nearby()==(1u<<20));
+    auto pos=kit.placement(20);
+    CHECK(kit.carried()==0 && kit.returnSlot()==contentsOf(19));
+    CHECK(kit.load()==initial.load()-2050 && s.nearby().ids==std::vector<int>{20});
     step({0,-436,-176});
     move({23,Store::crate,Store::carrier});
-    CHECK(kit.used(Store::fieldVest)==12);
+    CHECK(kit.used(contentsOf(23))==12);
     step({0,436,176});
     move({20,Store::ground,Store::carrier});
-    CHECK(kit.ground[23]==pos && kit.location[23]==Store::ground);
-    CHECK(kit.carried()==60 && kit.order==initial.order && kit.load(true)==initial.load(true));
+    CHECK(kit.placement(23)==pos && kit.where(23)==Store::ground);
+    CHECK(kit.carried()==60 && kit.magazines==initial.magazines && kit.load()==initial.load());
     move({23,Store::ground,Store::carrier});
-    CHECK(kit.used(Store::fieldVest)==12 && kit.carried()==0);
+    CHECK(kit.used(contentsOf(23))==12 && kit.carried()==0);
     step({reset});
     step({0,0,465});
     for(auto slot:{Store::jacket,Store::carrier,Store::ruck}) {
         int id=kit.first(slot);
         move({id,slot,Store::ground});
         CHECK(kit.contents(slot)==Store::none && !kit.stowed(initial.contents(slot)));
-        CHECK(kit.load(true)<initial.load(true));
+        CHECK(kit.load()<initial.load());
         move({id,Store::ground,slot});
         CHECK(kit==initial);
     }
     for(auto slot:{Store::jacket,Store::carrier,Store::ruck})
         move({kit.first(slot),slot,Store::ground});
-    CHECK(kit.carried()==0 && kit.returnSlot()==Store::none && kit.order==initial.order);
-    CHECK(kit.ground[19]!=kit.ground[20] && kit.ground[21]!=kit.ground[19] && kit.ground[20]!=kit.ground[21]);
+    CHECK(kit.carried()==0 && kit.returnSlot()==Store::none && kit.magazines==initial.magazines);
+    CHECK(kit.placement(19)!=kit.placement(20) && kit.placement(21)!=kit.placement(19) && kit.placement(20)!=kit.placement(21));
     step({reset});
     CHECK(kit==initial && s.verify());
 }
@@ -907,27 +993,27 @@ void checkGroundPockets() {
     for(auto slot:{Store::jacket,Store::carrier,Store::ruck}) {
         auto store=kit.contents(slot);
         int id=kit.first(slot),child=kit.first(store);
-        auto other=slot==Store::ruck ? Store::vest : Store::pack;
+        auto other=slot==Store::ruck ? contentsOf(20) : contentsOf(21);
         move({id,slot,Store::ground});
         auto before=kit;
-        int load=before.load(true);
+        int load=before.load();
         CHECK(!kit.stowed(store) && kit.accessible(store,s.nearby()));
         move({child,store,other});
-        CHECK(kit.load(true)==load+kit.grams(child) && kit.first(slot)==-1);
+        CHECK(kit.load()==load+kit.grams(child) && kit.first(slot)==-1);
         move({child,other,store});
-        CHECK(kit==before && kit.load(true)==load);
+        CHECK(kit==before && kit.load()==load);
         move({4,Store::head,store},slot==Store::ruck ? Result::ok : Result::full);
         if(slot==Store::ruck) move({4,store,Store::head});
         if(slot==Store::carrier) {
             CHECK(!kit.carried() && kit.replacement()==-1);
             move({2,store,Store::well},Result::incompatible);
-            move({2,store,Store::pack});
-            CHECK(kit.carried()==20 && kit.replacement()==2 && kit.order==initial.order);
-            move({2,Store::pack,store});
+            move({2,store,contentsOf(21)});
+            CHECK(kit.carried()==20 && kit.replacement()==2 && kit.magazines==initial.magazines);
+            move({2,contentsOf(21),store});
             CHECK(kit==before);
         }
         InventoryMenu menu;
-        auto sync=[&] { menu.sync(kit,false,20,false,s.lastTransfer(),false,s.nearby()); };
+        auto sync=[&] { menu.sync(kit,false,false,s.lastTransfer(),false,s.nearby()); };
         Transfer request;
         auto click=[&](int x) {
             menu.point(x,312,1280,720);
@@ -951,14 +1037,14 @@ void checkGroundPockets() {
     }
     move({21,Store::ruck,Store::ground});
     auto dropped=kit;
-    move({15,Store::pack,Store::muzzle});
+    move({15,contentsOf(21),Store::muzzle});
     CHECK(kit.work.ticks==170);
     for(int i=0;i<169;++i) step();
     step({0,0,-465});
     CHECK(s.lastTransfer()==Result::unreachable && kit==dropped);
     step({0,0,465});
-    move({9,Store::pack,Store::ground});
-    move({9,Store::ground,Store::pack});
+    move({9,contentsOf(21),Store::ground});
+    move({9,Store::ground,contentsOf(21)});
     CHECK(kit==dropped);
     step({reset});
     CHECK(s.verify() && kit==initial);
@@ -969,18 +1055,17 @@ void checkGroundPockets() {
     Player viewer;
     viewer.pitch=-1.17f;
     Inventory bags;
-    bags.location[20]=bags.location[21]=Store::ground;
-    bags.ground[20]={0,0,17};
-    bags.ground[21]={0,0,17.65f};
+    CHECK(bags.move({20,Store::carrier,Store::ground},false,{{},Vec{0,0,17}})==Result::ok);
+    CHECK(bags.move({21,Store::ruck,Store::ground},false,{{},Vec{0,0,17.65f}})==Result::ok);
     GroundItems loose{viewer,bags,{wall.world,wall.collision}};
-    Transfer between{2,Store::vest,Store::pack};
-    CHECK(loose.nearby()==(1u<<21));
+    Transfer between{2,contentsOf(20),contentsOf(21)};
+    CHECK(loose.nearby().ids==std::vector<int>{21});
     CHECK(bags.move(between,false,loose.access(between))==Result::unreachable);
     GroundItems clear{viewer,bags,{level.world,level.collision}};
     CHECK(bags.move(between,false,clear.access(between))==Result::ok);
-    CHECK(bags.carried()==0 && bags.location[2]==Store::pack);
+    CHECK(bags.carried()==0 && bags.where(2)==contentsOf(21));
     viewer.feet.z+=3;
-    Transfer backToVest{2,Store::pack,Store::vest};
+    Transfer backToVest{2,contentsOf(21),contentsOf(20)};
     CHECK(bags.move(backToVest,false,clear.access(backToVest))==Result::unreachable);
 }
 
@@ -990,6 +1075,7 @@ int main() {
     checkGroundAndLoads();
     checkEquipmentWork();
     checkInventory();
+    checkComponents();
     checkConsumers();
     checkBlasts();
     checkReplayReset();
@@ -1189,7 +1275,7 @@ int main() {
             CHECK(gun.ammo(kit)==1 && kit.carried()==78);
         } else if(gun.loading==Rifle::insertAt) {
             CHECK(cues(previous,gun)==std::vector{Cue::insert});
-            CHECK(kit.seated()==1 && kit.rounds[0]==18);
+            CHECK(kit.seated()==1 && kit.mag(0).count==18);
         } else CHECK(cues(previous,gun).empty());
     }
     CHECK(gun.ammo(kit)==21 && kit.carried()==58 && gun.loading==1);
@@ -1200,8 +1286,8 @@ int main() {
     CHECK(gun.ammo(kit)==21 && kit.carried()==58 && !gun.loading);
     range.fireStep(world,distant,reload);
     CHECK(!gun.loading && kit==retained);
-    gun.chambered=false;
-    kit.rounds={0,0,3,0};
+    kit.weapons.front().chamber=0;
+    for(auto& m:kit.magazines) m.count=m.id==2 ? 3 : 0;
     Rifle emptyMag=gun;
     range.fireStep(world,distant,trigger);
     CHECK(gun.shots==1 && cues(emptyMag,gun)==std::vector{Cue::click});
@@ -1301,7 +1387,7 @@ int main() {
         if(elapsed>=39 && elapsed<111) {
             CHECK(!weaponView(rifle,stock).showMagazine && rifle.ammo(stock)==1);
             action.selectRifle=action.fire=true;
-            CHECK(swap.pump(10ms,action) && rifle.shots==1 && !rifle.chambered);
+            CHECK(swap.pump(10ms,action) && rifle.shots==1 && !stock.chamber());
             for(int i=0;i<Rifle::interval;++i) CHECK(swap.pump(10ms,action));
             action.fire=true;
             CHECK(swap.pump(10ms,action) && rifle.emptyClicks==1);

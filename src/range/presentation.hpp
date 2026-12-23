@@ -34,11 +34,9 @@ public:
         bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
                                bodyVertices!=0;
         // A stationary pickup should not invalidate a frozen actor buffer.
-        const Inventory emptyKit;
+        static const Inventory emptyKit;
         const auto& current=kit ? *kit : emptyKit;
-        bool gearChanged=current.ground!=lastKit.ground ||
-            ((current.first(Store::ground)!=-1 || lastKit.first(Store::ground)!=-1) &&
-             current.location!=lastKit.location);
+        bool gearChanged=!current.sameGround(lastKit);
         if(changed) {
             actors.clear();
             for(const auto& actor:view.bodies) {

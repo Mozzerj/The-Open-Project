@@ -93,7 +93,7 @@ inline Mesh looseModel(Item item) {
     }
     return std::move(m.part.mesh);
 }
-inline const Mesh& gearModel(Item item,const Inventory& kit) {
+inline const Mesh& gearModel(Item item,const Inventory& kit,int id=-1) {
     static const auto loose=[] {
         std::array<Mesh,int(Item::count)> out;
         for(int i=0;i<int(Item::count);++i) out[i]=looseModel(Item(i));
@@ -109,7 +109,8 @@ inline const Mesh& gearModel(Item item,const Inventory& kit) {
         }
         return out;
     }();
-    auto f=kit.fittings();
-    return rifles[(kit.seated()>=0)+2*f.reflex+4*f.brake+8*f.grip];
+    if(id<0) id=kit.primary();
+    auto f=kit.fittings(id);
+    return rifles[(kit.seated(id)>=0)+2*f.reflex+4*f.brake+8*f.grip];
 }
 } // namespace top::range

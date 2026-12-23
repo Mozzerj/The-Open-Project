@@ -27,12 +27,11 @@ struct GroundItems {
         if(looking && infantry::dot(player.look(),ray)<.94f) return false;
         return queries.trace(player.camera(),ray,dist-.01f).distance<0;
     }
-    std::uint32_t nearby() const {
-        static_assert(Inventory::count<=32);
-        std::uint32_t mask=0;
-        for(int i=0;i<Inventory::count;++i)
-            if(kit.location[i]==Store::ground && visible(kit.ground[i],true)) mask|=1u<<i;
-        return mask;
+    Nearby nearby() const {
+        Nearby result;
+        for(int i=0;i<kit.count();++i)
+            if(kit.where(i)==Store::ground && visible(kit.placement(i),true)) result.add(i);
+        return result;
     }
     bool fits(Vec p,float r) const {
         const auto& world=queries.world;
@@ -43,17 +42,17 @@ struct GroundItems {
         };
         for(const auto& box:world.solids) if(overlaps(box)) return false;
         for(const auto& body:queries.actors.bodies) if(overlaps(body.hull)) return false;
-        for(int i=0;i<Inventory::count;++i) if(kit.location[i]==Store::ground) {
-            Vec d=p-kit.ground[i];
-            float gap=r+radius(kit.kinds[i]);
+        for(int i=0;i<kit.count();++i) if(kit.where(i)==Store::ground) {
+            Vec d=p-kit.placement(i);
+            float gap=r+radius(kit.kind(i));
             if(std::abs(d.y)<.35f && length2(d.x,d.z)<gap*gap) return false;
         }
         return true;
     }
     std::optional<Vec> place(int id) const {
-        if(!player.grounded || id<0 || id>=Inventory::count) return {};
+        if(!player.grounded || id<0 || id>=kit.count()) return {};
         Vec right=player.lateral(),ahead{right.z,0,-right.x};
-        float r=radius(kit.kinds[id]);
+        float r=radius(kit.kind(id));
         for(float distance:{.91f,.59f,1.22f,.12f}) for(float offset:{0.f,.30f,-.30f,.61f,-.61f,.91f,-.91f}) {
             if(length2(distance,offset)<(.32f+r)*(.32f+r)) continue;
             Vec p=player.feet+ahead*distance+right*offset;
@@ -72,16 +71,16 @@ struct GroundItems {
         return {};
     }
     GroundAccess access(Transfer t) const {
-        if(t.id<0 || t.id>=Inventory::count) return {};
+        if(t.id<0 || t.id>=kit.count()) return {};
         // Check both endpoints. Access to one bag never grants access to
         // another, even when a transfer goes directly between the two.
         GroundAccess result;
         auto probe=[&](int id) {
-            if(kit.location[id]==Store::ground && visible(kit.ground[id],true))
-                result.nearby|=1u<<id;
+            if(kit.valid(id) && kit.where(id)==Store::ground && visible(kit.placement(id),true))
+                result.nearby.add(id);
         };
         if(t.from==Store::ground) probe(t.id);
-        for(auto slot:{t.from,t.to}) if(pocket(slot)) probe(Inventory::owner(slot));
+        for(auto slot:{t.from,t.to}) if(pocket(slot)) probe(kit.owner(slot));
         if(t.to==Store::ground) result.placement=place(t.id);
         return result;
     }

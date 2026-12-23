@@ -1,0 +1,226 @@
+#pragma once
+#include "math.hpp"
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+namespace top::range {
+// A location is a parent and a slot. Nonnegative parents are item IDs.
+// Negative IDs address non-item hosts. Neither pool recycles IDs in a session.
+struct Store {
+    enum Slot : std::uint8_t { none,ground,crate,cargo,head,eyes,radio,compass,primary,observer,jacket,carrier,ruck,
+                optic,muzzle,rail,well };
+    static constexpr int player=-1,supply=-2;
+    Slot slot;
+    int host;
+    constexpr Store(Slot s=none) : slot(s),host(s==crate ? supply : player) {}
+    constexpr Store(Slot s,int owner) : slot(s),host(owner) {}
+    bool operator==(const Store&) const = default;
+};
+constexpr Store contentsOf(int id) { return {Store::cargo,id}; }
+constexpr bool mount(Store s) { return s.slot>=Store::optic && s.slot<=Store::rail; }
+constexpr bool pocket(Store s) { return s.slot==Store::cargo; }
+constexpr bool wearable(Store s) { return s.slot>=Store::jacket && s.slot<=Store::ruck; }
+constexpr bool weaponSlot(Store s) { return mount(s) || s.slot==Store::well; }
+constexpr unsigned bit(Store::Slot slot) {
+    return slot>Store::none && slot<=Store::well ? 1u<<unsigned(slot) : 0;
+}
+struct Capabilities {
+    unsigned sockets{};
+    int litres10{};
+    bool acceptsGear{};
+    constexpr bool accepts(Store::Slot s) const { return (sockets & bit(s))!=0; }
+    bool operator==(const Capabilities&) const = default;
+};
+constexpr Capabilities loadout{bit(Store::head)|bit(Store::eyes)|bit(Store::radio)|bit(Store::compass)|
+    bit(Store::primary)|bit(Store::observer)|bit(Store::jacket)|bit(Store::carrier)|bit(Store::ruck)};
+constexpr Capabilities carbineSlots{bit(Store::optic)|bit(Store::muzzle)|bit(Store::rail)|bit(Store::well)};
+enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,count };
+struct ItemInfo {
+    const char* name;
+    int volume,grams; // tenths of a litre, empty mass for a magazine
+    Store socket=Store::none;
+    int litres10{},fetchTicks{};
+    bool droppable=true;
+    bool equipmentOnly=false;
+    unsigned sockets{};
+};
+inline constexpr ItemInfo items[]={
+    {"Rifle magazine",5,110},{"Helmet",30,1340,Store::head},{"Goggles",4,130,Store::eyes},
+    {"Radio",7,540,Store::radio},{"Compass",2,90,Store::compass},
+    {"First aid kit",9,430},{"Canteen",12,1100},{"Dressing",3,80},{"Tool kit",24,2400},
+    {"Reflex sight",4,225,Store::optic},{"Muzzle brake",2,95,Store::muzzle},
+    {"Vertical grip",4,145,Store::rail},{"Carbine",0,3200,Store::primary,0,0,true,true,carbineSlots.sockets},
+    {"Rangefinder",0,650,Store::observer,0,0,true,true},
+    {"Patrol uniform",12,800,Store::jacket,18,25},
+    {"Patrol vest",20,1000,Store::carrier,35,0},
+    {"Patrol backpack",35,800,Store::ruck,80,100},
+    {"Field uniform",14,950,Store::jacket,24,25},
+    {"Field vest",25,1450,Store::carrier,50,0},
+    {"Field backpack",42,1350,Store::ruck,120,100}
+};
+static_assert(std::size(items)==int(Item::count));
+struct Transfer {
+    int id=-1;
+    Store from=Store::none,to=Store::none;
+    int target=-1; // second magazine for a repack, otherwise a location change
+    bool single{};
+    std::uint64_t expected{}; // UI snapshot revision, zero for a synchronous local intent
+    bool operator==(const Transfer&) const = default;
+};
+enum class Result { ok,stale,unreachable,full,incompatible,busy,empty,blocked };
+enum class Ammo { empty,ball,tracer };
+// Immutable range lot manifest. Tokens travel with the cartridge even
+// after a repack. Lot three starts with a tracer and repeats every fifth.
+constexpr Ammo ammoType(std::uint8_t token) {
+    if(!token) return Ammo::empty;
+    if(token>60 || (token>40 && token%5==0)) return Ammo::tracer;
+    return Ammo::ball;
+}
+// The world supplies only IDs it has verified for this interaction.
+struct Nearby {
+    std::vector<int> ids;
+    void add(int id) { ids.push_back(id); }
+    bool contains(int id) const { return std::find(ids.begin(),ids.end(),id)!=ids.end(); }
+    bool operator==(const Nearby&) const = default;
+};
+struct GroundAccess {
+    Nearby nearby{};
+    std::optional<Vec> placement;
+};
+struct InventoryAction {
+    Transfer transfer{};
+    int ticks{};
+    bool active() const { return transfer.id>=0; }
+    bool operator==(const InventoryAction&) const = default;
+};
+struct Fittings {
+    bool reflex=true,brake{},grip{};
+    float muzzle() const { return brake ? .795f : .72f; }
+};
+
+struct Magazine {
+    int id;
+    static constexpr int capacity=20;
+    int count{};
+    std::array<std::uint8_t,capacity> order{};
+    bool operator==(const Magazine&) const = default;
+};
+struct WeaponState {
+    int id;
+    std::uint8_t chamber{};
+    bool operator==(const WeaponState&) const = default;
+};
+
+// Append-only instance pools. Only actual magazines allocate cartridge stacks.
+struct Equipment {
+protected:
+    std::vector<Capabilities> hosts;
+    std::vector<Item> kinds;
+    std::vector<Store> location;
+    std::vector<Vec> ground;
+public:
+    Store where(int id) const { return location.at(id); }
+    Vec placement(int id) const { return ground.at(id); }
+    Item kind(int id) const { return kinds.at(id); }
+    int inside(Store slot) const { return int(std::count(location.begin(),location.end(),slot)); }
+    bool sameGround(const Equipment& other) const {
+        return ground==other.ground && ((first(Store::ground)<0 && other.first(Store::ground)<0) ||
+               (location==other.location && kinds==other.kinds));
+    }
+    std::vector<Magazine> magazines;
+    std::vector<WeaponState> weapons;
+    bool operator==(const Equipment&) const = default;
+    int count() const { return int(kinds.size()); }
+    bool valid(int id) const { return id>=0 && id<count(); }
+    const ItemInfo& info(int id) const { return items[int(kinds.at(id))]; }
+    Capabilities capabilities(int id) const {
+        if(id<0) return -(id+1)<int(hosts.size()) ? hosts[-(id+1)] : Capabilities{};
+        if(!valid(id)) return {};
+        return {info(id).sockets,info(id).litres10};
+    }
+    int owner(Store s) const {
+        return pocket(s) && valid(s.host) && info(s.host).litres10 ? s.host : -1;
+    }
+    int limit(Store s) const {
+        return (s.slot==Store::crate && s.host<0) || owner(s)>=0 ? capabilities(s.host).litres10 : 0;
+    }
+    bool magazine(int id) const { return valid(id) && kinds[id]==Item::mag; }
+    const Magazine& mag(int id) const {
+        for(auto& m:magazines) if(m.id==id) return m;
+        throw std::logic_error("Missing magazine component");
+    }
+    Magazine& mag(int id) {
+        for(auto& m:magazines) if(m.id==id) return m;
+        throw std::logic_error("Missing magazine component");
+    }
+    int rounds(int id) const { return mag(id).count; }
+    int first(Store s) const {
+        if(weaponSlot(s) && s.host==Store::player) {
+            s.host=first(Store::primary);
+            if(s.host<0) return -1;
+        }
+        for(int i=0;i<count();++i) if(location[i]==s) return i;
+        return -1;
+    }
+    int primary() const { return first(Store::primary); }
+    bool hasRifle() const { return primary()>=0; }
+    bool hasFinder() const { return first(Store::observer)>=0; }
+    Store contents(Store socket) const {
+        int id=first(socket);
+        return id>=0 && info(id).litres10 ? contentsOf(id) : Store{};
+    }
+    bool stowed(Store s) const {
+        int id=owner(s);
+        return id>=0 && location[id]==info(id).socket;
+    }
+    int access(Store s) const { return owner(s)<0 ? 0 : info(s.host).fetchTicks; }
+    int used(Store slot) const {
+        int total=0;
+        for(int i=0;i<count();++i) if(location[i]==slot) total+=info(i).volume;
+        return total;
+    }
+    int seated(int id) const { return id<0 ? -1 : first({Store::well,id}); }
+    int seated() const { return seated(primary()); }
+    int loaded(int id) const { int m=seated(id); return m<0 ? 0 : rounds(m); }
+    int loaded() const { return loaded(primary()); }
+    std::uint8_t chamber(int id) const {
+        for(auto& w:weapons) if(w.id==id) return w.chamber;
+        return 0;
+    }
+    std::uint8_t chamber() const { return chamber(primary()); }
+    Fittings fittings(int id) const {
+        if(id<0) return {false,false,false};
+        return {first({Store::optic,id})>=0,first({Store::muzzle,id})>=0,first({Store::rail,id})>=0};
+    }
+    Fittings fittings() const { return fittings(primary()); }
+    Ammo nextRound(int id,int offset=0) const {
+        if(!magazine(id) || offset<0) return Ammo::empty;
+        auto& m=mag(id);
+        return offset<m.count ? ammoType(m.order[m.count-offset-1]) : Ammo::empty;
+    }
+    bool sameLoad(int a,int b) const {
+        if(rounds(a)!=rounds(b)) return false;
+        for(int j=0;j<rounds(a);++j) if(nextRound(a,j)!=nextRound(b,j)) return false;
+        return true;
+    }
+    int grams(int id) const {
+        return info(id).grams+12*(magazine(id) ? rounds(id) : int(chamber(id)!=0));
+    }
+    int load(bool distribution=false) const {
+        int total=0;
+        for(int i=0;i<count();++i) {
+            auto s=location[i];
+            if(s==Store::ground || (s.host<0 && s.host!=Store::player)) continue;
+            if(s.host>=0 && location[s.host]!=info(s.host).socket) continue;
+            int mass=grams(i);
+            total+=mass;
+            if(distribution && pocket(s) && info(s.host).socket==Store::ruck) total+=mass/4;
+        }
+        return total;
+    }
+};
+} // namespace top::range

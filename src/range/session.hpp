@@ -17,7 +17,7 @@ public:
     const Rifle& weapon() const { return state_.weapon; }
     const Inventory& inventory() const { return state_.inventory; }
     const Projectiles& flight() const { return state_.flight; }
-    std::uint32_t nearby() const { return state_.loose(world_,geometry_).nearby(); }
+    Nearby nearby() const { return state_.loose(world_,geometry_).nearby(); }
     Result lastTransfer() const { return state_.lastTransfer; }
     bool crateInReach() const { return state_.crateInReach(world_,geometry_); }
     ContactView contacts() const { return state_.contacts.view(); }

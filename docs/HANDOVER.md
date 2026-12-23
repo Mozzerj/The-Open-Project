@@ -1,3 +1,19 @@
+# Ridge · Equipment components · 23 December 2026
+
+The approved inventory foundation is in place. **equipment.hpp** defines
+hosts, item locations, magazines and weapon state. **range_stock.hpp** seeds
+the fixture. **inventory.hpp** validates both endpoints and commits transfers.
+The rifle, world access, menu, rendering and replay consume instance data.
+The [research and tests](results/ridge-components.md) include the measured
+outdoor slowdown and lower memory on unchanged-stock replay. Linux regression,
+offscreen GL and targeted sanitizer runs passed. Windows remains unverified.
+
+The roster still uses its existing scripted kit. Keep the prior soldier
+experiment out of main. Research and discuss how physiology should grant
+access to an existing loadout before implementing looting. The separate
+posture and score issues remain open. Follow [AGENTS.md](../AGENTS.md)
+for each affected system.
+
 # Project review · 23 December 2026
 
 [Research and owner discussion](../AGENTS.md) are required before implementation.

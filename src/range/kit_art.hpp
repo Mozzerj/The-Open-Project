@@ -94,8 +94,8 @@ class KitArt : public PanelCanvas {
         return image;
     }
 protected:
-    void icon(int x,int y,Item item,const Inventory& kit,bool large=false) {
-        auto& mesh=gearModel(item,kit);
+    void icon(int x,int y,Item item,const Inventory& kit,bool large=false,int id=-1) {
+        auto& mesh=gearModel(item,kit,id);
         auto [it,fresh]=cache.try_emplace(std::make_pair(&mesh,large));
         if(fresh) it->second=render(mesh,item,large ? 480 : 46,large ? 98 : 44);
         for(auto p:it->second) blend(x+p.x,y+p.y,p.tint,p.coverage);

@@ -51,10 +51,10 @@ struct RangeState {
             in.selectOptics=false;
             if(!player.armed && !in.selectRifle) in.observing=false;
         }
-        if(!actors.tick(world,player,in,(in.keys&jump) ? inventory.load(weapon.chambered,true)*.001f : 0)) return false;
+        if(!actors.tick(world,player,in,(in.keys&jump) ? inventory.load(true)*.001f : 0)) return false;
         if(in.keys&reset) {
             weapon={};
-            inventory={};
+            inventory.resetStock();
             lastTransfer={};
             flight={};
             score={};
@@ -75,8 +75,9 @@ struct RangeState {
                 bool busy=weapon.loading || interrupt;
                 auto t=in.transfer;
                 if(busy || inventory.work.active()) lastTransfer=Result::busy;
+                else if(!inventory.current(t)) lastTransfer=Result::stale;
                 else if(t.to==Store::well && t.target==Inventory::none) {
-                    bool valid=t.id>=0 && t.id<int(inventory.rounds.size()) && inventory.location[t.id]==t.from;
+                    bool valid=inventory.magazine(t.id) && inventory.where(t.id)==t.from;
                     if(valid && weapon.startReload(inventory,t.id)) {
                         player.armed=true;
                         player.observing=false;

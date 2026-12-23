@@ -10,7 +10,9 @@ class ReplayTape {
         int ticks{};
         Player end{};
         Rifle weapon{};
-        Inventory inventory{};
+        std::size_t stock{};
+        std::uint64_t version{};
+        InventoryAction work{};
         Result transfer{};
         Projectiles flight{};
         infantry::ActorSnapshot actors{};
@@ -18,6 +20,9 @@ class ReplayTape {
         int points{};
     };
     std::vector<Run> runs;
+    // Identical equipment is shared by consecutive input runs. Timed
+    // handling progress stays in each run, even when no item moved.
+    std::vector<Equipment> snapshots;
     std::vector<Impact> retired;
 public:
     void beforeReset(const Contacts& log) {
@@ -30,7 +35,11 @@ public:
         ++run.ticks;
         run.end=state.player;
         run.weapon=state.weapon;
-        run.inventory=state.inventory;
+        if(snapshots.empty() || snapshots.back()!=state.inventory)
+            snapshots.push_back(state.inventory);
+        run.stock=snapshots.size()-1;
+        run.version=state.inventory.revision;
+        run.work=state.inventory.work;
         run.transfer=state.lastTransfer;
         run.flight=state.flight;
         run.actors=state.actors.snapshot();
@@ -53,7 +62,8 @@ public:
                 if(!replay.tick(world,geometry,r.input)) return false;
                 ++n;
             }
-            if(replay.inventory!=r.inventory || replay.lastTransfer!=r.transfer ||
+            if(snapshots[r.stock]!=replay.inventory || replay.inventory.revision!=r.version ||
+               replay.inventory.work!=r.work || replay.lastTransfer!=r.transfer ||
                replay.player!=r.end || replay.weapon!=r.weapon || replay.flight!=r.flight ||
                replay.actors.snapshot()!=r.actors || replay.contacts.entries.size()!=r.contacts ||
                replay.score.total!=r.points) return false;

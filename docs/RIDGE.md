@@ -54,13 +54,20 @@ third-party assets or additional Windows packages are required.
 
 ## Inventory
 
-The simulation owns item locations and magazine contents. The rifle
-owns its chamber and pending reload. A transfer names a stable item,
-expected source and destination. The simulation rechecks slot type,
-volume and availability, including the nearest hit within 2.15 m for
-the range case. The same mesh blocks sight, movement and projectiles.
-No item moves during reload. Input clears after one tick. Reset restores
-the fixture, and replay compares inventory and transfer results.
+The simulation owns one set of physical items. [Equipment components](../src/range/equipment.hpp)
+describe what an owner can hold, the slot or storage containing each item,
+magazine contents and each weapon’s chamber. [Range stock](../src/range/range_stock.hpp)
+declares the starting kit. [Inventory](../src/range/inventory.hpp) validates and commits
+changes. Rifle handles the timing of a reload or discharge.
+
+A panel request names an item, expected source, destination and inventory
+revision. The simulation checks the revision, socket compatibility, volume
+and availability. The case must be the nearest hit within 2.15 m. The same
+mesh blocks sight, movement and projectiles. A reload blocks manual transfers.
+Input clears after one tick. Reset restores the fixture and advances the
+revision. Replay saves consecutive unchanged equipment once and compares
+the equipment, revision, pending work and result for each input run.
+See the [design comparison and checks](results/ridge-components.md).
 
 The panel reads snapshots. Inventory and score share a cached texture.
 The four storage lists group magazines only when the full feed sequences match. Moving
@@ -106,7 +113,8 @@ runtime. Text uses host fonts. No external font files ship with the game.
 
 ## Rifle prototype
 
-**inventory.hpp** tracks four 20-round magazines by stable slot.
+The range starts with four 20-round magazines. Each has an independent
+component keyed by its item ID.
 The starting load has 19 rounds seated and one in the chamber. The
 counter shows seated rounds plus the chamber, then all stowed rounds on the player.
 A shot consumes the chamber and feeds one round if available. The

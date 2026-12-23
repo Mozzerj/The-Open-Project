@@ -10,21 +10,20 @@ struct Rifle {
     static constexpr int reloadTime=150, interval=12;
     // Remaining ticks at the two hand-offs in the existing low reload.
     static constexpr int removeAt=111, resumeAt=75, insertAt=39;
-    std::uint8_t chambered=20;
     int fetching{},incoming=Inventory::none;
     int removals{},insertions{};
     bool discard{};
     bool startReload(const Inventory& kit,int id,bool drop=false) {
-        if(loading || !kit.hasRifle() || id<0 || id>=int(kit.rounds.size()) ||
-           !kit.stowed(kit.location[id]) || !kit.rounds[id]) return false;
+        if(loading || !kit.hasRifle() || !kit.magazine(id) ||
+           !kit.stowed(kit.where(id)) || !kit.rounds(id)) return false;
         if(!drop && kit.seated()!=Inventory::none && kit.returnSlot()==Store::none) return false;
         discard=drop && kit.seated()!=Inventory::none;
         incoming=id;
-        fetching=Inventory::access(kit.location[id]);
+        fetching=kit.access(kit.where(id));
         loading=kit.seated()==Inventory::none ? resumeAt : reloadTime;
         return true;
     }
-    int ammo(const Inventory& kit) const { return kit.loaded()+int(chambered!=0); }
+    int ammo(const Inventory& kit) const { return kit.loaded()+int(kit.chamber()!=0); }
     bool blocked{};
     int emptyClicks{};
     int cooldown{},loading{},shots{};
@@ -41,27 +40,22 @@ struct Rifle {
         else if (loading) {
             --loading;
             if (loading==removeAt) {
-                int old=kit.seated();
-                if(discard && dropPoint) {
-                    kit.location[old]=Store::ground;
-                    kit.ground[old]=*dropPoint;
-                } else {
-                    auto slot=kit.returnSlot();
-                    if(slot==Store::none) {
-                        loading=fetching=0;
-                        incoming=Inventory::none;
-                        discard=false;
-                        return std::nullopt;
-                    }
-                    kit.location[old]=slot;
+                if(!kit.removeMagazine(discard ? dropPoint : std::nullopt)) {
+                    loading=fetching=0;
+                    incoming=Inventory::none;
+                    discard=false;
+                    return std::nullopt;
                 }
                 discard=false;
                 ++removals;
             }
             if (loading==insertAt) {
-                kit.location[incoming]=Store::well;
+                if(!kit.insertMagazine(incoming)) {
+                    loading=0;
+                    incoming=Inventory::none;
+                    return std::nullopt;
+                }
                 incoming=Inventory::none;
-                if (!chambered) chambered=kit.feed();
                 ++insertions;
             }
         } else if(input.reload) startReload(kit,kit.replacement(),(input.keys&sprint)!=0);
@@ -80,12 +74,12 @@ struct Rifle {
         float low=blocked || sprinting ? 1.f : 0.f;
         p.lowered=p.armed ? p.lowered+std::clamp(low-p.lowered,-.07f,.12f) : 0;
         bool trigger=ready && !blocked && p.lowered==0 && input.fire && !cooldown;
-        if (trigger && !chambered) ++emptyClicks;
-        if (trigger && chambered) {
+        if (trigger && !kit.chamber()) ++emptyClicks;
+        if (trigger && kit.chamber()) {
             p.kick+=(.024f-.010f*p.aim)*(parts.brake ? .78f : 1.f)*(parts.grip ? .88f : 1.f);
-            auto ammo=ammoType(chambered);
+            auto ammo=ammoType(kit.chamber());
             ++shots;
-            chambered=kit.feed();
+            kit.cycle();
             cooldown=interval;
             return Discharge{eye+offset,dir*420.f,ammo};
         }

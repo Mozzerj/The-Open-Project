@@ -5,10 +5,10 @@
 namespace top::range {
 using DynamicMesh=std::vector<infantry::BodyVertex>;
 inline void groundModels(DynamicMesh& out,const Inventory& kit) {
-    for(int i=0;i<Inventory::count;++i) {
-        if(kit.location[i]!=Store::ground) continue;
-        auto item=kit.kinds[i];
-        auto& mesh=gearModel(item,kit);
+    for(int i=0;i<kit.count();++i) {
+        if(kit.where(i)!=Store::ground) continue;
+        auto item=kit.kind(i);
+        auto& mesh=gearModel(item,kit,i);
         auto orient=[item,socket=kit.info(i).socket](Vec p) {
             if(wearable(socket)) {
                 float facing=socket==Store::ruck ? -1.f : 1.f;
@@ -23,7 +23,7 @@ inline void groundModels(DynamicMesh& out,const Inventory& kit) {
             lo={std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};
             hi={std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
         }
-        auto offset=kit.ground[i]-Vec{(lo.x+hi.x)*.5f,lo.y-.003f,(lo.z+hi.z)*.5f};
+        auto offset=kit.placement(i)-Vec{(lo.x+hi.x)*.5f,lo.y-.003f,(lo.z+hi.z)*.5f};
         for(auto& v:mesh) out.push_back({offset+orient(v.pos),v.colour,14,v.pos});
     }
 }

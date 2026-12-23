@@ -23,15 +23,15 @@ class InventorySheet : public KitArt {
         box(x,y,w,h,selected || target ? accent : 0x494c44,210);
         box(x+1,y+1,w-2,h-2,selected || target ? focus : hover ? over : row,215);
         if(mount) {
-            if(id>=0) icon(x+30,y+26,s.kit.kinds[id],s.kit);
+            if(id>=0) icon(x+30,y+26,s.kit.kind(id),s.kit);
             else {
                 line(x+22,y+26,x+34,y+26,1.5f,dim);
                 line(x+28,y+20,x+28,y+32,1.5f,dim);
             }
             text(x+55,y+20,label,11,dim,true);
-            text(x+55,y+39,id<0 ? "Empty" : name(s.kit.kinds[id]),15,id<0 ? dim : white);
+            text(x+55,y+39,id<0 ? "Empty" : name(s.kit.kind(id)),15,id<0 ? dim : white);
         } else {
-            if(id>=0) icon(x+35,y+32,s.kit.kinds[id],s.kit);
+            if(id>=0) icon(x+35,y+32,s.kit.kind(id),s.kit);
             else {line(x+30,y+32,x+40,y+32,2,dim);line(x+35,y+27,x+35,y+37,2,dim);}
             text(x+9,y+72,label,12,id<0 ? dim : white);
         }
@@ -45,7 +45,7 @@ class InventorySheet : public KitArt {
     }
     static const char* loadName(const Inventory& kit,int id) {
         Ammo first=kit.nextRound(id);
-        for(int i=1;i<kit.rounds[id];++i) if(kit.nextRound(id,i)!=first) return "Mixed";
+        for(int i=1;i<kit.rounds(id);++i) if(kit.nextRound(id,i)!=first) return "Mixed";
         return first==Ammo::ball ? "Ball" : first==Ammo::tracer ? "Tracer" : "Empty";
     }
     void equipment(const PanelState& s) {
@@ -71,7 +71,7 @@ class InventorySheet : public KitArt {
         text(980,85,"AMMUNITION",12,dim,true);
         text(980,120,!armed || s.kit.seated()<0 ? "--" : std::to_string(s.kit.loaded()),29,white,true);
         text(1025,119,"/ 20",16,dim);
-        auto type=armed ? ammoType(s.chambered) : Ammo::empty;
+        auto type=armed ? ammoType(s.kit.chamber()) : Ammo::empty;
         text(1090,116,type==Ammo::tracer ? "Tracer in chamber" : type==Ammo::ball ?
              "Ball in chamber" : "Chamber empty",14,type==Ammo::tracer ? amber : accent,true);
         sequence(s.kit,armed ? s.kit.seated() : -1,980,132,13);
@@ -106,8 +106,8 @@ class InventorySheet : public KitArt {
             text(x+92,257,s.kit.info(s.kit.owner(dest)).name,15,white,true);
             text(x+92,274,decimal(volume)+" / "+decimal(limit)+" L",12,dim);
         } else if(worn>=0) {
-            icon(x+30,260,s.kit.kinds[worn],s.kit);
-            text(x+57,265,name(s.kit.kinds[worn]),15,white,true);
+            icon(x+30,260,s.kit.kind(worn),s.kit);
+            text(x+57,265,name(s.kit.kind(worn)),15,white,true);
         } else text(x+15,266,ground ? "Ground" : labels[c],18,white,true);
         if(!c && !ground && !inside) {
             text(x+85,265,s.filters[s.filter],11,accent,true);
@@ -131,22 +131,22 @@ class InventorySheet : public KitArt {
             int id=s.item(c,i+s.scroll[c]);
             if(id<0) break;
             int y=s.top+s.row*i;
-            auto kind=s.kit.kinds[id];
+            auto kind=s.kit.kind(id);
             const auto& task=s.kit.work.transfer;
             bool active=s.selected==id || task.id==id || task.target==id;
             bool available=!s.repack || (kind==Item::mag && c && (s.selected<0 ?
-                s.kit.rounds[id]>0 : s.kit.rounds[id]<Inventory::capacity));
+                s.kit.rounds(id)>0 : s.kit.rounds(id)<Inventory::capacity));
             box(x+2,y-1,299,50,active ? focus : s.hover==id ? over : row,active || s.hover==id ? 235 : 206);
             box(x+9,y+48,284,1,edge,145);
             if(active) box(x+8,y+4,3,39,accent);
-            icon(x+36,y+23,kind,s.kit);
+            icon(x+36,y+23,kind,s.kit,false,id);
             auto title=kind==Item::mag ? std::string(loadName(s.kit,id))+" magazine" : name(kind);
             text(x+65,y+20,title,16,available ? white : dim);
             if(kind==Item::mag) {
                 sequence(s.kit,id,x+65,y+30,6);
-                text(x+202,y+28,std::to_string(s.kit.rounds[id])+"/20",14,accent,true);
+                text(x+202,y+28,std::to_string(s.kit.rounds(id))+"/20",14,accent,true);
             } else if(wearable(s.kit.info(id).socket)) {
-                auto store=s.kit.info(id).pocket;
+                auto store=contentsOf(id);
                 if(!c && !inside) {
                     if(s.column==store) box(x+s.openX,y+8,s.openWidth,31,focus);
                     line(x+282,y+20,x+286,y+24,1.3f,accent);
@@ -154,10 +154,10 @@ class InventorySheet : public KitArt {
                     text(x+s.openX+6,y+28,"Open",13,accent,true);
                 }
                 text(x+65,y+38,decimal(s.kit.used(store))+" / "+decimal(s.kit.limit(store))+" L    /    "+
-                     std::to_string(std::count(s.kit.location.begin(),s.kit.location.end(),store))+" inside",12,dim);
+                     std::to_string(s.kit.inside(store))+" inside",12,dim);
             } else if(kind==Item::rifle) {
-                text(x+65,y+38,std::to_string(s.kit.loaded())+" in magazine    /    "+
-                     (s.chambered ? "1 chambered" : "Chamber empty"),12,dim);
+                text(x+65,y+38,std::to_string(s.kit.loaded(id))+" in magazine    /    "+
+                     (s.kit.chamber(id) ? "1 chambered" : "Chamber empty"),12,dim);
             } else if(kind==Item::finder) text(x+65,y+38,"Observation slot",12,dim);
             else text(x+65,y+38,decimal(s.kit.info(id).volume)+" L    /    "+std::to_string(s.kit.grams(id))+" g",12,dim);
             int n=s.quantity(id);
@@ -179,28 +179,28 @@ class InventorySheet : public KitArt {
         if(s.loading) message="Reloading";
         else if(task.active()) {
             int a=task.transfer.id,b=task.transfer.target;
-            if(b<0) message="Changing "+name(s.kit.kinds[a])+"    /    "+decimal(task.ticks/10)+" s";
-            else message="Repacking    /    Source "+std::to_string(s.kit.rounds[a])+"    /    Destination "+
-                         std::to_string(s.kit.rounds[b])+" of 20";
+            if(b<0) message="Changing "+name(s.kit.kind(a))+"    /    "+decimal(task.ticks/10)+" s";
+            else message="Repacking    /    Source "+std::to_string(s.kit.rounds(a))+"    /    Destination "+
+                         std::to_string(s.kit.rounds(b))+" of 20";
         } else if(s.result!=Result::ok) { message=errors[int(s.result)]; colour=0xf3b27c; }
         else if(s.repack) message=s.selected<0 ? "Select a carried magazine to take rounds from" :
                                                 "Select another magazine to fill, or Shift-click for one round";
         else if(s.selected>=0 && wearable(s.kit.info(s.selected).socket))
-            message=wearable(s.kit.location[s.selected]) ? "Move to Ground or Crate. Contents stay inside." :
+            message=wearable(s.kit.where(s.selected)) ? "Move to Ground or Crate. Contents stay inside." :
                 "Drag onto the matching column to equip. Your current kit goes back in its place.";
-        else if(s.selected>=0 && s.kit.location[s.selected]==Store::ground && s.kit.info(s.selected).socket!=Store::none)
+        else if(s.selected>=0 && s.kit.where(s.selected)==Store::ground && s.kit.info(s.selected).socket!=Store::none)
             message="Drag to the matching equipment slot to equip.";
-        else if(s.selected>=0) message=name(s.kit.kinds[s.selected])+" selected. Choose a destination.";
-        else if(s.hover>=0 && !wearable(s.kit.location[s.hover]) && wearable(s.kit.info(s.hover).socket))
+        else if(s.selected>=0) message=name(s.kit.kind(s.selected))+" selected. Choose a destination.";
+        else if(s.hover>=0 && !wearable(s.kit.where(s.hover)) && wearable(s.kit.info(s.hover).socket))
             message="Open to access contents, or drag the garment onto its column to equip.";
         else if(s.opened!=Store::none)
             message=s.ground ? "Drag items in or out. Select Ground to return." :
                                "Drag items in or out. Select Crate to return.";
         else if(s.hover>=0 && wearable(s.kit.info(s.hover).socket))
             message="Drag the garment to move it with its contents. Drop it on the matching column to swap.";
-        else if(s.hover>=0 && s.kit.kinds[s.hover]==Item::brake) message="Muzzle brake    /    Less recoil, longer barrel clearance";
-        else if(s.hover>=0 && s.kit.kinds[s.hover]==Item::grip) message="Vertical grip    /    Reduced recoil from the support hand";
-        else if(s.hover>=0 && s.kit.kinds[s.hover]==Item::reflex) message="Reflex sight    /    Unmagnified red dot";
+        else if(s.hover>=0 && s.kit.kind(s.hover)==Item::brake) message="Muzzle brake    /    Less recoil, longer barrel clearance";
+        else if(s.hover>=0 && s.kit.kind(s.hover)==Item::grip) message="Vertical grip    /    Reduced recoil from the support hand";
+        else if(s.hover>=0 && s.kit.kind(s.hover)==Item::reflex) message="Reflex sight    /    Unmagnified red dot";
         else { message="Drag a column header to move loaded gear.   /   Drag a magazine to the carbine to load it."; colour=dim; }
         text(22,699,message,15,colour);
         key(976,47,"RMB");text(1034,693,"Cancel",14,dim);
@@ -214,7 +214,7 @@ public:
         box(16,13,4,23,accent);
         text(31,32,"EQUIPMENT",21,white,true);
         text(1010,30,"Carried load",14,dim);
-        text(1114,31,decimal((s.kit.load(s.chambered)+50)/100)+" kg",18,accent,true);
+        text(1114,31,decimal((s.kit.load()+50)/100)+" kg",18,accent,true);
         box(1209,11,1,26,edge);
         line(1234,17,1248,31,2,white);line(1248,17,1234,31,2,white);
         equipment(s);
