@@ -30,6 +30,13 @@ resets both soldiers and the range. Behaviour is scripted. Compare shoulder, tor
 and leg hits with the soldiers moving. The pose responds to contact
 position, incoming direction and speed. Soldiers recover without injury.
 
+## Engine architecture
+
+The [engine design](docs/architecture/README.md) describes the proposed shared
+simulation, client effects, multiplayer, persistence and creator tools.
+The [migration plan](docs/architecture/VALIDATION.md) distinguishes existing
+range code from proposed systems and lists the evidence needed for each change.
+
 ## Windows quick start
 
 Update the complete project and double-click **Windows-Test.bat**. You

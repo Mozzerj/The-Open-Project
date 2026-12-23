@@ -1,4 +1,29 @@
-# Ridge 01 · Open range and effects · 23 December 2026
+# Engine architecture R001 · 23 December 2026
+
+The owner requested a whole-engine design before further features.
+[Start here](architecture/README.md). The nine documents in
+`docs/architecture/` cover contracts, decisions, unresolved scope,
+migration and tests. The root README links to the design. Source review
+used `3d73662`, master v0.3 including §§17–20, the development rules
+and the handbook decision, risk, lesson and experiment records.
+
+Design only. No runtime, launcher, content or control changes. The
+budgets and algorithms are proposals. Dependency selection, wider
+reuse review, platform evidence, final benchmarks and owner decisions
+remain open. The range still requires native Windows verification.
+
+Document checks passed. Parsed nine design pages and 18 tables, checked
+103 local link occurrences across the design, README and handover, matched
+all 20 sections and each of the 36 correction and 35 decision IDs, and
+checked both memory sums. Coverage checks establish traceability only.
+Runtime tests were outside this documentation change.
+
+Next action after design review and implementation authorisation is
+the [session extraction and parity check](architecture/VALIDATION.md).
+Keep the existing inputs, layouts and outputs. Do not expand the
+effects demo or add other features as part of that change.
+
+## Ridge 01 · Open range and effects · 23 December 2026
 
 Launcher 18 follows 41481cf. The open range is the Windows default.
 Use `Windows-Test.bat depot` for the original fixture. Removed the F8
