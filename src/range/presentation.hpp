@@ -64,7 +64,7 @@ public:
         if(p.observing)
             distance=Queries{world,geometry,view}.trace(p.camera(),p.look(),500,.08f).distance;
         local.clear();
-        int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings) : 0;
+        int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;
         const EffectFrame empty;
         renderer.draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,

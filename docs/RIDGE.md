@@ -27,7 +27,9 @@ third-party assets or additional Windows packages are required.
   **shapes.hpp**. Physical tags are independent of shader numbers. The
   headless layout can omit every render vertex. **queries.hpp** combines
   the static triangle index with the current soldier poses.
-  The 288 m terrain mesh uses two triangles per 2 m cell. Ground height
+  The default test range uses a flat plane and a zero height sampler.
+  The filtered grid marks metres, with heavier lines every five metres.
+  The outdoor layouts retain the ridges and trees. Their 288 m terrain mesh uses two triangles per 2 m cell. Ground height
   uses the same diagonal. The player is confined to a 228 m square inside
   this tile. Distant peaks are scenery. Thin hardware and foliage are
   visual details. Collision uses tree trunks, boxes and perimeter rails.
@@ -64,7 +66,13 @@ The panel reads snapshots. Inventory and score share a cached texture.
 The four storage lists group magazines only when the full feed sequences match. Moving
 one preserves its identity. The crate filter affects presentation only.
 The screen captures local controls while simulation keeps running.
-Mass includes 2.6 kg of fixed clothing and webbing. The rifle, mounted
+The initial uniform, vest and backpack weigh 2.6 kg together. Each
+owns a stable pocket and has a separate worn slot. Changing garments
+moves the two garment locations in one validated transfer. Child
+locations stay unchanged, so dropped or stored pockets retain contents.
+The simulation checks that each pocket is worn before moving its contents,
+counting ammunition or selecting a magazine. Access costs follow the
+storage type. See [wearable tests](results/ridge-wearables.md). The rifle, mounted
 parts, chamber, seated magazine and rangefinder count only while carried. Pack contents contribute 25% extra
 to effective jump load only. Walking speed remains fixed. Settings are
 provisional. See [inventory results](results/ridge-inventory.md).
@@ -226,7 +234,8 @@ The renderer selects the four strongest transient lights per frame.
 It counts frames with omitted lights and the mixer counts rejected
 requests in its 32-voice bank. Neither changes simulation behaviour.
 
-The Windows client starts in the open range. Pass `depot` to load the
+The Windows client starts on the flat grid. Pass `ridge` for the outdoor
+range or `depot` to load the
 original fixture. Only the four bullseyes count towards the score. Steel
 silhouettes ring without scoring. Dirt and steel each emit 27 particles.
 The yellow X emits 284 particles across six groups. Tick and contact

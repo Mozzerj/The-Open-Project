@@ -10,12 +10,28 @@ You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
+## Grid and equipment swaps
+
+1. Start with `.\Windows-Test.bat`. Expect a flat grid, low cover and
+   crawl spaces to the left, stairs on the right and targets ahead.
+   Use `.\Windows-Test.bat ridge` for the outdoor firing line.
+2. Look down and left at the supply case and press **I**. Drag the
+   field vest to the patrol vest column. Expect a 5 L empty vest,
+   zero rounds in reserve and a patrol vest with three items in the case.
+   Swap back and check the mixed magazine sequence and 60 reserve rounds.
+3. Swap the uniform and backpack the same way. Load something into the
+   new backpack. Drag its header onto **Ground**, close the inventory
+   and look at the backpack. Reopen **I** and equip it again. Its
+   contents and carried mass should return.
+4. Check the square panel corners and native text at your window size.
+   Exit the game with **Esc** and check replay in Windows-Test.log.
+
 ## Open range check
 
 1. Press **1**, aim with **right mouse** and click **left mouse**.
    Compare hits on opposite shoulders and a leg with **F6** unfrozen.
    Look for different turns, arm movement and knee bends.
-2. Fire quickly at two patches of dirt. Both clouds should remain visible
+2. Fire quickly at two spots on the floor. Both clouds should remain visible
    together. The pale steel plates on the left should spark and ring.
 3. Shoot the yellow X on the right. Look for a short flash, jets of dirt,
    low dust and a rising plume. Listen for a delayed boom and turn to
@@ -85,7 +101,7 @@ For the checks below involving containers, sheds or stairs, launch
 
 1. At the range spawn, look down and left at the green case with the
    yellow label. Press **I**. The crate should contain a tool kit,
-   canteen and first aid kit. The vest should show three full magazines.
+   canteen, first aid kit and the three field garments. The vest should show three full magazines.
 2. Drag the tool kit into the uniform. Check that the move is rejected.
    Right-click to cancel. Click the tool kit and then the backpack.
    The load should rise by 2.4 kg. Try moving the helmet to the pack

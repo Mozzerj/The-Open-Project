@@ -308,7 +308,9 @@ int main(int argc,char** argv) try {
     require(format && SetPixelFormat(dc,format,&fmt),"Pixel format");
     context=wglCreateContext(dc);
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
-    play(window,dc,argc>1 && std::string(argv[1])=="depot" ? Scene::Layout::depot : Scene::Layout::range);
+    std::string scene=argc>1 ? argv[1] : "";
+    play(window,dc,scene=="depot" ? Scene::Layout::depot :
+                   scene=="ridge" ? Scene::Layout::range : Scene::Layout::grid);
 } catch(const std::exception& error) {
     ClipCursor(nullptr);
     std::cerr<<"FAIL Ridge 01: "<<error.what()<<std::endl;

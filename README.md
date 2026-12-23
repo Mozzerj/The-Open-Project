@@ -1,14 +1,14 @@
 # The Open Project
 
 A C++20 military sandbox in early development. The Windows client starts
-on an open test range. The simulation runs at 100 Hz with or without the
+on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz with or without the
 OpenGL renderer.
 
 ![View from the firing line](docs/range-lane.jpg)
 
 Press **1**, hold **right mouse** to aim and click **left mouse** to fire.
 The pale steel plates on the left spark and ring. The four bullseyes
-ahead record scores. Fire into the dirt in quick succession to see
+ahead record scores. Fire at the ground in quick succession to see
 overlapping impacts. Shoot the **yellow X on the right** to test the
 flash, bouncing debris, dust, drifting smoke and delayed sound. Each
 impact emits independently simulated particles. Blast smoke, dust and
@@ -17,7 +17,8 @@ is an effects test with no damage or destruction.
 
 ![In-engine blast at the marked plate](docs/range-blast.gif)
 
-Run `Windows-Test.bat depot` from a command prompt for the
+In PowerShell use `.\Windows-Test.bat ridge` for the outdoor range or
+`.\Windows-Test.bat depot` for the
 [original supply depot](docs/infantry-depot.jpg), sheds and stairs.
 
 The soldier on the left [walks and turns](docs/infantry-walk.jpg).
@@ -70,7 +71,14 @@ Drag the rifle or rangefinder back to its own slot. The rifle keeps
 its parts, seated magazine and chamber. **Shift+R** requests a reload
 that drops the old magazine. **R** still retains it.
 
-The uniform, vest and backpack remain fixed. Medical supplies, tools
+**Uniforms, vests and backpacks**. Drag a field item from the supply
+case onto its matching column. Your patrol gear returns to the case
+with everything inside it. Drag a column header onto Ground to drop
+that piece of kit. Look down and drag it back to the matching column
+to wear it again. If you're already wearing another one, that item
+takes its place on the ground. Only worn pockets supply reloads.
+
+Medical supplies, tools
 and electronics can be carried but have no use actions yet.
 
 ## Engine architecture

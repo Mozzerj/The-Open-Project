@@ -113,6 +113,7 @@ uniform float muzzleFlash;
 uniform sampler2DShadow shadowMap;
 out vec4 outputColour;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
+uniform bool gridRange;
 const vec3 haze=vec3(.79,.83,.82);
 float hash(vec2 v){
     vec3 p=fract(v.xyx*.1031);
@@ -125,6 +126,7 @@ float noise(vec2 p){
                mix(hash(a+vec2(0,1)),hash(a+vec2(1,1)),f.x),f.y);
 }
 vec3 sky(vec3 r){
+    if(gridRange) return mix(haze,vec3(.26,.37,.47),smoothstep(-.06,.66,r.y));
     vec3 base=mix(haze,vec3(.19,.43,.65),pow(clamp(r.y*1.45,0.,1.),.6));
     vec2 uv=r.xz/max(.055,r.y)*vec2(1.5,2.8);
     float c=noise(uv)*.54+noise(uv*2.7)*.23+noise(uv*6.)*.13+noise(uv*16.)*.07+noise(uv*39.)*.03;
@@ -331,6 +333,19 @@ void main(){
     vec2 p=world.xz;
     // Fade detail that is finer than a screen pixel at shallow view angles.
     float footprint=max(length(dFdx(p)),length(dFdy(p)));
+    if(kind==16){
+        // Filter each axis independently to avoid moire at shallow angles.
+        vec2 px=max(fwidth(p),vec2(.0001));
+        vec2 minor=abs(fract(p+.5)-.5);
+        vec2 major=abs(fract(p/5.+.5)-.5)*5.;
+        vec2 fine=(1.-smoothstep(vec2(.006),.006+px,minor))*(1.-smoothstep(.025,.16,px));
+        vec2 bold=(1.-smoothstep(vec2(.016),.016+px,major))*(1.-smoothstep(.08,.55,px));
+        albedo+=vec3(.085)*max(fine.x,fine.y)+vec3(.16)*max(bold.x,bold.y);
+        float lane=abs(abs(p.x)-2.3);
+        float mark=min(lane,abs(p.y-16.));
+        if(abs(p.x)<2.35 && p.y<16.06 && p.y>-32.)
+            albedo=mix(albedo,vec3(.96,.71,.32),1.-smoothstep(.035,.055+min(.05,footprint),mark));
+    }
     if(kind==1){
         float grass=noise(p*.23)*.5+noise(p*1.2)*.3+mix(noise(p*8.),.5,smoothstep(.05,.14,footprint))*.2;
         vec3 soil=mix(vec3(.34,.40,.21),vec3(.68,.61,.37),grass);
@@ -357,7 +372,7 @@ void main(){
     vec3 c=albedo*(ambient+vec3(.74,.65,.49)*lit*nd);
     // Approximate spill from the six overhead fixtures in each shed.
     vec3 local=world-(world.x<0. ? vec3(-14.,0.,-12.) : vec3(19.,0.,-9.));
-    if(abs(local.x)<6.4 && abs(local.z)<6. && world.y<5.){
+    if(!gridRange && abs(local.x)<6.4 && abs(local.z)<6. && world.y<5.){
         vec3 lamp=vec3(sign(local.x)*3.1,4.78,round(local.z/4.)*4.)-local;
         float falloff=max(0.,dot(n,lamp))*inversesqrt(.01+dot(lamp,lamp));
         if(abs(local.z+4.)<1.8 && world.y<2.5) falloff*=.15;

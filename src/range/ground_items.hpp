@@ -9,6 +9,9 @@ struct GroundItems {
     const Inventory& kit;
     Queries queries;
     static float radius(Item k) {
+        // Both versions of a garment reserve the same footprint, so an
+        // exchange can safely reuse the exact support point.
+        if(wearable(items[int(k)].socket)) return .44f;
         switch(k) {
             case Item::rifle: return .43f;
             case Item::helmet: case Item::tools: return .20f;
@@ -51,7 +54,8 @@ struct GroundItems {
         if(!player.grounded || id<0 || id>=Inventory::count) return {};
         Vec right=player.lateral(),ahead{right.z,0,-right.x};
         float r=radius(kit.kinds[id]);
-        for(float distance:{.91f,.59f,1.22f}) for(float offset:{0.f,.30f,-.30f,.61f,-.61f}) {
+        for(float distance:{.91f,.59f,1.22f,.12f}) for(float offset:{0.f,.30f,-.30f,.61f,-.61f,.91f,-.91f}) {
+            if(length2(distance,offset)<(.32f+r)*(.32f+r)) continue;
             Vec p=player.feet+ahead*distance+right*offset;
             Vec start=p+Vec{0,.35f,0};
             auto floor=queries.trace(start,{0,-1,0},.70f);

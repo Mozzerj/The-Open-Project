@@ -151,22 +151,6 @@ protected:
         for(int j=std::max(0,y);j<std::min(h,y+height);++j)
             std::fill_n(pixels.data()+j*w+lo,hi-lo,rgba(c,a));
     }
-    void tile(int x,int y,int width,int height,int r,unsigned c) {
-        box(x,y+r,width,height-2*r,c);
-        for(int i=0;i<r;++i) {
-            float d=r-i-.5f;
-            float cut=r-std::sqrt(r*r-d*d);
-            int n=int(cut);
-            for(int j:{y+i,y+height-1-i}) {
-                box(x+n+1,j,width-2*n-2,1,c);
-                blend(x+n,j,c,1+n-cut);
-                blend(x+width-1-n,j,c,1+n-cut);
-            }
-        }
-    }
-    void disc(int x,int y,int radius,unsigned c) {
-        tile(x-radius,y-radius,2*radius,2*radius,radius,c);
-    }
     void line(int x,int y,int x2,int y2,float thickness,unsigned c) {
         int p=int(thickness*.5f)+1;
         float dx=float(x2-x),dy=float(y2-y),k=1/std::max(1.f,dx*dx+dy*dy);

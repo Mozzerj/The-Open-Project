@@ -1,4 +1,19 @@
-# Ridge · Mixed loads and ground equipment · 23 December 2026
+# Ridge · Wearable storage and flat grid · 23 December 2026
+
+**inventory.hpp** binds pocket contents to each wearable. **rifle.hpp**
+rejects inaccessible ammunition. **inventory_menu.hpp** and
+**inventory_sheet.hpp** handle square, draggable headers. Body, ground
+and panel geometry use **gear_models.hpp** and **infantry.hpp**.
+**scene.hpp** adds a flat grid as the Windows default, with the old
+outdoor range available through `ridge` and the depot through `depot`.
+
+[Linux checks and paired measurements](results/ridge-wearables.md)
+passed with a small increase in warm redraw and outdoor tick time.
+Next run the [Windows swap drill](WINDOWS.md#grid-and-equipment-swaps)
+and check native text and pointer input. Swaps are immediate. Pocket
+access requires wearing the garment. Storage and weights are provisional.
+
+## Ridge · Mixed loads and ground equipment · 23 December 2026
 
 **inventory.hpp**, **simulation.hpp**, **ground_items.hpp** and
 **rifle.hpp** track ordered ammunition, selected reloads, Shift+R drops,

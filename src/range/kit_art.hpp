@@ -13,6 +13,7 @@ class KitArt : public PanelCanvas {
     static Image render(const Mesh& mesh,Item item,int width,int height) {
         using namespace infantry;
         Vec eye{.43f,.35f,1};
+        if(item==Item::pack || item==Item::fieldPack) eye={.55f,.28f,-1};
         if(item==Item::rifle) eye={1,.145f,.07f};
         if(item==Item::mag || item==Item::brake || item==Item::reflex) eye={1,.28f,.48f};
         if(item==Item::compass) eye={.25f,1,.35f};

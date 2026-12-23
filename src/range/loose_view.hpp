@@ -9,7 +9,11 @@ inline void groundModels(DynamicMesh& out,const Inventory& kit) {
         if(kit.location[i]!=Store::ground) continue;
         auto item=kit.kinds[i];
         auto& mesh=gearModel(item,kit);
-        auto orient=[item](Vec p) {
+        auto orient=[item,socket=kit.info(i).socket](Vec p) {
+            if(wearable(socket)) {
+                float facing=socket==Store::ruck ? -1.f : 1.f;
+                return Vec{p.x,p.z*facing,-p.y*facing};
+            }
             return item==Item::rifle || item==Item::mag || item==Item::grip ||
                    item==Item::radio || item==Item::water ? Vec{-p.z,p.x,-p.y} : p;
         };

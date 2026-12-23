@@ -16,6 +16,8 @@ inline float height_node(int ix, int iz) {
                  + .7f*std::sin(.25f*x)*std::cos(.23f*z)+.14f*std::sin(x*.91f+z*.38f));
 }
 
+inline float levelNode(int,int) { return 0; }
+constexpr Terrain gridTerrain{levelNode,114.f};
 constexpr Terrain ridgeTerrain{height_node,114.f};
 
 struct SceneOutput : MeshOutput {
@@ -187,7 +189,7 @@ struct Scene : Shapes<SceneOutput> {
     }
     struct Empty {};
     explicit Scene(Empty) {}
-    enum class Layout { depot,range };
+    enum class Layout { depot,range,grid };
     // A clear firing line. Only the striped plate has the effects material.
     void rangeBay() {
         // A physical supply case just left of the firing line.
@@ -229,8 +231,43 @@ struct Scene : Shapes<SceneOutput> {
         box(8.5f,0,-6,.12f,1.05f,.14f,frame,true);
         box(8.5f,.85f,-6,1.44f,1.44f,.135f,0x252622,true,12,Surface::demonstration);
     }
-    explicit Scene(Layout layout=Layout::depot,bool draw=true) {
+    void gridBay() {
+        // A single plane for both sight and support. The grid is shaded
+        // in metres, independent of tessellation or graphics settings.
+        quad({-400,0,-400},{400,0,-400},{400,0,400},{-400,0,400},rgb(0x697681),16);
+        rangeBay();
+        constexpr unsigned slate=0x465562,light=0xc3ced0,orange=0xf5a441,blue=0x4fc1bc;
+        // Keep the existing firing lines and actor routes clear.
+        auto block=[&](float x,float z,float w,float h,float d,unsigned tint) {
+            box(x,0,z,w,h,d,slate,true,17);
+            box(x,h-.085f,z,w+.008f,.085f,d+.008f,tint,false,17);
+        };
+        for(int i=0;i<4;++i) {
+            block(-6.f-i*2.7f,10,2,.5f+i*.38f,.48f,blue);
+            block(6.5f+i*2.5f,9-i*2.f,1.4f,1.25f+i*.44f,1.4f,orange);
+        }
+        // Stairs, landing, and two doorway widths for movement tests.
+        for(int i=0;i<10;++i) block(12,15-i*.42f,2.4f,(i+1)*.2f,.42f,i==9 ? orange : light);
+        block(12,9.65f,2.4f,2,2.72f,orange);
+        for(int side:{-1,1}) {
+            float x=side*16.f;
+            for(int j:{-1,1}) block(x+j*(side<0 ? 1.22f : 1.46f),-2,1.5f,2.25f,.35f,light);
+            box(x,2.25f,-2,side<0 ? 3.94f : 4.42f,.35f,.35f,side<0 ? blue : orange,true,17);
+        }
+        for(int i=0;i<3;++i) {
+            float z=14.f-i*3.f;
+            for(float x:{-11.2f,-8.8f}) block(x,z,.22f,.75f+i*.27f,1.5f,blue);
+            box(-10,.75f+i*.27f,z,2.62f,.16f,1.5f,light,true,17);
+        }
+        for(int side:{-1,1}) {
+            container(side*9.f,0,25,side<0 ? 0x486d70 : 0xba7140);
+            block(side*5.f,28,3.5f,1.2f,.55f,light);
+        }
+    }
+    explicit Scene(Layout layout=Layout::depot,bool draw=true)
+        : world(layout==Layout::grid ? gridTerrain : ridgeTerrain) {
         visuals=draw;
+        if(layout==Layout::grid) { gridBay(); return; }
         if(visuals) mesh.reserve(550000);
         collision.reserve(350000);
         for (int z=-144;z<144;z+=2) for (int x=-144;x<144;x+=2) {

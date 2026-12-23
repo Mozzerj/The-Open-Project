@@ -1,12 +1,16 @@
 #pragma once
-#include "infantry.hpp"
+#include "gear_models.hpp"
 #include "player_pose.hpp"
 
 namespace top::range::infantry {
 struct FirstPerson {
     Mesh rifle=carbine(false),bare=carbine(false,false),mag=magazine(),brake=brakeMesh(),grip=gripMesh();
     std::array<Mesh,2> gloves;
+    Mesh undershirt;
     explicit FirstPerson(Model& builder) {
+        builder.jacket();
+        undershirt.swap(builder.part.mesh);
+        for(auto& v:undershirt) { v.colour=rgb(0x3f4844); v.material=0; }
         constexpr unsigned leather=0x514b3e,pad=0x302f28,cloth=0x787256,seam=0xa59975;
         for(int i:{0,1}) {
             float s=i ? 1.f : -1.f;
@@ -32,16 +36,32 @@ struct FirstPerson {
         }
     }
     int build(const Model& model,const World& world,const Player& p,float reload,std::vector<BodyVertex>& mesh,
-              bool showMagazine=true,Fittings fittings={}) const {
+              bool showMagazine=true,Fittings fittings={},const Inventory* kit=nullptr) const {
         mesh.clear();
+        auto jacket=kit ? kit->contents(Store::jacket) : Store::uniform;
         auto append=[&](const Mesh& part,const Frame& f) {
+            auto start=mesh.size();
             appendSection(mesh,part,f);
+            if(jacket!=Store::uniform) for(auto j=start;j<mesh.size();++j) {
+                auto& v=mesh[j];
+                if(v.material!=10) continue;
+                if(jacket==Store::fieldUniform) { v.material=11; v.colour=rgb(0x968362); }
+                else { v.material=0; v.colour=rgb(0x3f4844); }
+            }
         };
         Handling h=handling(p,reload,fittings);
         Pose pose=bodyPose(p,h,world);
         const auto& parts=model.sections;
         append(parts[0],pose.pelvis);
-        append(parts[1],pose.chest);
+        if(!kit || (jacket==Store::uniform && kit->stowed(Store::vest) && kit->stowed(Store::pack))) {
+            append(parts[1],pose.chest);
+        } else {
+            if(jacket==Store::none) append(undershirt,pose.chest);
+            for(Store slot:{Store::jacket,Store::carrier,Store::ruck}) {
+                int id=kit->first(slot);
+                if(id>=0) append(gearModel(kit->kinds[id],*kit),pose.chest);
+            }
+        }
         for(int i:{0,1}) {
             int k=4+i*6;
             append(parts[k],pose.thigh[i]);

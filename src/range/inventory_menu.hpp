@@ -8,7 +8,10 @@ struct PanelState {
     bool nearCrate{},loading{},repack{},ground{};
     std::uint8_t chambered{};
     std::uint32_t nearby{};
-    Store storage(int col) const { return !col && ground ? Store::ground : Store(col); }
+    static constexpr Store garments[]{Store::none,Store::jacket,Store::carrier,Store::ruck};
+    Store storage(int col) const {
+        return col ? kit.contents(garments[col]) : ground ? Store::ground : Store::crate;
+    }
     std::array<int,4> scroll{};
     int selected=-1,hover=-1,filter{};
     static constexpr const char* filters[]{"ALL","AMMO","MEDICAL","GEAR"};
@@ -32,7 +35,7 @@ struct PanelState {
         return n;
     }
     bool visible(int col,int id) const {
-        if(kit.location[id]!=storage(col)) return false;
+        if(kit.location[id]!=storage(col) || kit.location[id]==Store::none) return false;
         if(col==0) {
             if(ground) return (nearby & (1u<<id))!=0;
             if(!nearCrate) return false;
@@ -86,8 +89,9 @@ struct InventoryMenu {
     }
     void cancel() { state.repack=false; state.selected=pressed=-1; state.result=Result::ok; }
     void wheel(int direction) {
-        int c=state.column==Store::ground ? 0 : int(state.column);
-        if(c<4) state.scroll[c]=std::clamp(state.scroll[c]+direction,0,state.maxScroll(c));
+        if(state.column==Store::none) return;
+        for(int c=0;c<4;++c) if(state.storage(c)==state.column)
+            state.scroll[c]=std::clamp(state.scroll[c]+direction,0,state.maxScroll(c));
     }
     bool point(int px,int py,int w,int h) {
         overFilter=overRepack=overTab=false;
@@ -132,6 +136,11 @@ struct InventoryMenu {
             }
             int dx=x-PanelState::leftEdge(c);
             if(dx<0 || dx>=303 || y<235 || y>=653) continue;
+            if(c && (y<state.top || (state.selected>=0 && wearable(state.kit.info(state.selected).socket)))) {
+                state.column=state.garments[c];
+                state.hover=state.kit.first(state.column);
+                return false;
+            }
             state.column=state.storage(c);
             if(y>=state.top && y<state.top+state.row*state.rows)
                 state.hover=state.item(c,state.scroll[c]+(y-state.top)/state.row);
@@ -159,7 +168,7 @@ struct InventoryMenu {
         }
         if(state.selected<0) {
             if(state.repack && (state.hover<0 || state.kit.kinds[state.hover]!=Item::mag ||
-               !stowed(state.column) || state.kit.rounds[state.hover]==0)) {
+               !state.kit.stowed(state.column) || state.kit.rounds[state.hover]==0)) {
                 state.result=state.hover>=0 && state.kit.kinds[state.hover]==Item::mag &&
                              !state.kit.rounds[state.hover] ? Result::empty : Result::incompatible;
                 return;
@@ -182,9 +191,11 @@ struct InventoryMenu {
         if(state.column==Store::none) { cancel(); return; }
         if(state.repack && state.hover<0) { state.result=Result::incompatible; return; }
         Transfer t{id,state.kit.location[id],state.column,state.repack ? state.hover : -1};
+        if(!state.repack && wearable(t.to) && !wearable(state.kit.info(id).socket))
+            t.to=state.kit.contents(t.to);
         if(state.repack) t.single=single;
         if(state.loading) state.result=Result::busy;
-        else if(!state.repack && t.to==Store::primary && stowed(t.from) && state.kit.kinds[id]==Item::mag) {
+        else if(!state.repack && t.to==Store::primary && state.kit.stowed(t.from) && state.kit.kinds[id]==Item::mag) {
             t.to=Store::well;
             state.result=!state.kit.hasRifle() ? Result::incompatible :
                          state.kit.rounds[id] ? Result::ok : Result::empty;

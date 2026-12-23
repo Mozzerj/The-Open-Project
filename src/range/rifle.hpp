@@ -16,7 +16,7 @@ struct Rifle {
     bool discard{};
     bool startReload(const Inventory& kit,int id,bool drop=false) {
         if(loading || !kit.hasRifle() || id<0 || id>=int(kit.rounds.size()) ||
-           !stowed(kit.location[id]) || !kit.rounds[id]) return false;
+           !kit.stowed(kit.location[id]) || !kit.rounds[id]) return false;
         if(!drop && kit.seated()!=Inventory::none && kit.returnSlot()==Store::none) return false;
         discard=drop && kit.seated()!=Inventory::none;
         incoming=id;

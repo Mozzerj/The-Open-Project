@@ -5,12 +5,14 @@
 #include <cstdint>
 
 namespace top::range {
-enum class Store : std::uint8_t { crate,uniform,vest,pack,head,eyes,radio,compass,optic,muzzle,rail,primary,observer,well,ground,none };
-enum class Item { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,count };
+enum class Store : std::uint8_t { crate,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,head,eyes,radio,compass,optic,muzzle,rail,primary,observer,well,ground,jacket,carrier,ruck,none };
+enum class Item { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,count };
 struct ItemInfo {
     const char* name;
     int volume,grams; // tenths of a litre, empty mass for a magazine
     Store socket=Store::none;
+    Store pocket=Store::none;
+    int litres10{};
 };
 inline constexpr ItemInfo items[]={
     {"Rifle magazine",5,110},{"Helmet",30,1340,Store::head},{"Goggles",4,130,Store::eyes},
@@ -18,7 +20,13 @@ inline constexpr ItemInfo items[]={
     {"First aid kit",9,430},{"Canteen",12,1100},{"Dressing",3,80},{"Tool kit",24,2400},
     {"Reflex sight",4,225,Store::optic},{"Muzzle brake",2,95,Store::muzzle},
     {"Vertical grip",4,145,Store::rail},{"Carbine",0,3200,Store::primary},
-    {"Rangefinder",0,650,Store::observer}
+    {"Rangefinder",0,650,Store::observer},
+    {"Patrol uniform",12,800,Store::jacket,Store::uniform,18},
+    {"Patrol vest",20,1000,Store::carrier,Store::vest,35},
+    {"Patrol backpack",35,800,Store::ruck,Store::pack,80},
+    {"Field uniform",14,950,Store::jacket,Store::fieldUniform,24},
+    {"Field vest",25,1450,Store::carrier,Store::fieldVest,50},
+    {"Field backpack",42,1350,Store::ruck,Store::fieldPack,120}
 };
 struct Transfer {
     int id=-1;
@@ -41,7 +49,8 @@ struct GroundAccess {
     std::optional<Vec> placement;
 };
 constexpr bool mount(Store s) { return s>=Store::optic && s<=Store::rail; }
-constexpr bool stowed(Store s) { return s>=Store::uniform && s<=Store::pack; }
+constexpr bool pocket(Store s) { return s>=Store::uniform && s<=Store::fieldPack; }
+constexpr bool wearable(Store s) { return s>=Store::jacket && s<=Store::ruck; }
 struct InventoryAction {
     Transfer transfer{};
     int ticks{};
@@ -59,7 +68,8 @@ struct Inventory {
     static constexpr int capacity=20,none=-1;
     static constexpr std::array kinds{Item::mag,Item::mag,Item::mag,Item::mag,
         Item::helmet,Item::goggles,Item::radio,Item::compass,Item::aid,Item::water,
-        Item::dressing,Item::tools,Item::water,Item::aid,Item::reflex,Item::brake,Item::grip,Item::rifle,Item::finder};
+        Item::dressing,Item::tools,Item::water,Item::aid,Item::reflex,Item::brake,Item::grip,Item::rifle,Item::finder,
+        Item::uniform,Item::vest,Item::pack,Item::fieldUniform,Item::fieldVest,Item::fieldPack};
     static constexpr int count=int(kinds.size());
     std::array<int,4> rounds{19,20,20,20};
     // Bottom to feed lips. Nonzero tokens let replay and tests distinguish
@@ -75,18 +85,36 @@ struct Inventory {
     std::array<Vec,count> ground{};
     std::array<Store,count> location{Store::well,Store::vest,Store::vest,Store::vest,
         Store::head,Store::eyes,Store::radio,Store::compass,Store::uniform,Store::pack,
-        Store::uniform,Store::crate,Store::crate,Store::crate,Store::optic,Store::pack,Store::pack,Store::primary,Store::observer};
+        Store::uniform,Store::crate,Store::crate,Store::crate,Store::optic,Store::pack,Store::pack,Store::primary,Store::observer,
+        Store::jacket,Store::carrier,Store::ruck,Store::crate,Store::crate,Store::crate};
     bool operator==(const Inventory&) const = default;
 
     static constexpr ItemInfo info(int id) { return items[int(kinds[id])]; }
-    static constexpr int limit(Store slot) {
-        switch(slot) {
-            case Store::crate: return 140;
-            case Store::uniform: return 18;
-            case Store::vest: return 35;
-            case Store::pack: return 80;
-            default: return 0;
+    // Pocket keys identify physical garments. Swapping the wearer never
+    // rewrites a child location or changes the order of a magazine.
+    static constexpr auto owners=[] {
+        std::array<int,int(Store::fieldPack)+1> result{};
+        result.fill(none);
+        for(int i=0;i<count;++i) {
+            auto key=items[int(kinds[i])].pocket;
+            if(pocket(key)) result[int(key)]=i;
         }
+        return result;
+    }();
+    static constexpr int owner(Store slot) {
+        return pocket(slot) ? owners[int(slot)] : none;
+    }
+    static constexpr int limit(Store slot) {
+        if(slot==Store::crate) return 240;
+        return pocket(slot) ? info(owner(slot)).litres10 : 0;
+    }
+    bool stowed(Store slot) const {
+        int id=owner(slot);
+        return id!=none && location[id]==info(id).socket;
+    }
+    Store contents(Store socket) const {
+        int id=first(socket);
+        return id==none ? Store::none : info(id).pocket;
     }
     int first(Store slot) const {
         for(int i=0;i<count;++i) if(location[i]==slot) return i;
@@ -114,17 +142,18 @@ struct Inventory {
     int grams(int id) const { return info(id).grams+(kinds[id]==Item::mag ? rounds[id]*12 : 0); }
     int load(bool chambered,bool distribution=false) const {
         bool rifle=hasRifle();
-        int total=2600+12*int(chambered && rifle); // fixed clothing and webbing
+        int total=12*int(chambered && rifle);
         for(int i=0;i<count;++i) {
             auto s=location[i];
-            if(s==Store::crate || s==Store::ground || (!rifle && (mount(s) || s==Store::well))) continue;
+            if((pocket(s) && !stowed(s)) || s==Store::crate || s==Store::ground || (!rifle && (mount(s) || s==Store::well))) continue;
             total+=grams(i);
-            if(distribution && location[i]==Store::pack) total+=grams(i)/4;
+            if(distribution && (s==Store::pack || s==Store::fieldPack)) total+=grams(i)/4;
         }
         return total;
     }
     Result check(Transfer t,bool nearCrate) const {
         if(t.id<0 || t.id>=count || location[t.id]!=t.from) return Result::stale;
+        if((pocket(t.from) && !stowed(t.from)) || (pocket(t.to) && !stowed(t.to))) return Result::unreachable;
         if(t.target!=none) {
             if(t.target<0 || t.target>=count || t.id==t.target || location[t.target]!=t.to)
                 return Result::stale;
@@ -142,7 +171,16 @@ struct Inventory {
         if(t.to==Store::ground) return Result::ok;
         if((kinds[t.id]==Item::rifle || kinds[t.id]==Item::finder) && t.to!=item.socket)
             return Result::incompatible;
-        if(t.to>Store::pack) {
+        if(wearable(item.socket)) {
+            if(t.to==item.socket) {
+                int old=first(t.to);
+                if(old!=none && t.from==Store::crate && used(t.from)-item.volume+info(old).volume>limit(t.from))
+                    return Result::full;
+                return Result::ok;
+            }
+            if(t.to!=Store::crate) return Result::incompatible;
+        }
+        if(t.to>Store::fieldPack) {
             if(t.to!=item.socket) return Result::incompatible;
             return first(t.to)==none ? Result::ok : Result::full;
         }
@@ -153,6 +191,13 @@ private:
     Result commit(Transfer t,GroundAccess access) {
         if(t.from==Store::ground && !access.reachable) return Result::unreachable;
         if(t.to==Store::ground && !access.placement) return Result::blocked;
+        if(wearable(t.to)) {
+            int old=first(t.to);
+            if(old!=none) {
+                location[old]=t.from;
+                ground[old]=ground[t.id];
+            }
+        }
         ground[t.id]=t.to==Store::ground ? *access.placement : Vec{};
         location[t.id]=t.to;
         return Result::ok;
@@ -192,7 +237,10 @@ public:
             if(stowed(location[i])) total+=rounds[i];
         return total;
     }
-    static int access(Store s) { return s==Store::pack ? 100 : s==Store::uniform ? 25 : 0; }
+    static int access(Store s) {
+        return s==Store::pack || s==Store::fieldPack ? 100 :
+               s==Store::uniform || s==Store::fieldUniform ? 25 : 0;
+    }
     int replacement() const {
         int best=none,minimum=loaded();
         for(int i=0;i<int(rounds.size());++i) {
@@ -204,8 +252,10 @@ public:
         return best;
     }
     Store returnSlot() const {
-        for(Store s:{Store::vest,Store::uniform,Store::pack})
-            if(used(s)+info(0).volume<=limit(s)) return s;
+        for(Store socket:{Store::carrier,Store::jacket,Store::ruck}) {
+            auto s=contents(socket);
+            if(s!=Store::none && used(s)+info(0).volume<=limit(s)) return s;
+        }
         return Store::none;
     }
     std::uint8_t feed() {
@@ -220,4 +270,13 @@ private:
         return result;
     }
 };
+static_assert([] {
+    for(int s=int(Store::uniform);s<=int(Store::fieldPack);++s)
+        if(Inventory::owner(Store(s))==Inventory::none) return false;
+    for(int i=0;i<Inventory::count;++i) {
+        auto key=Inventory::info(i).pocket;
+        if(key!=Store::none && Inventory::owner(key)!=i) return false;
+    }
+    return true;
+}());
 } // namespace top::range

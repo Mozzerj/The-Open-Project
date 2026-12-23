@@ -8,6 +8,31 @@ inline Mesh looseModel(Item item) {
     infantry::Model m;
     constexpr unsigned web=0x968566,olive=0x696c4e,dark=0x282f30,metal=0x838e8e,glass=0x47767c;
     switch(item) {
+    case Item::uniform: case Item::fieldUniform: {
+        bool field=item==Item::fieldUniform;
+        if(field) { m.fabric=0x968362; m.print=11; }
+        m.jacket();
+        m.box({0,.24f,.142f},{.016f,.42f,.016f},dark);
+        for(float side:{-1.f,1.f}) {
+            m.box({side*.096f,.32f,.13f},{.11f,.105f,.035f},field ? 0x806e50 : olive);
+            m.box({side*.096f,.365f,.152f},{.12f,.034f,.014f},field ? web : 0x50553b);
+            m.part.beam({side*.08f,.492f,.072f},{side*.02f,.409f,.152f},.032f,dark);
+        }
+        break;
+    }
+    case Item::vest: case Item::fieldVest: {
+        auto tint=item==Item::vest ? 0x524e3c : 0x957a51;
+        m.vestShell(tint);
+        m.vestWebbing(tint);
+        break;
+    }
+    case Item::pack: case Item::fieldPack:
+        m.pack(item==Item::pack ? 0x524e3c : 0xa18a62);
+        if(item==Item::fieldPack) for(float side:{-1.f,1.f}) {
+            m.box({side*.179f,.252f,-.19f},{.072f,.234f,.115f},web);
+            m.box({side*.18f,.32f,-.19f},{.08f,.027f,.123f},dark);
+        }
+        break;
     case Item::mag: return magazine();
     case Item::brake: return brakeMesh();
     case Item::grip: return gripMesh();

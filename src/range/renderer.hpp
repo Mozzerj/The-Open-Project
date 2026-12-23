@@ -221,6 +221,8 @@ public:
             throw std::runtime_error(std::string("Shader link: ")+log);
         }
         UseProgram(program);
+        Uniform1i(GetUniformLocation(program,"gridRange"),std::any_of(mesh.begin(),mesh.end(),
+            [](const Vertex& v){ return v.material==16; }));
         lowReady=GetUniformLocation(program,"lowReady");
         muzzleDepth=GetUniformLocation(program,"muzzleDepth");
         muzzleFlash=GetUniformLocation(program,"muzzleFlash");

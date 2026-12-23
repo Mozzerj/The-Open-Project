@@ -69,24 +69,23 @@ struct Model {
             box({side*.059f,.08f,-.178f},{.014f,.074f,.012f},black);
         }
     }
-    explicit Model(bool scout) {
-        fabric=scout ? 0x747559 : 0x777661;
-        print=scout ? 10.f : 11.f;
-        unsigned kit=scout ? 0x524e3c : 0x70634a;
-        constexpr unsigned trim=0x3c3c2f,web=0x968566,black=0x272824,boot=0x584a3a;
-        oval({0,.01f,0},{.202f,.144f,.14f},fabric);
-        oval({0,.084f,0},{.214f,.057f,.15f},trim);
-        box({0,.085f,.145f},{.08f,.048f,.025f},black);
-        finish(0);
-        // Jacket, plate carrier, webbing, magazines and pack.
+    void jacket() {
         shell({},{{-.06f,0,0},{-.04f,.19f,.14f},{.19f,.176f,.134f},
                   {.41f,.237f,.144f},{.49f,.177f,.112f},{.53f,0,0}},fabric);
-        shell({},{{.06f,0,0},{.065f,.199f,.153f},{.355f,.225f,.17f},
-                  {.463f,.152f,.141f},{.472f,0,0}},kit);
+    }
+    void pack(unsigned kit) {
+        constexpr unsigned trim=0x3c3c2f;
         box({0,.298f,-.185f},{.317f,.36f,.142f},kit);
         box({0,.277f,-.272f},{.26f,.24f,.052f},trim);
         for(float y:{.225f,.295f,.365f})
             box({0,y,-.301f},{.24f,.019f,.012f},kit);
+    }
+    void vestShell(unsigned kit) {
+        shell({},{{.06f,0,0},{.065f,.199f,.153f},{.355f,.225f,.17f},
+                  {.463f,.152f,.141f},{.472f,0,0}},kit);
+    }
+    void vestWebbing(unsigned kit) {
+        constexpr unsigned trim=0x3c3c2f,web=0x968566,black=0x272824;
         for(int i=-1;i<=1;++i) {
             float x=i*.099f;
             box({x,.19f,.184f},{.088f,.155f,.073f},trim);
@@ -104,6 +103,21 @@ struct Model {
         box({-.144f,.631f,-.169f},{.009f,.234f,.009f},black);
         box({0,.365f,.165f},{.14f,.061f,.015f},trim);
         box({0,.365f,.174f},{.089f,.011f,.006f},web);
+    }
+    explicit Model(bool scout) {
+        fabric=scout ? 0x747559 : 0x777661;
+        print=scout ? 10.f : 11.f;
+        unsigned kit=scout ? 0x524e3c : 0x70634a;
+        constexpr unsigned trim=0x3c3c2f,black=0x272824,boot=0x584a3a;
+        oval({0,.01f,0},{.202f,.144f,.14f},fabric);
+        oval({0,.084f,0},{.214f,.057f,.15f},trim);
+        box({0,.085f,.145f},{.08f,.048f,.025f},black);
+        finish(0);
+        // Jacket, plate carrier, webbing, magazines and pack.
+        jacket();
+        vestShell(kit);
+        pack(kit);
+        vestWebbing(kit);
         oval({0,.531f,0},{.112f,.095f,.108f},trim);
         finish(1);
         // Balaclava, goggle gasket, smoked lenses, headset and helmet shell.

@@ -771,7 +771,86 @@ void checkGroundAndLoads() {
     CHECK(unplaced.move({2,Store::vest,Store::ground},false)==Result::blocked && unplaced==original);
 }
 
+void checkWearables() {
+    Scene level(Scene::Layout::grid,false);
+    CHECK(level.mesh.empty());
+    for(auto p:{Vec{-95,0,80},Vec{56,0,-66},Vec{0,0,18}}) {
+        CHECK(level.world.terrain.ground(p.x,p.z)==0);
+        CHECK(level.collision.trace(p+Vec{0,3,0},{0,-1,0},4)==3);
+    }
+    CHECK(!level.world.clear({-6,0,10},1.8f));
+    Simulation s(level.world,level.collision);
+    auto step=[&](Input in) { CHECK(s.pump(10ms,in)); };
+    auto move=[&](Transfer t,Result expected=Result::ok) {
+        Input in;
+        in.transfer=t;
+        step(in);
+        CHECK(s.lastTransfer()==expected);
+    };
+    const auto& kit=s.inventory();
+    auto initial=kit;
+    step({0,-436,289});
+    CHECK(s.crateInReach());
+    for(auto slot:{Store::jacket,Store::carrier,Store::ruck}) {
+        auto pocket=kit.contents(slot);
+        int original=kit.first(slot),replacement=original+3;
+        CHECK(kit.used(pocket)>0);
+        move({replacement,Store::crate,slot});
+        CHECK(kit.first(slot)==replacement && kit.location[original]==Store::crate);
+        CHECK(kit.limit(kit.contents(slot))>kit.limit(pocket));
+        CHECK(kit.used(kit.contents(slot))==0 && kit.used(pocket)==initial.used(pocket));
+        int child=kit.first(pocket);
+        move({child,pocket,Store::crate},Result::unreachable);
+        move({11,Store::crate,pocket},Result::unreachable);
+        if(slot==Store::carrier) {
+            CHECK(kit.carried()==0 && kit.replacement()==-1);
+            move({2,pocket,Store::well},Result::incompatible);
+            move({2,pocket,pocket,3},Result::unreachable);
+        }
+        move({original,Store::crate,slot});
+        CHECK(kit==initial);
+    }
+    move({22,Store::crate,Store::ruck},Result::incompatible);
+    move({23,Store::crate,Store::pack},Result::incompatible);
+    move({23,Store::crate,Store::carrier});
+    move({12,Store::crate,Store::fieldVest});
+    move({20,Store::crate,Store::carrier});
+    step({0,436,176});
+    CHECK(!s.crateInReach());
+    move({23,Store::crate,Store::carrier},Result::unreachable);
+    move({20,Store::carrier,Store::ground});
+    auto pos=kit.ground[20];
+    CHECK(kit.carried()==0 && kit.returnSlot()==Store::uniform);
+    CHECK(kit.load(true)==initial.load(true)-2050 && s.nearby()==(1u<<20));
+    step({0,-436,-176});
+    move({23,Store::crate,Store::carrier});
+    CHECK(kit.used(Store::fieldVest)==12);
+    step({0,436,176});
+    move({20,Store::ground,Store::carrier});
+    CHECK(kit.ground[23]==pos && kit.location[23]==Store::ground);
+    CHECK(kit.carried()==60 && kit.order==initial.order && kit.load(true)==initial.load(true));
+    move({23,Store::ground,Store::carrier});
+    CHECK(kit.used(Store::fieldVest)==12 && kit.carried()==0);
+    step({reset});
+    step({0,0,465});
+    for(auto slot:{Store::jacket,Store::carrier,Store::ruck}) {
+        int id=kit.first(slot);
+        move({id,slot,Store::ground});
+        CHECK(kit.contents(slot)==Store::none && !kit.stowed(initial.contents(slot)));
+        CHECK(kit.load(true)<initial.load(true));
+        move({id,Store::ground,slot});
+        CHECK(kit==initial);
+    }
+    for(auto slot:{Store::jacket,Store::carrier,Store::ruck})
+        move({kit.first(slot),slot,Store::ground});
+    CHECK(kit.carried()==0 && kit.returnSlot()==Store::none && kit.order==initial.order);
+    CHECK(kit.ground[19]!=kit.ground[20] && kit.ground[21]!=kit.ground[19] && kit.ground[20]!=kit.ground[21]);
+    step({reset});
+    CHECK(kit==initial && s.verify());
+}
+
 int main() {
+    checkWearables();
     checkGroundAndLoads();
     checkEquipmentWork();
     checkInventory();
