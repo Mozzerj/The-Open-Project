@@ -68,7 +68,7 @@ struct World {
         for(const auto& b:people) sweep(b);
         p.lean=std::copysign(distance,next);
     }
-    bool tick(Player& p, Input in,std::span<const Box> people={}) const {
+    bool tick(Player& p, Input in,std::span<const Box> people={},float loadKg=0) const {
         if (in.keys & ~validKeys) return false;
         if (in.keys&reset) { p=Player{}; return true; }
         if (in.selectRifle) p.armed=true;
@@ -107,7 +107,7 @@ struct World {
             v.x+=dx*fraction;
             v.z+=dz*fraction;
         }
-        if ((k&jump) && !crawling && !(k&crouch) && p.grounded) { v.y=3.25f; p.grounded=false; }
+        if ((k&jump) && !crawling && !(k&crouch) && p.grounded) { v.y=3.25f/(1.f+.006f*loadKg); p.grounded=false; }
         // A grounded cylinder can step onto a low tread, but must fit
         // both above the old footprint and at the new position.
         constexpr float step=.22f;

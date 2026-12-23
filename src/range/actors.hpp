@@ -86,11 +86,11 @@ public:
         publish();
         return id;
     }
-    bool tick(const World& world,Player& p,Input in) {
+    bool tick(const World& world,Player& p,Input in,float loadKg=0) {
         if(in.keys&~validKeys) return false;
         if(in.keys&reset) {
             restart();
-            return world.tick(p,in);
+            return world.tick(p,in,{},loadKg);
         }
         if(in.toggleFreeze) frozen=!frozen;
         if(in.toggleInfantry) {
@@ -102,10 +102,10 @@ public:
             active=true;
             pending=false;
         }
-        if(!active) return world.tick(p,in);
+        if(!active) return world.tick(p,in,{},loadKg);
         std::array<Box,roster.size()> bodies;
         for(std::size_t i=0;i<bodies.size();++i) bodies[i]=published[i].hull;
-        if(!world.tick(p,in,bodies)) return false;
+        if(!world.tick(p,in,bodies,loadKg)) return false;
         if(frozen) return true;
 
         // Every movement decision sees the same pre-step hulls.

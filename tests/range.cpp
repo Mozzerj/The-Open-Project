@@ -5,6 +5,7 @@
 #include "../src/range/weapon_view.hpp"
 #include "../src/range/effects.hpp"
 #include "../src/range/smoke.hpp"
+#include "../src/range/inventory_menu.hpp"
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -55,18 +56,19 @@ void checkFirstPerson() {
     auto sight=rig::handling(p,{});
     CHECK(rig::length(sight.rifle.o)<.00001f);
     p.aim=0;
+    Inventory kit;
     Rifle gun;
     Player stationary;
     stationary.armed=true;
-    auto start=rig::handling(p,weaponView(gun).reload);
+    auto start=rig::handling(p,weaponView(gun,kit).reload);
     auto previous=start;
     for(int i=0;i<=Rifle::reloadTime;++i) {
         gun.loading=Rifle::reloadTime-i;
-        auto h=rig::handling(p,weaponView(gun).reload);
+        auto h=rig::handling(p,weaponView(gun,kit).reload);
         for(float low:{0.f,1.f}) {
             stationary.lowered=low;
             auto rest=rig::handling(stationary,{}).rifle;
-            auto loading=rig::handling(stationary,weaponView(gun).reload).rifle;
+            auto loading=rig::handling(stationary,weaponView(gun,kit).reload).rifle;
             CHECK(loading.point({0,-.07f,.72f}).y<=rest.point({0,-.07f,.72f}).y+.00001f);
             CHECK(loading.point({0,0,.324f}).y<=rest.point({0,0,.324f}).y+.00001f);
         }
@@ -474,7 +476,85 @@ void checkPublication(const World& world,const Sight& geometry) {
     CHECK(rejected);
 }
 
+void checkInventory() {
+    Inventory bag;
+    const auto initial=bag;
+    InventoryMenu menu;
+    menu.sync(initial,true,true,false,Result::ok,false);
+    CHECK(menu.state.total(2)==1 && menu.state.quantity(1)==3);
+    auto partial=initial;
+    partial.rounds[1]=9;
+    menu.sync(partial,true,true,false,Result::ok,false);
+    CHECK(menu.state.total(2)==2 && menu.state.item(2,1)==2);
+    Transfer request;
+    menu.point(30,269,1280,720);
+    menu.down();
+    menu.up(request);
+    CHECK(menu.state.filter==1 && menu.state.total(0)==0 && request.id==-1);
+    // The same hit regions work after scaling and letterboxing.
+    menu.point(350,331,640,720);
+    menu.down();
+    menu.up(request);
+    CHECK(request.id==-1 && menu.state.selected==1);
+    menu.point(508,403,640,720);
+    menu.down();
+    menu.up(request);
+    CHECK(request.id==1 && request.from==Store::vest && request.to==Store::pack);
+    CHECK(menu.point(1250,14,1280,720));
+
+    CHECK(bag.move({-2,Store::vest,Store::pack},true)==Result::stale);
+    CHECK(bag.move({Inventory::count,Store::pack,Store::crate},true)==Result::stale);
+    CHECK(bag.move({0,Store::well,Store::crate},true)==Result::incompatible);
+    CHECK(bag.move({1,Store::vest,Store::head},true)==Result::incompatible);
+    CHECK(bag.move({11,Store::crate,Store::uniform},true)==Result::full);
+    CHECK(bag.move({1,Store::vest,Store::crate},false)==Result::unreachable);
+    CHECK(bag==initial);
+    CHECK(bag.move({4,Store::head,Store::pack},false)==Result::ok);
+    CHECK(bag.move({4,Store::head,Store::pack},false)==Result::stale);
+    CHECK(bag.move({4,Store::pack,Store::head},false)==Result::ok && bag==initial);
+    Scene lane(Scene::Layout::range,false);
+    auto& world=lane.world;
+    auto& sight=lane.collision;
+    Simulation trial(world,sight);
+    Input input;
+    input.transfer={11,Store::crate,Store::pack};
+    CHECK(!trial.crateInReach() && trial.pump(10ms,input));
+    CHECK(trial.lastTransfer()==Result::unreachable && trial.inventory()==initial);
+    input.mx=-436;
+    input.my=289;
+    CHECK(trial.pump(10ms,input) && trial.crateInReach());
+    input.transfer={11,Store::crate,Store::pack};
+    CHECK(trial.pump(5ms,input) && input.transfer.id==11);
+    CHECK(trial.pump(35ms,input) && input.transfer.id==-1 && trial.lastTransfer()==Result::ok);
+    CHECK(trial.inventory().load(true)==initial.load(true)+2400);
+    input.keys=reset;
+    CHECK(trial.pump(10ms,input) && trial.inventory()==initial && trial.verify());
+
+    RangeState light,heavy;
+    heavy.inventory=bag;
+    CHECK(heavy.inventory.move({11,Store::crate,Store::pack},true)==Result::ok);
+    for(int i=0;i<50;++i) CHECK(light.tick(world,sight,{forward}) && heavy.tick(world,sight,{forward}));
+    CHECK(light.player.feet==heavy.player.feet && light.player.velocity==heavy.player.velocity);
+    CHECK(light.tick(world,sight,{jump}) && heavy.tick(world,sight,{jump}));
+    CHECK(light.player.velocity.y>heavy.player.velocity.y && heavy.player.velocity.y>0);
+
+    RangeState slow;
+    auto& kit=slow.inventory;
+    for(int i:{1,2,3}) CHECK(kit.move({i,Store::vest,Store::crate},true)==Result::ok);
+    CHECK(kit.carried()==0 && kit.replacement()==Inventory::none);
+    CHECK(kit.move({2,Store::crate,Store::pack},true)==Result::ok);
+    Input load;
+    load.selectRifle=load.reload=true;
+    CHECK(slow.tick(world,sight,load) && slow.weapon.fetching==100);
+    Input move;
+    move.transfer={2,Store::pack,Store::vest};
+    CHECK(slow.tick(world,sight,move) && slow.lastTransfer==Result::busy);
+    for(int i=1;i<250;++i) CHECK(slow.tick(world,sight,{}));
+    CHECK(!slow.weapon.loading && kit.seated()==2 && slow.weapon.ammo(kit)==21 && kit.carried()==19);
+}
+
 int main() {
+    checkInventory();
     checkConsumers();
     checkBlasts();
     checkReplayReset();
@@ -633,6 +713,7 @@ int main() {
     RangeState range;
     range.actors.active=false;
     auto& shooter=range.player;
+    auto& kit=range.inventory;
     auto& gun=range.weapon;
     auto& impacts=range.contacts;
     shooter.pitch=0;
@@ -642,15 +723,15 @@ int main() {
     trigger.observing=true;
     trigger.fire=true;
     range.fireStep(world,panel,trigger);
-    CHECK(gun.blocked && !gun.shots && impacts.entries.empty() && gun.ammo()==20);
-    CHECK(cues({},gun).empty() && weaponView(gun).flash==0);
+    CHECK(gun.blocked && !gun.shots && impacts.entries.empty() && gun.ammo(kit)==20);
+    CHECK(cues({},gun).empty() && weaponView(gun,kit).flash==0);
     CHECK(shooter.kick==0 && shooter.lowered>0);
     shooter.lowered=0;
     gun=Rifle{};
     shooter.kick=0;
     range.fireStep(world,distant,trigger);
     CHECK(gun.shots==1 && impacts.entries.empty() && range.flight.rounds[0].ticks && shooter.kick>0);
-    CHECK(cues({},gun)==std::vector{Cue::shot} && weaponView(gun).flash==1);
+    CHECK(cues({},gun)==std::vector{Cue::shot} && weaponView(gun,kit).flash==1);
     CHECK(cues(gun,gun).empty());
     Rifle inFlight=gun;
     float height=range.flight.rounds[0].position.y;
@@ -667,42 +748,44 @@ int main() {
     for(int i=1;i<Rifle::reloadTime;++i) {
         Rifle previous=gun;
         range.fireStep(world,distant,trigger);
-        CHECK(gun.shots==1 && gun.ammo()+gun.reserve()==79);
+        CHECK(gun.shots==1 && gun.ammo(kit)+kit.carried()==79);
         if(gun.loading==Rifle::removeAt) {
             CHECK(cues(previous,gun)==std::vector{Cue::release});
-            CHECK(gun.ammo()==1 && gun.reserve()==78);
+            CHECK(gun.ammo(kit)==1 && kit.carried()==78);
         } else if(gun.loading==Rifle::insertAt) {
             CHECK(cues(previous,gun)==std::vector{Cue::insert});
-            CHECK(gun.magazines.seated==1 && gun.magazines.rounds[0]==18);
+            CHECK(kit.seated()==1 && kit.rounds[0]==18);
         } else CHECK(cues(previous,gun).empty());
     }
-    CHECK(gun.ammo()==21 && gun.reserve()==58 && gun.loading==1);
+    CHECK(gun.ammo(kit)==21 && kit.carried()==58 && gun.loading==1);
     Rifle finishing=gun;
+    auto retained=kit;
     range.fireStep(world,distant,{});
     CHECK(cues(finishing,gun).empty() && cues(finishing,{}).empty());
-    CHECK(gun.ammo()==21 && gun.reserve()==58 && !gun.loading);
+    CHECK(gun.ammo(kit)==21 && kit.carried()==58 && !gun.loading);
     range.fireStep(world,distant,reload);
-    CHECK(!gun.loading && gun.magazines==finishing.magazines);
+    CHECK(!gun.loading && kit==retained);
     gun.chambered=false;
-    gun.magazines.rounds={0,0,3,0};
+    kit.rounds={0,0,3,0};
     Rifle emptyMag=gun;
     range.fireStep(world,distant,trigger);
     CHECK(gun.shots==1 && cues(emptyMag,gun)==std::vector{Cue::click});
     range.fireStep(world,distant,reload);
     for(int i=0;i<Rifle::reloadTime;++i) range.fireStep(world,distant,{});
-    CHECK(gun.ammo()==3 && gun.reserve()==0);
+    CHECK(gun.ammo(kit)==3 && kit.carried()==0);
     // Retain a partial mag, exhaust the three others and recover it.
     {
         RangeState drill;
         drill.actors.active=false;
         drill.player.armed=true;
         const auto& rifle=drill.weapon;
+        const auto& stock=drill.inventory;
         auto step=[&](Input in) {
             drill.fireStep(world,distant,in);
-            CHECK(rifle.shots+rifle.ammo()+rifle.reserve()==80);
+            CHECK(rifle.shots+rifle.ammo(stock)+stock.carried()==80);
         };
         for(int count:{5,21,20,20,14}) {
-            CHECK(rifle.ammo()==(count==5 ? 20 : count));
+            CHECK(rifle.ammo(stock)==(count==5 ? 20 : count));
             for(int i=0;i<count;++i) {
                 int shots=rifle.shots;
                 step(trigger);
@@ -714,7 +797,7 @@ int main() {
             for(int i=0;i<Rifle::reloadTime;++i) step({});
         }
         step(trigger);
-        CHECK(rifle.shots==80 && rifle.emptyClicks==1 && rifle.magazines.seated==0);
+        CHECK(rifle.shots==80 && rifle.emptyClicks==1 && stock.seated()==0);
         CHECK(rifle.removals==4 && rifle.insertions==4);
     }
     // The nearest right-hand panel should stop an aimed shot.
@@ -777,10 +860,11 @@ int main() {
         action.selectOptics=true;
         CHECK(swap.pump(10ms,action));
         const auto& rifle=swap.weapon();
-        CHECK(rifle.loading==0 && rifle.ammo()+rifle.reserve()==80);
-        CHECK(rifle.magazines.seated==(elapsed<39 ? 0 : elapsed<111 ? -1 : 1));
+        const auto& stock=swap.inventory();
+        CHECK(rifle.loading==0 && rifle.ammo(stock)+stock.carried()==80);
+        CHECK(stock.seated()==(elapsed<39 ? 0 : elapsed<111 ? -1 : 1));
         if(elapsed>=39 && elapsed<111) {
-            CHECK(!weaponView(rifle).showMagazine && rifle.ammo()==1);
+            CHECK(!weaponView(rifle,stock).showMagazine && rifle.ammo(stock)==1);
             action.selectRifle=action.fire=true;
             CHECK(swap.pump(10ms,action) && rifle.shots==1 && !rifle.chambered);
             for(int i=0;i<Rifle::interval;++i) CHECK(swap.pump(10ms,action));
@@ -789,8 +873,8 @@ int main() {
             action.reload=true;
             CHECK(swap.pump(10ms,action) && rifle.loading==Rifle::resumeAt);
             for(int i=0;i<Rifle::resumeAt;++i) CHECK(swap.pump(10ms,action));
-            CHECK(rifle.ammo()==20 && rifle.reserve()==59 && rifle.magazines.seated==1);
-            CHECK(rifle.removals==1 && rifle.insertions==1 && weaponView(rifle).showMagazine);
+            CHECK(rifle.ammo(stock)==20 && stock.carried()==59 && stock.seated()==1);
+            CHECK(rifle.removals==1 && rifle.insertions==1 && weaponView(rifle,stock).showMagazine);
         }
         action.keys=reset;
         CHECK(swap.pump(10ms,action) && rifle==Rifle{} && swap.verify());
@@ -818,7 +902,7 @@ int main() {
     CHECK(cover.lowered==1 && carried.blocked && cover.sightAlignment()==0);
     aim.fire=true;
     advance(1);
-    CHECK(carried.ammo()==20 && !carried.shots && corner.contacts.entries.empty());
+    CHECK(carried.ammo(corner.inventory)==20 && !carried.shots && corner.contacts.entries.empty());
     aim.keys=leanRight;
     advance(40);
     CHECK(!carried.blocked && cover.sightAlignment()==1 && !carried.shots);
@@ -831,7 +915,7 @@ int main() {
     CHECK(!carried.blocked && cover.lowered==0 && cover.sightAlignment()==1);
     aim.fire=true;
     advance(1);
-    CHECK(carried.ammo()==19 && corner.contacts.entries.size()==1);
+    CHECK(carried.ammo(corner.inventory)==19 && corner.contacts.entries.size()==1);
     // A side edge can touch the gun even when the centre ray misses.
     Sight empty;
     World edge{ridgeTerrain};
@@ -840,7 +924,7 @@ int main() {
     side.armed=true;
     side.aim=1;
     Rifle atEdge;
-    atEdge.tick(side,trigger,Queries{edge,empty});
+    atEdge.tick(side,trigger,corner.inventory,Queries{edge,empty});
     CHECK(atEdge.blocked && !atEdge.shots);
     // Sprint lowers the model. Switching equipment clears the pose.
     Simulation fast(world,ridge);

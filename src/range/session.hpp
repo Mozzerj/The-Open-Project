@@ -15,6 +15,9 @@ public:
     const Player& player() const { return state_.player; }
     const infantry::Actors& actors() const { return state_.actors; }
     const Rifle& weapon() const { return state_.weapon; }
+    const Inventory& inventory() const { return state_.inventory; }
+    Result lastTransfer() const { return state_.lastTransfer; }
+    bool crateInReach() const { return state_.crateInReach(world_,geometry_); }
     ContactView contacts() const { return state_.contacts.view(); }
     const Score& score() const { return state_.score; }
     auto ticks() const { return clock_.completed(); }
@@ -25,6 +28,7 @@ public:
             tape_.record(input,state_);
             input.toggleFreeze=input.toggleInfantry=false;
             input.selectRifle=input.selectOptics=input.fire=input.reload=false;
+            input.transfer={};
             input.mx=input.my=0;
             input.keys &= ~(jump|reset);
             return true;

@@ -1,4 +1,20 @@
-# Ridge · Individual magazines and chamber · 23 December 2026
+# Ridge · Equipment and inventory · 23 December 2026
+
+The range now has a physical crate left of spawn. **inventory.hpp**
+replaces the rifle-owned magazine array. RangeState validates transfers
+and replay checks the result. The weapon reads reachable ammunition.
+The world uses carried mass for jumps. **inventory_menu.hpp** handles
+selection and **inventory_sheet.hpp** draws the equipment screen.
+See [capture](ridge-inventory.jpg) and [checks](results/ridge-inventory.md).
+Linux tests passed. The headless timing sample rose 4.3%.
+
+Next run the [Windows equipment check](WINDOWS.md#equipment-check)
+with `.\Windows-Test.bat`. Native input and performance are unverified.
+The scope is a single local fixture. Weapon and carrier changes, item
+use, armour effects, load noise, repacking, world drops, multiplayer
+and persistence remain open. Visual effects work remains deferred.
+
+## Ridge · Individual magazines and chamber · 23 December 2026
 
 Prioritise functional features. The owner disliked the explosion and
 deferred visual work. The existing effect stays in place for now.

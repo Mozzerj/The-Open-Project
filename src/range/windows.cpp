@@ -12,6 +12,7 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
+InventoryMenu inventoryMenu;
 bool review=false, pip=true, muted=false;
 bool running=true, focused=false, captured=false, restart=true;
 
@@ -21,6 +22,7 @@ void require(bool ok,const char* operation) {
 
 void capture(HWND window,bool enabled) {
     controls={};
+    inventoryMenu={};
     review=false;
     restart=true;
     captured=false;
@@ -52,6 +54,39 @@ unsigned key_for(WPARAM key) {
 }
 
 LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
+    if (inventoryMenu.open) {
+        switch(msg) {
+            case WM_MOUSEMOVE:
+            case WM_LBUTTONDOWN:
+            case WM_LBUTTONUP: {
+                RECT r{};
+                GetClientRect(window,&r);
+                bool close=inventoryMenu.point(short(LOWORD(data)),short(HIWORD(data)),r.right,r.bottom);
+                if(msg==WM_LBUTTONDOWN) {
+                    if(close) { inventoryMenu={}; SetCursor(nullptr); }
+                    else inventoryMenu.down();
+                } else if(msg==WM_LBUTTONUP) inventoryMenu.up(controls.transfer);
+                return 0;
+            }
+            case WM_MOUSEWHEEL:
+                inventoryMenu.wheel(short(HIWORD(key))>0 ? -1 : 1);
+                return 0;
+            case WM_RBUTTONDOWN: inventoryMenu.cancel(); return 0;
+            case WM_KEYDOWN:
+                if(!(data&(1L<<30)) && (key=='I' || key==VK_ESCAPE)) {
+                    inventoryMenu={};
+                    SetCursor(nullptr);
+                } else if(key==VK_TAB) capture(window,false);
+                else if(key==VK_F9) { inventoryMenu={}; controls.keys=reset; SetCursor(nullptr); }
+                return 0;
+            case WM_SETCURSOR:
+                if(LOWORD(data)==HTCLIENT) {
+                    SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
+                    return TRUE;
+                }
+                break;
+        }
+    }
     switch (msg) {
         case WM_SETFOCUS: focused=true; restart=true; return 0;
         case WM_KILLFOCUS: focused=false; capture(window,false); return 0;
@@ -72,7 +107,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
         case WM_INPUT: {
             RAWINPUT raw{};
             UINT bytes=sizeof(raw);
-            if (captured && GetRawInputData(reinterpret_cast<HRAWINPUT>(data),RID_INPUT,
+            if (captured && !inventoryMenu.open && GetRawInputData(reinterpret_cast<HRAWINPUT>(data),RID_INPUT,
                     &raw,&bytes,sizeof(RAWINPUTHEADER))==sizeof(raw) &&
                     raw.header.dwType==RIM_TYPEMOUSE && !(raw.data.mouse.usFlags&MOUSE_MOVE_ABSOLUTE)) {
                 controls.mx+=std::clamp(int(raw.data.mouse.lLastX),-2048,2048);
@@ -81,7 +116,14 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             break;
         }
         case WM_KEYDOWN:
-            if (key==VK_ESCAPE) running=false;
+            if (key==VK_ESCAPE && !(data&(1L<<30))) running=false;
+            if (captured && key=='I' && !(data&(1L<<30))) {
+                review=false;
+                controls={};
+                inventoryMenu.open=true;
+                SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
+                return 0;
+            }
             if ((data&(1L<<30))==0 && key==VK_TAB) capture(window,!captured);
             if (captured) {
                 controls.keys|=key_for(key);
@@ -160,13 +202,13 @@ void play(HWND window,HDC dc,Scene::Layout layout) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F6 freeze  /  F7 soldiers  /  T scores  /  M mute  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  I inventory  /  F6 freeze  /  F7 soldiers  /  T scores  /  M mute  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
         bool pending=simulation.actors().pending;
         local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,
-                    audio,muted,client.right,client.bottom,pip,review);
+                    audio,muted,client.right,client.bottom,pip,review,&inventoryMenu);
         last=now;
         const auto& actors=simulation.actors();
         if(actors.pending && !pending)

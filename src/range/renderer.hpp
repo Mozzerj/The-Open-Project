@@ -1,6 +1,7 @@
 #pragma once
 #include "frame.hpp"
 #include "card.hpp"
+#include "inventory_sheet.hpp"
 #include "shaders.hpp"
 #include "smoke.hpp"
 #include "smoke_shader.hpp"
@@ -60,6 +61,9 @@ class Renderer {
     int volumeMin{},volumeSize{},flow{};
     UInt depthCopy{},turbulence{};
     int depthWidth{},depthHeight{},lightCount{};
+    InventorySheet panel;
+    PanelState cachedPanel;
+    bool panelValid{};
     UInt sheet{},actorVao{},actorBuffer{},bodyVao{},bodyBuffer{};
     std::uint64_t uploadedRevision{},skippedLights{};
     void layout(int stride=sizeof(Vertex)) {
@@ -428,6 +432,7 @@ public:
         }
         if (frame.review) {
             if (cachedShots!=gun.shots || cachedScore!=score) {
+                panelValid=false;
                 Card card(score,gun.shots);
                 ActiveTexture(0x84C1);
                 TexImage2D(texture,0,0x8051,Card::width,Card::height,0,0x1907,0x1401,card.pixels.data());
@@ -440,6 +445,25 @@ public:
             DrawArrays(triangles,0,3);
         }
         check("Scene");
+    }
+    void inventory(const PanelState& state) {
+        // Score and inventory overlays are mutually exclusive on unit 1.
+        if(!panelValid || state!=cachedPanel) {
+            panel.paint(state);
+            ActiveTexture(0x84C1);
+            TexImage2D(texture,0,0x8058,state.width,state.height,0,0x1908,0x1401,panel.pixels.data());
+            ActiveTexture(0x84C0);
+            cachedPanel=state;
+            panelValid=true;
+            cachedShots=-1;
+        }
+        Disable(depth_test);
+        Enable(0x0BE2);
+        BlendFunc(0x0302,0x0303);
+        Uniform1i(mode,11);
+        DrawArrays(triangles,0,3);
+        Disable(0x0BE2);
+        check("Inventory");
     }
     std::vector<Byte> capture(int width,int height) {
         std::vector<Byte> pixels(std::size_t(width)*height*4);

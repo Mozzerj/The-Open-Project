@@ -20,7 +20,7 @@ public:
 
     template<class AudioOutput>
     void frame(std::chrono::nanoseconds elapsed,Input& input,AudioOutput& audio,
-               bool muted,int width,int height,bool pip,bool review) {
+               bool muted,int width,int height,bool pip,bool review,InventoryMenu* menu=nullptr) {
         if(!simulation.pump(elapsed,input))
             throw std::runtime_error("Simulation rejected an input");
         const auto& actors=simulation.actors();
@@ -29,8 +29,13 @@ public:
         sounds.update(audio.mixer,!muted && audio.available(),geometry,listener,
                       weaponSounds(simulation.weapon()),actors.footPhase(),contacts);
         audio.update(listener);
-        presentation.draw(listener,width,height,pip,weaponView(simulation.weapon()),simulation.score(),
+        presentation.draw(listener,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
                           review,actors.view(),true,contacts);
+        if(menu && menu->open && width>0 && height>0) {
+            menu->sync(simulation.inventory(),simulation.crateInReach(),simulation.weapon().chambered,
+                       simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1);
+            presentation.inventory(menu->state);
+        }
     }
 };
 } // namespace top::range

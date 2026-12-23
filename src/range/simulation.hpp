@@ -11,6 +11,12 @@ static_assert(Projectiles{}.rounds.size()*Rifle::interval>=Projectiles::lifetime
 struct RangeState {
     Player player;
     Rifle weapon;
+    Inventory inventory;
+    Result lastTransfer{};
+    bool crateInReach(const World& world,const Sight& geometry) const {
+        auto hit=Queries{world,geometry,actors.view()}.trace(player.camera(),player.look(),2.15f);
+        return hit.distance>=0 && hit.surface==Surface::crate;
+    }
     Projectiles flight;
     infantry::Actors actors;
     Score score;
@@ -20,7 +26,7 @@ struct RangeState {
 
     void fireStep(const World& world,const Sight& geometry,Input in) {
         Queries queries{world,geometry,actors.view()};
-        if(auto shot=weapon.tick(player,in,queries)) flight.launch(shot->position,shot->velocity);
+        if(auto shot=weapon.tick(player,in,inventory,queries)) flight.launch(shot->position,shot->velocity);
         flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity) {
             PersistentId soldierId=0;
             if(hit.body) {
@@ -32,13 +38,19 @@ struct RangeState {
         });
     }
     bool tick(const World& world,const Sight& geometry,Input in) {
-        if(!actors.tick(world,player,in)) return false;
+        if(!actors.tick(world,player,in,(in.keys&jump) ? inventory.load(weapon.chambered,true)*.001f : 0)) return false;
         if(in.keys&reset) {
             weapon={};
+            inventory={};
+            lastTransfer={};
             flight={};
             score={};
             contacts.reset();
         } else {
+            if(in.transfer.id!=-1) {
+                bool busy=weapon.loading || in.fire || in.reload || in.selectRifle || in.selectOptics;
+                lastTransfer=busy ? Result::busy : inventory.move(in.transfer,crateInReach(world,geometry));
+            }
             ++contacts.tick;
             fireStep(world,geometry,in);
         }

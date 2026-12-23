@@ -190,6 +190,14 @@ struct Scene : Shapes<SceneOutput> {
     enum class Layout { depot,range };
     // A clear firing line. Only the striped plate has the effects material.
     void rangeBay() {
+        // A physical supply case just left of the firing line.
+        auto casePart=[&](float x,float y,float z,float w,float h,float d,unsigned paint,bool solid=false) {
+            box(x,y,z,w,h,d,paint,solid,2,Surface::crate);
+        };
+        casePart(-1.35f,0,17.05f,1.05f,.72f,.68f,0x555d3d,true);
+        casePart(-1.35f,.64f,17.05f,1.065f,.08f,.695f,0x818360);
+        for(float x:{-1.7f,-1.f}) casePart(x,.02f,17.05f,.065f,.712f,.71f,0x30352a);
+        casePart(-1.35f,.38f,17.397f,.31f,.13f,.02f,0xe5b547);
         constexpr unsigned frame=0x414440;
         for(int side:{-1,1}) {
             for(int j=0;j<5;++j) {

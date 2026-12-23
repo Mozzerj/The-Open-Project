@@ -81,6 +81,22 @@ For the checks below involving containers, sheds or stairs, launch
 3. Try the rifle between the container stacks and then on the open road.
    Listen for short reflections. A shot directly ahead can sound centred.
 
+## Equipment check
+
+1. At the range spawn, look down and left at the green case with the
+   yellow label. Press **I**. The crate should contain a tool kit,
+   canteen and first aid kit. The vest should show three full magazines.
+2. Drag the tool kit into the uniform. Check that the move is rejected.
+   Right-click to cancel. Click the tool kit and then the backpack.
+   The load should rise by 2.4 kg. Try moving the helmet to the pack
+   and back to its head slot.
+3. Move all three spare magazines into the backpack one at a time.
+   Close with **Esc**, look away and press **I**. The crate should
+   be unavailable. Close the inventory, press **1**, fire once and
+   reload with **R**. Expect 2.5 seconds and 021 / 058.
+4. **F9** restores the original equipment. Exit with **Esc** and check
+   Windows-Test.log for the replay result.
+
 ## Rifle check
 
 1. Press **1**. The top right should show 020 loaded and 060 in reserve.
@@ -89,7 +105,7 @@ For the checks below involving containers, sheds or stairs, launch
 2. Click **left mouse** once and hold it briefly. Look for the kick,
    a short impact mark and a count of 019. Holding should not repeat shots.
 3. Press **R** and wait 1.5 seconds. You should stay in place as the rifle dips and returns,
-   with 020 loaded and 059 in reserve. Try a shot while leaning.
+   with 021 loaded and 058 in reserve. Try a shot while leaning.
 4. Press **2** and hold right mouse to check the rangefinder. Tab out
    and click to resume. The resume click should never fire a shot.
 5. **F9** resets the entire range. **Esc** closes it and checks the replay.

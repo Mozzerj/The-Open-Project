@@ -214,14 +214,14 @@ int main(int argc,char** argv) try {
         equip.selectRifle=true;
         CHECK(range.pump(std::chrono::milliseconds(10),equip));
         auto drawRifle=[&] {
-            render.draw(range.player(),w,h,true,weaponView(range.weapon()));
+            render.draw(range.player(),w,h,true,weaponView(range.weapon(),range.inventory()));
             return render.capture(w,h);
         };
         auto hip=drawRifle();
         CHECK(hip!=first);
         if (argc>=8) save(argv[7],hip);
         auto personal=[&](Player body,Rifle gun,int index) {
-            render.draw(body,w,h,true,weaponView(gun));
+            render.draw(body,w,h,true,weaponView(gun,range.inventory()));
             auto frame=render.capture(w,h);
             if(index && argc>index) save(argv[index],frame);
             return frame;
@@ -259,7 +259,7 @@ int main(int argc,char** argv) try {
         if (argc>=9) save(argv[8],ads);
         equip.fire=true;
         CHECK(range.pump(std::chrono::milliseconds(30),equip));
-        CHECK(range.weapon().ammo()==19 && drawRifle()!=ads);
+        CHECK(range.weapon().ammo(range.inventory())==19 && drawRifle()!=ads);
         for(int i=0;i<3;++i) CHECK(range.pump(std::chrono::milliseconds(50),equip));
         CHECK(range.contacts().entries.size()==1 && range.verify());
         // Keep all other state fixed while checking transient feedback.
@@ -267,12 +267,12 @@ int main(int argc,char** argv) try {
         hipPlayer.armed=true;
         Rifle flash;
         flash.cooldown=Rifle::interval;
-        render.draw(hipPlayer,w,h,true,weaponView(flash));
+        render.draw(hipPlayer,w,h,true,weaponView(flash,Inventory{}));
         auto burst=render.capture(w,h);
         if (argc>=12) save(argv[11],burst);
         CHECK(burst!=hip);
         flash.cooldown-=4;
-        render.draw(hipPlayer,w,h,true,weaponView(flash));
+        render.draw(hipPlayer,w,h,true,weaponView(flash,Inventory{}));
         CHECK(render.capture(w,h)==hip);
         Contacts strikes;
         strikes.add({3.1f,1.56f,-10.4675f},Surface::steel);
@@ -312,21 +312,22 @@ int main(int argc,char** argv) try {
         close.feet={-4.65f,0,10.65f};
         close.pitch=0;
         close.armed=true;
+        Inventory wallKit;
         Rifle atWall;
         Input hold;
         hold.observing=true;
-        for(int i=0;i<30;++i) atWall.tick(close,hold,Queries{scene.world,geometry});
+        for(int i=0;i<30;++i) atWall.tick(close,hold,wallKit,Queries{scene.world,geometry});
         CHECK(atWall.blocked && close.lowered==1);
-        render.draw(close,w,h,true,weaponView(atWall));
+        render.draw(close,w,h,true,weaponView(atWall,wallKit));
         auto lowered=render.capture(w,h);
         if (argc>=10) save(argv[9],lowered);
         CHECK(lowered[centre]<240 || lowered[centre+1]>60);
         hold.keys=leanRight;
         for(int i=0;i<40;++i) {
             CHECK(scene.world.tick(close,hold));
-            atWall.tick(close,hold,Queries{scene.world,geometry});
+            atWall.tick(close,hold,wallKit,Queries{scene.world,geometry});
         }
-        render.draw(close,w,h,true,weaponView(atWall));
+        render.draw(close,w,h,true,weaponView(atWall,wallKit));
         auto raised=render.capture(w,h);
         if (argc>=11) save(argv[10],raised);
         CHECK(!atWall.blocked && raised[centre]>240 && raised[centre+1]<60);
@@ -358,13 +359,13 @@ int main(int argc,char** argv) try {
                  <<" points="<<group.total<<std::endl;
         CHECK(trial.weapon().shots==10 && group.count==9 && group.total==63);
         for(int count:group.counts) CHECK(count>0);
-        render.draw(trial.player(),w,h,true,weaponView(trial.weapon()),group,true);
+        render.draw(trial.player(),w,h,true,weaponView(trial.weapon(),trial.inventory()),group,true);
         auto card=render.capture(w,h);
         if (argc>=14) save(argv[13],card);
-        render.draw(trial.player(),w,h,true,weaponView(trial.weapon()),group,false);
+        render.draw(trial.player(),w,h,true,weaponView(trial.weapon(),trial.inventory()),group,false);
         auto normal=render.capture(w,h);
         CHECK(card!=normal);
-        render.draw(trial.player(),w,h,true,weaponView(trial.weapon()),group,true);
+        render.draw(trial.player(),w,h,true,weaponView(trial.weapon(),trial.inventory()),group,true);
         CHECK(card==render.capture(w,h));
         Player inspect;
         inspect.feet={-3.1f,0,-9};
@@ -411,7 +412,7 @@ int main(int argc,char** argv) try {
         local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);
         CHECK(test.ticks()==1 && silent.updates==1);
         auto firstTick=bay.capture(w,h);
-        bay.draw(test.player(),w,h,true,weaponView(test.weapon()),test.score(),false,test.actors().view(),true,test.contacts());
+        bay.draw(test.player(),w,h,true,weaponView(test.weapon(),test.inventory()),test.score(),false,test.actors().view(),true,test.contacts());
         CHECK(firstTick==bay.capture(w,h));
         idle.keys=reset;
         local.frame(std::chrono::milliseconds(10),idle,silent,true,w,h,true,false);
@@ -473,6 +474,38 @@ int main(int argc,char** argv) try {
         auto clear=show(31);
         bay.draw({},w,h,true,{}, {},false,test.actors().view());
         CHECK(clear==bay.capture(w,h));
+        // Exercise the same inventory, pointer and replay path as Windows.
+        idle.keys=reset;
+        local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);
+        InventoryMenu menu;
+        menu.open=true;
+        Input look{0,-436,289};
+        look.toggleFreeze=true;
+        auto inventoryFrame=[&](int width=1280) {
+            local.frame(std::chrono::milliseconds(10),look,silent,false,width,h,true,false,&menu);
+            return bay.capture(width,h);
+        };
+        auto kitFrame=inventoryFrame();
+        CHECK(menu.state.nearCrate && menu.state.total(0)==3);
+        if(argc>32) save(argv[32],kitFrame);
+        menu.point(699,302,w,h);
+        menu.down();
+        menu.point(1025,440,w,h);
+        menu.up(look.transfer);
+        CHECK(look.transfer.id==1 && look.transfer.to==Store::pack);
+        auto moved=inventoryFrame();
+        CHECK(moved!=kitFrame && test.inventory().location[1]==Store::pack);
+        CHECK(!inventoryFrame(w/2).empty());
+        CHECK(inventoryFrame()!=kitFrame);
+        if(argc>33) save(argv[33],moved);
+        menu.open=false;
+        local.frame(std::chrono::milliseconds(10),look,silent,false,w,h,true,true,&menu);
+        CHECK(bay.capture(w,h)!=moved);
+        menu.open=true;
+        CHECK(inventoryFrame()==moved);
+        idle.keys=reset;
+        local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);
+        CHECK(test.inventory()==Inventory{});
         CHECK(test.verify());
     }
     {

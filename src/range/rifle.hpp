@@ -1,6 +1,5 @@
 #pragma once
 #include "player.hpp"
-#include "magazines.hpp"
 #include <cstdint>
 #include <optional>
 
@@ -11,33 +10,39 @@ struct Rifle {
     static constexpr int reloadTime=150, interval=12;
     // Remaining ticks at the two hand-offs in the existing low reload.
     static constexpr int removeAt=111, resumeAt=75, insertAt=39;
-    Magazines magazines;
-    bool chambered=magazines.feed();
+    bool chambered=true;
+    int fetching{},incoming=Inventory::none;
     int removals{},insertions{};
-    int ammo() const { return magazines.loaded()+int(chambered); }
-    int reserve() const { return magazines.carried(); }
+    int ammo(const Inventory& kit) const { return kit.loaded()+int(chambered); }
     bool blocked{};
     int emptyClicks{};
     int cooldown{},loading{},shots{};
     bool operator==(const Rifle&) const = default;
 
     template<class Clearance>
-    std::optional<Discharge> tick(Player& p,Input input,const Clearance& queries) {
+    std::optional<Discharge> tick(Player& p,Input input,Inventory& kit,const Clearance& queries) {
         if (cooldown) --cooldown;
-        if (!p.armed) loading=0;
+        if (!p.armed) {
+            loading=fetching=0;
+            incoming=Inventory::none;
+        } else if (loading==resumeAt && fetching) --fetching;
         else if (loading) {
             --loading;
             if (loading==removeAt) {
-                magazines.seated=Magazines::none;
+                kit.location[kit.seated()]=kit.returnSlot();
                 ++removals;
             }
             if (loading==insertAt) {
-                magazines.seated=magazines.replacement();
-                if (!chambered) chambered=magazines.feed();
+                kit.location[incoming]=Store::well;
+                incoming=Inventory::none;
+                if (!chambered) chambered=kit.feed();
                 ++insertions;
             }
-        } else if (input.reload && magazines.replacement()!=Magazines::none) {
-            loading=magazines.seated==Magazines::none ? resumeAt : reloadTime;
+        } else if (input.reload && kit.replacement()!=Inventory::none &&
+                   (kit.seated()==Inventory::none || kit.returnSlot()!=Store::none)) {
+            incoming=kit.replacement();
+            fetching=Inventory::access(kit.location[incoming]);
+            loading=kit.seated()==Inventory::none ? resumeAt : reloadTime;
         }
         bool sprinting=(input.keys&sprint) && length2(p.velocity.x,p.velocity.z)>16;
         bool ready=p.armed && !loading && !sprinting;
@@ -57,7 +62,7 @@ struct Rifle {
         if (trigger && chambered) {
             p.kick+=.024f-.010f*p.aim;
             ++shots;
-            chambered=magazines.feed();
+            chambered=kit.feed();
             cooldown=interval;
             return Discharge{eye+offset,dir*420.f};
         }

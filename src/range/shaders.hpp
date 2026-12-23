@@ -214,6 +214,13 @@ vec3 surfaceColour(){
 }
 vec4 plume();
 void main(){
+    if(mode==11){
+        vec2 uv=(gl_FragCoord.xy-lens.xy)*vec2(1.,-1.)/min(lens.x/640.,lens.y/360.);
+        uv=uv/vec2(1280.,720.)+.5;
+        outputColour=any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.))) ?
+            vec4(.025,.04,.055,.8) : texture(sheet,uv);
+        return;
+    }
     if(mode==10){ outputColour=plume(); return; }
     if(mode==0) return;
     if(mode==8){

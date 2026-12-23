@@ -32,6 +32,24 @@ resets both soldiers and the range. Behaviour is scripted. Compare shoulder, tor
 and leg hits with the soldiers moving. The pose responds to contact
 position, incoming direction and speed. Soldiers recover without injury.
 
+## Equipment and inventory
+
+Press **I** to manage your kit. From the starting position, look down
+and left at the green case with the yellow label before opening the
+inventory to access its contents. The range keeps running.
+
+![Range equipment and inventory](docs/ridge-inventory.jpg)
+
+Drag an item or click it and then its destination. Each move takes one
+item from a stack. Right-click to cancel. Click **ALL** to cycle the
+crate filter. Scroll longer lists with the wheel. **I**, **Esc** or
+the top-right close button returns to the game.
+
+The helmet, goggles, radio and compass fit their matching slots.
+The rifle, rangefinder and three storage containers are fixed in this
+fixture. Empty weapon slots show planned positions. Medical supplies,
+tools and electronics can be carried but have no use actions yet.
+
 ## Engine architecture
 
 The [engine design](docs/architecture/README.md) describes the proposed shared
@@ -62,8 +80,10 @@ Press **1** to equip the prototype rifle. Hold **right mouse** to aim,
 click **left mouse** to fire and press **R** to reload. The rifle stays
 low while the support hand changes magazines below your line of sight.
 The rifle starts with 19 rounds in the magazine, one chambered and
-three full 20-round spares. **R** takes the fullest spare if it holds
-more than the current magazine. You keep the partial one. A chambered
+three full 20-round spares. **R** takes the fullest carried spare if it holds
+more than the current magazine. Ties favour faster access. A vest reload
+takes 1.5 seconds, a uniform reload 1.75 and a backpack reload 2.5.
+You keep the partial one. A chambered
 round stays in the rifle, so a fresh magazine can bring the count to 21.
 
 Press **2** during a reload to interrupt it. If you hear the release

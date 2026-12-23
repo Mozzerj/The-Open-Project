@@ -50,20 +50,40 @@ third-party assets or additional Windows packages are required.
   and limits the loop to approximately 120 frames per second. Recorded
   intervals include presentation and pacing, excluding pause gaps.
 
+## Inventory
+
+The simulation owns item locations and magazine contents. The rifle
+owns its chamber and pending reload. A transfer names a stable item,
+expected source and destination. The simulation rechecks slot type,
+volume and availability, including the nearest hit within 2.15 m for
+the range case. The same mesh blocks sight, movement and projectiles.
+No item moves during reload. Input clears after one tick. Reset restores
+the fixture, and replay compares inventory and transfer results.
+
+The panel reads snapshots. Inventory and score share a cached texture.
+The four storage lists group matching items with equal fill. Moving
+one preserves its identity. The crate filter affects presentation only.
+The screen captures local controls while simulation keeps running.
+Mass includes 6.45 kg of fixed gear. Pack contents contribute 25% extra
+to effective jump load only. Walking speed remains fixed. Settings are
+provisional. See [inventory results](results/ridge-inventory.md).
+
 ## Rifle prototype
 
-**magazines.hpp** tracks four 20-round magazines by stable slot.
-**rifle.hpp** feeds the first round into the chamber at spawn. The
-counter shows seated rounds plus the chamber, then all stowed rounds.
+**inventory.hpp** tracks four 20-round magazines by stable slot.
+The starting load has 19 rounds seated and one in the chamber. The
+counter shows seated rounds plus the chamber, then all stowed rounds on the player.
 A shot consumes the chamber and feeds one round if available. The
 12-tick cooldown, active reload, sprint and obstruction checks remain.
 
-R starts a 150-tick exchange when a fuller spare exists. Equal spares
-use the lowest slot number. The old magazine returns to storage 39
-ticks after starting. At tick 111 the rifle seats the fullest spare
+R starts a 150-tick exchange when a fuller carried spare exists and
+there is room to retain the old one. Equal spares prefer faster access,
+then lower slot numbers. The return order is vest, uniform, backpack. The old magazine returns to storage 39
+ticks after starting. At the midpoint the hands wait 25 extra ticks for a uniform or 100
+for a backpack. At base tick 111 the rifle seats the reserved spare
 and feeds only an empty chamber. Switching to optics stops the action
 and preserves completed transfers. With an empty well, R starts at
-the midpoint and takes 75 ticks. A chambered round can still fire once
+the midpoint and takes 75 ticks plus access time. A chambered round can still fire once
 without a magazine. Reset restores all 80 rounds. This fixture has one
 cartridge type and retains magazines automatically. Discard, repacking
 and mixed loads remain open.

@@ -86,7 +86,7 @@ set "TOP_STAGE=running the desktop window"
 if not defined TOP_SCENE echo Shoot the yellow X on the right for a blast. The pale plates on the left are steel.
 echo Press 1. Compare shoulder and leg hits. Fire quickly at separate dirt patches to check overlapping dust.
 echo F6 freezes soldiers. F7 removes or restores them and their collision.
-echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB aim, LMB fire, R reload, hold T for scores, F9 reset, M mute. Tab releases the cursor. Esc closes.
+echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB aim, LMB fire, R reload, I inventory, hold T for scores, F9 reset, M mute. Tab releases the cursor. Esc closes inventory or exits.
 >> "%TOP_LOG%" echo [4/5] Opening Ridge 01. Press Esc to return.
 build\Ridge.exe %TOP_SCENE% >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed

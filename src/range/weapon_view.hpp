@@ -8,8 +8,8 @@ inline WeaponSounds weaponSounds(const Rifle& weapon) {
     return {weapon.shots,weapon.emptyClicks,weapon.removals,weapon.insertions};
 }
 
-inline WeaponView weaponView(const Rifle& gun) {
-    return {gun.ammo(),gun.reserve(),gun.shots,float(gun.loading)/Rifle::reloadTime,
-            .25f*std::max(0,gun.cooldown-Rifle::interval+4),gun.loading!=0 || gun.magazines.seated!=Magazines::none};
+inline WeaponView weaponView(const Rifle& gun,const Inventory& kit) {
+    return {gun.ammo(kit),kit.carried(),gun.shots,float(gun.loading)/Rifle::reloadTime,
+            .25f*std::max(0,gun.cooldown-Rifle::interval+4),gun.loading!=0 || kit.seated()!=Inventory::none};
 }
 } // namespace top::range
