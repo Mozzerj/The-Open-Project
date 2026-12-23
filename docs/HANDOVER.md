@@ -1,4 +1,17 @@
-# Ridge · Replay and client isolation · 23 December 2026
+# Ridge · Prototype restructuring verified · 23 December 2026
+
+The existing prototype migration has passed its automated and native
+replay checks on `5a16d14`. Both Windows layouts built without reported
+warnings. The depot log stops during the shared suite after replay.
+The range log confirms that suite passed on the same revision.
+See [Windows results and limitations](results/ridge-replay.md).
+
+This closes the current code restructuring only. The wider engine design
+remains a proposal. No gameplay changes were made during this verification.
+Keep feature work paused until the owner resumes it. The next requested
+area is realistic effects, starting with the existing demonstration plate.
+
+## Ridge · Replay and client isolation · 23 December 2026
 
 Feature work remains paused. Against `bd4148e`, the simulation now
 publishes read-only contacts. Each session and reset starts a fresh
@@ -11,13 +24,6 @@ The Linux suite, address and undefined behaviour checks, two isolated
 builds, 4,800-tick trace with eight audio clips and 31 offscreen image
 comparisons passed. Timing remains inconclusive. The diagnostic tape
 retains retired impacts until exit.
-
-Next, test both layouts on Windows from this revision. Run
-`Windows-Test.bat depot` first, save the log, then run `Windows-Test.bat`.
-Check movement, aim, stereo cues and hits. Reset after a shot, check
-for leftover effects and quit with Esc. Confirm both replays and check
-for compiler warnings. Investigate failures before closing the existing
-prototype migration. The proposal for future systems remains separate.
 
 ## Ridge · Windows range verification · 23 December 2026
 

@@ -11,9 +11,9 @@ audio adapters. See [current ownership](../RIDGE.md) and the
 covers shared entity storage, pose publication, common limb solvers,
 terrain sampling, local frame coordination and graphics lifetime.
 The [third comparison](../results/ridge-replay.md) covers reset history,
-read-only contact delivery, weapon views and isolated builds. The remaining
-native checks for the current prototype are a clean build and both Windows
-layouts on the same revision. Compare controls, audio and exit replay.
+read-only contact delivery, weapon views and isolated builds. Both Windows
+layouts passed native replay on `5a16d14`. The range run also completed
+the shared suite. See the third comparison for scope and limitations.
 The table below describes the original baseline. The two authored roles,
 fixed capacities, shader and mixer limits remain fixture choices.
 The wider engine acceptance gates below remain separate.
