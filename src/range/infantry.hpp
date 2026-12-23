@@ -42,6 +42,33 @@ struct Model {
         shell(c,{{-y,0,0},{-.66f*y,.78f*x,.78f*z},{0,x,z},
                  {.66f*y,.78f*x,.78f*z},{y,0,0}},colour);
     }
+    Model() : fabric(0x747559),print(10) {}
+    void goggles(unsigned kit) {
+        constexpr unsigned black=0x272824;
+        oval({0,.022f,.087f},{.124f,.06f,.065f},black);
+        for(float s:{-1.f,1.f}) {
+            oval({s*.053f,.022f,.131f},{.054f,.038f,.027f},0x273c43);
+            box({s*.053f,.034f,.156f},{.063f,.007f,.004f},0x829a9c);
+            oval({s*.117f,-.003f,0},{.033f,.068f,.055f},black);
+            oval({s*.135f,-.002f,0},{.023f,.049f,.043f},kit);
+        }
+    }
+    void helmet(unsigned kit) {
+        constexpr unsigned trim=0x3c3c2f,black=0x272824;
+        shell({},{{.047f,0,0},{.047f,.148f,.168f},{.096f,.142f,.151f},
+                  {.151f,.107f,.118f},{.18f,.054f,.063f},{.19f,0,0}},fabric);
+        shell({},{{.042f,.148f,.168f},{.061f,.149f,.17f}},trim);
+        box({0,.1f,.155f},{.066f,.066f,.028f},black);
+        box({0,.101f,.174f},{.038f,.042f,.018f},kit);
+        for(float s:{-1.f,1.f}) box({s*.137f,.085f,0},{.02f,.038f,.135f},trim);
+        // Helmet rail fasteners, rear battery case and headset boom.
+        box({0,.079f,-.159f},{.122f,.069f,.042f},trim);
+        for(float side:{-1.f,1.f}) {
+            for(int n=-2;n<=2;++n)
+                box({side*.148f,.087f,n*.027f},{.009f,.013f,.013f},black);
+            box({side*.059f,.08f,-.178f},{.014f,.074f,.012f},black);
+        }
+    }
     explicit Model(bool scout) {
         fabric=scout ? 0x747559 : 0x777661;
         print=scout ? 10.f : 11.f;
@@ -82,26 +109,8 @@ struct Model {
         // Balaclava, goggle gasket, smoked lenses, headset and helmet shell.
         oval({0,.005f,.01f},{.111f,.149f,.119f},0x373931);
         oval({0,-.043f,.087f},{.086f,.076f,.064f},0x484a3c);
-        oval({0,.022f,.087f},{.124f,.06f,.065f},black);
-        for(float s:{-1.f,1.f}) {
-            oval({s*.053f,.022f,.131f},{.054f,.038f,.027f},0x273c43);
-            box({s*.053f,.034f,.156f},{.063f,.007f,.004f},0x829a9c);
-            oval({s*.117f,-.003f,0},{.033f,.068f,.055f},black);
-            oval({s*.135f,-.002f,0},{.023f,.049f,.043f},kit);
-        }
-        shell({},{{.047f,0,0},{.047f,.148f,.168f},{.096f,.142f,.151f},
-                  {.151f,.107f,.118f},{.18f,.054f,.063f},{.19f,0,0}},fabric);
-        shell({},{{.042f,.148f,.168f},{.061f,.149f,.17f}},trim);
-        box({0,.1f,.155f},{.066f,.066f,.028f},black);
-        box({0,.101f,.174f},{.038f,.042f,.018f},kit);
-        for(float s:{-1.f,1.f}) box({s*.137f,.085f,0},{.02f,.038f,.135f},trim);
-        // Helmet rail fasteners, rear battery case and headset boom.
-        box({0,.079f,-.159f},{.122f,.069f,.042f},trim);
-        for(float side:{-1.f,1.f}) {
-            for(int n=-2;n<=2;++n)
-                box({side*.148f,.087f,n*.027f},{.009f,.013f,.013f},black);
-            box({side*.059f,.08f,-.178f},{.014f,.074f,.012f},black);
-        }
+        goggles(kit);
+        helmet(kit);
         part.beam({.142f,-.02f,.017f},{.119f,-.069f,.146f},.009f,black);
         part.beam({.119f,-.069f,.146f},{.046f,-.066f,.166f},.009f,black);
         oval({.043f,-.066f,.164f},{.028f,.015f,.018f},black);

@@ -541,6 +541,48 @@ int main(int argc,char** argv) try {
         idle.keys=reset;
         local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);
         CHECK(test.inventory()==Inventory{});
+        look={0,0,465};
+        look.toggleFreeze=true;
+        menu={};
+        menu.open=true;
+        inventoryFrame();
+        CHECK(menu.state.ground);
+        auto drag=[&](int x,int y,int a,int b) {
+            menu.point(x,y,w,h);
+            menu.down();
+            menu.point(a,b,w,h);
+            menu.up(look.transfer);
+        };
+        drag(649,100,100,312);
+        auto ground=inventoryFrame();
+        CHECK(menu.state.item(0,0)==17 && !test.inventory().hasRifle());
+        if(argc>36) save(argv[36],ground);
+        const Player floorCamera=test.player();
+        auto looseFrame=[&](const Inventory& kit) {
+            bay.draw(floorCamera,w,h,true,{}, {},false,test.actors().view(),false,{},&kit);
+            return bay.capture(w,h);
+        };
+        auto dropped=looseFrame(test.inventory());
+        auto clearFloor=looseFrame(Inventory{});
+        CHECK(clearFloor!=dropped && looseFrame(test.inventory())==dropped);
+        if(argc>37) save(argv[37],dropped);
+        drag(100,312,649,100);
+        inventoryFrame();
+        CHECK(test.inventory()==Inventory{} && test.player().armed);
+        CHECK(looseFrame(test.inventory())==clearFloor);
+        Projectiles trail;
+        auto tracerFrame=[&] {
+            bay.draw(floorCamera,w,h,true,{}, {},false,test.actors().view(),false,{},nullptr,&trail);
+            return bay.capture(w,h);
+        };
+        auto dir=test.player().look();
+        trail.launch(test.player().camera()+dir*1.55f,dir*420,Ammo::ball);
+        CHECK(tracerFrame()==clearFloor);
+        trail.rounds[0].ammo=Ammo::tracer;
+        CHECK(tracerFrame()!=clearFloor);
+        trail.rounds[0].ticks=0;
+        CHECK(tracerFrame()==clearFloor);
+        for(int i=0;i<int(Item::count);++i) CHECK(!gearModel(Item(i),test.inventory()).empty());
         CHECK(test.verify());
     }
     {

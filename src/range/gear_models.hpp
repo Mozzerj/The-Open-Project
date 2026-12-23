@@ -1,0 +1,85 @@
+#pragma once
+#include "inventory.hpp"
+#include "infantry.hpp"
+
+namespace top::range {
+// The world and inventory sample the same immutable local-space geometry.
+inline Mesh looseModel(Item item) {
+    infantry::Model m;
+    constexpr unsigned web=0x968566,olive=0x696c4e,dark=0x282f30,metal=0x838e8e,glass=0x47767c;
+    switch(item) {
+    case Item::mag: return magazine();
+    case Item::brake: return brakeMesh();
+    case Item::grip: return gripMesh();
+    case Item::reflex: return reflexMesh();
+    case Item::helmet: m.helmet(0x524e3c); break;
+    case Item::goggles: m.goggles(0x524e3c); break;
+    case Item::radio:
+        m.box({},{.08f,.15f,.046f},dark);
+        m.box({0,.028f,.024f},{.06f,.038f,.006f},glass);
+        m.box({-.026f,.122f,0},{.008f,.11f,.008f},dark);
+        m.oval({.02f,.077f,0},{.013f,.018f,.013f},metal);
+        for(int i=0;i<5;++i) m.box({0,-.01f-.011f*i,.024f},{.055f,.004f,.004f},olive);
+        break;
+    case Item::compass:
+        m.oval({},{.047f,.015f,.047f},olive);
+        m.oval({0,.009f,0},{.038f,.01f,.038f},0xc5c6ad);
+        m.part.beam({-.02f,.02f,.02f},{.02f,.02f,-.02f},.006f,dark);
+        m.part.beam({0,.021f,0},{.02f,.021f,-.02f},.007f,0xc24e34);
+        break;
+    case Item::water:
+        m.shell({},{{-.1f,0,0},{-.096f,.068f,.046f},{.045f,.07f,.046f},
+            {.078f,.049f,.036f},{.091f,.022f,.022f},{.091f,0,0}},olive);
+        m.oval({0,.1f,0},{.03f,.019f,.03f},dark);
+        for(float y:{-.052f,.025f}) m.oval({0,y,0},{.073f,.007f,.05f},web);
+        break;
+    case Item::tools:
+        m.box({},{.27f,.122f,.15f},olive);
+        m.box({0,.035f,0},{.278f,.012f,.155f},dark);
+        m.box({0,.078f,0},{.103f,.012f,.023f},dark);
+        for(float x:{-.045f,.045f}) m.box({x,.068f,0},{.012f,.025f,.023f},dark);
+        for(float x:{-.086f,.086f}) m.box({x,.026f,.079f},{.024f,.04f,.009f},metal);
+        break;
+    case Item::aid:
+        m.box({},{.138f,.12f,.058f},olive);
+        m.oval({},{.082f,.072f,.046f},olive);
+        for(float x:{-.054f,.054f}) m.box({x,0,.034f},{.014f,.119f,.011f},web);
+        m.box({0,0,.046f},{.062f,.062f,.006f},0xd8d5bc);
+        for(float w:{.016f,.048f}) m.box({0,0,.05f},{w,.064f-w,.004f},0xaf392b);
+        break;
+    case Item::dressing:
+        m.shell({},{{-.055f,0,0},{-.055f,.032f,.032f},{.055f,.032f,.032f},{.055f,0,0}},0xded8bf);
+        m.shell({},{{-.028f,.033f,.033f},{.028f,.033f,.033f}},web);
+        break;
+    case Item::finder:
+        m.box({},{.095f,.04f,.076f},dark);
+        for(float x:{-.047f,.047f}) {
+            m.oval({x,0,0},{.036f,.039f,.082f},olive);
+            for(float z:{-.057f,.057f}) m.oval({x,0,z},{.033f,.033f,.032f},dark);
+            m.oval({x,0,.081f},{.024f,.024f,.011f},glass);
+        }
+        break;
+    case Item::rifle: case Item::count: break;
+    }
+    return std::move(m.part.mesh);
+}
+inline const Mesh& gearModel(Item item,const Inventory& kit) {
+    static const auto loose=[] {
+        std::array<Mesh,int(Item::count)> out;
+        for(int i=0;i<int(Item::count);++i) out[i]=looseModel(Item(i));
+        return out;
+    }();
+    if(item!=Item::rifle) return loose[int(item)];
+    static const auto rifles=[] {
+        std::array<Mesh,16> out;
+        for(int i=0;i<16;++i) {
+            out[i]=carbine(i&1,i&2);
+            if(i&4) appendMesh(out[i],loose[int(Item::brake)]);
+            if(i&8) appendMesh(out[i],loose[int(Item::grip)]);
+        }
+        return out;
+    }();
+    auto f=kit.fittings();
+    return rifles[(kit.seated()>=0)+2*f.reflex+4*f.brake+8*f.grip];
+}
+} // namespace top::range

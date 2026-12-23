@@ -57,10 +57,21 @@ mode. Each round moves individually until the donor empties or the
 receiver fills. Right-click or close the inventory to stop. Completed
 transfers stay put. The seated magazine and chamber are excluded.
 
-The helmet, goggles, radio and compass fit their matching slots.
-The rifle, rangefinder and three storage containers are fixed in this
-fixture. Medical supplies,
-tools and electronics can be carried but have no use actions yet.
+**Mixed ammunition**. Mint marks ball and amber marks tracer. Read
+each magazine from left to right. The chamber fires first. Drag a
+carried magazine onto the carbine to load it, even if it has fewer
+rounds. In repack mode, Shift-click the receiver to transfer just
+one round. You can alternate donors to set up your own sequence.
+
+**Ground equipment**. Drag gear to **Ground** to drop it. Beside the
+case, use the Ground tab in the Crate header. Look down at an item
+within 2.15 m, open **I** and drag it to storage or its equipment slot.
+Drag the rifle or rangefinder back to its own slot. The rifle keeps
+its parts, seated magazine and chamber. **Shift+R** requests a reload
+that drops the old magazine. **R** still retains it.
+
+The uniform, vest and backpack remain fixed. Medical supplies, tools
+and electronics can be carried but have no use actions yet.
 
 ## Engine architecture
 

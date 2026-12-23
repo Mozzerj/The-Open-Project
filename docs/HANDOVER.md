@@ -1,4 +1,20 @@
-# Ridge · Rifle attachments and magazine repacking · 23 December 2026
+# Ridge · Mixed loads and ground equipment · 23 December 2026
+
+**inventory.hpp**, **simulation.hpp**, **ground_items.hpp** and
+**rifle.hpp** track ordered ammunition, selected reloads, Shift+R drops,
+placement and retrieval. **gear_models.hpp** supplies **kit_art.hpp**
+and **loose_view.hpp** with the same geometry. **presentation.hpp**
+updates ground models and visible tracer flight independently of frozen
+soldiers. See the [capture](ridge-inventory.jpg) and [test evidence,
+including higher headless tick time](results/ridge-gear.md).
+
+The Linux suite, EGL and sanitizer checks passed. Next run the
+[Windows drill](WINDOWS.md#mixed-loads-and-pickups) with
+`.\Windows-Test.bat` and check the native input and display. The
+fixture has fixed storage garments, a single compatible ammunition family
+and stationary ground items. Ball and tracer share trajectory settings.
+
+## Ridge · Rifle attachments and magazine repacking · 23 December 2026
 
 **inventory.hpp** owns timed fitting changes and repacking. **rifle.hpp**
 uses the chamber token and mounted parts. The first-person model, hand

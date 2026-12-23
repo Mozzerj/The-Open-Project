@@ -12,13 +12,40 @@ inline Mesh magazine() {
         mag.box(i*.025f,-.248f,z,.003f,.118f,.009f,0x262a29);
     return std::move(mag.mesh);
 }
+inline void appendMesh(Mesh& out,const Mesh& part) {
+    out.insert(out.end(),part.begin(),part.end());
+}
+inline Mesh reflexMesh() {
+    MeshBuilder model;
+    constexpr unsigned metal=0x373c3e,rubber=0x202526;
+    // Reflex sight with an open octagonal hood and recessed inner rim.
+    model.box(0,-.05f,.324f,.072f,.016f,.087f,rubber);
+    model.box(0,-.039f,.324f,.061f,.013f,.075f,metal);
+    model.box(.041f,-.01f,.324f,.021f,.024f,.027f,metal);
+    model.box(0,.037f,.324f,.027f,.009f,.025f,rubber);
+    for(int i=0;i<16;++i) {
+        auto point=[](int n,float r,float z) {
+            float angle=(n+.5f)*.39269908f;
+            return Vec{r*std::cos(angle),r*std::sin(angle),z};
+        };
+        auto band=[&](float a,float z,float b,float w,unsigned tint) {
+            model.quad(point(i,a,z),point(i+1,a,z),point(i+1,b,w),point(i,b,w),rgb(tint));
+        };
+        band(.031f,.295f,.037f,.295f,metal);
+        band(.037f,.295f,.04f,.3f,0x656965);
+        band(.04f,.3f,.04f,.352f,metal);
+        band(.031f,.295f,.031f,.352f,rubber);
+        band(.031f,.352f,.04f,.352f,metal);
+    }
+    return std::move(model.mesh);
+}
 inline Mesh carbine(bool fitted=true,bool optic=true) {
     MeshBuilder model;
     constexpr unsigned metal=0x373c3e, rubber=0x202526, sand=0x978666;
     model.box(0,-.114f,.27f,.082f,.056f,.29f,sand);
     model.box(0,-.085f,.265f,.074f,.028f,.27f,metal);
     model.box(0,-.13f,.16f,.065f,.051f,.14f,rubber);
-    if (fitted) model.mesh=magazine();
+    if(fitted) appendMesh(model.mesh,magazine());
     model.box(0,-.151f,.35f,.068f,.043f,.097f,rubber);
     model.box(0,-.24f,.219f,.045f,.12f,.05f,rubber);
     // Receiver plates, catch, pins and grip ribs visible when canted.
@@ -50,26 +77,7 @@ inline Mesh carbine(bool fitted=true,bool optic=true) {
     }
     model.box(0,-.042f,.1615f,.018f,.002f,.003f,0xcac1a2);
     model.box(0,-.042f,.173f,.012f,.002f,.003f,0xcac1a2);
-    if(!optic) return std::move(model.mesh);
-    // Reflex sight with an open octagonal hood and recessed inner rim.
-    model.box(0,-.05f,.324f,.072f,.016f,.087f,rubber);
-    model.box(0,-.039f,.324f,.061f,.013f,.075f,metal);
-    model.box(.041f,-.01f,.324f,.021f,.024f,.027f,metal);
-    model.box(0,.037f,.324f,.027f,.009f,.025f,rubber);
-    for(int i=0;i<16;++i) {
-        auto point=[](int n,float r,float z) {
-            float angle=(n+.5f)*.39269908f;
-            return Vec{r*std::cos(angle),r*std::sin(angle),z};
-        };
-        auto band=[&](float a,float z,float b,float w,unsigned tint) {
-            model.quad(point(i,a,z),point(i+1,a,z),point(i+1,b,w),point(i,b,w),rgb(tint));
-        };
-        band(.031f,.295f,.037f,.295f,metal);
-        band(.037f,.295f,.04f,.3f,0x656965);
-        band(.04f,.3f,.04f,.352f,metal);
-        band(.031f,.295f,.031f,.352f,rubber);
-        band(.031f,.352f,.04f,.352f,metal);
-    }
+    if(optic) appendMesh(model.mesh,reflexMesh());
     return std::move(model.mesh);
 }
 inline Mesh brakeMesh() {

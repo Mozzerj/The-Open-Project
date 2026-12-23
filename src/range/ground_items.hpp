@@ -1,0 +1,78 @@
+#pragma once
+#include "queries.hpp"
+
+namespace top::range {
+// Small loose items rest on support surfaces. The authority chooses the
+// position. A client can request an item, never supply its coordinates.
+struct GroundItems {
+    const Player& player;
+    const Inventory& kit;
+    Queries queries;
+    static float radius(Item k) {
+        switch(k) {
+            case Item::rifle: return .43f;
+            case Item::helmet: case Item::tools: return .20f;
+            case Item::mag: case Item::brake: case Item::reflex: return .10f;
+            default: return .14f;
+        }
+    }
+    bool visible(Vec p,bool looking) const {
+        Vec d=p+Vec{0,.045f,0}-player.camera();
+        float dist=infantry::length(d);
+        if(dist>2.15f || dist<.001f) return false;
+        Vec ray=d*(1/dist);
+        if(looking && infantry::dot(player.look(),ray)<.94f) return false;
+        return queries.trace(player.camera(),ray,dist-.01f).distance<0;
+    }
+    std::uint32_t nearby() const {
+        static_assert(Inventory::count<=32);
+        std::uint32_t mask=0;
+        for(int i=0;i<Inventory::count;++i)
+            if(kit.location[i]==Store::ground && visible(kit.ground[i],true)) mask|=1u<<i;
+        return mask;
+    }
+    bool fits(Vec p,float r) const {
+        const auto& world=queries.world;
+        if(std::abs(p.x)+r>world.terrain.limit || std::abs(p.z)+r>world.terrain.limit) return false;
+        auto overlaps=[&](const Box& b) {
+            return b.hi.y>p.y+.005f && b.lo.y<p.y+.35f &&
+                   p.x+r>b.lo.x && p.x-r<b.hi.x && p.z+r>b.lo.z && p.z-r<b.hi.z;
+        };
+        for(const auto& box:world.solids) if(overlaps(box)) return false;
+        for(const auto& body:queries.actors.bodies) if(overlaps(body.hull)) return false;
+        for(int i=0;i<Inventory::count;++i) if(kit.location[i]==Store::ground) {
+            Vec d=p-kit.ground[i];
+            float gap=r+radius(kit.kinds[i]);
+            if(std::abs(d.y)<.35f && length2(d.x,d.z)<gap*gap) return false;
+        }
+        return true;
+    }
+    std::optional<Vec> place(int id) const {
+        if(!player.grounded || id<0 || id>=Inventory::count) return {};
+        Vec right=player.lateral(),ahead{right.z,0,-right.x};
+        float r=radius(kit.kinds[id]);
+        for(float distance:{.91f,.59f,1.22f}) for(float offset:{0.f,.30f,-.30f,.61f,-.61f}) {
+            Vec p=player.feet+ahead*distance+right*offset;
+            Vec start=p+Vec{0,.35f,0};
+            auto floor=queries.trace(start,{0,-1,0},.70f);
+            if(floor.distance<0 || floor.body) continue;
+            p.y=start.y-floor.distance;
+            if(!fits(p,r) || !visible(p,false)) continue;
+            bool supported=true;
+            for(float dx:{-r,r}) for(float dz:{-r,r}) {
+                auto edge=queries.trace(p+Vec{dx,.06f,dz},{0,-1,0},.12f);
+                if(edge.distance<0 || edge.body) supported=false;
+            }
+            if(supported) return p;
+        }
+        return {};
+    }
+    GroundAccess access(Transfer t) const {
+        if(t.id<0 || t.id>=Inventory::count) return {};
+        if(t.from==Store::ground && kit.location[t.id]==Store::ground)
+            return {visible(kit.ground[t.id],true),{}};
+        if(t.to==Store::ground) return {false,place(t.id)};
+        return {};
+    }
+};
+} // namespace top::range

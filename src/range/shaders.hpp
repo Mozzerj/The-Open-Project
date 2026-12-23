@@ -81,6 +81,7 @@ void main(){
     kind=int(material);
     // Project the two depot actors onto their flat strip of service road.
     if(mode==9){
+        if(kind==14 || kind==15){gl_Position=vec4(2.,2.,2.,1.);return;}
         world-=sun*(position.y/sun.y);
         world.y=.006;
         kind=1;
@@ -325,6 +326,7 @@ void main(){
     vec3 view=eye-world;
     if(dot(n,view)<0.) n=-n;
     float dist=length(view);
+    if(kind==15){outputColour=vec4(colour,1.);return;}
     vec3 albedo=surfaceColour();
     vec2 p=world.xz;
     // Fade detail that is finer than a screen pixel at shallow view angles.

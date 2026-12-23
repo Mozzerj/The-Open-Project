@@ -7,6 +7,7 @@ namespace top::range {
 struct Round {
     Vec position{},velocity{};
     int ticks{};
+    Ammo ammo=Ammo::ball;
     bool operator==(const Round&) const = default;
 };
 
@@ -16,9 +17,9 @@ struct Projectiles {
     std::size_t next{};
     bool operator==(const Projectiles&) const = default;
 
-    void launch(Vec position,Vec velocity) {
+    void launch(Vec position,Vec velocity,Ammo ammo=Ammo::ball) {
         if(rounds[next].ticks) throw std::logic_error("Occupied projectile slot");
-        rounds[next]={position,velocity,lifetime};
+        rounds[next]={position,velocity,lifetime,ammo};
         next=(next+1)%rounds.size();
     }
     template<class Resolve>

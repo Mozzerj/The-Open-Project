@@ -117,6 +117,7 @@ class PanelCanvas {
     static unsigned rgba(unsigned c,unsigned a=255) {
         return (a<<24)|((c&255)<<16)|(c&0xff00)|(c>>16);
     }
+protected:
     void blend(int x,int y,unsigned c,float opacity) {
         if(unsigned(x)>=w || unsigned(y)>=h || opacity<=0) return;
         auto& dst=pixels[y*w+x];
@@ -126,6 +127,7 @@ class PanelCanvas {
             ((((src&0xff00)*a+(dst&0xff00)*b+0x8000)>>8)&0xff00) |
             ((a+((dst>>24)*b)/255)<<24);
     }
+private:
     struct Coverage { std::uint16_t x; std::uint8_t y,alpha; };
     std::map<std::tuple<std::string,int,bool>,std::vector<Coverage>> labels;
 protected:

@@ -481,8 +481,14 @@ void checkInventory() {
     const auto initial=bag;
     InventoryMenu menu;
     menu.sync(initial,true,true,false,Result::ok,false);
-    CHECK(menu.state.total(2)==1 && menu.state.quantity(1)==3);
+    CHECK(menu.state.total(2)==3 && menu.state.quantity(1)==1);
     auto partial=initial;
+    partial.order[3]=partial.order[2];
+    menu.sync(partial,true,true,false,Result::ok,false);
+    CHECK(menu.state.quantity(2)==2);
+    partial.order[1]=partial.order[2];
+    menu.sync(partial,true,true,false,Result::ok,false);
+    CHECK(menu.state.total(2)==1 && menu.state.quantity(1)==3);
     partial.rounds[1]=9;
     menu.sync(partial,true,true,false,Result::ok,false);
     CHECK(menu.state.total(2)==2 && menu.state.item(2,1)==2);
@@ -659,7 +665,114 @@ void checkEquipmentWork() {
     CHECK(session.inventory()==original && session.verify());
 }
 
+void checkGroundAndLoads() {
+    Scene lane(Scene::Layout::range,false);
+    Simulation session(lane.world,lane.collision);
+    auto step=[&](Input in={},int ticks=1) {
+        while(ticks--) CHECK(session.pump(10ms,in));
+    };
+    auto move=[&](Transfer t,Result expected=Result::ok) {
+        Input in;
+        in.transfer=t;
+        step(in);
+        CHECK(session.lastTransfer()==expected);
+    };
+    const auto& kit=session.inventory();
+    const auto& gun=session.weapon();
+    const auto original=kit;
+    for(int j=0;j<20;++j) {
+        CHECK(kit.nextRound(1,j)==Ammo::ball);
+        CHECK(kit.nextRound(2,j)==(j%5 ? Ammo::ball : Ammo::tracer));
+        CHECK(kit.nextRound(3,j)==Ammo::tracer);
+    }
+    InventoryMenu menu;
+    menu.sync(kit,false,gun.chambered,false,Result::ok,false);
+    Input load;
+    menu.point(700,365,1280,720);
+    menu.down();
+    menu.point(600,100,1280,720);
+    menu.up(load.transfer);
+    CHECK(load.transfer.to==Store::well && load.transfer.id==2);
+    step(load,151);
+    CHECK(kit.seated()==2 && gun.chambered==20 && session.player().armed);
+    for(int j=0;j<7;++j) {
+        Input shoot;
+        shoot.fire=true;
+        step(shoot);
+        auto type=j && (j-1)%5==0 ? Ammo::tracer : Ammo::ball;
+        CHECK(session.flight().rounds[j].ammo==type && session.flight().rounds[j].ticks);
+        step({},11);
+    }
+    CHECK(gun.shots==7 && gun.chambered==54);
+    Input reload;
+    reload.keys=sprint;
+    reload.reload=true;
+    step(reload,151);
+    CHECK(kit.location[2]==Store::ground && kit.rounds[2]==13 && kit.seated()==1);
+    CHECK(session.nearby()==0);
+    move({2,Store::ground,Store::vest},Result::unreachable);
+    step({0,0,465});
+    CHECK(session.nearby()==(1u<<2));
+    move({2,Store::ground,Store::vest});
+    CHECK(kit.order[2][12]==53 && session.nearby()==0);
+    menu.sync(kit,false,gun.chambered,false,Result::ok,false);
+    Transfer single;
+    auto click=[&](int x,int y,bool shift=false) {
+        menu.point(x,y,1280,720);
+        menu.down();
+        menu.up(single,shift);
+    };
+    click(1050,191);
+    click(700,410);
+    click(700,363,true);
+    CHECK(single.id==3 && single.target==2 && single.single);
+    move(single);
+    step({},25);
+    CHECK(kit.rounds[3]==19 && kit.rounds[2]==14 && !kit.work.active());
+    CHECK(kit.nextRound(2)==Ammo::tracer && kit.order[2][13]==80);
+    auto before=kit;
+    move({17,Store::primary,Store::ground});
+    CHECK(!kit.hasRifle() && !session.player().armed && kit.load(true)<before.load(true));
+    move({14,Store::optic,Store::pack},Result::unreachable);
+    move({2,Store::vest,Store::well},Result::incompatible);
+    Input attempt;
+    attempt.fire=attempt.selectRifle=true;
+    step(attempt);
+    CHECK(gun.shots==7 && !session.player().armed);
+    move({17,Store::ground,Store::primary});
+    CHECK(kit==before && gun.chambered==54 && session.player().armed);
+    move({18,Store::observer,Store::ground});
+    Input lens;
+    lens.observing=lens.selectOptics=true;
+    step(lens);
+    CHECK(!session.player().observing);
+    move({18,Store::ground,Store::observer});
+    move({4,Store::head,Store::ground});
+    move({4,Store::ground,Store::uniform},Result::full);
+    move({4,Store::ground,Store::head});
+    CHECK(kit==before);
+    move({14,Store::optic,Store::ground});
+    step({},70);
+    CHECK(kit.location[14]==Store::ground);
+    move({14,Store::ground,Store::optic});
+    step({0,0,-465},70);
+    CHECK(session.lastTransfer()==Result::unreachable && kit.location[14]==Store::ground);
+    step({reset});
+    CHECK(kit==original && session.verify());
+
+    Scene wall(Scene::Empty{});
+    wall.box(0,0,17.5f,4,2,.05f,0,true);
+    Player p;
+    p.pitch=-1.04f;
+    GroundItems loose{p,original,{wall.world,wall.collision}};
+    CHECK(!loose.visible({0,0,17},true) && !loose.visible({0,0,21},false));
+    CHECK(!loose.place(2));
+    Inventory unplaced;
+    CHECK(unplaced.move({2,Store::vest,Store::ground},false)==Result::blocked && unplaced==original);
+}
+
 int main() {
+    checkGroundAndLoads();
     checkEquipmentWork();
     checkInventory();
     checkConsumers();

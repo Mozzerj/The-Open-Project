@@ -61,10 +61,11 @@ No item moves during reload. Input clears after one tick. Reset restores
 the fixture, and replay compares inventory and transfer results.
 
 The panel reads snapshots. Inventory and score share a cached texture.
-The four storage lists group matching items with equal fill. Moving
+The four storage lists group magazines only when the full feed sequences match. Moving
 one preserves its identity. The crate filter affects presentation only.
 The screen captures local controls while simulation keeps running.
-Mass includes 6.45 kg of fixed gear. Pack contents contribute 25% extra
+Mass includes 2.6 kg of fixed clothing and webbing. The rifle, mounted
+parts, chamber, seated magazine and rangefinder count only while carried. Pack contents contribute 25% extra
 to effective jump load only. Walking speed remains fixed. Settings are
 provisional. See [inventory results](results/ridge-inventory.md).
 
@@ -86,7 +87,11 @@ Storage access is charged once for each endpoint. Reset restores the
 original ordered contents. Replay compares round identity and action
 progress. See [weapon work results](results/ridge-fittings.md).
 
-The panel rasterises original icons and a dynamic weapon profile.
+**gear_models.hpp** supplies the same local-space triangles to ground
+rendering and inventory. **kit_art.hpp** renders them orthographically
+with a depth buffer and 3× supersampling per axis. The cache key uses
+the immutable mesh and view size. A changed carbine assembly selects a
+different mesh. The renderer owns the cache.
 It caches text coverage from Windows GDI or the Linux test's Cairo
 runtime. Text uses host fonts. No external font files ship with the game.
 
@@ -106,9 +111,23 @@ for a backpack. At base tick 111 the rifle seats the reserved spare
 and feeds only an empty chamber. Switching to optics stops the action
 and preserves completed transfers. With an empty well, R starts at
 the midpoint and takes 75 ticks plus access time. A chambered round can still fire once
-without a magazine. Reset restores all 80 rounds. This fixture has one
-cartridge type and retains magazines automatically. Discard and mixed loads
-remain open.
+without a magazine. Reset restores all 80 rounds. The first two lots are ball. The third starts
+with a tracer every fifth round and the fourth is all tracer. The token
+selects the lot, so a round keeps its type when repacked. Shift-click
+stops after one transfer. Dragging a carried magazine onto the rifle
+bypasses automatic selection. Both loads use the same trajectory. Only
+a live tracer produces a luminous trail in the main and optic views.
+
+### Dropped equipment
+
+Ground is a location on the original item. **ground_items.hpp** tests
+support, clearance and visibility before placing it near the player's
+feet. Retrieval checks a cone around the view direction and an unobstructed
+ray within 2.15 m. Timed attachment transfers repeat the check at commit.
+The application never submits a world coordinate. Shift+R attempts to
+leave the removed magazine on the ground. If placement fails it retains
+the magazine, or stops the exchange if there is no space. The case
+and nearby items share the left column. See [checks](results/ridge-gear.md).
 
 The rifle checks the requested raised pose every armed tick. Two rays
 test scenery and posed soldiers along the eye-to-muzzle line and the barrel axis.

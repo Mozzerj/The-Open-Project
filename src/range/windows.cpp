@@ -74,7 +74,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                 if(msg==WM_LBUTTONDOWN) {
                     if(close) closeInventory();
                     else inventoryMenu.down();
-                } else if(msg==WM_LBUTTONUP) inventoryMenu.up(controls.transfer);
+                } else if(msg==WM_LBUTTONUP) inventoryMenu.up(controls.transfer,(key&MK_SHIFT)!=0);
                 return 0;
             }
             case WM_MOUSEWHEEL:

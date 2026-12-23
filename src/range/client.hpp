@@ -30,10 +30,10 @@ public:
                       weaponSounds(simulation.weapon(),simulation.inventory().fittings()),actors.footPhase(),contacts);
         audio.update(listener);
         presentation.draw(listener,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
-                          review,actors.view(),true,contacts);
+                          review,actors.view(),true,contacts,&simulation.inventory(),&simulation.flight());
         if(menu && menu->open && width>0 && height>0) {
             menu->sync(simulation.inventory(),simulation.crateInReach(),simulation.weapon().chambered,
-                       simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1);
+                       simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1,simulation.nearby());
             presentation.inventory(menu->state);
         }
     }

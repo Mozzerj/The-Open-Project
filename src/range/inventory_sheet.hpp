@@ -14,7 +14,8 @@ class InventorySheet : public KitArt {
     }
     void slot(const PanelState& s,int x,int y,int w,Store dest,const char* label) {
         int id=s.kit.first(dest);
-        bool mount=dest>=Store::optic;
+        bool mount=top::range::mount(dest);
+        if(mount && !s.kit.hasRifle()) return;
         bool selected=id!=-1 && s.selected==id;
         bool target=s.selected>=0 && s.kit.info(s.selected).socket==dest;
         bool hover=s.column==dest;
@@ -22,7 +23,7 @@ class InventorySheet : public KitArt {
         tile(x,y,w,h,7,selected || target ? mint : edge);
         tile(x+1,y+1,w-2,h-2,6,selected || target ? focus : hover ? over : row);
         if(mount) {
-            if(id>=0) icon(x+30,y+26,s.kit.kinds[id]);
+            if(id>=0) icon(x+30,y+26,s.kit.kinds[id],s.kit);
             else {
                 disc(x+28,y+26,15,edge);
                 line(x+22,y+26,x+34,y+26,1.5f,dim);
@@ -31,33 +32,53 @@ class InventorySheet : public KitArt {
             text(x+55,y+20,label,11,dim,true);
             text(x+55,y+39,id<0 ? "Empty" : name(s.kit.kinds[id]),15,id<0 ? dim : white,true);
         } else {
-            if(id>=0) icon(x+35,y+32,s.kit.kinds[id]);
+            if(id>=0) icon(x+35,y+32,s.kit.kinds[id],s.kit);
             else {line(x+30,y+32,x+40,y+32,2,dim);line(x+35,y+27,x+35,y+37,2,dim);}
             text(x+9,y+72,label,12,id<0 ? dim : white);
         }
     }
+    static constexpr unsigned amber=0xffab5e;
+    void sequence(const Inventory& kit,int id,int x,int y,int step) {
+        for(int i=0;i<Inventory::capacity;++i) {
+            auto type=kit.nextRound(id,i);
+            tile(x+i*step,y,step-2,6,1,type==Ammo::ball ? mint : type==Ammo::tracer ? amber : edge);
+        }
+    }
+    static const char* loadName(const Inventory& kit,int id) {
+        Ammo first=kit.nextRound(id);
+        for(int i=1;i<kit.rounds[id];++i) if(kit.nextRound(id,i)!=first) return "Mixed";
+        return first==Ammo::ball ? "Ball" : first==Ammo::tracer ? "Tracer" : "Empty";
+    }
     void equipment(const PanelState& s) {
         const char* labels[]{"Helmet","Goggles","Radio","Compass"};
         for(int i=0;i<4;++i) slot(s,16+i*77,60,71,s.sockets[i],labels[i]);
-        tile(16,153,302,72,7,base);
-        for(int i:{38,58}) {
-            tile(i,173,17,32,6,steel);tile(i+2,170,13,11,3,dark);
-            tile(i,186,17,17,4,moss);tile(i+2,198,13,4,2,lens);
-        }
+        auto surface=[&](Store slot) {
+            int id=s.kit.first(slot);
+            if(id>=0 && id==s.selected) return focus;
+            return s.column==slot ? over : base;
+        };
+        tile(16,153,302,72,7,surface(Store::observer));
+        if(s.kit.hasFinder()) icon(57,189,Item::finder,s.kit);
         text(94,181,"OBSERVATION",11,dim,true);
-        text(94,204,"4x rangefinder",17,white,true);
-        tile(331,60,618,104,8,base);
+        text(94,204,s.kit.hasFinder() ? "4x rangefinder" : "Equip rangefinder",17,white,true);
+        tile(331,60,618,104,8,surface(Store::primary));
         text(346,81,"CARBINE",11,dim,true);
-        profile(407,108,s.kit.fittings(),s.kit.seated()!=-1);
+        bool armed=s.kit.hasRifle();
+        if(armed) icon(640,111,Item::rifle,s.kit,true);
+        else text(579,118,"Equip carbine",17,dim,true);
         const char* mounts[]{"MUZZLE","LOWER RAIL","OPTIC"};
         for(int i=0;i<3;++i) slot(s,s.mountX(i),172,198,s.mounts[i],mounts[i]);
         tile(961,60,303,165,8,base);
         text(980,85,"AMMUNITION",12,dim,true);
-        text(980,120,s.kit.seated()<0 ? "--" : std::to_string(s.kit.loaded()),29,white,true);
+        text(980,120,!armed || s.kit.seated()<0 ? "--" : std::to_string(s.kit.loaded()),29,white,true);
         text(1025,119,"/ 20",16,dim);
-        text(1101,116,s.chambered ? "1 in chamber" : "Chamber empty",14,mint,true);
-        for(int i=0;i<20;++i) tile(980+i*13,132,10,5,2,i<s.kit.loaded() ? mint : edge);
-        text(980,160,std::to_string(s.kit.carried())+" rounds in reserve",14,dim);
+        auto type=armed ? ammoType(s.chambered) : Ammo::empty;
+        text(1090,116,type==Ammo::tracer ? "Tracer in chamber" : type==Ammo::ball ?
+             "Ball in chamber" : "Chamber empty",14,type==Ammo::tracer ? amber : mint,true);
+        sequence(s.kit,armed ? s.kit.seated() : -1,980,132,13);
+        text(980,161,std::to_string(s.kit.carried())+" reserve",14,dim);
+        text(1110,161,"Ball",14,mint,true);
+        text(1170,161,"Tracer",14,amber,true);
         bool busy=s.kit.work.active() || s.loading;
         tile(975,175,275,40,6,busy ? edge : s.repack ? focus : mint);
         text(1029,201,busy ? "Handling equipment" : s.repack ? "Exit repack mode" : "Repack magazines",
@@ -66,28 +87,28 @@ class InventorySheet : public KitArt {
     void storage(const PanelState& s,int c) {
         const char* labels[]{"Crate","Uniform","Vest","Backpack"};
         int x=s.leftEdge(c);
-        auto dest=Store(c);
-        bool locked=c==0 && !s.nearCrate;
+        auto dest=s.storage(c);
+        bool ground=dest==Store::ground;
         bool target=s.column==dest && s.selected>=0;
         int volume=s.kit.used(dest),limit=s.kit.limit(dest);
         box(x,237,303,417,target ? mint : edge);
         box(x+1,238,301,415,0x0c141a,210);
         box(x+1,238,301,44,base);
-        text(x+15,266,labels[c],18,white,true);
-        if(!c && !locked) {
+        text(x+15,266,ground ? "Ground" : labels[c],18,white,true);
+        if(!c && !ground) {
             text(x+85,265,s.filters[s.filter],11,mint,true);
             line(x+152,258,x+156,262,1.5f,mint);line(x+156,262,x+160,258,1.5f,mint);
         }
-        if(locked) {
-            text(x+16,323,"No crate in reach",16,dim,true);
-            text(x+16,348,"Look at a nearby case before opening",13,dim);
-            text(x+16,367,"your inventory.",13,dim);
-            return;
-        }
-        text(x+191,265,decimal(volume)+" / "+decimal(limit)+" L",13,dim);
+        if(!c && s.nearCrate) {
+            tile(222,244,87,31,6,over);
+            text(239,265,ground ? "Crate" : "Ground",14,mint,true);
+        } else if(c) text(x+191,265,decimal(volume)+" / "+decimal(limit)+" L",13,dim);
         box(x+1,282,301,3,edge);
-        box(x+1,282,301*volume/limit,3,volume==limit ? 0xeabe76 : mint);
-        if(!s.total(c)) text(x+16,324,c==0 && s.filter ? "No matches" : "Empty",15,dim);
+        if(limit) box(x+1,282,301*volume/limit,3,volume==limit ? 0xeabe76 : mint);
+        if(!s.total(c)) {
+            text(x+16,324,ground ? "Drop equipment here" : !c && s.filter ? "No matches" : "Empty",15,dim);
+            if(ground) text(x+16,348,"Look down at nearby items to pick up.",13,dim);
+        }
         for(int i=0;i<s.rows;++i) {
             int id=s.item(c,i+s.scroll[c]);
             if(id<0) break;
@@ -99,10 +120,17 @@ class InventorySheet : public KitArt {
                 s.kit.rounds[id]>0 : s.kit.rounds[id]<Inventory::capacity));
             tile(x+8,y,287,47,5,active ? focus : s.hover==id ? over : row);
             if(active) tile(x+8,y+4,3,39,1,mint);
-            icon(x+36,y+23,kind);
-            text(x+65,y+20,name(kind),15,available ? white : dim,true);
-            text(x+65,y+38,decimal(s.kit.info(id).volume)+" L    /    "+std::to_string(s.kit.grams(id))+" g",12,dim);
-            if(kind==Item::mag) text(x+202,y+28,std::to_string(s.kit.rounds[id])+"/20",14,mint,true);
+            icon(x+36,y+23,kind,s.kit);
+            auto title=kind==Item::mag ? std::string(loadName(s.kit,id))+" magazine" : name(kind);
+            text(x+65,y+20,title,15,available ? white : dim,true);
+            if(kind==Item::mag) {
+                sequence(s.kit,id,x+65,y+30,6);
+                text(x+202,y+28,std::to_string(s.kit.rounds[id])+"/20",14,mint,true);
+            } else if(kind==Item::rifle) {
+                text(x+65,y+38,std::to_string(s.kit.loaded())+" in magazine    /    "+
+                     (s.chambered ? "1 chambered" : "Chamber empty"),12,dim);
+            } else if(kind==Item::finder) text(x+65,y+38,"Observation slot",12,dim);
+            else text(x+65,y+38,decimal(s.kit.info(id).volume)+" L    /    "+std::to_string(s.kit.grams(id))+" g",12,dim);
             int n=s.quantity(id);
             if(n>1) text(x+262,y+28,"x"+std::to_string(n),13,white,true);
         }
@@ -114,8 +142,8 @@ class InventorySheet : public KitArt {
     void footer(const PanelState& s) {
         box(0,665,1280,55,0x10171c);
         box(0,665,1280,1,edge);
-        const char* errors[]{"","Item moved","Crate out of reach","No room in destination",
-                              "Incompatible item or slot","Hands busy","Source magazine is empty"};
+        const char* errors[]{"","Item moved","Equipment out of reach","No room in destination",
+                              "Incompatible item or slot","Hands busy","Source magazine is empty","No clear ground within reach"};
         std::string message;
         unsigned colour=mint;
         auto task=s.kit.work;
@@ -127,12 +155,14 @@ class InventorySheet : public KitArt {
                          std::to_string(s.kit.rounds[b])+" of 20";
         } else if(s.result!=Result::ok) { message=errors[int(s.result)]; colour=0xf3b27c; }
         else if(s.repack) message=s.selected<0 ? "Select a carried magazine to take rounds from" :
-                                                "Select a different magazine to fill";
+                                                "Select another magazine to fill, or Shift-click for one round";
+        else if(s.selected>=0 && s.kit.location[s.selected]==Store::ground && s.kit.info(s.selected).socket!=Store::none)
+            message="Drag to the matching equipment slot to equip.";
         else if(s.selected>=0) message=name(s.kit.kinds[s.selected])+" selected. Choose a destination.";
         else if(s.hover>=0 && s.kit.kinds[s.hover]==Item::brake) message="Muzzle brake    /    Less recoil, longer barrel clearance";
         else if(s.hover>=0 && s.kit.kinds[s.hover]==Item::grip) message="Vertical grip    /    Reduced recoil from the support hand";
         else if(s.hover>=0 && s.kit.kinds[s.hover]==Item::reflex) message="Reflex sight    /    Unmagnified red dot";
-        else { message="Drag equipment or click an item and its destination."; colour=dim; }
+        else { message="Drag a magazine to the carbine to load it.   /   Feed order runs left to right."; colour=dim; }
         text(22,699,message,15,colour);
         key(976,47,"RMB");text(1034,693,"Cancel",14,dim);
         key(1122,43,"Esc");text(1176,693,"Close",14,dim);

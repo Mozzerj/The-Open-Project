@@ -116,6 +116,26 @@ For the checks below involving containers, sheds or stairs, launch
    stays at 20 and the chamber stays loaded.
 5. Exit the inventory, then the game. Check Windows-Test.log for replay.
 
+## Mixed loads and pickups
+
+1. Press **F9**, then **I**. Check the three vest rows for ball,
+   mixed and tracer. Compare the models with the gear in the world.
+   Drag the mixed magazine onto the carbine. Wait for the reload.
+   The chamber still shows ball and the first magazine mark is amber.
+2. Close **I**. Fire at distant terrain. The second and seventh shots
+   should show a short tracer. Use **Shift+R**. Look down, open **I**
+   and return the dropped 13-round magazine to the vest.
+3. Click **Repack magazines**, select the tracer donor and Shift-click
+   the 13-round magazine. Expect 19 and 14. The receiver's leftmost
+   mark should be amber. Check that no more rounds move.
+4. Drag the carbine onto **Ground**. Close **I**, check the ground
+   model and try **1** and fire. Look away and open **I** to check
+   that the rifle is unavailable. Look down at it again, open **I**
+   and drag it to the empty carbine slot. Check the attachments,
+   magazine and chamber. Repeat with the rangefinder and its slot.
+5. At the supply case, switch between **Crate** and **Ground**.
+   Exit the inventory and game. Check Windows-Test.log for replay.
+
 ## Rifle check
 
 1. Press **1**. The top right should show 020 loaded and 060 in reserve.
