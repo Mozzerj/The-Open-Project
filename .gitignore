@@ -2,3 +2,5 @@
 /probe.exe
 /probe.obj
 /build/
+
+__pycache__/

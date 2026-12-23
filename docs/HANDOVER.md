@@ -1,11 +1,58 @@
-# Handover · 23 December 2026
+# Runtime handover · 23 December 2026
+
+Stage 01, main based on 05ee9a8. The native fixed-step experiment covers
+parts of E002, E004 and E012. The managed E001 host still needs .NET 10.
+See [build and measurement commands](../README.md) and the
+[foundation review](FOUNDATION.md).
+
+The probe owns the world. The clock in src/fixed_step.hpp owns elapsed
+time and issues sequential tick indices. A tick commits only after success.
+A rejected or throwing callback permanently faults the clock. Discard that
+world because mutations may already have happened. Negative and overflowing
+elapsed inputs are rejected without changing the backlog. Persistent overload
+can accumulate debt. No time is removed to hide overload.
+
+## Linux run 001
+
+[Raw observations](runtime-linux-001.csv) include UTC and executable hash.
+GCC 14.2, C++20 -O2 -Wall -Wextra -Wpedantic -Werror, Debian 13 x86-64,
+virtualised AMD EPYC 9V74. No GPU or external assets. One discarded pair,
+then five pairs in alternating order, fresh process per invocation. Each
+process measures near first, far second. Only the far run receives the
+simulated stall. Timings exclude startup and memory sampling.
+
+| Mode | Near median µs (range) | Far median µs (range) | Median peak bytes |
+| --- | ---: | ---: | ---: |
+| Steady | 8476 (6514–10595) | 9695 (6944–12088) | 1703936 |
+| Stalled | 7545 (6432–8771) | 7704 (6544–10911) | 1703936 |
+
+Correctness passed. All 20 worlds completed 6,000 ticks and 1,584,000
+updates each with expected visibility and positions. Timing differences
+are inconclusive on this shared machine. These measurements cover a small
+synthetic workload. No hardware target, AI capacity or FPS claim follows.
+
+tests/runtime.cpp and tests/check.py passed in release and with
+-O1 -g -fsanitize=undefined -fno-sanitize-recover=all. Coverage includes
+re-entry, fractional carry, backlog draining, invalid input, failed ticks,
+skipped work and invalid telemetry. A preliminary getrusage measurement
+varied with the launcher. src/peak_memory.hpp now reads Linux VmHWM.
+A 64 MB Python parent produced 1,703,936 bytes versus 1,708,032 directly.
+
+## Next action
+
+Test the same suite on Windows, including the peak working set API. On
+Linux, compare a sparse indexed update against the full scan with identity
+reuse and stale-handle checks (E003). Multithreaded scheduling, persistent
+overload policy and the managed comparison are open.
+
+## Previous checkpoint · 05ee9a8
 
 Initial main branch, from an empty repository. The foundation review and
 native experiment are partial. See [the comparison](FOUNDATION.md) and the
 [build instructions](../README.md). The probe and test runner are isolated in
 src/probe.cpp and tests/check.py. There is no playable build yet.
 
-## Linux evidence
+### Linux evidence
 
 GCC 14.2.0, Linux x86-64, virtualised AMD EPYC 9V74, single-threaded,
 -O2, source Git blob 032c3eade22508a5ca79201fdc462914e8ad060c.
@@ -29,9 +76,3 @@ Every run completed 1,584,000 slot updates. Near and far visibility totals
 were 16,755 and 0 respectively. Each world occupied 2,112 bytes of state.
 Process memory, minimum hardware, hosting, frame times, Windows and managed
 execution remain unverified. No prior baseline exists.
-
-## Next action
-
-Run the renderer-free managed E001 fixture described in the review on a
-.NET 10 SDK machine. The Linux test workspace lacked dotnet. Keep the C++
-control available for E002 and repeat the suite on Windows.

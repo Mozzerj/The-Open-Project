@@ -5,26 +5,35 @@ fixed-step simulation without a window, graphics driver, network or game assets.
 It checks one rule that matters for distant units. Changing what an observer
 can see must leave authoritative simulation results unchanged.
 
-## Run the probe
+## Build and test
 
-From the repository root on Linux with GCC and Python 3
+From the repository root with GCC and Python 3 on Linux
 
 ```sh
-g++ -std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror src/probe.cpp -o probe
-python3 tests/check.py ./probe
+python3 tests/build.py
+python3 tests/measure.py build/probe build/run-001.csv
 ```
 
-From a Visual Studio developer command prompt on Windows with Python 3
-(proposed commands, awaiting Windows verification)
+From a Visual Studio developer prompt with Python 3 on Windows
+(awaiting Windows verification)
 
 ```bat
-cl /std:c++20 /EHsc /O2 /W4 src\probe.cpp /Fe:probe.exe
-py -3 tests\check.py probe.exe
+py -3 tests\build.py
+py -3 tests\measure.py build\probe.exe build\run-001.csv
 ```
 
-Run the executable directly for a single comparison. The test runner also
-checks the intentional failure from `--omit-one` and two invalid invocations.
-A successful test run therefore includes an expected mismatch at tick 3001.
+The first command builds both C++20 executables and runs the tests.
+Python is only used for tooling. The expected negative test prints a work
+mismatch at tick 3001. Measurement is optional and requires a new output
+filename each time. It alternates steady and stalled runs and rejects missing
+metrics or changed workload counts before writing results.
+
+Run the probe directly with `--stall` to batch 37 intervals midway through
+the distant observer run. The clock allows four updates per call, carries
+the rest forward and must end with no outstanding time. The 10 ms interval
+and catch-up limit are experimental settings. Timing includes validation.
+Peak resident memory is sampled after both runs through Linux procfs or
+Windows process counters. Exit code 3 means the memory metric was unavailable.
 
 The 264 slots are synthetic counters and positions. No players, AI, physics
 or multiplayer are implemented yet. See the [foundation review](docs/FOUNDATION.md)

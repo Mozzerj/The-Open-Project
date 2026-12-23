@@ -1,0 +1,30 @@
+"""Build and test from any directory. Use a VS developer prompt on Windows."""
+from pathlib import Path
+import os
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parents[1]
+windows = os.name == "nt"
+out = root / "build"
+out.mkdir(exist_ok=True)
+
+
+def run(*args):
+    subprocess.run(args, cwd=root, check=True, timeout=120)
+
+
+def build(name, source):
+    target = out / (name + (".exe" if windows else ""))
+    if windows:
+        run("cl", "/nologo", "/std:c++20", "/EHsc", "/O2", "/W4", source,
+            f"/Fo{out / name}.obj", f"/Fe{target}", "Psapi.lib")
+    else:
+        run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-Wall",
+            "-Wextra", "-Wpedantic", "-Werror", source, "-o", target)
+    return target
+
+
+if __name__ == "__main__":
+    run(build("runtime", "tests/runtime.cpp"))
+    run(sys.executable, "tests/check.py", build("probe", "src/probe.cpp"))
