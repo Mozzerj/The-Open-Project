@@ -11,7 +11,7 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
-bool actorsVisible=true, actorsPaused=false;
+bool inspect=false;
 bool review=false, pip=true, muted=false, toggleBeacon=false;
 bool running=true, focused=false, captured=false, restart=true;
 
@@ -21,7 +21,7 @@ void require(bool ok,const char* operation) {
 
 void capture(HWND window,bool enabled) {
     controls={};
-    review=false;
+    inspect=review=false;
     restart=true;
     captured=false;
     ClipCursor(nullptr);
@@ -92,14 +92,15 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                         controls.selectOptics=key=='2';
                     }
                     if (key=='T') review=true;
+                    if (key=='F') inspect=true;
                     if (key=='R') controls.reload=true;
                     if (key=='M') {
                         muted=!muted;
                         std::cout<<"Audio muted="<<muted<<std::endl;
                     }
                     if (key=='P') pip=!pip;
-                    if (key==VK_F6) actorsPaused=!actorsPaused;
-                    if (key==VK_F7) actorsVisible=!actorsVisible;
+                    if (key==VK_F6) controls.toggleFreeze=!controls.toggleFreeze;
+                    if (key==VK_F7) controls.toggleInfantry=!controls.toggleInfantry;
                     if (key==VK_F8) toggleBeacon=true;
                     if (key==VK_F9) controls.keys|=reset;
                 }
@@ -107,6 +108,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             return 0;
         case WM_KEYUP:
             if (key=='T') review=false;
+            if (key=='F') inspect=false;
             controls.keys&=~key_for(key);
             return 0;
         case WM_CLOSE: running=false; return 0;
@@ -145,7 +147,6 @@ void play(HWND window,HDC dc) {
     std::vector<double> intervals;
     auto last=Clock::now(),report=last;
     std::uint64_t frames=0;
-    std::int64_t actorTick=0;
     while (running) {
         MSG event{};
         while (PeekMessageW(&event,nullptr,0,0,PM_REMOVE)) {
@@ -166,15 +167,17 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F6 freeze  /  F7 actors  /  T scores  /  F8 sound test  /  M mute  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F inspect  /  F6 freeze  /  F7 soldiers  /  T scores  /  F8 sound test  /  M mute  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
-        auto lastTick=simulation.ticks();
+        const auto priorDepot=simulation.depot();
         const Rifle previous=simulation.weapon();
         if (!simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls))
             throw std::runtime_error("Simulation rejected an input");
-        if (!actorsPaused) actorTick+=simulation.ticks()-lastTick;
+        const auto& depot=simulation.depot();
+        if(depot.pending && !priorDepot.pending)
+            std::cout<<"Infantry return pending. Step away from their positions."<<std::endl;
         const auto& listener=simulation.player();
         if (toggleBeacon) {
             toggleBeacon=false;
@@ -185,10 +188,12 @@ void play(HWND window,HDC dc) {
             std::cout<<"Audio test beacon="<<beaconOn<<std::endl;
         }
         if (!muted && audio.available()) {
-            soundEvents(previous,simulation.weapon(),listener,[&](Cue cue,float gain,Vec source) {
+            auto playSound=[&](Cue cue,float gain,Vec source) {
                 audio.mixer.start(cue,gain,source,listener);
                 if (cue==Cue::shot) fireReflections(audio.mixer,listener,geometry);
-            });
+            };
+            footfalls(priorDepot,depot,playSound);
+            soundEvents(previous,simulation.weapon(),listener,playSound);
             if (beaconOn && now>=nextPing) {
                 audio.mixer.start(Cue::ring,.52f,beacon,listener);
                 nextPing=now+std::chrono::milliseconds(950);
@@ -196,7 +201,7 @@ void play(HWND window,HDC dc) {
             audio.update(listener);
         }
         last=now;
-        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon(),simulation.score(),review,actorsVisible ? actorTick : -1);
+        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon(),simulation.score(),review,&depot,true,inspect);
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
         ++frames;
         // Keep the desktop test from spinning at uncapped frame rates.
@@ -204,7 +209,9 @@ void play(HWND window,HDC dc) {
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
-                     <<" actorTick="<<actorTick<<" actorsVisible="<<actorsVisible<<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.weapon().impacts
+                     <<" patrolTick="<<depot.units[0].phase<<" guardTick="<<depot.units[1].phase
+                     <<" infantry="<<depot.active<<" waiting="<<depot.units[0].waiting
+                     <<" patrolHits="<<depot.units[0].contacts<<" guardHits="<<depot.units[1].contacts<<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.weapon().impacts
                      <<" eye="<<simulation.player().eye<<" lean="<<simulation.player().lean
                      <<" pip="<<pip<<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
             report=now;

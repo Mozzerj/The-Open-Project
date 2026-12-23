@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <vector>
+#include <span>
 
 namespace top::range {
 struct Vec {
@@ -56,6 +57,7 @@ struct Input {
     int mx{}, my{};
     bool observing{};
     bool selectRifle{},selectOptics{},fire{},reload{};
+    bool toggleFreeze{},toggleInfantry{};
     bool operator==(const Input&) const = default;
 };
 struct Player {
@@ -113,7 +115,7 @@ struct World {
             if (b.hi.y>floor && b.hi.y<=ceiling && overlaps(p,b)) floor=b.hi.y;
         return floor;
     }
-    void updateLean(Player& p,unsigned keys,bool running) const {
+    void updateLean(Player& p,unsigned keys,bool running,std::span<const Box> people={}) const {
         int side=int(bool(keys&leanRight))-int(bool(keys&leanLeft));
         float reach=p.eye<1.f ? .16f : .43f;
         float target=p.grounded && !running ? side*reach : 0;
@@ -130,19 +132,21 @@ struct World {
         };
         float distance=std::abs(next);
         float maxDrop=Player::dip(next);
-        for (const auto& b:solids) {
+        auto sweep=[&](const Box& b) {
             float first=origin.y-padding.y-b.hi.y,last=origin.y+padding.y-b.lo.y;
-            if (last<0 || first>maxDrop) continue;
+            if (last<0 || first>maxDrop) return;
             float begin=first>0 ? arcDistance(first) : 0;
             float end=last<maxDrop ? std::min(distance,arcDistance(last)) : distance;
             Box bounds{b.lo-padding,b.hi+padding};
             bounds.lo.y=bounds.hi.y=origin.y;
             float entry=boxEntry(bounds,origin,dir,end,begin);
             if (entry>=0) distance=entry;
-        }
+        };
+        for(const auto& b:solids) sweep(b);
+        for(const auto& b:people) sweep(b);
         p.lean=std::copysign(distance,next);
     }
-    bool tick(Player& p, Input in) const {
+    bool tick(Player& p, Input in,std::span<const Box> people={}) const {
         if (in.keys & ~validKeys) return false;
         if (in.keys&reset) { p=Player{}; return true; }
         if (in.selectRifle) p.armed=true;
@@ -196,7 +200,11 @@ struct World {
             float floor=support(q,p.grounded ? start+step : q.y);
             if (p.grounded && floor>=start-step && floor<=start+step) q.y=floor;
             Vec raised{p.feet.x,q.y,p.feet.z};
-            if (clear(q,body) && (q.y<=p.feet.y || clear(raised,body))) p.feet=q;
+            // People block horizontal movement but never become stairs.
+            bool occupied=std::any_of(people.begin(),people.end(),[&](const Box& b) {
+                return q.y<b.hi.y && q.y+body>b.lo.y && overlaps(q,b);
+            });
+            if (!occupied && clear(q,body) && (q.y<=p.feet.y || clear(raised,body))) p.feet=q;
             else velocity=0;
         }
         if (p.grounded && (onSolid || p.feet.y>ground(p.feet.x,p.feet.z)))
@@ -224,7 +232,7 @@ struct World {
         }
         p.gait=p.gait+(motion-p.gait)*.19f;
         if (length2(p.gait.x,p.gait.z)<.000001f) p.gait={};
-        updateLean(p,k,running);
+        updateLean(p,k,running,people);
         return true;
     }
 };

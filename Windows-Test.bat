@@ -4,7 +4,7 @@ set "TOP_PUSHED="
 set "TOP_ROOT=%~dp0"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 16
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 17
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -83,7 +83,7 @@ if not "%errorlevel%"=="0" goto :failed
 set "TOP_STAGE=running the desktop window"
 echo Look down and walk to check the body. Equip with 1, fire once and press R to check the low reload.
 echo Rifle lowers beside cover and during sprints. Amber ammo display means check readiness.
-echo F6 freezes the infantry animation. F7 hides or shows both characters.
+echo Hold F near a soldier to inspect. F6 freezes soldiers. F7 removes or restores them and their collision.
 echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB aim, LMB fire, R reload, hold T for scores, F9 reset, M mute, F8 sound test. Tab releases the cursor. Esc closes.
 >> "%TOP_LOG%" echo [4/5] Opening Ridge 01. Press Esc to return.
 build\Ridge.exe >> "%TOP_LOG%" 2>&1

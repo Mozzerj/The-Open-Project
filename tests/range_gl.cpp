@@ -42,7 +42,7 @@ int main(int argc,char** argv) try {
             Renderer plane(eglGetProcAddress,scene,floorSight);
             Player observer;
             observer.pitch=-1.45f;
-            plane.draw(observer,w,h,true,{}, {},false,-1,false);
+            plane.draw(observer,w,h,true,{}, {},false,nullptr,false);
             const auto pixels=plane.capture(w,h);
             int brightest=0,darkest=255,shadow=255;
             for(int y=160;y<560;++y) for(int x=160;x<1120;++x) {
@@ -70,7 +70,9 @@ int main(int argc,char** argv) try {
         };
         if (argc>=2) save(argv[1],first);
         auto actors=[&](Player camera,int tick,int index) {
-            render.draw(camera,w,h,true,{}, {},false,tick);
+            infantry::Depot soldiers;
+            for(auto& unit:soldiers.units) unit.phase=tick%1600;
+            render.draw(camera,w,h,true,{}, {},false,&soldiers);
             auto frame=render.capture(w,h);
             if (index && argc>index) save(argv[index],frame);
             return frame;
@@ -84,6 +86,24 @@ int main(int argc,char** argv) try {
         auto standing=actors(visitor,30,15);
         auto crouched=actors(visitor,430,16);
         CHECK(standing!=crouched && actors(visitor,30,0)==standing);
+        infantry::Depot physical;
+        for(auto& unit:physical.units) unit.phase=30;
+        CHECK(physical.visible(geometry,visitor,3).index==1);
+        auto inspectUnit=[&](bool show) {
+            render.draw(visitor,w,h,true,{}, {},false,&physical,true,show);
+            return render.capture(w,h);
+        };
+        auto kit=inspectUnit(true);
+        CHECK(kit!=standing && inspectUnit(false)==standing);
+        if(argc>=27) save(argv[26],kit);
+        physical.units[1].record(infantry::Region::gear);
+        CHECK(inspectUnit(true)!=kit);
+        physical.units[1].reaction=36;
+        CHECK(inspectUnit(false)!=standing);
+        physical.active=false;
+        render.draw(visitor,w,h);
+        auto clearRoad=render.capture(w,h);
+        CHECK(clearRoad==inspectUnit(true));
         visitor.feet={-.58f,0,11.95f};
         visitor.yaw=-.91f;
         auto walker=actors(visitor,375,17);

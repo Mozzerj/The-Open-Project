@@ -1,4 +1,25 @@
-# Ridge 01 · Low reload and infantry refinement · 23 December 2026
+# Ridge 01 · Physical infantry · 23 December 2026
+
+Launcher 17 follows 0cb715f. Two simulated soldiers now block the player
+and interact with range queries and shots. Hold F to inspect within 3 m.
+
+- soldier.hpp, animation.hpp and world.hpp cover identity, kit, scripted
+  movement, collision, waiting, pose contacts and reactions. rifle.hpp
+  resolves scenery and soldier contacts in order and replays both soldiers.
+- windows.cpp, renderer.hpp, card.hpp, shaders.hpp and sound.hpp add live
+  inspection, range readings and spatial steps. F6 freezes, F7 suspends
+  both bodies and F9 resets. The README links an offscreen inspection.
+- Linux passed python3 tests/build.py --render plus the range test under
+  ASan and UBSan with leak detection disabled. Tests cover blocked patrol
+  recovery, safe restoration, lean limits, stance, gaps, cover, impact
+  records, inspection, audio contacts and replay. The panel trial still
+  scored nine hits and 63 points from ten shots.
+- Limits include scripted routes, fixed equipment, approximate collision
+  volumes and no injury simulation. Next, run the launcher 17 Windows
+  checks in docs/WINDOWS.md before expanding the impact records into
+  persistent medical state.
+
+## Ridge 01 · Low reload and infantry refinement · 23 December 2026
 
 Launcher 16 follows 81eb5d3. The tester preferred a clear sightline
 during reloads. The rifle now dips slightly and stays low near cover.

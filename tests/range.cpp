@@ -91,6 +91,111 @@ void checkFirstPerson() {
     }
 }
 
+void checkDepot(const World& world,const Sight& ridge) {
+    namespace rig=top::range::infantry;
+    Player p;
+    rig::Depot d;
+    int steps=0;
+    for(int i=0;i<1600;++i) {
+        auto previous=d;
+        CHECK(d.tick(world,p,{}));
+        CHECK(!d.units[0].waiting);
+        footfalls(previous,d,[&](Cue cue,float gain,Vec source) {
+            CHECK(cue==Cue::step && gain>0 && source==rig::footprint(d.units[0].phase/50).o);
+            ++steps;
+        });
+    }
+    CHECK(steps==32 && d==rig::Depot{});
+    p.feet={-2.35f,0,10};
+    for(int i=0;i<600;++i) {
+        CHECK(d.tick(world,p,{}));
+        CHECK(!World::overlaps(p.feet,d.units[0].hull()));
+    }
+    CHECK(d.units[0].waiting && d.units[1].phase==600);
+    int held=d.units[0].phase;
+    CHECK(held%50==0);
+    World barricade;
+    barricade.solids.push_back({{-3,0,8},{-2,2,9}});
+    Player away;
+    rig::Depot stopped;
+    for(int i=0;i<300;++i) CHECK(stopped.tick(barricade,away,{}));
+    CHECK(stopped.units[0].waiting && stopped.units[0].feet().z<8);
+    barricade.solids.clear();
+    CHECK(stopped.tick(barricade,away,{}) && !stopped.units[0].waiting);
+    for(int i=0;i<40;++i) CHECK(d.tick(world,p,{right}));
+    CHECK(!d.units[0].waiting && d.units[0].phase>held);
+    // A frozen guard remains solid. Never silently restore inside the player.
+    d=rig::Depot{};
+    d.frozen=true;
+    p=Player{};
+    p.feet.x=2.35f;
+    for(int i=0;i<150;++i) CHECK(d.tick(world,p,{forward|sprint}));
+    CHECK(p.feet.z>=14.18f && p.feet.z<14.27f && p.feet.y==0);
+    Input toggle;
+    toggle.toggleInfantry=true;
+    CHECK(d.tick(world,p,toggle) && !d.active);
+    for(int i=0;i<17;++i) CHECK(d.tick(world,p,{forward}));
+    CHECK(World::overlaps(p.feet,d.units[1].hull()));
+    CHECK(d.tick(world,p,toggle) && d.pending && !d.active);
+    CHECK(d.trace({2.35f,1,17},{0,0,-1},5).index<0);
+    for(int i=0;i<36;++i) CHECK(d.tick(world,p,{back}));
+    CHECK(d.active && !d.pending && d.frozen);
+    p.feet={1.68f,0,13.55f};
+    for(int i=0;i<30;++i) CHECK(d.tick(world,p,{leanRight}));
+    CHECK(p.lean>0 && p.lean<.20f);
+    // The same ray clears the head once the guard crouches.
+    Vec origin{2.35f,1.64f,16},dir{0,0,-1};
+    auto hit=d.trace(origin,dir,4);
+    CHECK(hit.index==1 && hit.region==rig::Region::head && hit.distance>2);
+    CHECK(d.trace(origin,dir,hit.distance-.01f).index<0);
+    d.units[1].phase=430;
+    CHECK(d.trace(origin,dir,4).index<0);
+    d.units[1].phase=0;
+    auto front=rig::Frame{}.turn(-.48f).z;
+    CHECK(d.trace(Vec{2.35f,.12f,13.55f}+front*2,front*(-1),4).index<0);
+    // Intercept a fast round crossing the whole body in one step. Cover
+    // must win when closer, and a soldier cannot add to panel scores.
+    Scene wall(Scene::Empty{});
+    wall.box(2.35f,0,15,2,2,.1f,0xcccccc);
+    Sight cover(wall.mesh);
+    p=Player{};
+    p.feet={2.35f,0,16};
+    CHECK(d.visible(cover,p,3).index<0 && d.visible(ridge,p,3).index==1);
+    Rifle gun;
+    Score score;
+    gun.rounds[0]={origin,dir*420,3};
+    gun.tick(p,{},world,cover,&score,&d);
+    CHECK(gun.impacts==1 && !gun.soldierId && d.units[1].contacts==0);
+    gun.rounds[0]={origin,dir*420,3};
+    gun.tick(p,{},world,ridge,&score,&d);
+    CHECK(gun.impacts==2 && gun.soldierId==2 && d.units[1].contacts==1);
+    CHECK(!gun.panel && !gun.rounds[0].ticks && !score.count && d.units[1].last==rig::Region::head);
+    p.feet.z=14.22f;
+    p.armed=true;
+    p.aim=1;
+    Input aim;
+    aim.observing=aim.fire=true;
+    gun.tick(p,aim,world,ridge,&score,&d);
+    CHECK(gun.blocked && !gun.shots);
+    // Live input, including a multi-tick freeze and a real aimed shot.
+    Simulation sim(world,ridge);
+    Input focus;
+    focus.selectRifle=focus.observing=focus.toggleFreeze=true;
+    focus.mx=221;
+    focus.my=15;
+    for(int i=0;i<3;++i) CHECK(sim.pump(80ms,focus));
+    CHECK(sim.depot().frozen && !focus.toggleFreeze);
+    focus.fire=true;
+    CHECK(sim.pump(30ms,focus));
+    CHECK(sim.depot().units[1].contacts==1 && sim.weapon().soldierId==2);
+    focus.toggleFreeze=true;
+    CHECK(sim.pump(70ms,focus));
+    CHECK(!sim.depot().frozen && sim.depot().units[1].reaction==38);
+    CHECK(sim.pump(50ms,toggle) && !sim.depot().active);
+    Input resetAll{reset};
+    CHECK(sim.pump(10ms,resetAll) && sim.depot()==rig::Depot{} && sim.verify());
+}
+
 int main() {
     checkFirstPerson();
     checkAnimation();
@@ -191,6 +296,7 @@ int main() {
     CHECK(bearing(1.5707963f)==90 && bearing(-3.1415926f)==180);
     Player observer;
     Sight ridge(scene.mesh);
+    checkDepot(world,ridge);
     // Between the container stacks the shot should produce early reflections.
     ears.feet.z=9;
     fireReflections(mix,ears,ridge);
@@ -534,5 +640,5 @@ int main() {
         CHECK(session.pump(10ms,input));
     }
     CHECK(session.verify());
-    std::cout<<"PASS 3D scoring, sound cues, rifle, lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
+    std::cout<<"PASS infantry collision, pose hits, replay, 3D scoring, sound cues, rifle, lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
 }

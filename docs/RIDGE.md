@@ -40,17 +40,17 @@ an empty magazine, reloading and active sprinting prevent firing. Reset
 clears the rifle, all shots in flight and the last impact.
 
 The rifle checks the requested raised pose every armed tick. Two rays
-test the static mesh along the eye-to-muzzle line and the barrel axis.
+test scenery and posed soldiers along the eye-to-muzzle line and the barrel axis.
 Expanded collision boxes approximate the width of the weapon. The check
 extends 2 cm beyond the muzzle on approach and 8 cm while blocked so
 small movements do not cause repeated raising and lowering. The rifle
 also lowers on a sprint. Blocked clicks are discarded, including during
 the return to ready. Holding aim restores the sight when clear.
 
-The sight and projectiles share the static triangle index. A fired
+The sight and projectiles share the static triangle index and soldier contact tests. A fired
 round advances under gravity using segment tests each tick. A surface
 stops the round.
-Rounds expire after 80 ticks. The latest hit is highlighted in world
+Rounds expire after 80 ticks. The latest scenery hit is highlighted in world
 space for 0.9 seconds. Input replay compares the entire rifle state,
 including active rounds. The simulation has no graphics dependency.
 
@@ -166,11 +166,11 @@ the eye through the open centre of the reticle. It rejects missed bounds
 and tests the remaining triangles on both sides. Range is the nearest
 visible surface along the ray, rounded to metres. The display shows
 dashes for a miss. Glass, foliage and distant scenery count as opaque.
-The reading is display-only and covers static geometry. There is no GPU
+The reading uses the nearest scenery or soldier contact. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm build/feet.ppm build/knees.ppm build/release.ppm build/removed.ppm build/floor.ppm build/step.ppm build/armed.ppm build/change.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm build/feet.ppm build/knees.ppm build/release.ppm build/removed.ppm build/floor.ppm build/step.ppm build/armed.ppm build/change.ppm build/inspection.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Player body
@@ -189,12 +189,32 @@ limited to 20 cm down and 22 cm up. Visible gaps can remain on steep
 slopes and at drops. Hands use fixed finger
 poses. Equipment switching is instant.
 
-## Infantry animation preview
+## Physical infantry
 
-The desktop client advances the two characters at the simulation tick
-rate of 100 Hz. F6 pauses this clock while the camera stays free. F7
-toggles drawing. Neither control changes the input replay or range score.
-Movement, bullets and rangefinder rays pass through the models.
+**soldier.hpp** owns two fixed identities, each with a kit, script phase,
+wait flag, impact history and short reaction timer. The common 100 Hz
+simulation advances these records and checks them during replay. The
+Windows client plays spatial footfalls at patrol foot contacts. The
+renderer uses the same poses for normal and magnified views.
+
+The player moves against the previous soldier positions. Each movement
+box spans 62 cm horizontally and 1.86 m vertically even when crouching.
+It blocks horizontal travel and limits lean without becoming a step.
+The patrol checks the next footfall before setting off and checks each
+tick in case the player moves into its path. An abrupt interruption can
+still pause a step in midair. There is no route planning.
+
+Projectiles, muzzle checks, inspection and ranging use oriented boxes
+attached to the current body and equipment pose. These approximate the
+mesh. A nearer static surface takes precedence. A soldier contact ends
+the round, records a region and triggers a 45-tick flinch. It never adds
+panel points. Kit is fixed and has no armour or inventory simulation.
+Hold F within three metres with a clear view to inspect a soldier.
+
+F6 freezes the scripts and reaction timers while leaving collisions
+active. F7 suspends both soldiers including their collision and trace
+queries. Restoring waits until the player clears both positions. F9
+restores the initial state. Replay includes all three controls.
 
 Each model has 16 rigid sections. The walker alternates planted feet
 every half second and turns in four steps at each end of a 16-second

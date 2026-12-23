@@ -10,9 +10,16 @@ a graphics context. The desktop client adds an OpenGL view.
 
 The soldier on the left [walks and turns](docs/infantry-walk.jpg).
 The [guard on the right](docs/infantry-guard.jpg) scans the road, raises
-the rifle and [crouches](docs/infantry-crouch.jpg). Press **F6** to freeze
-or resume both animations and **F7** to hide or show the models. These
-scripted characters have no collision, AI or hit detection yet.
+the rifle and [crouches](docs/infantry-crouch.jpg). Both soldiers block
+movement and intercept rounds. Step into the patrol route to make the
+walker wait. Step aside to let the patrol continue.
+
+Look at a soldier within three metres and hold **F** to [inspect equipment
+and impacts](docs/infantry-inspect.jpg). **F6** freezes both soldiers in
+place. **F7** removes or restores them, including collisions. **F9**
+resets both soldiers and the range. Behaviour is scripted. Impacts cause
+a brief flinch and leave a record until reset. Wounds and medical
+treatment are planned.
 
 ## Windows quick start
 

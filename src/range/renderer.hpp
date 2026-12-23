@@ -55,7 +55,8 @@ class Renderer {
     infantry::FirstPerson body{patrol};
     UInt bodyVao{},bodyBuffer{};
     std::vector<infantry::BodyVertex> animated,local;
-    std::int64_t lastPose=-1;
+    infantry::Depot lastPose{};
+    bool poseUploaded=false;
     void layout(int stride=sizeof(Vertex)) {
         for (UInt i=0;i<3;++i) {
             VertexAttribPointer(i,i==2?1:3,0x1406,0,stride,
@@ -70,17 +71,19 @@ class Renderer {
                             reinterpret_cast<void*>(offsetof(BodyVertex,pattern)));
         EnableVertexAttribArray(3);
     }
-    void updateActors(std::int64_t tick) {
-        if (tick==lastPose) return;
+    void updateActors(const infantry::Depot& depot) {
+        if (poseUploaded && depot==lastPose) return;
         animated.clear();
-        patrol.skin(infantry::animate(0,tick),animated);
-        guard.skin(infantry::animate(1,tick),animated);
+        patrol.skin(depot.units[0].pose(),animated);
+        guard.skin(depot.units[1].pose(),animated);
         BindBuffer(0x8892,actorBuffer);
         BufferData(0x8892,animated.size()*sizeof(infantry::BodyVertex),animated.data(),0x88E0);
-        lastPose=tick;
+        lastPose=depot;
+        poseUploaded=true;
     }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
+    Card::Inspection cachedUnit{};
     int pose{},strike{},status{},lowReady{};
     int scale{},instrument{},lens{},effects{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
@@ -213,12 +216,13 @@ public:
         DeleteProgram(program);
     }
     void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={},
-              const Score& score={},bool review=false,std::int64_t actorTick=-1,bool showBody=true) {
+              const Score& score={},bool review=false,const infantry::Depot* depot=nullptr,bool showBody=true,bool inspect=false) {
         if (width<=0 || height<=0) return;
         static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
         Uniform1i(hitCount,score.count);
         if (score.count) Uniform3fv(hitList,score.count,&score.hits.front().x);
-        if (actorTick>=0) updateActors(actorTick);
+        bool present=depot && depot->active;
+        if (present) updateActors(*depot);
         auto at=p.camera();
         auto axis=p.viewRight();
         auto look=p.look();
@@ -247,7 +251,7 @@ public:
             Enable(depth_test);
             Uniform1i(mode,1);
             DrawArrays(triangles,0,vertices);
-            if (actorTick>=0) {
+            if (present) {
                 BindVertexArray(actorVao);
                 Uniform1i(mode,9);
                 DrawArrays(triangles,0,int(animated.size()));
@@ -255,11 +259,11 @@ public:
                 DrawArrays(triangles,0,int(animated.size()));
                 BindVertexArray(vao);
             }
-            if (gun.mark>53) particles(6,16);
+            if (gun.mark>53 && !gun.soldierId) particles(6,16);
         };
         Uniform3f(effects,gun.flashTicks()*.25f,(90-gun.mark)*.01f,gun.panel ? 1.f : 0.f);
         Uniform3f(strike,gun.impact.x,gun.impact.y,gun.impact.z);
-        Uniform3f(status,float(gun.ammo),float(gun.reserve),float(gun.mark));
+        Uniform3f(status,float(gun.ammo),float(gun.reserve),gun.soldierId ? 0.f : float(gun.mark));
         float lowering=std::sin(3.14159265f*gun.loading/Rifle::reloadTime);
         Uniform1f(lowReady,p.lowered);
         Uniform3f(pose,p.aim,p.kick,lowering);
@@ -272,7 +276,12 @@ public:
             view(Player::zoom,pip ? diameter*.40f : 0);
             Disable(depth_test);
             Uniform1i(mode,3);
-            Uniform3f(instrument,float(bearing(p.yaw)),sight.measure(p),float(std::min(width,height)));
+            float range=sight.measure(p);
+            if(present) {
+                auto contact=depot->trace(at,look,range<0 ? 500.f : range,.08f);
+                if(contact.index>=0) range=contact.distance;
+            }
+            Uniform3f(instrument,float(bearing(p.yaw)),range,float(std::min(width,height)));
             DrawArrays(triangles,0,3);
         }
         if (showBody && !p.observing) {
@@ -293,17 +302,26 @@ public:
             Uniform1i(mode,5);
             DrawArrays(triangles,0,3);
         }
-        if (review) {
-            if (cachedShots!=gun.shots || cachedScore!=score) {
-                Card card(score,gun.shots);
+        Card::Inspection info;
+        if(inspect && present && !review && !p.observing) {
+            auto contact=depot->visible(sight,p,3.f);
+            if(contact.index>=0) {
+                const auto& u=depot->units[contact.index];
+                info={u.id,u.contacts,u.kit,u.last,depot->frozen,u.waiting};
+            }
+        }
+        if (review || info.id) {
+            if (cachedUnit!=info || (review && (cachedShots!=gun.shots || cachedScore!=score))) {
+                Card card=review ? Card(score,gun.shots) : Card(info);
                 ActiveTexture(0x84C1);
                 TexImage2D(texture,0,0x8051,Card::width,Card::height,0,0x1907,0x1401,card.pixels.data());
                 ActiveTexture(0x84C0);
                 cachedShots=gun.shots;
                 cachedScore=score;
+                cachedUnit=info;
             }
             Disable(depth_test);
-            Uniform1i(mode,8);
+            Uniform1i(mode,review ? 8 : 10);
             DrawArrays(triangles,0,3);
         }
         check("Scene");

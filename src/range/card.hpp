@@ -1,5 +1,6 @@
 #pragma once
 #include "score.hpp"
+#include "soldier.hpp"
 #include <cstdint>
 #include <string>
 
@@ -69,6 +70,28 @@ class Card {
 public:
     static constexpr int width=1024,height=512;
     std::vector<std::uint8_t> pixels;
+    struct Inspection {
+        int id{},contacts{};
+        infantry::Kit kit{};
+        infantry::Region last{};
+        bool frozen{},waiting{};
+        bool operator==(const Inspection&) const = default;
+    };
+    // The bottom strip shares the review texture. Leave the sightline free.
+    explicit Card(const Inspection& info) : pixels(width*height*3) {
+        rect(210,378,604,108,ink);
+        rect(210,378,4,108,gold);
+        label(230,394,info.id==1 ? "01 / PATROL" : "02 / GUARD",3,paper);
+        label(635,397,info.frozen ? "FROZEN" : info.waiting ? "WAITING" :
+              info.id==1 ? "PATROLLING" : "ON GUARD",2,gold);
+        std::string kit;
+        if(info.kit.carbine) kit+="CARBINE   ";
+        if(info.kit.helmet) kit+="HELMET   ";
+        if(info.kit.carrier) kit+="VEST   ";
+        label(230,429,kit+std::to_string(info.kit.spareMagazines)+" SPARE MAGS",2,muted);
+        constexpr const char* parts[]{"NONE","HEAD","TORSO","ARM","LEG","GEAR"};
+        label(230,456,"IMPACTS  "+std::to_string(info.contacts)+"     LAST  "+parts[int(info.last)],2,paper);
+    }
     Card(const Score& score,int shots) : pixels(width*height*3) {
         rect(0,0,width,height,ink);
         rect(0,0,width,5,gold);

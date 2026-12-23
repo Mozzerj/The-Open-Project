@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 16**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 17**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
@@ -25,17 +25,26 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 4. Press **Esc** and check the replay verdict in Windows-Test.log.
    Send a screenshot or short clip if you spot an awkward pose.
 
-## Infantry animation check
+## Physical infantry check
 
-1. Watch the soldier by the red container for 16 seconds. Look for a
-   planted boot during each step. The head should lead each turn.
-2. Watch the guard on the right raise the rifle, crouch and stand.
-   Press **F6** mid-crouch and walk around the frozen pose to check
-   the knees, hand grips and shadows. Press **F6** again to resume.
-3. Press **F7** to hide both characters and their shadows for the range
-   checks. Press it again to bring them back. The models are visual only.
-   If you see a glitch, send a screenshot and Windows-Test.log so the
-   animation tick can help locate the pose.
+1. Stand in the left soldier's path by the red container. Listen for
+   footsteps from the boots. Check that the patrol waits, the guard keeps
+   moving and the patrol resumes when you step aside.
+2. Face a soldier within three metres and hold **F** with the rangefinder
+   lowered. Check the ID, role, equipment, status and impact count. Turn
+   away or step out of reach and the strip should disappear.
+3. Press **F6** while the guard is standing. Walk towards the guard and
+   try leaning. The frozen soldier should still block you. Back away and
+   use **2** and right mouse to compare the range on the soldier and the
+   road beyond. Press **F6** again to resume.
+4. From several metres away, use **1** and fire a test shot at a soldier.
+   Check for a brief flinch. Approach and hold **F** to check the new
+   impact count and last contact region. **T** should show a shot but
+   no panel hit. There are no injuries or deaths in this build.
+5. Press **F7** to remove both soldiers. Stand where the guard was and
+   press **F7** again. Both should return once you move clear. Use **F9**
+   to reset, then **F7** for an empty range. **Esc** ends the run and
+   verifies replay. Send Windows-Test.log if anything behaves unexpectedly.
 
 ## Range card check
 

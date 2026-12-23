@@ -2,7 +2,7 @@
 #include "rifle.hpp"
 
 namespace top::range {
-enum class Cue { shot, release, insert, click, thud, ring, count };
+enum class Cue { shot, release, insert, click, thud, ring, step, count };
 constexpr int sampleRate=48000;
 using Clip=std::vector<std::int16_t>;
 
@@ -33,6 +33,12 @@ inline Clip synthesize(Cue cue) {
         case Cue::ring:
             v=.8f*n*decay(110)+(.36f*tone(917)+.21f*tone(1543)+.12f*tone(2417))*decay(8);
             break;
+        case Cue::step: {
+            float scuff=std::max(0.f,t-.043f);
+            v=(1.7f*low+.57f*tone(84))*decay(39);
+            if(scuff>0) v+=(.83f*mid+.09f*n)*std::exp(-scuff*29);
+            break;
+        }
         case Cue::thud:
             v=(2*mid+.4f*tone(155))*decay(46)+.32f*n*decay(27);
             break;
@@ -138,6 +144,16 @@ public:
             out[i]=std::int16_t(std::clamp(sum[i],-32767.f,32767.f));
     }
 };
+
+// At most eight ticks elapse per pump, well below a 50-tick stride.
+template<class Play>
+void footfalls(const infantry::Depot& before,const infantry::Depot& now,Play play) {
+    if(!before.active || !now.active || now.frozen) return;
+    int a=before.units[0].phase,b=now.units[0].phase;
+    if(a/50==b/50 || (b-a+1600)%1600>8) return;
+    auto at=infantry::footprint(b/50).o;
+    play(Cue::step,.46f,at);
+}
 
 // Only live transitions generate cues. Replaying simulation input is silent.
 template<class Play>
