@@ -4,6 +4,7 @@
 #include "../src/range/audio_events.hpp"
 #include "../src/range/weapon_view.hpp"
 #include "../src/range/effects.hpp"
+#include "../src/range/smoke.hpp"
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -307,7 +308,21 @@ void checkBlasts() {
     hits.add({1,1,0},Surface::demonstration,0,{3,-1,-4});
     auto first=early.update(hits.view());
     CHECK(first.lights.size()==1 && first.particles.size()==284);
+    SmokeGrid grid;
+    grid.build(first.particles);
+    CHECK(grid.sprites.size()==172 && grid.cells.size()==48*48*48);
     auto smoke=first.particles.front();
+    std::array parcels{smoke,smoke};
+    grid.build({parcels.data(),1});
+    constexpr int mid=SmokeGrid::side/2;
+    constexpr auto centre=SmokeGrid::index(mid,mid,mid);
+    float density=grid.cells[centre].smoke;
+    CHECK(density>0 && grid.cells[SmokeGrid::index(mid,mid,0)].smoke==0);
+    grid.build(parcels);
+    CHECK(grid.cells[centre].smoke==2*density && grid.sprites.empty());
+    parcels[0].style.z=0;
+    grid.build({parcels.data(),1});
+    CHECK(grid.cells.empty() && grid.sprites.size()==1);
     CHECK(smoke.style.x==float(ParticleKind::smoke));
     CHECK(first.particles.back().style.x==float(ParticleKind::flash));
     CHECK(std::abs(smoke.point.x-(1-.36f*.6f))<.0001f && std::abs(smoke.point.z-.36f*.8f)<.0001f);
@@ -331,6 +346,10 @@ void checkBlasts() {
     CHECK(caughtUp.lights.empty() && current.lights.empty());
     CHECK(current.particles.size()==528 && caughtUp.particles==current.particles);
     CHECK(current.particles.front().style.y==.25f);
+    SmokeGrid delayed;
+    grid.build(current.particles);
+    delayed.build(caughtUp.particles);
+    CHECK(grid.cells==delayed.cells && current.flow==caughtUp.flow);
     auto blown=gust.update(hits.view(),nullptr,{-4,0,0});
     CHECK(blown.particles.front().point.x<current.particles.front().point.x);
     hits.tick=350;

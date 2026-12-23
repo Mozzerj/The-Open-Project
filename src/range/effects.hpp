@@ -34,6 +34,7 @@ public:
         frame.particles.clear();
         frame.lights.clear();
         frame.soft=false;
+        frame.flow=(wind+Vec{0,.72f,0})*(float(log.tick)*.01f);
         for(auto& e:active) {
             auto ticks=log.tick-e.born;
             if(ticks>=(e.blast ? 600 : 120)) {

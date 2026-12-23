@@ -11,7 +11,8 @@ The pale steel plates on the left spark and ring. The four bullseyes
 ahead record scores. Fire into the dirt in quick succession to see
 overlapping impacts. Shoot the **yellow X on the right** to test the
 flash, bouncing debris, dust, drifting smoke and delayed sound. Each
-impact emits independently simulated particles. The blast
+impact emits independently simulated particles. Blast smoke, dust and
+soil form a 3D volume shared by the main view and the optic. The blast
 is an effects test with no damage or destruction.
 
 ![In-engine blast at the marked plate](docs/range-blast.gif)

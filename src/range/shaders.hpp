@@ -212,7 +212,9 @@ vec3 surfaceColour(){
     if(kind==11) paint=paint*vec3(1.11,1.,.96)+vec3(.03,.017,.012);
     return mix(paint,colour,smoothstep(.5,1.9,length(fwidth(uv))));
 }
+vec4 plume();
 void main(){
+    if(mode==10){ outputColour=plume(); return; }
     if(mode==0) return;
     if(mode==8){
         vec2 uv=(gl_FragCoord.xy-lens.xy)/min(lens.x*.92,lens.y*1.8);
@@ -237,7 +239,7 @@ void main(){
             // used for this view. Fade through cover edges and terrain.
             float depth=texelFetch(opaqueDepth,ivec2(gl_FragCoord.xy),0).r;
             float gap=.080013/(1.00016-depth)-1./gl_FragCoord.w;
-            float fade=smoothstep(0.,kind==3 || kind==5 ? .18 : .65,gap);
+            float fade=smoothstep(0.,.18,gap);
             vec2 q=uv*1.85+colour.xy*58.-vec2(.17,.47)*age;
             vec2 curl=eddy(q*1.7+age*.24);
             q+=curl*.79;
@@ -252,9 +254,7 @@ void main(){
                 tint=mix(vec3(.28,.18,.10),vec3(1.,.67,.27),smoothstep(.12,.51,hot));
                 tint=mix(tint,vec3(1.,.99,.91),smoothstep(.52,.91,hot));
             } else {
-                vec3 shade=kind==1 ? vec3(.34,.29,.235) : kind==2 ? vec3(.105,.104,.098) : vec3(.105,.082,.062);
-                vec3 sunlit=kind==1 ? vec3(.87,.81,.7) : kind==2 ? vec3(.685,.669,.63) : vec3(.54,.45,.345);
-                tint=mix(shade,sunlit,light);
+                tint=mix(vec3(.105,.082,.062),vec3(.54,.45,.345),light);
                 tint+=vec3(.84,.49,.21)*exp(-age*25.);
             }
             outputColour=vec4(tint,world.z*density*fade);

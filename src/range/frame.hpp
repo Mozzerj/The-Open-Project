@@ -17,6 +17,7 @@ struct Light { Vec point; float intensity; };
 struct EffectFrame {
     std::vector<ParticleSprite> particles;
     bool soft{};
+    Vec flow{};
     std::vector<Light> lights;
 };
 

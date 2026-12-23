@@ -1,4 +1,20 @@
-# Ridge · Stateful contact particles · 23 December 2026
+# Ridge · Particle-driven volumetric smoke · 23 December 2026
+
+The owner found flat blast smoke unconvincing. **effects.hpp** and
+**frame.hpp** pass wind drift to presentation. **smoke.hpp** builds
+one density grid per active frame. **renderer.hpp**, **shaders.hpp**
+and **smoke_shader.hpp** integrate the plume for each view. The existing
+particles still drive the effect. Gameplay and controls are unchanged.
+See the [range capture](range-blast.gif) and [measurements](results/ridge-volume.md).
+
+Linux regression and sanitizer checks passed. Only live blast frames
+changed. The software-rendered median cost rose 46% for the blast workload.
+Native GPU cost remains open. In PowerShell run `.\Windows-Test.bat`,
+shoot the yellow X several times, then switch to the rangefinder and
+check for stutter or visible layers as you move sideways. Exit with Esc
+and keep Windows-Test.log.
+
+## Ridge · Stateful contact particles · 23 December 2026
 
 The owner requested live particles for the effects. **particles.hpp**
 now emits and integrates individual particles for blasts, steel and dirt.

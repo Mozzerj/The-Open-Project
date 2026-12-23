@@ -444,12 +444,48 @@ int main(int argc,char** argv) try {
             CHECK(test.pump(std::chrono::milliseconds(10),aim));
             if(i==22) CHECK(show(28)!=detonation);
             if(i==96) CHECK(show(29)!=detonation);
-            if(i==350) show(30);
+            if(i==350) {
+                show(30);
+                // Only the rising smoke remains. Check both projections
+                // and a second viewpoint without advancing simulation.
+                optic.yaw=.46f;
+                optic.pitch=.16f;
+                const auto plume=throughLens(true,w);
+                bay.draw(optic,w,h,true,{}, {},false,{},false);
+                const auto bare=bay.capture(w,h);
+                bool inLens=false;
+                for(int y=h/2-90;y<h/2+90;++y) for(int x=w/2-90;x<w/2+90;++x) {
+                    int red=4*(y*w+x);
+                    if(plume[red]!=bare[red]) inLens=true;
+                }
+                CHECK(inLens);
+                CHECK(throughLens(true,w)==plume);
+                Player side;
+                side.feet={22,0,-6};
+                side.yaw=-1.57f;
+                side.pitch=.24f;
+                bay.draw(side,w,h,false,{}, {},false,{},false,test.contacts());
+                const auto profile=bay.capture(w,h);
+                bay.draw(side,w,h,false,{}, {},false,{},false);
+                CHECK(profile!=bay.capture(w,h));
+            }
         }
         auto clear=show(31);
         bay.draw({},w,h,true,{}, {},false,test.actors().view());
         CHECK(clear==bay.capture(w,h));
         CHECK(test.verify());
+    }
+    {
+        Scene wall(Scene::Empty{});
+        wall.box(0,-10,15,30,25,.5f,0x999999);
+        Presentation covered(eglGetProcAddress,wall.world,wall.collision,wall.mesh);
+        Contacts blast;
+        blast.add({0,1,-6},Surface::demonstration);
+        blast.tick=350;
+        covered.draw({},w,h,false,{}, {},false,{},false);
+        auto opaque=covered.capture(w,h);
+        covered.draw({},w,h,false,{}, {},false,{},false,blast.view());
+        CHECK(opaque==covered.capture(w,h));
     }
     eglMakeCurrent(d,nullptr,nullptr,nullptr);
     eglDestroyContext(d,context);

@@ -2,6 +2,8 @@
 #include "frame.hpp"
 #include "card.hpp"
 #include "shaders.hpp"
+#include "smoke.hpp"
+#include "smoke_shader.hpp"
 #include <array>
 #include <cstddef>
 #include <iostream>
@@ -37,6 +39,8 @@ using Byte = unsigned char;
  F(void,BufferData,UInt,std::ptrdiff_t,const void*,UInt) \
  F(void,VertexAttribPointer,UInt,int,UInt,Byte,int,const void*) F(void,EnableVertexAttribArray,UInt) \
  F(void,GenTextures,int,UInt*) F(void,BindTexture,UInt,UInt) F(void,TexParameteri,UInt,UInt,int) \
+ F(void,TexImage3D,UInt,int,int,int,int,int,int,UInt,UInt,const void*) \
+ F(void,TexSubImage3D,UInt,int,int,int,int,int,int,int,UInt,UInt,const void*) \
  F(void,TexImage2D,UInt,int,int,int,int,int,UInt,UInt,const void*) \
  F(void,GenFramebuffers,int,UInt*) F(void,BindFramebuffer,UInt,UInt) \
  F(void,FramebufferTexture2D,UInt,UInt,UInt,UInt,int) F(UInt,CheckFramebufferStatus,UInt) \
@@ -51,6 +55,9 @@ class Renderer {
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
     UInt spriteVao{},spriteBuffer{};
+    SmokeGrid smoke;
+    UInt densityMap{},curlMap{};
+    int volumeMin{},volumeSize{},flow{};
     UInt depthCopy{},turbulence{};
     int depthWidth{},depthHeight{},lightCount{};
     UInt sheet{},actorVao{},actorBuffer{},bodyVao{},bodyBuffer{};
@@ -83,7 +90,8 @@ class Renderer {
     }
     void compile(UInt kind,const char* code) {
         auto shader=CreateShader(kind);
-        ShaderSource(shader,1,&code,nullptr);
+        const char* sources[]{code,smoke_source};
+        ShaderSource(shader,kind==0x8B30 ? 2 : 1,sources,nullptr);
         CompileShader(shader);
         int ok=0;
         GetShaderiv(shader,0x8B81,&ok);
@@ -110,6 +118,38 @@ class Renderer {
         for(UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601);
         TexImage2D(texture,0,0x822B,128,128,0,0x8227,0x1401,field.data()); // RG8
         ActiveTexture(0x84C0);
+    }
+    void uploadSmoke(Vec drift) {
+        constexpr UInt tex3D=0x806F;
+        constexpr int n=SmokeGrid::side;
+        static_assert(sizeof(SmokeGrid::Cell)==3*sizeof(float));
+        auto bind=[&](UInt& id) {
+            GenTextures(1,&id);
+            BindTexture(tex3D,id);
+            for(UInt key:{0x2800,0x2801}) TexParameteri(tex3D,key,0x2601);
+        };
+        ActiveTexture(0x84C4);
+        if(!densityMap) {
+            bind(densityMap);
+            for(UInt key:{0x2802,0x2803,0x8072}) TexParameteri(tex3D,key,0x812D);
+            TexImage3D(tex3D,0,0x881B,n,n,n,0,0x1907,0x1406,nullptr); // RGB16F
+        }
+        TexSubImage3D(tex3D,0,0,0,0,n,n,n,0x1907,0x1406,smoke.cells.data());
+        if(!curlMap) {
+            ActiveTexture(0x84C5);
+            bind(curlMap);
+            std::vector<Byte> field(32*32*32*4);
+            std::uint32_t random=13591;
+            for(auto& v:field) {
+                random=random*1664525u+1013904223u;
+                v=Byte(random>>24);
+            }
+            TexImage3D(tex3D,0,0x8058,32,32,32,0,0x1908,0x1401,field.data());
+        }
+        ActiveTexture(0x84C0);
+        Uniform3f(volumeMin,smoke.origin.x,smoke.origin.y,smoke.origin.z);
+        Uniform3f(volumeSize,smoke.size.x,smoke.size.y,smoke.size.z);
+        Uniform3f(flow,drift.x,drift.y,drift.z);
     }
     // Copy opaque depth once per projection, only when a blast needs it.
     void captureDepth(int width,int height) {
@@ -184,6 +224,11 @@ public:
         lightCount=GetUniformLocation(program,"lightCount");
         Uniform1i(GetUniformLocation(program,"opaqueDepth"),2);
         Uniform1i(GetUniformLocation(program,"turbulence"),3);
+        Uniform1i(GetUniformLocation(program,"medium"),4);
+        Uniform1i(GetUniformLocation(program,"curlField"),5);
+        volumeMin=GetUniformLocation(program,"volumeMin");
+        volumeSize=GetUniformLocation(program,"volumeSize");
+        flow=GetUniformLocation(program,"flow");
         createTurbulence();
         status=GetUniformLocation(program,"status");
         lens=GetUniformLocation(program,"lens");
@@ -241,6 +286,8 @@ public:
     ~Renderer() {
         UseProgram(0);
         DeleteFramebuffers(1,&fbo);
+        DeleteTextures(1,&densityMap);
+        DeleteTextures(1,&curlMap);
         DeleteTextures(1,&turbulence);
         DeleteTextures(1,&depthCopy);
         DeleteTextures(1,&sheet);
@@ -295,7 +342,10 @@ public:
             DepthMask(1);
             Disable(blend);
         };
-        const auto& sprites=frame.fx.particles;
+        if(frame.fx.soft) smoke.build(frame.fx.particles);
+        bool volume=frame.fx.soft && !smoke.cells.empty();
+        if(volume) uploadSmoke(frame.fx.flow);
+        const auto& sprites=volume ? smoke.sprites : frame.fx.particles;
         if(!sprites.empty()) {
             BindBuffer(0x8892,spriteBuffer);
             BufferData(0x8892,sprites.size()*sizeof(ParticleSprite),sprites.data(),0x88E0);
@@ -319,6 +369,15 @@ public:
                 BindVertexArray(vao);
             }
             if(frame.fx.soft) captureDepth(width,height);
+            if(volume) {
+                Disable(depth_test);
+                Enable(0x0BE2);
+                BlendFunc(1,0x0303); // premultiplied scattering and transmittance
+                Uniform1i(mode,10);
+                DrawArrays(triangles,0,3);
+                Disable(0x0BE2);
+                Enable(depth_test);
+            }
             if(!sprites.empty()) particles(6,int(sprites.size()));
         };
         // Keep the four strongest contributions under overload.

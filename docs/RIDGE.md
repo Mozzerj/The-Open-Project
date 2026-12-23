@@ -147,7 +147,8 @@ samples initial conditions once and advances velocity, position and size
 in 10 ms steps. Drag pulls particles towards local air velocity. Each
 particle has its own remaining lifetime. Late updates catch up to the
 current tick. Repeated draws at the same tick leave motion unchanged.
-The renderer uploads one instance buffer for all live impact particles.
+The renderer splits the live particles into a volume and an instance
+buffer for debris, spray, flash and ordinary impacts.
 Its vertex shader projects and orients the sprites for each camera.
 The shader neither emits particles nor calculates their trajectories.
 The renderer selects the four strongest transient lights per frame.
@@ -165,13 +166,19 @@ while hotter smoke rises and drifts in the range's fixed breeze.
 The last smoke particles retire after six seconds.
 The mixer delays the existing two-second blast clip by distance.
 
-The renderer copies opaque depth for each active blast view, reusing the
-same depth texture between projections. This softens intersections with
-terrain and cover. It samples a shared noise texture for turbulent edges.
+**smoke.hpp** deposits blast smoke, low dust and heavy soil into
+separate channels of a 48³ grid around the active particles. Repeated
+blasts at the plate add density in the same cells. Both views use one
+upload. **smoke_shader.hpp** traces rays through that grid up to the
+nearest opaque surface in each view. Wind carries the 3D noise pattern.
+Dense regions attenuate sunlight and the flash lights the cloud briefly.
+The renderer draws remaining particles afterwards, so fine spray can
+appear in front of smoke even if it originated behind it.
+
 The effect assumes a level, dry floor. Debris is cosmetic, smoke has no
 gameplay visibility field and the light does not cast new shadows.
 There is no blast damage, fragmentation simulation or structural response.
-See [particle checks and timing](results/ridge-particles.md).
+See [particle checks](results/ridge-particles.md) and [volume checks and timing](results/ridge-volume.md).
 
 ## Lean and prone
 
