@@ -3,6 +3,7 @@
 #include <windows.h>
 #include "../peak_memory.hpp"
 #include "renderer.hpp"
+#include "audio_windows.hpp"
 #include <stdexcept>
 #include <thread>
 
@@ -10,7 +11,7 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
-bool pip=true;
+bool pip=true, muted=false;
 bool running=true, focused=false, captured=false, restart=true;
 
 void require(bool ok,const char* operation) {
@@ -89,6 +90,10 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                         controls.selectOptics=key=='2';
                     }
                     if (key=='R') controls.reload=true;
+                    if (key=='M') {
+                        muted=!muted;
+                        std::cout<<"Audio muted="<<muted<<std::endl;
+                    }
                     if (key=='P') pip=!pip;
                     if (key==VK_F9) controls.keys|=reset;
                 }
@@ -117,6 +122,8 @@ void play(HWND window,HDC dc) {
     Renderer renderer(resolve,scene.mesh,geometry);
     scene.mesh.clear();
     scene.mesh.shrink_to_fit();
+    Audio audio;
+    std::cout<<"Audio "<<(audio.available() ? "XAudio2 ready" : "unavailable, continuing silently")<<std::endl;
     RAWINPUTDEVICE mouse{1,2,0,window};
     require(RegisterRawInputDevices(&mouse,1,sizeof(mouse))!=FALSE,"Raw mouse");
     ShowWindow(window,SW_SHOW);
@@ -136,6 +143,7 @@ void play(HWND window,HDC dc) {
         if (!running) break;
         RECT client{};
         GetClientRect(window,&client);
+        audio.mute(muted || !captured || !focused);
         if (!captured || !focused || IsIconic(window) || !client.right || !client.bottom) {
             SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Click to resume");
             WaitMessage();
@@ -145,12 +153,15 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F9 reset  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F9 reset  /  M mute  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
+        const Rifle previous=simulation.weapon();
         if (!simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls))
             throw std::runtime_error("Simulation rejected an input");
+        if (!muted) soundEvents(previous,simulation.weapon(),simulation.player().camera(),
+            [&](Cue cue,float gain) { audio.play(cue,gain); });
         last=now;
         renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon());
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");

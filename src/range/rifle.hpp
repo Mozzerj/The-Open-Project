@@ -13,11 +13,14 @@ struct Rifle {
     std::array<Round,7> rounds{};
     static_assert(7*interval>=lifetime);
     Vec impact{};
-    bool blocked{};
+    bool blocked{},panel{};
+    int emptyClicks{};
+    int flashTicks() const { return std::max(0,cooldown-interval+4); }
     int ammo=capacity,reserve=60,cooldown{},loading{},mark{},shots{},impacts{};
     bool operator==(const Rifle&) const = default;
 
-    void hit(Vec at) {
+    void hit(Vec at,int material) {
+        panel=material==8;
         impact=at;
         mark=90;
         ++impacts;
@@ -60,7 +63,9 @@ struct Rifle {
         blocked=p.armed && obstructed(world,geometry,eye,dir,offset,blocked ? .08f : .02f);
         float low=blocked || sprinting ? 1.f : 0.f;
         p.lowered=p.armed ? p.lowered+std::clamp(low-p.lowered,-.07f,.12f) : 0;
-        if (ready && !blocked && p.lowered==0 && input.fire && !cooldown && ammo) {
+        bool trigger=ready && !blocked && p.lowered==0 && input.fire && !cooldown;
+        if (trigger && !ammo) ++emptyClicks;
+        if (trigger && ammo) {
             rounds[shots%rounds.size()]={eye+offset,dir*420.f,lifetime};
             p.kick+=.024f-.010f*p.aim;
             ++shots;
@@ -73,9 +78,10 @@ struct Rifle {
             round.velocity.y-=.0981f;
             float distance=std::sqrt(length2(delta.x,delta.z)+delta.y*delta.y);
             Vec dir=delta*(1/distance);
-            float t=geometry.trace(round.position,dir,distance);
+            int material=0;
+            float t=geometry.trace(round.position,dir,distance,0,&material);
             if (t>=0) {
-                hit(round.position+dir*t);
+                hit(round.position+dir*t,material);
                 round.ticks=0;
             } else {
                 round.position=round.position+delta;

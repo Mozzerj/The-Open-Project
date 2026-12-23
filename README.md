@@ -27,6 +27,12 @@ click **left mouse** to fire and press **R** to reload. Four painted
 practice panels stand behind the striped barriers. **F9** resets the range,
 including ammunition and equipment.
 
+**M** toggles sound. A shot produces a quick muzzle flash. Practice
+panels ring and throw sparks, while other surfaces produce a thud and
+dust. The client synthesises its own sounds and uses Windows XAudio2.
+
+[Hip-fire flash](docs/ridge-flash.jpg)
+
 The rifle lowers near obstacles and during sprints. While lowered, the
 ammo counter turns amber and the rifle cannot fire. Hold aim as you
 step back or lean past the edge. Wait for the sight to return, then

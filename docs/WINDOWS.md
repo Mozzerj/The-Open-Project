@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 10**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 11**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
@@ -22,7 +22,21 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 4. Press **2** and hold right mouse to check the rangefinder. Tab out
    and click to resume. The resume click should never fire a shot.
 5. **F9** resets the entire range. **Esc** closes it and checks the replay.
-   Sound, hands and character damage are still absent.
+   Animated hands and character damage are still absent.
+
+## Sound and effects
+
+1. Start at a comfortable low volume. Equip the rifle with **1** and
+   fire from the hip at the road. Check for one report, a quick flash
+   and a small dust puff. Aim at a painted panel for sparks and a ring.
+2. Reload with **R**. Listen for separate removal and insertion sounds.
+   With an empty magazine, a trigger click should have no flash or kick.
+3. Press **M** to mute and again to restore audio. Pause with **Tab**.
+   Click back in and check that no shot plays. Exit with **Esc** and
+   confirm the replay stays silent.
+4. The log should show **Audio XAudio2 ready** when playback is available.
+   If there is no output device, Ridge can run silently. Include the log
+   if sound is missing, clipped or delayed.
 
 ## Rifle clearance
 

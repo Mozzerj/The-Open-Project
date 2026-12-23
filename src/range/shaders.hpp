@@ -5,6 +5,7 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec3 tint;
 layout(location=2) in float material;
 uniform vec3 eye;
+uniform vec3 strike;
 uniform vec3 forwardDir;
 uniform vec3 rightDir;
 uniform float aspect;
@@ -12,6 +13,7 @@ uniform float halfFovTan;
 uniform int mode;
 uniform vec3 pose;
 uniform float lowReady;
+uniform vec3 effects; // flash strength, impact age, panel flag
 out vec3 world;
 out vec3 colour;
 out vec3 lightCoord;
@@ -19,6 +21,34 @@ flat out int kind;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
 void main(){
     vec3 up=cross(rightDir,forwardDir);
+    if(mode==6 || mode==7){
+        // Six vertices per camera-facing particle, with depth from the scene.
+        const vec2 corners[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),
+                                     vec2(-1,-1),vec2(1,1),vec2(-1,1));
+        vec2 uv=corners[gl_VertexID%6];
+        world=vec3(uv,0.);
+        vec3 local;
+        if(mode==6){
+            float id=float(gl_VertexID/6);
+            vec3 rand=fract(sin((id+1.)*vec3(12.3,93.4,31.7))*18342.);
+            float t=effects.y;
+            bool spark=effects.z>.5;
+            vec3 speed=vec3(rand.x*2.-1.,rand.y*1.7,rand.z*2.-1.);
+            vec3 d=strike-eye+speed*t*(spark ? 2.4 : .72);
+            d.y-=(spark ? 4.9 : 1.1)*t*t;
+            d-=normalize(strike-eye)*(.024+t*.46);
+            local=vec3(dot(d,rightDir),dot(d,up),dot(d,forwardDir));
+            float size=spark ? max(.016,local.z*.003) : .055+.36*t;
+            local.xy+=size*uv;
+            world.z=id;
+        } else {
+            local=vec3(.16,-.10,0.)*(1.-pose.x)+vec3(0.,-.07,.74-pose.y*1.3);
+            local.xy+=uv*.129;
+        }
+        gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
+                         1.00032*local.z-.160026,local.z);
+        return;
+    }
     if(mode==4){
         vec3 local=position+vec3(.16,-.10,0.)*(1.-pose.x);
         float a=lowReady*.73;
@@ -63,6 +93,7 @@ uniform vec3 eye;
 uniform int mode;
 uniform vec3 pose;
 uniform float lowReady;
+uniform vec3 effects; // flash strength, impact age, panel flag
 uniform sampler2DShadow shadowMap;
 out vec4 outputColour;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
@@ -148,11 +179,29 @@ vec3 optics(vec2 p){
 }
 void main(){
     if(mode==0) return;
+    if(mode==6){
+        if(lens.z>0. && length(gl_FragCoord.xy-lens.xy)>lens.z) discard;
+        float r=length(world.xy);
+        float life=1.-smoothstep(.04,.37,effects.y);
+        float fade=(1.-smoothstep(.1,1.,r))*life;
+        if(effects.z>.5) outputColour=vec4(1.,.45+.48*life,.15,fade);
+        else outputColour=vec4(.75,.68,.55,fade*(.22+.12*hash(vec2(world.z))));
+        return;
+    }
+    if(mode==7){
+        float angle=atan(world.y,world.x);
+        float r=length(world.xy);
+        float taper=.42+.32*pow(abs(sin(3.*angle+effects.x)),6.)+.14*noise(world.xy*7.);
+        float glow=(1.-smoothstep(.02,taper,r))*effects.x;
+        outputColour=vec4(1.,.44+.54*glow,.08+.58*glow,glow);
+        return;
+    }
     if(mode==4){
         vec3 n=normalize(cross(dFdx(world),dFdy(world)));
         float lighting=.57+.65*abs(dot(n,normalize(vec3(-.42,.9,.25))));
         float grain=hash(floor((world.xy+world.z)*1150.));
-        outputColour=vec4(colour*lighting*(.95+.1*grain),1.);
+        vec3 bounce=effects.x*vec3(.52,.24,.06)*smoothstep(.14,.64,world.z);
+        outputColour=vec4(colour*lighting*(.95+.1*grain)+bounce,1.);
         return;
     }
     if(mode==5){

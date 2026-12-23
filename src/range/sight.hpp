@@ -11,6 +11,7 @@ inline int bearing(float yaw) {
 class Sight {
     struct Batch { Box bounds; std::size_t start,end; };
     std::vector<Vec> points;
+    std::vector<unsigned char> materials;
     std::vector<Batch> batches;
     static float dot(Vec a, Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
     static Vec cross(Vec a, Vec b) {
@@ -20,7 +21,11 @@ public:
     explicit Sight(const Mesh& mesh) {
         constexpr std::size_t size=32*3;
         points.reserve(mesh.size());
-        for (const auto& vertex:mesh) points.push_back(vertex.pos);
+        materials.reserve(mesh.size()/3);
+        for (const auto& vertex:mesh) {
+            if (points.size()%3==0) materials.push_back(static_cast<unsigned char>(vertex.material));
+            points.push_back(vertex.pos);
+        }
         for (std::size_t i=0;i<points.size();i+=size) {
             Vec lo=points[i],hi=lo;
             auto end=std::min(i+size,points.size());
@@ -37,7 +42,7 @@ public:
         return trace(p.camera(),p.look(),500,.08f);
     }
     // Unit direction and inclusive segment ends, including thin surfaces.
-    float trace(Vec eye,Vec dir,float limit,float minimum=0) const {
+    float trace(Vec eye,Vec dir,float limit,float minimum=0,int* material=nullptr) const {
         float best=limit;
         bool found=false;
         for (const auto& batch:batches) {
@@ -54,7 +59,11 @@ public:
                 float y=dot(dir,q)/det;
                 if (y<0 || x+y>1) continue;
                 float t=dot(v,q)/det;
-                if (t>=minimum && t<=best) { best=t; found=true; }
+                if (t>=minimum && t<=best) {
+                    best=t;
+                    found=true;
+                    if (material) *material=materials[i/3];
+                }
             }
         }
         return found ? best : -1;

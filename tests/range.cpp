@@ -1,4 +1,4 @@
-#include "../src/range/rifle.hpp"
+#include "../src/range/sound.hpp"
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -8,6 +8,24 @@ using namespace std::chrono_literals;
 #define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while (false)
 
 int main() {
+    std::vector<Clip> bank;
+    for(int i=0;i<int(Cue::count);++i) {
+        Clip sample=synthesize(static_cast<Cue>(i));
+        CHECK(!sample.empty() && sample==synthesize(static_cast<Cue>(i)));
+        CHECK(std::find(bank.begin(),bank.end(),sample)==bank.end());
+        int peak=0;
+        for(auto value:sample) peak=std::max(peak,std::abs(int(value)));
+        CHECK(peak>2000 && peak<=16384 && std::abs(sample.back())<40);
+        bank.push_back(std::move(sample));
+    }
+    auto cues=[](const Rifle& before,const Rifle& after) {
+        std::vector<Cue> events;
+        soundEvents(before,after,{},[&](Cue cue,float gain) {
+            CHECK(gain>0 && gain<=1);
+            events.push_back(cue);
+        });
+        return events;
+    };
     Scene scene;
     auto& world=scene.world;
     CHECK(scene.mesh.size()%3==0 && !scene.mesh.empty());
@@ -52,6 +70,7 @@ int main() {
     Rifle gun;
     gun.tick(shooter,trigger,world,panel);
     CHECK(gun.blocked && !gun.shots && !gun.impacts && gun.ammo==20);
+    CHECK(cues({},gun).empty() && gun.flashTicks()==0);
     CHECK(shooter.kick==0 && shooter.lowered>0);
     shooter.lowered=0;
     fixture.resize(fixture.size()-3);
@@ -60,22 +79,32 @@ int main() {
     shooter.kick=0;
     gun.tick(shooter,trigger,world,distant);
     CHECK(gun.shots==1 && !gun.impacts && gun.rounds[0].ticks && shooter.kick>0);
+    CHECK(cues({},gun)==std::vector{Cue::shot} && gun.flashTicks()==4);
+    CHECK(cues(gun,gun).empty());
+    Rifle inFlight=gun;
     float height=gun.rounds[0].position.y;
     gun.tick(shooter,trigger,world,distant);
     CHECK(gun.shots==1 && !gun.impacts && gun.rounds[0].position.y<height);
     gun.tick(shooter,trigger,world,distant);
     CHECK(gun.impacts==1 && std::abs(gun.impact.z-8)<.0001f && !gun.rounds[0].ticks);
+    CHECK(cues(inFlight,gun)==std::vector{Cue::thud});
+    Rifle beforeReload=gun;
     Input reload;
     reload.reload=true;
     gun.tick(shooter,reload,world,distant);
+    CHECK(cues(beforeReload,gun)==std::vector{Cue::release});
     for(int i=1;i<Rifle::reloadTime;++i) gun.tick(shooter,trigger,world,distant);
     CHECK(gun.ammo==19 && gun.reserve==60 && gun.loading==1);
+    Rifle finishing=gun;
     gun.tick(shooter,{},world,distant);
+    CHECK(cues(finishing,gun)==std::vector{Cue::insert});
+    CHECK(cues(finishing,{}).empty());
     CHECK(gun.ammo==20 && gun.reserve==59 && !gun.loading);
     gun.ammo=0;
     gun.reserve=3;
+    Rifle emptyMag=gun;
     gun.tick(shooter,trigger,world,distant);
-    CHECK(gun.shots==1);
+    CHECK(gun.shots==1 && cues(emptyMag,gun)==std::vector{Cue::click});
     gun.tick(shooter,reload,world,distant);
     for(int i=0;i<Rifle::reloadTime;++i) gun.tick(shooter,{},world,distant);
     CHECK(gun.ammo==3 && gun.reserve==0);
@@ -88,6 +117,7 @@ int main() {
     Rifle practice;
     practice.tick(target,trigger,world,ridge);
     for(int i=0;i<8;++i) practice.tick(target,{},world,ridge);
+    CHECK(practice.panel && cues({},practice)==(std::vector{Cue::shot,Cue::ring}));
     CHECK(practice.impacts==1 && std::abs(practice.impact.z+10.4675f)<.002f);
     CHECK(std::abs(practice.impact.x-3.1f)<.02f);
     Simulation firing(world,ridge);
@@ -310,5 +340,5 @@ int main() {
         CHECK(session.pump(10ms,input));
     }
     CHECK(session.verify());
-    std::cout<<"PASS 3D rifle, lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
+    std::cout<<"PASS 3D sound cues, rifle, lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
 }

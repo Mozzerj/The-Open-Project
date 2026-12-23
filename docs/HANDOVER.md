@@ -1,4 +1,22 @@
-# Ridge 01 · Rifle clearance · 23 December 2026
+# Ridge 01 · Sound and impact effects · 23 December 2026
+
+Parent e20c1b1. Launcher 11 adds synthesised weapon audio and M to mute.
+
+- src/range/sound.hpp generates PCM and maps state changes to sounds.
+  audio_windows.hpp and windows.cpp handle optional XAudio2 playback.
+  Windows-Test.bat and tests/build.py link XAudio2 and Ole32.
+- rifle.hpp and sight.hpp retain the hit material and dry trigger count.
+  renderer.hpp and shaders.hpp render flash, sparks and dust.
+- tests/range.cpp and tests/range_gl.cpp check PCM peaks, distinct clips,
+  cues, blocked fire, hit classification, rendering and expiry. The Linux
+  suite with Mesa passed. The simulation passed address and undefined
+  behaviour checks with leak detection disabled.
+- README.md, docs/RIDGE.md, docs/WINDOWS.md and docs/ridge-flash.jpg
+  cover controls and limits. Next verify native compilation, overlapping
+  sounds, volume, pause and no-device behaviour on Windows. Only the
+  latest impact per display frame receives a cue and particles.
+
+## Ridge 01 · Rifle clearance · 23 December 2026
 
 Parent 2bb04ab. Launcher 10 adds automatic lowering and prevents shots
 while obstructed, sprinting or returning to ready. R still reloads.

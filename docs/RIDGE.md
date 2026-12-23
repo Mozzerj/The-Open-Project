@@ -57,10 +57,25 @@ including active rounds. The simulation has no graphics dependency.
 **viewmodel.hpp** generates an original camera-space carbine. Its render
 pass uses separate depth from the environment. Lowering is a visual
 rotation with a firing interlock. Individual mesh parts can overlap
-scenery during the transition. There are no animated hands, audio,
+scenery during the transition. There are no animated hands,
 penetration, damage, target scoring or rigid-body weapon physics. The red dot follows
 the view direction. Close impacts can fall below the dot because the
 muzzle is lower. Values are provisional game settings.
+
+## Sound and effects
+
+**sound.hpp** synthesises six deterministic 48 kHz mono clips. Live
+simulation transitions trigger the shot, magazine release and insertion,
+empty click, panel ring or generic impact. Impact gain decreases with
+distance. **audio_windows.hpp** owns 16 XAudio2 voices and immutable PCM
+buffers. It skips playback when no voice or output device is available.
+Repeated impacts within one display frame share the latest cue and effect.
+Replay verification never calls the audio backend.
+
+The renderer uses the shot cooldown for a four-tick flash with reflected
+light on the weapon. Spark and dust sprites use the latest contact point,
+scene depth and the PiP mask. Particles fade over 370 ms. Only practice
+panels have a dedicated material response. Slow frames can miss a flash.
 
 ## Lean and prone
 
@@ -113,7 +128,7 @@ The reading is display-only and covers static geometry. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Evidence and limits

@@ -19,6 +19,7 @@ using Byte = unsigned char;
 #define RANGE_FUNCTIONS(F) \
  F(const Byte*,GetString,UInt) F(UInt,GetError) \
  F(void,Viewport,int,int,int,int) F(void,Enable,UInt) F(void,Disable,UInt) \
+ F(void,BlendFunc,UInt,UInt) F(void,DepthMask,Byte) \
  F(void,Clear,UInt) F(void,DrawArrays,UInt,int,int) \
  F(UInt,CreateShader,UInt) F(void,ShaderSource,UInt,int,const char* const*,const int*) \
  F(void,CompileShader,UInt) F(void,GetShaderiv,UInt,UInt,int*) \
@@ -48,7 +49,7 @@ class Renderer {
 #undef DECLARE
     const Sight& sight;
     int gunCount{},pose{},strike{},status{},lowReady{};
-    int scale{},instrument{},lens{};
+    int scale{},instrument{},lens{},effects{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
     static constexpr UInt texture=0x0DE1, framebuffer=0x8D40, depth_test=0x0B71;
@@ -118,6 +119,7 @@ public:
         }
         UseProgram(program);
         lowReady=GetUniformLocation(program,"lowReady");
+        effects=GetUniformLocation(program,"effects");
         pose=GetUniformLocation(program,"pose");
         strike=GetUniformLocation(program,"strike");
         status=GetUniformLocation(program,"status");
@@ -169,6 +171,16 @@ public:
         Uniform3f(lateral,axis.x,axis.y,axis.z);
         Uniform1f(aspect,float(width)/height);
         const float diameter=float(std::min(width,height));
+        auto particles=[&](int pass,int count) {
+            constexpr UInt blend=0x0BE2;
+            Enable(blend);
+            BlendFunc(0x0302,0x0303); // source alpha, one minus source alpha
+            DepthMask(0);
+            Uniform1i(mode,pass);
+            DrawArrays(triangles,0,count*6);
+            DepthMask(1);
+            Disable(blend);
+        };
         auto view=[&](float zoom,float radius) {
             Uniform3f(lens,width*.5f,height*.5f,radius);
             Uniform1f(scale,.62f/zoom);
@@ -178,7 +190,9 @@ public:
             Enable(depth_test);
             Uniform1i(mode,1);
             DrawArrays(triangles,0,vertices);
+            if (gun.mark>53) particles(6,16);
         };
+        Uniform3f(effects,gun.flashTicks()*.25f,(90-gun.mark)*.01f,gun.panel ? 1.f : 0.f);
         Uniform3f(strike,gun.impact.x,gun.impact.y,gun.impact.z);
         Uniform3f(status,float(gun.ammo),float(gun.reserve),float(gun.mark));
         float lowering=std::sin(3.14159265f*gun.loading/Rifle::reloadTime);
@@ -200,6 +214,7 @@ public:
             Clear(depth_bit);
             Uniform1i(mode,4);
             DrawArrays(triangles,vertices,gunCount);
+            if (gun.flashTicks()) particles(7,1);
             Disable(depth_test);
             Uniform1i(mode,5);
             DrawArrays(triangles,0,3);
