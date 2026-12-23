@@ -255,7 +255,10 @@ public:
             }
             for(const auto& batch:frame.fx.particles) {
                 Uniform3f(strike,batch.point.x,batch.point.y,batch.point.z);
-                Uniform3f(effects,batch.seed,batch.age,batch.recipe);
+                // The existing GLSL interface uses 0, 1 and 3.
+                float code=batch.recipe==ParticleRecipe::blast ? 3.f :
+                           batch.recipe==ParticleRecipe::sparks ? 1.f : 0.f;
+                Uniform3f(effects,batch.seed,batch.age,code);
                 particles(6,batch.count);
             }
             Uniform3f(effects,gun.flash,0,0);

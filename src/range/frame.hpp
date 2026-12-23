@@ -5,9 +5,11 @@
 #include "score.hpp"
 
 namespace top::range {
+enum class ParticleRecipe { dust, sparks, blast };
 struct ParticleBatch {
     Vec point;
-    float seed,age,recipe;
+    float seed,age;
+    ParticleRecipe recipe;
     int count;
 };
 struct Light { Vec point; float intensity; };

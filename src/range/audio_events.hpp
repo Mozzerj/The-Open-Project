@@ -2,7 +2,6 @@
 #include "range_cues.hpp"
 #include "sound.hpp"
 #include "ridge_motion.hpp"
-#include "rifle.hpp"
 
 namespace top::range {
 // At most eight ticks elapse per pump, well below a 50-tick stride.
@@ -17,7 +16,7 @@ void footfalls(int before,int now,Play play) {
 
 // Only live transitions generate cues. Replaying simulation input is silent.
 template<class Play>
-void soundEvents(const Rifle& before,const Rifle& now,const Player& p,Play play) {
+void soundEvents(const WeaponSounds& before,const WeaponSounds& now,const Player& p,Play play) {
     Vec ear=p.camera(),right=p.viewRight(),up=p.viewUp();
     Vec receiver=ear+p.look()*.24f+right*.15f-up*.22f;
     if (now.shots>before.shots)
@@ -48,11 +47,11 @@ inline void fireReflections(Mixer& mixer,const Player& p,const Sight& geometry) 
 // Advance the cursor even on muted frames. Resuming cannot replay old contacts.
 class RangeAudio {
     ContactReader reader;
-    Rifle previous;
+    WeaponSounds previous;
     int patrol{};
 public:
     void update(Mixer& mixer,bool enabled,const Sight& geometry,const Player& listener,
-                const Rifle& weapon,int patrolPhase,const Contacts& log) {
+                const WeaponSounds& weapon,int patrolPhase,ContactView log) {
         const bool resetAudio=reader.changed(log);
         auto arrivals=reader.read(log);
         if(resetAudio) {

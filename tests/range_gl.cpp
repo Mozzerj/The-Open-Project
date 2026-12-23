@@ -214,14 +214,14 @@ int main(int argc,char** argv) try {
         equip.selectRifle=true;
         CHECK(range.pump(std::chrono::milliseconds(10),equip));
         auto drawRifle=[&] {
-            render.draw(range.player(),w,h,true,range.weapon());
+            render.draw(range.player(),w,h,true,weaponView(range.weapon()));
             return render.capture(w,h);
         };
         auto hip=drawRifle();
         CHECK(hip!=first);
         if (argc>=8) save(argv[7],hip);
         auto personal=[&](Player body,Rifle gun,int index) {
-            render.draw(body,w,h,true,gun);
+            render.draw(body,w,h,true,weaponView(gun));
             auto frame=render.capture(w,h);
             if(index && argc>index) save(argv[index],frame);
             return frame;
@@ -267,18 +267,18 @@ int main(int argc,char** argv) try {
         hipPlayer.armed=true;
         Rifle flash;
         flash.cooldown=Rifle::interval;
-        render.draw(hipPlayer,w,h,true,flash);
+        render.draw(hipPlayer,w,h,true,weaponView(flash));
         auto burst=render.capture(w,h);
         if (argc>=12) save(argv[11],burst);
         CHECK(burst!=hip);
         flash.cooldown-=4;
-        render.draw(hipPlayer,w,h,true,flash);
+        render.draw(hipPlayer,w,h,true,weaponView(flash));
         CHECK(render.capture(w,h)==hip);
         Contacts strikes;
         strikes.add({3.1f,1.56f,-10.4675f},Surface::steel);
         strikes.tick=10;
         auto impacts=[&] {
-            render.draw(p,w,h,true,{}, {},false,{},true,&strikes);
+            render.draw(p,w,h,true,{}, {},false,{},true,strikes.view());
             return render.capture(w,h);
         };
         auto sparks=impacts();
@@ -313,7 +313,7 @@ int main(int argc,char** argv) try {
         hold.observing=true;
         for(int i=0;i<30;++i) atWall.tick(close,hold,Queries{scene.world,geometry});
         CHECK(atWall.blocked && close.lowered==1);
-        render.draw(close,w,h,true,atWall);
+        render.draw(close,w,h,true,weaponView(atWall));
         auto lowered=render.capture(w,h);
         if (argc>=10) save(argv[9],lowered);
         CHECK(lowered[centre]<240 || lowered[centre+1]>60);
@@ -322,7 +322,7 @@ int main(int argc,char** argv) try {
             CHECK(scene.world.tick(close,hold));
             atWall.tick(close,hold,Queries{scene.world,geometry});
         }
-        render.draw(close,w,h,true,atWall);
+        render.draw(close,w,h,true,weaponView(atWall));
         auto raised=render.capture(w,h);
         if (argc>=11) save(argv[10],raised);
         CHECK(!atWall.blocked && raised[centre]>240 && raised[centre+1]<60);
@@ -354,13 +354,13 @@ int main(int argc,char** argv) try {
                  <<" points="<<group.total<<std::endl;
         CHECK(trial.weapon().shots==10 && group.count==9 && group.total==63);
         for(int count:group.counts) CHECK(count>0);
-        render.draw(trial.player(),w,h,true,trial.weapon(),group,true);
+        render.draw(trial.player(),w,h,true,weaponView(trial.weapon()),group,true);
         auto card=render.capture(w,h);
         if (argc>=14) save(argv[13],card);
-        render.draw(trial.player(),w,h,true,trial.weapon(),group,false);
+        render.draw(trial.player(),w,h,true,weaponView(trial.weapon()),group,false);
         auto normal=render.capture(w,h);
         CHECK(card!=normal);
-        render.draw(trial.player(),w,h,true,trial.weapon(),group,true);
+        render.draw(trial.player(),w,h,true,weaponView(trial.weapon()),group,true);
         CHECK(card==render.capture(w,h));
         Player inspect;
         inspect.feet={-3.1f,0,-9};
@@ -398,7 +398,7 @@ int main(int argc,char** argv) try {
             void update(const Player&) { ++updates; }
         } silent;
         auto show=[&](int index) {
-            bay.draw({},w,h,true,{}, {},false,test.actors().view(),true,&test.contacts());
+            bay.draw({},w,h,true,{}, {},false,test.actors().view(),true,test.contacts());
             auto frame=bay.capture(w,h);
             if(argc>index) save(argv[index],frame);
             return frame;
@@ -407,7 +407,7 @@ int main(int argc,char** argv) try {
         local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);
         CHECK(test.ticks()==1 && silent.updates==1);
         auto firstTick=bay.capture(w,h);
-        bay.draw(test.player(),w,h,true,test.weapon(),test.score(),false,test.actors().view(),true,&test.contacts());
+        bay.draw(test.player(),w,h,true,weaponView(test.weapon()),test.score(),false,test.actors().view(),true,test.contacts());
         CHECK(firstTick==bay.capture(w,h));
         idle.keys=reset;
         local.frame(std::chrono::milliseconds(10),idle,silent,true,w,h,true,false);

@@ -1,7 +1,12 @@
 #pragma once
-#include "contacts.hpp"
+#include "contact_view.hpp"
 
 namespace top::range {
+struct WeaponSounds {
+    int shots{},emptyClicks{},reserve{};
+    bool loading{};
+};
+
 // Fixture policy. A demonstration contact has no gameplay blast.
 enum class Response { dirt, metal, body, blast };
 inline Response responseFor(const Impact& hit) {

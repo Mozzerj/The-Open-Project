@@ -2,7 +2,6 @@
 #include "renderer.hpp"
 #include "queries.hpp"
 #include "first_person.hpp"
-#include "weapon_view.hpp"
 #include "effects.hpp"
 
 namespace top::range {
@@ -22,9 +21,9 @@ public:
     Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh)
         : world(level),geometry(sight),renderer(resolve,mesh) {}
 
-    void draw(const Player& p,int width,int height,bool pip=true,const Rifle& weapon={},
+    void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
-              bool showBody=true,const Contacts* contacts=nullptr) {
+              bool showBody=true,ContactView contacts={}) {
         if(width<=0 || height<=0) return;
         bool present=!view.bodies.empty();
         if(present && (view.world!=lastWorld || view.revision!=lastRevision)) {
@@ -40,14 +39,13 @@ public:
         float distance=-1;
         if(p.observing)
             distance=Queries{world,geometry,view}.trace(p.camera(),p.look(),500,.08f).distance;
-        auto gun=weaponView(weapon);
         local.clear();
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;
         const EffectFrame empty;
         renderer.draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        present ? Vertices(actors) : Vertices{},local,revision,lower,
-                       contacts ? effects.update(*contacts) : empty},width,height);
+                       contacts.stream ? effects.update(contacts) : empty},width,height);
     }
     auto omittedLightFrames() const { return renderer.omittedLightFrames(); }
     auto capture(int width,int height) { return renderer.capture(width,height); }

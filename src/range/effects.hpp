@@ -15,7 +15,7 @@ class Effects {
     std::vector<Instance> active;
     EffectFrame frame;
 public:
-    const EffectFrame& update(const Contacts& log) {
+    const EffectFrame& update(ContactView log) {
         if(reader.changed(log)) active.clear();
         for(const Impact& hit:reader.read(log)) {
             auto response=responseFor(hit);
@@ -30,7 +30,8 @@ public:
             if(ticks>=(blast ? 600 : 120)) continue;
             float age=ticks*.01f;
             active[keep++]=e;
-            float recipe=blast ? 3.f : e.response==Response::metal ? 1.f : 0.f;
+            auto recipe=blast ? ParticleRecipe::blast :
+                        e.response==Response::metal ? ParticleRecipe::sparks : ParticleRecipe::dust;
             frame.particles.push_back({e.point,float(e.born%977),age,recipe,blast ? 228 : 27});
             if(blast && ticks<25) frame.lights.push_back({e.point,std::exp(-age*24)});
         }

@@ -12,12 +12,13 @@ third-party assets or additional Windows packages are required.
 - **math.hpp** provides metre-scale geometry with Y up. **player.hpp**
   defines input and player state. **world.hpp** handles movement, support
   and collision using the terrain sampler and bounds from **scene.hpp**.
-  **session.hpp** owns the 10 ms clock, input
-  consumption and diagnostic tape. Looking forward starts along
+  **session.hpp** owns the 10 ms clock and input consumption.
+  **replay.hpp** owns the diagnostic tape. Looking forward starts along
   negative Z. Mouse deltas and jump/reset edges are consumed once on the
   next tick. A pump can process up to eight ticks, retaining any backlog.
   The replay compares end states for each run of identical inputs within
-  the same executable. Cross-platform bitwise determinism is unproven.
+  the same executable and checks ordered impacts before each reset.
+  Cross-platform bitwise determinism is unproven.
 - **simulation.hpp** owns range state and the order of a single tick.
   It updates the player and infantry, processes a discharge, then advances
   every active projectile. A nearer soldier intercepts a round before
@@ -130,16 +131,20 @@ It skips playback when no output device is available.
 Replay verification never calls the audio backend.
 
 **contacts.hpp** records point, surface, soldier ID and tick for the
-current run. The record index and reset epoch identify a contact. The
-range retains this small history for diagnostic comparison until
-reset. It has no fixed 80-event cutoff. A long-running mission with
-resupply would need bounded retention and per-consumer acknowledgement.
+current run. **contact_view.hpp** exposes a read-only span that expires
+on mutation. The stream ID and record index identify a contact. Reset
+and session replacement both invalidate client cursors. Replay retains
+the ordered payloads across resets and ignores runtime IDs. The live
+history starts empty after each reset. It has no fixed 80-event cutoff.
+A long-running mission with resupply would need bounded retention and per-consumer acknowledgement.
 
-**range_cues.hpp** maps physical contacts to fixture responses. Audio
+**weapon_view.hpp** projects the rifle into separate visual and audio
+values. **range_cues.hpp** maps physical contacts to fixture responses. Audio
 and effects have separate cursors. Muted playback advances its cursor.
 Reset invalidates active effects and clears the pending software mix.
 **effects.hpp** advances live instances once per frame, submitting
 particle batches and transient light requests through **frame.hpp**.
+Only the renderer maps particle recipes to numeric shader values.
 Dust and spark batches retire after 120 ticks and blasts after 600.
 The original shader still draws one transient light. The Windows log
 counts frames where other lights were omitted and requests rejected

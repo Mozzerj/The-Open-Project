@@ -246,22 +246,32 @@ void checkConsumers() {
     Effects visuals;
     ContactReader sound;
     for(int i=0;i<96;++i) contacts.add({float(i),0,0},Surface::ordinary);
-    CHECK(visuals.update(contacts).particles.size()==96);
-    CHECK(visuals.update(contacts).particles.size()==96);
-    CHECK(sound.read(contacts).size()==96 && sound.read(contacts).empty());
+    CHECK(visuals.update(contacts.view()).particles.size()==96);
+    CHECK(visuals.update(contacts.view()).particles.size()==96);
+    CHECK(sound.read(contacts.view()).size()==96 && sound.read(contacts.view()).empty());
     contacts.tick=120;
-    CHECK(visuals.update(contacts).particles.empty());
+    CHECK(visuals.update(contacts.view()).particles.empty());
     contacts.add({1,0,0},Surface::demonstration);
     contacts.add({2,0,0},Surface::demonstration);
-    const auto& frame=visuals.update(contacts);
+    const auto& frame=visuals.update(contacts.view());
     CHECK(frame.lights.size()==2 && frame.lights[0].point.x==1 && frame.lights[1].point.x==2);
-    CHECK(sound.read(contacts).size()==2);
+    CHECK(sound.read(contacts.view()).size()==2);
     contacts.tick+=25;
-    CHECK(visuals.update(contacts).lights.empty() && frame.particles.size()==2);
+    CHECK(visuals.update(contacts.view()).lights.empty() && frame.particles.size()==2);
     contacts.reset();
     contacts.add({},Surface::ordinary,2);
-    CHECK(visuals.update(contacts).particles.empty());
-    CHECK(sound.read(contacts).size()==1);
+    CHECK(visuals.update(contacts.view()).particles.empty());
+    CHECK(sound.read(contacts.view()).size()==1);
+
+    // Equal-length streams in different worlds must not share cursors.
+    Contacts another;
+    another.add({4,0,0},Surface::steel);
+    CHECK(sound.read(another.view()).size()==1);
+    const auto& replacement=visuals.update(another.view());
+    CHECK(replacement.particles.size()==1 && replacement.particles.front().recipe==ParticleRecipe::sparks);
+    Contacts shorter;
+    CHECK(sound.read(shorter.view()).empty());
+    CHECK(visuals.update(shorter.view()).particles.empty());
 
     Mixer mixer;
     RangeAudio audio;
@@ -272,17 +282,46 @@ void checkConsumers() {
         mixer.mix(listener,block);
         return std::all_of(block.begin(),block.end(),[](auto sample){return sample==0;});
     };
-    audio.update(mixer,false,empty,listener,{}, {},contacts);
-    audio.update(mixer,true,empty,listener,{}, {},contacts);
+    audio.update(mixer,false,empty,listener,{}, {},contacts.view());
+    audio.update(mixer,true,empty,listener,{}, {},contacts.view());
     CHECK(silent());
     contacts.add(listener.camera(),Surface::steel);
-    audio.update(mixer,true,empty,listener,{}, {},contacts);
+    audio.update(mixer,true,empty,listener,{}, {},contacts.view());
+    CHECK(!silent());
+    Contacts replacementLog;
+    audio.update(mixer,true,empty,listener,{}, {},replacementLog.view());
+    CHECK(silent());
+    contacts.add(listener.camera(),Surface::steel);
+    audio.update(mixer,true,empty,listener,{}, {},contacts.view());
     CHECK(!silent());
     contacts.reset();
-    audio.update(mixer,true,empty,listener,{}, {},contacts);
+    audio.update(mixer,true,empty,listener,{}, {},contacts.view());
     CHECK(silent());
     for(int i=0;i<32;++i) CHECK(mixer.start(Cue::thud,1,{},listener));
     CHECK(!mixer.start(Cue::thud,1,{},listener) && mixer.droppedVoices()==1);
+}
+
+void checkReplayReset() {
+    World world{ridgeTerrain};
+    Sight wall;
+    auto build=[&](Surface tag) {
+        wall=Sight{};
+        wall.triangle({-5,0,14},{5,0,14},{0,6,14},tag);
+    };
+    for(bool alter:{false,true}) {
+        build(Surface::ordinary);
+        Simulation sim(world,wall);
+        for(int i=0;i<2;++i) {
+            Input shot{};
+            shot.selectRifle=shot.fire=true;
+            CHECK(sim.pump(40ms,shot) && sim.contacts().entries.size()==1);
+            Input restart{reset};
+            CHECK(sim.pump(10ms,restart) && sim.contacts().entries.empty());
+        }
+        // Change only the material. Counts and final state are identical.
+        if(alter) build(Surface::steel);
+        CHECK(sim.verify()==!alter);
+    }
 }
 
 void checkHeadless() {
@@ -299,7 +338,7 @@ void checkHeadless() {
         action.fire=i>=20 && i%20==0;
         CHECK(a.tick(visible.world,visible.collision,action));
         CHECK(b.tick(headless.world,headless.collision,action));
-        if(i%3==0) effects.update(a.contacts);
+        if(i%3==0) effects.update(a.contacts.view());
         CHECK(a==b);
     }
     CHECK(!a.contacts.entries.empty());
@@ -309,8 +348,8 @@ void checkHeadless() {
     Contacts synthetic;
     synthetic.add(a.contacts.entries.front().point,Surface::demonstration);
     Effects fixture;
-    const auto& demo=fixture.update(synthetic);
-    const auto& live=effects.update(a.contacts);
+    const auto& demo=fixture.update(synthetic.view());
+    const auto& live=effects.update(a.contacts.view());
     CHECK(demo.particles.size()==1 && !live.particles.empty());
     CHECK(demo.particles.front().recipe==live.particles.front().recipe);
     // A plate with the same paint and an ordinary contact tag stays ordinary.
@@ -367,6 +406,7 @@ void checkPublication(const World& world,const Sight& geometry) {
 
 int main() {
     checkConsumers();
+    checkReplayReset();
     checkHeadless();
     checkResponses();
     checkFirstPerson();
@@ -383,7 +423,7 @@ int main() {
     }
     auto cues=[](const Rifle& before,const Rifle& after,const Contacts* strikes=nullptr) {
         std::vector<Cue> events;
-        soundEvents(before,after,{},[&](Cue cue,float gain,Vec) {
+        soundEvents(weaponSounds(before),weaponSounds(after),{},[&](Cue cue,float gain,Vec) {
             CHECK(gain>0 && gain<=1);
             events.push_back(cue);
         });
@@ -486,8 +526,8 @@ int main() {
             ++heard;
         };
         ContactReader cursor;
-        impactSounds(cursor.read(simultaneous),hear);
-        impactSounds(cursor.read(simultaneous),hear);
+        impactSounds(cursor.read(simultaneous.view()),hear);
+        impactSounds(cursor.read(simultaneous.view()),hear);
         CHECK(heard==2);
     }
     // Between the container stacks the shot should produce early reflections.

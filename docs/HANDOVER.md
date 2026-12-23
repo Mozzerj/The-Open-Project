@@ -1,4 +1,25 @@
-# Ridge · Windows range verification · 23 December 2026
+# Ridge · Replay and client isolation · 23 December 2026
+
+Feature work remains paused. Against `bd4148e`, the simulation now
+publishes read-only contacts. Each session and reset starts a fresh
+stream. **replay.hpp** verifies earlier hits even after a reset.
+**weapon_view.hpp** supplies visual and audio values separately.
+The OpenGL adapter owns numeric shader choices. See the
+[negative controls and measurements](results/ridge-replay.md).
+
+The Linux suite, address and undefined behaviour checks, two isolated
+builds, 4,800-tick trace with eight audio clips and 31 offscreen image
+comparisons passed. Timing remains inconclusive. The diagnostic tape
+retains retired impacts until exit.
+
+Next, test both layouts on Windows from this revision. Run
+`Windows-Test.bat depot` first, save the log, then run `Windows-Test.bat`.
+Check movement, aim, stereo cues and hits. Reset after a shot, check
+for leftover effects and quit with Esc. Confirm both replays and check
+for compiler warnings. Investigate failures before closing the existing
+prototype migration. The proposal for future systems remains separate.
+
+## Ridge · Windows range verification · 23 December 2026
 
 Launcher 18 passed the native range run on `aa21a1f`, including the
 3,308-tick replay and the additional tests. See the [run record](results/ridge-actors.md).

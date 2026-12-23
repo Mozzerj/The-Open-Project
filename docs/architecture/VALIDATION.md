@@ -10,6 +10,10 @@ audio adapters. See [current ownership](../RIDGE.md) and the
 [comparison record](../results/ridge-refactor.md). The [second comparison](../results/ridge-actors.md)
 covers shared entity storage, pose publication, common limb solvers,
 terrain sampling, local frame coordination and graphics lifetime.
+The [third comparison](../results/ridge-replay.md) covers reset history,
+read-only contact delivery, weapon views and isolated builds. The remaining
+native checks for the current prototype are a clean build and both Windows
+layouts on the same revision. Compare controls, audio and exit replay.
 The table below describes the original baseline. The two authored roles,
 fixed capacities, shader and mixer limits remain fixture choices.
 The wider engine acceptance gates below remain separate.
