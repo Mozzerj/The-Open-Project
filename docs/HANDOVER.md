@@ -1,4 +1,27 @@
-# Dense spatial queries · 23 December 2026
+# Sustained movement · 23 December 2026
+
+Stage 01, main from 113ee58 via instrumented baseline 9624885. See
+[movement measurements](MOVEMENT.md) for evidence and reproduction.
+Every hit and dependent total matched. The new policy trades higher mean
+live list memory for fewer allocation calls. Tail timing remains uncertain.
+
+- src/spatial.hpp accepts custom allocators and scales retention by row count.
+  tests/spatial.cpp checks both moderate changes and severe drops.
+- tests/movement.cpp and tests/build.py add the two-cycle regression.
+  tests/measure_movement.py records longer alternating trials.
+- Linux release suite passed. Movement passed separate thread and address
+  sanitizer runs with -O1 -g -pthread -fno-sanitize-recover=all and
+  -fsanitize=thread or -fsanitize=address,undefined. Leak detection was
+  disabled. Windows, minimum hardware and managed E001 remain unverified.
+
+## Next action
+
+Use a small interactive scene to exercise the same fixed-step movement
+through player input and a read-only view. Keep headless operation available
+and check a recorded input sequence against both paths. This is early
+integration work. Stage 01 still needs cross-platform evidence.
+
+## Dense query checkpoint · 113ee58
 
 Stage 01, main based on 48880f4. The clustered output and memory experiment
 passed. See [spatial measurements](SPATIAL.md) for reproduction, results and
@@ -11,13 +34,6 @@ the additional time spent releasing buffers after dispersal.
 - Linux release suite passed. Both spatial modes passed ThreadSanitizer and
   AddressSanitizer with undefined behaviour checks using the prior flags.
   Leak detection was disabled. Windows and the managed comparison remain open.
-
-## Next action
-
-Test sustained changes in density across multiple cells, including altitude
-separation. Measure tail times and allocation churn before adjusting the
-trimming policy. Treat positions as points until an explicit collision
-representation is introduced.
 
 ## Spatial checkpoint · 48880f4
 

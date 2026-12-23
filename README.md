@@ -22,7 +22,7 @@ py -3 tests\build.py
 py -3 tests\measure.py build\probe.exe build\run-001.csv
 ```
 
-The first command builds all four C++20 executables and runs the tests.
+The first command builds all five C++20 executables and runs the tests.
 Python is only used for tooling. The expected negative test prints a work
 mismatch at tick 3001. Measurement is optional and requires a new output
 filename each time. It alternates steady and stalled runs and rejects missing
@@ -34,6 +34,13 @@ the rest forward and must end with no outstanding time. The 10 ms interval
 and catch-up limit are experimental settings. Timing includes validation.
 Peak resident memory is sampled after both runs through Linux procfs or
 Windows process counters. Exit code 3 means the memory metric was unavailable.
+
+## Sustained movement
+
+Run `build/movement` (Windows `build\movement.exe`) to move 768 points
+across cells, split them by altitude and compare every neighbour list
+with a full scan. [Movement results](docs/MOVEMENT.md) cover allocation
+costs, tail timings and the paired benchmark.
 
 ## Spatial queries
 

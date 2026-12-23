@@ -166,6 +166,31 @@ void scene(const Store& store, Batch& pool, int frame) {
     }
 }
 
+void buffer_limits() {
+    // A modest change can keep a reusable list, but a large drop releases it.
+    Store small(32);
+    for (int i = 0; i < 24; ++i)
+        small.create(i + 1, {}).value();
+    Spatial snapshot(small, 96);
+    Hits hits;
+    hits.reserve(128);
+    const auto initial = hits.capacity();
+    snapshot.query({}, 0, hits);
+    CHECK(hits.size() == 24);
+    if (initial <= 256)
+        CHECK(hits.capacity() == initial);
+    snapshot.query({1, 0, 0}, 0, hits);
+    CHECK(hits.empty() && hits.capacity() < initial);
+
+    // High row counts must not multiply the exemption by every entity.
+    Store large(8192);
+    for (int i = 0; i < 8192; ++i)
+        large.create(i + 1, {i < 24 ? 0 : i, 0, 0}).value();
+    hits.reserve(128);
+    Spatial(large, 96).query({}, 0, hits);
+    CHECK(hits.size() == 24 && hits.capacity() < 128);
+}
+
 void crowded_edges() {
     Store store(256);
     // Interleaved IDs in two dense cells and one sparse cell.
@@ -259,6 +284,7 @@ int main(int argc, char** argv) {
     CHECK(argc == 1);
     boundaries();
     crowded_edges();
+    buffer_limits();
     barriers();
     // Include non-entity origins, narrow cells, wide queries and negative seams.
     for (auto width : {1u, 7u, 96u, 4096u}) {

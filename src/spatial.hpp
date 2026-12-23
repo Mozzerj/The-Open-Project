@@ -41,6 +41,7 @@ class Spatial {
     };
     using Row = Entities<Point>::Row;
     std::int64_t width_;
+    std::size_t reuse_limit_;
     std::vector<Row> rows_;
     struct Bucket {
         std::size_t head{}, count{}, ordered{};
@@ -74,6 +75,11 @@ public:
         : width_(width), rows_(store.rows().begin(), store.rows().end()) {
         if (!width)
             throw std::invalid_argument("zero cell width");
+        // One reusable list per snapshot row. Limit the small-buffer exemption
+        // to a 2 MiB working set, keeping the original 64-entry floor.
+        constexpr std::size_t entries = (2 * 1024 * 1024) / sizeof(std::size_t);
+        reuse_limit_ = std::clamp<std::size_t>(
+            entries / std::max<std::size_t>(1, rows_.size()), 64, 256);
         buckets_.reserve(rows_.size());
         next_.reserve(rows_.size());
         // One-based list links leave zero as the empty sentinel.
@@ -158,7 +164,9 @@ public:
             merge(hits, covered->indices);
         // Release exceptional crowd-sized buffers once their live range collapses.
         // Leave ordinary small fluctuations alone to avoid repeated reallocations.
-        if (hits.capacity() > 64 && hits.size() < hits.capacity() / 4)
+        const bool collapse = hits.size() < hits.capacity() / 16;
+        if (hits.capacity() > 64 && hits.size() < hits.capacity() / 4 &&
+            (hits.capacity() > reuse_limit_ || collapse))
             std::vector<std::size_t, Allocator>(hits, hits.get_allocator()).swap(hits);
     }
 

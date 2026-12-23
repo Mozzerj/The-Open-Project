@@ -81,7 +81,7 @@ ordinary exact path. This saves repeated sorting without changing ID order.
 The threshold is a tuning choice. A wide query covering several dense cells
 may still spend time sorting the remaining hits.
 
-Caller-owned vectors retain normal capacity between frames. When capacity
+The following describes the Linux 002 checkpoint. See the [subsequent movement test](MOVEMENT.md) for the current policy. Caller-owned vectors retain normal capacity between frames. When capacity
 exceeds 64 entries and the new size is below a quarter of capacity (integer
 division), the query replaces the oversized vector with a compact copy.
 This adds work when a crowd disperses and can cause allocation churn if
