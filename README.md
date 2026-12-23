@@ -7,9 +7,9 @@ checkpoints. The same C++20 simulation runs with or without the display.
 ## Windows quick start
 
 Extract the complete project and double-click **Windows-Test.bat**.
-It needs Python 3.10+ and Visual Studio 2022+ or Build Tools with Desktop
-development with C++ and a Windows SDK. The launcher runs the suite and
-opens the scene. Use **WASD** to move, **R** to reset and **Esc** to exit.
+It needs Visual Studio 2022+ or Build Tools with Desktop development with
+C++ and a Windows SDK. The launcher builds and runs the scene directly.
+Python 3.10+ enables additional tests after the window closes. Use **WASD** to move, **R** to reset and **Esc** to exit.
 See [Windows test instructions](docs/WINDOWS.md) for the route and log.
 
 ## Build and test

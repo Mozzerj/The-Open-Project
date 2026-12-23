@@ -1,10 +1,11 @@
 # Windows test · Yard 01
 
 The test builds a small C++20 desktop scene on your machine. It needs
-Windows x64, Python 3.10 or newer and Visual Studio 2022 or newer, including
+Windows x64 and Visual Studio 2022 or newer, including
 the **Desktop development with C++** workload, MSVC x64 tools and a Windows
-10 or 11 SDK. Visual Studio Build Tools is sufficient. The Python installer
-should enable the launcher or add Python to PATH. No Python packages, game
+10 or 11 SDK. Visual Studio Build Tools is sufficient. Python 3.10+ is
+optional for the additional regression suite after the window closes.
+The movement test and window build directly with MSVC. No Python packages, game
 assets, administrator prompt or separate graphics SDK are required.
 
 ## Run
@@ -12,9 +13,8 @@ assets, administrator prompt or separate graphics SDK are required.
 1. Use the current main branch. If using GitHub's **Code → Download ZIP**,
    extract the whole archive to a writable folder before running anything.
 2. Double-click **Windows-Test.bat** beside README.md. Leave the console open.
-   It detects the compiler, builds the tests and runs them before launching
-   the window. The line about missing work at tick 3001 is an intentional
-   negative test. Look for the final suite result.
+   It detects the compiler, runs the offscreen yard test and builds the window.
+   The log should start with `launcher 2` and show five numbered stages.
 3. In **Yard 01**, move the gold player with **W A S D**. Hold two keys
    together and release them. Movement should accelerate and stop smoothly.
    Try to walk through a container and the yard perimeter. Both should block
@@ -25,7 +25,10 @@ assets, administrator prompt or separate graphics SDK are required.
    Look for **ROUTE COMPLETE** and three filled progress bars.
 5. Switch away with **Alt+Tab** while moving, release the key and return.
    The player should not keep walking unaided. Press **Esc** to close
-   the window. Allow the console to finish the headless replay.
+   the window. Wait for the replay and any additional tests to finish.
+   If Python is present, the missing update at tick 3001 is an intentional
+   negative test. A final `SKIP` for unavailable Python leaves the native
+   yard result valid. Look for `END Windows test` on successful exit.
 6. Send **Windows-Test.log** from the folder beside the batch file, even
    if the build failed. Mention any stuck movement, visual glitches, sluggish
    input or unexpected collisions. Include a screenshot for visual problems.
@@ -45,7 +48,7 @@ only game controls and state in memory for replay and discards them on exit.
   to add Desktop development with C++ and the SDK. If detection still fails,
   open an x64 Native Tools Command Prompt, change to the project folder and
   run `Windows-Test.bat`.
-- **Python missing** — Check that `py -3 --version` or `python --version`
+- **Additional tests skipped** — If you want the full suite, check that `py -3 --version` or `python --version`
   reports at least 3.10, then reopen the launcher.
 - **Window closes or never appears** — Send the log and the last visible
   console message. If there is no log, check that the archive is extracted

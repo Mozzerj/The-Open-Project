@@ -1,5 +1,6 @@
 """Build and test from any directory. Use a VS developer prompt on Windows."""
 from pathlib import Path
+import argparse
 import os
 import subprocess
 import sys
@@ -29,7 +30,12 @@ def build(name, source, *libraries):
 
 
 if __name__ == "__main__":
-    run(build("yard_test", "tests/yard.cpp"))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--regressions-only", action="store_true",
+                        help="skip Yard when the native Windows launcher already ran it")
+    regressions_only = parser.parse_args().regressions_only
+    if not regressions_only:
+        run(build("yard_test", "tests/yard.cpp"))
     run(build("runtime", "tests/runtime.cpp"))
     run(build("entities", "tests/entities.cpp"))
     run(build("movement", "tests/movement.cpp"))
@@ -38,6 +44,6 @@ if __name__ == "__main__":
     measure_reuse.check_retention(measure_reuse.run(spatial))
     print("PASS spatial reuse and capacity recovery", flush=True)
     run(sys.executable, "tests/check.py", build("probe", "src/probe.cpp"))
-    if windows:
+    if windows and not regressions_only:
         build("Yard", "src/yard/windows.cpp", "User32.lib", "Gdi32.lib")
-    print("PASS automated suite", flush=True)
+    print("PASS additional tests" if regressions_only else "PASS automated suite", flush=True)

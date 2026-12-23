@@ -1,4 +1,22 @@
-# Yard 01 · 23 December 2026
+# Windows launcher 2 · 23 December 2026
+
+The Windows log for 6a9cea8 ended at the MSVC 19.52 x64 compiler
+usage banner. That came from the launcher's no-argument compiler probe.
+There was no recorded Python result, source build, error or window test.
+The precise cause of the missing output is unknown. A developer shell
+changing the working directory could have split the relative log.
+
+Windows-Test.bat now keeps an absolute log, restores the project folder
+after developer setup and compiles the yard directly. Numbered markers
+precede the actual build and launch steps. tests/build.py supports
+--regressions-only for additional checks after the native replay.
+See [Windows steps](WINDOWS.md). No scene behaviour changed.
+
+Linux can verify the full and additional suites. It cannot execute this
+batch file, MSVC or the native window. Next check the launcher 2 log
+for each build stage, checkpoint count, replay and completion status.
+
+## Yard 01 · 6a9cea8
 
 Parent bfd3986 on main. Early interactive experiment for movement and
 presentation. The test scene is disposable. Checkpoint geometry and rules
@@ -23,12 +41,6 @@ Linux GCC 14.2 release checks use python3 tests/build.py. The scene test
 also runs under address and undefined behaviour sanitizers with leak
 detection disabled. The Win32 host and batch launcher require a real
 Windows check. No Windows compilation or frame-rate claim yet.
-
-## Next action
-
-Review the Windows log and any control or presentation defects. Keep the
-offscreen path as the regression control. Later Stage 02 work includes
-scripted triggers, editor live testing and a second participant.
 
 ## Sustained movement checkpoint · bfd3986
 
