@@ -105,6 +105,28 @@ int main(int argc,char** argv) try {
         auto shed=render.capture(w,h);
         CHECK(shed!=first && shed!=wide);
         if (argc>=5) save(argv[4],shed);
+        // Lean past the depot container, then release without moving.
+        Player peek;
+        peek.feet={-4.65f,0,11};
+        peek.pitch=0;
+        render.draw(peek,w,h);
+        auto blocked=render.capture(w,h);
+        for(int i=0;i<20;++i) CHECK(scene.world.tick(peek,{leanRight}));
+        render.draw(peek,w,h);
+        auto open=render.capture(w,h);
+        auto centre=4*(w/2+w*h/2);
+        CHECK(blocked[centre]>blocked[centre+1] && open[centre]!=blocked[centre]);
+        for(int i=0;i<20;++i) CHECK(scene.world.tick(peek,{}));
+        render.draw(peek,w,h);
+        CHECK(blocked==render.capture(w,h));
+        Player crawl;
+        crawl.feet={-12,0,10};
+        for(int i=0;i<40;++i) CHECK(scene.world.tick(crawl,{prone}));
+        render.draw(crawl,w,h);
+        auto bench=render.capture(w,h);
+        CHECK(bench!=first && bench!=blocked);
+        if (argc>=6) save(argv[5],bench);
+        if (argc>=7) save(argv[6],open);
         // Check the mask stays round in a portrait viewport.
         render.draw(scout,480,720,false);
         auto portrait=render.capture(480,720);

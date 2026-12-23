@@ -16,18 +16,6 @@ class Sight {
     static Vec cross(Vec a, Vec b) {
         return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
     }
-    static bool overlaps(Box b, Vec eye, Vec dir, float limit) {
-        float near_t=0;
-        auto slab=[&](float lo,float hi,float origin,float v) {
-            if (v==0) return origin>=lo && origin<=hi;
-            float a=(lo-origin)/v, z=(hi-origin)/v;
-            near_t=std::max(near_t,std::min(a,z));
-            limit=std::min(limit,std::max(a,z));
-            return near_t<=limit;
-        };
-        return slab(b.lo.x,b.hi.x,eye.x,dir.x) && slab(b.lo.y,b.hi.y,eye.y,dir.y)
-            && slab(b.lo.z,b.hi.z,eye.z,dir.z);
-    }
 public:
     explicit Sight(const Mesh& mesh) {
         constexpr std::size_t size=32*3;
@@ -49,7 +37,7 @@ public:
         Vec eye=p.camera(),dir=p.look();
         float best=500;
         for (const auto& batch:batches) {
-            if (!overlaps(batch.bounds,eye,dir,best)) continue;
+            if (boxEntry(batch.bounds,eye,dir,best)<0) continue;
             for (auto i=batch.start;i+2<batch.end;i+=3) {
                 Vec a=points[i],u=points[i+1]-a,v=points[i+2]-a;
                 Vec h=cross(dir,v);

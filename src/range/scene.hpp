@@ -207,6 +207,18 @@ struct Scene {
         container(9.4f,0,11,0xa18a52);
         container(8,0,-20,0xba5734);
         container(10.7f,0,-20,0x4e6768);
+        // Raised loading bench west of the red container. A 75 cm gap
+        // allows a prone player to cross underneath in either direction.
+        for (float x:{-13.35f,-10.65f}) {
+            box(x,0,7,.18f,.75f,3.6f,0x48534d,true);
+            box(x,.02f,7,.32f,.08f,3.65f,0x333833,true);
+        }
+        box(-12,.75f,7,3,.23f,3.6f,0x56636a,true);
+        for (float z:{5.2f,8.8f}) box(-12,.79f,z,2.96f,.15f,.025f,0xe1a42a,false,3);
+        for (float z:{6.15f,7.85f}) {
+            box(-12,.98f,z,2.5f,1.05f,1.55f,0x887552,true);
+            for (float x:{-12.9f,-11.1f}) box(x,.98f,z,.08f,1.07f,1.58f,0x41473d);
+        }
         power_line();
         tower(7,-5);
         shed(-14,-12);

@@ -31,6 +31,23 @@ third-party assets or additional Windows packages are required.
   and limits the loop to approximately 120 frames per second. Recorded
   intervals include presentation and pacing, excluding pause gaps.
 
+## Lean and prone
+
+Q and E move the viewpoint up to 43 cm along the player's local right
+axis in either direction. Both keys together centre the view. Sprint or
+loss of footing returns the camera towards centre. The view stays level.
+The simulation sweeps the eye from the centre to the requested offset
+against expanded solid boxes every tick, including while turning. The
+renderer and rangefinder use that same eye position. Decorative hardware
+outside collision boxes can still intersect the view.
+
+Holding Z targets a 42 cm eye height and 0.85 m/s movement speed.
+Prone takes precedence over crouch and limits lean to 16 cm. Releasing
+Z under a low obstruction keeps the player down until crouch height
+fits. The controller still uses a vertical cylinder with the same radius
+in every stance. It does not simulate legs, a backpack or a weapon.
+The loading bench at X −12, Z 7 has a 75 cm opening.
+
 ## Sheds and footing
 
 Both sheds have a raised front shutter, a rear mezzanine and 15 steps.
@@ -65,7 +82,7 @@ The reading is display-only and covers static geometry. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Evidence and limits

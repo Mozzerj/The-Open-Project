@@ -16,8 +16,11 @@ a Windows SDK and a driver supporting OpenGL 3.3. Python 3.10+ enables
 additional tests after the window closes. No asset downloads are needed.
 
 Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
-crouch. **Space** jumps, **R** resets, **Tab** releases the mouse,
+crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
+left or right. **Space** jumps, **R** resets, **Tab** releases the mouse,
 and **Esc** closes the window and checks the replay.
+
+[Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)
 
 Hold **right mouse** for the 4× picture-in-picture rangefinder.
 Press **P** to switch between PiP and full-screen magnification. **AZ** is the clockwise

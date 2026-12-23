@@ -33,7 +33,24 @@ inline float ground(float x, float z) {
                   : l*(1-b)+height_node(i,j+2)*(b-a)+r*a;
 }
 struct Box { Vec lo, hi; };
-enum Keys : unsigned { forward=1, back=2, left=4, right=8, sprint=16, crouch=32, jump=64, reset=128 };
+// Entry distance along a finite ray. A parallel ray inside a slab is valid.
+inline float boxEntry(Box b, Vec eye, Vec dir, float limit) {
+    float near_t=0;
+    auto slab=[&](float lo,float hi,float origin,float v) {
+        if (v==0) return origin>=lo && origin<=hi;
+        float a=(lo-origin)/v, z=(hi-origin)/v;
+        near_t=std::max(near_t,std::min(a,z));
+        limit=std::min(limit,std::max(a,z));
+        return near_t<=limit;
+    };
+    return slab(b.lo.x,b.hi.x,eye.x,dir.x) && slab(b.lo.y,b.hi.y,eye.y,dir.y)
+        && slab(b.lo.z,b.hi.z,eye.z,dir.z) ? near_t : -1.f;
+}
+enum Keys : unsigned {
+    forward=1, back=2, left=4, right=8, sprint=16, crouch=32, jump=64, reset=128,
+    leanLeft=256, leanRight=512, prone=1024
+};
+constexpr unsigned validKeys=forward|back|left|right|sprint|crouch|jump|reset|leanLeft|leanRight|prone;
 struct Input {
     unsigned keys{};
     int mx{}, my{};
@@ -49,8 +66,10 @@ struct Player {
         float v=std::cos(pitch);
         return {std::sin(yaw)*v,std::sin(pitch),-std::cos(yaw)*v};
     }
-    float stepOffset{};
-    Vec camera() const { return feet + Vec{0,eye+stepOffset,0}; }
+    float stepOffset{}, lean{};
+    Vec uprightView() const { return feet + Vec{0,eye+stepOffset,0}; }
+    Vec lateral() const { return {std::cos(yaw),0,std::sin(yaw)}; }
+    Vec camera() const { return uprightView()+lateral()*lean; }
     bool operator==(const Player&) const = default;
 };
 struct World {
@@ -72,20 +91,44 @@ struct World {
             if (b.hi.y>floor && b.hi.y<=ceiling && overlaps(p,b)) floor=b.hi.y;
         return floor;
     }
+    void updateLean(Player& p,unsigned keys,bool running) const {
+        int side=int(bool(keys&leanRight))-int(bool(keys&leanLeft));
+        float reach=p.eye<1.f ? .16f : .43f;
+        float target=p.grounded && !running ? side*reach : 0;
+        float next=p.lean+std::clamp(target-p.lean,-.025f,.025f);
+        if (std::abs(next)<.0001f) { p.lean=0; return; }
+        // Sweep from the new centre every tick, including turns and stance
+        // changes. Testing just the endpoint can put the eye past thin cover.
+        Vec origin=p.uprightView(),dir=p.lateral()*(next<0 ? -1.f : 1.f);
+        constexpr Vec padding{.18f,.13f,.18f};
+        float distance=std::abs(next);
+        for (const auto& b:solids) {
+            if (origin.y+padding.y<b.lo.y || origin.y-padding.y>b.hi.y) continue;
+            float entry=boxEntry({b.lo-padding,b.hi+padding},origin,dir,distance);
+            if (entry>=0) distance=entry;
+        }
+        p.lean=std::copysign(distance,next);
+    }
     bool tick(Player& p, Input in) const {
-        if (in.keys>255) return false;
+        if (in.keys & ~validKeys) return false;
         if (in.keys&reset) { p=Player{}; return true; }
         p.observing=in.observing;
         const float sensitivity=.0022f/(p.observing ? Player::zoom : 1);
         p.yaw=std::remainder(p.yaw+in.mx*sensitivity,6.2831853f);
         p.pitch=std::clamp(p.pitch-in.my*sensitivity,-1.49f,1.49f);
         auto k=in.keys;
-        float eye=(k&crouch) ? 1.05f : 1.68f;
+        float eye=(k&prone) ? .42f : (k&crouch) ? 1.05f : 1.68f;
+        // Stay low under an obstruction until the next stance fits.
+        if (p.eye<1.f && eye>.42f && !clear(p.feet,1.19f)) eye=.42f;
         float next_eye=p.eye+std::clamp(eye-p.eye,-.04f,.04f);
         if (clear(p.feet,next_eye+.14f)) p.eye=next_eye;
         float f=float(bool(k&forward))-float(bool(k&back));
         float s=float(bool(k&right))-float(bool(k&left));
-        float speed=(k&crouch) ? 1.8f : (k&sprint) ? 6.4f : 3.6f;
+        bool crawling=(k&prone) || p.eye<1.f;
+        bool running=(k&sprint) && !(k&crouch) && !crawling && p.eye>=1.66f;
+        float speed=running ? 6.4f : 3.6f;
+        if ((k&crouch) || p.eye<1.05f) speed=1.8f;
+        if (crawling) speed=.85f;
         if (f && s) speed*=.70710678f;
         float c=std::cos(p.yaw), t=std::sin(p.yaw);
         float accel=p.grounded ? .29f : .035f;
@@ -103,7 +146,7 @@ struct World {
             v.x+=dx*fraction;
             v.z+=dz*fraction;
         }
-        if ((k&jump) && !(k&crouch) && p.grounded) { v.y=3.25f; p.grounded=false; }
+        if ((k&jump) && !crawling && !(k&crouch) && p.grounded) { v.y=3.25f; p.grounded=false; }
         // A grounded cylinder can step onto a low tread, but must fit
         // both above the old footprint and at the new position.
         constexpr float step=.22f;
@@ -134,6 +177,7 @@ struct World {
         p.stepOffset=std::clamp(p.stepOffset*.75f,-.18f,.18f);
         if (std::abs(p.stepOffset)<.0001f ||
             (p.stepOffset>0 && !clear(p.feet,body+p.stepOffset))) p.stepOffset=0;
+        updateLean(p,k,running);
         return true;
     }
 };

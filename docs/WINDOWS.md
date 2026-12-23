@@ -2,13 +2,26 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 6**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 7**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Lean and crawl
+
+1. Approach the front of the red container to your left. Stop just
+   inside its right edge and hold **E**. You should see down the road.
+   Try **right mouse** while leaning. Release E and check the view centres.
+   Turn sideways beside the wall and lean towards it to check clearance.
+2. Press **R**, then strafe left until you face the yellow and black
+   striped bench beyond the stacked containers, in line with the stairs
+   in the left shed. Walk towards the bench. Crouching should stop you.
+3. Hold **Z** and **W** to crawl underneath. Release Z halfway through
+   and keep moving. You should stay low until you clear the far edge.
+   Check that you can sprint and jump again once upright.
 
 ## Picture-in-picture and stairs
 

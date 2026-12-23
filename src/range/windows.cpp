@@ -35,6 +35,9 @@ void capture(HWND window,bool enabled) {
 
 unsigned key_for(WPARAM key) {
     switch (key) {
+        case 'Q': return leanLeft;
+        case 'E': return leanRight;
+        case 'Z': return prone;
         case 'W': return forward;
         case 'S': return back;
         case 'A': return left;
@@ -133,7 +136,7 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Hold RMB for rangefinder  /  P toggles PiP  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Q,E lean  /  Z prone  /  RMB rangefinder  /  P toggles PiP  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
@@ -148,6 +151,7 @@ void play(HWND window,HDC dc) {
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
+                     <<" eye="<<simulation.player().eye<<" lean="<<simulation.player().lean
                      <<" pip="<<pip<<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
             report=now;
         }

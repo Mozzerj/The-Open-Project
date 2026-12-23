@@ -1,4 +1,23 @@
-# Ridge 01 · Picture-in-picture and sheds · 23 December 2026
+# Ridge 01 · Lean and prone · 23 December 2026
+
+The tester liked the previous build (3d4e73a). Ground textures remain
+temporary. Launcher 7 adds Q/E leaning and held Z for prone movement.
+
+- src/range/world.hpp handles stance clearance and sweeps the camera
+  towards cover. sight.hpp shares its ray and box test. renderer.hpp
+  shares the player's lateral axis. windows.cpp adds keys and logging.
+  scene.hpp adds a loading bench near the stacked containers.
+- tests/range.cpp covers a thin wall, a turn, conflicting inputs, the
+  rangefinder, replay and the bench crawl. tests/range_gl.cpp checks
+  the view clears the container and returns to identical pixels. Linux
+  tests/build.py --render passed with Mesa. The range test also passed
+  address and undefined behaviour checks with leak detection disabled.
+- Windows-Test.bat, README.md, docs/RIDGE.md, docs/WINDOWS.md and the
+  peek and bench images cover the route. Next verify Windows input and
+  camera comfort. Prone still uses a short cylinder. Decorative meshes
+  outside collision boxes do not block the camera.
+
+## Ridge 01 · Picture-in-picture and sheds · 23 December 2026
 
 The Windows tester reported that the rangefinder looked good on parent
 6fec774. Launcher 6 now defaults to PiP. Press P for the previous view.

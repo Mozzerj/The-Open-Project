@@ -47,7 +47,48 @@ int main() {
     held.observing=false;
     CHECK(optics.pump(10ms,held) && !optics.player().observing && optics.verify());
     Player p;
-    CHECK(!world.tick(p,{256}) && p==Player{});
+    CHECK(!world.tick(p,{2048}) && p==Player{});
+    CHECK(!world.tick(p,{~0u}) && p==Player{});
+    // Look around a real container. Both the optics and camera must clear
+    // the same edge and return to the same line of sight.
+    Player peek;
+    peek.feet={-4.65f,0,11};
+    peek.pitch=0;
+    const float blocked=ridge.measure(peek);
+    CHECK(blocked>0 && blocked<1);
+    for(int i=0;i<20;++i) CHECK(world.tick(peek,{leanRight,0,0,true}));
+    CHECK(peek.feet.x==-4.65f && peek.lean==.43f && ridge.measure(peek)>1);
+    for(int i=0;i<20;++i) CHECK(world.tick(peek,{leanLeft|leanRight}));
+    CHECK(peek.lean==0 && ridge.measure(peek)==blocked);
+    World thin;
+    thin.solids.push_back({{.34f,0,17},{.35f,3,19}});
+    for(int i=0;i<20;++i) CHECK(thin.tick(p,{leanLeft}));
+    CHECK(p.camera().x==-.43f);
+    CHECK(thin.tick(p,{leanLeft,1428,0}));
+    CHECK(p.camera().x>.15f && p.camera().x<=.161f);
+    for(int i=0;i<25;++i) CHECK(thin.tick(p,{leanLeft|sprint|forward}));
+    CHECK(p.lean==0);
+    CHECK(thin.tick(p,{reset}) && p==Player{});
+    // The loading bench blocks crouching. Release prone inside, attempt
+    // to jump and sprint, then stand automatically after exiting.
+    Player crawl;
+    crawl.feet={-12,0,10};
+    for(int i=0;i<100;++i) CHECK(world.tick(crawl,{forward|crouch}));
+    CHECK(crawl.feet.z>=9.12f && crawl.feet.z<9.15f);
+    for(int i=0;i<220;++i) CHECK(world.tick(crawl,{forward|prone|leanLeft}));
+    CHECK(crawl.feet.z<8 && crawl.eye==.42f && crawl.lean==-.16f);
+    for(int i=0;i<150;++i) {
+        CHECK(world.tick(crawl,{forward|sprint|jump}));
+        CHECK(crawl.eye==.42f && crawl.grounded && crawl.velocity.z==-.85f);
+    }
+    for(int i=0;i<240;++i) CHECK(world.tick(crawl,{forward}));
+    CHECK(crawl.feet.z<4.8f && crawl.eye==1.68f);
+    Simulation posture(world);
+    for(unsigned keys:{unsigned(leanRight),prone|leanLeft,unsigned(crouch),0u}) {
+        Input control{keys,4,0,true};
+        for(int i=0;i<10;++i) CHECK(posture.pump(50ms,control));
+    }
+    CHECK(posture.verify());
     CHECK(world.tick(p,{0,714,-1500}) && p.pitch>1.48f);
     for(int i=0;i<100;++i) CHECK(world.tick(p,{forward}));
     CHECK(p.feet.x>3 && std::abs(p.feet.z-18)<.1f);
@@ -154,5 +195,5 @@ int main() {
         CHECK(session.pump(10ms,input));
     }
     CHECK(session.verify());
-    std::cout<<"PASS 3D stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
+    std::cout<<"PASS 3D lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
 }

@@ -150,12 +150,12 @@ public:
     void draw(const Player& p,int width,int height,bool pip=true) {
         if (width<=0 || height<=0) return;
         auto at=p.camera();
-        float c=std::cos(p.yaw),s=std::sin(p.yaw);
+        auto axis=p.lateral();
         auto look=p.look();
         Viewport(0,0,width,height);
         Uniform3f(eye,at.x,at.y,at.z);
         Uniform3f(direction,look.x,look.y,look.z);
-        Uniform3f(lateral,c,0,s);
+        Uniform3f(lateral,axis.x,axis.y,axis.z);
         Uniform1f(aspect,float(width)/height);
         const float diameter=float(std::min(width,height));
         auto view=[&](float zoom,float radius) {
