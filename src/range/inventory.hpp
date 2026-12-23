@@ -45,7 +45,7 @@ constexpr Ammo ammoType(std::uint8_t token) {
     return Ammo::ball;
 }
 struct GroundAccess {
-    bool reachable{};
+    std::uint32_t nearby{};
     std::optional<Vec> placement;
 };
 constexpr bool mount(Store s) { return s>=Store::optic && s<=Store::rail; }
@@ -151,9 +151,15 @@ struct Inventory {
         }
         return total;
     }
-    Result check(Transfer t,bool nearCrate) const {
+    bool accessible(Store slot,std::uint32_t nearby) const {
+        if(!pocket(slot) || stowed(slot)) return true;
+        int id=owner(slot);
+        return location[id]==Store::ground && (nearby & (1u<<id));
+    }
+    Result check(Transfer t,bool nearCrate,std::uint32_t nearby=0) const {
         if(t.id<0 || t.id>=count || location[t.id]!=t.from) return Result::stale;
-        if((pocket(t.from) && !stowed(t.from)) || (pocket(t.to) && !stowed(t.to))) return Result::unreachable;
+        if(!accessible(t.from,nearby) || !accessible(t.to,nearby)) return Result::unreachable;
+        if(t.from==Store::ground && !(nearby & (1u<<t.id))) return Result::unreachable;
         if(t.target!=none) {
             if(t.target<0 || t.target>=count || t.id==t.target || location[t.target]!=t.to)
                 return Result::stale;
@@ -189,7 +195,6 @@ struct Inventory {
     static constexpr int roundTicks=25;
 private:
     Result commit(Transfer t,GroundAccess access) {
-        if(t.from==Store::ground && !access.reachable) return Result::unreachable;
         if(t.to==Store::ground && !access.placement) return Result::blocked;
         if(wearable(t.to)) {
             int old=first(t.to);
@@ -205,9 +210,8 @@ private:
 public:
     Result move(Transfer t,bool nearCrate,GroundAccess groundAccess={}) {
         if(work.active()) return Result::busy;
-        auto result=check(t,nearCrate);
+        auto result=check(t,nearCrate,groundAccess.nearby);
         if(result!=Result::ok) return result;
-        if(t.from==Store::ground && !groundAccess.reachable) return Result::unreachable;
         if(t.to==Store::ground && !groundAccess.placement) return Result::blocked;
         if(t.target!=none || mount(t.from) || mount(t.to)) {
             int delay=t.target!=none ? roundTicks : 70;
@@ -219,7 +223,7 @@ public:
         if(!work.active() || --work.ticks>0) return Result::ok;
         auto t=work.transfer;
         work={};
-        auto result=check(t,nearCrate);
+        auto result=check(t,nearCrate,groundAccess.nearby);
         if(result!=Result::ok) return result;
         if(t.target==none) return commit(t,groundAccess);
         else {

@@ -76,7 +76,14 @@ case onto its matching column. Your patrol gear returns to the case
 with everything inside it. Drag a column header onto Ground to drop
 that piece of kit. Look down and drag it back to the matching column
 to wear it again. If you're already wearing another one, that item
-takes its place on the ground. Only worn pockets supply reloads.
+takes its place on the ground.
+
+**[Open dropped storage](docs/ground-storage.jpg)**. Look at the dropped
+uniform, vest or backpack within 2.15 m. Press **I** and click **Open**
+on its Ground row. Drag items into or out of the left column without
+wearing the gear. Click **Ground** to return to the list. You can also
+drag an item straight onto **Open** to stow it. Only carried magazines
+supply reloads and repacking.
 
 Medical supplies, tools
 and electronics can be carried but have no use actions yet.

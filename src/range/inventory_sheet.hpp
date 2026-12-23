@@ -89,6 +89,7 @@ class InventorySheet : public KitArt {
         int x=s.leftEdge(c);
         auto dest=s.storage(c);
         bool ground=dest==Store::ground;
+        bool inside=!c && s.opened!=Store::none;
         auto socket=s.garments[c];
         int worn=c ? s.kit.first(socket) : -1;
         bool selected=worn>=0 && s.selected==worn;
@@ -98,15 +99,22 @@ class InventorySheet : public KitArt {
         box(x,237,303,417,target ? mint : edge);
         box(x+1,238,301,415,0x0c141a,210);
         box(x+1,238,301,44,selected || match ? focus : c && s.column==socket ? over : base);
-        if(worn>=0) {
+        if(inside) {
+            box(x+6,244,s.backWidth-6,31,over);
+            line(x+14,259,x+19,254,1.5f,mint);
+            line(x+14,259,x+19,264,1.5f,mint);
+            text(x+24,264,"Ground",12,mint,true);
+            text(x+92,257,s.kit.info(s.kit.owner(dest)).name,15,white,true);
+            text(x+92,274,decimal(volume)+" / "+decimal(limit)+" L",12,dim);
+        } else if(worn>=0) {
             icon(x+30,260,s.kit.kinds[worn],s.kit);
             text(x+57,265,name(s.kit.kinds[worn]),15,white,true);
         } else text(x+15,266,ground ? "Ground" : labels[c],18,white,true);
-        if(!c && !ground) {
+        if(!c && !ground && !inside) {
             text(x+85,265,s.filters[s.filter],11,mint,true);
             line(x+152,258,x+156,262,1.5f,mint);line(x+156,262,x+160,258,1.5f,mint);
         }
-        if(!c && s.nearCrate) {
+        if(!c && !inside && s.nearCrate) {
             box(222,244,87,31,over);
             text(239,265,ground ? "Crate" : "Ground",14,mint,true);
         } else if(worn>=0) text(x+201,265,decimal(volume)+" / "+decimal(limit)+" L",13,dim);
@@ -117,7 +125,7 @@ class InventorySheet : public KitArt {
             return;
         }
         if(!s.total(c)) {
-            text(x+16,324,ground ? "Drop equipment here" : !c && s.filter ? "No matches" : "Empty",15,dim);
+            text(x+16,324,ground ? "Drop equipment here" : !c && !inside && s.filter ? "No matches" : "Empty",15,dim);
             if(ground) text(x+16,348,"Look down at nearby items to pick up.",13,dim);
         }
         for(int i=0;i<s.rows;++i) {
@@ -139,6 +147,10 @@ class InventorySheet : public KitArt {
                 text(x+202,y+28,std::to_string(s.kit.rounds[id])+"/20",14,mint,true);
             } else if(wearable(s.kit.info(id).socket)) {
                 auto store=s.kit.info(id).pocket;
+                if(ground) {
+                    box(x+s.openX,y+8,s.openWidth,31,s.column==store ? focus : over);
+                    text(x+s.openX+13,y+28,"Open",13,mint,true);
+                }
                 text(x+65,y+38,decimal(s.kit.used(store))+" / "+decimal(s.kit.limit(store))+" L    /    "+
                      std::to_string(std::count(s.kit.location.begin(),s.kit.location.end(),store))+" inside",12,dim);
             } else if(kind==Item::rifle) {
@@ -177,6 +189,10 @@ class InventorySheet : public KitArt {
         else if(s.selected>=0 && s.kit.location[s.selected]==Store::ground && s.kit.info(s.selected).socket!=Store::none)
             message="Drag to the matching equipment slot to equip.";
         else if(s.selected>=0) message=name(s.kit.kinds[s.selected])+" selected. Choose a destination.";
+        else if(s.hover>=0 && s.kit.location[s.hover]==Store::ground && wearable(s.kit.info(s.hover).socket))
+            message="Open to access contents, or drag the garment onto its column to equip.";
+        else if(s.opened!=Store::none)
+            message="Drag items in or out. Select Ground to return to nearby equipment.";
         else if(s.hover>=0 && wearable(s.kit.info(s.hover).socket))
             message="Drag the garment to move it with its contents. Drop it on the matching column to swap.";
         else if(s.hover>=0 && s.kit.kinds[s.hover]==Item::brake) message="Muzzle brake    /    Less recoil, longer barrel clearance";

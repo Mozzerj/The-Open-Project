@@ -26,6 +26,22 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 4. Check the square panel corners and native text at your window size.
    Exit the game with **Esc** and check replay in Windows-Test.log.
 
+## Ground storage
+
+1. Reset with **F9**, look down just ahead of your feet and press **I**.
+   Drag the patrol backpack header to **Ground**. Click **Open** beside
+   the backpack. The left column should show the canteen, brake and grip.
+   The backpack slot should still be empty.
+2. Move the canteen into the vest. The load should rise by 1.1 kg.
+   Return the canteen and click **Ground**. The backpack should list
+   three items. Drag the backpack back to its header.
+3. Drop the vest and open it. Check for zero reserve rounds. Move the
+   mixed magazine to the backpack and expect 20 reserve rounds. Put it
+   back and check its coloured sequence. Return to **Ground**.
+4. Close the menu, turn away and reopen it. The vest should be absent.
+   Look at it again to retrieve it. Repeat with the uniform and dressing.
+   Exit and check replay in Windows-Test.log.
+
 ## Open range check
 
 1. Press **1**, aim with **right mouse** and click **left mouse**.

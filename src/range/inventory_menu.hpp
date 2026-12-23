@@ -9,8 +9,12 @@ struct PanelState {
     std::uint8_t chambered{};
     std::uint32_t nearby{};
     static constexpr Store garments[]{Store::none,Store::jacket,Store::carrier,Store::ruck};
+    Store opened=Store::none;
+    static constexpr int openX=232,openWidth=62,backWidth=80;
     Store storage(int col) const {
-        return col ? kit.contents(garments[col]) : ground ? Store::ground : Store::crate;
+        if(col) return kit.contents(garments[col]);
+        if(opened!=Store::none) return opened;
+        return ground ? Store::ground : Store::crate;
     }
     std::array<int,4> scroll{};
     int selected=-1,hover=-1,filter{};
@@ -36,7 +40,7 @@ struct PanelState {
     }
     bool visible(int col,int id) const {
         if(kit.location[id]!=storage(col) || kit.location[id]==Store::none) return false;
-        if(col==0) {
+        if(col==0 && opened==Store::none) {
             if(ground) return (nearby & (1u<<id))!=0;
             if(!nearCrate) return false;
             auto kind=kit.kinds[id];
@@ -66,13 +70,32 @@ struct InventoryMenu {
     bool open{},waiting{};
     int pressed=-1;
     bool overFilter{},overRepack{},overTab{},switching{};
+    Store navigate=Store::none;
+    void browse(Store slot) {
+        state.opened=slot==Store::ground ? Store::none : slot;
+        state.ground=true;
+        state.scroll[0]=0;
+        state.column=slot;
+        state.hover=pressed=-1;
+        state.result=Result::ok;
+    }
     void sync(const Inventory& kit,bool reachable,std::uint8_t chambered,bool loading,Result last,bool pending,
               std::uint32_t nearby=0) {
         if((waiting && !pending) || (state.kit.work.active() && !kit.work.active())) {
             waiting=false;
             state.result=last;
         }
+        auto stillThere=[&](Store slot) {
+            return pocket(slot) && kit.location[kit.owner(slot)]==Store::ground && kit.accessible(slot,nearby);
+        };
+        if(state.opened!=Store::none && !stillThere(state.opened)) {
+            browse(Store::ground);
+            state.selected=-1;
+            state.result=Result::unreachable;
+        }
         if(state.selected>=0 && (kit.location[state.selected]!=state.kit.location[state.selected] ||
+           (!state.kit.stowed(kit.location[state.selected]) && pocket(kit.location[state.selected]) &&
+            !stillThere(kit.location[state.selected])) ||
            (!reachable && kit.location[state.selected]==Store::crate) ||
            (kit.location[state.selected]==Store::ground && !(nearby & (1u<<state.selected))))) state.selected=pressed=-1;
         if(state.kit.work.active() && !kit.work.active()) state.repack=false;
@@ -80,7 +103,7 @@ struct InventoryMenu {
         // The UI only displays tenths of a second. Avoid uploading a full
         // overlay at simulation frequency while a transfer is pending.
         state.kit.work.ticks=((kit.work.ticks+9)/10)*10;
-        if(!reachable || !state.nearCrate) state.ground=!reachable;
+        if(state.opened==Store::none && (!reachable || !state.nearCrate)) state.ground=!reachable;
         state.nearby=nearby;
         state.nearCrate=reachable;
         state.chambered=chambered;
@@ -95,6 +118,7 @@ struct InventoryMenu {
     }
     bool point(int px,int py,int w,int h) {
         overFilter=overRepack=overTab=false;
+        navigate=Store::none;
         state.hover=-1;
         state.column=Store::none;
         if(w<=0 || h<=0) return false;
@@ -120,7 +144,11 @@ struct InventoryMenu {
                 return false;
             }
         }
-        if(state.nearCrate && x>=222 && x<319 && y>=236 && y<287) {
+        if(state.opened!=Store::none && x>=16 && x<16+state.backWidth && y>=236 && y<287) {
+            navigate=state.column=Store::ground;
+            return false;
+        }
+        if(state.opened==Store::none && state.nearCrate && x>=222 && x<319 && y>=236 && y<287) {
             overTab=true;
             state.column=state.ground ? Store::crate : Store::ground;
             return false;
@@ -144,12 +172,16 @@ struct InventoryMenu {
             state.column=state.storage(c);
             if(y>=state.top && y<state.top+state.row*state.rows)
                 state.hover=state.item(c,state.scroll[c]+(y-state.top)/state.row);
+            if(state.column==Store::ground && state.hover>=0 && dx>=state.openX &&
+               dx<state.openX+state.openWidth && wearable(state.kit.info(state.hover).socket))
+                navigate=state.column=state.kit.info(state.hover).pocket;
         }
         return false;
     }
     void down() {
         if(waiting || state.loading || state.kit.work.active()) return;
-        switching=overTab;
+        switching=overTab || navigate!=Store::none;
+        if(navigate!=Store::none) { browse(navigate); return; }
         if(overTab) {
             state.ground=!state.ground;
             state.scroll[0]=0;
@@ -199,7 +231,7 @@ struct InventoryMenu {
             t.to=Store::well;
             state.result=!state.kit.hasRifle() ? Result::incompatible :
                          state.kit.rounds[id] ? Result::ok : Result::empty;
-        } else state.result=state.kit.check(t,state.nearCrate);
+        } else state.result=state.kit.check(t,state.nearCrate,state.nearby);
         if(state.result==Result::ok && request.id==-1) {
             request=t;
             waiting=true;

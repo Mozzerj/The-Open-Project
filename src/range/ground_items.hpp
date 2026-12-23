@@ -73,10 +73,17 @@ struct GroundItems {
     }
     GroundAccess access(Transfer t) const {
         if(t.id<0 || t.id>=Inventory::count) return {};
-        if(t.from==Store::ground && kit.location[t.id]==Store::ground)
-            return {visible(kit.ground[t.id],true),{}};
-        if(t.to==Store::ground) return {false,place(t.id)};
-        return {};
+        // Check both endpoints. Access to one bag never grants access to
+        // another, even when a transfer goes directly between the two.
+        GroundAccess result;
+        auto probe=[&](int id) {
+            if(kit.location[id]==Store::ground && visible(kit.ground[id],true))
+                result.nearby|=1u<<id;
+        };
+        if(t.from==Store::ground) probe(t.id);
+        for(auto slot:{t.from,t.to}) if(pocket(slot)) probe(Inventory::owner(slot));
+        if(t.to==Store::ground) result.placement=place(t.id);
+        return result;
     }
 };
 } // namespace top::range

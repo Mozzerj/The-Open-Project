@@ -1,4 +1,18 @@
-# Ridge · Wearable storage and flat grid · 23 December 2026
+# Ridge · Access dropped gear · 23 December 2026
+
+**inventory_menu.hpp** and **inventory_sheet.hpp** open a dropped
+uniform, vest or backpack in the left column. **ground_items.hpp**
+checks both endpoints and **inventory.hpp** validates access separately
+from worn storage. Reloads, repacking and carried weight still exclude
+items left on the floor. Garments inside the crate remain closed.
+
+The Linux suite, EGL and sanitizer checks passed. See the [new panel](ground-storage.jpg)
+and [measurements](results/ridge-ground-storage.md). Warm redraw and
+outdoor tick times rose slightly in the paired runs. Next run the
+[Windows ground storage drill](WINDOWS.md#ground-storage) for native
+mouse and text verification.
+
+## Ridge · Wearable storage and flat grid · 23 December 2026
 
 **inventory.hpp** binds pocket contents to each wearable. **rifle.hpp**
 rejects inaccessible ammunition. **inventory_menu.hpp** and

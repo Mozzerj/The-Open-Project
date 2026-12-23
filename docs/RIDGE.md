@@ -70,8 +70,9 @@ The initial uniform, vest and backpack weigh 2.6 kg together. Each
 owns a stable pocket and has a separate worn slot. Changing garments
 moves the two garment locations in one validated transfer. Child
 locations stay unchanged, so dropped or stored pockets retain contents.
-The simulation checks that each pocket is worn before moving its contents,
-counting ammunition or selecting a magazine. Access costs follow the
+Transfers can use worn pockets or a visible dropped garment within reach.
+Reserve counts, reload selection and repacking use worn pockets only.
+Access costs follow the
 storage type. See [wearable tests](results/ridge-wearables.md). The rifle, mounted
 parts, chamber, seated magazine and rangefinder count only while carried. Pack contents contribute 25% extra
 to effective jump load only. Walking speed remains fixed. Settings are
@@ -127,6 +128,13 @@ bypasses automatic selection. Both loads use the same trajectory. Only
 a live tracer produces a luminous trail in the main and optic views.
 
 ### Dropped equipment
+
+The left column can show a dropped garment's pocket. The menu stores its
+stable pocket key and closes it on loss of access. The simulation derives
+visibility independently for both endpoints from the current player pose.
+The existing transfer still identifies the item and two locations. A
+garment inside the case does not grant access to its pocket. See the
+[ground storage checks](results/ridge-ground-storage.md).
 
 Ground is a location on the original item. **ground_items.hpp** tests
 support, clearance and visibility before placing it near the player's

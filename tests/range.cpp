@@ -849,7 +849,101 @@ void checkWearables() {
     CHECK(kit==initial && s.verify());
 }
 
+void checkGroundPockets() {
+    Scene level(Scene::Layout::grid,false);
+    Simulation s(level.world,level.collision);
+    const auto& kit=s.inventory();
+    const Inventory initial;
+    auto step=[&](Input in={}) { CHECK(s.pump(10ms,in)); };
+    auto move=[&](Transfer t,Result expected=Result::ok) {
+        Input in;
+        in.transfer=t;
+        step(in);
+        CHECK(s.lastTransfer()==expected);
+    };
+    step({0,0,465});
+    for(auto slot:{Store::jacket,Store::carrier,Store::ruck}) {
+        auto store=kit.contents(slot);
+        int id=kit.first(slot),child=kit.first(store);
+        auto other=slot==Store::ruck ? Store::vest : Store::pack;
+        move({id,slot,Store::ground});
+        auto before=kit;
+        int load=before.load(true);
+        CHECK(!kit.stowed(store) && kit.accessible(store,s.nearby()));
+        move({child,store,other});
+        CHECK(kit.load(true)==load+kit.grams(child) && kit.first(slot)==-1);
+        move({child,other,store});
+        CHECK(kit==before && kit.load(true)==load);
+        move({4,Store::head,store},slot==Store::ruck ? Result::ok : Result::full);
+        if(slot==Store::ruck) move({4,store,Store::head});
+        if(slot==Store::carrier) {
+            CHECK(!kit.carried() && kit.replacement()==-1);
+            move({2,store,Store::well},Result::incompatible);
+            move({2,store,Store::pack});
+            CHECK(kit.carried()==20 && kit.replacement()==2 && kit.order==initial.order);
+            move({2,Store::pack,store});
+            CHECK(kit==before);
+        }
+        InventoryMenu menu;
+        auto sync=[&] { menu.sync(kit,false,20,false,s.lastTransfer(),false,s.nearby()); };
+        Transfer request;
+        auto click=[&](int x) {
+            menu.point(x,312,1280,720);
+            menu.down();
+            menu.up(request);
+        };
+        sync();
+        click(275);
+        CHECK(menu.state.opened==store && menu.state.item(0,0)==child && !menu.waiting);
+        click(80);
+        CHECK(menu.state.selected==child);
+        step({0,0,-465});
+        sync();
+        CHECK(menu.state.opened==Store::none && menu.state.selected==-1 && menu.state.total(0)==0);
+        move({child,store,other},Result::unreachable);
+        move({4,Store::head,store},Result::unreachable);
+        CHECK(kit==before);
+        step({0,0,465});
+        move({id,Store::ground,slot});
+        CHECK(kit==initial);
+    }
+    move({21,Store::ruck,Store::ground});
+    auto dropped=kit;
+    move({15,Store::pack,Store::muzzle});
+    CHECK(kit.work.ticks==170);
+    for(int i=0;i<169;++i) step();
+    step({0,0,-465});
+    CHECK(s.lastTransfer()==Result::unreachable && kit==dropped);
+    step({0,0,465});
+    move({9,Store::pack,Store::ground});
+    move({9,Store::ground,Store::pack});
+    CHECK(kit==dropped);
+    step({reset});
+    CHECK(s.verify() && kit==initial);
+
+    // A visible destination cannot authorize a source behind cover.
+    Scene wall(Scene::Empty{});
+    wall.box(0,0,17.5f,4,2,.05f,0,true);
+    Player viewer;
+    viewer.pitch=-1.17f;
+    Inventory bags;
+    bags.location[20]=bags.location[21]=Store::ground;
+    bags.ground[20]={0,0,17};
+    bags.ground[21]={0,0,17.65f};
+    GroundItems loose{viewer,bags,{wall.world,wall.collision}};
+    Transfer between{2,Store::vest,Store::pack};
+    CHECK(loose.nearby()==(1u<<21));
+    CHECK(bags.move(between,false,loose.access(between))==Result::unreachable);
+    GroundItems clear{viewer,bags,{level.world,level.collision}};
+    CHECK(bags.move(between,false,clear.access(between))==Result::ok);
+    CHECK(bags.carried()==0 && bags.location[2]==Store::pack);
+    viewer.feet.z+=3;
+    Transfer backToVest{2,Store::pack,Store::vest};
+    CHECK(bags.move(backToVest,false,clear.access(backToVest))==Result::unreachable);
+}
+
 int main() {
+    checkGroundPockets();
     checkWearables();
     checkGroundAndLoads();
     checkEquipmentWork();
