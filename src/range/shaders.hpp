@@ -199,12 +199,10 @@ vec3 surfaceColour(){
 }
 void main(){
     if(mode==0) return;
-    if(mode==8 || mode==10){
+    if(mode==8){
         vec2 uv=(gl_FragCoord.xy-lens.xy)/min(lens.x*.92,lens.y*1.8);
         uv=uv*vec2(.5,-1.)+.5;
         if(any(lessThan(uv,vec2(0))) || any(greaterThan(uv,vec2(1)))) discard;
-        if(mode==10 && (uv.x<210./1024. || uv.x>=814./1024. ||
-                        uv.y<378./512. || uv.y>=486./512.)) discard;
         outputColour=vec4(texture(sheet,uv).rgb,1.);
         return;
     }

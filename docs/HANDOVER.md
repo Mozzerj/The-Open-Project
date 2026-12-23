@@ -1,4 +1,17 @@
-# Ridge 01 · Physical infantry · 23 December 2026
+# Ridge 01 · Scope correction · 23 December 2026
+
+The owner rejected the unrequested soldier inspection feature from
+28bce2c. Removed the F binding, overlay, unused display data, screenshot
+and instructions from the Windows client, renderer, card, shaders, soldier
+state and docs. The physical simulation and T scorecard remain in place.
+
+Linux range and offscreen OpenGL tests passed, including collision,
+contacts, replay and nine panel hits for 63 points. Windows is unverified.
+Next check on Windows is that F leaves the view unchanged near a soldier.
+Keep subsequent work within the authorised task. Roadmap entries alone
+do not authorise new controls, UI or the next gameplay system.
+
+## Ridge 01 · Physical infantry · 23 December 2026
 
 Launcher 17 follows 0cb715f. Two simulated soldiers now block the player
 and interact with range queries and shots. Hold F to inspect within 3 m.

@@ -6,7 +6,6 @@ namespace top::range::infantry {
 enum class Region { none,head,torso,arm,leg,gear };
 struct Kit {
     bool helmet=true,carrier=true,carbine=true;
-    int spareMagazines=3;
     bool operator==(const Kit&) const = default;
 };
 struct Contact {
@@ -79,11 +78,6 @@ struct Depot {
     Contact trace(Vec eye,Vec dir,float limit,float minimum=0) const {
         Contact result;
         if(active) for(int i:{0,1}) units[i].trace(i,eye,dir,minimum,limit,result);
-        return result;
-    }
-    Contact visible(const Sight& scene,const Player& p,float limit) const {
-        Contact result=trace(p.camera(),p.look(),limit,.08f);
-        if(result.index>=0 && scene.trace(p.camera(),p.look(),result.distance,.08f)>=0) return {};
         return result;
     }
     static bool overlaps(const Soldier& unit,const Player& p) {

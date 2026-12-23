@@ -88,22 +88,19 @@ int main(int argc,char** argv) try {
         CHECK(standing!=crouched && actors(visitor,30,0)==standing);
         infantry::Depot physical;
         for(auto& unit:physical.units) unit.phase=30;
-        CHECK(physical.visible(geometry,visitor,3).index==1);
-        auto inspectUnit=[&](bool show) {
-            render.draw(visitor,w,h,true,{}, {},false,&physical,true,show);
+        auto drawSoldiers=[&] {
+            render.draw(visitor,w,h,true,{}, {},false,&physical);
             return render.capture(w,h);
         };
-        auto kit=inspectUnit(true);
-        CHECK(kit!=standing && inspectUnit(false)==standing);
-        if(argc>=27) save(argv[26],kit);
+        CHECK(drawSoldiers()==standing);
         physical.units[1].record(infantry::Region::gear);
-        CHECK(inspectUnit(true)!=kit);
+        CHECK(drawSoldiers()==standing);
         physical.units[1].reaction=36;
-        CHECK(inspectUnit(false)!=standing);
+        CHECK(drawSoldiers()!=standing);
         physical.active=false;
         render.draw(visitor,w,h);
         auto clearRoad=render.capture(w,h);
-        CHECK(clearRoad==inspectUnit(true));
+        CHECK(clearRoad==drawSoldiers());
         visitor.feet={-.58f,0,11.95f};
         visitor.yaw=-.91f;
         auto walker=actors(visitor,375,17);

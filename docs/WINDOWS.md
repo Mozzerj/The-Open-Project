@@ -30,18 +30,14 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 1. Stand in the left soldier's path by the red container. Listen for
    footsteps from the boots. Check that the patrol waits, the guard keeps
    moving and the patrol resumes when you step aside.
-2. Face a soldier within three metres and hold **F** with the rangefinder
-   lowered. Check the ID, role, equipment, status and impact count. Turn
-   away or step out of reach and the strip should disappear.
-3. Press **F6** while the guard is standing. Walk towards the guard and
+2. Press **F6** while the guard is standing. Walk towards the guard and
    try leaning. The frozen soldier should still block you. Back away and
    use **2** and right mouse to compare the range on the soldier and the
    road beyond. Press **F6** again to resume.
-4. From several metres away, use **1** and fire a test shot at a soldier.
-   Check for a brief flinch. Approach and hold **F** to check the new
-   impact count and last contact region. **T** should show a shot but
+3. From several metres away, use **1** and fire a test shot at a soldier.
+   Check for a brief flinch. **T** should show a shot but
    no panel hit. There are no injuries or deaths in this build.
-5. Press **F7** to remove both soldiers. Stand where the guard was and
+4. Press **F7** to remove both soldiers. Stand where the guard was and
    press **F7** again. Both should return once you move clear. Use **F9**
    to reset, then **F7** for an empty range. **Esc** ends the run and
    verifies replay. Send Windows-Test.log if anything behaves unexpectedly.

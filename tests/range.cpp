@@ -160,7 +160,8 @@ void checkDepot(const World& world,const Sight& ridge) {
     Sight cover(wall.mesh);
     p=Player{};
     p.feet={2.35f,0,16};
-    CHECK(d.visible(cover,p,3).index<0 && d.visible(ridge,p,3).index==1);
+    CHECK(d.trace(p.camera(),p.look(),cover.measure(p),.08f).index<0);
+    CHECK(d.trace(p.camera(),p.look(),ridge.measure(p),.08f).index==1);
     Rifle gun;
     Score score;
     gun.rounds[0]={origin,dir*420,3};

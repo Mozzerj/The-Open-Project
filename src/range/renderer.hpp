@@ -83,7 +83,6 @@ class Renderer {
     }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
-    Card::Inspection cachedUnit{};
     int pose{},strike{},status{},lowReady{};
     int scale{},instrument{},lens{},effects{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
@@ -216,7 +215,7 @@ public:
         DeleteProgram(program);
     }
     void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={},
-              const Score& score={},bool review=false,const infantry::Depot* depot=nullptr,bool showBody=true,bool inspect=false) {
+              const Score& score={},bool review=false,const infantry::Depot* depot=nullptr,bool showBody=true) {
         if (width<=0 || height<=0) return;
         static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
         Uniform1i(hitCount,score.count);
@@ -302,26 +301,17 @@ public:
             Uniform1i(mode,5);
             DrawArrays(triangles,0,3);
         }
-        Card::Inspection info;
-        if(inspect && present && !review && !p.observing) {
-            auto contact=depot->visible(sight,p,3.f);
-            if(contact.index>=0) {
-                const auto& u=depot->units[contact.index];
-                info={u.id,u.contacts,u.kit,u.last,depot->frozen,u.waiting};
-            }
-        }
-        if (review || info.id) {
-            if (cachedUnit!=info || (review && (cachedShots!=gun.shots || cachedScore!=score))) {
-                Card card=review ? Card(score,gun.shots) : Card(info);
+        if (review) {
+            if (cachedShots!=gun.shots || cachedScore!=score) {
+                Card card(score,gun.shots);
                 ActiveTexture(0x84C1);
                 TexImage2D(texture,0,0x8051,Card::width,Card::height,0,0x1907,0x1401,card.pixels.data());
                 ActiveTexture(0x84C0);
                 cachedShots=gun.shots;
                 cachedScore=score;
-                cachedUnit=info;
             }
             Disable(depth_test);
-            Uniform1i(mode,review ? 8 : 10);
+            Uniform1i(mode,8);
             DrawArrays(triangles,0,3);
         }
         check("Scene");

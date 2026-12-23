@@ -170,7 +170,7 @@ The reading uses the nearest scenery or soldier contact. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm build/feet.ppm build/knees.ppm build/release.ppm build/removed.ppm build/floor.ppm build/step.ppm build/armed.ppm build/change.ppm build/inspection.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm build/feet.ppm build/knees.ppm build/release.ppm build/removed.ppm build/floor.ppm build/step.ppm build/armed.ppm build/change.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Player body
@@ -204,12 +204,11 @@ The patrol checks the next footfall before setting off and checks each
 tick in case the player moves into its path. An abrupt interruption can
 still pause a step in midair. There is no route planning.
 
-Projectiles, muzzle checks, inspection and ranging use oriented boxes
+Projectiles, muzzle checks and ranging use oriented boxes
 attached to the current body and equipment pose. These approximate the
 mesh. A nearer static surface takes precedence. A soldier contact ends
 the round, records a region and triggers a 45-tick flinch. It never adds
 panel points. Kit is fixed and has no armour or inventory simulation.
-Hold F within three metres with a clear view to inspect a soldier.
 
 F6 freezes the scripts and reaction timers while leaving collisions
 active. F7 suspends both soldiers including their collision and trace

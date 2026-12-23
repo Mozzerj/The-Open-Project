@@ -11,7 +11,6 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
-bool inspect=false;
 bool review=false, pip=true, muted=false, toggleBeacon=false;
 bool running=true, focused=false, captured=false, restart=true;
 
@@ -21,7 +20,7 @@ void require(bool ok,const char* operation) {
 
 void capture(HWND window,bool enabled) {
     controls={};
-    inspect=review=false;
+    review=false;
     restart=true;
     captured=false;
     ClipCursor(nullptr);
@@ -92,7 +91,6 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                         controls.selectOptics=key=='2';
                     }
                     if (key=='T') review=true;
-                    if (key=='F') inspect=true;
                     if (key=='R') controls.reload=true;
                     if (key=='M') {
                         muted=!muted;
@@ -108,7 +106,6 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             return 0;
         case WM_KEYUP:
             if (key=='T') review=false;
-            if (key=='F') inspect=false;
             controls.keys&=~key_for(key);
             return 0;
         case WM_CLOSE: running=false; return 0;
@@ -167,7 +164,7 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F inspect  /  F6 freeze  /  F7 soldiers  /  T scores  /  F8 sound test  /  M mute  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F6 freeze  /  F7 soldiers  /  T scores  /  F8 sound test  /  M mute  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
@@ -201,7 +198,7 @@ void play(HWND window,HDC dc) {
             audio.update(listener);
         }
         last=now;
-        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon(),simulation.score(),review,&depot,true,inspect);
+        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon(),simulation.score(),review,&depot);
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
         ++frames;
         // Keep the desktop test from spinning at uncapped frame rates.
