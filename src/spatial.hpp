@@ -111,7 +111,8 @@ public:
 
     // Replaces caller-owned output with point hits ordered by persistent ID.
     // Includes the origin entity if present. No result truncation.
-    void query(Point origin, std::uint32_t radius, std::vector<std::size_t>& hits) const {
+    template<class Allocator>
+    void query(Point origin, std::uint32_t radius, std::vector<std::size_t, Allocator>& hits) const {
         hits.clear();
         const Ordered* covered = nullptr;
         auto check = [&](std::size_t i) {
@@ -158,11 +159,12 @@ public:
         // Release exceptional crowd-sized buffers once their live range collapses.
         // Leave ordinary small fluctuations alone to avoid repeated reallocations.
         if (hits.capacity() > 64 && hits.size() < hits.capacity() / 4)
-            std::vector<std::size_t>(hits).swap(hits);
+            std::vector<std::size_t, Allocator>(hits, hits.get_allocator()).swap(hits);
     }
 
 private:
-    void merge(std::vector<std::size_t>& hits, const std::vector<std::size_t>& block) const {
+    template<class Allocator>
+    void merge(std::vector<std::size_t, Allocator>& hits, const std::vector<std::size_t>& block) const {
         // Merge backwards so unread hits survive and no temporary list is needed.
         auto by_id = [&](auto a, auto b) { return rows_[a].id < rows_[b].id; };
         auto i = hits.size(), j = block.size();

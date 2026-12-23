@@ -30,6 +30,7 @@ def build(name, source):
 if __name__ == "__main__":
     run(build("runtime", "tests/runtime.cpp"))
     run(build("entities", "tests/entities.cpp"))
+    run(build("movement", "tests/movement.cpp"))
     spatial = build("spatial", "tests/spatial.cpp")
     run(spatial)
     measure_reuse.check_retention(measure_reuse.run(spatial))
