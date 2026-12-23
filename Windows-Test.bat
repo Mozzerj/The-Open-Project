@@ -3,9 +3,8 @@ setlocal EnableExtensions DisableDelayedExpansion
 set "TOP_PUSHED="
 set "TOP_ROOT=%~dp0"
 set "TOP_LOG=%~dp0Windows-Test.log"
-set "VSCMD_START_DIR=%~dp0"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Yard 01 - launcher 2
+> "%TOP_LOG%" echo The Open Project - Windows test - Yard 01 - launcher 3
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -13,22 +12,51 @@ if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
 set "TOP_STAGE=locating MSVC"
 echo [1/5] Locating the x64 C++ tools...
 >> "%TOP_LOG%" echo [1/5] Locating MSVC
+rem Prefer an existing x64 developer environment when one is already open.
+if /i "%VSCMD_ARG_TGT_ARCH%"=="x64" if defined INCLUDE if defined LIB goto :tools
 set "TOP_VS="
 set "TOP_FINDER=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 if not exist "%TOP_FINDER%" goto :tools
 for /f "usebackq delims=" %%I in (`"%TOP_FINDER%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "TOP_VS=%%I"
 if not defined TOP_VS goto :tools
-set "TOP_STAGE=initialising Visual Studio"
->> "%TOP_LOG%" echo Starting VsDevCmd for x64
-call "%TOP_VS%\Common7\Tools\VsDevCmd.bat" -no_logo -arch=x64 -host_arch=x64 >> "%TOP_LOG%" 2>&1
-if not "%errorlevel%"=="0" goto :compiler_error
+>> "%TOP_LOG%" echo Visual Studio installation found. Checking the x64 toolset.
+set "TOP_VERSION="
+if exist "%TOP_VS%\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt" set /p "TOP_VERSION=" < "%TOP_VS%\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt"
+set "TOP_VC=%TOP_VS%\VC\Tools\MSVC\%TOP_VERSION%"
+if exist "%TOP_VC%\bin\Hostx64\x64\cl.exe" goto :sdk
+set "TOP_VC="
+for /f "delims=" %%I in ('dir /b /ad /o-n "%TOP_VS%\VC\Tools\MSVC\14.*" 2^>nul') do if not defined TOP_VC if exist "%TOP_VS%\VC\Tools\MSVC\%%I\bin\Hostx64\x64\cl.exe" set "TOP_VC=%TOP_VS%\VC\Tools\MSVC\%%I"
+if not defined TOP_VC goto :compiler_error
+
+:sdk
+>> "%TOP_LOG%" echo Found x64 compiler. Checking C++ headers and libraries.
+if not exist "%TOP_VC%\include\vector" goto :compiler_error
+if not exist "%TOP_VC%\lib\x64\libcmt.lib" goto :compiler_error
+set "TOP_STAGE=locating the Windows SDK"
+>> "%TOP_LOG%" echo Locating Windows SDK and Universal CRT
+set "TOP_KITS=%ProgramFiles(x86)%\Windows Kits\10"
+for /f "tokens=2,*" %%A in ('reg query "HKLM\SOFTWARE\Microsoft\Windows Kits\Installed Roots" /v KitsRoot10 2^>nul') do if /i "%%A"=="REG_SZ" set "TOP_KITS=%%B"
+if "%TOP_KITS:~-1%"=="\" set "TOP_KITS=%TOP_KITS:~0,-1%"
+set "TOP_SDK="
+for /f "delims=" %%I in ('dir /b /ad /o-n "%TOP_KITS%\Include\10.*" 2^>nul') do if not defined TOP_SDK (
+    if exist "%TOP_KITS%\Include\%%I\um\Windows.h" if exist "%TOP_KITS%\Include\%%I\ucrt\stdio.h" if exist "%TOP_KITS%\Lib\%%I\um\x64\User32.lib" if exist "%TOP_KITS%\Lib\%%I\ucrt\x64\ucrt.lib" set "TOP_SDK=%%I"
+)
+if not defined TOP_SDK goto :compiler_error
+>> "%TOP_LOG%" echo Windows SDK %TOP_SDK% found. Setting local build paths.
+set "TOP_HEADERS=%TOP_KITS%\Include\%TOP_SDK%"
+set "TOP_LIBS=%TOP_KITS%\Lib\%TOP_SDK%"
+set "INCLUDE=%TOP_VC%\include;%TOP_HEADERS%\ucrt;%TOP_HEADERS%\shared;%TOP_HEADERS%\um;%TOP_HEADERS%\winrt"
+set "LIB=%TOP_VC%\lib\x64;%TOP_LIBS%\ucrt\x64;%TOP_LIBS%\um\x64"
+set "PATH=%TOP_VC%\bin\Hostx64\x64;%TOP_KITS%\bin\%TOP_SDK%\x64;%PATH%"
 
 :tools
-rem Developer shells may change the working directory. Restore it before any build.
 set "TOP_STAGE=restoring the project folder"
 pushd "%TOP_ROOT%" || goto :failed
 set "TOP_PUSHED=1"
+set "TOP_STAGE=checking cl.exe and link.exe"
 where cl.exe >nul 2>&1
+if errorlevel 1 goto :compiler_error
+where link.exe >nul 2>&1
 if errorlevel 1 goto :compiler_error
 >> "%TOP_LOG%" echo MSVC found. Project directory restored.
 set "TOP_STAGE=creating build directory"
@@ -88,9 +116,11 @@ pause
 exit /b 0
 
 :compiler_error
->> "%TOP_LOG%" echo Check Desktop development with C++ and the Windows SDK in Visual Studio Installer.
+>> "%TOP_LOG%" echo Missing build component during %TOP_STAGE%. Check Desktop development with C++ and the Windows SDK in Visual Studio Installer.
+goto :show_error
 :failed
 >> "%TOP_LOG%" echo FAIL during %TOP_STAGE% - exit code %errorlevel%
+:show_error
 type "%TOP_LOG%"
 if defined TOP_PUSHED popd
 echo Test failed during %TOP_STAGE%. Please send Windows-Test.log.

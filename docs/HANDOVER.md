@@ -1,4 +1,21 @@
-# Windows launcher 2 · 23 December 2026
+# Windows launcher 3 · 23 December 2026
+
+The Windows log for 08473be ended immediately after the marker before
+VsDevCmd. No exit code, compilation or scene result was recorded. The
+previous test established that an x64 MSVC compiler was present. Neither
+log establishes why output stopped.
+
+Windows-Test.bat now skips the developer setup batch entirely. It uses a
+configured x64 prompt or locates the installed VC toolset and Windows SDK,
+setting PATH, INCLUDE and LIB inside setlocal. Compiler discovery, header
+checks and SDK setup have separate log markers. No engine changes.
+See [Windows steps](WINDOWS.md).
+
+Linux checks cover launcher structure and the existing portable tests.
+Native execution remains unverified. Next check the launcher 3 log for
+the first missing marker or compiler diagnostic, then the replay result.
+
+## Windows launcher 2 · 08473be
 
 The Windows log for 6a9cea8 ended at the MSVC 19.52 x64 compiler
 usage banner. That came from the launcher's no-argument compiler probe.
@@ -12,9 +29,7 @@ precede the actual build and launch steps. tests/build.py supports
 --regressions-only for additional checks after the native replay.
 See [Windows steps](WINDOWS.md). No scene behaviour changed.
 
-Linux can verify the full and additional suites. It cannot execute this
-batch file, MSVC or the native window. Next check the launcher 2 log
-for each build stage, checkpoint count, replay and completion status.
+The full and additional Linux suites passed. Native Windows checks remain open.
 
 ## Yard 01 · 6a9cea8
 
