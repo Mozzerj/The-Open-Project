@@ -37,7 +37,7 @@ The simulation owns a 20-round magazine and 60 reserve rounds. R starts
 a 150-tick top-up. Switching to optics cancels it without transferring
 ammunition. A left-button edge requests one shot. A 12-tick cooldown,
 an empty magazine, reloading and active sprinting prevent firing. Reset
-clears the rifle, all shots in flight and the last impact.
+clears the rifle, all shots in flight and all contacts.
 
 The rifle checks the requested raised pose every armed tick. Two rays
 test scenery and posed soldiers along the eye-to-muzzle line and the barrel axis.
@@ -94,27 +94,35 @@ totals. Scores do not persist across sessions.
 
 ## Sound and effects
 
-**sound.hpp** synthesises six deterministic 48 kHz mono clips. Live
+**sound.hpp** synthesises eight deterministic 48 kHz mono clips. Live
 simulation transitions trigger the shot, magazine release and insertion,
-empty click, panel ring or generic impact. The mixer places each clip
+empty click, footstep, panel ring, blast or generic impact. The mixer places each clip
 at a world position, delays onset by travel distance and updates the
 direction relative to the listener every 10 ms of mixed audio. Stereo
 cues use ear delays, gain and high-frequency filtering. Four short rays
-approximate early reflections from nearby geometry. F8 places a fixed
-repeating test source eight metres ahead. M silences playback.
+approximate early reflections from nearby geometry. M silences playback.
 
 **audio_windows.hpp** streams up to 32 mixed sounds to one stereo XAudio2
 voice with four 10 ms buffers. A long frame can starve the queue. This
 is an approximate stereo simulation without a measured head-related
 transfer function, surround output or sound transmission through walls.
 It skips playback when no output device is available.
-Repeated impacts within one display frame share the latest cue and effect.
 Replay verification never calls the audio backend.
 
-The renderer uses the shot cooldown for a four-tick flash with reflected
-light on the weapon. Spark and dust sprites use the latest contact point,
-scene depth and the PiP mask. Particles fade over 370 ms. Only practice
-panels have a dedicated material response. Slow frames can miss a flash.
+**effects.hpp** stores a world position, type, soldier ID and birth tick
+per impact. The capacity matches the 80 available rounds. The simulation
+checks this history on replay. The mixer consumes every new entry since
+the previous frame. Only the muzzle flash uses the rifle cooldown.
+The renderer ages each contact independently in the main view and PiP.
+Dust and sparks use a 1.2 second window and respect scene depth.
+
+The Windows client starts in the open range. Pass `depot` to load the
+original fixture. Only the four bullseyes count towards the score. Steel
+silhouettes ring without scoring. The yellow X triggers a six-second
+visual sequence with a brief local light, soil jets, airborne debris,
+a dust front and drifting smoke. The mixer delays the two-second blast
+clip by distance. These are procedural sprites and synthesised audio.
+There is no blast damage, fragmentation simulation or structural response.
 
 ## Lean and prone
 
@@ -170,7 +178,7 @@ The reading uses the nearest scenery or soldier contact. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
 To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm build/feet.ppm build/knees.ppm build/release.ppm build/removed.ppm build/floor.ppm build/step.ppm build/armed.ppm build/change.ppm`.
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm build/feet.ppm build/knees.ppm build/release.ppm build/removed.ppm build/floor.ppm build/step.ppm build/armed.ppm build/change.ppm build/lane.ppm build/fire.ppm build/plume.ppm build/cloud.ppm build/late.ppm`.
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Player body
@@ -207,8 +215,12 @@ still pause a step in midair. There is no route planning.
 Projectiles, muzzle checks and ranging use oriented boxes
 attached to the current body and equipment pose. These approximate the
 mesh. A nearer static surface takes precedence. A soldier contact ends
-the round, records a region and triggers a 45-tick flinch. It never adds
-panel points. Kit is fixed and has no armour or inventory simulation.
+the round and records a reaction in the local chest frame. The contact
+height, side, offset, velocity and region drive separate limb, trunk and
+head motions before the elbow and knee solves. The current rifle fires
+at a fixed speed so most shots have similar strength. The latest hit on
+each soldier replaces that soldier’s response. Recovery takes 450 ms.
+Body contacts never score. Kit is fixed and has no armour or inventory simulation.
 
 F6 freezes the scripts and reaction timers while leaving collisions
 active. F7 suspends both soldiers including their collision and trace

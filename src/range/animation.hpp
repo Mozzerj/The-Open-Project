@@ -23,6 +23,10 @@ struct Frame {
         float s=std::sin(a),c=std::cos(a);
         return {o,x*c-z*s,y,z*c+x*s};
     }
+    Frame tilt(float a) const {
+        float s=std::sin(a),c=std::cos(a);
+        return {o,x*c-y*s,y*c+x*s,z};
+    }
     Frame pitch(float a) const {
         float s=std::sin(a),c=std::cos(a);
         return {o,x,y*c+z*s,z*c-y*s};
@@ -63,7 +67,19 @@ inline Vec anchor(int actor,std::int64_t tick) {
     return blend((route(n-1).pos+a)*.5f,(a+route(n+1).pos)*.5f,float(tick%50)/50);
 }
 
-inline Pose animate(int actor,std::int64_t tick,float recoil=0) {
+enum class Region { none,head,torso,arm,leg,gear };
+struct Response {
+    Region region{};
+    Vec direction{};  // Incident travel in the struck torso frame.
+    float offset{},height{},strength{};
+    int side{},remaining{};
+    bool operator==(const Response&) const = default;
+    float pulse(float delay,float peak) const {
+        float age=(45-remaining)*.01f-delay;
+        return strength*ease(age/peak)*(1-ease((age-peak)/(.45f-delay-peak)));
+    }
+};
+inline Pose animate(int actor,std::int64_t tick,const Response& reaction={}) {
     Pose p;
     float t=float(tick%1600)*.01f;
     float breathing=std::sin(t*pi*.5f);
@@ -101,23 +117,43 @@ inline Pose animate(int actor,std::int64_t tick,float recoil=0) {
             -.54f*(ease((phase-6.1f)/.52f)-ease((phase-7.42f)/.58f));
         root.o=root.o+root.x*(.024f*breathing);
     }
-    p.pelvis=root.at({0,.90f+bob-.29f*bend,-.145f*bend}).turn(twist);
-    p.chest=p.pelvis.at({0,.085f+.006f*breathing,0}).turn(-1.65f*twist+.28f*lead).pitch(.085f+.34f*bend+.19f*recoil);
-    p.head=p.chest.at({0,.64f,.032f}).pitch(-.07f-.31f*bend+.16f*recoil)
-        .turn(lead+(actor==0 ? .20f*std::sin(t*pi*.75f) : 0));
-    // Both hands attach to the same moving weapon before solving elbows.
-    p.weapon=p.chest.at({-.14f+.045f*raise,.335f+.177f*raise,.105f})
-        .turn(.84f*(1-raise)).pitch(.39f*(1-raise)-.31f*bend+.24f*recoil);
+    // Solve the contact against the underlying stance before IK. The
+    // shoulders lag a blow to a limb, while a leg yields under the hip.
+    const auto& r=reaction;
+    bool leg=r.region==Region::leg,arm=r.region==Region::arm;
+    float side=r.side ? float(r.side) : r.offset;
+    float local=r.pulse(0,leg ? .115f : .055f);
+    float trunk=r.pulse(arm || leg ? .04f : .012f,.085f);
+    float weight=trunk*(leg ? .26f : arm ? .52f : r.region==Region::gear ? .60f : 1.f);
+    float drop=leg ? .117f*local : .032f*weight;
+    float torque=(r.direction.x*.26f-side*r.direction.z*.39f)*weight;
+    float pitch=r.direction.z*(.19f+.08f*r.height)-r.direction.y*.15f;
+    float tilt=r.direction.x*.25f-side*.07f;
+    p.pelvis=root.at({-side*drop*.43f,.90f+bob-.29f*bend-drop,-.145f*bend}).turn(twist);
+    p.chest=p.pelvis.at({0,.085f+.006f*breathing,0}).turn(-1.65f*twist+.28f*lead+torque)
+        .pitch(.085f+.34f*bend+pitch*weight).tilt(tilt*weight-(leg ? side*.17f*local : 0));
+    float neck=r.region==Region::head ? local : .24f*r.pulse(.045f,.095f);
+    p.head=p.chest.at({0,.64f,.032f}).pitch(-.07f-.31f*bend+neck*(pitch+.09f))
+        .turn(lead+(actor==0 ? .20f*std::sin(t*pi*.75f) : 0)+neck*(r.direction.x*.28f-side*.22f))
+        .tilt(neck*tilt);
+    float deflect=arm ? local : (r.region==Region::gear ? .58f*local : .18f*trunk);
+    p.weapon=p.chest.at({-.14f+.045f*raise,.335f+.177f*raise-.069f*deflect,.105f})
+        .turn(.84f*(1-raise)-side*.14f*deflect).pitch(.39f*(1-raise)-.31f*bend+.255f*deflect);
     for(int i:{0,1}) {
         float sign=i ? 1.f : -1.f;
         Vec hip=p.pelvis.point({sign*.105f,0,0}),ankle=p.boot[i].o;
-        Vec knee=hinge(hip,ankle,root.z+root.x*(sign*(.13f+.24f*bend)),.448f);
+        float affected=sign==side ? local : 0;
+        float buckle=leg ? affected*(sign*.57f+r.direction.x*.42f) : 0;
+        Vec knee=hinge(hip,ankle,root.z+root.x*(sign*(.13f+.24f*bend)+buckle),.448f);
         p.thigh[i]=limb(hip,knee,root.x);
         p.shin[i]=limb(knee,ankle,root.x);
         Vec shoulder=p.chest.point({sign*.202f,.443f,0});
         p.hand[i]=p.weapon.at(i ? Vec{.024f,-.099f,.456f} : Vec{-.012f,-.145f,.204f});
         Vec wrist=p.hand[i].o;
-        Vec elbow=hinge(shoulder,wrist,root.x*(sign*.72f)-root.y-root.z*.3f,.344f);
+        float pull=arm ? affected : 0;
+        Vec pole=root.x*(sign*.72f+pull*(sign*.7f+r.direction.x*.41f))-root.y
+                +root.z*(pull*r.direction.z-.3f);
+        Vec elbow=hinge(shoulder,wrist,pole,.344f);
         p.sleeve[i]=limb(shoulder,elbow,root.x);
         p.forearm[i]=limb(elbow,wrist,root.x);
     }

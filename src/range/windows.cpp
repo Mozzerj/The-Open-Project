@@ -11,7 +11,7 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
-bool review=false, pip=true, muted=false, toggleBeacon=false;
+bool review=false, pip=true, muted=false;
 bool running=true, focused=false, captured=false, restart=true;
 
 void require(bool ok,const char* operation) {
@@ -99,7 +99,6 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                     if (key=='P') pip=!pip;
                     if (key==VK_F6) controls.toggleFreeze=!controls.toggleFreeze;
                     if (key==VK_F7) controls.toggleInfantry=!controls.toggleInfantry;
-                    if (key==VK_F8) toggleBeacon=true;
                     if (key==VK_F9) controls.keys|=reset;
                 }
             }
@@ -123,17 +122,14 @@ PROC resolve(const char* symbol) {
     return fn;
 }
 
-void play(HWND window,HDC dc) {
-    Scene scene;
+void play(HWND window,HDC dc,Scene::Layout layout) {
+    Scene scene(layout);
     Sight geometry(scene.mesh);
     Simulation simulation(scene.world,geometry);
     Renderer renderer(resolve,scene,geometry);
     scene.mesh.clear();
     scene.mesh.shrink_to_fit();
     Audio audio;
-    Vec beacon{};
-    bool beaconOn=false;
-    auto nextPing=Clock::now();
     std::cout<<"Audio "<<(audio.available() ? "XAudio2 ready (stereo)" : "unavailable, continuing silently")<<std::endl;
     RAWINPUTDEVICE mouse{1,2,0,window};
     require(RegisterRawInputDevices(&mouse,1,sizeof(mouse))!=FALSE,"Raw mouse");
@@ -164,26 +160,19 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F6 freeze  /  F7 soldiers  /  T scores  /  F8 sound test  /  M mute  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  F6 freeze  /  F7 soldiers  /  T scores  /  M mute  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
         const auto priorDepot=simulation.depot();
         const Rifle previous=simulation.weapon();
+        int priorContacts=simulation.effects().count;
         if (!simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls))
             throw std::runtime_error("Simulation rejected an input");
         const auto& depot=simulation.depot();
         if(depot.pending && !priorDepot.pending)
             std::cout<<"Infantry return pending. Step away from their positions."<<std::endl;
         const auto& listener=simulation.player();
-        if (toggleBeacon) {
-            toggleBeacon=false;
-            beaconOn=!beaconOn;
-            Vec axis=listener.lateral();
-            beacon=listener.camera()+Vec{axis.z,0,-axis.x}*8.f;
-            nextPing=now;
-            std::cout<<"Audio test beacon="<<beaconOn<<std::endl;
-        }
         if (!muted && audio.available()) {
             auto playSound=[&](Cue cue,float gain,Vec source) {
                 audio.mixer.start(cue,gain,source,listener);
@@ -191,14 +180,11 @@ void play(HWND window,HDC dc) {
             };
             footfalls(priorDepot,depot,playSound);
             soundEvents(previous,simulation.weapon(),listener,playSound);
-            if (beaconOn && now>=nextPing) {
-                audio.mixer.start(Cue::ring,.52f,beacon,listener);
-                nextPing=now+std::chrono::milliseconds(950);
-            }
+            impactSounds(simulation.effects(),priorContacts,playSound);
             audio.update(listener);
         }
         last=now;
-        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon(),simulation.score(),review,&depot);
+        renderer.draw(simulation.player(),client.right,client.bottom,pip,simulation.weapon(),simulation.score(),review,&depot,true,&simulation.effects());
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
         ++frames;
         // Keep the desktop test from spinning at uncapped frame rates.
@@ -230,7 +216,7 @@ void play(HWND window,HDC dc) {
 }
 } // namespace
 
-int main() try {
+int main(int argc,char** argv) try {
     WNDCLASSW wc{};
     wc.style=CS_OWNDC;
     wc.hInstance=GetModuleHandleW(nullptr);
@@ -256,7 +242,7 @@ int main() try {
     require(format && SetPixelFormat(dc,format,&fmt),"Pixel format");
     auto context=wglCreateContext(dc);
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
-    play(window,dc);
+    play(window,dc,argc>1 && std::string(argv[1])=="depot" ? Scene::Layout::depot : Scene::Layout::range);
     wglMakeCurrent(nullptr,nullptr);
     wglDeleteContext(context);
     ReleaseDC(window,dc);

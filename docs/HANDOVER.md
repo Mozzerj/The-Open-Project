@@ -1,4 +1,23 @@
-# Ridge 01 · Scope correction · 23 December 2026
+# Ridge 01 · Open range and effects · 23 December 2026
+
+Launcher 18 follows 41481cf. The open range is the Windows default.
+Use `Windows-Test.bat depot` for the original fixture. Removed the F8
+test ping and the rifle’s single impact slot. Contacts now have separate
+lifetimes and sound cues. The solver uses hit location and incoming
+velocity to adjust the current pose. Repeated hits on the same soldier
+replace its active response. There is no injury or ragdoll model.
+
+The yellow X tests a procedural blast with illumination, flying dirt,
+dust, smoke and sound. It does no damage. The README includes captures
+from the renderer. Linux tests passed with offscreen OpenGL, replay,
+concurrent impacts, pose checks, and a separate address and undefined
+behaviour sanitizer run of the range test.
+
+Next check is launcher 18 on Windows. Follow the open range section of
+docs/WINDOWS.md. Verify the timing, appearance and stereo sound on native
+hardware, especially with successive blasts. Windows is unverified.
+
+## Ridge 01 · Scope correction · 23 December 2026
 
 The owner rejected the unrequested soldier inspection feature from
 28bce2c. Removed the F binding, overlay, unused display data, screenshot

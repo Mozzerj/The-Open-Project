@@ -2,13 +2,30 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 17**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 18**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Open range check
+
+1. Press **1**, aim with **right mouse** and click **left mouse**.
+   Compare hits on opposite shoulders and a leg with **F6** unfrozen.
+   Look for different turns, arm movement and knee bends.
+2. Fire quickly at two patches of dirt. Both clouds should remain visible
+   together. The pale steel plates on the left should spark and ring.
+3. Shoot the yellow X on the right. Look for a short flash, jets of dirt,
+   low dust and a rising plume. Listen for a delayed boom and turn to
+   check its direction. Repeat before the smoke clears. Use **F7** if
+   you want to clear the firing line.
+4. **F9** clears the effects. **Esc** closes the client and checks replay.
+   Send Windows-Test.log and a short clip if anything looks or sounds wrong.
+
+For the checks below involving containers, sheds or stairs, launch
+`Windows-Test.bat depot` from a command prompt in the repository.
 
 ## Player body and reload check
 
@@ -35,7 +52,7 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
    use **2** and right mouse to compare the range on the soldier and the
    road beyond. Press **F6** again to resume.
 3. From several metres away, use **1** and fire a test shot at a soldier.
-   Check for a brief flinch. **T** should show a shot but
+   Check the response at the contact point. **T** should show a shot but
    no panel hit. There are no injuries or deaths in this build.
 4. Press **F7** to remove both soldiers. Stand where the guard was and
    press **F7** again. Both should return once you move clear. Use **F9**
@@ -59,21 +76,16 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
    tilt in opposite directions, with a slight drop in eye height. Release
    to return upright. Both keys together centre the camera. Try aiming
    near the red container. Cover can limit how far you lean.
-2. With stereo headphones or speakers, press **F8** once. A repeated
-   ping starts eight metres ahead and stays at that point. Turn 90°
-   right and it should be on your left. Turn back through the centre,
-   then 90° left and it should be on your right.
-3. Face away from the ping to check the softer rear sound. Walk away to
-   check distance falloff. Press **F8** again to stop. Report reversed
-   channels, dropouts or crackle with the log and your output device.
-4. Try the rifle between the container stacks and then on the open road.
+2. Shoot a panel with stereo headphones or speakers. Turn right as the
+   ring decays. It should move to your left. Check for dropouts or crackle.
+3. Try the rifle between the container stacks and then on the open road.
    Listen for short reflections. A shot directly ahead can sound centred.
 
 ## Rifle check
 
 1. Press **1**. The top right should show 020 loaded and 060 in reserve.
    Hold **right mouse** to raise the red dot. Look at the painted panels
-   behind the second pair of barriers.
+   ahead.
 2. Click **left mouse** once and hold it briefly. Look for the kick,
    a short impact mark and a count of 019. Holding should not repeat shots.
 3. Press **R** and wait 1.5 seconds. You should stay in place as the rifle dips and returns,

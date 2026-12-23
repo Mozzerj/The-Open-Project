@@ -2,14 +2,14 @@
 #include "rifle.hpp"
 
 namespace top::range {
-enum class Cue { shot, release, insert, click, thud, ring, step, count };
+enum class Cue { shot, release, insert, click, thud, ring, step, blast, count };
 constexpr int sampleRate=48000;
 using Clip=std::vector<std::int16_t>;
 
 // Build short mono samples once. The deterministic noise source is private
 // to synthesis so playback cannot advance simulation or scene state.
 inline Clip synthesize(Cue cue) {
-    Clip samples(cue==Cue::shot || cue==Cue::ring ? 33600 : 12000);
+    Clip samples(cue==Cue::blast ? sampleRate*2 : cue==Cue::shot || cue==Cue::ring ? 33600 : 12000);
     std::uint32_t seed=731u;
     float low=0,mid=0,previous=0;
     for (std::size_t i=0;i<samples.size();++i) {
@@ -33,6 +33,15 @@ inline Clip synthesize(Cue cue) {
         case Cue::ring:
             v=.8f*n*decay(110)+(.36f*tone(917)+.21f*tone(1543)+.12f*tone(2417))*decay(8);
             break;
+        case Cue::blast: {
+            // Broadband onset, descending low end and scattered reflections.
+            float thump=std::sin(6.2831853f*(42*t+3.3f*(1-std::exp(-21*t))));
+            v=1.9f*n*decay(97)+1.55f*mid*decay(17)+.82f*thump*decay(9)
+                +3.6f*low*decay(3.8f);
+            for(int lag:{4283,7211,13091,21073})
+                if(int(i)>lag) v+=.19f*samples[i-lag]/16384.f;
+            break;
+        }
         case Cue::step: {
             float scuff=std::max(0.f,t-.043f);
             v=(1.7f*low+.57f*tone(84))*decay(39);
@@ -165,8 +174,15 @@ void soundEvents(const Rifle& before,const Rifle& now,const Player& p,Play play)
     if (now.emptyClicks>before.emptyClicks) play(Cue::click,.4f,receiver);
     if (!before.loading && now.loading) play(Cue::release,.45f,receiver);
     if (before.loading && !now.loading && now.reserve<before.reserve) play(Cue::insert,.5f,receiver);
-    if (now.impacts>before.impacts)
-        play(now.panel ? Cue::ring : Cue::thud,.78f,now.impact);
+}
+
+template<class Play>
+void impactSounds(const Effects& events,int first,Play play) {
+    for(int i=first;i<events.count;++i) {
+        const auto& e=events.entries[i];
+        Cue cue=e.type==Effect::blast ? Cue::blast : e.type==Effect::steel ? Cue::ring : Cue::thud;
+        play(cue,cue==Cue::blast ? 1.f : .78f,e.point);
+    }
 }
 
 // Approximate early reflections off nearby scenery. Use the return point

@@ -93,9 +93,9 @@ int main(int argc,char** argv) try {
             return render.capture(w,h);
         };
         CHECK(drawSoldiers()==standing);
-        physical.units[1].record(infantry::Region::gear);
+        physical.units[1].record({0,1,infantry::Region::gear},{2.3f,1.25f,13.6f},{0,0,-420});
         CHECK(drawSoldiers()==standing);
-        physical.units[1].reaction=36;
+        physical.units[1].reaction.remaining=36;
         CHECK(drawSoldiers()!=standing);
         physical.active=false;
         render.draw(visitor,w,h);
@@ -243,19 +243,29 @@ int main(int argc,char** argv) try {
         flash.cooldown-=4;
         render.draw(hipPlayer,w,h,true,flash);
         CHECK(render.capture(w,h)==hip);
-        Rifle strike;
-        strike.hit({3.1f,1.56f,-10.4675f},8);
-        strike.mark=80;
-        render.draw(p,w,h,true,strike);
-        auto sparks=render.capture(w,h);
-        if (argc>=13) save(argv[12],sparks);
-        strike.panel=false;
-        render.draw(p,w,h,true,strike);
-        auto dust=render.capture(w,h);
+        Effects strikes;
+        strikes.add({3.1f,1.56f,-10.4675f},Effect::steel);
+        strikes.tick=10;
+        auto impacts=[&] {
+            render.draw(p,w,h,true,{}, {},false,nullptr,true,&strikes);
+            return render.capture(w,h);
+        };
+        auto sparks=impacts();
+        if(argc>=13) save(argv[12],sparks);
+        strikes.entries[0].type=Effect::dust;
+        auto dust=impacts();
         CHECK(dust!=sparks && sparks!=first);
-        strike.mark=0;
-        render.draw(p,w,h,true,strike);
-        CHECK(render.capture(w,h)==first);
+        strikes.add({-3.1f,1.56f,-10.4675f},Effect::dust);
+        auto both=impacts();
+        int changed=0;
+        for(int y=0;y<h;++y) for(int x=0;x<w;++x) {
+            int k=4*(y*w+x);
+            if(x<w/2) changed+=both[k]!=dust[k];
+            else CHECK(both[k]==dust[k]);
+        }
+        CHECK(changed>0);
+        strikes.tick=131;
+        CHECK(impacts()==first);
         Player close;
         close.feet={-4.65f,0,10.65f};
         close.pitch=0;
@@ -339,6 +349,35 @@ int main(int argc,char** argv) try {
         CHECK(first!=render.capture(w,h));
         render.draw(Player{},w,h);
         CHECK(first==render.capture(w,h));
+        Scene lane(Scene::Layout::range);
+        Sight rangeSight(lane.mesh);
+        Renderer bay(eglGetProcAddress,lane,rangeSight);
+        Simulation test(lane.world,rangeSight);
+        auto show=[&](int index) {
+            bay.draw({},w,h,true,{}, {},false,&test.depot(),true,&test.effects());
+            auto frame=bay.capture(w,h);
+            if(argc>index) save(argv[index],frame);
+            return frame;
+        };
+        auto empty=show(26);
+        Input aim{0,155,-14};
+        aim.selectRifle=aim.observing=true;
+        for(int i=0;i<20;++i) CHECK(test.pump(std::chrono::milliseconds(10),aim));
+        aim.fire=true;
+        for(int i=0;i<9 && !test.effects().count;++i) CHECK(test.pump(std::chrono::milliseconds(10),aim));
+        CHECK(test.effects().count==1 && test.effects().entries[0].type==Effect::blast);
+        auto detonation=show(27);
+        CHECK(empty!=detonation);
+        for(int i=1;i<=610;++i) {
+            CHECK(test.pump(std::chrono::milliseconds(10),aim));
+            if(i==22) CHECK(show(28)!=detonation);
+            if(i==96) CHECK(show(29)!=detonation);
+            if(i==350) show(30);
+        }
+        auto clear=show(31);
+        bay.draw({},w,h,true,{}, {},false,&test.depot());
+        CHECK(clear==bay.capture(w,h));
+        CHECK(test.verify());
     }
     eglMakeCurrent(d,nullptr,nullptr,nullptr);
     eglDestroyContext(d,context);

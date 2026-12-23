@@ -1,12 +1,22 @@
 # The Open Project
 
-A C++20 military sandbox in early development. **Ridge 01** is the first
-first-person 3D test. Explore a road through a supply depot and the
-surrounding hills. Both sheds are open. Climb the stairs on the right to
-reach the rear platform. The simulation uses a fixed time step and runs without
-a graphics context. The desktop client adds an OpenGL view.
+A C++20 military sandbox in early development. The Windows client starts
+on an open test range. The simulation runs at 100 Hz with or without the
+OpenGL renderer.
 
-![Two infantry models on the depot road](docs/infantry-depot.jpg)
+![View from the firing line](docs/range-lane.jpg)
+
+Press **1**, hold **right mouse** to aim and click **left mouse** to fire.
+The pale steel plates on the left spark and ring. The four bullseyes
+ahead record scores. Fire into the dirt in quick succession to see
+overlapping impacts. Shoot the **yellow X on the right** to test the
+flash, flying soil, dust, drifting smoke and delayed sound. The blast
+is an effects test with no damage or destruction.
+
+![In-engine blast at the marked plate](docs/range-blast.gif)
+
+Run `Windows-Test.bat depot` from a command prompt for the
+[original supply depot](docs/infantry-depot.jpg), sheds and stairs.
 
 The soldier on the left [walks and turns](docs/infantry-walk.jpg).
 The [guard on the right](docs/infantry-guard.jpg) scans the road, raises
@@ -16,9 +26,9 @@ walker wait. Step aside to let the patrol continue.
 
 **F6** freezes both soldiers in
 place. **F7** removes or restores them, including collisions. **F9**
-resets both soldiers and the range. Behaviour is scripted. Impacts cause
-a brief flinch and leave a record until reset. Wounds and medical
-treatment are planned.
+resets both soldiers and the range. Behaviour is scripted. Compare shoulder, torso
+and leg hits with the soldiers moving. The pose responds to contact
+position, incoming direction and speed. Soldiers recover without injury.
 
 ## Windows quick start
 
@@ -42,8 +52,7 @@ camera bob.
 Press **1** to equip the prototype rifle. Hold **right mouse** to aim,
 click **left mouse** to fire and press **R** to reload. The rifle stays
 low while the support hand changes magazines below your line of sight.
-Four painted
-practice panels stand behind the striped barriers. **F9** resets the range,
+**F9** resets the range,
 including ammunition, equipment and scores.
 
 Hold **T** to inspect your shot groups on all four panels. The latest
@@ -52,11 +61,8 @@ hit is gold. Earlier hits are turquoise. Each hit scores 10, 7, 4 or
 
 ![Range card from a ten-shot replay test](docs/ridge-card.jpg)
 
-**M** toggles sound. A shot produces a quick muzzle flash. Practice
-panels ring and throw sparks, while other surfaces produce a thud and
-dust. The client mixes these sounds in stereo using Windows XAudio2.
-**F8** toggles a sound test. Stand still and turn right. The repeating
-ping should move to your left as you turn.
+**M** toggles sound. The client mixes positional audio in stereo with
+Windows XAudio2.
 
 [Hip-fire flash](docs/ridge-flash.jpg)
 

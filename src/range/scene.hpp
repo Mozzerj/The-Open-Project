@@ -1,5 +1,6 @@
 #pragma once
 #include "score.hpp"
+#include "effects.hpp"
 #include <array>
 #include <cstdint>
 
@@ -187,7 +188,40 @@ struct Scene {
     }
     struct Empty {};
     explicit Scene(Empty) {}
-    Scene() {
+    enum class Layout { depot,range };
+    // A clear firing line. Only the striped plate has the effects material.
+    void rangeBay() {
+        constexpr unsigned frame=0x414440;
+        for(int side:{-1,1}) {
+            for(int j=0;j<5;++j) {
+                float x=side*(2.2f+4.4f*j);
+                for(int k=0;k<4;++k) {
+                    box(x,k*.95f,-34.f-k*.24f,4.37f,.94f,1.45f,0x80775a,true);
+                    for(float d:{-1.94f,0.f,1.94f})
+                        box(x+d,k*.95f,-33.26f-k*.24f,.055f,.94f,.06f,frame);
+                }
+            }
+            for(int j=0;j<8;++j) {
+                float z=9-j*6.f;
+                box(21*side,0,z,.13f,1.38f,.13f,frame,true);
+                box(21*side,1.18f,z,.14f,.15f,.14f,0xe2b554);
+                if(j<7) box(21*side,.83f,z-3,.045f,.045f,6,frame);
+            }
+            for(float z:{-10.f,-25.f}) {
+                Vec c=Score::centre((z<-20 ? 2 : 0)+(side>0));
+                box(c.x,0,c.z,.095f,1.14f,.09f,frame,true);
+                box(c.x,c.y-Score::half,c.z,2*Score::half,2*Score::half,.065f,0xe4dfc6,true,8);
+            }
+        }
+        for(float x:{-11.f,-8.f,-5.f}) {
+            box(x,0,-6,.11f,1.45f,.14f,frame,true);
+            box(x,.94f,-6,.72f,.89f,.14f,0xced2cd,true,steelPlate);
+            box(x,1.83f,-6,.36f,.29f,.14f,0xced2cd,true,steelPlate);
+        }
+        box(8.5f,0,-6,.12f,1.05f,.14f,frame,true);
+        box(8.5f,.85f,-6,1.44f,1.44f,.135f,0x252622,true,blastPlate);
+    }
+    explicit Scene(Layout layout=Layout::depot) {
         mesh.reserve(550000);
         for (int z=-144;z<144;z+=2) for (int x=-144;x<144;x+=2) {
             auto node=[](int i,int j){return Vec{float(i),height_node(i,j),float(j)};};
@@ -202,6 +236,15 @@ struct Scene {
         };
         for (int i=0;i<403;++i) for (int j=0;j<31;++j)
             quad(ridge(i,j),ridge(i+1,j),ridge(i+1,j+1),ridge(i,j+1),rgb(0x757d79),6);
+        if(layout==Layout::range) rangeBay();
+        else depot();
+        for (int i=0;i<630;++i) {
+            float x=random()*246-123,z=random()*246-123;
+            if (length2(x,z)<37*37 || std::abs(x)<5) continue;
+            pine(x,z,5+random()*9);
+        }
+    }
+    void depot() {
         container(-5.7f,0,7,0xb14a2b);
         container(-8.5f,0,7,0x536753);
         container(-8.5f,2.6f,7,0x3f6270);
@@ -245,11 +288,6 @@ struct Scene {
                 if (i<5) for (float y:{.45f,1.6f,2.2f})
                     box(side*28.f,y,z+3,.04f,.045f,6,0x5c6259);
             }
-        }
-        for (int i=0;i<630;++i) {
-            float x=random()*246-123,z=random()*246-123;
-            if (length2(x,z)<37*37 || std::abs(x)<5) continue;
-            pine(x,z,5+random()*9);
         }
     }
 };

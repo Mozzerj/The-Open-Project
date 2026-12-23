@@ -1,5 +1,6 @@
 #pragma once
 #include "soldier.hpp"
+#include "effects.hpp"
 
 namespace top::range {
 struct Round {
@@ -12,21 +13,12 @@ struct Rifle {
     static constexpr int capacity=20, reloadTime=150, lifetime=80, interval=12;
     std::array<Round,7> rounds{};
     static_assert(7*interval>=lifetime);
-    Vec impact{};
-    bool blocked{},panel{};
-    int soldierId{};
+    bool blocked{};
     int emptyClicks{};
     int flashTicks() const { return std::max(0,cooldown-interval+4); }
-    int ammo=capacity,reserve=60,cooldown{},loading{},mark{},shots{},impacts{};
+    int ammo=capacity,reserve=60,cooldown{},loading{},shots{},impacts{};
     bool operator==(const Rifle&) const = default;
 
-    void hit(Vec at,int material,int unit=0) {
-        soldierId=unit;
-        panel=material==8;
-        impact=at;
-        mark=90;
-        ++impacts;
-    }
     // Probe the requested pose even while the rendered weapon is down.
     // Otherwise lowering clears the obstruction and raises it again each tick.
     static bool obstructed(const World& world,const Sight& geometry,Vec eye,
@@ -43,13 +35,12 @@ struct Rifle {
                      depot->trace(start,dir,.60f+margin).index>=0)) return true;
         return geometry.trace(start,dir,.60f+margin)>=0;
     }
-    void tick(Player& p,Input input,const World& world,const Sight& geometry,Score* score=nullptr,infantry::Depot* depot=nullptr) {
+    void tick(Player& p,Input input,const World& world,const Sight& geometry,Score* score=nullptr,infantry::Depot* depot=nullptr,Effects* events=nullptr) {
         if (input.keys&reset) {
             *this=Rifle{};
             if (score) *score=Score{};
             return;
         }
-        if (mark) --mark;
         if (cooldown) --cooldown;
         if (!p.armed) loading=0;
         if (loading && --loading==0) {
@@ -92,12 +83,17 @@ struct Rifle {
             auto body=depot ? depot->trace(round.position,dir,distance) : infantry::Contact{};
             if(body.index>=0 && (t<0 || body.distance<t)) {
                 auto& unit=depot->units[body.index];
-                unit.record(body.region);
-                hit(round.position+dir*body.distance,0,unit.id);
+                Vec at=round.position+dir*body.distance;
+                unit.record(body,at,round.velocity);
+                if(events) events->add(at,Effect::body,unit.id);
+                ++impacts;
                 round.ticks=0;
             } else if (t>=0) {
-                hit(round.position+dir*t,material);
-                if (panel && score) score->record(impact);
+                Vec at=round.position+dir*t;
+                if(events) events->add(at,(material==8 || material==steelPlate) ? Effect::steel :
+                                      material==blastPlate ? Effect::blast : Effect::dust);
+                if (material==8 && score) score->record(at);
+                ++impacts;
                 round.ticks=0;
             } else {
                 round.position=round.position+delta;
@@ -113,13 +109,16 @@ class Simulation {
     const Sight& geometry_;
     Rifle rifle_;
     Score score_;
+    Effects effects_;
     FixedStep clock_{std::chrono::milliseconds(10),8};
     std::vector<Run> tape_;
     Player player_;
     infantry::Depot depot_;
-    bool advance(Player& p,Rifle& weapon,Score& score,infantry::Depot& depot,Input in) const {
+    bool advance(Player& p,Rifle& weapon,Score& score,infantry::Depot& depot,Effects& events,Input in) const {
         if(!depot.tick(world_,p,in)) return false;
-        weapon.tick(p,in,world_,geometry_,&score,&depot);
+        if(in.keys&reset) events={};
+        else ++events.tick;
+        weapon.tick(p,in,world_,geometry_,&score,&depot,&events);
         return true;
     }
 public:
@@ -127,11 +126,12 @@ public:
     const Player& player() const { return player_; }
     const infantry::Depot& depot() const { return depot_; }
     const Rifle& weapon() const { return rifle_; }
+    const Effects& effects() const { return effects_; }
     const Score& score() const { return score_; }
     auto ticks() const { return clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input) {
         return clock_.pump(elapsed,[&](auto) {
-            if (!advance(player_,rifle_,score_,depot_,input)) return false;
+            if (!advance(player_,rifle_,score_,depot_,effects_,input)) return false;
             if (tape_.empty() || tape_.back().input!=input || tape_.back().ticks>=60000)
                 tape_.push_back({input,0,{},{},{}});
             ++tape_.back().ticks;
@@ -150,16 +150,17 @@ public:
         Player replay;
         Rifle weapon;
         Score replayScore;
+        Effects replayEffects;
         infantry::Depot replayDepot;
         std::int64_t n=0;
         for (const auto& r:tape_) {
             for (int i=0;i<r.ticks;++i) {
-                if (!advance(replay,weapon,replayScore,replayDepot,r.input)) return false;
+                if (!advance(replay,weapon,replayScore,replayDepot,replayEffects,r.input)) return false;
                 ++n;
             }
             if (replay!=r.end || weapon!=r.weapon || replayDepot!=r.depot) return false;
         }
-        return n==ticks() && replay==player_ && replayScore==score_ && replayDepot==depot_;
+        return n==ticks() && replay==player_ && replayScore==score_ && replayDepot==depot_ && replayEffects==effects_;
     }
 };
 } // namespace top::range

@@ -83,7 +83,7 @@ class Renderer {
     }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
-    int pose{},strike{},status{},lowReady{};
+    int pose{},strike{},status{},lowReady{},ignition{};
     int scale{},instrument{},lens{},effects{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
@@ -158,6 +158,7 @@ public:
         lowReady=GetUniformLocation(program,"lowReady");
         effects=GetUniformLocation(program,"effects");
         pose=GetUniformLocation(program,"pose");
+        ignition=GetUniformLocation(program,"ignition");
         strike=GetUniformLocation(program,"strike");
         status=GetUniformLocation(program,"status");
         lens=GetUniformLocation(program,"lens");
@@ -215,7 +216,7 @@ public:
         DeleteProgram(program);
     }
     void draw(const Player& p,int width,int height,bool pip=true,const Rifle& gun={},
-              const Score& score={},bool review=false,const infantry::Depot* depot=nullptr,bool showBody=true) {
+              const Score& score={},bool review=false,const infantry::Depot* depot=nullptr,bool showBody=true,const Effects* events=nullptr) {
         if (width<=0 || height<=0) return;
         static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
         Uniform1i(hitCount,score.count);
@@ -258,11 +259,26 @@ public:
                 DrawArrays(triangles,0,int(animated.size()));
                 BindVertexArray(vao);
             }
-            if (gun.mark>53 && !gun.soldierId) particles(6,16);
+            if(events) for(const auto& e:*events) {
+                float age=events->age(e);
+                if(e.type==Effect::body || age>=(e.type==Effect::blast ? 6.f : 1.2f)) continue;
+                Uniform3f(strike,e.point.x,e.point.y,e.point.z);
+                Uniform3f(effects,float(e.born%977),age,float(e.type));
+                particles(6,e.type==Effect::blast ? 228 : 27);
+            }
+            Uniform3f(effects,gun.flashTicks()*.25f,0,0);
         };
-        Uniform3f(effects,gun.flashTicks()*.25f,(90-gun.mark)*.01f,gun.panel ? 1.f : 0.f);
-        Uniform3f(strike,gun.impact.x,gun.impact.y,gun.impact.z);
-        Uniform3f(status,float(gun.ammo),float(gun.reserve),gun.soldierId ? 0.f : float(gun.mark));
+        float flash=0;
+        Vec light{};
+        if(events) for(const auto& e:*events) {
+            float age=events->age(e);
+            if(e.type==Effect::blast && age<.25f) {
+                light=e.point;
+                flash=std::exp(-age*24);
+            }
+        }
+        Uniform3f(ignition,light.x,light.y,light.z);
+        Uniform3f(status,float(gun.ammo),float(gun.reserve),flash);
         float lowering=std::sin(3.14159265f*gun.loading/Rifle::reloadTime);
         Uniform1f(lowReady,p.lowered);
         Uniform3f(pose,p.aim,p.kick,lowering);

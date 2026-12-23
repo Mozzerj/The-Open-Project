@@ -3,7 +3,6 @@
 #include "sight.hpp"
 
 namespace top::range::infantry {
-enum class Region { none,head,torso,arm,leg,gear };
 struct Kit {
     bool helmet=true,carrier=true,carbine=true;
     bool operator==(const Kit&) const = default;
@@ -12,6 +11,7 @@ struct Contact {
     float distance=-1;
     int index=-1;
     Region region=Region::none;
+    int side{};
 };
 
 // The route is still scripted. Each soldier owns its progress, equipment
@@ -21,33 +21,33 @@ struct Soldier {
     Kit kit{};
     int phase{};
     int contacts{};
-    Region last{};
-    int reaction{};
+    Response reaction{};
     bool waiting{};
     bool operator==(const Soldier&) const = default;
-    Pose pose() const {
-        float t=1-reaction/45.f;
-        float flinch=ease(t/.16f)*(1-ease((t-.16f)/.84f));
-        return animate(id-1,phase,flinch);
-    }
+    Pose pose() const { return animate(id-1,phase,reaction); }
     Vec feet() const { return anchor(id-1,phase); }
     Box hull() const {
         Vec at=feet();
         return {at-Vec{.31f,0,.31f},at+Vec{.31f,1.86f,.31f}};
     }
-    void record(Region part) {
+    void record(Contact hit,Vec point,Vec velocity) {
+        const auto chest=pose().chest;
+        Vec v=unit(velocity),d=point-chest.o;
+        float force=saturate(length(velocity)/420.f);
         ++contacts;
-        last=part;
-        reaction=45;
+        reaction={hit.region,{dot(v,chest.x),dot(v,chest.y),dot(v,chest.z)},
+                  std::clamp(dot(d,chest.x)/.205f,-1.f,1.f),
+                  std::clamp(dot(d,chest.y)/.6f,-1.f,1.f),force,hit.side,45};
     }
     // Trace in each joint's local frame. A gap between limbs stays open.
     void trace(int index,Vec origin,Vec dir,float minimum,float& limit,Contact& result) const {
         auto p=pose();
+        int side=0;
         auto test=[&](Region part,const Frame& joint,Vec centre,Vec radius) {
             auto local=[&](Vec v){ return Vec{dot(v,joint.x),dot(v,joint.y),dot(v,joint.z)}; };
             float t=boxEntry({centre-radius,centre+radius},local(origin-joint.o),local(dir),limit,minimum);
             if(t>=0 && (result.index<0 || t<limit)) {
-                result={t,index,part};
+                result={t,index,part,side};
                 limit=t;
             }
         };
@@ -60,6 +60,7 @@ struct Soldier {
         if(kit.carbine) test(Region::gear,p.weapon,{0,-.093f,.32f},{.038f,.045f,.30f});
         if(kit.carbine) test(Region::gear,p.weapon,{0,-.20f,.35f},{.025f,.068f,.041f});
         for(int i:{0,1}) {
+            side=i ? 1 : -1;
             test(Region::arm,p.sleeve[i],{0,-.16f,0},{.082f,.19f,.085f});
             test(Region::arm,p.forearm[i],{0,-.17f,0},{.061f,.18f,.066f});
             test(Region::arm,p.hand[i],{},{.054f,.057f,.064f});
@@ -106,7 +107,7 @@ struct Depot {
         if(!world.tick(p,in,bodies)) return false;
         if(!frozen) for(int i:{0,1}) {
             auto& u=units[i];
-            if(u.reaction) --u.reaction;
+            if(u.reaction.remaining) --u.reaction.remaining;
             Soldier next=u;
             next.phase=(u.phase+1)%1600;
             auto blocked=[&](const Soldier& candidate) {

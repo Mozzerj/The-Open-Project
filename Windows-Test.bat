@@ -2,9 +2,11 @@
 setlocal EnableExtensions DisableDelayedExpansion
 set "TOP_PUSHED="
 set "TOP_ROOT=%~dp0"
+set "TOP_SCENE="
+if /i "%~1"=="depot" set "TOP_SCENE=depot"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 17
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 18
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -81,12 +83,12 @@ cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe U
 if not "%errorlevel%"=="0" goto :failed
 
 set "TOP_STAGE=running the desktop window"
-echo Look down and walk to check the body. Equip with 1, fire once and press R to check the low reload.
-echo Rifle lowers beside cover and during sprints. Amber ammo display means check readiness.
+if not defined TOP_SCENE echo Shoot the yellow X on the right for a blast. The pale plates on the left are steel.
+echo Press 1. Compare shoulder and leg hits. Fire quickly at separate dirt patches to check overlapping dust.
 echo F6 freezes soldiers. F7 removes or restores them and their collision.
-echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB aim, LMB fire, R reload, hold T for scores, F9 reset, M mute, F8 sound test. Tab releases the cursor. Esc closes.
+echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB aim, LMB fire, R reload, hold T for scores, F9 reset, M mute. Tab releases the cursor. Esc closes.
 >> "%TOP_LOG%" echo [4/5] Opening Ridge 01. Press Esc to return.
-build\Ridge.exe >> "%TOP_LOG%" 2>&1
+build\Ridge.exe %TOP_SCENE% >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
 findstr /B /C:"Range ticks=" /C:"PASS headless" "%TOP_LOG%"
 
