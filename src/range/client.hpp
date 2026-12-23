@@ -27,7 +27,7 @@ public:
         const auto& listener=simulation.player();
         auto contacts=simulation.contacts();
         sounds.update(audio.mixer,!muted && audio.available(),geometry,listener,
-                      weaponSounds(simulation.weapon()),actors.footPhase(),contacts);
+                      weaponSounds(simulation.weapon(),simulation.inventory().fittings()),actors.footPhase(),contacts);
         audio.update(listener);
         presentation.draw(listener,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
                           review,actors.view(),true,contacts);

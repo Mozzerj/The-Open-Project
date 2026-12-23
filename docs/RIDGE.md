@@ -68,6 +68,28 @@ Mass includes 6.45 kg of fixed gear. Pack contents contribute 25% extra
 to effective jump load only. Walking speed remains fixed. Settings are
 provisional. See [inventory results](results/ridge-inventory.md).
 
+### Weapon work
+
+Inventory owns the active change and reserves the items until completion
+or interruption. The simulation checks source, destination, compatibility
+and capacity at request and transfer. Closing or cancelling stops work,
+as does a weapon selection, reload or fire request. No inventory work
+runs during a reload. A fitting change takes 70 ticks plus storage access.
+The muzzle brake extends the clearance probe and shot origin by 75 mm.
+The reflex sight controls the mesh and dot. The vertical grip changes
+the support hand. Brake and grip scale kick by 0.78 and 0.88 respectively.
+These fixture settings are provisional.
+
+Magazine tokens are ordered from bottom to feed lips. Repacking moves
+the top round to the top of another carried magazine every 25 ticks.
+Storage access is charged once for each endpoint. Reset restores the
+original ordered contents. Replay compares round identity and action
+progress. See [weapon work results](results/ridge-fittings.md).
+
+The panel rasterises original icons and a dynamic weapon profile.
+It caches text coverage from Windows GDI or the Linux test's Cairo
+runtime. Text uses host fonts. No external font files ship with the game.
+
 ## Rifle prototype
 
 **inventory.hpp** tracks four 20-round magazines by stable slot.
@@ -85,8 +107,8 @@ and feeds only an empty chamber. Switching to optics stops the action
 and preserves completed transfers. With an empty well, R starts at
 the midpoint and takes 75 ticks plus access time. A chambered round can still fire once
 without a magazine. Reset restores all 80 rounds. This fixture has one
-cartridge type and retains magazines automatically. Discard, repacking
-and mixed loads remain open.
+cartridge type and retains magazines automatically. Discard and mixed loads
+remain open.
 
 The rifle checks the requested raised pose every armed tick. Two rays
 test scenery and posed soldiers along the eye-to-muzzle line and the barrel axis.
@@ -338,7 +360,7 @@ every mesh triangle of the ground at its centroid and checks collision,
 normalised movement, pitch limits, crouch, jump, bounds and replay.
 On a Linux host supporting surfaceless EGL, run
 `python3 tests/build.py --render` for the additional GPU API test. It links
-libEGL.so.1, loads OpenGL functions at runtime, saves `build/ridge.ppm`
+libEGL.so.1 and libcairo.so.2, loads OpenGL functions at runtime, saves `build/ridge.ppm`
 and compares pixels after movement, rotation and restoration of the
 initial view. The README previews use the additional infantry captures above.
 

@@ -29,6 +29,7 @@ public:
             input.toggleFreeze=input.toggleInfantry=false;
             input.selectRifle=input.selectOptics=input.fire=input.reload=false;
             input.transfer={};
+            input.cancelWork=false;
             input.mx=input.my=0;
             input.keys &= ~(jump|reset);
             return true;

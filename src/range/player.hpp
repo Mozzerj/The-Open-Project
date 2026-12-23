@@ -15,6 +15,7 @@ struct Input {
     bool selectRifle{},selectOptics{},fire{},reload{};
     bool toggleFreeze{},toggleInfantry{};
     Transfer transfer{};
+    bool cancelWork{};
     bool operator==(const Input&) const = default;
 };
 struct Player {

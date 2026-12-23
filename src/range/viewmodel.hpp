@@ -12,7 +12,7 @@ inline Mesh magazine() {
         mag.box(i*.025f,-.248f,z,.003f,.118f,.009f,0x262a29);
     return std::move(mag.mesh);
 }
-inline Mesh carbine(bool fitted=true) {
+inline Mesh carbine(bool fitted=true,bool optic=true) {
     MeshBuilder model;
     constexpr unsigned metal=0x373c3e, rubber=0x202526, sand=0x978666;
     model.box(0,-.114f,.27f,.082f,.056f,.29f,sand);
@@ -50,6 +50,7 @@ inline Mesh carbine(bool fitted=true) {
     }
     model.box(0,-.042f,.1615f,.018f,.002f,.003f,0xcac1a2);
     model.box(0,-.042f,.173f,.012f,.002f,.003f,0xcac1a2);
+    if(!optic) return std::move(model.mesh);
     // Reflex sight with an open octagonal hood and recessed inner rim.
     model.box(0,-.05f,.324f,.072f,.016f,.087f,rubber);
     model.box(0,-.039f,.324f,.061f,.013f,.075f,metal);
@@ -70,5 +71,27 @@ inline Mesh carbine(bool fitted=true) {
         band(.031f,.352f,.04f,.352f,metal);
     }
     return std::move(model.mesh);
+}
+inline Mesh brakeMesh() {
+    MeshBuilder m;
+    for(int i=0;i<20;++i) {
+        auto rim=[](int n,float z,float radius) {
+            float a=n*.31415927f;
+            return Vec{radius*std::cos(a),-.07f+radius*std::sin(a),z};
+        };
+        auto band=[&](float a,float b,float r,unsigned c) {
+            m.quad(rim(i,a,r),rim(i+1,a,r),rim(i+1,b,r),rim(i,b,r),rgb(c));
+        };
+        band(.71f,.795f,.018f,0x383f41);
+        for(float z:{.727f,.748f,.77f}) band(z,z+.009f,.0186f,0x141a1b);
+    }
+    return std::move(m.mesh);
+}
+inline Mesh gripMesh() {
+    MeshBuilder m;
+    m.box(0,-.126f,.49f,.047f,.027f,.07f,0x333839);
+    m.box(0,-.225f,.49f,.035f,.1f,.042f,0x252928);
+    for(int i=0;i<7;++i) m.box(0,-.218f+i*.012f,.49f,.038f,.004f,.046f,0x414540);
+    return std::move(m.mesh);
 }
 } // namespace top::range

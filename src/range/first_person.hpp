@@ -4,7 +4,7 @@
 
 namespace top::range::infantry {
 struct FirstPerson {
-    Mesh rifle=carbine(false),mag=magazine();
+    Mesh rifle=carbine(false),bare=carbine(false,false),mag=magazine(),brake=brakeMesh(),grip=gripMesh();
     std::array<Mesh,2> gloves;
     explicit FirstPerson(Model& builder) {
         constexpr unsigned leather=0x514b3e,pad=0x302f28,cloth=0x787256,seam=0xa59975;
@@ -32,12 +32,12 @@ struct FirstPerson {
         }
     }
     int build(const Model& model,const World& world,const Player& p,float reload,std::vector<BodyVertex>& mesh,
-              bool showMagazine=true) const {
+              bool showMagazine=true,Fittings fittings={}) const {
         mesh.clear();
         auto append=[&](const Mesh& part,const Frame& f) {
             appendSection(mesh,part,f);
         };
-        Handling h=handling(p,reload);
+        Handling h=handling(p,reload,fittings);
         Pose pose=bodyPose(p,h,world);
         const auto& parts=model.sections;
         append(parts[0],pose.pelvis);
@@ -56,7 +56,9 @@ struct FirstPerson {
             append(p.armed ? gloves[i] : parts[k+5],pose.hand[i]);
         }
         if(p.armed) {
-            append(rifle,h.rifle);
+            append(fittings.reflex ? rifle : bare,h.rifle);
+            if(fittings.brake) append(brake,h.rifle);
+            if(fittings.grip) append(grip,h.rifle);
             if(showMagazine) append(mag,h.mag);
         }
         return lowerCount;

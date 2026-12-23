@@ -47,8 +47,17 @@ struct RangeState {
             score={};
             contacts.reset();
         } else {
-            if(in.transfer.id!=-1) {
-                bool busy=weapon.loading || in.fire || in.reload || in.selectRifle || in.selectOptics;
+            bool interrupt=in.fire || in.reload || in.selectRifle || in.selectOptics;
+            if(in.cancelWork || interrupt) {
+                inventory.work={};
+                lastTransfer=Result::ok;
+            } else if(inventory.work.active()) {
+                const auto& t=inventory.work.transfer;
+                bool crate=t.from==Store::crate || t.to==Store::crate;
+                lastTransfer=inventory.advance(crate && crateInReach(world,geometry));
+            }
+            if(in.transfer.id!=-1 && !in.cancelWork) {
+                bool busy=weapon.loading || interrupt;
                 lastTransfer=busy ? Result::busy : inventory.move(in.transfer,crateInReach(world,geometry));
             }
             ++contacts.tick;

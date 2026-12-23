@@ -53,7 +53,7 @@ if __name__ == "__main__":
     if windows and not regressions_only:
         build("Ridge", "src/range/windows.cpp", "User32.lib", "Gdi32.lib", "OpenGL32.lib", "XAudio2.lib", "Ole32.lib")
     if args.render:
-        gl = build("range_gl", "tests/range_gl.cpp", "-l:libEGL.so.1")
+        gl = build("range_gl", "tests/range_gl.cpp", "-l:libEGL.so.1", "-l:libcairo.so.2")
         subprocess.run([gl, out / "ridge.ppm"], cwd=root, check=True, timeout=120,
                        env={**os.environ, "EGL_PLATFORM": "surfaceless"})
     print("PASS additional tests" if regressions_only else "PASS automated suite", flush=True)

@@ -21,7 +21,9 @@ void require(bool ok,const char* operation) {
 }
 
 void capture(HWND window,bool enabled) {
+    bool cancel=controls.cancelWork || inventoryMenu.open;
     controls={};
+    controls.cancelWork=cancel;
     inventoryMenu={};
     review=false;
     restart=true;
@@ -53,6 +55,13 @@ unsigned key_for(WPARAM key) {
     }
 }
 
+void closeInventory() {
+    inventoryMenu={};
+    controls.transfer={};
+    controls.cancelWork=true;
+    SetCursor(nullptr);
+}
+
 LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
     if (inventoryMenu.open) {
         switch(msg) {
@@ -63,7 +72,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                 GetClientRect(window,&r);
                 bool close=inventoryMenu.point(short(LOWORD(data)),short(HIWORD(data)),r.right,r.bottom);
                 if(msg==WM_LBUTTONDOWN) {
-                    if(close) { inventoryMenu={}; SetCursor(nullptr); }
+                    if(close) closeInventory();
                     else inventoryMenu.down();
                 } else if(msg==WM_LBUTTONUP) inventoryMenu.up(controls.transfer);
                 return 0;
@@ -71,11 +80,14 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             case WM_MOUSEWHEEL:
                 inventoryMenu.wheel(short(HIWORD(key))>0 ? -1 : 1);
                 return 0;
-            case WM_RBUTTONDOWN: inventoryMenu.cancel(); return 0;
+            case WM_RBUTTONDOWN:
+                inventoryMenu.cancel();
+                controls.transfer={};
+                controls.cancelWork=true;
+                return 0;
             case WM_KEYDOWN:
                 if(!(data&(1L<<30)) && (key=='I' || key==VK_ESCAPE)) {
-                    inventoryMenu={};
-                    SetCursor(nullptr);
+                    closeInventory();
                 } else if(key==VK_TAB) capture(window,false);
                 else if(key==VK_F9) { inventoryMenu={}; controls.keys=reset; SetCursor(nullptr); }
                 return 0;
@@ -119,7 +131,9 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (key==VK_ESCAPE && !(data&(1L<<30))) running=false;
             if (captured && key=='I' && !(data&(1L<<30))) {
                 review=false;
+                bool cancel=controls.cancelWork;
                 controls={};
+                controls.cancelWork=cancel;
                 inventoryMenu.open=true;
                 SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
                 return 0;

@@ -45,9 +45,21 @@ item from a stack. Right-click to cancel. Click **ALL** to cycle the
 crate filter. Scroll longer lists with the wheel. **I**, **Esc** or
 the top-right close button returns to the game.
 
+**Rifle attachments**. The reflex sight starts fitted. Move it to a
+container to remove the hood and dot. Drag the muzzle brake and vertical
+grip from the backpack to the muzzle and lower rail. The matching slot
+lights up. Let the change finish before closing. Both reduce recoil.
+The brake also requires more clearance near cover.
+
+**Repacking**. Click **Repack magazines**, select a carried donor and
+then the magazine to fill. Equal magazines appear separately in this
+mode. Each round moves individually until the donor empties or the
+receiver fills. Right-click or close the inventory to stop. Completed
+transfers stay put. The seated magazine and chamber are excluded.
+
 The helmet, goggles, radio and compass fit their matching slots.
 The rifle, rangefinder and three storage containers are fixed in this
-fixture. Empty weapon slots show planned positions. Medical supplies,
+fixture. Medical supplies,
 tools and electronics can be carried but have no use actions yet.
 
 ## Engine architecture
@@ -145,7 +157,7 @@ py -3 tests\measure.py build\probe.exe build\run-001.csv
 The first command runs seven C++20 tests, including the earlier top-down
 yard regression. Windows also builds the native Ridge window. On Linux,
 add `--render` to `python3 tests/build.py` for the optional offscreen EGL
-test. The standard suite has no graphics dependency.
+test. It uses libEGL.so.1 and libcairo.so.2. The standard suite has no graphics dependency.
 Python is only used for tooling. The expected negative test prints a work
 mismatch at tick 3001. Measurement is optional and requires a new output
 filename each time. It alternates steady and stalled runs and rejects missing

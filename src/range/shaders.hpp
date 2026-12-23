@@ -21,6 +21,7 @@ uniform int mode;
 uniform vec3 pose;
 uniform float lowReady;
 uniform float muzzleFlash;
+uniform float muzzleDepth;
 out vec3 world;
 out vec3 colour;
 out vec3 lightCoord;
@@ -51,7 +52,7 @@ void main(){
             colour=variation;
             particleInfo=style.yz;
         } else {
-            local=vec3(.16,-.10,0.)*(1.-pose.x)+vec3(0.,-.07,.74-pose.y*1.3);
+            local=vec3(.16,-.10,0.)*(1.-pose.x)+vec3(0.,-.07,muzzleDepth-pose.y*1.3);
             local.xy+=uv*.129;
         }
         gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
@@ -296,7 +297,7 @@ void main(){
     if(mode==5){
         vec2 d=gl_FragCoord.xy-lens.xy;
         float unit=max(1.,min(lens.x,lens.y)/180.);
-        if(lowReady==0. && pose.x>.97 && length(d)<1.35*unit){
+        if(status.z>.5 && lowReady==0. && pose.x>.97 && length(d)<1.35*unit){
             outputColour=vec4(1.,.13,.045,1.);
             return;
         }

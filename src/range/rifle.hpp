@@ -10,10 +10,10 @@ struct Rifle {
     static constexpr int reloadTime=150, interval=12;
     // Remaining ticks at the two hand-offs in the existing low reload.
     static constexpr int removeAt=111, resumeAt=75, insertAt=39;
-    bool chambered=true;
+    std::uint8_t chambered=20;
     int fetching{},incoming=Inventory::none;
     int removals{},insertions{};
-    int ammo(const Inventory& kit) const { return kit.loaded()+int(chambered); }
+    int ammo(const Inventory& kit) const { return kit.loaded()+int(chambered!=0); }
     bool blocked{};
     int emptyClicks{};
     int cooldown{},loading{},shots{};
@@ -52,7 +52,8 @@ struct Rifle {
         if (p.kick<.00001f) p.kick=0;
         Vec dir=p.look(),eye=p.camera(),rightAxis=p.viewRight();
         Vec up=p.viewUp();
-        Vec offset=dir*.72f+rightAxis*(.16f*(1-p.aim))-up*(.07f+.10f*(1-p.aim));
+        auto parts=kit.fittings();
+        Vec offset=dir*parts.muzzle()+rightAxis*(.16f*(1-p.aim))-up*(.07f+.10f*(1-p.aim));
         // A little extra clearance on release prevents boundary chatter.
         blocked=p.armed && queries.obstructed(eye,dir,offset,blocked ? .08f : .02f);
         float low=blocked || sprinting ? 1.f : 0.f;
@@ -60,7 +61,7 @@ struct Rifle {
         bool trigger=ready && !blocked && p.lowered==0 && input.fire && !cooldown;
         if (trigger && !chambered) ++emptyClicks;
         if (trigger && chambered) {
-            p.kick+=.024f-.010f*p.aim;
+            p.kick+=(.024f-.010f*p.aim)*(parts.brake ? .78f : 1.f)*(parts.grip ? .88f : 1.f);
             ++shots;
             chambered=kit.feed();
             cooldown=interval;

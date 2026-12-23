@@ -1,4 +1,21 @@
-# Ridge · Equipment and inventory · 23 December 2026
+# Ridge · Rifle attachments and magazine repacking · 23 December 2026
+
+**inventory.hpp** owns timed fitting changes and repacking. **rifle.hpp**
+uses the chamber token and mounted parts. The first-person model, hand
+placement, dot, muzzle flash and shot origin follow the rifle state.
+**inventory_menu.hpp** and **inventory_sheet.hpp** provide the new
+controls. **panel_canvas.hpp** and **kit_art.hpp** draw native text and
+original equipment profiles. See [results](results/ridge-fittings.md)
+and [capture](ridge-inventory.jpg).
+
+The Linux suite, EGL and sanitizer checks passed. The new panel costs
+more to repaint. Windows input and text still need verification. Run
+the [attachment and repack drill](WINDOWS.md#attachments-and-repacking)
+with `.\Windows-Test.bat`. The range currently has one cartridge type,
+one rifle and three compatible mounts. Mixed ammunition, discarding,
+magnified rifle optics and general equipment definitions remain open.
+
+## Ridge · Equipment and inventory · 23 December 2026
 
 The range now has a physical crate left of spawn. **inventory.hpp**
 replaces the rifle-owned magazine array. RangeState validates transfers

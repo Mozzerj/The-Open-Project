@@ -97,6 +97,25 @@ For the checks below involving containers, sheds or stairs, launch
 4. **F9** restores the original equipment. Exit with **Esc** and check
    Windows-Test.log for the replay result.
 
+## Attachments and repacking
+
+1. Press **F9**, then **1**. Aim and check the red dot. Open **I**.
+   Drag the reflex sight to the vest. Wait for completion and close
+   with **I**. Confirm that aiming shows neither hood nor dot.
+2. Return the sight to the optic slot. Try the brake in the lower rail
+   and expect rejection. Right-click to cancel. Fit it to the muzzle,
+   then fit the grip to the lower rail. Let each change finish. Check
+   the profile and the first-person rifle.
+3. Reset, select **1**, fire five shots, reload with **R**, fire seven
+   more and reload again. Open **I**. The vest should contain 14, 13
+   and 20 rounds in separate magazines.
+4. Click **Repack magazines**. Select the 14-round donor, then the
+   13-round receiver. Right-click midway. The pair should still total
+   27. Resume with the same donor and receiver. Expect 7 and 20,
+   with the other full magazine unchanged. Check the seated count
+   stays at 20 and the chamber stays loaded.
+5. Exit the inventory, then the game. Check Windows-Test.log for replay.
+
 ## Rifle check
 
 1. Press **1**. The top right should show 020 loaded and 060 in reserve.

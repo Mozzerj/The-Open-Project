@@ -553,7 +553,114 @@ void checkInventory() {
     CHECK(!slow.weapon.loading && kit.seated()==2 && slow.weapon.ammo(kit)==21 && kit.carried()==19);
 }
 
+void checkEquipmentWork() {
+    Inventory kit;
+    const auto original=kit;
+    CHECK(kit.move({15,Store::pack,Store::optic},false)==Result::incompatible);
+    CHECK(kit.move({1,Store::vest,Store::well,0},false)==Result::incompatible);
+    CHECK(kit.move({1,Store::vest,Store::vest,2},false)==Result::full);
+    CHECK(kit.move({1,Store::vest,Store::vest,1},false)==Result::stale);
+    CHECK(kit.move({1,Store::vest,Store::pack,9},false)==Result::incompatible);
+    CHECK(kit==original);
+    CHECK(kit.move({14,Store::optic,Store::crate},true)==Result::ok);
+    for(int i=0;i<69;++i) CHECK(kit.advance(true)==Result::ok);
+    CHECK(kit.advance(false)==Result::unreachable && kit==original);
+
+    Scene lane(Scene::Layout::range,false);
+    Simulation session(lane.world,lane.collision);
+    auto pump=[&](int ticks,Input in={}) {
+        while(ticks--) CHECK(session.pump(10ms,in));
+    };
+    Input select;
+    select.selectRifle=true;
+    pump(1,select);
+    auto shoot=[&](int n) {
+        for(int i=0;i<n;++i) {
+            Input shot;
+            shot.fire=true;
+            pump(Rifle::interval,shot);
+        }
+        Input load;
+        load.reload=true;
+        pump(151,load);
+    };
+    shoot(5);
+    shoot(7);
+    const auto& bag=session.inventory();
+    CHECK(bag.rounds[0]==14 && bag.rounds[1]==13 && bag.seated()==2);
+    auto chamber=session.weapon().chambered;
+    auto donor=bag.order[0];
+    InventoryMenu menu;
+    menu.sync(bag,false,true,false,Result::ok,false);
+    Input pack;
+    auto click=[&](int x,int y) {
+        menu.point(x,y,1280,720);
+        menu.down();
+        menu.up(pack.transfer);
+    };
+    click(1090,190);
+    CHECK(menu.state.repack && menu.state.total(2)==3);
+    click(700,312);
+    click(700,361);
+    CHECK(pack.transfer.id==0 && pack.transfer.target==1);
+    pump(25,pack);
+    CHECK(bag.work.active() && bag.rounds[0]==14);
+    pump(26);
+    CHECK(bag.rounds[0]==12 && bag.rounds[1]==15);
+    Input cancel;
+    cancel.cancelWork=true;
+    pump(40,cancel);
+    CHECK(!bag.work.active() && bag.rounds[1]==15 && bag.order[1][14]==donor[12]);
+    pump(126,pack);
+    CHECK(bag.rounds[1]==20 && bag.rounds[0]==7 && !bag.work.active());
+    for(int i=0;i<7;++i) CHECK(bag.order[1][13+i]==donor[13-i]);
+    CHECK(session.weapon().chambered==chamber);
+    std::array<bool,81> seen{};
+    seen[chamber]=true;
+    for(int i=0;i<4;++i) for(int j=0;j<bag.rounds[i];++j) {
+        auto token=bag.order[i][j];
+        CHECK(token>0 && token<=80 && !seen[token]);
+        seen[token]=true;
+    }
+    CHECK(std::count(seen.begin(),seen.end(),true)==68);
+    auto fit=[&](int id,Store from,Store to) {
+        Input action;
+        action.transfer={id,from,to};
+        pump(170,action);
+        CHECK(bag.work.active() && bag.location[id]==from);
+        pump(1);
+        CHECK(!bag.work.active() && bag.location[id]==to);
+    };
+    fit(14,Store::optic,Store::pack);
+    fit(15,Store::pack,Store::muzzle);
+    fit(16,Store::pack,Store::rail);
+    auto parts=weaponView(session.weapon(),bag).fittings;
+    CHECK(!parts.reflex && parts.grip && parts.brake);
+    struct Limit {
+        float distance;
+        bool obstructed(Vec,Vec,Vec offset,float) const { return -offset.z>distance; }
+    };
+    Rifle standard,modified;
+    Player a,b;
+    a.armed=b.armed=true;
+    a.pitch=b.pitch=0;
+    auto loaded=bag;
+    Input fire;
+    fire.fire=true;
+    CHECK(standard.tick(a,fire,kit,Limit{.76f}));
+    CHECK(!modified.tick(b,fire,loaded,Limit{.76f}) && modified.blocked);
+    b.lowered=0;
+    CHECK(modified.tick(b,fire,loaded,Limit{1.f}) && b.kick<a.kick);
+    fit(14,Store::pack,Store::optic);
+    CHECK(bag.fittings().reflex);
+    Input restart;
+    restart.keys=reset;
+    pump(1,restart);
+    CHECK(session.inventory()==original && session.verify());
+}
+
 int main() {
+    checkEquipmentWork();
     checkInventory();
     checkConsumers();
     checkBlasts();

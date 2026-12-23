@@ -83,7 +83,7 @@ class Renderer {
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
     int pose{},status{},lowReady{},ignition{};
-    int scale{},instrument{},lens{},muzzleFlash{};
+    int scale{},instrument{},lens{},muzzleFlash{},muzzleDepth{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
     static constexpr UInt texture=0x0DE1, framebuffer=0x8D40, depth_test=0x0B71;
@@ -222,6 +222,7 @@ public:
         }
         UseProgram(program);
         lowReady=GetUniformLocation(program,"lowReady");
+        muzzleDepth=GetUniformLocation(program,"muzzleDepth");
         muzzleFlash=GetUniformLocation(program,"muzzleFlash");
         pose=GetUniformLocation(program,"pose");
         ignition=GetUniformLocation(program,"ignition[0]");
@@ -355,6 +356,7 @@ public:
             BufferData(0x8892,sprites.size()*sizeof(ParticleSprite),sprites.data(),0x88E0);
         }
         Uniform1f(muzzleFlash,gun.flash);
+        Uniform1f(muzzleDepth,gun.fittings.muzzle()+.02f);
         auto view=[&](float zoom,float radius) {
             Uniform3f(lens,width*.5f,height*.5f,radius);
             Uniform1f(scale,.62f/zoom);
@@ -395,7 +397,7 @@ public:
         Uniform1i(lightCount,count);
         static_assert(sizeof(Light)==4*sizeof(float));
         if(count) Uniform4fv(ignition,count,&selected[0].point.x);
-        Uniform3f(status,float(gun.ammo),float(gun.reserve),0);
+        Uniform3f(status,float(gun.ammo),float(gun.reserve),gun.fittings.reflex ? 1.f : 0.f);
         float lowering=std::sin(3.14159265f*gun.reload);
         Uniform1f(lowReady,p.lowered);
         Uniform3f(pose,p.aim,p.kick,lowering);

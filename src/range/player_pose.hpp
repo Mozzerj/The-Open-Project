@@ -8,7 +8,7 @@ namespace top::range::infantry {
 struct Handling {
     Frame rifle,mag,left,right;
 };
-inline Handling handling(const Player& p,float reload) {
+inline Handling handling(const Player& p,float reload,Fittings parts={}) {
     float t=1-reload;
     auto ramp=[&](float a,float b){ return ease((t-a)/(b-a)); };
     float settle=ramp(0,.21f)-ramp(.80f,1);
@@ -22,14 +22,15 @@ inline Handling handling(const Player& p,float reload) {
     gunFrame.o=pivot-gunFrame.point(pivot)
               +Vec{.16f*(1-p.aim)+.065f*low,-.10f*(1-p.aim)-.085f*low,-p.kick*1.3f};
     // Small motion around the muzzle leaves the camera and aimed sight still.
-    Vec tip{0,-.07f,.72f},muzzle=gunFrame.point(tip);
+    Vec tip{0,-.07f,parts.muzzle()},muzzle=gunFrame.point(tip);
     float phase=p.stride*2*pi,amount=length(p.gait)*(1-p.aim)*(1-.6f*settle);
     gunFrame=gunFrame.turn(.023f*amount*std::sin(phase)).pitch(.016f*amount*std::cos(2*phase));
     gunFrame.o=gunFrame.o+(muzzle-gunFrame.point(tip));
     Frame mag=gunFrame.at({0,-.19f*away,0});
     mag.o=mag.o+Vec{-.19f,-.18f,-.12f}*ease((away-.32f)/.68f);
     Frame left=gunFrame;
-    left.o=blend(gunFrame.point({-.044f,-.122f,.47f}),mag.point({-.039f,-.21f,.346f}),grip)
+    auto support=parts.grip ? Vec{-.035f,-.17f,.49f} : Vec{-.044f,-.122f,.47f};
+    left.o=blend(gunFrame.point(support),mag.point({-.039f,-.21f,.346f}),grip)
            +Vec{-.103f,-.014f,.018f}*(4*grip*(1-grip));
     return {gunFrame,mag,left,gunFrame.at({.033f,-.184f,.217f})};
 }

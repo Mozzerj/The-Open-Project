@@ -503,6 +503,41 @@ int main(int argc,char** argv) try {
         CHECK(bay.capture(w,h)!=moved);
         menu.open=true;
         CHECK(inventoryFrame()==moved);
+        // Move the brake from the pack to the physical muzzle slot.
+        // Row zero now holds the magazine just transferred from the vest.
+        menu.point(1030,415,w,h);
+        menu.down();
+        menu.point(410,190,w,h);
+        menu.up(look.transfer);
+        CHECK(look.transfer.id==15 && look.transfer.to==Store::muzzle);
+        inventoryFrame();
+        CHECK(test.inventory().work.active());
+        for(int i=0;i<21;++i) CHECK(test.pump(std::chrono::milliseconds(80),look));
+        CHECK(test.pump(std::chrono::milliseconds(20),look));
+        auto attached=inventoryFrame();
+        CHECK(test.inventory().fittings().brake && attached!=moved);
+        if(argc>34) save(argv[34],attached);
+        Player aimed;
+        aimed.armed=true;
+        aimed.aim=1;
+        auto scoped=[&](const Inventory& kit) {
+            bay.draw(aimed,w,h,true,weaponView(test.weapon(),kit));
+            return bay.capture(w,h);
+        };
+        auto withSight=scoped(test.inventory());
+        menu.point(830,190,w,h);
+        menu.down();
+        menu.point(1030,515,w,h);
+        menu.up(look.transfer);
+        CHECK(look.transfer.id==14 && look.transfer.to==Store::pack);
+        CHECK(test.pump(std::chrono::milliseconds(10),look));
+        for(int i=0;i<21;++i) CHECK(test.pump(std::chrono::milliseconds(80),look));
+        CHECK(test.pump(std::chrono::milliseconds(20),look));
+        auto bare=scoped(test.inventory());
+        int middle=4*((h/2)*w+w/2);
+        auto redDot=[&](const auto& frame) {return frame[middle]>240 && frame[middle+1]<60;};
+        CHECK(redDot(withSight) && !redDot(bare) && bare!=withSight);
+        if(argc>35) save(argv[35],bare);
         idle.keys=reset;
         local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);
         CHECK(test.inventory()==Inventory{});

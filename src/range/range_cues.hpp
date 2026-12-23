@@ -4,6 +4,7 @@
 namespace top::range {
 struct WeaponSounds {
     int shots{},emptyClicks{},removals{},insertions{};
+    float muzzle=.72f;
 };
 
 // Fixture policy. A demonstration contact has no gameplay blast.
