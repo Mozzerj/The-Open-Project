@@ -28,4 +28,5 @@ def build(name, source):
 if __name__ == "__main__":
     run(build("runtime", "tests/runtime.cpp"))
     run(build("entities", "tests/entities.cpp"))
+    run(build("spatial", "tests/spatial.cpp"))
     run(sys.executable, "tests/check.py", build("probe", "src/probe.cpp"))

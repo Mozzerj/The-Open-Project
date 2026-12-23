@@ -1,4 +1,25 @@
-# Entity and worker handover · 23 December 2026
+# Spatial query handover · 23 December 2026
+
+Stage 01 on main, parent 61249b0. The heavier E004 fixture now exercises
+two dependent stages. See [spatial results](SPATIAL.md) for the commands,
+measured costs and open risks.
+
+- src/spatial.hpp snapshots point entities and answers exact radius queries.
+- src/stages.hpp runs ordered batches and stops on rejection or failure.
+- tests/spatial.cpp checks the grid against a separate scan. tests/build.py
+  includes it. tests/measure_spatial.py validates repeated measurements.
+- Linux release suite and spatial thread, address and undefined behaviour
+  checks passed. Leak detection was disabled in the address run. Windows,
+  managed E001 and long-running worker fairness remain unverified.
+
+## Next action
+
+Profile neighbour list allocation and sorting in the clustered case. Test
+reusable output buffers and compare against the same ordered hit lists,
+including peak memory and results after a dense scene becomes sparse.
+Keep the existing full-scan reference.
+
+## Entity checkpoint · 61249b0
 
 Stage 01 on main, parent 173bf0e. E003 passed for synthetic derived values.
 E004 remains partial. The fixed-step entity fixture is separate from the
@@ -11,12 +32,6 @@ original timing control, whose workload and checks are unchanged. See
 - tests/entities.cpp exercises these together through the fixed-step clock.
   tests/build.py builds all three programs. The full Linux suite passed.
 - Windows, leak detection and the separate managed E001 comparison remain open.
-
-## Next action
-
-Measure a heavier read-only component calculation with explicit dependencies
-between batches. Test sustained overload and worker fairness before choosing
-a scheduling policy. Keep cheap updates on the owner thread by default.
 
 ## Runtime checkpoint · 173bf0e
 
