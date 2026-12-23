@@ -31,6 +31,30 @@ int main(int argc,char** argv) try {
     CHECK(context && surface && eglMakeCurrent(d,surface,surface,context));
     {
         Scene scene;
+        // A flat unoccluded surface should never shadow itself. Keep a real
+        // blocker at the left so disabling shadows cannot satisfy the test.
+        auto original=std::move(scene.mesh);
+        scene.mesh.clear();
+        scene.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.65f,.65f,.65f});
+        scene.box(-2.15f,0,18.55f,.5f,1.2f,.5f,0x999999);
+        {
+            Renderer plane(eglGetProcAddress,scene.mesh);
+            Player observer;
+            observer.pitch=-1.45f;
+            plane.draw(observer,w,h);
+            const auto pixels=plane.capture(w,h);
+            int brightest=0,darkest=255,shadow=255;
+            for(int y=160;y<560;++y) for(int x=160;x<1120;++x) {
+                int red=pixels[4*(x+y*w)];
+                if (x<500) shadow=std::min(red,shadow);
+                if (x<660) continue;
+                brightest=std::max(red,brightest);
+                darkest=std::min(red,darkest);
+            }
+            std::cout<<"Flat ground red="<<darkest<<".."<<brightest<<" shadow="<<shadow<<std::endl;
+            CHECK(brightest-darkest<=9 && darkest-shadow>30);
+        }
+        scene.mesh=std::move(original);
         Renderer render(eglGetProcAddress,scene.mesh);
         Player p;
         render.draw(p,w,h);

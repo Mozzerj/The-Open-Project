@@ -1,4 +1,27 @@
-# Ridge 01 · 23 December 2026
+# Ridge 01 · Straight walking and ground shading · 23 December 2026
+
+Parent 4746ee1 passed the Windows launcher 4 build, input replay and
+additional tests. The log samples positions too sparsely to measure sway.
+
+- At 0.35 radians from spawn heading on open level ground, 35 forward
+  ticks produced 42.8 mm of sideways movement. Braking cancelled it.
+  src/range/world.hpp now limits horizontal acceleration as one vector.
+  tests/range.cpp checks each tick across 37 headings and five input
+  phases, including braking. Lateral displacement stays below 0.1 mm.
+- src/range/shaders.hpp adjusts shadow depth per sample and fades fine
+  surface noise at distance. tests/range_gl.cpp checks a level surface
+  with a separate shadow caster. On Mesa the lit red channel range
+  narrowed from 151–167 to 161–167. The shadow minimum stayed at 84.
+  Both new checks failed on the previous implementation and passed
+  after the fixes. docs/ridge-01.jpg shows the updated spawn view.
+- Linux automated suite including offscreen rendering passed. The range
+  simulation passed address and undefined behaviour checks with leak
+  detection disabled.
+- Next, repeat the walk and inspect the ground on Windows as described
+  in docs/WINDOWS.md. Driver-specific shimmer is still unverified.
+  Stage 02 editor triggers, networking and scripting remain open.
+
+## Ridge 01 · 4746ee1
 
 Parent fc12f98, main. First playable 3D engine experiment. The new default
 Windows-Test.bat builds Ridge 01 and its simulation test. Yard remains a
@@ -17,12 +40,6 @@ describe controls, scope, files and limits.
   including camera movement, replay and exact repeated-frame comparison.
   Address and undefined behaviour checks on the simulation passed with
   leak detection disabled. No native Windows result for Ridge yet.
-
-## Next action
-
-Check launcher 4 output for driver identification, first frame, controls,
-timings and replay. Verify behaviour on a real GPU before interpreting
-performance. Stage 02 editor triggers, networking and scripting remain open.
 
 ## Windows launcher 3 · fc12f98
 

@@ -74,8 +74,19 @@ struct World {
         float c=std::cos(p.yaw), t=std::sin(p.yaw);
         float accel=p.grounded ? .29f : .035f;
         auto& v=p.velocity;
-        v.x+=std::clamp((t*f+c*s)*speed-v.x,-accel,accel);
-        v.z+=std::clamp((t*s-c*f)*speed-v.z,-accel,accel);
+        // Limit the horizontal change as one vector. Independent axis limits
+        // would rotate the velocity towards the world diagonal during starts.
+        const float target_x=(t*f+c*s)*speed, target_z=(t*s-c*f)*speed;
+        const float dx=target_x-v.x, dz=target_z-v.z;
+        const float delta=std::sqrt(length2(dx,dz));
+        if (delta<=accel) {
+            v.x=target_x;
+            v.z=target_z;
+        } else {
+            const float fraction=accel/delta;
+            v.x+=dx*fraction;
+            v.z+=dz*fraction;
+        }
         if ((k&jump) && !(k&crouch) && p.grounded) { v.y=3.25f; p.grounded=false; }
         // Separate axes allow sliding along walls. Max step is below the body radius.
         for (int axis=0;axis<2;++axis) {

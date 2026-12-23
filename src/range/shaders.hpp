@@ -66,13 +66,22 @@ vec3 sky(vec3 r){
     float l=max(0.,dot(r,sun));
     return base+vec3(1.,.86,.65)*(.27*pow(l,12.)+.58*pow(l,450.)+smoothstep(.9997,.9999,l));
 }
-float visibility(float incidence){
+float visibility(vec3 normal,float incidence){
     float edge=max(abs(lightCoord.x-.5),abs(lightCoord.y-.5));
     if(edge>=.499) return 1.;
-    float bias=.00016+.00056*(1.-incidence);
+    // Evaluate each filter tap at the receiver's depth on the light plane.
+    // The 85/220 ratio follows the orthographic extents in the vertex shader.
+    vec3 sx=normalize(cross(vec3(0,1,0),sun));
+    vec3 sy=cross(sun,sx);
+    vec2 slope=vec2(dot(normal,sx),dot(normal,sy))*(85./220.)/max(incidence,.12);
+    vec2 texel=1./vec2(textureSize(shadowMap,0));
+    // Cover the remaining one-texel footprint of hardware linear filtering.
+    float bias=dot(abs(slope),texel)+.000012;
     float v=0.;
-    for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++)
-        v+=texture(shadowMap,lightCoord+vec3(vec2(i,j)/2048.,-bias));
+    for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+        vec2 offset=vec2(i,j)*texel;
+        v+=texture(shadowMap,lightCoord+vec3(offset,dot(slope,offset)-bias));
+    }
     return mix(v/9.,1.,smoothstep(.44,.499,edge));
 }
 void main(){
@@ -84,18 +93,20 @@ void main(){
     float dist=length(view);
     vec3 albedo=colour;
     vec2 p=world.xz;
+    // Fade detail that is finer than a screen pixel at shallow view angles.
+    float footprint=max(length(dFdx(p)),length(dFdy(p)));
     if(kind==1){
-        float grass=noise(p*.23)*.5+noise(p*1.2)*.3+noise(p*8.)*.2;
+        float grass=noise(p*.23)*.5+noise(p*1.2)*.3+mix(noise(p*8.),.5,smoothstep(.05,.14,footprint))*.2;
         vec3 soil=mix(vec3(.34,.40,.21),vec3(.68,.61,.37),grass);
         vec3 gravel=vec3(.59,.55,.47)*(.82+.28*noise(p*2.));
         float pad=1.-smoothstep(25.,36.,length(p)+noise(p)*1.5);
         albedo=mix(soil,gravel,max(pad,1.-smoothstep(3.7,6.,abs(p.x))));
         float x=abs(p.x);
-        vec3 asphalt=vec3(.29,.305,.31)*(.87+.17*noise(p*.8)+.10*noise(p*16.));
-        asphalt*=1.-.09*(1.-smoothstep(0.,.4,abs(abs(x-1.65)-.72)));
+        vec3 asphalt=vec3(.29,.305,.31)*(.87+.17*noise(p*.8)+.10*mix(noise(p*16.),.5,smoothstep(.02,.07,footprint)));
+        asphalt*=1.-.04*(1.-smoothstep(0.,.4,abs(abs(x-1.65)-.72)));
         float edge=1.-smoothstep(.045,.065,abs(x-3.22));
         float stripe=(1.-smoothstep(.052,.068,x))*step(2.,mod(p.y,5.));
-        asphalt=mix(asphalt,vec3(.96,.78,.44),max(edge,stripe)*(.53+.45*noise(p*19.)));
+        asphalt=mix(asphalt,vec3(.96,.78,.44),max(edge,stripe)*(.53+.45*mix(noise(p*19.),.5,smoothstep(.02,.06,footprint))));
         albedo=mix(albedo,asphalt,1.-smoothstep(3.52,3.66,x+noise(p*3.)*.09));
     }
     if(kind==2){
@@ -105,11 +116,11 @@ void main(){
     if(kind==3 && fract((world.x-world.y)*2.3)<.5) albedo=vec3(.13,.14,.12);
     if(kind==6) albedo=mix(colour,vec3(.99,1.,1.),smoothstep(35.,49.,world.y+noise(p*.15)*12.)*smoothstep(.15,.75,n.y));
     float nd=max(0.,dot(n,sun));
-    float lit=visibility(nd);
+    float lit=visibility(n,nd);
     vec3 ambient=vec3(.52,.58,.65)*(.85+.15*n.y);
     vec3 c=albedo*(ambient+vec3(.74,.65,.49)*lit*nd);
     if(kind==4) c=mix(colour,sky(reflect(-normalize(view),n)),.39);
-    c+=.026*(hash(floor(world.xz*100.+world.y*30.))-.5)*exp(-dist*.08);
+    c+=.026*(hash(floor(world.xz*100.+world.y*30.))-.5)*exp(-dist*.08)*(1.-smoothstep(.004,.012,footprint));
     float fog=1.-exp(-dist*(kind==6?.0049:.0031));
     outputColour=vec4(mix(c,haze,fog),1.);
 }

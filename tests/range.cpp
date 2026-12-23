@@ -30,8 +30,25 @@ int main() {
     CHECK(!p.grounded && p.feet.y>0);
     for(int i=0;i<100;++i) CHECK(world.tick(p,{}));
     CHECK(p.grounded && p.feet.y==0);
-    // A diagonal approach must slide on the face rather than tunnel.
     World wall;
+    // Straight input must stay on the heading through starts, speed changes
+    // and braking. Checking only the final position misses cancelling errors.
+    for (int angle=-18; angle<=18; ++angle) {
+        Player walker;
+        walker.feet={};
+        walker.yaw=angle*.17f;
+        const float c=std::cos(walker.yaw), t=std::sin(walker.yaw);
+        for (unsigned keys : {unsigned(forward),forward|sprint,forward|crouch,
+                              unsigned(forward),0u}) {
+            for (int tick=0;tick<35;++tick) {
+                CHECK(wall.tick(walker,{keys}));
+                CHECK(std::abs(c*walker.feet.x+t*walker.feet.z)<.0001f);
+                CHECK(std::abs(c*walker.velocity.x+t*walker.velocity.z)<.0001f);
+            }
+        }
+        CHECK(walker.velocity==Vec{});
+    }
+    // A diagonal approach must slide on the face rather than tunnel.
     Player diagonal;
     for (int i=0;i<50;++i) CHECK(wall.tick(diagonal,{forward|right}));
     CHECK(std::abs(length2(diagonal.velocity.x,diagonal.velocity.z)-3.6f*3.6f)<.001f);

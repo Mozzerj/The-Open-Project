@@ -39,3 +39,11 @@ file for a fresh build and log. If the console disappears early, open
 Command Prompt in the project folder and run `Windows-Test.bat` there.
 If automatic tool discovery fails, try the x64 Native Tools Command Prompt.
 A missing OpenGL function or shader error is recorded in the log.
+
+## Straight walking and ground check
+
+Press R, turn about 20 degrees off the road and leave the mouse still.
+On clear ground, hold W briefly, add Shift, release Shift and then release
+W. Watch for sideways movement as you start and stop. Reset and walk down
+the road, looking across the surface and then down at your feet. If you
+see bands, capture a screenshot and note whether they move as you walk.
