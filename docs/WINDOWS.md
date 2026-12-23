@@ -2,13 +2,22 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 4**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 5**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Quick rangefinder check
+
+Before moving the mouse, hold the **right mouse button**. The road at
+spawn should read **AZ 000°** and **RNG 048 M**. Look up at empty sky
+for dashes, then aim at the tower windows to the right. Expect roughly
+23 m near the centre of the window bank. Release to restore normal zoom.
+Try Tab while zoomed, release the button and click back into the window.
+You should be at normal zoom. Press R before trying the movement route.
 
 ## Try this route
 

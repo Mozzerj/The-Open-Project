@@ -53,7 +53,9 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (key==SIZE_MINIMIZED) capture(window,false);
             else if (captured) capture(window,true);
             return 0;
-        case WM_LBUTTONDOWN: capture(window,true); return 0;
+        case WM_LBUTTONDOWN: if (!captured) capture(window,true); return 0;
+        case WM_RBUTTONDOWN: controls.observing=captured; return 0;
+        case WM_RBUTTONUP: controls.observing=false; return 0;
         case WM_SETCURSOR:
             if (captured && LOWORD(data)==HTCLIENT) { SetCursor(nullptr); return TRUE; }
             break;
@@ -129,7 +131,7 @@ void play(HWND window,HDC dc) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Hold RMB for rangefinder  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
@@ -144,7 +146,7 @@ void play(HWND window,HDC dc) {
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
-                     <<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
+                     <<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
             report=now;
         }
     }

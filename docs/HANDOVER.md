@@ -1,4 +1,22 @@
-# Ridge 01 · Straight walking and ground shading · 23 December 2026
+# Ridge 01 · Observation · 23 December 2026
+
+The Windows tester reported improved movement and ground appearance on
+parent 1e31022. The next build adds a 4× rangefinder on held right mouse.
+
+- src/range/world.hpp and windows.cpp record the held state and slow
+  mouse rotation. sight.hpp tests static triangles. renderer.hpp and
+  shaders.hpp project the scene and draw the lens, reticle and readout.
+- tests/range.cpp and tests/range_gl.cpp cover angle wrap, near clipping,
+  occlusion, sky, terrain distance, replay, the display and portrait mode.
+  The Linux automated suite with Mesa offscreen rendering passed. The
+  normal spawn frame matched the parent byte for byte. Address and
+  undefined behaviour checks passed on range.cpp with leak checks off.
+- README.md, docs/RIDGE.md, docs/ridge-optics.jpg and docs/WINDOWS.md
+  document the feature and limits. Windows-Test.bat is launcher 5.
+  Next check native input, focus changes, shader compilation and frame
+  times while zoomed on Windows. Dynamic objects are outside this test.
+
+## Ridge 01 · Straight walking and ground shading · 23 December 2026
 
 Parent 4746ee1 passed the Windows launcher 4 build, input replay and
 additional tests. The log samples positions too sparsely to measure sway.

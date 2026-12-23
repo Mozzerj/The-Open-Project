@@ -1,5 +1,5 @@
 #pragma once
-#include "scene.hpp"
+#include "sight.hpp"
 #include "shaders.hpp"
 #include <cstddef>
 #include <iostream>
@@ -44,6 +44,8 @@ class Renderer {
 #define DECLARE(ret,name,...) ret (RANGE_CALL *name)(__VA_ARGS__) = nullptr;
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
+    Sight sight;
+    int scale{},instrument{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
     static constexpr UInt texture=0x0DE1, framebuffer=0x8D40, depth_test=0x0B71;
@@ -93,7 +95,7 @@ class Renderer {
 
 public:
     template<class Resolver>
-    Renderer(Resolver resolve,const Mesh& mesh) {
+    Renderer(Resolver resolve,const Mesh& mesh) : sight(mesh) {
 #define LOAD(ret,name,...) name=reinterpret_cast<decltype(name)>(resolve("gl" #name)); \
         if (!name) throw std::runtime_error("OpenGL 3.3 required, missing gl" #name);
         RANGE_FUNCTIONS(LOAD)
@@ -112,6 +114,8 @@ public:
             throw std::runtime_error(std::string("Shader link: ")+log);
         }
         UseProgram(program);
+        scale=GetUniformLocation(program,"halfFovTan");
+        instrument=GetUniformLocation(program,"instrument");
         mode=GetUniformLocation(program,"mode");
         eye=GetUniformLocation(program,"eye");
         direction=GetUniformLocation(program,"forwardDir");
@@ -145,10 +149,12 @@ public:
     void draw(const Player& p,int width,int height) {
         if (width<=0 || height<=0) return;
         auto at=p.camera();
-        float c=std::cos(p.yaw),s=std::sin(p.yaw),v=std::cos(p.pitch);
+        float c=std::cos(p.yaw),s=std::sin(p.yaw);
+        auto look=p.look();
         Viewport(0,0,width,height);
         Uniform3f(eye,at.x,at.y,at.z);
-        Uniform3f(direction,s*v,std::sin(p.pitch),-c*v);
+        Uniform3f(direction,look.x,look.y,look.z);
+        Uniform1f(scale,.62f/(p.observing ? Player::zoom : 1));
         Uniform3f(lateral,c,0,s);
         Uniform1f(aspect,float(width)/height);
         Clear(colour_bit|depth_bit);
@@ -158,6 +164,12 @@ public:
         Enable(depth_test);
         Uniform1i(mode,1);
         DrawArrays(triangles,0,vertices);
+        if (p.observing) {
+            Disable(depth_test);
+            Uniform1i(mode,3);
+            Uniform3f(instrument,float(bearing(p.yaw)),sight.measure(p),float(std::min(width,height)));
+            DrawArrays(triangles,0,3);
+        }
         check("Scene");
     }
     std::vector<Byte> capture(int width,int height) {

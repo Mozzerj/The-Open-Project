@@ -31,6 +31,26 @@ third-party assets or additional Windows packages are required.
   and limits the loop to approximately 120 frames per second. Recorded
   intervals include presentation and pacing, excluding pause gaps.
 
+## Observation
+
+Holding the right button selects a 4× smaller projection tangent for
+both sky and world. The fixed-step simulation records the button and
+scales mouse rotation by 1/4. Releasing capture clears the held input.
+North is negative Z. The bearing increases clockwise and wraps at 360°.
+
+**sight.hpp** retains about 3.9 MiB of vertex positions plus bounds for
+groups of 32 triangles. While observing, each frame casts one ray from
+the eye through the open centre of the reticle. It rejects missed bounds
+and tests the remaining triangles on both sides. Range is the nearest
+visible surface along the ray, rounded to metres. The display shows
+dashes for a miss. Glass, foliage and distant scenery count as opaque.
+The reading is display-only and covers static geometry. There is no GPU
+readback or change to movement collision. The marks are visual guides.
+
+To reproduce the tower screenshot after the Linux graphics test, run
+`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm`.
+The second image is the test camera at yaw 0.296 and pitch 0.237 radians.
+
 ## Evidence and limits
 
 Run `python3 tests/build.py` for headless checks. The terrain test samples

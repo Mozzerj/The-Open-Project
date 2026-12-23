@@ -8,6 +8,7 @@ uniform vec3 eye;
 uniform vec3 forwardDir;
 uniform vec3 rightDir;
 uniform float aspect;
+uniform float halfFovTan;
 uniform int mode;
 out vec3 world;
 out vec3 colour;
@@ -16,9 +17,9 @@ flat out int kind;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
 void main(){
     vec3 up=cross(rightDir,forwardDir);
-    if(mode==2){
+    if(mode>=2){
         vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
-        world=forwardDir+.62*(p.x*aspect*rightDir+p.y*up);
+        world=mode==3 ? vec3(p*vec2(aspect,1.)/min(aspect,1.),0.) : forwardDir+halfFovTan*(p.x*aspect*rightDir+p.y*up);
         gl_Position=vec4(p,.999999,1.);
         return;
     }
@@ -32,7 +33,7 @@ void main(){
     if(mode==0){gl_Position=vec4(clip,1.);return;}
     vec3 d=position-eye;
     float depth=dot(d,forwardDir);
-    gl_Position=vec4(dot(d,rightDir)/(.62*aspect),dot(d,up)/.62,
+    gl_Position=vec4(dot(d,rightDir)/(halfFovTan*aspect),dot(d,up)/halfFovTan,
                      1.00032*depth-.160026,depth);
 }
 )GLSL";
@@ -84,7 +85,48 @@ float visibility(vec3 normal,float incidence){
     }
     return mix(v/9.,1.,smoothstep(.44,.499,edge));
 }
+// Each hex digit is a row of four pixels. 0-9, A Z R G N - M and degree.
+uniform vec3 instrument;
+bool glyph(vec2 p,int id){
+    const int font[18]=int[18](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000);
+    ivec2 cell=ivec2(floor(p));
+    int bit=23-cell.y*4-cell.x;
+    return cell.x>=0 && cell.x<4 && cell.y>=0 && cell.y<6 &&
+           ((font[id] >> clamp(bit,0,23)) & 1)!=0;
+}
+bool digits(vec2 p,int value){
+    if(p.x<0. || p.x>=15.) return false;
+    int i=int(p.x/5.);
+    int n=value<0 ? 15 : (value/(i==0 ? 100 : i==1 ? 10 : 1))%10;
+    return glyph(p-vec2(i*5,0),n);
+}
+vec3 optics(vec2 p){
+    float r=length(p);
+    if(r>.96) return vec3(.014,.018,.019);
+    if(r>.945) return vec3(.09,.105,.1);
+    vec2 label=vec2(p.x,-p.y-.64)/.008+vec2(38,3);
+    if(abs(p.y+.64)<.053 && abs(p.x)<.319){
+        int metres=instrument.y<0. ? -1 : int(round(instrument.y));
+        bool lit=glyph(label,10) || glyph(label-vec2(5,0),11) ||
+            digits(label-vec2(12,0),int(instrument.x)) || glyph(label-vec2(27,0),17) ||
+            glyph(label-vec2(36,0),12) || glyph(label-vec2(41,0),14) ||
+            glyph(label-vec2(46,0),13) || digits(label-vec2(53,0),metres) ||
+            glyph(label-vec2(70,0),16);
+        return lit ? vec3(1.,.65,.23) : vec3(.034,.046,.042);
+    }
+    // Keep the centre open. Tick spacing is fixed relative to the lens.
+    vec2 a=abs(p);
+    float d=max(a.x,a.y), b=min(a.x,a.y);
+    float line=max(.0016,1.35/instrument.z);
+    if(d>.013 && d<.282 && b<line) return vec3(.045);
+    if(d>.02 && d<.28 && abs(mod(d+.025,.05)-.025)<line &&
+       b<(abs(mod(d+.05,.1)-.05)<.01 ? .021 : .011)) return vec3(.045);
+    if(abs(r-.008)<line) return vec3(1.,.53,.12);
+    discard;
+    return vec3(0.);
+}
 void main(){
+    if(mode==3){outputColour=vec4(optics(world.xy),1.);return;}
     if(mode==0) return;
     if(mode==2){outputColour=vec4(sky(normalize(world)),1.);return;}
     vec3 n=normalize(cross(dFdx(world),dFdy(world)));

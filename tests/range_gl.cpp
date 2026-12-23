@@ -59,13 +59,38 @@ int main(int argc,char** argv) try {
         Player p;
         render.draw(p,w,h);
         auto first=render.capture(w,h);
-        if (argc==2) {
-            std::ofstream image(argv[1],std::ios::binary);
+        auto save=[&](const char* path,const auto& pixels) {
+            std::ofstream image(path,std::ios::binary);
             image<<"P6\n"<<w<<' '<<h<<"\n255\n";
             for(int y=h-1;y>=0;--y) for(int x=0;x<w;++x)
-                image.write(reinterpret_cast<const char*>(&first[4*(x+y*w)]),3);
+                image.write(reinterpret_cast<const char*>(&pixels[4*(x+y*w)]),3);
             CHECK(image.good());
+        };
+        if (argc>=2) save(argv[1],first);
+        Player scout;
+        scout.yaw=std::atan2(7.f,23.f);
+        scout.pitch=.237f;
+        scout.observing=true;
+        render.draw(scout,w,h);
+        auto view=render.capture(w,h);
+        if (argc>=3) save(argv[2],view);
+        CHECK(view[0]<10 && view[4*(w/2+w*h/2)]>10);
+        int lit=0;
+        for(int y=119;y<141;++y) for(int x=540;x<740;++x) {
+            auto index=4*(x+y*w);
+            if(view[index]>240 && view[index+1]>140 && view[index+2]<80) ++lit;
         }
+        CHECK(lit>250);
+        // Check the mask stays round in a portrait viewport.
+        render.draw(scout,480,720);
+        auto portrait=render.capture(480,720);
+        CHECK(portrait[4*(240+480*80)]<10 && portrait[4*(240+480*360)]>10);
+        scout.pitch=1.4f;
+        render.draw(scout,w,h);
+        auto sky=render.capture(w,h);
+        CHECK(sky!=view && sky[0]<10);
+        render.draw(Player{},w,h);
+        CHECK(first==render.capture(w,h));
         // Rendered input must produce exactly the same state on headless replay.
         Simulation live(scene.world);
         for(int i=0;i<30;++i) {
@@ -88,5 +113,5 @@ int main(int argc,char** argv) try {
     eglDestroyContext(d,context);
     eglDestroySurface(d,surface);
     eglTerminate(d);
-    std::cout<<"PASS OpenGL shader, depth pass, camera turn and repeat frame\n";
+    std::cout<<"PASS OpenGL shader, depth pass, optics, camera turn and repeat frame\n";
 } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }

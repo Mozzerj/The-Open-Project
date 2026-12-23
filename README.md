@@ -18,6 +18,12 @@ Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. **Space** jumps, **R** resets, **Tab** releases the mouse,
 and **Esc** closes the window and checks the replay.
 
+Hold **right mouse** for the 4× rangefinder. **AZ** is the clockwise
+bearing from north. **RNG** is the distance in metres to the centre of
+the reticle. Aim at the sky to see a missing return, displayed as dashes.
+
+![Ridge 01, tower through the rangefinder](docs/ridge-optics.jpg)
+
 [Windows test instructions](docs/WINDOWS.md) · [3D engine notes](docs/RIDGE.md)
 
 ## Build and test

@@ -37,12 +37,18 @@ enum Keys : unsigned { forward=1, back=2, left=4, right=8, sprint=16, crouch=32,
 struct Input {
     unsigned keys{};
     int mx{}, my{};
+    bool observing{};
     bool operator==(const Input&) const = default;
 };
 struct Player {
     Vec feet{0,0,18}, velocity{};
     float yaw{}, pitch{-.035f}, eye=1.68f;
-    bool grounded=true;
+    bool grounded=true, observing=false;
+    static constexpr float zoom=4;
+    Vec look() const {
+        float v=std::cos(pitch);
+        return {std::sin(yaw)*v,std::sin(pitch),-std::cos(yaw)*v};
+    }
     Vec camera() const { return feet + Vec{0,eye,0}; }
     bool operator==(const Player&) const = default;
 };
@@ -61,8 +67,10 @@ struct World {
     bool tick(Player& p, Input in) const {
         if (in.keys>255) return false;
         if (in.keys&reset) { p=Player{}; return true; }
-        p.yaw=std::remainder(p.yaw+in.mx*.0022f,6.2831853f);
-        p.pitch=std::clamp(p.pitch-in.my*.0022f,-1.49f,1.49f);
+        p.observing=in.observing;
+        const float sensitivity=.0022f/(p.observing ? Player::zoom : 1);
+        p.yaw=std::remainder(p.yaw+in.mx*sensitivity,6.2831853f);
+        p.pitch=std::clamp(p.pitch-in.my*sensitivity,-1.49f,1.49f);
         auto k=in.keys;
         float eye=(k&crouch) ? 1.05f : 1.68f;
         float next_eye=p.eye+std::clamp(eye-p.eye,-.04f,.04f);

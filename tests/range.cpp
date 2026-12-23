@@ -1,4 +1,4 @@
-#include "../src/range/scene.hpp"
+#include "../src/range/sight.hpp"
 #include <chrono>
 #include <iostream>
 #include <stdexcept>
@@ -18,6 +18,34 @@ int main() {
         auto p=(scene.mesh[i].pos+scene.mesh[i+1].pos+scene.mesh[i+2].pos)*(1.f/3);
         CHECK(std::abs(p.y-ground(p.x,p.z))<.0001f);
     }
+    CHECK(bearing(0)==0 && bearing(-.001f)==0 && bearing(-1.5707963f)==270);
+    CHECK(bearing(1.5707963f)==90 && bearing(-3.1415926f)==180);
+    Player observer;
+    Sight ridge(scene.mesh);
+    CHECK(std::abs(ridge.measure(observer)-observer.eye/std::sin(-observer.pitch))<.001f);
+    observer.pitch=1.4f;
+    CHECK(ridge.measure(observer)<0);
+    // A thin, non-colliding surface covers the more distant surface.
+    Mesh fixture;
+    auto surface=[&](float z) {
+        for (Vec v : {Vec{-2,0,z},Vec{2,0,z},Vec{0,3,z}})
+            fixture.push_back({v,{},0});
+    };
+    surface(-20);
+    for (int i=0;i<32;++i) surface(-40);
+    surface(8);
+    surface(17.99f); // clipped by the camera
+    observer.pitch=0;
+    CHECK(Sight(fixture).measure(observer)==10);
+    observer.feet.x=3;
+    CHECK(Sight(fixture).measure(observer)<0);
+    Simulation optics(world);
+    Input held{0,100,-100,true};
+    CHECK(optics.pump(30ms,held) && optics.player().observing);
+    CHECK(std::abs(optics.player().yaw-.055f)<.00001f);
+    CHECK(std::abs(optics.player().pitch-.020f)<.00001f);
+    held.observing=false;
+    CHECK(optics.pump(10ms,held) && !optics.player().observing && optics.verify());
     Player p;
     CHECK(!world.tick(p,{256}) && p==Player{});
     CHECK(world.tick(p,{0,714,-1500}) && p.pitch>1.48f);
@@ -83,5 +111,5 @@ int main() {
         CHECK(session.pump(10ms,input));
     }
     CHECK(session.verify());
-    std::cout<<"PASS 3D terrain, camera, wall slide, sprint, jump, crouch and replay\n";
+    std::cout<<"PASS 3D rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
 }
