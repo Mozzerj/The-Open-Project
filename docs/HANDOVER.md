@@ -1,4 +1,18 @@
-# Ridge · Dry-ground explosion pass · 23 December 2026
+# Ridge · Stateful contact particles · 23 December 2026
+
+The owner requested live particles for the effects. **particles.hpp**
+now emits and integrates individual particles for blasts, steel and dirt.
+**effects.hpp** owns their lifetime. **renderer.hpp** uploads a shared
+instance buffer and **shaders.hpp** handles projection and shading.
+Simulation, controls, audio and the separate muzzle flash remain unchanged.
+
+Linux tests and sanitizers passed. Only five impact-related frames
+changed. See [results](results/ridge-particles.md). Native GPU cost
+is open. Run `.\Windows-Test.bat` in PowerShell, shoot the yellow X
+several times, check steel and dirt impacts, switch to the rangefinder
+and reset while particles are live. Exit with Esc and retain the log.
+
+## Ridge · Dry-ground explosion pass · 23 December 2026
 
 The yellow X still triggers a cosmetic demonstration. The contact
 record now includes incident velocity. **effects.hpp** prepares

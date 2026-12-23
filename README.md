@@ -10,7 +10,8 @@ Press **1**, hold **right mouse** to aim and click **left mouse** to fire.
 The pale steel plates on the left spark and ring. The four bullseyes
 ahead record scores. Fire into the dirt in quick succession to see
 overlapping impacts. Shoot the **yellow X on the right** to test the
-flash, flying soil, dust, drifting smoke and delayed sound. The blast
+flash, bouncing debris, dust, drifting smoke and delayed sound. Each
+impact emits independently simulated particles. The blast
 is an effects test with no damage or destruction.
 
 ![In-engine blast at the marked plate](docs/range-blast.gif)

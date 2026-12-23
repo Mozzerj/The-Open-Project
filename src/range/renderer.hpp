@@ -22,6 +22,7 @@ using Byte = unsigned char;
  F(void,Viewport,int,int,int,int) F(void,Enable,UInt) F(void,Disable,UInt) \
  F(void,BlendFunc,UInt,UInt) F(void,DepthMask,Byte) \
  F(void,Clear,UInt) F(void,DrawArrays,UInt,int,int) \
+ F(void,DrawArraysInstanced,UInt,int,int,int) F(void,VertexAttribDivisor,UInt,UInt) \
  F(UInt,CreateShader,UInt) F(void,ShaderSource,UInt,int,const char* const*,const int*) \
  F(void,CompileShader,UInt) F(void,GetShaderiv,UInt,UInt,int*) \
  F(void,GetShaderInfoLog,UInt,int,int*,char*) F(void,DeleteShader,UInt) \
@@ -49,6 +50,7 @@ class Renderer {
 #define DECLARE(ret,name,...) ret (RANGE_CALL *name)(__VA_ARGS__) = nullptr;
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
+    UInt spriteVao{},spriteBuffer{};
     UInt depthCopy{},turbulence{};
     int depthWidth{},depthHeight{},lightCount{};
     UInt sheet{},actorVao{},actorBuffer{},bodyVao{},bodyBuffer{};
@@ -69,8 +71,8 @@ class Renderer {
     }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
-    int pose{},outward{},strike{},status{},lowReady{},ignition{};
-    int scale{},instrument{},lens{},effects{};
+    int pose{},status{},lowReady{},ignition{};
+    int scale{},instrument{},lens{},muzzleFlash{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
     static constexpr UInt texture=0x0DE1, framebuffer=0x8D40, depth_test=0x0B71;
@@ -176,15 +178,13 @@ public:
         }
         UseProgram(program);
         lowReady=GetUniformLocation(program,"lowReady");
-        effects=GetUniformLocation(program,"effects");
+        muzzleFlash=GetUniformLocation(program,"muzzleFlash");
         pose=GetUniformLocation(program,"pose");
         ignition=GetUniformLocation(program,"ignition[0]");
         lightCount=GetUniformLocation(program,"lightCount");
         Uniform1i(GetUniformLocation(program,"opaqueDepth"),2);
         Uniform1i(GetUniformLocation(program,"turbulence"),3);
         createTurbulence();
-        outward=GetUniformLocation(program,"outward");
-        strike=GetUniformLocation(program,"strike");
         status=GetUniformLocation(program,"status");
         lens=GetUniformLocation(program,"lens");
         scale=GetUniformLocation(program,"halfFovTan");
@@ -222,6 +222,17 @@ public:
         GenBuffers(1,&actorBuffer);
         BindBuffer(0x8892,actorBuffer);
         bodyLayout();
+        GenVertexArrays(1,&spriteVao);
+        BindVertexArray(spriteVao);
+        GenBuffers(1,&spriteBuffer);
+        BindBuffer(0x8892,spriteBuffer);
+        static_assert(sizeof(ParticleSprite)==5*sizeof(Vec));
+        for(UInt i=0;i<5;++i) {
+            VertexAttribPointer(4+i,3,0x1406,0,sizeof(ParticleSprite),
+                                reinterpret_cast<void*>(i*sizeof(Vec)));
+            EnableVertexAttribArray(4+i);
+            VertexAttribDivisor(4+i,1);
+        }
         BindVertexArray(vao);
         bake();
     }
@@ -234,6 +245,8 @@ public:
         DeleteTextures(1,&depthCopy);
         DeleteTextures(1,&sheet);
         DeleteTextures(1,&shadow);
+        DeleteVertexArrays(1,&spriteVao);
+        DeleteBuffers(1,&spriteBuffer);
         DeleteVertexArrays(1,&bodyVao);
         DeleteBuffers(1,&bodyBuffer);
         DeleteVertexArrays(1,&actorVao);
@@ -274,12 +287,20 @@ public:
             BlendFunc(0x0302,0x0303); // source alpha, one minus source alpha
             DepthMask(0);
             Uniform1i(mode,pass);
-            DrawArrays(triangles,0,count*6);
+            if(pass==6) {
+                BindVertexArray(spriteVao);
+                DrawArraysInstanced(triangles,0,6,count);
+                BindVertexArray(vao);
+            } else DrawArrays(triangles,0,6);
             DepthMask(1);
             Disable(blend);
         };
-        bool soft=std::any_of(frame.fx.particles.begin(),frame.fx.particles.end(),
-                              [](const auto& b){return b.recipe==ParticleRecipe::blast;});
+        const auto& sprites=frame.fx.particles;
+        if(!sprites.empty()) {
+            BindBuffer(0x8892,spriteBuffer);
+            BufferData(0x8892,sprites.size()*sizeof(ParticleSprite),sprites.data(),0x88E0);
+        }
+        Uniform1f(muzzleFlash,gun.flash);
         auto view=[&](float zoom,float radius) {
             Uniform3f(lens,width*.5f,height*.5f,radius);
             Uniform1f(scale,.62f/zoom);
@@ -297,18 +318,8 @@ public:
                 DrawArrays(triangles,0,int(animated.size()));
                 BindVertexArray(vao);
             }
-            if(soft) captureDepth(width,height);
-            for(const auto& batch:frame.fx.particles) {
-                Uniform3f(strike,batch.point.x,batch.point.y,batch.point.z);
-                if(batch.recipe==ParticleRecipe::blast)
-                    Uniform3f(outward,batch.outward.x,batch.outward.y,batch.outward.z);
-                // The existing GLSL interface uses 0, 1 and 3.
-                float code=batch.recipe==ParticleRecipe::blast ? 3.f :
-                           batch.recipe==ParticleRecipe::sparks ? 1.f : 0.f;
-                Uniform3f(effects,batch.seed,batch.age,code);
-                particles(6,batch.count);
-            }
-            Uniform3f(effects,gun.flash,0,0);
+            if(frame.fx.soft) captureDepth(width,height);
+            if(!sprites.empty()) particles(6,int(sprites.size()));
         };
         // Keep the four strongest contributions under overload.
         std::array<Light,4> selected{};

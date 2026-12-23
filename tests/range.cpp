@@ -246,8 +246,8 @@ void checkConsumers() {
     Effects visuals;
     ContactReader sound;
     for(int i=0;i<96;++i) contacts.add({float(i),0,0},Surface::ordinary);
-    CHECK(visuals.update(contacts.view()).particles.size()==96);
-    CHECK(visuals.update(contacts.view()).particles.size()==96);
+    CHECK(visuals.update(contacts.view()).particles.size()==96*27);
+    CHECK(visuals.update(contacts.view()).particles.size()==96*27);
     CHECK(sound.read(contacts.view()).size()==96 && sound.read(contacts.view()).empty());
     contacts.tick=120;
     CHECK(visuals.update(contacts.view()).particles.empty());
@@ -257,7 +257,7 @@ void checkConsumers() {
     CHECK(frame.lights.size()==2 && frame.lights[0].point.x==1 && frame.lights[1].point.x==2);
     CHECK(sound.read(contacts.view()).size()==2);
     contacts.tick+=25;
-    CHECK(visuals.update(contacts.view()).lights.empty() && frame.particles.size()==2);
+    CHECK(visuals.update(contacts.view()).lights.empty() && frame.particles.size()==2*264);
     contacts.reset();
     contacts.add({},Surface::ordinary,2);
     CHECK(visuals.update(contacts.view()).particles.empty());
@@ -268,7 +268,7 @@ void checkConsumers() {
     another.add({4,0,0},Surface::steel);
     CHECK(sound.read(another.view()).size()==1);
     const auto& replacement=visuals.update(another.view());
-    CHECK(replacement.particles.size()==1 && replacement.particles.front().recipe==ParticleRecipe::sparks);
+    CHECK(replacement.particles.size()==27 && replacement.particles.back().style.x==float(ParticleKind::spark));
     Contacts shorter;
     CHECK(sound.read(shorter.view()).empty());
     CHECK(visuals.update(shorter.view()).particles.empty());
@@ -306,37 +306,49 @@ void checkBlasts() {
     Effects early,late;
     hits.add({1,1,0},Surface::demonstration,0,{3,-1,-4});
     auto first=early.update(hits.view());
-    CHECK(first.lights.size()==1 && first.particles.size()==1);
-    auto flash=first.particles.front();
-    CHECK(flash.recipe==ParticleRecipe::blast && flash.count==284);
-    CHECK(std::abs(flash.outward.x+.6f)<.0001f && std::abs(flash.outward.z-.8f)<.0001f);
+    CHECK(first.lights.size()==1 && first.particles.size()==284);
+    auto smoke=first.particles.front();
+    CHECK(smoke.style.x==float(ParticleKind::smoke));
+    CHECK(first.particles.back().style.x==float(ParticleKind::flash));
+    CHECK(std::abs(smoke.point.x-(1-.36f*.6f))<.0001f && std::abs(smoke.point.z-.36f*.8f)<.0001f);
     hits.add({1,1,0},Surface::demonstration,0,{-3,0,4});
+    auto both=early.update(hits.view());
+    CHECK(both.particles.size()==568 && both.particles[284].point.z<0);
+    CHECK(both.particles[284].variation!=smoke.variation);
     hits.tick=5;
-    const auto& pair=early.update(hits.view());
-    CHECK(pair.lights.size()==2 && pair.particles.size()==2);
+    auto pair=early.update(hits.view());
+    CHECK(pair.lights.size()==2 && pair.particles.size()>=528);
     CHECK(pair.lights[0].intensity<first.lights.front().intensity);
-    CHECK(pair.particles[0].seed==flash.seed && pair.particles[1].seed!=flash.seed);
-    CHECK(pair.particles[1].outward.z<0);
+    CHECK(pair.particles.front().point!=smoke.point);
+    CHECK(pair.particles.front().velocity!=smoke.velocity);
+    CHECK(early.update(hits.view()).particles==pair.particles);
+    // A different wind after emission must affect the same live particles.
+    Effects gust;
+    CHECK(gust.update(hits.view()).particles==pair.particles);
     hits.tick=25;
     const auto& caughtUp=late.update(hits.view());
     const auto& current=early.update(hits.view());
     CHECK(caughtUp.lights.empty() && current.lights.empty());
-    CHECK(caughtUp.particles.size()==2 && current.particles.size()==2);
-    for(int i=0;i<2;++i) {
-        CHECK(caughtUp.particles[i].seed==current.particles[i].seed);
-        CHECK(caughtUp.particles[i].age==.25f && caughtUp.particles[i].count==264);
-    }
+    CHECK(current.particles.size()==528 && caughtUp.particles==current.particles);
+    CHECK(current.particles.front().style.y==.25f);
+    auto blown=gust.update(hits.view(),nullptr,{-4,0,0});
+    CHECK(blown.particles.front().point.x<current.particles.front().point.x);
     hits.tick=350;
     hits.add({},Surface::demonstration);
     const auto& mixed=early.update(hits.view());
-    CHECK(mixed.lights.size()==1 && mixed.particles.size()==3);
-    CHECK(mixed.particles.front().count==48 && mixed.particles.back().count==284);
+    CHECK(mixed.lights.size()==1 && mixed.particles.size()==2*48+284);
     hits.tick=600;
-    CHECK(early.update(hits.view()).particles.size()==1);
+    CHECK(early.update(hits.view()).particles.size()==late.update(hits.view()).particles.size());
+    CHECK(!early.update(hits.view()).particles.empty());
     hits.tick=950;
     CHECK(early.update(hits.view()).particles.empty());
     CHECK(late.update(hits.view()).particles.empty());
     CHECK(hits.entries.size()==3);
+
+    Particle clod{ParticleKind::clod,{0,.03f,0},{1,-3,0},{},.02f,0,0,-9.81f,.5f,1,200};
+    CHECK(clod.step({},&ridgeTerrain) && clod.bounced && clod.velocity.y>0);
+    CHECK(clod.position.y>=0 && clod.velocity.x<1);
+    CHECK(!clod.advance(60,{},&ridgeTerrain));
 }
 
 void checkReplayReset() {
@@ -389,8 +401,8 @@ void checkHeadless() {
     Effects fixture;
     const auto& demo=fixture.update(synthetic.view());
     const auto& live=effects.update(a.contacts.view());
-    CHECK(demo.particles.size()==1 && !live.particles.empty());
-    CHECK(demo.particles.front().recipe==live.particles.front().recipe);
+    CHECK(demo.particles.size()==284 && !live.particles.empty());
+    CHECK(demo.soft && live.soft && demo.particles.front().style.x==live.particles.front().style.x);
     // A plate with the same paint and an ordinary contact tag stays ordinary.
     Scene painted(Scene::Empty{});
     painted.box(0,0,10,2,2,.1f,0x252622,true,12);

@@ -7,8 +7,12 @@ layout(location=2) in float material;
 layout(location=3) in vec3 pattern;
 out vec3 cloth;
 uniform vec3 eye;
-uniform vec3 strike;
-uniform vec3 outward;
+layout(location=4) in vec3 centre;
+layout(location=5) in vec3 variation;
+layout(location=6) in vec3 velocity;
+layout(location=7) in vec3 extent;
+layout(location=8) in vec3 style;
+flat out vec2 particleInfo;
 uniform vec3 forwardDir;
 uniform vec3 rightDir;
 uniform float aspect;
@@ -16,18 +20,12 @@ uniform float halfFovTan;
 uniform int mode;
 uniform vec3 pose;
 uniform float lowReady;
-uniform vec3 effects; // mode 6 uses event seed, age and type. Otherwise x is muzzle flash.
+uniform float muzzleFlash;
 out vec3 world;
 out vec3 colour;
 out vec3 lightCoord;
 flat out int kind;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
-// Integer mixing keeps a plume stable across both camera passes.
-vec3 blastRandom(uint x){
-    uvec3 h=x*uvec3(747796405u,2891336453u,277803737u)+uvec3(89173u,38183u,2957u);
-    h=(h^(h>>16u))*2246822519u;
-    return vec3((h^(h>>13u))>>8u)*(1./16777216.);
-}
 void main(){
     vec3 up=cross(rightDir,forwardDir);
     if(mode==6 || mode==7){
@@ -38,128 +36,20 @@ void main(){
         world=vec3(uv,0.);
         vec3 local;
         if(mode==6){
-            float id=float(gl_VertexID/6), t=effects.y;
-            float key=id+1.+effects.x*241.;
-            vec3 rnd=fract(sin(key*vec3(12.3,93.4,31.7))*18342.);
-            if(effects.z>2.5) rnd=blastRandom(uint(id)+uint(effects.x)*283u);
-            vec2 offset=vec2(0.);
-            float angle=rnd.x*6.2831853;
-            vec3 radial=vec3(cos(angle),0.,sin(angle));
-            vec3 d=strike-eye;
-            vec2 size=vec2(0.);
-            float alpha=1.;
-            if(effects.z>2.5){
-                // Ridge's dry plate sits over level soil. The flash follows
-                // the hit, while entrained dirt originates at the ground.
-                vec3 wind=vec3(.94,0.,.21);
-                float swirl=angle+fract(effects.x/1024.)*6.2831853;
-                vec3 windage=wind*(t-.38*(1.-exp(-t/.38)));
-                if(id<48.){
-                    // A buoyant head rolls outward above a darker stem.
-                    kind=2;
-                    float layer=rnd.z*rnd.z;
-                    float delay=.055*rnd.x+.065*layer;
-                    float u=max(0.,t-delay);
-                    float lift=1.-exp(-1.68*u);
-                    float billow=1.-exp(-5.7*u);
-                    float roll=sin(3.*u+swirl)*.27;
-                    float radius=(.32+1.8*rnd.y+layer*.55+roll)*billow;
-                    d+=radial*radius+windage*(.55+layer*.74);
-                    d.y+=(-.92+layer*5.45)*lift+(.22+.91*layer)*u+.27*roll;
-                    d+=outward*(.38*(1.-layer));
-                    size=vec2(1.,.94)*(.27+(.78+.98*rnd.y)*billow+.24*u);
-                    alpha=smoothstep(.0,.115,u)*(.57+.36*layer)
-                          *(1.-smoothstep(1.+layer,3.8+2.2*rnd.y,t));
-                } else if(id<92.){
-                    // Patchy ground roll. Lobes in the same sector share
-                    // the leading edge but leave gaps between sectors.
-                    kind=1;
-                    float u=max(0.,t-.035*rnd.y);
-                    float reach=1.-exp(-4.8*u);
-                    float lobe=.77+.21*sin(3.*swirl)+.13*cos(7.*swirl);
-                    d+=radial*((1.1+6.8*rnd.z)*lobe*reach)+windage;
-                    d.y=.09-eye.y+(.14+.68*rnd.y)*reach+.18*u;
-                    size=vec2(1.25,.53)*(.14+reach*(.86+rnd.y)+.42*u);
-                    alpha=.65*smoothstep(0.,.07,u)*(1.-smoothstep(.38,1.75+1.3*rnd.y,t));
-                } else if(id<164.){
-                    // Free clods follow ballistic arcs and stop at the soil.
-                    kind=4;
-                    float vy=2.1+rnd.y*11.;
-                    vec3 speed=radial*(1.4+9.*rnd.z)+outward*1.35;
-                    speed.y=vy;
-                    d+=speed*t;
-                    d.y=.18-eye.y+t*(vy-4.905*t);
-                    size=vec2(.014,.026)*(.6+1.35*rnd.z);
-                    alpha=step(0.,d.y+eye.y)*(1.-smoothstep(1.1,2.6,t));
-                } else if(id<244.){
-                    // Ten ragged fans of fines. Each shares a launch axis,
-                    // with drag and gravity separating its tip from the base.
-                    kind=3;
-                    float jet=floor((id-164.)/8.);
-                    vec3 j=blastRandom(uint(jet)+uint(effects.x)*17u);
-                    float f=(mod(id-164.,8.)+.7+.6*rnd.x)/8.3;
-                    float a=6.2831853*j.x+(rnd.y-.5)*.29;
-                    float reach=(1.-exp(-6.5*t))*f*(.91+.16*rnd.z);
-                    vec3 axis=vec3(cos(a),0.,sin(a))*(1.6+4.3*j.y);
-                    axis.y=1.15+5.9*j.z;
-                    d+=(axis+outward*.58)*reach+windage*.45;
-                    d.y=.24-eye.y+axis.y*reach-3.6*t*t;
-                    d+=radial*(.065+.29*t);
-                    size=vec2(.094+(.8-.74*f)*reach+.32*t,.17+.50*reach+.28*t);
-                    alpha=(1.-smoothstep(.19,.74+.34*rnd.z,t))*smoothstep(-.2,.12,d.y+eye.y);
-                    vec2 along=vec2(dot(axis,rightDir),dot(axis,up));
-                    along/=max(length(along),.001);
-                    offset=mat2(along.y,-along.x,along.x,along.y)*(uv*size);
-                } else if(id<264.){
-                    // Heavier soil lags the leading sprays and falls back
-                    // through the dusty base instead of rising with the smoke.
-                    kind=8;
-                    float lift=1.-exp(-9.*t);
-                    d+=radial*(.13+1.95*rnd.z*lift);
-                    d.y=.19-eye.y+lift*(.36+2.45*rnd.y)-3.8*t*t;
-                    d+=outward*.72;
-                    size=vec2(.81,1.07)*(.32+lift*(.37+.61*rnd.z)+.17*t);
-                    alpha=.91*smoothstep(.0,.064,t)*(1.-smoothstep(.28,.9,t));
-                } else {
-                    // Short incandescent pockets break up at different rates.
-                    kind=5;
-                    float burst=1.-.64*exp(-31.*t);
-                    d+=radial*(.07+1.23*burst*rnd.z);
-                    d+=outward*.53;
-                    d.y+=(-.74+2.1*rnd.y)*burst;
-                    size=vec2(.76,1.)*(.27+.92*burst)*(.6+.55*rnd.z);
-                    alpha=1.-smoothstep(.005,.05+.083*rnd.z,t);
-                }
-            } else {
-                bool metal=effects.z>.5;
-                d-=normalize(d)*.035;
-                if(id==0.){
-                    kind=4;
-                    size=vec2(.032);
-                    alpha=1.-smoothstep(.61,.9,t);
-                } else if(id<16. && !metal){
-                    kind=1;
-                    float spread=1.-exp(-5.*t);
-                    d+=radial*.34*rnd.y*spread+vec3(.29,.07,.03)*t;
-                    d.y+=(.06+.47*rnd.z)*spread;
-                    d-=normalize(strike-eye)*(.04+.12*spread);
-                    size=vec2(.72,1.)*(.05+.22*spread+.22*t);
-                    alpha=.67*(1.-smoothstep(.05,.78+.42*rnd.y,t));
-                } else {
-                    kind=metal ? 6 : 4;
-                    d+=radial*t*(.42+2.4*rnd.z);
-                    d.y+=t*(.6+2.9*rnd.y)-4.9*t*t;
-                    d-=normalize(strike-eye)*t*1.38;
-                    size=metal ? vec2(.013,.034) : vec2(.009,.014);
-                    alpha=1.-smoothstep(.045,metal ? .27 : .55,t);
-                }
-            }
+            vec3 d=centre-eye;
             local=vec3(dot(d,rightDir),dot(d,up),dot(d,forwardDir));
-            vec2 rotated=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(uv*size);
-            local.xy+=kind==3 ? offset : (kind==4 || kind==6) ? rotated : uv*size;
-            if(alpha<=0.) local.z=-1.;
-            world.z=alpha;
-            colour=rnd;
+            kind=int(style.x);
+            vec2 offset=uv*extent.xy;
+            if(kind==3 || kind==4 || kind==6){
+                vec2 axis=vec2(dot(velocity,rightDir),dot(velocity,up));
+                float speed=length(axis);
+                axis=speed>.001 ? axis/speed : vec2(0.,1.);
+                offset=mat2(axis.y,-axis.x,axis.x,axis.y)*offset;
+            }
+            local.xy+=offset;
+            world.z=extent.z;
+            colour=variation;
+            particleInfo=style.yz;
         } else {
             local=vec3(.16,-.10,0.)*(1.-pose.x)+vec3(0.,-.07,.74-pose.y*1.3);
             local.xy+=uv*.129;
@@ -211,12 +101,13 @@ in vec3 world;
 in vec3 colour;
 in vec3 lightCoord;
 flat in int kind;
+flat in vec2 particleInfo;
 in vec3 cloth;
 uniform vec3 eye;
 uniform int mode;
 uniform vec3 pose;
 uniform float lowReady;
-uniform vec3 effects; // mode 6 uses event seed, age and type. Otherwise x is muzzle flash.
+uniform float muzzleFlash;
 uniform sampler2DShadow shadowMap;
 out vec4 outputColour;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
@@ -335,13 +226,13 @@ void main(){
         vec2 uv=world.xy;
         float r=length(uv);
         if(r>1.) discard;
-        float age=effects.y;
-        if(kind==4 || kind==6){
+        float age=particleInfo.x;
+        if(kind==4 || kind==6 || kind==7){
             vec3 tint=kind==6 ? mix(vec3(1.,.85,.54),vec3(.79,.32,.075),age*4.) : vec3(.19,.155,.114);
             outputColour=vec4(tint,world.z*(1.-smoothstep(.49,1.,r)));
             return;
         }
-        if(effects.z>2.5){
+        if(particleInfo.y>.5){
             // Reconstruct the separation in metres from the projection
             // used for this view. Fade through cover edges and terrain.
             float depth=texelFetch(opaqueDepth,ivec2(gl_FragCoord.xy),0).r;
@@ -381,8 +272,8 @@ void main(){
     if(mode==7){
         float angle=atan(world.y,world.x);
         float r=length(world.xy);
-        float taper=.42+.32*pow(abs(sin(3.*angle+effects.x)),6.)+.14*noise(world.xy*7.);
-        float glow=(1.-smoothstep(.02,taper,r))*effects.x;
+        float taper=.42+.32*pow(abs(sin(3.*angle+muzzleFlash)),6.)+.14*noise(world.xy*7.);
+        float glow=(1.-smoothstep(.02,taper,r))*muzzleFlash;
         outputColour=vec4(1.,.44+.54*glow,.08+.58*glow,glow);
         return;
     }
@@ -390,7 +281,7 @@ void main(){
         vec3 n=normalize(cross(dFdx(world),dFdy(world)));
         float lighting=.57+.65*abs(dot(n,normalize(vec3(-.42,.9,.25))));
         float grain=hash(floor((world.xy+world.z)*1150.));
-        vec3 bounce=effects.x*vec3(.52,.24,.06)*smoothstep(.14,.64,world.z);
+        vec3 bounce=muzzleFlash*vec3(.52,.24,.06)*smoothstep(.14,.64,world.z);
         vec3 paint=surfaceColour();
         outputColour=vec4(paint*lighting*(.95+.1*grain)+bounce,1.);
         return;

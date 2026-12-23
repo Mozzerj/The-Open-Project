@@ -45,7 +45,7 @@ public:
         const EffectFrame empty;
         renderer.draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        present ? Vertices(actors) : Vertices{},local,revision,lower,
-                       contacts.stream ? effects.update(contacts) : empty},width,height);
+                       contacts.stream ? effects.update(contacts,&world.terrain) : empty},width,height);
     }
     auto omittedLightFrames() const { return renderer.omittedLightFrames(); }
     auto capture(int width,int height) { return renderer.capture(width,height); }

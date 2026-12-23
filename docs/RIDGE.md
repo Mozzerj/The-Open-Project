@@ -142,22 +142,27 @@ A long-running mission with resupply would need bounded retention and per-consum
 values. **range_cues.hpp** maps physical contacts to fixture responses. Audio
 and effects have separate cursors. Muted playback advances its cursor.
 Reset invalidates active effects and clears the pending software mix.
-**effects.hpp** advances live instances once per frame, submitting
-particle batches and transient light requests through **frame.hpp**.
-Only the renderer maps particle recipes to numeric shader values.
-Dust and spark batches retire after 120 ticks and blasts after 600.
+**effects.hpp** owns the live particles from each contact. **particles.hpp**
+samples initial conditions once and advances velocity, position and size
+in 10 ms steps. Drag pulls particles towards local air velocity. Each
+particle has its own remaining lifetime. Late updates catch up to the
+current tick. Repeated draws at the same tick leave motion unchanged.
+The renderer uploads one instance buffer for all live impact particles.
+Its vertex shader projects and orients the sprites for each camera.
+The shader neither emits particles nor calculates their trajectories.
 The renderer selects the four strongest transient lights per frame.
 It counts frames with omitted lights and the mixer counts rejected
 requests in its 32-voice bank. Neither changes simulation behaviour.
 
 The Windows client starts in the open range. Pass `depot` to load the
 original fixture. Only the four bullseyes count towards the score. Steel
-silhouettes ring without scoring. The yellow X triggers a six-second
-visual sequence. **DryBlast** in **effects.hpp** selects the live
-particle groups. Tick and contact order seed each instance. The flash
-leans towards the incoming side and fades within 140 ms. Heavier soil
-falls through the base as loose debris follows gravity. Low dust spreads
-in uneven sectors. The upper smoke rises and drifts in a fixed breeze.
+silhouettes ring without scoring. Dirt and steel each emit 27 particles.
+The yellow X emits 284 particles across six groups. Tick and contact
+order seed each burst. The flash leans towards the incoming side.
+Soil sprays share initial directions, then disperse independently.
+Clods and sparks can bounce once against terrain. Low dust spreads
+while hotter smoke rises and drifts in the range's fixed breeze.
+The last smoke particles retire after six seconds.
 The mixer delays the existing two-second blast clip by distance.
 
 The renderer copies opaque depth for each active blast view, reusing the
@@ -166,7 +171,7 @@ terrain and cover. It samples a shared noise texture for turbulent edges.
 The effect assumes a level, dry floor. Debris is cosmetic, smoke has no
 gameplay visibility field and the light does not cast new shadows.
 There is no blast damage, fragmentation simulation or structural response.
-See [captures and timing](results/ridge-blast.md).
+See [particle checks and timing](results/ridge-particles.md).
 
 ## Lean and prone
 

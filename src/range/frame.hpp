@@ -5,17 +5,18 @@
 #include "score.hpp"
 
 namespace top::range {
-enum class ParticleRecipe { dust, sparks, blast };
-struct ParticleBatch {
-    Vec point;
-    float seed,age;
-    ParticleRecipe recipe;
-    int count;
-    Vec outward{};
+enum class ParticleKind { dust=1, smoke, spray, clod, flash, spark, mark, soil };
+// One immutable instance per live particle, shared by both projections.
+struct ParticleSprite {
+    Vec point,variation,velocity;
+    Vec extent; // half width, half height, opacity
+    Vec style;  // material, age in seconds, soft depth flag
+    bool operator==(const ParticleSprite&) const = default;
 };
 struct Light { Vec point; float intensity; };
 struct EffectFrame {
-    std::vector<ParticleBatch> particles;
+    std::vector<ParticleSprite> particles;
+    bool soft{};
     std::vector<Light> lights;
 };
 
