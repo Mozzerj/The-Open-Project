@@ -31,7 +31,8 @@ struct FirstPerson {
             gloves[i].swap(builder.part.mesh);
         }
     }
-    int build(const Model& model,const World& world,const Player& p,float reload,std::vector<BodyVertex>& mesh) const {
+    int build(const Model& model,const World& world,const Player& p,float reload,std::vector<BodyVertex>& mesh,
+              bool showMagazine=true) const {
         mesh.clear();
         auto append=[&](const Mesh& part,const Frame& f) {
             appendSection(mesh,part,f);
@@ -56,7 +57,7 @@ struct FirstPerson {
         }
         if(p.armed) {
             append(rifle,h.rifle);
-            append(mag,h.mag);
+            if(showMagazine) append(mag,h.mag);
         }
         return lowerCount;
     }

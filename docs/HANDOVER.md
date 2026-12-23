@@ -1,4 +1,31 @@
-# Ridge · Particle-driven volumetric smoke · 23 December 2026
+# Ridge · Individual magazines and chamber · 23 December 2026
+
+Prioritise functional features. The owner disliked the explosion and
+deferred visual work. The existing effect stays in place for now.
+
+**magazines.hpp** keeps the four slot counts. **rifle.hpp** owns
+the chamber and interrupted transfers. The weapon view, first-person
+body and audio follow those transfers. See [Ridge](RIDGE.md) for
+controls and limits. Repacking, dropping and mixed ammunition remain
+unimplemented. The new state participates in in-memory replay.
+
+The Linux suite including EGL passed. The headless range also passed
+address and undefined behaviour sanitizers with leak detection disabled.
+Tests cover interruption around both transfers, single chamber discharge,
+reset, replay and recovering a partial magazine to fire all 80 rounds.
+
+A temporary isolated rifle test used GCC 14.2 -O2 on the Debian EPYC
+9V74 guest. Each run cycled 2,000 fresh rifles with clear muzzles,
+four full strings at 12 ticks per shot and three 151-tick reload inputs.
+All produced 160,000 shots. Times in order were 27.65 ms (8703baf),
+26.44 and 28.61 ms (individual magazines), then 28.92 ms (8703baf).
+The timings overlap. This excludes flight, rendering and audio.
+
+Windows remains untested. Run `.\Windows-Test.bat`, fire five rounds,
+press R and switch to 2 after the release sound. Return with 1, fire
+the chambered round, press R and check for 20 ready and 54 stowed.
+
+## Ridge · Particle-driven volumetric smoke · 23 December 2026
 
 The owner found flat blast smoke unconvincing. **effects.hpp** and
 **frame.hpp** pass wind drift to presentation. **smoke.hpp** builds

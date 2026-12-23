@@ -1,5 +1,6 @@
 #pragma once
 #include "player.hpp"
+#include "magazines.hpp"
 #include <cstdint>
 #include <optional>
 
@@ -7,22 +8,37 @@ namespace top::range {
 struct Discharge { Vec position,velocity; };
 
 struct Rifle {
-    static constexpr int capacity=20, reloadTime=150, interval=12;
+    static constexpr int reloadTime=150, interval=12;
+    // Remaining ticks at the two hand-offs in the existing low reload.
+    static constexpr int removeAt=111, resumeAt=75, insertAt=39;
+    Magazines magazines;
+    bool chambered=magazines.feed();
+    int removals{},insertions{};
+    int ammo() const { return magazines.loaded()+int(chambered); }
+    int reserve() const { return magazines.carried(); }
     bool blocked{};
     int emptyClicks{};
-    int ammo=capacity,reserve=60,cooldown{},loading{},shots{};
+    int cooldown{},loading{},shots{};
     bool operator==(const Rifle&) const = default;
 
     template<class Clearance>
     std::optional<Discharge> tick(Player& p,Input input,const Clearance& queries) {
         if (cooldown) --cooldown;
         if (!p.armed) loading=0;
-        if (loading && --loading==0) {
-            int transfer=std::min(capacity-ammo,reserve);
-            ammo+=transfer;
-            reserve-=transfer;
+        else if (loading) {
+            --loading;
+            if (loading==removeAt) {
+                magazines.seated=Magazines::none;
+                ++removals;
+            }
+            if (loading==insertAt) {
+                magazines.seated=magazines.replacement();
+                if (!chambered) chambered=magazines.feed();
+                ++insertions;
+            }
+        } else if (input.reload && magazines.replacement()!=Magazines::none) {
+            loading=magazines.seated==Magazines::none ? resumeAt : reloadTime;
         }
-        if (p.armed && input.reload && !loading && ammo<capacity && reserve) loading=reloadTime;
         bool sprinting=(input.keys&sprint) && length2(p.velocity.x,p.velocity.z)>16;
         bool ready=p.armed && !loading && !sprinting;
         float target=ready && input.observing ? 1.f : 0.f;
@@ -37,11 +53,11 @@ struct Rifle {
         float low=blocked || sprinting ? 1.f : 0.f;
         p.lowered=p.armed ? p.lowered+std::clamp(low-p.lowered,-.07f,.12f) : 0;
         bool trigger=ready && !blocked && p.lowered==0 && input.fire && !cooldown;
-        if (trigger && !ammo) ++emptyClicks;
-        if (trigger && ammo) {
+        if (trigger && !chambered) ++emptyClicks;
+        if (trigger && chambered) {
             p.kick+=.024f-.010f*p.aim;
             ++shots;
-            --ammo;
+            chambered=magazines.feed();
             cooldown=interval;
             return Discharge{eye+offset,dir*420.f};
         }

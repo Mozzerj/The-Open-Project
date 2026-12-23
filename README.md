@@ -61,7 +61,14 @@ camera bob.
 Press **1** to equip the prototype rifle. Hold **right mouse** to aim,
 click **left mouse** to fire and press **R** to reload. The rifle stays
 low while the support hand changes magazines below your line of sight.
-**F9** resets the range,
+The rifle starts with 19 rounds in the magazine, one chambered and
+three full 20-round spares. **R** takes the fullest spare if it holds
+more than the current magazine. You keep the partial one. A chambered
+round stays in the rifle, so a fresh magazine can bring the count to 21.
+
+Press **2** during a reload to interrupt it. If you hear the release
+but no insertion, switch back with **1**. You can fire any chambered
+round once. Press **R** to fit a magazine. **F9** resets the range,
 including ammunition, equipment and scores.
 
 Hold **T** to inspect your shot groups on all four panels. The latest

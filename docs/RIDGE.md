@@ -52,11 +52,21 @@ third-party assets or additional Windows packages are required.
 
 ## Rifle prototype
 
-The simulation owns a 20-round magazine and 60 reserve rounds. R starts
-a 150-tick top-up. Switching to optics cancels it without transferring
-ammunition. A left-button edge requests one shot. A 12-tick cooldown,
-an empty magazine, reloading and active sprinting prevent firing. Reset
-clears the rifle, all shots in flight and all contacts.
+**magazines.hpp** tracks four 20-round magazines by stable slot.
+**rifle.hpp** feeds the first round into the chamber at spawn. The
+counter shows seated rounds plus the chamber, then all stowed rounds.
+A shot consumes the chamber and feeds one round if available. The
+12-tick cooldown, active reload, sprint and obstruction checks remain.
+
+R starts a 150-tick exchange when a fuller spare exists. Equal spares
+use the lowest slot number. The old magazine returns to storage 39
+ticks after starting. At tick 111 the rifle seats the fullest spare
+and feeds only an empty chamber. Switching to optics stops the action
+and preserves completed transfers. With an empty well, R starts at
+the midpoint and takes 75 ticks. A chambered round can still fire once
+without a magazine. Reset restores all 80 rounds. This fixture has one
+cartridge type and retains magazines automatically. Discard, repacking
+and mixed loads remain open.
 
 The rifle checks the requested raised pose every armed tick. Two rays
 test scenery and posed soldiers along the eye-to-muzzle line and the barrel axis.
@@ -80,7 +90,7 @@ score and contact history. The simulation has no graphics dependency.
 one moving frame. The 150-tick reload uses the rifle timer. The rifle
 dips slightly from the hip and stays down if already at low ready. A single
 magazine mesh leaves the frame and returns as the replacement. The
-existing insertion cue and ammunition transfer occur at reload completion.
+audio cues follow removal and insertion even when the reload is interrupted.
 The armed sleeves and rifle use separate depth from the environment
 and can overlap scenery during lowering. The firing interlock remains
 active. There is no penetration, damage or rigid-body weapon physics. The red dot follows

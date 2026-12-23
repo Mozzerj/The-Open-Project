@@ -3,8 +3,7 @@
 
 namespace top::range {
 struct WeaponSounds {
-    int shots{},emptyClicks{},reserve{};
-    bool loading{};
+    int shots{},emptyClicks{},removals{},insertions{};
 };
 
 // Fixture policy. A demonstration contact has no gameplay blast.

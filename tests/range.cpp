@@ -642,7 +642,7 @@ int main() {
     trigger.observing=true;
     trigger.fire=true;
     range.fireStep(world,panel,trigger);
-    CHECK(gun.blocked && !gun.shots && impacts.entries.empty() && gun.ammo==20);
+    CHECK(gun.blocked && !gun.shots && impacts.entries.empty() && gun.ammo()==20);
     CHECK(cues({},gun).empty() && weaponView(gun).flash==0);
     CHECK(shooter.kick==0 && shooter.lowered>0);
     shooter.lowered=0;
@@ -663,22 +663,60 @@ int main() {
     Input reload;
     reload.reload=true;
     range.fireStep(world,distant,reload);
-    CHECK(cues(beforeReload,gun)==std::vector{Cue::release});
-    for(int i=1;i<Rifle::reloadTime;++i) range.fireStep(world,distant,trigger);
-    CHECK(gun.ammo==19 && gun.reserve==60 && gun.loading==1);
+    CHECK(cues(beforeReload,gun).empty());
+    for(int i=1;i<Rifle::reloadTime;++i) {
+        Rifle previous=gun;
+        range.fireStep(world,distant,trigger);
+        CHECK(gun.shots==1 && gun.ammo()+gun.reserve()==79);
+        if(gun.loading==Rifle::removeAt) {
+            CHECK(cues(previous,gun)==std::vector{Cue::release});
+            CHECK(gun.ammo()==1 && gun.reserve()==78);
+        } else if(gun.loading==Rifle::insertAt) {
+            CHECK(cues(previous,gun)==std::vector{Cue::insert});
+            CHECK(gun.magazines.seated==1 && gun.magazines.rounds[0]==18);
+        } else CHECK(cues(previous,gun).empty());
+    }
+    CHECK(gun.ammo()==21 && gun.reserve()==58 && gun.loading==1);
     Rifle finishing=gun;
     range.fireStep(world,distant,{});
-    CHECK(cues(finishing,gun)==std::vector{Cue::insert});
-    CHECK(cues(finishing,{}).empty());
-    CHECK(gun.ammo==20 && gun.reserve==59 && !gun.loading);
-    gun.ammo=0;
-    gun.reserve=3;
+    CHECK(cues(finishing,gun).empty() && cues(finishing,{}).empty());
+    CHECK(gun.ammo()==21 && gun.reserve()==58 && !gun.loading);
+    range.fireStep(world,distant,reload);
+    CHECK(!gun.loading && gun.magazines==finishing.magazines);
+    gun.chambered=false;
+    gun.magazines.rounds={0,0,3,0};
     Rifle emptyMag=gun;
     range.fireStep(world,distant,trigger);
     CHECK(gun.shots==1 && cues(emptyMag,gun)==std::vector{Cue::click});
     range.fireStep(world,distant,reload);
     for(int i=0;i<Rifle::reloadTime;++i) range.fireStep(world,distant,{});
-    CHECK(gun.ammo==3 && gun.reserve==0);
+    CHECK(gun.ammo()==3 && gun.reserve()==0);
+    // Retain a partial mag, exhaust the three others and recover it.
+    {
+        RangeState drill;
+        drill.actors.active=false;
+        drill.player.armed=true;
+        const auto& rifle=drill.weapon;
+        auto step=[&](Input in) {
+            drill.fireStep(world,distant,in);
+            CHECK(rifle.shots+rifle.ammo()+rifle.reserve()==80);
+        };
+        for(int count:{5,21,20,20,14}) {
+            CHECK(rifle.ammo()==(count==5 ? 20 : count));
+            for(int i=0;i<count;++i) {
+                int shots=rifle.shots;
+                step(trigger);
+                CHECK(rifle.shots==shots+1);
+                for(int j=1;j<Rifle::interval;++j) step({});
+            }
+            step(reload);
+            if(count==14) CHECK(!rifle.loading);
+            for(int i=0;i<Rifle::reloadTime;++i) step({});
+        }
+        step(trigger);
+        CHECK(rifle.shots==80 && rifle.emptyClicks==1 && rifle.magazines.seated==0);
+        CHECK(rifle.removals==4 && rifle.insertions==4);
+    }
     // The nearest right-hand panel should stop an aimed shot.
     RangeState panels;
     panels.actors.active=false;
@@ -728,6 +766,35 @@ int main() {
     CHECK(scored.pump(10ms,raised) && scored.score().total==10);
     raised.keys=reset;
     CHECK(scored.pump(10ms,raised) && scored.score()==Score{} && scored.verify());
+    // Switch equipment on either side of each hand-off, then replay
+    // through reset. Tick zero starts the reload with one chambered.
+    for(int elapsed:{38,39,110,111}) {
+        Simulation swap(world,ridge);
+        Input action;
+        action.selectRifle=action.reload=true;
+        CHECK(swap.pump(10ms,action));
+        for(int i=0;i<elapsed;++i) CHECK(swap.pump(10ms,action));
+        action.selectOptics=true;
+        CHECK(swap.pump(10ms,action));
+        const auto& rifle=swap.weapon();
+        CHECK(rifle.loading==0 && rifle.ammo()+rifle.reserve()==80);
+        CHECK(rifle.magazines.seated==(elapsed<39 ? 0 : elapsed<111 ? -1 : 1));
+        if(elapsed>=39 && elapsed<111) {
+            CHECK(!weaponView(rifle).showMagazine && rifle.ammo()==1);
+            action.selectRifle=action.fire=true;
+            CHECK(swap.pump(10ms,action) && rifle.shots==1 && !rifle.chambered);
+            for(int i=0;i<Rifle::interval;++i) CHECK(swap.pump(10ms,action));
+            action.fire=true;
+            CHECK(swap.pump(10ms,action) && rifle.emptyClicks==1);
+            action.reload=true;
+            CHECK(swap.pump(10ms,action) && rifle.loading==Rifle::resumeAt);
+            for(int i=0;i<Rifle::resumeAt;++i) CHECK(swap.pump(10ms,action));
+            CHECK(rifle.ammo()==20 && rifle.reserve()==59 && rifle.magazines.seated==1);
+            CHECK(rifle.removals==1 && rifle.insertions==1 && weaponView(rifle).showMagazine);
+        }
+        action.keys=reset;
+        CHECK(swap.pump(10ms,action) && rifle==Rifle{} && swap.verify());
+    }
     Simulation firing(world,ridge);
     // Holding aim against a real container must stay stable. Leaning
     // around its corner restores the sight without replaying a blocked click.
@@ -751,7 +818,7 @@ int main() {
     CHECK(cover.lowered==1 && carried.blocked && cover.sightAlignment()==0);
     aim.fire=true;
     advance(1);
-    CHECK(carried.ammo==20 && !carried.shots && corner.contacts.entries.empty());
+    CHECK(carried.ammo()==20 && !carried.shots && corner.contacts.entries.empty());
     aim.keys=leanRight;
     advance(40);
     CHECK(!carried.blocked && cover.sightAlignment()==1 && !carried.shots);
@@ -764,7 +831,7 @@ int main() {
     CHECK(!carried.blocked && cover.lowered==0 && cover.sightAlignment()==1);
     aim.fire=true;
     advance(1);
-    CHECK(carried.ammo==19 && corner.contacts.entries.size()==1);
+    CHECK(carried.ammo()==19 && corner.contacts.entries.size()==1);
     // A side edge can touch the gun even when the centre ray misses.
     Sight empty;
     World edge{ridgeTerrain};

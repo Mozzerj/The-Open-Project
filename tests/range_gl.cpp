@@ -259,7 +259,7 @@ int main(int argc,char** argv) try {
         if (argc>=9) save(argv[8],ads);
         equip.fire=true;
         CHECK(range.pump(std::chrono::milliseconds(30),equip));
-        CHECK(range.weapon().ammo==19 && drawRifle()!=ads);
+        CHECK(range.weapon().ammo()==19 && drawRifle()!=ads);
         for(int i=0;i<3;++i) CHECK(range.pump(std::chrono::milliseconds(50),equip));
         CHECK(range.contacts().entries.size()==1 && range.verify());
         // Keep all other state fixed while checking transient feedback.

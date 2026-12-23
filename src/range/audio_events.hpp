@@ -22,8 +22,8 @@ void soundEvents(const WeaponSounds& before,const WeaponSounds& now,const Player
     if (now.shots>before.shots)
         play(Cue::shot,.74f,ear+p.look()*.72f+right*(.16f*(1-p.aim))-up*(.17f-.10f*p.aim));
     if (now.emptyClicks>before.emptyClicks) play(Cue::click,.4f,receiver);
-    if (!before.loading && now.loading) play(Cue::release,.45f,receiver);
-    if (before.loading && !now.loading && now.reserve<before.reserve) play(Cue::insert,.5f,receiver);
+    if (now.removals>before.removals) play(Cue::release,.45f,receiver);
+    if (now.insertions>before.insertions) play(Cue::insert,.5f,receiver);
 }
 
 template<class Play>

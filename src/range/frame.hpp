@@ -24,6 +24,7 @@ struct EffectFrame {
 struct WeaponView {
     int ammo,reserve,shots;
     float reload,flash;
+    bool showMagazine=true;
 };
 
 // Borrowed from one presentation instance through the synchronous draw.
