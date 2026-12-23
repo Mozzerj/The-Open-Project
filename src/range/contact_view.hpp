@@ -8,6 +8,7 @@ struct Impact {
     Surface surface{};
     PersistentId soldierId{};
     std::int64_t born{};
+    Vec incident{}; // World velocity at contact, before presentation filtering.
     bool operator==(const Impact&) const = default;
 };
 

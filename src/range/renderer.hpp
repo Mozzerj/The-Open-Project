@@ -2,6 +2,7 @@
 #include "frame.hpp"
 #include "card.hpp"
 #include "shaders.hpp"
+#include <array>
 #include <cstddef>
 #include <iostream>
 #include <stdexcept>
@@ -27,6 +28,7 @@ using Byte = unsigned char;
  F(UInt,CreateProgram) F(void,AttachShader,UInt,UInt) F(void,LinkProgram,UInt) \
  F(void,GetProgramiv,UInt,UInt,int*) F(void,GetProgramInfoLog,UInt,int,int*,char*) \
  F(void,UseProgram,UInt) F(int,GetUniformLocation,UInt,const char*) \
+ F(void,Uniform4fv,int,int,const float*) F(void,CopyTexSubImage2D,UInt,int,int,int,int,int,int,int) \
  F(void,Uniform3fv,int,int,const float*) F(void,ActiveTexture,UInt) \
  F(void,Uniform1i,int,int) F(void,Uniform1f,int,float) F(void,Uniform3f,int,float,float,float) \
  F(void,GenVertexArrays,int,UInt*) F(void,BindVertexArray,UInt) \
@@ -47,6 +49,8 @@ class Renderer {
 #define DECLARE(ret,name,...) ret (RANGE_CALL *name)(__VA_ARGS__) = nullptr;
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
+    UInt depthCopy{},turbulence{};
+    int depthWidth{},depthHeight{},lightCount{};
     UInt sheet{},actorVao{},actorBuffer{},bodyVao{},bodyBuffer{};
     std::uint64_t uploadedRevision{},skippedLights{};
     void layout(int stride=sizeof(Vertex)) {
@@ -65,7 +69,7 @@ class Renderer {
     }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
-    int pose{},strike{},status{},lowReady{},ignition{};
+    int pose{},outward{},strike{},status{},lowReady{},ignition{};
     int scale{},instrument{},lens{},effects{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
@@ -89,6 +93,37 @@ class Renderer {
         }
         AttachShader(program,shader);
         DeleteShader(shader);
+    }
+    // Reuse one small, tileable pair of noise fields across all billows.
+    void createTurbulence() {
+        std::array<Byte,128*128*2> field;
+        std::uint32_t random=8617;
+        for(auto& value:field) {
+            random=random*1664525u+1013904223u;
+            value=Byte(random>>24);
+        }
+        GenTextures(1,&turbulence);
+        ActiveTexture(0x84C3);
+        BindTexture(texture,turbulence);
+        for(UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601);
+        TexImage2D(texture,0,0x822B,128,128,0,0x8227,0x1401,field.data()); // RG8
+        ActiveTexture(0x84C0);
+    }
+    // Copy opaque depth once per projection, only when a blast needs it.
+    void captureDepth(int width,int height) {
+        ActiveTexture(0x84C2);
+        if(!depthCopy) {
+            GenTextures(1,&depthCopy);
+            BindTexture(texture,depthCopy);
+            for(UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2600);
+        }
+        if(width!=depthWidth || height!=depthHeight) {
+            TexImage2D(texture,0,0x81A6,width,height,0,0x1902,0x1405,nullptr);
+            depthWidth=width;
+            depthHeight=height;
+        }
+        CopyTexSubImage2D(texture,0,0,0,0,0,width,height);
+        ActiveTexture(0x84C0);
     }
     void bake() {
         GenTextures(1,&shadow);
@@ -143,7 +178,12 @@ public:
         lowReady=GetUniformLocation(program,"lowReady");
         effects=GetUniformLocation(program,"effects");
         pose=GetUniformLocation(program,"pose");
-        ignition=GetUniformLocation(program,"ignition");
+        ignition=GetUniformLocation(program,"ignition[0]");
+        lightCount=GetUniformLocation(program,"lightCount");
+        Uniform1i(GetUniformLocation(program,"opaqueDepth"),2);
+        Uniform1i(GetUniformLocation(program,"turbulence"),3);
+        createTurbulence();
+        outward=GetUniformLocation(program,"outward");
         strike=GetUniformLocation(program,"strike");
         status=GetUniformLocation(program,"status");
         lens=GetUniformLocation(program,"lens");
@@ -190,6 +230,8 @@ public:
     ~Renderer() {
         UseProgram(0);
         DeleteFramebuffers(1,&fbo);
+        DeleteTextures(1,&turbulence);
+        DeleteTextures(1,&depthCopy);
         DeleteTextures(1,&sheet);
         DeleteTextures(1,&shadow);
         DeleteVertexArrays(1,&bodyVao);
@@ -236,6 +278,8 @@ public:
             DepthMask(1);
             Disable(blend);
         };
+        bool soft=std::any_of(frame.fx.particles.begin(),frame.fx.particles.end(),
+                              [](const auto& b){return b.recipe==ParticleRecipe::blast;});
         auto view=[&](float zoom,float radius) {
             Uniform3f(lens,width*.5f,height*.5f,radius);
             Uniform1f(scale,.62f/zoom);
@@ -253,8 +297,11 @@ public:
                 DrawArrays(triangles,0,int(animated.size()));
                 BindVertexArray(vao);
             }
+            if(soft) captureDepth(width,height);
             for(const auto& batch:frame.fx.particles) {
                 Uniform3f(strike,batch.point.x,batch.point.y,batch.point.z);
+                if(batch.recipe==ParticleRecipe::blast)
+                    Uniform3f(outward,batch.outward.x,batch.outward.y,batch.outward.z);
                 // The existing GLSL interface uses 0, 1 and 3.
                 float code=batch.recipe==ParticleRecipe::blast ? 3.f :
                            batch.recipe==ParticleRecipe::sparks ? 1.f : 0.f;
@@ -263,11 +310,18 @@ public:
             }
             Uniform3f(effects,gun.flash,0,0);
         };
-        // Ridge's existing shader has one transient light slot.
-        if(frame.fx.lights.size()>1) ++skippedLights;
-        auto light=frame.fx.lights.empty() ? Light{} : frame.fx.lights.back();
-        Uniform3f(ignition,light.point.x,light.point.y,light.point.z);
-        Uniform3f(status,float(gun.ammo),float(gun.reserve),light.intensity);
+        // Keep the four strongest contributions under overload.
+        std::array<Light,4> selected{};
+        int count=0;
+        for(auto light:frame.fx.lights) {
+            for(auto& slot:selected) if(light.intensity>slot.intensity) std::swap(slot,light);
+            if(count<4) ++count;
+        }
+        if(frame.fx.lights.size()>selected.size()) ++skippedLights;
+        Uniform1i(lightCount,count);
+        static_assert(sizeof(Light)==4*sizeof(float));
+        if(count) Uniform4fv(ignition,count,&selected[0].point.x);
+        Uniform3f(status,float(gun.ammo),float(gun.reserve),0);
         float lowering=std::sin(3.14159265f*gun.reload);
         Uniform1f(lowReady,p.lowered);
         Uniform3f(pose,p.aim,p.kick,lowering);

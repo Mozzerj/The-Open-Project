@@ -22,8 +22,8 @@ public:
         tick=0;
         ++resets;
     }
-    void add(Vec at,Surface surface,PersistentId soldierId=0) {
-        entries.push_back({at,surface,soldierId,tick});
+    void add(Vec at,Surface surface,PersistentId soldierId=0,Vec incident={}) {
+        entries.push_back({at,surface,soldierId,tick,incident});
     }
 };
 } // namespace top::range

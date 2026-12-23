@@ -28,7 +28,7 @@ struct RangeState {
                 if(!soldierId) throw std::logic_error("Invalid contact during flight step");
             }
             if(hit.surface==Surface::panel) score.record(point);
-            contacts.add(point,hit.surface,soldierId);
+            contacts.add(point,hit.surface,soldierId,velocity);
         });
     }
     bool tick(const World& world,const Sight& geometry,Input in) {

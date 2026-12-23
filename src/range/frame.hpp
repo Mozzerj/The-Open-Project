@@ -11,6 +11,7 @@ struct ParticleBatch {
     float seed,age;
     ParticleRecipe recipe;
     int count;
+    Vec outward{};
 };
 struct Light { Vec point; float intensity; };
 struct EffectFrame {

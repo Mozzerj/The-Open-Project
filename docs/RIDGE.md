@@ -130,7 +130,7 @@ transfer function, surround output or sound transmission through walls.
 It skips playback when no output device is available.
 Replay verification never calls the audio backend.
 
-**contacts.hpp** records point, surface, soldier ID and tick for the
+**contacts.hpp** records point, incident velocity, surface, soldier ID and tick for the
 current run. **contact_view.hpp** exposes a read-only span that expires
 on mutation. The stream ID and record index identify a contact. Reset
 and session replacement both invalidate client cursors. Replay retains
@@ -146,17 +146,27 @@ Reset invalidates active effects and clears the pending software mix.
 particle batches and transient light requests through **frame.hpp**.
 Only the renderer maps particle recipes to numeric shader values.
 Dust and spark batches retire after 120 ticks and blasts after 600.
-The original shader still draws one transient light. The Windows log
-counts frames where other lights were omitted and requests rejected
-by the existing 32-voice mixer. Neither changes simulation behaviour.
+The renderer selects the four strongest transient lights per frame.
+It counts frames with omitted lights and the mixer counts rejected
+requests in its 32-voice bank. Neither changes simulation behaviour.
 
 The Windows client starts in the open range. Pass `depot` to load the
 original fixture. Only the four bullseyes count towards the score. Steel
 silhouettes ring without scoring. The yellow X triggers a six-second
-visual sequence with a brief local light, soil jets, airborne debris,
-a dust front and drifting smoke. The mixer delays the two-second blast
-clip by distance. These are procedural sprites and synthesised audio.
+visual sequence. **DryBlast** in **effects.hpp** selects the live
+particle groups. Tick and contact order seed each instance. The flash
+leans towards the incoming side and fades within 140 ms. Heavier soil
+falls through the base as loose debris follows gravity. Low dust spreads
+in uneven sectors. The upper smoke rises and drifts in a fixed breeze.
+The mixer delays the existing two-second blast clip by distance.
+
+The renderer copies opaque depth for each active blast view, reusing the
+same depth texture between projections. This softens intersections with
+terrain and cover. It samples a shared noise texture for turbulent edges.
+The effect assumes a level, dry floor. Debris is cosmetic, smoke has no
+gameplay visibility field and the light does not cast new shadows.
 There is no blast damage, fragmentation simulation or structural response.
+See [captures and timing](results/ridge-blast.md).
 
 ## Lean and prone
 

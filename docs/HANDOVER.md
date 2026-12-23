@@ -1,4 +1,22 @@
-# Ridge · Prototype restructuring verified · 23 December 2026
+# Ridge · Dry-ground explosion pass · 23 December 2026
+
+The yellow X still triggers a cosmetic demonstration. The contact
+record now includes incident velocity. **effects.hpp** prepares
+independent seeded instances, **renderer.hpp** owns the depth copy,
+noise texture and four light slots, and **shaders.hpp** animates and
+shades each group. Controls, scoring, shots and audio stay unchanged.
+See [results and limitations](results/ridge-blast.md) and the
+[range preview](range-blast.gif).
+
+Linux automated tests passed. All 27 unaffected captures matched.
+The final software-rendered comparison cost about 7% more on average.
+Next, run `.\Windows-Test.bat` in Windows PowerShell. Shoot the yellow X
+once and then repeatedly. Inspect the first flash, overlapping smoke
+and PiP through the rangefinder. Reset with F9 while smoke is visible.
+Exit with Esc and check the log for stalls, lighting reductions or
+dropped voices. Native performance and visual acceptance are open.
+
+## Ridge · Prototype restructuring verified · 23 December 2026
 
 The existing prototype migration has passed its automated and native
 replay checks on `5a16d14`. Both Windows layouts built without reported
@@ -6,10 +24,8 @@ warnings. The depot log stops during the shared suite after replay.
 The range log confirms that suite passed on the same revision.
 See [Windows results and limitations](results/ridge-replay.md).
 
-This closes the current code restructuring only. The wider engine design
-remains a proposal. No gameplay changes were made during this verification.
-Keep feature work paused until the owner resumes it. The next requested
-area is realistic effects, starting with the existing demonstration plate.
+This closed the prototype restructuring. The wider engine design remains
+a proposal. The owner then authorised the effects work above.
 
 ## Ridge · Replay and client isolation · 23 December 2026
 

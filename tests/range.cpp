@@ -301,6 +301,44 @@ void checkConsumers() {
     CHECK(!mixer.start(Cue::thud,1,{},listener) && mixer.droppedVoices()==1);
 }
 
+void checkBlasts() {
+    Contacts hits;
+    Effects early,late;
+    hits.add({1,1,0},Surface::demonstration,0,{3,-1,-4});
+    auto first=early.update(hits.view());
+    CHECK(first.lights.size()==1 && first.particles.size()==1);
+    auto flash=first.particles.front();
+    CHECK(flash.recipe==ParticleRecipe::blast && flash.count==284);
+    CHECK(std::abs(flash.outward.x+.6f)<.0001f && std::abs(flash.outward.z-.8f)<.0001f);
+    hits.add({1,1,0},Surface::demonstration,0,{-3,0,4});
+    hits.tick=5;
+    const auto& pair=early.update(hits.view());
+    CHECK(pair.lights.size()==2 && pair.particles.size()==2);
+    CHECK(pair.lights[0].intensity<first.lights.front().intensity);
+    CHECK(pair.particles[0].seed==flash.seed && pair.particles[1].seed!=flash.seed);
+    CHECK(pair.particles[1].outward.z<0);
+    hits.tick=25;
+    const auto& caughtUp=late.update(hits.view());
+    const auto& current=early.update(hits.view());
+    CHECK(caughtUp.lights.empty() && current.lights.empty());
+    CHECK(caughtUp.particles.size()==2 && current.particles.size()==2);
+    for(int i=0;i<2;++i) {
+        CHECK(caughtUp.particles[i].seed==current.particles[i].seed);
+        CHECK(caughtUp.particles[i].age==.25f && caughtUp.particles[i].count==264);
+    }
+    hits.tick=350;
+    hits.add({},Surface::demonstration);
+    const auto& mixed=early.update(hits.view());
+    CHECK(mixed.lights.size()==1 && mixed.particles.size()==3);
+    CHECK(mixed.particles.front().count==48 && mixed.particles.back().count==284);
+    hits.tick=600;
+    CHECK(early.update(hits.view()).particles.size()==1);
+    hits.tick=950;
+    CHECK(early.update(hits.view()).particles.empty());
+    CHECK(late.update(hits.view()).particles.empty());
+    CHECK(hits.entries.size()==3);
+}
+
 void checkReplayReset() {
     World world{ridgeTerrain};
     Sight wall;
@@ -343,6 +381,7 @@ void checkHeadless() {
     }
     CHECK(!a.contacts.entries.empty());
     CHECK(a.contacts.entries.front().surface==Surface::demonstration);
+    CHECK(a.contacts.entries.front().incident.z<0);
     CHECK(!a.score.count);
     // Actual plate and synthetic contact must select the same recipe.
     Contacts synthetic;
@@ -406,6 +445,7 @@ void checkPublication(const World& world,const Sight& geometry) {
 
 int main() {
     checkConsumers();
+    checkBlasts();
     checkReplayReset();
     checkHeadless();
     checkResponses();

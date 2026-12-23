@@ -301,6 +301,10 @@ int main(int argc,char** argv) try {
         CHECK(impacts()==first);
         strikes.add({3,1,0},Surface::demonstration);
         strikes.add({-3,1,0},Surface::demonstration);
+        auto twin=impacts();
+        CHECK(twin!=first && render.omittedLightFrames()==0);
+        CHECK(impacts()==twin);
+        for(int i=0;i<3;++i) strikes.add({float(i),1,0},Surface::demonstration);
         CHECK(impacts()!=first && render.omittedLightFrames()==1);
         strikes.reset();
         CHECK(impacts()==first && render.omittedLightFrames()==1);
@@ -421,6 +425,21 @@ int main(int argc,char** argv) try {
         CHECK(test.contacts().entries.size()==1 && test.contacts().entries[0].surface==Surface::demonstration);
         auto detonation=show(27);
         CHECK(empty!=detonation);
+        // Hold the world still across projection changes, including a resize.
+        Player optic;
+        optic.yaw=.342f;
+        optic.pitch=-.005f;
+        optic.observing=true;
+        auto throughLens=[&](bool pip,int width) {
+            bay.draw(optic,width,h,pip,{}, {},false,{},false,test.contacts());
+            return bay.capture(width,h);
+        };
+        const auto magnified=throughLens(true,w);
+        CHECK(magnified!=throughLens(false,w));
+        CHECK(!throughLens(true,w/2).empty());
+        CHECK(throughLens(true,w)==magnified);
+        bay.draw(optic,w,h,true,{}, {},false,{},false);
+        CHECK(magnified!=bay.capture(w,h));
         for(int i=1;i<=610;++i) {
             CHECK(test.pump(std::chrono::milliseconds(10),aim));
             if(i==22) CHECK(show(28)!=detonation);

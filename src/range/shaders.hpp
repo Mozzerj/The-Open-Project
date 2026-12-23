@@ -8,6 +8,7 @@ layout(location=3) in vec3 pattern;
 out vec3 cloth;
 uniform vec3 eye;
 uniform vec3 strike;
+uniform vec3 outward;
 uniform vec3 forwardDir;
 uniform vec3 rightDir;
 uniform float aspect;
@@ -21,6 +22,12 @@ out vec3 colour;
 out vec3 lightCoord;
 flat out int kind;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
+// Integer mixing keeps a plume stable across both camera passes.
+vec3 blastRandom(uint x){
+    uvec3 h=x*uvec3(747796405u,2891336453u,277803737u)+uvec3(89173u,38183u,2957u);
+    h=(h^(h>>16u))*2246822519u;
+    return vec3((h^(h>>13u))>>8u)*(1./16777216.);
+}
 void main(){
     vec3 up=cross(rightDir,forwardDir);
     if(mode==6 || mode==7){
@@ -34,54 +41,94 @@ void main(){
             float id=float(gl_VertexID/6), t=effects.y;
             float key=id+1.+effects.x*241.;
             vec3 rnd=fract(sin(key*vec3(12.3,93.4,31.7))*18342.);
+            if(effects.z>2.5) rnd=blastRandom(uint(id)+uint(effects.x)*283u);
+            vec2 offset=vec2(0.);
             float angle=rnd.x*6.2831853;
             vec3 radial=vec3(cos(angle),0.,sin(angle));
             vec3 d=strike-eye;
             vec2 size=vec2(0.);
             float alpha=1.;
-            // Particle families share a clock and a world origin. Later
-            // passes layer short incandescent pockets over the soil.
             if(effects.z>2.5){
-                if(id<46.){
-                    // Rolling, low dust front.
-                    kind=1;
-                    float reach=1.-exp(-4.*t);
-                    d.y=.12-eye.y+rnd.y*(.18+.57*reach)+.2*t;
-                    d+=radial*(.22+(2.4+4.5*rnd.z)*reach)+vec3(.85,0.,.12)*t;
-                    size=vec2(1.1,.58)*(.18+reach*(.92+rnd.y)+.42*t);
-                    alpha=.49*(1.-smoothstep(.33,2.65,t));
-                } else if(id<98.){
-                    // Clumped rising smoke with entrainment and lateral drift.
+                // Ridge's dry plate sits over level soil. The flash follows
+                // the hit, while entrained dirt originates at the ground.
+                vec3 wind=vec3(.94,0.,.21);
+                float swirl=angle+fract(effects.x/1024.)*6.2831853;
+                vec3 windage=wind*(t-.38*(1.-exp(-t/.38)));
+                if(id<48.){
+                    // A buoyant head rolls outward above a darker stem.
                     kind=2;
-                    float rise=1.-exp(-1.65*t);
-                    d+=radial*(.15+(.65+2.3*rnd.y)*rise)+vec3(1.,0.,.18)*t;
-                    d.y=.48-eye.y+(.5+4.95*rnd.z)*rise+.69*t;
-                    size=vec2(.93,1.04)*(.37+(.98+rnd.y)*rise+.29*t);
-                    alpha=(.61+.3*rnd.z)*(1.-smoothstep(1.25,4.4+1.6*rnd.y,t));
-                } else if(id<148.){
-                    // Tapered sprays of earth leave a dense centre.
-                    kind=3;
-                    float jet=floor((id-98.)/5.);
-                    float f=.24+.19*mod(id-98.,5.);
-                    float a=jet*2.4+effects.x;
-                    float speed=1.-exp(-5.4*t);
-                    d+=vec3(cos(a),0.,sin(a))*(f*(2.1+2.*fract(jet*.73))*speed);
-                    d.y=.27-eye.y+f*(1.15+3.7*fract(jet*.37))*speed-2.35*t*t;
-                    size=vec2(.86,1.08)*(.12+(.95-.55*f)*speed+.23*t);
-                    alpha=.94*(1.-smoothstep(.18,1.02,t));
-                } else if(id<206.){
+                    float layer=rnd.z*rnd.z;
+                    float delay=.055*rnd.x+.065*layer;
+                    float u=max(0.,t-delay);
+                    float lift=1.-exp(-1.68*u);
+                    float billow=1.-exp(-5.7*u);
+                    float roll=sin(3.*u+swirl)*.27;
+                    float radius=(.32+1.8*rnd.y+layer*.55+roll)*billow;
+                    d+=radial*radius+windage*(.55+layer*.74);
+                    d.y+=(-.92+layer*5.45)*lift+(.22+.91*layer)*u+.27*roll;
+                    d+=outward*(.38*(1.-layer));
+                    size=vec2(1.,.94)*(.27+(.78+.98*rnd.y)*billow+.24*u);
+                    alpha=smoothstep(.0,.115,u)*(.57+.36*layer)
+                          *(1.-smoothstep(1.+layer,3.8+2.2*rnd.y,t));
+                } else if(id<92.){
+                    // Patchy ground roll. Lobes in the same sector share
+                    // the leading edge but leave gaps between sectors.
+                    kind=1;
+                    float u=max(0.,t-.035*rnd.y);
+                    float reach=1.-exp(-4.8*u);
+                    float lobe=.77+.21*sin(3.*swirl)+.13*cos(7.*swirl);
+                    d+=radial*((1.1+6.8*rnd.z)*lobe*reach)+windage;
+                    d.y=.09-eye.y+(.14+.68*rnd.y)*reach+.18*u;
+                    size=vec2(1.25,.53)*(.14+reach*(.86+rnd.y)+.42*u);
+                    alpha=.65*smoothstep(0.,.07,u)*(1.-smoothstep(.38,1.75+1.3*rnd.y,t));
+                } else if(id<164.){
+                    // Free clods follow ballistic arcs and stop at the soil.
                     kind=4;
-                    d+=radial*t*(2.+7.*rnd.z);
-                    d.y=.4-eye.y+t*(2.+9.*rnd.y)-4.9*t*t;
-                    size=vec2(.012,.023)*(.7+1.6*rnd.z);
-                    alpha=step(-eye.y,d.y)*(1.-smoothstep(.7,1.85,t));
+                    float vy=2.1+rnd.y*11.;
+                    vec3 speed=radial*(1.4+9.*rnd.z)+outward*1.35;
+                    speed.y=vy;
+                    d+=speed*t;
+                    d.y=.18-eye.y+t*(vy-4.905*t);
+                    size=vec2(.014,.026)*(.6+1.35*rnd.z);
+                    alpha=step(0.,d.y+eye.y)*(1.-smoothstep(1.1,2.6,t));
+                } else if(id<244.){
+                    // Ten ragged fans of fines. Each shares a launch axis,
+                    // with drag and gravity separating its tip from the base.
+                    kind=3;
+                    float jet=floor((id-164.)/8.);
+                    vec3 j=blastRandom(uint(jet)+uint(effects.x)*17u);
+                    float f=(mod(id-164.,8.)+.7+.6*rnd.x)/8.3;
+                    float a=6.2831853*j.x+(rnd.y-.5)*.29;
+                    float reach=(1.-exp(-6.5*t))*f*(.91+.16*rnd.z);
+                    vec3 axis=vec3(cos(a),0.,sin(a))*(1.6+4.3*j.y);
+                    axis.y=1.15+5.9*j.z;
+                    d+=(axis+outward*.58)*reach+windage*.45;
+                    d.y=.24-eye.y+axis.y*reach-3.6*t*t;
+                    d+=radial*(.065+.29*t);
+                    size=vec2(.094+(.8-.74*f)*reach+.32*t,.17+.50*reach+.28*t);
+                    alpha=(1.-smoothstep(.19,.74+.34*rnd.z,t))*smoothstep(-.2,.12,d.y+eye.y);
+                    vec2 along=vec2(dot(axis,rightDir),dot(axis,up));
+                    along/=max(length(along),.001);
+                    offset=mat2(along.y,-along.x,along.x,along.y)*(uv*size);
+                } else if(id<264.){
+                    // Heavier soil lags the leading sprays and falls back
+                    // through the dusty base instead of rising with the smoke.
+                    kind=8;
+                    float lift=1.-exp(-9.*t);
+                    d+=radial*(.13+1.95*rnd.z*lift);
+                    d.y=.19-eye.y+lift*(.36+2.45*rnd.y)-3.8*t*t;
+                    d+=outward*.72;
+                    size=vec2(.81,1.07)*(.32+lift*(.37+.61*rnd.z)+.17*t);
+                    alpha=.91*smoothstep(.0,.064,t)*(1.-smoothstep(.28,.9,t));
                 } else {
+                    // Short incandescent pockets break up at different rates.
                     kind=5;
-                    float spread=1.-exp(-19.*t);
-                    d+=radial*(.12+1.26*spread*rnd.z);
-                    d.y=.68-eye.y+(.6+1.45*rnd.y)*spread;
-                    size=vec2(.7+1.15*spread)*(.5+.9*rnd.y);
-                    alpha=1.-smoothstep(.025,.12+.19*rnd.z,t);
+                    float burst=1.-.64*exp(-31.*t);
+                    d+=radial*(.07+1.23*burst*rnd.z);
+                    d+=outward*.53;
+                    d.y+=(-.74+2.1*rnd.y)*burst;
+                    size=vec2(.76,1.)*(.27+.92*burst)*(.6+.55*rnd.z);
+                    alpha=1.-smoothstep(.005,.05+.083*rnd.z,t);
                 }
             } else {
                 bool metal=effects.z>.5;
@@ -109,7 +156,7 @@ void main(){
             }
             local=vec3(dot(d,rightDir),dot(d,up),dot(d,forwardDir));
             vec2 rotated=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(uv*size);
-            local.xy+=(kind==4 || kind==6) ? rotated : uv*size;
+            local.xy+=kind==3 ? offset : (kind==4 || kind==6) ? rotated : uv*size;
             if(alpha<=0.) local.z=-1.;
             world.z=alpha;
             colour=rnd;
@@ -216,7 +263,14 @@ uniform vec3 status;
 uniform int hitCount;
 uniform vec3 hits[80];
 uniform sampler2D sheet;
-uniform vec3 ignition;
+uniform sampler2D opaqueDepth;
+uniform sampler2D turbulence;
+vec2 eddy(vec2 p){
+    vec2 f=fract(p);
+    return textureLod(turbulence,(floor(p)+f*f*(3.-2.*f)+.5)/128.,0.).rg;
+}
+uniform int lightCount;
+uniform vec4 ignition[4];
 uniform vec3 lens; // centre in pixels, radius zero for a full viewport
 bool glyph(vec2 p,int id){
     const int font[18]=int[18](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000);
@@ -287,22 +341,40 @@ void main(){
             outputColour=vec4(tint,world.z*(1.-smoothstep(.49,1.,r)));
             return;
         }
-        // Advect noise through each expanding lobe. Density determines
-        // both opacity and self-shading. Only the initial hot core emits.
+        if(effects.z>2.5){
+            // Reconstruct the separation in metres from the projection
+            // used for this view. Fade through cover edges and terrain.
+            float depth=texelFetch(opaqueDepth,ivec2(gl_FragCoord.xy),0).r;
+            float gap=.080013/(1.00016-depth)-1./gl_FragCoord.w;
+            float fade=smoothstep(0.,kind==3 || kind==5 ? .18 : .65,gap);
+            vec2 q=uv*1.85+colour.xy*58.-vec2(.17,.47)*age;
+            vec2 curl=eddy(q*1.7+age*.24);
+            q+=curl*.79;
+            float n=.47*eddy(q).x+.28*eddy(q*2.43).y+.16*eddy(q*5.4).x+.09*eddy(q*12.).y;
+            float body=1.-r+(n-.49)*1.46;
+            float density=smoothstep(.035,.88,body)*(1.-smoothstep(.69,1.,r));
+            float scatter=.46+.31*uv.y-.22*uv.x+.88*(n-.5)+.23*(curl.x-.5);
+            float light=clamp(scatter+.21*colour.z-.13*density,0.,1.);
+            vec3 tint;
+            if(kind==5){
+                float hot=clamp(1.32-8.2*age+(n-.5)*1.75-.54*r,0.,1.);
+                tint=mix(vec3(.28,.18,.10),vec3(1.,.67,.27),smoothstep(.12,.51,hot));
+                tint=mix(tint,vec3(1.,.99,.91),smoothstep(.52,.91,hot));
+            } else {
+                vec3 shade=kind==1 ? vec3(.34,.29,.235) : kind==2 ? vec3(.105,.104,.098) : vec3(.105,.082,.062);
+                vec3 sunlit=kind==1 ? vec3(.87,.81,.7) : kind==2 ? vec3(.685,.669,.63) : vec3(.54,.45,.345);
+                tint=mix(shade,sunlit,light);
+                tint+=vec3(.84,.49,.21)*exp(-age*25.);
+            }
+            outputColour=vec4(tint,world.z*density*fade);
+            return;
+        }
+        // Ordinary dirt impacts retain their lighter single-layer shader.
         vec2 q=uv*2.2+colour.xy*51.-vec2(.17,.68)*age;
         float n=.47*noise(q)+.29*noise(q*2.57)+.16*noise(q*5.3)+.08*noise(q*11.);
         float density=smoothstep(.025,.78,1.-r+(n-.53)*1.38)*(1.-smoothstep(.76,1.,r));
         float lit=clamp(.42+.36*uv.y-.19*uv.x+.84*(n-.5)+.18*colour.z,0.,1.);
-        vec3 tint;
-        if(kind==1) tint=mix(vec3(.33,.27,.20),vec3(.87,.80,.66),lit);
-        else if(kind==2) tint=mix(vec3(.108,.103,.09),vec3(.64,.615,.56),lit);
-        else if(kind==3) tint=mix(vec3(.105,.084,.064),vec3(.50,.41,.29),lit);
-        else {
-            float hot=clamp(1.2-3.9*age+(n-.5)*2.-r*.46,0.,1.);
-            tint=mix(vec3(.27,.17,.078),vec3(1.,.54,.16),smoothstep(.05,.52,hot));
-            tint=mix(tint,vec3(1.,.975,.84),smoothstep(.58,1.,hot));
-        }
-        if(effects.z>2.5 && kind!=5) tint+=vec3(1.,.59,.26)*exp(-age*16.);
+        vec3 tint=mix(vec3(.33,.27,.20),vec3(.87,.80,.66),lit);
         outputColour=vec4(tint,world.z*density);
         return;
     }
@@ -404,9 +476,10 @@ void main(){
     if(kind==7) c=vec3(1.,.99,.91);
     if(kind==4) c=mix(colour,sky(reflect(-normalize(view),n)),.39);
     c+=.026*(hash(floor(world.xz*100.+world.y*30.))-.5)*exp(-dist*.08)*(1.-smoothstep(.004,.012,footprint));
-    if(status.z>0.){
-        vec3 delta=ignition-world;
-        float exposure=status.z*max(0.,dot(n,normalize(delta)))/(1.+.055*dot(delta,delta));
+    for(int i=0;i<lightCount;++i){
+        vec3 delta=ignition[i].xyz-world;
+        float squared=max(.001,dot(delta,delta));
+        float exposure=ignition[i].w*max(0.,dot(n,delta)*inversesqrt(squared))/(1.+.115*squared);
         c+=vec3(2.9,1.65,.69)*exposure;
     }
     float fog=1.-exp(-dist*(kind==6?.0049:.0031));
