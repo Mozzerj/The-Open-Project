@@ -75,10 +75,22 @@ struct Model {
     }
     void pack(unsigned kit) {
         constexpr unsigned trim=0x3c3c2f;
-        box({0,.298f,-.185f},{.317f,.36f,.142f},kit);
-        box({0,.277f,-.272f},{.26f,.24f,.052f},trim);
-        for(float y:{.225f,.295f,.365f})
-            box({0,y,-.301f},{.24f,.019f,.012f},kit);
+        shell({0,0,-.184f},{{.097f,0,0},{.11f,.139f,.066f},{.154f,.17f,.083f},
+            {.34f,.166f,.098f},{.441f,.154f,.089f},{.486f,.117f,.064f},{.5f,0,0}},kit);
+        shell({0,0,-.259f},{{.124f,0,0},{.146f,.126f,.044f},{.28f,.13f,.057f},
+            {.35f,.112f,.05f},{.37f,0,0}},kit);
+        for(float y:{.18f,.224f,.268f,.312f}) {
+            box({0,y,-.312f},{.198f,.018f,.009f},trim);
+            for(int i=-2;i<=2;++i)
+                box({i*.04f,y,-.318f},{.035f,.016f,.006f},kit);
+        }
+        for(float s:{-1.f,1.f}) {
+            box({s*.083f,.386f,-.27f},{.025f,.129f,.022f},trim);
+            box({s*.083f,.385f,-.284f},{.034f,.047f,.014f},0x23251e);
+            box({s*.083f,.38f,-.293f},{.022f,.008f,.007f},kit);
+            box({s*.155f,.25f,-.18f},{.026f,.029f,.128f},trim);
+        }
+        box({0,.43f,-.278f},{.123f,.035f,.01f},trim);
     }
     void vestShell(unsigned kit) {
         shell({},{{.06f,0,0},{.065f,.199f,.153f},{.355f,.225f,.17f},
@@ -129,10 +141,9 @@ struct Model {
         part.beam({.119f,-.069f,.146f},{.046f,-.066f,.166f},.009f,black);
         oval({.043f,-.066f,.164f},{.028f,.015f,.018f},black);
         finish(2);
-        part.mesh=carbine();
+        part.mesh=carbine(true,true,true);
         for(auto& v:part.mesh) v.material=0;
         box({0,-.161f,.205f},{.043f,.117f,.051f},black);
-        box({0,-.091f,.09f},{.063f,.088f,.175f},trim);
         finish(3);
         for(int i:{0,1}) {
             float side=i ? 1.f : -1.f;

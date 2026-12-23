@@ -213,8 +213,13 @@ vec3 surfaceColour(){
     vec3 paint=mix(vec3(.24,.235,.17),vec3(.385,.41,.28),smoothstep(.36-blur,.36+blur,patch));
     paint=mix(paint,vec3(.51,.46,.335),smoothstep(.56-blur,.56+blur,patch));
     paint=mix(paint,vec3(.62,.575,.44),smoothstep(.69-blur,.69+blur,patch));
-    if(kind==11) paint=paint*vec3(1.11,1.,.96)+vec3(.03,.017,.012);
-    return mix(paint,colour,smoothstep(.5,1.9,length(fwidth(uv))));
+    if(kind==11) paint=paint*vec3(1.04,.96,.89)+vec3(.018,.012,.008);
+    // Cloth grain follows the local section, fading before it aliases.
+    float span=length(fwidth(uv));
+    float thread=noise(uv*8.)-.5;
+    float fold=noise(uv*vec2(.63,1.8))-.5;
+    paint*=.94+.23*fold+.20*thread*(1.-smoothstep(.035,.13,span));
+    return mix(paint,colour,smoothstep(.5,1.9,span));
 }
 vec4 plume();
 void main(){
@@ -340,11 +345,14 @@ void main(){
         vec2 major=abs(fract(p/5.+.5)-.5)*5.;
         vec2 fine=(1.-smoothstep(vec2(.006),.006+px,minor))*(1.-smoothstep(.025,.16,px));
         vec2 bold=(1.-smoothstep(vec2(.016),.016+px,major))*(1.-smoothstep(.08,.55,px));
-        albedo+=vec3(.085)*max(fine.x,fine.y)+vec3(.16)*max(bold.x,bold.y);
+        float aggregate=noise(p*.67)*.45+noise(p*3.1)*.25+
+                        mix(noise(p*24.),.5,smoothstep(.01,.07,footprint))*.3;
+        albedo*=vec3(.99,.95,.91)*(.84+.25*aggregate);
+        albedo+=vec3(.063)*max(fine.x,fine.y)+vec3(.115)*max(bold.x,bold.y);
         float lane=abs(abs(p.x)-2.3);
         float mark=min(lane,abs(p.y-16.));
         if(abs(p.x)<2.35 && p.y<16.06 && p.y>-32.)
-            albedo=mix(albedo,vec3(.96,.71,.32),1.-smoothstep(.035,.055+min(.05,footprint),mark));
+            albedo=mix(albedo,vec3(.74,.59,.32),1.-smoothstep(.035,.055+min(.05,footprint),mark));
     }
     if(kind==1){
         float grass=noise(p*.23)*.5+noise(p*1.2)*.3+mix(noise(p*8.),.5,smoothstep(.05,.14,footprint))*.2;

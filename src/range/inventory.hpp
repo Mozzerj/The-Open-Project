@@ -151,14 +151,18 @@ struct Inventory {
         }
         return total;
     }
-    bool accessible(Store slot,std::uint32_t nearby) const {
+    Store parent(Store slot) const {
+        return pocket(slot) ? location[owner(slot)] : slot;
+    }
+    bool accessible(Store slot,std::uint32_t nearby,bool nearCrate=false) const {
+        if(parent(slot)==Store::crate) return nearCrate;
         if(!pocket(slot) || stowed(slot)) return true;
         int id=owner(slot);
         return location[id]==Store::ground && (nearby & (1u<<id));
     }
     Result check(Transfer t,bool nearCrate,std::uint32_t nearby=0) const {
         if(t.id<0 || t.id>=count || location[t.id]!=t.from) return Result::stale;
-        if(!accessible(t.from,nearby) || !accessible(t.to,nearby)) return Result::unreachable;
+        if(!accessible(t.from,nearby,nearCrate) || !accessible(t.to,nearby,nearCrate)) return Result::unreachable;
         if(t.from==Store::ground && !(nearby & (1u<<t.id))) return Result::unreachable;
         if(t.target!=none) {
             if(t.target<0 || t.target>=count || t.id==t.target || location[t.target]!=t.to)
@@ -172,7 +176,6 @@ struct Inventory {
         if(t.from==t.to) return Result::stale;
         if(t.from==Store::well || t.to==Store::well || t.to>=Store::none) return Result::incompatible;
         if((mount(t.from) || mount(t.to)) && !hasRifle()) return Result::unreachable;
-        if(!nearCrate && (t.from==Store::crate || t.to==Store::crate)) return Result::unreachable;
         auto item=info(t.id);
         if(t.to==Store::ground) return Result::ok;
         if((kinds[t.id]==Item::rifle || kinds[t.id]==Item::finder) && t.to!=item.socket)

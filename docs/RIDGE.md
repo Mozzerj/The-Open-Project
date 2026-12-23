@@ -70,7 +70,7 @@ The initial uniform, vest and backpack weigh 2.6 kg together. Each
 owns a stable pocket and has a separate worn slot. Changing garments
 moves the two garment locations in one validated transfer. Child
 locations stay unchanged, so dropped or stored pockets retain contents.
-Transfers can use worn pockets or a visible dropped garment within reach.
+Transfers can use worn pockets and gear on the ground or in a reachable case.
 Reserve counts, reload selection and repacking use worn pockets only.
 Access costs follow the
 storage type. See [wearable tests](results/ridge-wearables.md). The rifle, mounted
@@ -127,14 +127,17 @@ stops after one transfer. Dragging a carried magazine onto the rifle
 bypasses automatic selection. Both loads use the same trajectory. Only
 a live tracer produces a luminous trail in the main and optic views.
 
-### Dropped equipment
+### Ground and crate storage
 
-The left column can show a dropped garment's pocket. The menu stores its
-stable pocket key and closes it on loss of access. The simulation derives
-visibility independently for both endpoints from the current player pose.
-The existing transfer still identifies the item and two locations. A
-garment inside the case does not grant access to its pocket. See the
-[ground storage checks](results/ridge-ground-storage.md).
+The left column opens an individual garment and returns to its parent.
+The menu clears the view and selection when access is lost or the
+garment moves. The simulation resolves both pocket owners independently.
+A garment in the case requires the same unobstructed case hit as loose
+stock. A dropped garment requires its own visibility check. Timed
+attachment work rechecks the parent at completion. The transfer still
+identifies the item and two locations. Garments cannot contain garments.
+See [ground checks](results/ridge-ground-storage.md) and
+[crate checks](results/ridge-crate-storage.md).
 
 Ground is a location on the original item. **ground_items.hpp** tests
 support, clearance and visibility before placing it near the player's

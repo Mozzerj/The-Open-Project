@@ -500,6 +500,15 @@ int main(int argc,char** argv) try {
         CHECK(!test.inventory().carried() && menu.state.total(2)==0);
         if(argc>38) save(argv[38],swapped);
         CHECK(menu.state.item(0,3)==20);
+        auto storedVest=exchange(275,469,275,469);
+        CHECK(menu.state.opened==Store::vest && !menu.state.ground && menu.state.total(0)==3);
+        if(argc>41) save(argv[41],storedVest);
+        exchange(75,365,710,320);
+        CHECK(test.inventory().carried()==20 && test.inventory().location[2]==Store::fieldVest);
+        exchange(710,320,80,460);
+        CHECK(test.inventory().carried()==0 && test.inventory().order==Inventory{}.order);
+        exchange(50,260,50,260);
+        CHECK(menu.state.storage(0)==Store::crate && menu.state.item(0,3)==20);
         exchange(80,469,715,260);
         CHECK(test.inventory()==Inventory{} && menu.state.total(2)==3);
         exchange(80,565,1060,262);

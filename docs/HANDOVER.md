@@ -1,4 +1,19 @@
-# Ridge · Access dropped gear · 23 December 2026
+# Ridge · Crate pockets and equipment presentation · 23 December 2026
+
+**inventory.hpp** and **simulation.hpp** validate access to stored
+pockets through their parent crate, including timed fitting changes.
+**inventory_menu.hpp** and **inventory_sheet.hpp** share Open and Back
+navigation across ground and crate storage. **kit_art.hpp** shades
+previews from model depth. The shared meshes, case, range markings
+and cloth shading have also changed. See the [open vest](crate-storage.jpg)
+and [evidence](results/ridge-crate-storage.md).
+
+Linux automation, EGL and sanitizer checks passed. Warm panel redraws
+cost more in the paired runs. The assets are still procedural low-poly
+models. Next run the [Windows drill](WINDOWS.md#crate-storage) and
+check native text, contrast and pointer input.
+
+## Ridge · Access dropped gear · 23 December 2026
 
 **inventory_menu.hpp** and **inventory_sheet.hpp** open a dropped
 uniform, vest or backpack in the left column. **ground_items.hpp**

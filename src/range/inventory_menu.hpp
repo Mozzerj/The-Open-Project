@@ -72,8 +72,8 @@ struct InventoryMenu {
     bool overFilter{},overRepack{},overTab{},switching{};
     Store navigate=Store::none;
     void browse(Store slot) {
-        state.opened=slot==Store::ground ? Store::none : slot;
-        state.ground=true;
+        state.opened=pocket(slot) ? slot : Store::none;
+        state.ground=state.kit.parent(slot)==Store::ground;
         state.scroll[0]=0;
         state.column=slot;
         state.hover=pressed=-1;
@@ -86,17 +86,15 @@ struct InventoryMenu {
             state.result=last;
         }
         auto stillThere=[&](Store slot) {
-            return pocket(slot) && kit.location[kit.owner(slot)]==Store::ground && kit.accessible(slot,nearby);
+            return kit.parent(slot)==state.kit.parent(slot) && kit.accessible(slot,nearby,reachable);
         };
         if(state.opened!=Store::none && !stillThere(state.opened)) {
-            browse(Store::ground);
+            browse(reachable ? Store::crate : Store::ground);
             state.selected=-1;
             state.result=Result::unreachable;
         }
         if(state.selected>=0 && (kit.location[state.selected]!=state.kit.location[state.selected] ||
-           (!state.kit.stowed(kit.location[state.selected]) && pocket(kit.location[state.selected]) &&
-            !stillThere(kit.location[state.selected])) ||
-           (!reachable && kit.location[state.selected]==Store::crate) ||
+           !stillThere(kit.location[state.selected]) ||
            (kit.location[state.selected]==Store::ground && !(nearby & (1u<<state.selected))))) state.selected=pressed=-1;
         if(state.kit.work.active() && !kit.work.active()) state.repack=false;
         state.kit=kit;
@@ -145,7 +143,7 @@ struct InventoryMenu {
             }
         }
         if(state.opened!=Store::none && x>=16 && x<16+state.backWidth && y>=236 && y<287) {
-            navigate=state.column=Store::ground;
+            navigate=state.column=state.ground ? Store::ground : Store::crate;
             return false;
         }
         if(state.opened==Store::none && state.nearCrate && x>=222 && x<319 && y>=236 && y<287) {
@@ -153,7 +151,7 @@ struct InventoryMenu {
             state.column=state.ground ? Store::crate : Store::ground;
             return false;
         }
-        if(!state.ground && state.nearCrate && x>=16 && x<319 && y>=236 && y<287 && state.selected<0) {
+        if(state.opened==Store::none && !state.ground && state.nearCrate && x>=16 && x<319 && y>=236 && y<287 && state.selected<0) {
             overFilter=true;
             return false;
         }
@@ -172,7 +170,7 @@ struct InventoryMenu {
             state.column=state.storage(c);
             if(y>=state.top && y<state.top+state.row*state.rows)
                 state.hover=state.item(c,state.scroll[c]+(y-state.top)/state.row);
-            if(state.column==Store::ground && state.hover>=0 && dx>=state.openX &&
+            if(!c && state.opened==Store::none && state.hover>=0 && dx>=state.openX &&
                dx<state.openX+state.openWidth && wearable(state.kit.info(state.hover).socket))
                 navigate=state.column=state.kit.info(state.hover).pocket;
         }

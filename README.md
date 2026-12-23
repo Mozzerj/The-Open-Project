@@ -58,7 +58,7 @@ mode. Each round moves individually until the donor empties or the
 receiver fills. Right-click or close the inventory to stop. Completed
 transfers stay put. The seated magazine and chamber are excluded.
 
-**Mixed ammunition**. Mint marks ball and amber marks tracer. Read
+**Mixed ammunition**. Pale olive marks ball and amber marks tracer. Read
 each magazine from left to right. The chamber fires first. Drag a
 carried magazine onto the carbine to load it, even if it has fewer
 rounds. In repack mode, Shift-click the receiver to transfer just
@@ -77,6 +77,13 @@ with everything inside it. Drag a column header onto Ground to drop
 that piece of kit. Look down and drag it back to the matching column
 to wear it again. If you're already wearing another one, that item
 takes its place on the ground.
+
+**[Open gear in a crate](docs/crate-storage.jpg)**. Look at the case
+and press **I**. Click **Open** beside a uniform, vest or backpack.
+Drag items between the left column and your kit. Click **Crate** to
+return to the list. You can drag an item straight onto **Open** to
+store it, or onto the **Crate** back button to leave it loose in the
+case. Dragging the garment itself still swaps it.
 
 **[Open dropped storage](docs/ground-storage.jpg)**. Look at the dropped
 uniform, vest or backpack within 2.15 m. Press **I** and click **Open**

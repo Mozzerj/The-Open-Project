@@ -197,9 +197,25 @@ struct Scene : Shapes<SceneOutput> {
             box(x,y,z,w,h,d,paint,solid,2,Surface::crate);
         };
         casePart(-1.35f,0,17.05f,1.05f,.72f,.68f,0x555d3d,true);
-        casePart(-1.35f,.64f,17.05f,1.065f,.08f,.695f,0x818360);
-        for(float x:{-1.7f,-1.f}) casePart(x,.02f,17.05f,.065f,.712f,.71f,0x30352a);
-        casePart(-1.35f,.38f,17.397f,.31f,.13f,.02f,0xe5b547);
+        constexpr unsigned seal=0x272a24,rim=0x65694d,hardware=0x88897b;
+        casePart(-1.35f,.619f,17.05f,1.059f,.024f,.69f,seal);
+        casePart(-1.35f,.643f,17.05f,1.065f,.078f,.695f,rim);
+        casePart(-1.35f,.025f,17.05f,1.06f,.055f,.694f,0x414731);
+        for(int i=-2;i<=2;++i) casePart(-1.35f+.112f*i,.72f,17.05f,.052f,.012f,.56f,0x74775c);
+        for(float x:{-1.7f,-1.f}) {
+            casePart(x,.02f,17.05f,.065f,.715f,.71f,0x30352a);
+            casePart(x,.49f,17.411f,.091f,.185f,.021f,seal);
+            casePart(x,.506f,17.425f,.067f,.136f,.013f,hardware);
+            casePart(x,.531f,17.435f,.046f,.072f,.014f,0x43463c);
+            casePart(x,.612f,17.44f,.08f,.013f,.012f,hardware);
+        }
+        for(float x:{-1.88f,-.82f}) {
+            casePart(x,.322f,17.05f,.022f,.16f,.31f,seal);
+            for(float z:{16.92f,17.18f}) casePart(x,.371f,z,.063f,.064f,.036f,hardware);
+            casePart(x,.355f,17.05f,.071f,.047f,.266f,0x393c31);
+        }
+        casePart(-1.35f,.38f,17.397f,.31f,.13f,.02f,0xc9a862);
+        for(int i=0;i<3;++i) casePart(-1.37f,.403f+i*.031f,17.408f,.22f-i*.043f,.012f,.003f,seal);
         constexpr unsigned frame=0x414440;
         for(int side:{-1,1}) {
             for(int j=0;j<5;++j) {
@@ -236,7 +252,7 @@ struct Scene : Shapes<SceneOutput> {
         // in metres, independent of tessellation or graphics settings.
         quad({-400,0,-400},{400,0,-400},{400,0,400},{-400,0,400},rgb(0x697681),16);
         rangeBay();
-        constexpr unsigned slate=0x465562,light=0xc3ced0,orange=0xf5a441,blue=0x4fc1bc;
+        constexpr unsigned slate=0x465562,light=0xc3ced0,orange=0xc28b4a,blue=0x668681;
         // Keep the existing firing lines and actor routes clear.
         auto block=[&](float x,float z,float w,float h,float d,unsigned tint) {
             box(x,0,z,w,h,d,slate,true,17);

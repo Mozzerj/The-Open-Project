@@ -12,6 +12,7 @@ inline Mesh looseModel(Item item) {
         bool field=item==Item::fieldUniform;
         if(field) { m.fabric=0x968362; m.print=11; }
         m.jacket();
+        m.shell({0,.486f,0},{{0,.116f,.088f},{.062f,.105f,.073f},{.062f,.092f,.063f}},field ? web : olive);
         m.box({0,.24f,.142f},{.016f,.42f,.016f},dark);
         for(float side:{-1.f,1.f}) {
             m.box({side*.096f,.32f,.13f},{.11f,.105f,.035f},field ? 0x806e50 : olive);
@@ -41,10 +42,13 @@ inline Mesh looseModel(Item item) {
     case Item::goggles: m.goggles(0x524e3c); break;
     case Item::radio:
         m.box({},{.08f,.15f,.046f},dark);
+        for(float side:{-1.f,1.f}) m.box({side*.038f,0,0},{.009f,.158f,.05f},0x1b201e);
+        for(int j=0;j<3;++j) for(int i=-1;i<=1;++i)
+            m.box({i*.018f,.004f-j*.012f,.027f},{.014f,.008f,.005f},metal);
         m.box({0,.028f,.024f},{.06f,.038f,.006f},glass);
         m.box({-.026f,.122f,0},{.008f,.11f,.008f},dark);
         m.oval({.02f,.077f,0},{.013f,.018f,.013f},metal);
-        for(int i=0;i<5;++i) m.box({0,-.01f-.011f*i,.024f},{.055f,.004f,.004f},olive);
+        for(int i=0;i<4;++i) m.box({0,-.036f-.01f*i,.024f},{.055f,.004f,.004f},olive);
         break;
     case Item::compass:
         m.oval({},{.047f,.015f,.047f},olive);
@@ -66,11 +70,12 @@ inline Mesh looseModel(Item item) {
         for(float x:{-.086f,.086f}) m.box({x,.026f,.079f},{.024f,.04f,.009f},metal);
         break;
     case Item::aid:
-        m.box({},{.138f,.12f,.058f},olive);
-        m.oval({},{.082f,.072f,.046f},olive);
+        m.shell({},{{-.067f,0,0},{-.057f,.073f,.042f},{.032f,.081f,.047f},
+            {.051f,.075f,.043f},{.06f,.066f,.035f},{.065f,0,0}},olive);
+        m.oval({0,.044f,0},{.079f,.005f,.048f},dark);
         for(float x:{-.054f,.054f}) m.box({x,0,.034f},{.014f,.119f,.011f},web);
-        m.box({0,0,.046f},{.062f,.062f,.006f},0xd8d5bc);
-        for(float w:{.016f,.048f}) m.box({0,0,.05f},{w,.064f-w,.004f},0xaf392b);
+        m.box({0,0,.046f},{.062f,.062f,.006f},0xbab39a);
+        for(float w:{.016f,.048f}) m.box({0,0,.05f},{w,.064f-w,.004f},0x823f32);
         break;
     case Item::dressing:
         m.shell({},{{-.055f,0,0},{-.055f,.032f,.032f},{.055f,.032f,.032f},{.055f,0,0}},0xded8bf);
@@ -98,7 +103,7 @@ inline const Mesh& gearModel(Item item,const Inventory& kit) {
     static const auto rifles=[] {
         std::array<Mesh,16> out;
         for(int i=0;i<16;++i) {
-            out[i]=carbine(i&1,i&2);
+            out[i]=carbine(i&1,i&2,true);
             if(i&4) appendMesh(out[i],loose[int(Item::brake)]);
             if(i&8) appendMesh(out[i],loose[int(Item::grip)]);
         }

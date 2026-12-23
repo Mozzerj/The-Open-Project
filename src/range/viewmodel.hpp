@@ -39,9 +39,21 @@ inline Mesh reflexMesh() {
     }
     return std::move(model.mesh);
 }
-inline Mesh carbine(bool fitted=true,bool optic=true) {
+inline Mesh carbine(bool fitted=true,bool optic=true,bool stock=false) {
     MeshBuilder model;
-    constexpr unsigned metal=0x373c3e, rubber=0x202526, sand=0x978666;
+    constexpr unsigned metal=0x373c3e, rubber=0x202526, sand=0x736b55;
+    // The rear section sits behind the first-person camera.
+    if(stock) {
+        model.box(0,-.095f,.059f,.041f,.036f,.182f,metal);
+        model.box(0,-.103f,.016f,.059f,.05f,.126f,rubber);
+        model.box(0,-.159f,-.041f,.055f,.112f,.024f,rubber);
+        model.box(0,-.165f,-.052f,.058f,.122f,.012f,0x191c1a);
+        for(float side:{-1.f,1.f}) {
+            float x=side*.024f;
+            model.tri({x,-.15f,-.035f},{x,-.09f,-.035f},{x,-.09f,.064f},rgb(0x343731));
+            model.box(side*.03f,-.083f,.01f,.004f,.014f,.094f,metal);
+        }
+    }
     model.box(0,-.114f,.27f,.082f,.056f,.29f,sand);
     model.box(0,-.085f,.265f,.074f,.028f,.27f,metal);
     model.box(0,-.13f,.16f,.065f,.051f,.14f,rubber);
@@ -50,7 +62,9 @@ inline Mesh carbine(bool fitted=true,bool optic=true) {
     model.box(0,-.24f,.219f,.045f,.12f,.05f,rubber);
     // Receiver plates, catch, pins and grip ribs visible when canted.
     for(int side:{-1,1}) {
-        model.box(side*.041f,-.086f,.305f,.005f,.016f,.16f,0x6c614e);
+        model.box(side*.041f,-.086f,.305f,.005f,.016f,.16f,0x554f43);
+        model.box(side*.041f,-.112f,.341f,.004f,.022f,.086f,0x585544);
+        for(float z:{.208f,.31f,.384f}) model.box(side*.042f,-.1f,z,.006f,.009f,.009f,metal);
         model.box(side*.044f,-.082f,.303f,.003f,.007f,.138f,rubber);
         model.box(side*.044f,-.107f,.27f,.011f,.013f,.032f,metal);
         for(int j=0;j<4;++j)

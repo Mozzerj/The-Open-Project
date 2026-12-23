@@ -26,6 +26,23 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 4. Check the square panel corners and native text at your window size.
    Exit the game with **Esc** and check replay in Windows-Test.log.
 
+## Crate storage
+
+1. Reset with **F9**, look down and left at the supply case and press
+   **I**. Click **Open** on the field backpack. Move the canteen into
+   it and check that your carried load drops by 1.1 kg.
+2. Click **Crate**, open the same backpack and move the canteen back.
+   Confirm that the patrol backpack stayed equipped.
+3. Drag the field vest onto your vest column. Open the stored patrol
+   vest. Expect three magazines and zero reserve rounds. Move the mixed
+   magazine into your empty field vest. Expect 20 reserve rounds.
+   Put it back and check the order of the coloured marks.
+4. Return to **Crate** and drag the dressing onto **Open** for the field
+   uniform. Check that it appears inside. Close the inventory, look away
+   and reopen. The case should be unavailable.
+5. Check that the text is legible against the grid and the case.
+   Exit with **Esc** and check replay in Windows-Test.log.
+
 ## Ground storage
 
 1. Reset with **F9**, look down just ahead of your feet and press **I**.

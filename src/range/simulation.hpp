@@ -66,7 +66,7 @@ struct RangeState {
                 lastTransfer=Result::ok;
             } else if(inventory.work.active()) {
                 const auto& t=inventory.work.transfer;
-                bool crate=t.from==Store::crate || t.to==Store::crate;
+                bool crate=inventory.parent(t.from)==Store::crate || inventory.parent(t.to)==Store::crate;
                 GroundAccess access;
                 if(inventory.work.ticks==1) access=loose(world,geometry).access(t);
                 lastTransfer=inventory.advance(crate && inventory.work.ticks==1 && crateInReach(world,geometry),access);

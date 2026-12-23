@@ -12,9 +12,9 @@ class KitArt : public PanelCanvas {
     // assembly, so changing a mount or pulling the magazine changes the key.
     static Image render(const Mesh& mesh,Item item,int width,int height) {
         using namespace infantry;
-        Vec eye{.43f,.35f,1};
+        Vec eye{.32f,.22f,1};
         if(item==Item::pack || item==Item::fieldPack) eye={.55f,.28f,-1};
-        if(item==Item::rifle) eye={1,.145f,.07f};
+        if(item==Item::rifle) eye={1,.065f,.05f};
         if(item==Item::mag || item==Item::brake || item==Item::reflex) eye={1,.28f,.48f};
         if(item==Item::compass) eye={.25f,1,.35f};
         eye=unit(eye);
@@ -44,8 +44,8 @@ class KitArt : public PanelCanvas {
             Vec n=unit(cross(d-a,e-a));
             if(dot(n,eye)<0) n=n*(-1);
             float rim=1-std::abs(dot(n,eye));
-            Vec colour=mesh[i].colour*(.67f+1.14f*std::max(0.f,dot(n,light)))+
-                       Vec{.84f,.94f,1}*(.045f+.22f*rim*rim);
+            Vec colour=mesh[i].colour*(.55f+.92f*std::max(0.f,dot(n,light)))+
+                       Vec{.86f,.91f,1}*(.025f+.14f*rim*rim);
             int lastX=int(std::max({o.x,p.x,q.x})),lastY=int(std::max({o.y,p.y,q.y}));
             for(int y=int(std::min({o.y,p.y,q.y}));y<=lastY;++y)
                 for(int x=int(std::min({o.x,p.x,q.x}));x<=lastX;++x) {
@@ -63,7 +63,28 @@ class KitArt : public PanelCanvas {
             int count=0;
             for(int j=0;j<aa;++j) for(int i=0;i<aa;++i) {
                 int index=(y+j)*w+x+i;
-                if(depth[index]>-10) { ++count; sum=sum+ink[index]; }
+                if(depth[index]<=-10) continue;
+                // Sample the projected depth relief once per cached view.
+                // Darken recesses between straps and along panel seams.
+                float shade=1;
+                int sx=x+i,sy=y+j;
+                if(sx>=aa && sy>=aa && sx+aa<w && sy+aa<h) {
+                    for(int offset:{-aa,aa,-w*aa,w*aa}) {
+                        float rise=(depth[index+offset]-depth[index])*scale;
+                        shade-=.118f*saturate((rise-1.5f)/3);
+                    }
+                }
+                Vec pigment=ink[index];
+                if(wearable(items[int(item)].socket) || item==Item::helmet) {
+                    auto dye=[](unsigned a,unsigned b) {
+                        unsigned v=(a*73856093u)^(b*19349663u);
+                        v^=v>>13;
+                        return float((v*1274126177u)>>24)/255;
+                    };
+                    shade*=.81f+.24f*dye(sx/11,sy/9)+.21f*dye(sx/5,sy/4);
+                }
+                sum=sum+pigment*shade;
+                ++count;
             }
             if(!count) continue;
             auto channel=[&](float c){ return unsigned(saturate(c/count)*255+.5f); };
