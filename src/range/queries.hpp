@@ -19,9 +19,18 @@ struct Queries {
     ObjectView objects{};
     const Truck* vehicle{};
 
+    const Soil* surface{};
+    float scenery(Vec eye,Vec direction,float limit,float minimum=0,Surface* type=nullptr) const {
+        float d=geometry.trace(eye,direction,limit,minimum,type);
+        if(auto soil=surface ? surface : world.terrain.soil) {
+            float t=soil->trace(eye,direction,d<0 ? limit : d,minimum);
+            if(t>=0 && (d<0 || t<d)) { if(type) *type=Surface::ordinary; return t; }
+        }
+        return d;
+    }
     Hit trace(Vec origin,Vec dir,float limit,float minimum=0,int ignore=0) const {
         Hit result;
-        result.distance=geometry.trace(origin,dir,limit,minimum,&result.surface);
+        result.distance=scenery(origin,dir,limit,minimum,&result.surface);
         for(int i=0;i<int(objects.size());++i) {
             auto& o=objects[i];
             float d=o.trace(origin,dir,limit,minimum);
@@ -47,7 +56,7 @@ struct Queries {
     // Otherwise lowering clears the obstruction and raises it again each tick.
     bool obstructed(Vec eye,Vec dir,Vec offset,float margin) const {
         float length=std::sqrt(length2(offset.x,offset.z)+offset.y*offset.y);
-        if (geometry.trace(eye,offset*(1/length),length+margin)>=0) return true;
+        if (scenery(eye,offset*(1/length),length+margin)>=0) return true;
         if(auto truck=vehicle ? vehicle : world.truck) {
             int part;
             if(truck->trace(eye,offset*(1/length),length+margin,0,part)>=0) return true;
@@ -62,7 +71,7 @@ struct Queries {
            blockedByObject(objects,start,dir,.60f+margin,.04f)) return true;
         if(actors.trace(eye,offset*(1/length),length+margin) ||
            actors.trace(start,dir,.60f+margin)) return true;
-        return geometry.trace(start,dir,.60f+margin)>=0;
+        return scenery(start,dir,.60f+margin)>=0;
     }
 };
 } // namespace top::range

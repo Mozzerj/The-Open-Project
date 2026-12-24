@@ -311,6 +311,9 @@ struct Scene : Shapes<SceneOutput> {
                 std::vector<float> values{a,b};
                 for(float t=a+16;t<b;t+=16) values.push_back(t);
                 for(float t:edges) if(t>a && t<b) values.push_back(t);
+                // Cut the survey grid into the same plane as the paint.
+                for(int i=-110;i<=110;i+=5) for(float t:{i-.036f,i+.036f})
+                    if(t>a && t<b) values.push_back(t);
                 std::sort(values.begin(),values.end());
                 values.erase(std::unique(values.begin(),values.end()),values.end());
                 return values;
@@ -322,13 +325,26 @@ struct Scene : Shapes<SceneOutput> {
                 Vec mid=(a+b)*.5f;
                 bool paint=std::abs(mid.x)<2.35f && mid.z>-32 && mid.z<16.05f &&
                            (std::abs(mid.x)>2.25f || mid.z>15.95f);
+                bool line=std::max(std::abs(mid.x),std::abs(mid.z))<115 &&
+                    (std::abs(std::remainder(mid.x,5.f))<.036f || std::abs(std::remainder(mid.z,5.f))<.036f);
+                int material=paint ? 18 : line ? 19 : 16;
                 auto colour=rgb(0x697681);
-                MeshOutput::tri(a,{b.x,0,a.z},b,colour,paint ? 18 : 16);
-                MeshOutput::tri(a,b,{a.x,0,b.z},colour,paint ? 18 : 16);
+                MeshOutput::tri(a,{b.x,0,a.z},b,colour,float(material));
+                MeshOutput::tri(a,b,{a.x,0,b.z},colour,float(material));
             }
         };
         floor(-400,-400,400,4);
-        floor(-400,20,400,400);
+        using S=SurfaceType;
+        world.soilArea={-4,44,3,5,{
+            S::wet,S::grass,S::gravel,
+            S::mud,S::sand,S::dirt,
+            S::mud,S::deep,S::rock,
+            S::ice,S::snow,S::wet,
+            S::asphalt,S::dirt,S::concrete}};
+        floor(-400,20,400,44);
+        floor(-400,44,-4,84);
+        floor(20,44,400,84);
+        floor(-400,84,400,400);
         floor(-400,4,-32,20);
         floor(-20,4,400,20);
         auto node=[this](int x,int z) { return Vec{float(x),world.terrain.node(x,z),float(z)}; };
@@ -371,6 +387,8 @@ struct Scene : Shapes<SceneOutput> {
         }
         // Vehicle circuit north of the supply line. Split bumps exercise each axle.
         for(int i=0;i<5;++i) block(i%2 ? -1.4f : 1.4f,32.f+i*2.6f,2.65f,.09f,.58f,blue);
+        for(float x:{4.f,12.f,20.f}) for(float z:{43.f,85.f})
+            block(x,z,.17f,.78f,.17f,orange);
         for(int i=0;i<8;++i) for(float side:{-1.f,1.f})
             block(side*3.45f,30.f+i*10,.14f,.75f,.14f,i%2 ? light : orange);
         for(int side:{-1,1}) {

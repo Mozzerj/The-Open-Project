@@ -7,6 +7,7 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/Shape/OffsetCenterOfMassShape.h>
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
@@ -53,7 +54,28 @@ struct RigidWorld {
         api.AddBody(b->GetID(),type==EMotionType::Dynamic ? EActivation::Activate : EActivation::DontActivate);
         return b;
     }
+    struct Patch {
+        Ref<HeightFieldShape> field;
+        BodyID id;
+        unsigned revision{};
+    };
+    std::vector<Patch> patches;
+    Soil* soil{};
     void terrain(const World& w) {
+        // Samples 0..80 include the neighbour edge. Padding is non-colliding.
+        constexpr int n=Soil::side+4;
+        auto& a=w.soilArea;
+        for(int z=0;z<a.rows;++z) for(int x=0;x<a.columns;++x) {
+            std::vector<float> samples(n*n,HeightFieldShapeConstants::cNoCollisionValue);
+            for(int j=0;j<=Soil::side;++j) std::fill_n(samples.data()+j*n,Soil::side+1,0.f);
+            HeightFieldShapeSettings config(samples.data(),Vec3::sZero(),Vec3(.1f,1,.1f),n);
+            config.mMinHeightValue=-1;
+            config.mMaxHeightValue=.5f;
+            config.mBitsPerSample=8;
+            Ref<HeightFieldShape> field=static_cast<HeightFieldShape*>(config.Create().Get().GetPtr());
+            auto b=add(field,{float(a.x+x*8),0,float(a.z+z*8)},EMotionType::Static);
+            patches.push_back({field,b->GetID(),0});
+        }
         TriangleList triangles;
         for(auto& t:w.roadMesh) triangles.emplace_back(j(t[0]),j(t[1]),j(t[2]));
         MeshShapeSettings surface(triangles);
@@ -64,6 +86,26 @@ struct RigidWorld {
         for(float sign:{-1.f,1.f}) {
             block({edge*sign,0,0},{.5f,5,edge});
             block({0,0,edge*sign},{edge,5,.5f});
+        }
+    }
+    void sync(Soil* surface) {
+        soil=surface;
+        if(!soil) return;
+        for(auto& [k,b]:soil->changed) {
+            auto& tile=patches.at(k);
+            if(tile.revision==b.revision) continue;
+            bool full=tile.revision+1!=b.revision;
+            int x=full ? 0 : b.x0/4*4,z=full ? 0 : b.z0/4*4;
+            int width=(full ? 84 : (b.x1/4+1)*4)-x;
+            int height=(full ? 84 : (b.z1/4+1)*4)-z;
+            std::vector<float> data(width*height,HeightFieldShapeConstants::cNoCollisionValue);
+            for(int j=0;j<height && j+z<=80;++j) for(int i=0;i<width && i+x<=80;++i)
+                data[j*width+i]=soil->elevation(80*(k%soil->area.columns)+x+i,80*(k/soil->area.columns)+z+j);
+            auto com=tile.field->GetCenterOfMass();
+            tile.field->SetHeights(x,z,width,height,data.data(),width,temp);
+            system.GetBodyInterface().NotifyShapeChanged(tile.id,com,false,EActivation::DontActivate);
+            system.GetBodyInterface().ActivateBody(chassis->GetID());
+            tile.revision=b.revision;
         }
     }
     void weigh(const Truck& v) {
@@ -126,7 +168,7 @@ struct RigidWorld {
         suspension->SetVehicleCollisionTester(new VehicleCollisionTesterCastCylinder(1));
         suspension->SetCombineFriction([this](uint i,float& x,float& y,const Body&,const SubShapeID&) {
             auto wheel=suspension->GetWheel(i);
-            float scale=grip[i]*Road::sample(read(wheel->GetContactPosition()),soft).grip;
+            float scale=grip[i]*Road::sample(read(wheel->GetContactPosition()),soft,soil).grip;
             x*=scale;
             y*=scale;
         });
@@ -186,12 +228,18 @@ struct RigidWorld {
         float resistance=0;
         for(int i=0;i<4;++i) {
             grip[i]=.18f+.82f*v.condition[3+i];
-            if(v.wheels[i].contact) resistance+=Road::sample(v.wheels[i].pose.o,soft).resistance*.25f;
+            if(v.wheels[i].contact) resistance+=Road::sample(v.wheels[i].pose.o,soft,soil).resistance*.25f;
         }
-        controller.SetDriverInput(pedal,v.steer,saturate(in.brake),v.park ? 1.f : 0.f);
+        controller.SetDriverInput(pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
         if(v.running || in.brake || v.speed()>.05f) system.GetBodyInterface().ActivateBody(chassis->GetID());
         Vec previous=v.body.velocity;
         Vec planar={previous.x,0,previous.z};
+        // Ploughing load on the belly increases as clearance disappears.
+        if(soil) for(float z:{-1.4f,0.f,1.4f}) {
+            Vec belly=v.body.pose.point({0,-.23f,z});
+            if(soil->area.contains(belly.x,belly.z))
+                resistance+=.16f*saturate((soil->ground(belly.x,belly.z)+.09f-belly.y)/.09f);
+        }
         if(infantry::length(planar)>.08f)
             chassis->AddForce(j(infantry::unit(planar)*(-kg*9.81f*resistance)));
         if(system.Update(.01f,4,&temp,&jobs)!=EPhysicsUpdateError::None)
@@ -202,6 +250,17 @@ struct RigidWorld {
         v.gear=gearbox.GetCurrentGear();
         for(int i=0;i<4;++i) {
             auto wheel=static_cast<const WheelWV*>(suspension->GetWheel(i));
+            if(soil && wheel->HasContact() && wheel->GetContactNormal().GetY()>.55f) {
+                Vec p=read(wheel->GetContactPosition());
+                if(std::abs(p.y-soil->ground(p.x,p.z))<.035f) {
+                    float force=std::clamp(wheel->GetSuspensionLambda()/.0025f,0.f,kg*9.81f);
+                    float slip=std::abs(wheel->GetAngularVelocity()*utility.radius-
+                        infantry::dot(v.body.velocity,read(wheel->GetContactLongitudinal())));
+                    // Contact grows sublinearly with load as the carcass stiffens.
+                    float patch=std::clamp((soft ? .235f : .15f)*std::sqrt(force/5000),.10f,.34f);
+                    soil->submit({p,read(wheel->GetContactLongitudinal()),patch,utility.width,force,slip,.01f});
+                }
+            }
             v.wheels[i]={frame(suspension->GetWheelWorldTransform(i,Vec3::sAxisX(),Vec3::sAxisY())),
                 wheel->GetSuspensionLength(),wheel->mLongitudinalSlip,wheel->mLateralSlip,wheel->HasContact()};
         }
@@ -215,6 +274,20 @@ VehiclePhysics& VehiclePhysics::operator=(VehiclePhysics&&) noexcept=default;
 void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> people) {
     auto& v=truck;
     if(!enabled) return;
+    // A sustained opposite pedal first stops the vehicle, then changes direction.
+    if(in.reverse || in.throttle>0) {
+        int requested=in.reverse ? -1 : 1;
+        if(in.reverse && in.throttle>0) { in.brake=1; in.throttle=0; v.reversing=0; }
+        else if(requested!=v.direction) {
+            if(v.speed()>.25f) v.reversing=0;
+            else if(++v.reversing>=32) { v.direction=requested; v.reversing=0; }
+            in.throttle=0;
+            in.brake=1;
+        } else {
+            v.reversing=0;
+            if(in.reverse) in.throttle=1;
+        }
+    } else v.reversing=0;
     if(in.ignition) v.running=!v.running;
     if(v.speed()<.6f) {
         if(in.shift) v.direction=v.direction==-1 ? 1 : v.direction-1;
@@ -228,6 +301,7 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
     if(!runtime && v.park && !v.running && v.condition[2]==1) return;
     static Registry registry;
     if(!runtime) runtime=std::make_unique<RigidWorld>(w,v);
+    runtime->sync(w.terrain.soil);
     runtime->obstacles(w,v,people);
     runtime->advance(v,in);
     float burn=v.running ? .00032f+.0038f*saturate(in.throttle)*v.rpm/5000 : 0;

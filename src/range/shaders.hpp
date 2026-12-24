@@ -28,6 +28,7 @@ uniform vec3 pose;
 uniform float lowReady;
 uniform float muzzleFlash;
 uniform float muzzleDepth;
+uniform vec3 shadowOrigin;
 out vec3 world;
 out vec3 colour;
 out vec3 lightCoord;
@@ -101,13 +102,16 @@ void main(){
         cloth=pattern;
         kind=int(material);
         vec3 local=position;
-        world=local;
+        world=eye+rightDir*local.x+up*local.y+forwardDir*local.z;
+        vec3 sx=normalize(cross(vec3(0,1,0),sun)),sy=cross(sun,sx);
+        vec3 q=world-shadowOrigin;
+        lightCoord=.5+.5*vec3(dot(q,sx)/85.,dot(q,sy)/85.,-dot(q,sun)/220.);
         colour=tint;
         gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
                          1.00032*local.z-.160026,local.z);
         return;
     }
-    if(mode>=2 && mode!=9){
+    if(mode>=2){
         vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
         world=mode==3 ? vec3(p*vec2(aspect,1.)/min(aspect,1.),0.) : forwardDir+halfFovTan*(p.x*aspect*rightDir+p.y*up);
         gl_Position=vec4(p,.999999,1.);
@@ -117,17 +121,11 @@ void main(){
     world=position;
     colour=tint;
     kind=int(material);
-    // Project mobile geometry onto the receiving surface.
-    if(mode==9){
-        if(kind==14 || kind==15){gl_Position=vec4(2.,2.,2.,1.);return;}
-        world-=sun*(position.y/sun.y);
-        world.y=.006;
-        kind=gridRange ? 16 : 1;
-    }
+    if(mode==0 && (kind==14 || kind==15)){gl_Position=vec4(2.,2.,2.,1.);return;}
     groundUV=world.xz;
     vec3 sx=normalize(cross(vec3(0,1,0),sun));
     vec3 sy=cross(sun,sx);
-    vec3 clip=vec3(dot(position,sx)/85.,dot(position,sy)/85.,-dot(position,sun)/220.);
+    vec3 clip=vec3(dot(position-shadowOrigin,sx)/85.,dot(position-shadowOrigin,sy)/85.,-dot(position-shadowOrigin,sun)/220.);
     lightCoord=.5+.5*clip;
     if(mode==0){gl_Position=vec4(clip,1.);return;}
     vec3 d=world-eye;
@@ -151,6 +149,7 @@ uniform vec3 pose;
 uniform float lowReady;
 uniform float muzzleFlash;
 uniform sampler2DShadow shadowMap;
+uniform sampler2DArray terrainMaps;
 out vec4 outputColour;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
 uniform bool gridRange;
@@ -399,15 +398,6 @@ void main(){
         outputColour=vec4(1.,.44+.54*glow,.08+.58*glow,glow);
         return;
     }
-    if(mode==4){
-        vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-        float lighting=.57+.65*abs(dot(n,normalize(vec3(-.42,.9,.25))));
-        float grain=hash(floor((world.xy+world.z)*1150.));
-        vec3 bounce=muzzleFlash*vec3(.52,.24,.06)*smoothstep(.14,.64,world.z);
-        vec3 paint=surfaceColour();
-        outputColour=vec4(paint*lighting*(.95+.1*grain)+bounce,1.);
-        return;
-    }
     if(mode==5){
         vec2 d=gl_FragCoord.xy-lens.xy;
         float unit=max(1.,min(lens.x,lens.y)/180.);
@@ -444,35 +434,31 @@ void main(){
     vec3 albedo=surfaceColour();
     vec2 p=kind==16 ? groundUV : world.xz;
     if(kind==18) albedo=vec3(.74,.59,.32);
-    // Fade detail that is finer than a screen pixel at shallow view angles.
-    float footprint=max(length(dFdx(p)),length(dFdy(p)));
-    if(kind==16){
-        // Filter each axis independently to avoid moire at shallow angles.
-        vec2 px=max(sqrt(dFdx(p)*dFdx(p)+dFdy(p)*dFdy(p)),vec2(.0001));
-        vec2 minor=abs(fract(p+.5)-.5);
-        vec2 major=abs(fract(p/5.+.5)-.5)*5.;
-        vec2 fine=(1.-smoothstep(vec2(.006),.006+px,minor))*(1.-smoothstep(.025,.16,px));
-        vec2 bold=(1.-smoothstep(vec2(.016),.016+px,major))*(1.-smoothstep(.08,.55,px));
-        // Identical material for the floor and projected contact shadows.
-        float grain=.013*(noise(p*2.)-.5)*(1.-smoothstep(.05,.24,footprint));
-        float lines=.026*max(fine.x,fine.y)+.056*max(bold.x,bold.y);
-        albedo=vec3(.426,.465,.503)+grain+lines*(1.-smoothstep(9.,42.,dist));
-        if(abs(p.x)<3. && p.y>=46. && p.y<80.)
-            albedo=(p.y<64. ? vec3(.44,.36,.27) : vec3(.27,.31,.34))+grain*3.;
+    if(kind==16 || kind==19){
+        vec3 cement=texture(terrainMaps,vec3(p*.3,0)).rgb;
+        albedo=vec3(.407,.446,.484)+.055*cement;
+        if(kind==19) albedo+=.067*(1.-smoothstep(14.,50.,dist));
+    }
+    if(kind>=20 && kind<32) {
+        const int layers[12]=int[12](0,1,2,3,4,4,5,5,6,0,7,7);
+        const vec3 tint[12]=vec3[12](vec3(.7),vec3(.42),vec3(.84),vec3(.65,.86,.54),
+            vec3(1.),vec3(.72),vec3(.9),vec3(.57),vec3(.97,.87,.7),vec3(1.),vec3(.7,.85,.99),vec3(.9));
+        int k=kind-20;
+        albedo=texture(terrainMaps,vec3(p*.39,float(layers[k]))).rgb*tint[k];
+        if(k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
+        if(k==10) albedo=mix(albedo,vec3(.54,.65,.72),.43);
+        albedo*=colour.r;
     }
     if(kind==1){
-        float grass=noise(p*.23)*.5+noise(p*1.2)*.3+mix(noise(p*8.),.5,smoothstep(.05,.14,footprint))*.2;
-        vec3 soil=mix(vec3(.34,.40,.21),vec3(.68,.61,.37),grass);
-        vec3 gravel=vec3(.59,.55,.47)*(.82+.28*noise(p*2.));
-        float pad=1.-smoothstep(25.,36.,length(p)+noise(p)*1.5);
-        albedo=mix(soil,gravel,max(pad,1.-smoothstep(3.7,6.,abs(p.x))));
+        vec3 grass=texture(terrainMaps,vec3(p*.18,3)).rgb*vec3(.68,.91,.52);
+        vec3 gravel=texture(terrainMaps,vec3(p*.32,2)).rgb;
+        vec3 asphalt=texture(terrainMaps,vec3(p*.5,1)).rgb*.48;
         float x=abs(p.x);
-        vec3 asphalt=vec3(.29,.305,.31)*(.87+.17*noise(p*.8)+.10*mix(noise(p*16.),.5,smoothstep(.02,.07,footprint)));
-        asphalt*=1.-.04*(1.-smoothstep(0.,.4,abs(abs(x-1.65)-.72)));
+        albedo=mix(grass,gravel,1.-smoothstep(25.,36.,length(p)));
         float edge=1.-smoothstep(.045,.065,abs(x-3.22));
         float stripe=(1.-smoothstep(.052,.068,x))*step(2.,mod(p.y,5.));
-        asphalt=mix(asphalt,vec3(.96,.78,.44),max(edge,stripe)*(.53+.45*mix(noise(p*19.),.5,smoothstep(.02,.06,footprint))));
-        albedo=mix(albedo,asphalt,1.-smoothstep(3.52,3.66,x+noise(p*3.)*.09));
+        asphalt=mix(asphalt,vec3(.96,.78,.44),max(edge,stripe)*.82);
+        albedo=mix(albedo,asphalt,1.-smoothstep(3.52,3.66,x));
     }
     if(kind==2){
         albedo*=.9+.12*noise(vec2(world.x+world.z,world.y)*vec2(8,1.1));
@@ -481,10 +467,13 @@ void main(){
     if(kind==3 && fract((world.x-world.y)*2.3)<.5) albedo=vec3(.13,.14,.12);
     if(kind==6) albedo=mix(colour,vec3(.99,1.,1.),smoothstep(35.,49.,world.y+noise(p*.15)*12.)*smoothstep(.15,.75,n.y));
     float nd=max(0.,dot(n,sun));
-    float lit=mode==9 ? 0. : visibility(n,nd);
-    vec3 ambient=vec3(.52,.58,.65)*(.85+.15*n.y);
-    if(gridRange) ambient=vec3(.62,.635,.65)*(.92+.08*max(0.,n.y));
-    vec3 c=albedo*(ambient+vec3(.74,.65,.49)*lit*nd);
+    float lit=visibility(n,nd);
+    // Decode display-referred colours once. Bounce and sunlight add in linear light.
+    float skyWeight=.5+.5*n.y;
+    vec3 ambient=mix(vec3(.26,.238,.205),vec3(.40,.445,.50),skyWeight);
+    vec3 c=pow(max(albedo,vec3(0.)),vec3(2.2))*(ambient+vec3(1.02,.95,.835)*lit*nd);
+    if(mode==4) c+=muzzleFlash*vec3(.38,.15,.04);
+    c=pow(c,vec3(1./2.2));
     // Approximate spill from the six overhead fixtures in each shed.
     vec3 local=world-(world.x<0. ? vec3(-14.,0.,-12.) : vec3(19.,0.,-9.));
     if(!gridRange && abs(local.x)<6.4 && abs(local.z)<6. && world.y<5.){
@@ -506,7 +495,7 @@ void main(){
     }
     if(kind==7) c=vec3(1.,.99,.91);
     if(kind==4) c=mix(colour,sky(reflect(-normalize(view),n)),.39);
-    c+=.026*(hash(floor(world.xz*100.+world.y*30.))-.5)*exp(-dist*.08)*(1.-smoothstep(.004,.012,footprint));
+
     for(int i=0;i<lightCount;++i){
         vec3 delta=ignition[i].xyz-world;
         float squared=max(.001,dot(delta,delta));

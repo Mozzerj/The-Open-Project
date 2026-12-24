@@ -36,9 +36,9 @@ void checkVehicles() {
         CHECK(truck.occupants[1]==(bot ? Store::player : host));
         CHECK(state.player.seated && state.actors.motion(host).seated && truck.mass>2160);
         Input start;
-        start.drive.ignition=start.drive.parking=start.drive.range=start.drive.pressure=start.drive.lock=true;
+        start.drive.range=start.drive.pressure=start.drive.lock=true;
         step({},start);
-        CHECK(!truck.running && truck.park);
+        CHECK(truck.running && !truck.park && !truck.low);
         step(start);
         CHECK(truck.running && !truck.park && truck.soft && truck.low && truck.locked);
         Input drive;
@@ -48,7 +48,7 @@ void checkVehicles() {
         CHECK(truck.wheels[0].contact && truck.wheels[3].contact);
         step(leave,leave);
         CHECK(state.player.seated && state.actors.motion(host).seated);
-        for(int i=0;i<190;++i) step({back});
+        for(int i=0;i<190 && truck.speed()>.2f;++i) step({back});
         CHECK(truck.speed()<.6f);
         step(leave,leave);
         CHECK(!state.player.seated && !state.actors.motion(host).seated && truck.park);
@@ -80,7 +80,7 @@ void checkVehicles() {
         order(enter);
         CHECK(ai.vehicles.truck.occupants[0]==host);
         Input start;
-        start.drive.ignition=start.drive.parking=true;
+        start.drive.throttle=.2f;
         order(start);
         for(int i=0;i<150;++i) order({forward});
         CHECK(ai.vehicles.truck.speed()>3 && tape.verify(w,sight,ai,n));
@@ -117,19 +117,22 @@ void checkVehicles() {
         for(auto& wheel:a.truck.wheels) lifted|=!wheel.contact;
     }
     CHECK(lifted && a.truck.gear>=2 && a.truck.body.pose.o.z>70);
-    CHECK(Road::sample({0,0,53},true).grip>Road::sample({0,0,53},false).grip);
+    Soil sample;
+    sample.area=w.soilArea;
+    CHECK(Road::sample({0,0,53},true,&sample).grip>Road::sample({0,0,53},false,&sample).grip);
     a.truck.condition[1]=0;
     a.step(w,command,{});
     CHECK(!a.truck.running);
     VehiclePhysics reverse;
     reverse.enabled=true;
-    DriveInput shift;
-    shift.shift=true;
-    reverse.step(w,shift,{});
-    CHECK(reverse.truck.direction==0);
-    shift.ignition=shift.parking=true;
-    reverse.step(w,shift,{});
-    for(int i=0;i<100;++i) reverse.step(w,{.6f,.5f},{});
+    DriveInput reversePedal;
+    reversePedal.reverse=true;
+    reversePedal.ignition=reversePedal.parking=true;
+    reverse.step(w,reversePedal,{});
+    reversePedal.ignition=reversePedal.parking=false;
+    reversePedal.steer=.5f;
+    for(int i=0;i<140;++i) reverse.step(w,reversePedal,{});
+    CHECK(reverse.truck.direction==-1);
     CHECK(reverse.truck.body.pose.o.z<22.5f && std::abs(reverse.truck.body.pose.z.x)>.005f);
     RangeState replay(nullptr,true);
     ReplayTape tape;
@@ -155,10 +158,11 @@ void checkVehicles() {
     tick(use);
     CHECK(m.seated);
     Input ignite;
-    ignite.drive.ignition=ignite.drive.parking=true;
+    ignite.drive.throttle=.2f;
     tick(ignite);
     for(int i=0;i<950 && replay.health.wounds.empty();++i) tick({forward});
     CHECK(replay.vehicles.truck.condition[0]<1 && !replay.health.wounds.empty());
+    CHECK(!replay.soil.tiles.empty());
     CHECK(tape.verify(w,sight,replay,ticks));
     std::cout<<"PASS 4x4, shared drivers, seats, cargo, drivetrain, suspension and repeatability\n";
 }

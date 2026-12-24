@@ -8,6 +8,7 @@ namespace top::range {
 struct Terrain {
     float (&node)(int,int);
     float limit;
+    Soil* soil{};
     // Match the two triangles emitted per two-metre cell, including negative cells.
     Vec gradient(Vec p) const {
         constexpr float d=.08f;
@@ -15,6 +16,7 @@ struct Terrain {
                 (ground(p.x,p.z+d)-ground(p.x,p.z-d))/(2*d)};
     }
     float ground(float x, float z) const {
+        if(soil && soil->area.contains(x,z)) return soil->ground(x,z);
         int i = int(std::floor(x/2))*2, j = int(std::floor(z/2))*2;
         float a = (x-i)/2, b = (z-j)/2;
         auto l = node(i,j), r = node(i+2,j+2);
@@ -37,6 +39,7 @@ struct World {
     bool basicCare=true;
     bool casualty{};
     Terrain terrain;
+    SoilArea soilArea;
     explicit World(Terrain surface) : terrain(surface) {}
     std::vector<Box> solids;
     std::vector<std::array<Vec,3>> roadMesh;
@@ -217,6 +220,12 @@ struct World {
         if (f && s) speed*=.70710678f;
         float c=std::cos(p.yaw), t=std::sin(p.yaw);
         float accel=p.grounded ? .29f : .035f;
+        if(terrain.soil && p.grounded && std::abs(p.feet.y-terrain.ground(p.feet.x,p.feet.z))<.055f) {
+            auto soil=terrain.soil->profile(p.feet);
+            float resistance=Road::sample(p.feet,false,terrain.soil).resistance;
+            if(soil.depth>0) speed/=1+resistance*(3.3f+.025f*loadKg+(p.rescuing ? 2.f : 0.f));
+            accel*=std::clamp(soil.grip,.18f,1.f);
+        }
         auto& v=p.velocity;
         // Limit the horizontal change as one vector. Independent axis limits
         // would rotate the velocity towards the world diagonal during starts.
@@ -309,7 +318,15 @@ struct World {
         if (p.grounded && distance>0) {
             float cycle=crawling ? .84f : running ? 2.55f : (k&crouch) ? 1.12f : 1.72f;
             if(!crawling) cycle*=.65f+.35f*limits.support();
+            float last=p.stride;
             p.stride=std::fmod(p.stride+distance/cycle,1.f);
+            if(terrain.soil && int(last*2)!=int(p.stride*2) &&
+               std::abs(p.feet.y-terrain.ground(p.feet.x,p.feet.z))<.045f) {
+                Vec foot=p.feet+p.lateral()*(p.stride<.5f ? .108f : -.108f);
+                float weight=79+loadKg+p.grasp.load+(p.rescuing ? (p.lowCarry ? 34.f : 85.f) : 0.f);
+                terrain.soil->submit({foot,p.ahead(),crawling ? .45f : .275f,crawling ? .32f : .12f,
+                    weight*9.81f*(running ? 1.43f : 1.f),0,.20f});
+            }
             motion=Vec{c*travel.x+t*travel.z,0,t*travel.x-c*travel.z}*
                    (1/std::max(distance,crawling ? .0085f : .018f));
         }

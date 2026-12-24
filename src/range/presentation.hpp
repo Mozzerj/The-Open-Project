@@ -6,6 +6,7 @@
 #include "loose_view.hpp"
 #include "object_view.hpp"
 #include "vehicle_view.hpp"
+#include "soil_view.hpp"
 
 namespace top::range {
 // A single owner prepares all view-independent work before either GL pass.
@@ -20,6 +21,7 @@ class Presentation {
     std::size_t bodyVertices{},staticVertices{};
     Inventory lastKit;
     Objects lastObjects;
+    SoilView soilView;
     std::optional<Truck> lastVehicle;
     std::optional<UtilityModel> vehicleModel;
     std::vector<Mesh> models;
@@ -37,7 +39,7 @@ public:
     void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
               bool showBody=true,ContactView contacts={},
-              const Inventory* kit=nullptr,const Projectiles* flight=nullptr,ObjectView objects={},const Truck* vehicle=nullptr) {
+              const Inventory* kit=nullptr,const Projectiles* flight=nullptr,ObjectView objects={},const Truck* vehicle=nullptr,const Soil* soil=nullptr) {
         if(width<=0 || height<=0) return;
         bool present=!view.bodies.empty();
         bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
@@ -59,6 +61,7 @@ public:
         bool moved=!std::equal(objects.begin(),objects.end(),lastObjects.begin(),lastObjects.end());
         bool vehicleChanged=vehicle ? !lastVehicle || *vehicle!=*lastVehicle : lastVehicle.has_value();
         moved|=vehicleChanged;
+        moved|=soilView.update(soil);
         if(changed || moved || gearChanged) {
             actors.resize(bodyVertices);
             if(kit) groundModels(actors,*kit);
@@ -73,6 +76,7 @@ public:
                 lastVehicle=*vehicle;
             } else lastVehicle.reset();
             if(moved) lastObjects.assign(objects.begin(),objects.end());
+            for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());
             staticVertices=actors.size();
             lastKit=current;
         }
@@ -83,7 +87,7 @@ public:
         hadTracer=tracer;
         float distance=-1;
         if(p.observing)
-            distance=Queries{world,geometry,view,objects,vehicle}.trace(p.camera(),p.look(),500,.08f).distance;
+            distance=Queries{world,geometry,view,objects,vehicle,soil}.trace(p.camera(),p.look(),500,.08f).distance;
         local.clear();
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;

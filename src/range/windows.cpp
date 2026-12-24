@@ -179,12 +179,9 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (captured) {
                 controls.keys|=key_for(key);
                 if (!(data&(1L<<30))) {
-                    if (key=='B') controls.drive.ignition=true;
                     if (key=='G') controls.drive.range=true;
                     if (key=='L') controls.drive.lock=true;
                     if (key=='H') controls.drive.pressure=true;
-                    if (key=='N') controls.drive.shift=true;
-                    if (key=='K') controls.drive.parking=true;
                     if (key=='C') controls.drive.camera=true;
                     if (key=='V') controls.vDown=true;
                     if (key=='1' || key=='2') {

@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <iostream>
+#include <fstream>
 #include <stdexcept>
 #include <string>
 
@@ -39,7 +40,7 @@ using Byte = unsigned char;
  F(void,GenBuffers,int,UInt*) F(void,BindBuffer,UInt,UInt) \
  F(void,BufferData,UInt,std::ptrdiff_t,const void*,UInt) \
  F(void,VertexAttribPointer,UInt,int,UInt,Byte,int,const void*) F(void,EnableVertexAttribArray,UInt) \
- F(void,GenTextures,int,UInt*) F(void,BindTexture,UInt,UInt) F(void,TexParameteri,UInt,UInt,int) \
+ F(void,GenerateMipmap,UInt) F(void,GenTextures,int,UInt*) F(void,BindTexture,UInt,UInt) F(void,TexParameteri,UInt,UInt,int) \
  F(void,TexImage3D,UInt,int,int,int,int,int,int,UInt,UInt,const void*) \
  F(void,TexSubImage3D,UInt,int,int,int,int,int,int,int,UInt,UInt,const void*) \
  F(void,TexImage2D,UInt,int,int,int,int,int,UInt,UInt,const void*) \
@@ -173,6 +174,26 @@ class Renderer {
         CopyTexSubImage2D(texture,0,0,0,0,0,width,height);
         ActiveTexture(0x84C0);
     }
+    UInt terrainMaps{};
+    void loadTerrain() {
+        constexpr UInt arrayTarget=0x8C1A;
+        std::ifstream file("assets/terrain.rgb",std::ios::binary);
+        if(!file) file.open("../assets/terrain.rgb",std::ios::binary);
+        std::vector<Byte> bytes(128*128*3*8);
+        if(!file.read(reinterpret_cast<char*>(bytes.data()),bytes.size()))
+            throw std::runtime_error("Missing or incomplete assets/terrain.rgb");
+        Uniform1i(GetUniformLocation(program,"terrainMaps"),6);
+        ActiveTexture(0x84C6);
+        GenTextures(1,&terrainMaps);
+        BindTexture(arrayTarget,terrainMaps);
+        TexImage3D(arrayTarget,0,0x8051,128,128,8,0,0x1907,0x1401,bytes.data());
+        TexParameteri(arrayTarget,0x2801,0x2703);
+        TexParameteri(arrayTarget,0x2800,0x2601);
+        GenerateMipmap(arrayTarget);
+        ActiveTexture(0x84C0);
+    }
+    Vec shadowCentre{};
+    bool movingShadow{};
     void bake() {
         GenTextures(1,&shadow);
         BindTexture(texture,shadow);
@@ -253,6 +274,7 @@ public:
         lateral=GetUniformLocation(program,"rightDir");
         aspect=GetUniformLocation(program,"aspect");
         Uniform1i(GetUniformLocation(program,"shadowMap"),0);
+        loadTerrain();
         hitCount=GetUniformLocation(program,"hitCount");
         hitList=GetUniformLocation(program,"hits[0]");
         Uniform1i(GetUniformLocation(program,"sheet"),1);
@@ -313,6 +335,7 @@ public:
         DeleteTextures(1,&depthCopy);
         DeleteTextures(1,&promptTexture);
         DeleteTextures(1,&sheet);
+        DeleteTextures(1,&terrainMaps);
         DeleteTextures(1,&shadow);
         DeleteVertexArrays(1,&portraitVao);
         DeleteBuffers(1,&portraitBuffer);
@@ -338,12 +361,34 @@ public:
         Uniform1i(hitCount,score.count);
         if (score.count) Uniform3fv(hitList,score.count,&score.hits.front().x);
         bool present=!animated.empty();
-        if(present && uploadedRevision!=frame.actorRevision) {
+        bool upload=present && uploadedRevision!=frame.actorRevision;
+        if(upload) {
             BindBuffer(0x8892,actorBuffer);
             BufferData(0x8892,animated.size_bytes(),animated.data(),0x88E0);
             uploadedRevision=frame.actorRevision;
         }
         auto at=p.camera();
+        Vec centre{std::round(at.x/32)*32,0,std::round(at.z/32)*32};
+        if(upload || present!=movingShadow || shadowCentre!=centre) {
+            movingShadow=present;
+            shadowCentre=centre;
+            Uniform3f(GetUniformLocation(program,"shadowOrigin"),centre.x,0,centre.z);
+            BindTexture(texture,0);
+            BindFramebuffer(framebuffer,fbo);
+            Viewport(0,0,2048,2048);
+            Enable(depth_test);
+            Clear(depth_bit);
+            Uniform1i(mode,0);
+            BindVertexArray(vao);
+            DrawArrays(triangles,0,vertices);
+            if(present) {
+                BindVertexArray(actorVao);
+                DrawArrays(triangles,0,int(animated.size()));
+                BindVertexArray(vao);
+            }
+            BindFramebuffer(framebuffer,0);
+            BindTexture(texture,shadow);
+        }
         auto axis=p.earAxis();
         auto look=p.gaze();
         Viewport(0,0,width,height);
@@ -387,8 +432,6 @@ public:
             DrawArrays(triangles,0,vertices);
             if (present) {
                 BindVertexArray(actorVao);
-                Uniform1i(mode,9);
-                DrawArrays(triangles,0,int(animated.size()));
                 Uniform1i(mode,1);
                 DrawArrays(triangles,0,int(animated.size()));
                 BindVertexArray(vao);

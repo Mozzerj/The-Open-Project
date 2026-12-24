@@ -1,12 +1,13 @@
 #pragma once
 #include "physical_objects.hpp"
+#include "soil.hpp"
 #include <memory>
 
 namespace top::range {
 struct World;
 struct DriveInput {
     float throttle{},steer{},brake{};
-    bool ignition{},range{},lock{},pressure{},shift{},parking{},camera{};
+    bool ignition{},range{},lock{},pressure{},shift{},parking{},camera{},handbrake{},reverse{};
     bool operator==(const DriveInput&) const = default;
 };
 struct RigidState {
@@ -33,14 +34,6 @@ struct WheelState {
     bool contact{};
     bool operator==(const WheelState&) const = default;
 };
-struct Road {
-    float grip,resistance;
-    static Road sample(Vec p,bool lowPressure) {
-        if(std::abs(p.x)<3 && p.z>=46 && p.z<64) return lowPressure ? Road{.73f,.055f} : Road{.49f,.095f};
-        if(std::abs(p.x)<3 && p.z>=64 && p.z<80) return {.62f,.015f};
-        return {lowPressure ? .87f : 1.f,.008f};
-    }
-};
 struct Truck {
     static constexpr int id=20001;
     RigidState body{{{1,.89f,23}}};
@@ -52,6 +45,7 @@ struct Truck {
     Vec centre{};
     std::array<float,4> loads{};
     float freightKg{};
+    int reversing{};
     int gear{},direction=1,cargo=-1;
     bool running{},low{},locked{},soft{},park=true,external{};
     Truck() {

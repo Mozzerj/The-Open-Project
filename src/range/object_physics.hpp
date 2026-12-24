@@ -123,7 +123,12 @@ struct ObjectPhysics {
             if(o.has(hinged)) { door(o); continue; }
             if(!o.has(movable)) continue;
             if(o.sleeping && !o.owner) {
-                if(o.support==-1) continue;
+                if(o.support==-1) {
+                    if(!world.terrain.soil || !world.terrain.soil->profile(o.center).depth) continue;
+                    float h=world.terrain.ground(o.center.x,o.center.z);
+                    if(std::abs(o.center.y-o.half.y-h)<.001f) continue;
+                    if(h>o.center.y-o.half.y) o.center.y=h+o.half.y;
+                }
                 auto probe=o;
                 probe.center.y-=.0002f;
                 if(o.support>=0 ? probe.overlaps(list.at(o.support)) : blocked(probe,o)) continue;
@@ -145,7 +150,12 @@ struct ObjectPhysics {
                     if(std::abs(o.spin)<.01f) o.spin=0;
                     o.sleeping=o.spin==0 && factor==0;
                 } else if(o.owner && down && o.lowering) o.sleeping=true;
-                if(o.sleeping) o.support=supportOf(o);
+                if(o.sleeping) {
+                    o.support=supportOf(o);
+                    if(o.support==-1 && world.terrain.soil)
+                        world.terrain.soil->submit({o.center,o.frame().z,2*o.half.z,2*o.half.x,
+                            9.81f*objectMass(o,control.kit),0,.35f});
+                }
             }
         }
     }

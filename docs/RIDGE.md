@@ -7,6 +7,14 @@ can link it, and the same shaders can be tested with EGL on Linux.
 It remains a replaceable backend. No permanent graphics API decision,
 third-party assets or additional Windows packages are required.
 
+## Ground surfaces
+
+See [soft ground](results/ridge-soil.md) for the grid course, mutable
+heightfields, automatic controls and the new dynamic sunlight pass.
+[Eight local colour maps](../assets/README.md) supply terrain detail.
+These changes supersede older references to projected shadows, entirely
+generated surfaces and manual direction selection.
+
 ## Casualty transport
 
 [Transport and grid lighting](results/ridge-rescue.md) covers the shared

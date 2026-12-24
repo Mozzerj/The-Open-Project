@@ -1,8 +1,16 @@
 # Ridge follow-up tasks
 
-Open work after the [4×4 range trial](results/ridge-vehicle.md).
+Open work after the [soil trial](results/ridge-soil.md).
 These tasks record gaps and ideas for discussion. Research and agree each
 change with the owner before implementation.
+
+## Terrain and rendering
+
+- [ ] Verify grey lines, moving shadows and cab lighting on Windows at native resolution.
+- [ ] Tune soil response against reference loads and cross-slope tests. Measure repeated
+  tile edits and long sessions before extending the trial to streamed maps.
+- [ ] Integrate the soil codec with future mission saves and replication. Review
+  water, freeze/thaw and terrain editing separately.
 
 ## Ground vehicles
 
@@ -13,7 +21,7 @@ change with the owner before implementation.
 - [ ] Validate differential locking, tyre pressure curves, crash loads and
   safe extraction of an unconscious occupant. Review cabin visibility,
   physical controls, device bindings and sound.
-- [ ] Discuss autonomous route choice, tracks, winches, deformable terrain
+- [ ] Discuss autonomous route choice, tracks, winches, terrain weathering
   and amphibious operation before extending the fixture.
 
 ## Verify the current build

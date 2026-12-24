@@ -12,6 +12,7 @@ namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
 static_assert(Projectiles{}.rounds.size()*Rifle::interval>=Projectiles::lifetime);
 struct RangeState {
+    Soil soil;
     VehiclePhysics vehicles;
     Rescues rescues;
     Objects objects;
@@ -20,7 +21,7 @@ struct RangeState {
     Inventory inventory;
     Result lastTransfer{};
     Hit interactionHit(const World& world,const Sight& geometry) const {
-        return Queries{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr}.trace(player.camera(),player.gaze(),2.15f);
+        return Queries{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil}.trace(player.camera(),player.gaze(),2.15f);
     }
     bool crateInReach(const World& world,const Sight& geometry) const {
         auto hit=interactionHit(world,geometry);
@@ -49,7 +50,7 @@ struct RangeState {
         return access;
     }
     GroundItems loose(const World& world,const Sight& geometry) const {
-        return {player,inventory,{world,geometry,actors.view(),objects}};
+        return {player,inventory,{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil}};
     }
     Projectiles flight;
     infantry::Actors actors;
@@ -167,11 +168,13 @@ struct RangeState {
         if(in.keys&~validKeys) return false;
         if(objects.empty() || (in.keys&reset)) objects=scene.initial;
         std::optional<World> live;
-        if(in.keys&reset) vehicles={};
+        if(in.keys&reset) { vehicles={}; soil={}; }
+        if(soil.area.surfaces.empty()) soil.area=scene.soilArea;
         vehicles.enabled=scene.vehicles;
-        if(vehicles.enabled || !objects.empty()) {
+        if(vehicles.enabled || !objects.empty() || !soil.area.surfaces.empty()) {
             live.emplace(scene);
             live->dynamic=objects;
+            if(!soil.area.surfaces.empty()) live->terrain.soil=&soil;
             if(vehicles.enabled) live->truck=&vehicles.truck;
         }
         const World& world=live ? *live : scene;
@@ -252,7 +255,7 @@ struct RangeState {
         bool crossing=player.crossing.active();
         if(care.active() || inventory.work.active() || weapon.loading || in.transfer.id!=-1 || in.use.action!=Action::none)
             in.traverse=false;
-        float mass=(in.keys&jump) || in.traverse || !player.grounded ? inventory.load(true)*.001f : 0;
+        float mass=(in.keys&jump) || in.traverse || !player.grounded || soil.area.contains(player.feet.x,player.feet.z) ? inventory.load(true)*.001f : 0;
         auto command=[&](CharacterMotion& m,int host,Input& intent) {
             if(m.seated) { intent={}; return; }
             if(m.rescuing || m.riding) { RescueStep::restrictInput(intent,m); return; }
@@ -263,6 +266,9 @@ struct RangeState {
         if(!(in.keys&reset) && (!paused || in.emergency || in.toggleInfantry)) rescue.finish();
         if(!(in.keys&reset))
             ObjectPhysics{objects,world,player,actors.view()}.advance(handling,actors.frozen);
+        if(!paused && !player.seated && player.grounded && soil.profile(player.feet).depth>0)
+            health.vitals.exertion=saturate(health.vitals.exertion+.009f*soil.profile(player.feet).drag*
+                std::sqrt(length2(player.velocity.x,player.velocity.z)));
         health.landing(player.impact,player.stride);
         if(crossing || player.crossing.active() || player.stumble) {
             in.fire=in.reload=in.observing=in.selectRifle=in.selectOptics=false;
@@ -339,6 +345,7 @@ struct RangeState {
             if(!inventory.hasFinder()) player.observing=false;
             ++contacts.tick;
             fireStep(world,geometry,in);
+            soil.commit();
         }
         return true;
     }

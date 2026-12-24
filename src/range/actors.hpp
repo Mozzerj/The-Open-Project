@@ -397,6 +397,9 @@ public:
                 float mass=resetStock ? resetStock->load(true,next.host)*.001f : 0;
                 world.tick(m,intent,std::span<const Box>(obstacles).first(count),mass);
                 if(probe && !m.crossing.active()) { next.motion.reset(); return false; }
+                if(world.terrain.soil && m.grounded && !m.seated && world.terrain.soil->profile(m.feet).depth>0)
+                    patient.vitals.exertion=saturate(patient.vitals.exertion+.009f*world.terrain.soil->profile(m.feet).drag*
+                        std::sqrt(length2(m.velocity.x,m.velocity.z)));
                 patient.landing(m.impact,m.stride);
                 state.driven=worldPose(m,world);
                 next.waiting=false;

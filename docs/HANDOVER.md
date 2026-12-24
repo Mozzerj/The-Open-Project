@@ -1,3 +1,14 @@
+# Ridge · Soft ground · 24 December 2026
+
+Launcher 22 includes the [automatic driving course](WINDOWS.md#driving-the-44).
+The Windows controls in this drill supersede launcher 21. Read the
+[soil measurements and limitations](results/ridge-soil.md) before tuning.
+Take the complete checkout including assets/terrain.rgb. Linux Mesa
+cannot confirm the original Windows rendering report. Check survey lines,
+rotating shadows and cab lighting on the affected GPU. No recovery aid
+exists yet. F9 resets both terrain and crew. Research and discuss before
+further development.
+
 # Ridge · Grid and utility vehicle · 24 December 2026
 
 Launcher 21 adds the [driving course](WINDOWS.md#driving-the-44).

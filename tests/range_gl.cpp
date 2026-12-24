@@ -462,6 +462,38 @@ int main(int argc,char** argv) try {
                 }
                 CHECK(hi>=lo && std::abs(.5f*(lo+hi+1)-cx)<.85f);
             }
+            // The earlier yellow-only test missed motion in the grey survey lines.
+            p.feet={40,0,58};
+            for(int i=-8;i<=8;++i) {
+                p.yaw=.47f+.055f*i;
+                p.pitch=-.19f+.012f*i;
+                bay.draw(p,w,h,true,{}, {},false,{},false);
+                auto px=bay.capture(w,h);
+                Vec d=Vec{45,0,48.5f}-p.camera();
+                int y=int(h*.5f*(1+infantry::dot(d,p.gazeUp())/(.62f*infantry::dot(d,p.gaze()))));
+                Vec ray=p.gaze()+p.gazeUp()*((2*(y+.5f)/h-1)*.62f);
+                float cx=w*.5f+h*.5f*(5.f*(-ray.y/p.camera().y)-ray.x)/(.62f*p.earAxis().x);
+                CHECK(cx>18 && cx<w-18 && y>=0 && y<h);
+                auto red=[&](int x){return int(px[4*(y*w+x)]);};
+                int mid=int(cx),base=(red(mid-14)+red(mid+14))/2;
+                int lo=w,hi=-1;
+                for(int x=mid-11;x<=mid+11;++x) if(red(x)>base+8) {
+                    lo=std::min(lo,x); hi=std::max(hi,x);
+                }
+                CHECK(hi>=lo && std::abs(.5f*(lo+hi+1)-cx)<.9f);
+            }
+            Soil dirt;
+            dirt.area=lane.world.soilArea;
+            p.feet={0,0,54}; p.pitch=-1.1f; p.yaw=0;
+            auto patch=[&] {
+                bay.draw(p,w,h,true,{}, {},false,{},false,{},nullptr,nullptr,{},nullptr,&dirt);
+                return bay.capture(w,h);
+            };
+            auto dry=patch();
+            dirt.submit({{0,0,53.2f},{0,0,1},.4f,.28f,7500,3,.18f});
+            dirt.commit();
+            auto rut=patch();
+            CHECK(rut!=dry && patch()==rut);
             p.feet={-14,0,12};
             for(int i=-5;i<=5;++i) {
                 p.yaw=-1.57f+.08f*i;
@@ -491,7 +523,7 @@ int main(int argc,char** argv) try {
         CHECK(test.ticks()==1 && silent.updates==1);
         auto firstTick=bay.capture(w,h);
         bay.draw(test.player(),w,h,true,weaponView(test.weapon(),test.inventory()),test.score(),false,test.actors().view(),true,test.contacts(),
-                 &test.inventory(),&test.flight(),test.objects(),test.vehicle());
+                 &test.inventory(),&test.flight(),test.objects(),test.vehicle(),&test.soil());
         CHECK(firstTick==bay.capture(w,h));
         idle.keys=reset;
         local.frame(std::chrono::milliseconds(10),idle,silent,true,w,h,true,false);

@@ -84,6 +84,11 @@ struct CrewStep {
                     bool leftSide=infantry::dot(m.feet-f.o,f.x)>0;
                     seat=use.action==Action::drive ? 0 : leftSide ? 2 : v.occupants[1] ? 3 : 1;
                     v.occupants[seat]=host;
+                    if(!seat) {
+                        v.running=v.fuel>0 && v.condition[0]>0 && v.condition[1]>0;
+                        v.direction=1;
+                        v.park=false;
+                    }
                     m.seated=true;
                     m.pitch=-.14f;
                     m.seatLook=m.headYaw=m.headPitch=m.lean=m.impact=m.aim=0;
@@ -117,7 +122,8 @@ struct CrewStep {
         if(seat || !m.physical.hands()) return;
         pedals=input.drive;
         if(input.keys&forward) pedals.throttle=1;
-        if(input.keys&back) pedals.brake=1;
+        if(input.keys&back) pedals.reverse=true;
+        if(input.keys&sprint) pedals.handbrake=true;
         if(input.keys&(right|left)) pedals.steer=float(bool(input.keys&right))-float(bool(input.keys&left));
     }
     void attach(CharacterMotion& m,int i) const {
