@@ -1,6 +1,42 @@
 # Starting the game and adding content
 
-Design for discussion · 24 December 2026 · No runtime or format decision yet
+First implementation · 24 December 2026 · [Current package guide](PACKAGES.md)
+
+The approved sequence below records the delivery boundaries. Later design
+sections describe the target, including capabilities still to migrate.
+
+| Stage | First implementation and remaining work |
+| --- | --- |
+| 1. Engine and game data | Public definitions live in assets/package.json. C++ retains mechanics and legacy role defaults. |
+| 2. Universal packages | Core and Mods manifests share the same parser and compiler. |
+| 3. Stable identifiers | Package-local definition names and named parts, exact dependency versions. |
+| 4. Components | Typed power inputs, tanks, engines, transmissions, rotors, axles, seats, doors and boxes. |
+| 5. Presets | Single parent plus keyed overrides. |
+| 6. Validation | Duplicate, dependency, cycle, type, numeric and resource checks. Full clearance checking remains open. |
+| 7. Optional visuals | Default equipment visuals and geometry from vehicle hull boxes. |
+| 8. Compilation and cache | Resolved records cached in memory. A persistent build cache remains open. |
+| 9. Registry | One catalogue per process. Bind one mission before creating scene or renderer objects. |
+| 10. Equipment | Mass, names, storage and access timing for the existing roles. One variant per role in a mission. |
+| 11. Weapons and ammunition | Rifle interval and reload timing, cartridge mass and launch speed. Legacy feed capacities remain fixed. |
+| 12. Vehicles | Ground powertrain, fuel and temperature, hull boxes, seats and mirrored panel anchors. Two existing chassis layouts. Helicopter bench only. |
+| 13. Vegetation and environment | Resource references, density, scale, seed, channel and time of day. Compiled tree species remain. |
+| 14. Maps and missions | Six missions, five layout presets and solid box placements. Existing terrain generators remain. |
+| 15. Portable installation | Build-Game.bat stages an executable, shaders, assets, creator, guide and licence into a clean ZIP. |
+| 16. Lifecycle | A persistent player menu starts an isolated session and reclaims its process on exit. |
+| 17. UI | Win32 drawing and input for the menu. Browser controls for local editing. In-game HUD remains separate. |
+| 18. Main menu and settings | Display, scope, mute and performance options persist in profile.ini. |
+| 19. Selection | Show mission, world, vehicle layout and time. |
+| 20. Asynchronous loading | Menu stays responsive. Esc withdraws the ready event. The worker finishes current preparation before unwinding. |
+| 21. Profiles | Base and local mods profiles with activation checks. No individual package toggles yet. |
+| 22. Graphical creation | Standalone offline preset editor, property fields, component links, plan view and preview. |
+| 23. Import and assignment | Fit local bounds from flat glTF. Packed artwork remains a separate import. |
+| 24. Parity | Compare identical definitions and repeat a scripted Finland drive. Windows GPU and VRAM parity remain unmeasured. |
+| 25. Standalone creation | Export a JSON package, enable it and play its mission without rebuilding. |
+
+The menu uses a separate session process so legacy static world and GPU
+caches cannot retain a previous map. The transition costs a second manifest
+read. Revisit this once all legacy objects have explicit session ownership.
+No content package executes code during discovery.
 
 ## Owner requirements · One path for all content
 

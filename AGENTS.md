@@ -9,6 +9,16 @@ Choose the simplest design that meets the master design, correctness and perform
 - Reproduce faults in the smallest representative scene. Isolate one variable at a time, fix the cause in the responsible system and verify the result in the original scene on the affected platform.
 - Remove redundant paths when a replacement is verified. Keep diagnostic experiments separate from normal gameplay.
 
+## Permanent content rules
+
+- Drive content through data wherever possible, across all engine systems.
+- Official maps, missions, assets and community packages must use the same public discovery, compiler, runtime loader and rendering paths. Trust and permissions may differ. Benchmark equivalent workloads.
+- Models are optional. Keep simulation, collision, anchors and interaction independent of artwork. Allow explicit import of fitted collision data with editable overrides.
+- Build functional parts from reusable, composable components with named connections. Keep shared definitions separate from instance state.
+- Provide functional, editable presets. Ordinary content creation must work without programming. Keep text scripting for mission logic and custom behaviour.
+- Add engine code only for genuinely new functionality. Never require a special branch for a new content ID. Prefer simple, established solutions.
+- Migrate legacy compiled examples through the public path. Document remaining exceptions and retire adapters after equivalence checks.
+
 ## Research and discuss before implementation
 
 The owner requires this process for features, fixes, refactors, optimisations and new dependencies. It also applies when continuing unfinished work.

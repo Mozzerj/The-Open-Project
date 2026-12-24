@@ -7,9 +7,10 @@ namespace top::range {
 struct Discharge { Vec position,velocity; Ammo ammo; };
 
 struct Rifle {
-    static constexpr int reloadTime=150, interval=12;
+    static constexpr int minimumInterval=12;
+    static inline int reloadTime=150, interval=minimumInterval;
     // Remaining ticks at the two hand-offs in the existing low reload.
-    static constexpr int removeAt=111, resumeAt=75, insertAt=39;
+    static inline int removeAt=111, resumeAt=75, insertAt=39;
     int fetching{},incoming=Inventory::none;
     int removals{},insertions{};
     bool discard{},halfStep{};
@@ -88,7 +89,7 @@ struct Rifle {
             ++shots;
             kit.cycle();
             cooldown=interval;
-            return Discharge{eye+offset,dir*420.f,ammo};
+            return Discharge{eye+offset,dir*launchSpeed[int(ammo)],ammo};
         }
         return std::nullopt;
     }

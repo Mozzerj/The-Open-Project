@@ -52,7 +52,7 @@ struct ItemInfo {
     int rounds{};
     Calibre calibre{};
 };
-inline constexpr ItemInfo items[]={
+inline constexpr ItemInfo fixtureItems[]={
     {"Rifle magazine",5,110,Store::none,0,0,true,false,0,20,Calibre::rifle},
     {"Helmet",30,1340,Store::head},{"Goggles",4,130,Store::eyes},
     {"Radio",7,540,Store::radio},{"Compass",2,90,Store::compass},
@@ -69,7 +69,10 @@ inline constexpr ItemInfo items[]={
     {"Ammo box",8,95,Store::none,0,0,true,false,0,60,Calibre::rifle},
     {"Pressure dressing",3,110},{"Tourniquet",2,75},{"Splint",3,125},{"Chest seal",1,30}
 };
-static_assert(std::size(items)==int(Item::count));
+static_assert(std::size(fixtureItems)==int(Item::count));
+inline auto items=std::to_array(fixtureItems);
+inline std::array<int,3> cartridgeGrams{0,12,12};
+inline std::array<float,3> launchSpeed{0,420,420};
 struct Transfer {
     int id=-1;
     Store from=Store::none,to=Store::none;
@@ -123,7 +126,7 @@ struct AmmoStore {
     bool operator==(const AmmoStore&) const = default;
 };
 static_assert([] {
-    for(auto& item:items)
+    for(auto& item:fixtureItems)
         if(item.rounds<0 || item.rounds>AmmoStore::capacity ||
            (item.rounds>0)!=(item.calibre!=Calibre::none)) return false;
     return true;
@@ -232,7 +235,12 @@ public:
             for(int i=0;i<count();++i) if(where(i)==contentsOf(id)) mass+=info(i).grams;
             return mass;
         }
-        return info(id).grams+12*(holdsAmmo(id) ? rounds(id) : int(chamber(id)!=0));
+        int mass=info(id).grams;
+        if(holdsAmmo(id)) {
+            auto& store=ammoStore(id);
+            for(int i=0;i<store.count;++i) mass+=cartridgeGrams[int(ammoType(store.order[i]))];
+        } else mass+=cartridgeGrams[int(ammoType(chamber(id)))];
+        return mass;
     }
     int load(bool distribution=false,int host=Store::player) const {
         int total=0;

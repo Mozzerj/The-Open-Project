@@ -23,6 +23,12 @@ enum class Station { driver,commander,gunner,passenger };
 inline constexpr int maxSeats=10;
 using Loads=std::array<float,maxSeats>;
 struct VehicleSpec {
+    struct Hinge { Vec origin; float angle; Vec half; };
+    std::array<Hinge,4> hinges{{
+        {{1.44f,.54f,.61f},2.25f,{.028f,.37f,.4f}},
+        {{1.20f,.02f,.21f},1.14f,{.03f,.289f,.4f}},
+        {{.50f,1.18f,1.68f},2.12f,{.32f,.04f,.35f}},
+        {{.54f,1.18f,2.54f},1.39f,{.47f,.026f,.28f}}}};
     int capacity=4;
     bool walkable=false;
     std::array<Station,maxSeats> roles{};
@@ -34,6 +40,8 @@ struct VehicleSpec {
     int count=4;
     float secondSteer=0,brake=3200,parking=4300,halfWidth=.97f,halfLength=2.27f;
     Vec lamp{.75f,.41f,2.3f};
+    float idleRpm=1000,maxRpm=6000,idleLph=1.152f,loadedLph=17.568f;
+    float ambientC=15,operatingC=92,thermalSeconds=180,fuelLitres=74;
     float dryKg=1940,torque=470,radius=.415f,width=.285f,finalDrive=4.1f,reduction=2.3f;
     // Nominal tyre parameters for the simulation, in kilograms and kPa.
     float wheelKg=28,pressure=215,reduced=125;
@@ -53,8 +61,8 @@ struct VehicleSpec {
         {{.92f,.42f,.04f},{.04f,.19f,.93f},0},{{-.92f,.42f,.04f},{.04f,.19f,.93f},0},
         {{0,.87f,-.87f},{.9f,.36f,.04f},0},{{0,.54f,.89f},{.89f,.12f,.07f},0}}};
 };
-inline constexpr VehicleSpec utility{};
-inline constexpr VehicleSpec carrier=[]{
+inline VehicleSpec utility{};
+inline VehicleSpec carrier=[]{
     VehicleSpec s;
     s.count=8;
     s.capacity=10;
@@ -120,11 +128,14 @@ struct PanelMotion {
 };
 inline infantry::Frame panelMount(infantry::Frame f,int index,float amount) {
     float s=index<panelsPerSide ? 1.f : -1.f;
+    const auto& hinge=carrier.hinges[index%panelsPerSide];
+    auto o=hinge.origin;
+    f=f.at({o.x*s,o.y,o.z});
+    float angle=hinge.angle*amount;
     switch(index%panelsPerSide) {
-    case upperDoor: f=f.at({1.44f*s,.54f,.61f}).turn(-s*2.25f*amount); break;
-    case lowerDoor: f=f.at({1.20f*s,.02f,.21f}).tilt(s*1.14f*amount); break;
-    case roofHatch: f=f.at({.50f*s,1.18f,1.68f}).pitch(-2.12f*amount); break;
-    default: f=f.at({.54f*s,1.18f,2.54f}).pitch(-1.39f*amount); break;
+    case upperDoor: f=f.turn(-s*angle); break;
+    case lowerDoor: f=f.tilt(s*angle); break;
+    default: f=f.pitch(-angle); break;
     }
     f.x=f.x*s;
     return f;
@@ -138,6 +149,15 @@ struct Truck {
         return {infantry::dot(d,body.pose.x),infantry::dot(d,body.pose.y),infantry::dot(d,body.pose.z)};
     }
     infantry::Frame panel(int i) const { return panelMount(body.pose,i,panels[i].amount); }
+    infantry::Frame panelBox(int i) const {
+        auto f=panel(i);
+        switch(i%panelsPerSide) {
+        case upperDoor: return f.at({-.182f,.32f,-.4f}).tilt(-.522f);
+        case lowerDoor: return f.at({.12f,.26f,0}).tilt(.43f);
+        case roofHatch: return f.at({0,.035f,.35f});
+        default: return f.at({0,-.199f,.193f}).pitch(-.8f);
+        }
+    }
     static constexpr int id=20001;
     RigidState body{{{1,.89f,23}}};
     VehicleType type=VehicleType::utility4x4;
@@ -146,6 +166,7 @@ struct Truck {
     std::array<int,maxSeats> occupants{};
     std::array<float,11> condition{1,1,1,1,1,1,1,1,1,1,1};
     double fuel=74;
+    float temperatureC=15;
     float mass=0,rpm{},steer{},shock{};
     Vec centre{};
     Loads loads{};
@@ -157,6 +178,8 @@ struct Truck {
     Truck() : Truck(VehicleType::utility4x4,{1,.89f,23}) {}
     Truck(VehicleType model,Vec origin) : type(model) {
         body.pose.o=origin;
+        temperatureC=spec().ambientC;
+        fuel=spec().fuelLitres;
         if(spec().walkable) for(int i:{3,7}) panels[i]={1,true};
         weigh({},0);
         for(int i=0;i<spec().count;++i) wheels[i].pose=body.pose.at(spec().mounts[i]-Vec{0,.395f,0});
@@ -193,13 +216,7 @@ struct Truck {
             test(body.pose.at(m.center),m.half,m.part);
         }
         if(spec().walkable) for(int i=0;i<int(panels.size());++i) {
-            auto f=panel(i);
-            switch(i%panelsPerSide) {
-            case upperDoor: test(f.at({-.182f,.32f,-.4f}).tilt(-.522f),{.028f,.37f,.4f},0); break;
-            case lowerDoor: test(f.at({.12f,.26f,0}).tilt(.43f),{.03f,.289f,.4f},0); break;
-            case roofHatch: test(f.at({0,.035f,.35f}),{.32f,.04f,.35f},0); break;
-            case visionCover: test(f.at({0,-.199f,.193f}).pitch(-.8f),{.47f,.026f,.28f},0); break;
-            }
+            test(panelBox(i),spec().hinges[i%panelsPerSide].half,0);
         }
         for(int i=0;i<spec().count;++i) test(wheels[i].pose,{spec().width*.5f,spec().radius,spec().radius},3+i);
         return best;

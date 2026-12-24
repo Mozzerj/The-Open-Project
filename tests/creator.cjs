@@ -1,0 +1,59 @@
+// Optional Node check. Exercise the actual offline editor logic without a browser.
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const source=fs.readFileSync("tools/Creator.html","utf8").split("<script>")[1].split("</script>")[0];
+const definitions=JSON.parse(fs.readFileSync("assets/package.json")).definitions;
+const elements=new Map();
+class Element {
+    value="";options=[];checked=false;
+    append() {}
+    add(o){this.options.push(o)}
+    replaceChildren(){this.options=[]}
+    getContext(){return {clearRect(){},fillRect(){},strokeRect(){},fillText(){}}}
+}
+function getElementById(id){
+    if(!elements.has(id)) elements.set(id,new Element());
+    return elements.get(id);
+}
+getElementById("author").value="north";
+getElementById("throttle").value="50";
+const context=vm.createContext({
+    document:{getElementById,createElement:()=>new Element()},
+    Option:class{constructor(text,value){this.value=value}}
+});
+const run=code=>vm.runInContext(code,context);
+run(source.replace("/*PRESETS*/{}",()=>JSON.stringify(definitions)));
+const keys=getElementById("preset").options.map(o=>o.value);
+assert(keys.length>30);
+function choose(key) {
+    getElementById("preset").value=key;
+    getElementById("author").value="test_"+key;
+    run("blank()");
+}
+function read() {
+    return JSON.parse(getElementById("preview").textContent);
+}
+function output(p){
+    if(process.argv[2]) fs.writeFileSync(require("node:path").join(process.argv[2],p.id+".json"),JSON.stringify(p),{flag:"wx"});
+}
+for(const key of keys){
+    choose(key);
+    const p=read();
+    assert.equal(p.definitions.asset.preset,"core."+key);
+    output(p);
+}
+choose("helicopter");
+run('$("author").value="tail_demo";$("kind").value="rotor";$("partName").value="tail";add()');
+assert.match(run("inspect()"),/tail   218.8/);
+run('edit["part.gearbox.ratio"]=10;update()');
+assert.match(run("inspect()"),/tail   350.0/);
+run(`$("kind").value="box";$("partName").value="nose";add();
+bounds=readBounds({asset:{version:"2.0"},nodes:[{name:"front",mesh:0}],
+meshes:[{primitives:[{attributes:{POSITION:0}}]}],accessors:[{min:[-2,0,1],max:[2,1,3]}]});
+$("mesh").selectedIndex=0;$("fit").onclick()`);
+const p=read();
+assert.equal(p.definitions.asset["part.nose.hx"],2);
+assert.equal(p.definitions.asset["part.nose.z"],2);
+output(p);
+run('edit["part.gearbox.input"]="tank";update()');
+assert.equal(getElementById("preview").textContent,"");
+console.log("PASS",keys.length,"presets, powertrain and glTF fit");

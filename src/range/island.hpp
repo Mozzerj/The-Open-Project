@@ -1,4 +1,5 @@
 #pragma once
+#include "session_assets.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -34,8 +35,8 @@ struct Plan {
     std::vector<Line> links;
     std::vector<Lake> lakes;
     Plan() {
-        std::ifstream in("assets/maps/meridia.map");
-        if(!in) in.open("../assets/maps/meridia.map");
+        std::ifstream in(resources.survey);
+        if(!in) in.open("../"+resources.survey);
         std::string line;
         if(!std::getline(in,line) || line!="Meridia 1") throw std::runtime_error("Missing or incompatible Meridia map");
         bool focus=false;

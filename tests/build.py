@@ -20,7 +20,7 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
-    if name in ("range_test", "mobility", "range_gl", "range_vk", "Ridge"):
+    if name in ("range_test", "content_parity", "mobility", "range_gl", "range_vk", "Ridge"):
         if windows:
             libraries += (out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -59,6 +59,8 @@ if __name__ == "__main__":
                 "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-isystem", out/"jolt-5.3.0",
                 "-c", "src/range/vehicle.cpp", "-o", out/"vehicle.o")
         run(build("range_test", "tests/range.cpp"))
+        run(build("content_parity", "tests/content_parity.cpp"))
+    run(build("content", "tests/content.cpp"))
     if args.island:
         run(build("island_stream", "tests/island_stream.cpp"))
     if args.island or args.mobility:
@@ -82,7 +84,7 @@ if __name__ == "__main__":
         sdk = Path(os.environ["VULKAN_SDK"])
         run(sys.executable, "tests/vulkan_shaders.py")
         build("Ridge", "src/range/windows.cpp", "/DTOP_VULKAN", "/bigobj", "/Ibuild",
-              f"/I{sdk / 'Include'}", sdk / "Lib/vulkan-1.lib", "User32.lib", "Gdi32.lib", "XAudio2.lib", "Ole32.lib")
+              f"/I{sdk / 'Include'}", sdk / "Lib/vulkan-1.lib", "User32.lib", "Gdi32.lib", "XAudio2.lib", "Ole32.lib", "Shell32.lib")
     if args.render:
         gl = build("range_gl", "tests/range_gl.cpp", "-l:libEGL.so.1", "-l:libcairo.so.2")
         subprocess.run([gl, out / "ridge.ppm"], cwd=root, check=True, timeout=240,

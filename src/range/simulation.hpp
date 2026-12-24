@@ -10,7 +10,7 @@
 
 namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
-static_assert(Projectiles{}.rounds.size()*Rifle::interval>=Projectiles::lifetime);
+static_assert(Projectiles{}.rounds.size()*Rifle::minimumInterval>=Projectiles::lifetime);
 struct RangeState {
     Soil soil;
     VehiclePhysics vehicles;

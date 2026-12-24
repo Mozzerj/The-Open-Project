@@ -36,7 +36,7 @@ struct SceneOutput : MeshOutput {
 };
 struct Scene : Shapes<SceneOutput> {
     World world{ridgeTerrain};
-    std::uint32_t seed=417;
+    std::uint32_t seed=resources.seed;
     float random() { seed=seed*1664525u+1013904223u; return float(seed>>8)/16777216; }
     void box(float x,float y,float z,float w,float h,float d,unsigned colour,
              bool solid=false,float m=2,Surface surface=Surface::ordinary) {
@@ -432,9 +432,10 @@ struct Scene : Shapes<SceneOutput> {
             return area.contains(x,z) ? ground.ground(x,z) : world.terrain.ground(x,z);
         };
         auto plant=[&](float x,float z) {
+            if(resources.density==0) return;
             if(expanded && (koivu::bank(x,z)<7 || verge(x,z)<5.9f || surface(x,z)<-.4f)) return;
             if(area.contains(x,z) && verge(x,z)<(z<-158 ? 8.f : 5.6f)) return;
-            float y=surface(x,z),scale=.68f+.57f*random(),chance=random();
+            float y=surface(x,z),scale=(.68f+.57f*random())*resources.scale,chance=random();
             int species=chance<.48f ? 0 : chance<.85f ? 1 : chance<.97f ? 2 : 3;
             // Preserve the authored stand positions and RNG stream across detail changes.
             unsigned placement=seed>>8;
@@ -448,7 +449,7 @@ struct Scene : Shapes<SceneOutput> {
             visuals=draw;
         };
         for(int z=4-radius;z<radius-4;z+=8) for(int x=4-radius;x<radius-4;x+=8)
-            if(random()>(expanded ? .28f+.22f*std::sin(.05f*x+.016f*z) : .12f)) plant(x+random()*6,z+random()*6);
+            if(random()>(expanded ? (1-resources.density)+.22f*std::sin(.05f*x+.016f*z) : .84f-resources.density)) plant(x+random()*6,z+random()*6);
         for(int z=2-length;z<length-1;z+=3) for(float side:{-1.f,1.f}) {
             float at=z+random()*2;
             float x=track(at)+side*(6.2f+random()*6);
@@ -541,6 +542,7 @@ struct Scene : Shapes<SceneOutput> {
     explicit Scene(Layout layout=Layout::depot,bool draw=true)
         : world(layout==Layout::island ? Terrain{koivu::node,510} : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
         visuals=draw;
+        for(auto& b:resources.blocks) box(b.x,b.y-b.h/2,b.z,b.w,b.h,b.d,b.colour,true);
         if(layout==Layout::finland || layout==Layout::island) {
             world.vehicles=world.externalCamera=true;
             world.daylight={16.5f,2.f/900,2.53f};

@@ -11,7 +11,7 @@ if /i "%~1"=="finland" set "TOP_SCENE=finland"
 if /i "%~1"=="ridge" set "TOP_SCENE=ridge"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 32
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 33
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -96,6 +96,12 @@ call tests\build-jolt.bat >> "%TOP_LOG%" 2>&1
 if errorlevel 1 goto :failed
 set "TOP_FLAGS=build\vehicle.obj build\jolt-5.3.0\Jolt.lib /std:c++20 /EHsc /O2 /W4"
 
+set "TOP_SUBSYSTEM="
+if /i "%~1"=="portable" (
+    set "TOP_SUBSYSTEM=/link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
+    set "TOP_FLAGS=%TOP_FLAGS% /DTOP_PLAYER"
+    goto :desktop
+)
 set "TOP_STAGE=building the 3D test"
 echo [2/5] Building and running the movement test...
 >> "%TOP_LOG%" echo [2/5] Compiling tests\range.cpp
@@ -106,12 +112,21 @@ set "TOP_STAGE=running the 3D test"
 build\range_test.exe >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
 
+:desktop
 set "TOP_STAGE=building the desktop window"
 echo [3/5] Building Ridge 01...
 >> "%TOP_LOG%" echo [3/5] Compiling src\range\windows.cpp
-cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe User32.lib Gdi32.lib %TOP_GRAPHICS% Psapi.lib XAudio2.lib Ole32.lib >> "%TOP_LOG%" 2>&1
+cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe User32.lib Gdi32.lib %TOP_GRAPHICS% Psapi.lib XAudio2.lib Ole32.lib Shell32.lib %TOP_SUBSYSTEM% >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
 
+if /i "%~1"=="portable" (
+    set "TOP_STAGE=packaging player"
+    %TOP_PY% tools\package_game.py >> "%TOP_LOG%" 2>&1
+    if errorlevel 1 goto :failed
+    echo Player ready in build\Game. Open TheOpenProject.exe to play.
+    popd
+    exit /b 0
+)
 set "TOP_STAGE=running the desktop window"
 if /i "%TOP_SCENE%"=="benchmark" echo 1080p pacing and mobility tests. Brief tearing and a frozen view during offscreen timing are expected. Leave the window open. Esc cancels.
 if not defined TOP_SCENE echo Shoot the yellow X on the right for a blast. The pale plates on the left are steel.

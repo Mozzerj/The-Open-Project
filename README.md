@@ -1,7 +1,13 @@
 # The Open Project
 
-A C++20 military sandbox in early development. The Windows client starts
+A C++20 military sandbox in early development. The Windows diagnostic client starts
 on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
+
+Double-click **Build-Game.bat** once on a configured Windows development
+machine. Open **build/Game/TheOpenProject.exe** for Play, Content, Creator
+and Settings. Distribute **build/TheOpenProject.zip** for offline play.
+See [Creating and installing packages](docs/PACKAGES.md) for a model-free
+helmet example, the helicopter powertrain bench and current limits.
 
 Run `.\Windows-Test.bat benchmark` for the [automatic 1080p performance check](docs/WINDOWS.md#automatic-benchmark).
 

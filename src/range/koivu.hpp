@@ -6,7 +6,7 @@
 namespace top::range::koivu {
 constexpr int radius=512;
 inline float channel(float z) {
-    return 68+24*std::sin(z*.021f)+9*std::sin(z*.047f)+2*std::cos(z*.13f);
+    return resources.channel+24*std::sin(z*.021f)+9*std::sin(z*.047f)+2*std::cos(z*.13f);
 }
 inline float bank(float x,float z) {return std::abs(x-channel(z));}
 inline float road(float z) {

@@ -8,6 +8,7 @@
 #include "audio_windows.hpp"
 #include "performance.hpp"
 #include "benchmark.hpp"
+#include "shell.hpp"
 #include <stdexcept>
 #include <thread>
 
@@ -197,7 +198,12 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if(key==VK_F4 || !controls.freeLook) break;
             return events(window,msg==WM_SYSKEYDOWN ? WM_KEYDOWN : WM_KEYUP,key,data);
         case WM_KEYDOWN:
-            if (key==VK_ESCAPE && !(data&(1L<<30))) running=false;
+            if (key==VK_ESCAPE && !(data&(1L<<30))) {
+                capture(window,false);
+                if(!shell::player || MessageBoxW(window,L"Leave this session and return to the menu?",
+                    L"Paused",MB_YESNO|MB_DEFBUTTON2)==IDYES) running=false;
+                else { capture(window,true); restart=true; }
+            }
             if (captured && (key=='I' || (key==VK_SPACE && inventoryMenu.canInteract && !review)) && !(data&(1L<<30))) {
                 auto& choice=inventoryMenu.selector;
                 if(key==VK_SPACE && (choice.busy || choice.action()!=Action::equipment)) {
@@ -404,7 +410,7 @@ void benchmark(HWND window,gpu::Device& device) {
     std::cout<<"Benchmark complete"<<std::endl;
 }
 #endif
-void play(HWND window,HDC dc,Scene::Layout layout,bool dusk,bool test) {
+void play(HWND window,HDC dc,const data::Mission& mission,bool test,const char* signal) {
 #ifndef TOP_VULKAN
     if(test) throw std::runtime_error("Benchmark requires Vulkan");
 #else
@@ -417,10 +423,11 @@ void play(HWND window,HDC dc,Scene::Layout layout,bool dusk,bool test) {
     if(test) return benchmark(window,device);
     auto resolve=&device;
 #endif
-    bool stable=lightingProbe(resolve);
+    bool stable=shell::player || lightingProbe(resolve);
     std::cout<<"Lighting comparison "<<(stable ? "PASS" : "REVIEW")<<std::endl;
-    Scene scene(layout);
-    if(dusk) scene.world.daylight={17.f,1.f/90};
+    Scene scene(mission.layout);
+    scene.world.daylight.start=mission.hour;
+    scene.world.daylight.hoursPerSecond=mission.rate;
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh);
     auto& simulation=local.simulation;
     scene.mesh.clear();
@@ -429,8 +436,14 @@ void play(HWND window,HDC dc,Scene::Layout layout,bool dusk,bool test) {
     std::cout<<"Audio "<<(audio.available() ? "XAudio2 ready (stereo)" : "unavailable, continuing silently")<<std::endl;
     RAWINPUTDEVICE mouse{1,2,0,window};
     require(RegisterRawInputDevices(&mouse,1,sizeof(mouse))!=FALSE,"Raw mouse");
+    HANDLE ready=signal ? OpenEventW(EVENT_MODIFY_STATE,FALSE,shell::wide(signal).c_str()) : nullptr;
+    if(signal && !ready) return;
     ShowWindow(window,SW_SHOW);
     UpdateWindow(window);
+    if(ready) {
+        SetEvent(ready); CloseHandle(ready);
+        SetForegroundWindow(window);
+    }
     focused=GetFocus()==window;
     capture(window,focused);
     Performance performance;
@@ -503,6 +516,7 @@ void play(HWND window,HDC dc,Scene::Layout layout,bool dusk,bool test) {
     capture(window,false);
     std::cout<<"Range score shots="<<simulation.weapon().shots<<" hits="<<simulation.score().count
              <<" points="<<simulation.score().total<<std::endl;
+    if(shell::player) return;
     require(simulation.verify(),"Headless replay");
     std::sort(intervals.begin(),intervals.end());
     auto percentile=[&](double q) {
@@ -539,6 +553,21 @@ struct DesktopWindow {
 
 int main(int argc,char** argv) try {
     SetProcessDPIAware();
+    std::string scene=argc>1 ? argv[1] : "";
+    shell::Options options;
+#ifdef TOP_PLAYER
+    shell::player=true;
+    std::filesystem::current_path(std::filesystem::path(shell::executable()).parent_path());
+    if(argc==1) return shell::Menu{}.run();
+    if(scene!="--session" || argc!=4) throw std::runtime_error("Start from the main menu");
+    options.read();
+    fullscreen=options.full; pip=options.scope; muted=options.mute; metrics=options.stats;
+#endif
+    data::Library library("assets/package.json",options.mods?"Mods":"");
+    bool test=scene=="benchmark";
+    auto id=shell::player ? std::string(argv[2]) : "core."+(test ? std::string("island") : scene.empty() ? std::string("grid") : scene);
+    auto& mission=library.missions.at(id);
+    mission.install();
     WNDCLASSW wc{};
     wc.style=CS_OWNDC;
     wc.hInstance=GetModuleHandleW(nullptr);
@@ -570,10 +599,9 @@ int main(int argc,char** argv) try {
     context=wglCreateContext(dc);
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
 #endif
-    std::string scene=argc>1 ? argv[1] : "";
-    play(window,dc,scene=="island" ? Scene::Layout::island : scene=="finland" ? Scene::Layout::finland : scene=="depot" ? Scene::Layout::depot :
-                   scene=="ridge" ? Scene::Layout::range : Scene::Layout::grid,scene=="dusk",scene=="benchmark");
+    play(window,dc,mission,test,shell::player ? argv[3] : nullptr);
 } catch(const std::exception& error) {
+    if(top::range::shell::player) MessageBoxW(nullptr,top::range::shell::wide(error.what()).c_str(),L"Unable to play",MB_ICONERROR);
     ClipCursor(nullptr);
     std::cerr<<"FAIL Ridge 01: "<<error.what()<<std::endl;
     return 1;

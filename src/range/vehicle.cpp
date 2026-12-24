@@ -181,6 +181,10 @@ struct RigidWorld {
         settings.mMaxPitchRollAngle=JPH_PI;
         auto* drive=new WheeledVehicleControllerSettings;
         settings.mController=drive;
+        drive->mEngine.mMinRPM=spec->idleRpm;
+        drive->mEngine.mMaxRPM=spec->maxRpm;
+        drive->mTransmission.mShiftDownRPM=spec->idleRpm+.2f*(spec->maxRpm-spec->idleRpm);
+        drive->mTransmission.mShiftUpRPM=spec->idleRpm+.6f*(spec->maxRpm-spec->idleRpm);
         drive->mDifferentials.resize(v.spec().count/2);
         settings.mAntiRollBars.resize(v.spec().count/2);
         for(int i=0;i<v.spec().count;++i) {
@@ -382,7 +386,11 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
     runtime->obstacles(w,v,people);
     { ScopeTime t{workStats.solve}; runtime->advance(v,in); }
     vehicleStepMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
-    float burn=v.running ? .00032f+.0038f*saturate(in.throttle)*v.rpm/5000 : 0;
+    const auto& engine=v.spec();
+    float target=v.running ? engine.operatingC : engine.ambientC;
+    v.temperatureC+=(target-v.temperatureC)*(1-std::exp(-.01f/engine.thermalSeconds));
+    float burn=v.running ? (engine.idleLph+(engine.loadedLph-engine.idleLph)*
+        saturate(in.throttle)*saturate(v.rpm/engine.maxRpm))/3600.f : 0;
     v.fuel=std::max(0.,v.fuel-.01f*(burn+.04f*(1-v.condition[2])));
 }
 }

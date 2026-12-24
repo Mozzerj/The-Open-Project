@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Open Project · Creator</title>
+<style>
+*{box-sizing:border-box}body{color:#e1e7e4;background:#11171a;margin:0;font:15px/1.55 "Segoe UI",sans-serif}
+header,main,footer{max-width:1240px;margin:auto;padding:22px 4%}header{display:flex;align-items:center;gap:20px;border-bottom:1px solid #364146}
+strong,h2{font-size:13px;color:#c3d69d;letter-spacing:.14em;text-transform:uppercase}h1{font-size:24px;font-weight:500;margin:0 auto 0 0}
+main{display:grid;grid-template-columns:245px minmax(280px,1fr) 285px;gap:30px}
+input,select,button{font:inherit;color:inherit;border:1px solid #465358;background:#202a2f;padding:8px 11px;width:100%;border-radius:0}
+input:focus,select:focus,button:hover{border-color:#cee39d;outline:none}
+button{cursor:pointer;text-align:left;margin-top:8px}button.primary{background:#c3d69d;color:#182118;font-weight:600;width:auto}
+label{display:block;font-size:14px;color:#afbdc1;margin:12px 0 4px}input,select{margin-top:4px;color:#f5f5f2}
+section{background:#1a2226;padding:18px;margin-bottom:16px}h2{margin:0 0 12px}p,small{color:#acbabf}
+#props{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:4px 12px}
+#status{white-space:pre-wrap;overflow-wrap:anywhere;color:#c3d69d}
+#status.bad{color:#ffb393}pre{overflow:auto;font-size:13px;max-height:370px}
+canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3px solid #c3d69d;background:#30413d}
+[hidden]{display:none}summary{cursor:pointer}#parts{max-height:450px;overflow:auto}
+@media(max-width:940px){main{grid-template-columns:1fr 2fr}aside{grid-column:1/-1}}
+@media(max-width:600px){main{display:block}header{flex-wrap:wrap}}
+</style>
+<header><strong>The Open Project</strong><h1>Content creator</h1><button class="primary" id="save">Export package</button></header>
+<main>
+<nav>
+<section><h2>01 &nbsp; Package</h2>
+<label>Package ID<input id="author" value="north" maxlength="48"></label>
+<label>Preset<select id="preset"></select></label>
+<label>Display name<input id="title" value="Patrol helmet"></label>
+<button id="reset">Reset to preset</button>
+<label>Reopen creator package<input type="file" id="reopen" accept=".json"></label>
+</section>
+<section id="tree"><h2>02 &nbsp; Components</h2>
+<div id="parts"></div>
+<label>New component<select id="kind"></select></label>
+<label>Local ID<input id="partName" placeholder="tail"></label>
+<button id="add">Add component</button>
+</section>
+</nav>
+<article>
+<section><h2 id="heading">Properties</h2>
+<div id="props"></div><button id="remove" hidden>Remove added part</button>
+</section>
+<section id="geometry">
+<h2>Local geometry</h2>
+<small>Top view · metres · forward ↑</small>
+<canvas id="plot" width="760" height="400"></canvas>
+<label>Import flat glTF 2.0 bounds<input type="file" id="file" accept=".gltf"></label>
+<label>Named mesh<select id="mesh"></select></label>
+<button id="fit">Fit selected part to mesh</button>
+<p>Use baked transforms. Fitting copies the centre and half extents. Adjust hinge pivots manually. The visual mesh stays separate.</p>
+</section>
+<section id="visual"><h2>Artwork</h2>
+<label>Optional packed model in package folder<input id="model" placeholder="vehicle.mesh"></label>
+<label><input type="checkbox" id="plain" style="width:auto"> Use fallback geometry</label></section>
+</article>
+<aside>
+<section id="bench"><h2>Powertrain check</h2>
+<label>Throttle<input type="range" min="0" max="100" value="50" id="throttle"></label>
+<small>Unloaded estimate after 60 seconds. No flight simulation.</small></section>
+<section><h2>Validation</h2><div id="status" role="status"></div></section>
+<section><h2>Install locally</h2>
+<p>Save one version in the game's Mods folder. Enable mods under Content, then reload packages. In Play, select your mission.</p>
+<p>For separate model files, create a subfolder under Mods, name the exported file package.json and put the model beside it.</p>
+<details><summary>Package preview</summary><pre id="preview"></pre></details>
+</section>
+</aside>
+</main>
+<script>
+"use strict";
+const core=/*PRESETS*/{};
+const $=id=>document.getElementById(id);
+const assert=(condition,msg)=>{if(!condition) throw Error(msg)};
+const valid=id=>/^[a-z][a-z0-9_-]{0,47}$/.test(id);
+const resolve=key=>{
+  const definition=core[key];
+  assert(definition,"Unknown base preset");
+  const {preset,...fields}=definition;
+  return {...(preset?resolve(preset.slice(5)):{}),...fields};
+};
+const types={tank:{litres:74},engine:{input:"tank",torque_nm:820,idle_rpm:1000,max_rpm:6000,idle_lph:1.152,
+ loaded_lph:17.568,ambient_c:15,operating_c:92,thermal_seconds:180},transmission:{input:"engine",ratio:16},
+ rotor:{input:"gearbox"},seat:{x:0,y:1,z:0,role:"passenger"},door:{x:1,y:1,z:0,hx:.05,hy:.6,hz:.4},box:{x:0,y:1,z:0,hx:.5,hy:.5,hz:.5}};
+const sources={engine:"tank",transmission:"engine",rotor:"transmission",axle:"transmission",wheel:"axle"};
+let base={},edit={},active="",bounds=[];
+const prefix=id=>id?"part."+id+".":"";
+const ids=()=>Object.keys(edit).filter(k=>k.startsWith("part.")&&k.endsWith(".type")).map(k=>k.split(".")[1]);
+const field=(id,k)=>edit[prefix(id)+k];
+function option(target,value,text=value){target.add(new Option(text,value))}
+function blank(key=$("preset").value){
+  base=resolve(key); edit={...base}; active="";
+  $("model").value=""; $("plain").checked=false;
+  $("title").value=base.name||key.replaceAll("_"," ");
+  render();
+}
+function render(){
+  const assembly=edit.kind==="assembly", world=edit.kind==="world", drive=edit.kind==="vehicle";
+  $("tree").hidden=$("geometry").hidden=!(drive||world||assembly);
+  $("bench").hidden=!(assembly||drive);
+  $("visual").hidden=!(edit.kind==="item" || drive&&edit.role==="8x8");
+  $("kind").replaceChildren();
+  for(const type of assembly?Object.keys(types):["box"]) option($("kind"),type);
+  $("parts").replaceChildren();
+  for(const id of ["",...ids()]){
+    const b=document.createElement("button");
+    b.textContent=id?id+"   /   "+field(id,"type"):"General";
+    b.className=active===id?"current":"";
+    b.onclick=()=>{active=id;render()};
+    $("parts").append(b);
+  }
+  $("heading").textContent=active||$("preset").value.replaceAll("_"," ");
+  $("props").replaceChildren();
+  $("remove").hidden=!active || prefix(active)+"type" in base;
+  for(const [k,v] of Object.entries(edit)){
+    if(active?!k.startsWith(prefix(active)):k.startsWith("part.")) continue;
+    const name=k.slice(prefix(active).length);
+    if(["name","kind","type","slot","layout","model","rounds"].includes(name)) continue;
+    if(name==="role" && edit.kind!=="assembly") continue;
+    const label=document.createElement("label");
+    label.textContent=name.replaceAll("_"," ");
+    let input=document.createElement("input");
+    if(name==="input" || (typeof v==="string" && v.startsWith("core."))){
+      input=document.createElement("select");
+      if(name==="input"){
+        for(const id of ids()) if(field(id,"type")===sources[field(active,"type")]) option(input,id);
+      } else {
+        for(const id of Object.keys(core)) if(resolve(id).kind===resolve(v.slice(5)).kind) option(input,"core."+id);
+      }
+    } else if(typeof v==="number"){input.type="number";input.step="any"}
+    input.value=v;
+    input.oninput=()=>{edit[k]=typeof v==="number"?input.valueAsNumber:input.value;update()};
+    label.append(input);$("props").append(label);
+  }
+  update();
+}
+function add(){
+  const id=$("partName").value,type=$("kind").value;
+  assert(valid(id)&&!ids().includes(id),"Choose a unique lower-case part ID");
+  const values={type,...types[type]};
+  if(edit.kind==="world") values.colour=5530439;
+  if(edit.kind==="vehicle"){
+    values.slot=ids().filter(i=>field(i,"type")==="box").length;
+    assert(values.slot<24,"Hull slots full"); values.damage=0;
+  }
+  if(sources[type]) values.input=ids().find(i=>field(i,"type")===sources[type])||"";
+  for(const [k,v] of Object.entries(values)) edit[prefix(id)+k]=v;
+  active=id;$("partName").value="";render();
+}
+function inspect(){
+  const lines=[],rpm=new Map(),usage=new Map(),t=+$("throttle").value/100;
+  function visit(id){
+    if(rpm.has(id)) return rpm.get(id);
+    const get=k=>field(id,k),type=get("type"),source=get("input");
+    let speed=0;
+    if(sources[type]){
+      assert(source&&field(source,"type")===sources[type],id+" needs a "+sources[type]+" input");
+      const incoming=visit(source);
+      if(type==="engine"){
+        assert(get("max_rpm")>get("idle_rpm")&&get("idle_rpm")>0&&get("thermal_seconds")>=.1&&get("torque_nm")>0,"Check engine limits");
+        assert(get("loaded_lph")>=get("idle_lph")&&get("idle_lph")>=0,"Check fuel rates");
+        const burn=get("idle_lph")+(get("loaded_lph")-get("idle_lph"))*t;
+        usage.set(source,(usage.get(source)||0)+burn/60);
+        speed=get("idle_rpm")+(get("max_rpm")-get("idle_rpm"))*t;
+        const temp=get("operating_c")+(get("ambient_c")-get("operating_c"))*Math.exp(-60/get("thermal_seconds"));
+        lines.push(id+"   "+speed.toFixed(0)+" rpm\n"+burn.toFixed(2)+" L/h    "+temp.toFixed(1)+" °C");
+      } else {
+        assert(type!=="transmission"||get("ratio")>0,id+" needs a positive ratio");
+        speed=incoming/(type==="transmission"?get("ratio"):1);
+        if(type!=="wheel") lines.push(source+" → "+id+"   "+speed.toFixed(1)+" rpm");
+      }
+    }
+    if(type==="tank") assert(get("litres")>0,"Check tank volume");
+    if(get("hx")!==undefined) for(const axis of "xyz") assert(get("h"+axis)>=(edit.kind==="vehicle"&&type==="box" ? .02 : .001),id+" needs positive half extents");
+    rpm.set(id,speed);return speed;
+  }
+  ids().forEach(visit);
+  for(const [tank,burn] of usage) lines.push(tank+"   "+(burn>field(tank,"litres")?"Runs dry":(field(tank,"litres")-burn).toFixed(2)+" L left"));
+  return lines.join("\n");
+}
+function build(){
+  const ns=$("author").value,key=$("preset").value,name=$("title").value.trim();
+  assert(valid(ns)&&ns!=="core","Choose a lower-case package ID other than core");
+  assert(name&&!/[\x00-\x1f]/.test(name),"Give your creation a single-line name");
+  const entry={preset:"core."+key,name};
+  for(const [k,v] of Object.entries(edit)){
+    if(typeof v==="number") assert(Number.isFinite(v),"Check "+k);
+    if(v!==base[k]) entry[k]=v;
+  }
+  const d={asset:entry},ref=ns+".asset";
+  if(!$("visual").hidden){
+    if($("plain").checked) entry.model="";
+    else if($("model").value){
+      assert(/^[a-zA-Z0-9_-]+\.mesh$/.test($("model").value),"Use a local .mesh filename");
+      entry.model=ns+".art";d.art={kind:"resource",path:$("model").value};
+    }
+  }
+  const kind=edit.kind;
+  if(kind!=="assembly"&&kind!=="mission"){
+    const grid=kind==="item"||kind==="ammunition"||edit.role==="4x4";
+    const mission=d.play={preset:grid?"core.grid":"core.island",name};
+    if(kind==="item"||kind==="ammunition"){
+      if(kind==="ammunition") d.weapon={preset:"core.rifle",[key]:ref};
+      d.kit={preset:"core.kit",["item."+(edit.role||"rifle")]:kind==="item"?ref:ns+".weapon"};
+      mission.loadout=ns+".kit";
+    } else if(kind==="world") mission.world=ref;
+    else {
+      d.map={preset:grid?"core.grid_world":"core.island_world",[kind==="vegetation"?"forest":"vehicle"]:ref};
+      mission.world=ns+".map";
+    }
+  }
+  return {id:ns,version:"1",requires:{core:"1"},definitions:d};
+}
+function draw(){
+  const ctx=$("plot").getContext("2d");
+  ctx.clearRect(0,0,760,400);
+  const geometry=ids().filter(i=>Number.isFinite(field(i,"x")));
+  const size=Math.max(4,...geometry.map(i=>Math.max(...["x","z"].map(k=>Math.abs(field(i,k))+(field(i,"h"+k)||0)))));
+  const scale=185/size;
+  ctx.fillStyle="#39484b";ctx.fillRect(380,0,1,400);ctx.fillRect(0,200,760,1);
+  for(const i of geometry){
+    const get=k=>field(i,k)||0,w=Math.max(6,get("hx")*scale),d=Math.max(6,get("hz")*scale);
+    const x=380+scale*get("x"),y=200-scale*get("z");
+    ctx.strokeStyle=i===active?"#d5eb91":"#7d939f";ctx.lineWidth=i===active?5:2;
+    ctx.strokeRect(x-w,y-d,w*2,d*2);
+    if(i===active){ctx.font="22px sans-serif";ctx.fillStyle="#d5eb91";ctx.fillText(i,x+8,y-10)}
+  }
+}
+function error(e){$("status").className="bad";$("status").textContent=e.message}
+function guard(fn){return async()=>{try{await fn()}catch(e){error(e)}}}
+function update(){
+  draw();$("preview").textContent="";
+  try{
+    const data=build(),lines=inspect();
+    $("status").className="";
+    $("status").textContent=(lines?lines+"\n\n":"")+(edit.kind==="assembly"?"Bench only · no playable aircraft":"Ready for engine validation");
+    $("preview").textContent=JSON.stringify(data,null,2);
+  }catch(e){error(e)}
+}
+function readBounds(doc){
+  assert(doc.asset.version==="2.0","Expected glTF 2.0");
+  return doc.nodes.filter(n=>n.mesh!==undefined).map(n=>{
+    assert(n.name&&!["matrix","translation","rotation","scale","skin"].some(k=>k in n)&&
+      !doc.nodes.some(parent=>parent.children?.includes(doc.nodes.indexOf(n))),"Apply transforms and export flat named nodes");
+    const arrays=doc.meshes[n.mesh].primitives.map(p=>doc.accessors[p.attributes.POSITION]);
+    const result={mesh:n.name};
+    [..."xyz"].forEach((a,i)=>{
+      const lo=Math.min(...arrays.map(v=>v.min[i])),hi=Math.max(...arrays.map(v=>v.max[i]));
+      assert(Number.isFinite(lo+hi)&&hi>=lo,"Missing or invalid position bounds");
+      result[a]=(lo+hi)/2; result["h"+a]=Math.max(.02,(hi-lo)/2);
+    });
+    return result;
+  });
+}
+$("file").onchange=guard(async()=>{
+  bounds=readBounds(JSON.parse(await $("file").files[0].text()));
+  $("mesh").replaceChildren(); bounds.forEach((b,i)=>option($("mesh"),i,b.mesh));
+  update();
+});
+$("fit").onclick=guard(()=>{
+  const b=bounds[$("mesh").selectedIndex];
+  assert(b&&["seat","door","box"].includes(field(active,"type")),"Select a seat, door or box and import a mesh");
+  for(const [k,v] of Object.entries(b)) if(!k.startsWith("h")||field(active,"type")!=="seat") edit[prefix(active)+k]=v;
+  render();
+});
+$("remove").onclick=guard(()=>{
+  assert(!ids().some(i=>field(i,"input")===active),"Reconnect dependent parts first");
+  if(edit.kind==="vehicle") assert(field(active,"slot")===ids().filter(i=>field(i,"type")==="box").length-1,"Remove the last hull box first");
+  for(const k of Object.keys(edit)) if(k.startsWith(prefix(active))) delete edit[k];
+  active="";render();
+});
+$("reopen").onchange=guard(async()=>{
+  const p=JSON.parse(await $("reopen").files[0].text());
+  const {preset,name,model,...changes}=p.definitions.asset;
+  const key=preset.slice(5);
+  assert([...$("preset").options].some(o=>o.value===key),"Choose a package exported by this creator");
+  $("preset").value=key;blank(key);
+  $("author").value=p.id;$("title").value=name;
+  $("model").value=p.definitions.art?.path||"";$("plain").checked=model==="";
+  edit={...base,...changes};render();
+});
+$("save").onclick=guard(()=>{
+  const data=build();inspect();
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  a.download=data.id+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+});
+$("add").onclick=guard(add);
+$("reset").onclick=()=>blank();
+$("preset").onchange=()=>blank();
+for(const k of ["author","title","throttle","model","plain"]) $(k).oninput=update;
+for(const k of Object.keys(core)){
+  const r=resolve(k);
+  if(!["resource","loadout"].includes(r.kind)) option($("preset"),k,r.kind+" / "+k);
+}
+if(core.helmet){$("preset").value="helmet";blank();$("title").value="Patrol helmet";update()}
+else error(Error("Open Creator.html from the built Game folder to use the installed presets."));
+</script>
+</html>

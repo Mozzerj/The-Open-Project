@@ -6,7 +6,8 @@
 
 namespace top::range {
 struct UtilityModel {
-    Mesh hull,tyre,controls,needle;
+    Mesh hull,tyre,controls,needle,seat;
+    std::array<Mesh,panelsPerSide> panels;
     UtilityModel(VehicleType type=VehicleType::utility4x4) {
         constexpr unsigned green=0x585e46,trim=0x303530,rubber=0x202223,steel=0x858779;
         infantry::Model m;
@@ -50,6 +51,9 @@ struct UtilityModel {
                 for(int i=-5;i<=5;++i) m.box({x+.06f*std::sin(i*.45f),.633f+.06f*std::cos(i*.45f),.714f},
                                                {.006f,.009f,.004f},0xcbcdb9);
             }
+        } else if(resources.vehicle.empty()) for(int i=0;i<carrier.modules;++i) {
+            auto part=carrier.shell[i];
+            m.box(part.center,part.half*2,green);
         }
         hull.swap(m.part.mesh);
         for(auto& vertex:hull) vertex.material=32;
@@ -61,7 +65,22 @@ struct UtilityModel {
             m.box({.17f*std::sin(a),0,.17f*std::cos(a)},{.041f,.31f,.041f},trim);
         }
         tyre.swap(m.part.mesh);
-        for(auto& vertex:tyre) vertex.material=33;
+        const auto& spec=type==VehicleType::utility4x4?utility:carrier;
+        for(auto& vertex:tyre) {
+            vertex.material=33;
+            vertex.pos.x*=spec.width/.285f;
+            vertex.pos.y*=spec.radius/.415f;
+            vertex.pos.z*=spec.radius/.415f;
+        }
+        if(spec.walkable && resources.vehicle.empty()) {
+            for(int i=0;i<panelsPerSide;++i) {
+                m.box({},spec.hinges[i].half*2,green);
+                panels[i].swap(m.part.mesh);
+            }
+            m.box({0,-.55f,0},{.4f,.1f,.4f},trim);
+            m.box({0,-.34f,-.2f},{.4f,.43f,.06f},trim);
+            seat.swap(m.part.mesh);
+        }
         m.shell({},{{-.015f,.155f,.155f},{-.015f,.177f,.177f},{.015f,.177f,.177f},
                     {.015f,.155f,.155f},{-.015f,.155f,.155f}},rubber);
         m.box({},{.33f,.036f,.034f},trim);
@@ -77,18 +96,24 @@ struct UtilityModel {
             else infantry::appendSection(out,mesh,pose);
         };
         auto f=v.body.pose;
-        if(v.type==VehicleType::btr80) {
+        if(v.type==VehicleType::btr80 && !resources.vehicle.empty()) {
             appendCarrier(emit,v,distant);
             if(distant) return;
             emit(controls,f.at({.48f,.6f,2.24f}).pitch(-1.2f).turn(v.steer*2));
-            emit(needle,f.at({.32f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.rpm/6000)));
+            emit(needle,f.at({.32f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.rpm/v.spec().maxRpm)));
             emit(needle,f.at({.66f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.speed()/35)));
             return;
         }
         emit(hull,f);
         for(int j=0;j<v.spec().count;++j) emit(tyre,v.wheels[j].pose.tilt(infantry::pi*.5f));
+        if(v.type==VehicleType::btr80) {
+            for(int i=0;i<int(v.panels.size());++i) emit(panels[i%panelsPerSide],v.panelBox(i));
+            if(!distant) for(int i=0;i<v.spec().capacity;++i)
+                emit(seat,f.at(v.spec().seats[i]).turn(v.spec().facing(i)));
+            return;
+        }
         emit(controls,f.at({.44f,.55f,.647f}).pitch(-1.2f).turn(v.steer*2));
-        emit(needle,f.at({.35f,.633f,.71f}).tilt(2.25f-4.5f*saturate(v.rpm/6000)));
+        emit(needle,f.at({.35f,.633f,.71f}).tilt(2.25f-4.5f*saturate(v.rpm/v.spec().maxRpm)));
         emit(needle,f.at({.53f,.633f,.71f}).tilt(2.25f-4.5f*saturate(v.speed()/50)));
         infantry::Model lamps;
         int i=0;

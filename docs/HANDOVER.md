@@ -1,3 +1,37 @@
+# Portable player and component packages · 24 December 2026
+
+Use [the guide](PACKAGES.md) and [stage ledger](CONTENT.md). The permanent
+rules are in AGENTS.md. The base game, CLI player, modded sessions and creator
+all use assets/package.json. The offline creator embeds the presets at
+packaging time. No new runtime library. Keep the test fixtures until the
+remaining hard-coded content has been migrated and compared.
+
+Checks include tests/content.cpp, tests/content_parity.cpp, node tests/creator.cjs
+and the normal OpenGL and Vulkan suites. Set TOP_COMPARE_CONTENT=1 before
+running content_parity for five samples per source with alternating order.
+Node can write all sample manifests to an empty directory passed as its
+argument. The Win32 menu and native MSVC package still need a real Windows
+run. Test Play, Esc, profile switching, exporting and reopening an edited
+helmet, a vehicle with no model, cancelling loading and switching back
+to Koivu. Check that a second build preserves local mods and settings.
+
+Local verification on Linux used software OpenGL and Vulkan with validation.
+Both graphics suites passed before the final wheel definitions and proxy
+panel adjustments. Focused tests also produced nonempty proxy seats and
+panels, accepted 42 creator exports plus a modified helicopter and matched
+the stock and modded Finland vehicle state exactly in five paired runs.
+Median time for 1,452 simulated ticks was 1,346 ms for stock and 1,311 ms
+for the equivalent mod. Median scene construction was 396 and 412 ms
+respectively. The shared environment adds timing noise. These results do
+not establish an FPS advantage. The editor test uses a Node DOM stub and
+the archive staging test used a stand-in executable.
+
+Outstanding migration includes simultaneous independent item variants,
+arbitrary cabin layouts, wearable artwork, broader character and world
+definitions, persistent build caching and complete graphics parity tests.
+The rotor graph is a bench only. Flight physics needs separate research
+and discussion before implementation.
+
 # Shared content requirements · 24 December 2026
 
 [Content](CONTENT.md) records the owner requirement for a shared official

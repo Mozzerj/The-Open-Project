@@ -1,10 +1,14 @@
 #pragma once
 #include "inventory.hpp"
+#include "session_assets.hpp"
+#include "rigid_asset.hpp"
 #include "infantry.hpp"
 
 namespace top::range {
 // The world and inventory sample the same immutable local-space geometry.
 inline Mesh looseModel(Item item) {
+    if(auto it=resources.gear.find(int(item));it!=resources.gear.end())
+        return RigidAsset(it->second).parts.at("body");
     infantry::Model m;
     constexpr unsigned web=0x968566,olive=0x696c4e,dark=0x282f30,metal=0x838e8e,glass=0x47767c;
     switch(item) {
@@ -125,7 +129,7 @@ inline const Mesh& gearModel(Item item,const Inventory& kit,int id=-1) {
         for(int i=0;i<int(Item::count);++i) out[i]=looseModel(Item(i));
         return out;
     }();
-    if(item!=Item::rifle) return loose[int(item)];
+    if(item!=Item::rifle || !loose[int(item)].empty()) return loose[int(item)];
     static const auto rifles=[] {
         std::array<Mesh,16> out;
         for(int i=0;i<16;++i) {

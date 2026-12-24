@@ -1,4 +1,5 @@
 #pragma once
+#include "session_assets.hpp"
 #include "frame.hpp"
 #include "forest.hpp"
 #include "card.hpp"
@@ -38,7 +39,7 @@ struct SurfaceData {
         std::array<std::ifstream,treeLayers> files;
         int index=0;
         for(auto name:{"bark","spruce","pine","crown0","crown1","crown2","crown3"}) for(auto type:{".rgba",".nrsm"}) {
-            std::string path=std::string("assets/trees/")+name+type;
+            std::string path=resources.trees+name+type;
             auto& f=files[index++];
             f.open(path,std::ios::binary);
             if(!f) f.open("../"+path,std::ios::binary);
@@ -162,8 +163,8 @@ struct SurfaceData {
     }
     static constexpr int terrainLayers=12;
     static std::vector<Byte> terrainPixels() {
-        std::ifstream file("assets/terrain.rgb",std::ios::binary);
-        if(!file) file.open("../assets/terrain.rgb",std::ios::binary);
+        std::ifstream file(resources.terrain,std::ios::binary);
+        if(!file) file.open("../"+resources.terrain,std::ios::binary);
         std::vector<Byte> bytes(128*128*3*8);
         if(!file.read(reinterpret_cast<char*>(bytes.data()),bytes.size()))
             throw std::runtime_error("Missing or incomplete assets/terrain.rgb");
