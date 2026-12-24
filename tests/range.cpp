@@ -2299,6 +2299,9 @@ void checkRescue() {
 }
 
 int main() {
+    const top::range::DayCycle noon{},dusk{17.f,1.f/90};
+    CHECK(noon.sample(9000)==12 && dusk.sample(0)==17 && dusk.sample(9000)==18);
+    CHECK(std::abs(dusk.sample(72000)-1)<.0001f);
     checkRescue();
     std::cout<<"PASS casualty transport, consent, medical continuity, role reversal and replay\n";
     checkObjects();

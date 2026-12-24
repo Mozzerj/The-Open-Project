@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 22**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 23**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
@@ -10,10 +10,26 @@ You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
+## Lighting and motion
+
+1. Run `.\Windows-Test.bat`. Before the window opens, the launcher records
+   the GPU, four lighting probes, two survey samples and a road test in
+   Windows-Test.log. A REVIEW result still lets the range open.
+2. On foot, turn slowly and sidestep across a grey intersection. Compare it
+   with the yellow paint. Watch for sliding bands on bare concrete and mud.
+   Check shaded walls, soldiers, the truck and the cab for lost detail.
+3. Close the range. Save a copy of Windows-Test.log before the next run.
+   Run `.\Windows-Test.bat dusk` to start at 17 solar hours. Take the driver
+   seat to switch on both headlights. Check the road and long shadows as
+   the sun sets after about 90 seconds of play.
+4. If anything moves with the camera or looks black in daylight, send the
+   log and a short clip showing a stationary turn followed by a sidestep.
+   Include whether you used the cab, external camera or on-foot view.
+
 ## Driving the 4×4
 
 From PowerShell in the repository root run `git pull --ff-only` and
-`.\Windows-Test.bat`. Stay on the default grid. Launcher 22 builds the
+`.\Windows-Test.bat`. Stay on the default grid. Launcher 23 builds the
 bundled Jolt source once with MSVC. Allow several minutes the first time.
 Delete build/jolt-5.3.0 after changing compiler or platform.
 
@@ -60,7 +76,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 22 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 23 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -92,7 +108,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 22 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 23 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

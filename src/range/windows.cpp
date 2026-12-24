@@ -3,6 +3,7 @@
 #include <windows.h>
 #include "client.hpp"
 #include "scene.hpp"
+#include "lighting_probe.hpp"
 #include "../peak_memory.hpp"
 #include "audio_windows.hpp"
 #include <stdexcept>
@@ -227,8 +228,10 @@ PROC resolve(const char* symbol) {
     return fn;
 }
 
-void play(HWND window,HDC dc,Scene::Layout layout) {
+void play(HWND window,HDC dc,Scene::Layout layout,bool dusk) {
+    lightingProbe(resolve);
     Scene scene(layout);
+    if(dusk) scene.world.daylight={17.f,1.f/90};
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh);
     auto& simulation=local.simulation;
     scene.mesh.clear();
@@ -358,7 +361,7 @@ int main(int argc,char** argv) try {
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
     std::string scene=argc>1 ? argv[1] : "";
     play(window,dc,scene=="depot" ? Scene::Layout::depot :
-                   scene=="ridge" ? Scene::Layout::range : Scene::Layout::grid);
+                   scene=="ridge" ? Scene::Layout::range : Scene::Layout::grid,scene=="dusk");
 } catch(const std::exception& error) {
     ClipCursor(nullptr);
     std::cerr<<"FAIL Ridge 01: "<<error.what()<<std::endl;

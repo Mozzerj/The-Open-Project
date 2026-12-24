@@ -1,3 +1,11 @@
+# Ridge · Lighting and ground · 24 December 2026
+
+Launcher 23 keeps the default grid at noon. See the [Windows daylight and dusk drill](WINDOWS.md#lighting-and-motion)
+and [measurements, research and limits](results/ridge-lighting.md).
+The Windows GPU report remains open. Review motion, shadow detail and
+native performance with the owner before Finland. The winter scene and
+BTR-80 remain deferred. No gameplay or terrain simulation change.
+
 # Ridge · Soft ground · 24 December 2026
 
 Launcher 22 includes the [automatic driving course](WINDOWS.md#driving-the-44).

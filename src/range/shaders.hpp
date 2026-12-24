@@ -6,7 +6,7 @@ layout(location=1) in vec3 tint;
 layout(location=2) in float material;
 layout(location=3) in vec3 pattern;
 out vec3 cloth;
-out vec2 groundUV;
+
 uniform bool gridRange;
 uniform vec3 eye;
 layout(location=4) in vec3 centre;
@@ -28,12 +28,13 @@ uniform vec3 pose;
 uniform float lowReady;
 uniform float muzzleFlash;
 uniform float muzzleDepth;
-uniform vec3 shadowOrigin;
+uniform int layer;
 out vec3 world;
 out vec3 colour;
-out vec3 lightCoord;
+
 flat out int kind;
-const vec3 sun=normalize(vec3(-.74,.68,.38));
+uniform vec3 sun;
+uniform vec4 maps[2];
 void main(){
     vec3 up=cross(rightDir,forwardDir);
     if(mode==14){
@@ -103,9 +104,6 @@ void main(){
         kind=int(material);
         vec3 local=position;
         world=eye+rightDir*local.x+up*local.y+forwardDir*local.z;
-        vec3 sx=normalize(cross(vec3(0,1,0),sun)),sy=cross(sun,sx);
-        vec3 q=world-shadowOrigin;
-        lightCoord=.5+.5*vec3(dot(q,sx)/85.,dot(q,sy)/85.,-dot(q,sun)/220.);
         colour=tint;
         gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
                          1.00032*local.z-.160026,local.z);
@@ -122,12 +120,14 @@ void main(){
     colour=tint;
     kind=int(material);
     if(mode==0 && (kind==14 || kind==15)){gl_Position=vec4(2.,2.,2.,1.);return;}
-    groundUV=world.xz;
+
     vec3 sx=normalize(cross(vec3(0,1,0),sun));
     vec3 sy=cross(sun,sx);
-    vec3 clip=vec3(dot(position-shadowOrigin,sx)/85.,dot(position-shadowOrigin,sy)/85.,-dot(position-shadowOrigin,sun)/220.);
-    lightCoord=.5+.5*clip;
-    if(mode==0){gl_Position=vec4(clip,1.);return;}
+    if(mode==0){
+        vec2 uv=vec2(dot(position,sx),dot(position,sy));
+        gl_Position=vec4((uv-maps[layer].xy)/maps[layer].z,-dot(position,sun)/600.,1.);
+        return;
+    }
     vec3 d=world-eye;
     float depth=dot(d,forwardDir);
     gl_Position=vec4(dot(d,rightDir)/(halfFovTan*aspect),dot(d,up)/halfFovTan,
@@ -138,22 +138,25 @@ void main(){
 constexpr auto fragment_source = R"GLSL(#version 330 core
 in vec3 world;
 in vec3 colour;
-in vec3 lightCoord;
+
 flat in int kind;
 flat in vec2 particleInfo;
 in vec3 cloth;
-in vec2 groundUV;
+
 uniform vec3 eye;
 uniform int mode;
 uniform vec3 pose;
 uniform float lowReady;
 uniform float muzzleFlash;
-uniform sampler2DShadow shadowMap;
+uniform sampler2D radiance;
+uniform sampler2DArrayShadow shadowMap;
 uniform sampler2DArray terrainMaps;
 out vec4 outputColour;
-const vec3 sun=normalize(vec3(-.74,.68,.38));
+uniform vec3 sun;
+uniform vec4 maps[2];
 uniform bool gridRange;
-const vec3 haze=vec3(.79,.83,.82);
+uniform float sceneExposure;
+uniform bool survey;
 float hash(vec2 v){
     vec3 p=fract(v.xyx*.1031);
     p+=dot(p,p.yzx+33.33);
@@ -164,32 +167,86 @@ float noise(vec2 p){
     return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),
                mix(hash(a+vec2(0,1)),hash(a+vec2(1,1)),f.x),f.y);
 }
-vec3 sky(vec3 r){
-    if(gridRange) return mix(haze,vec3(.26,.37,.47),smoothstep(-.06,.66,r.y));
-    vec3 base=mix(haze,vec3(.19,.43,.65),pow(clamp(r.y*1.45,0.,1.),.6));
-    vec2 uv=r.xz/max(.055,r.y)*vec2(1.5,2.8);
-    float c=noise(uv)*.54+noise(uv*2.7)*.23+noise(uv*6.)*.13+noise(uv*16.)*.07+noise(uv*39.)*.03;
-    base=mix(base,vec3(1.,.97,.90),smoothstep(.43,.78,c)*smoothstep(.04,.22,r.y)*.86);
-    float l=max(0.,dot(r,sun));
-    return base+vec3(1.,.86,.65)*(.27*pow(l,12.)+.58*pow(l,450.)+smoothstep(.9997,.9999,l));
+// Single-scattering approximation. Longer optical paths at low solar
+// elevation attenuate blue more strongly than red.
+vec3 sunlight(){
+    return vec3(1.22,1.20,1.18)*exp(-vec3(.066,.12,.20)/max(.033,sun.y))
+           *smoothstep(0.,.055,sun.y);
 }
-float visibility(vec3 normal,float incidence){
-    float edge=max(abs(lightCoord.x-.5),abs(lightCoord.y-.5));
-    if(edge>=.499) return 1.;
-    // Evaluate each filter tap at the receiver's depth on the light plane.
-    // The 85/220 ratio follows the orthographic extents in the vertex shader.
-    vec3 sx=normalize(cross(vec3(0,1,0),sun));
-    vec3 sy=cross(sun,sx);
-    vec2 slope=vec2(dot(normal,sx),dot(normal,sy))*(85./220.)/max(incidence,.12);
-    vec2 texel=1./vec2(textureSize(shadowMap,0));
-    // Cover the remaining one-texel footprint of hardware linear filtering.
-    float bias=dot(abs(slope),texel)+.000012;
+vec3 horizon(){
+    return mix(vec3(.012,.018,.035),vec3(.61,.70,.80),smoothstep(-.13,.45,sun.y))
+           +vec3(.39,.15,.044)*exp(-abs(sun.y)*10.);
+}
+vec3 zenith(){
+    return mix(vec3(.003,.006,.016),vec3(.092,.26,.53),smoothstep(-.12,.56,sun.y));
+}
+float phase(float mu){
+    const float g=.76;
+    return (1.-g*g)/pow(max(.04,1.+g*g-2.*g*mu),1.5);
+}
+vec3 sky(vec3 r){
+    float mu=clamp(dot(r,sun),-1.,1.);
+    vec3 rayleigh=zenith()*(.75+.75*mu*mu);
+    vec3 air=mix(horizon(),rayleigh,1.-exp(-max(0.,r.y)*4.));
+    return air+sunlight()*(.037*phase(mu)+12.*smoothstep(.999975,.999995,mu));
+}
+// Broad hemispherical irradiance, including approximate diffuse ground return.
+vec3 indirect(vec3 n){
+    vec3 upper=.52*horizon()+.48*zenith();
+    vec3 lower=(upper+sunlight()*max(0.,sun.y))*vec3(.28,.25,.22);
+    return mix(lower,upper,.5+.5*n.y);
+}
+vec3 projectSun(vec3 point,int k){
+    vec3 sx=normalize(cross(vec3(0,1,0),sun)),sy=cross(sun,sx);
+    vec2 uv=vec2(dot(point,sx),dot(point,sy));
+    return .5+.5*vec3((uv-maps[k].xy)/maps[k].z,-dot(point,sun)/600.);
+}
+float border(vec3 uv){
+    return smoothstep(.41,.496,max(abs(uv.x-.5),abs(uv.y-.5)));
+}
+float filtered(vec3 uv,int k,vec3 normal,float incidence){
+    vec3 sx=normalize(cross(vec3(0,1,0),sun)),sy=cross(sun,sx);
+    vec2 slope=vec2(dot(normal,sx),dot(normal,sy))*(maps[k].z/600.)/max(incidence,.025);
+    vec2 texel=1./vec2(textureSize(shadowMap,0).xy);
+    float bias=dot(abs(slope),texel)+.000003;
     float v=0.;
     for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
         vec2 offset=vec2(i,j)*texel;
-        v+=texture(shadowMap,lightCoord+vec3(offset,dot(slope,offset)-bias));
+        v+=texture(shadowMap,vec4(uv.xy+offset,float(k),uv.z+dot(slope,offset)-bias));
     }
-    return mix(v/9.,1.,smoothstep(.44,.499,edge));
+    return v/9.;
+}
+float visibility(vec3 n,float nd){
+    if(nd<=0. || sun.y<=0.) return 0.;
+    vec3 a=projectSun(world,0);
+    float fade=border(a);
+    float nearLight=fade<1. ? filtered(a,0,n,nd) : 1.;
+    if(fade==0.) return nearLight;
+    vec3 b=projectSun(world,1);
+    float farLight=mix(filtered(b,1,n,nd),1.,border(b));
+    return mix(nearLight,farLight,fade);
+}
+// Exponential height density integrated over the view segment. Sample the
+// low sun at fixed world distances along the ray, without screen noise.
+vec3 aerial(vec3 colourIn,float dist){
+    vec3 ray=(world-eye)/max(.001,dist);
+    float dy=clamp((world.y-eye.y)/55.,-8.,8.);
+    float density=exp(-eye.y/55.)*(abs(dy)<.001 ? 1. : (1.-exp(-dy))/dy);
+    float transmission=exp(-.0026*dist*density);
+    float scatter=.026*phase(clamp(dot(ray,sun),-1.,1.));
+    vec3 air=horizon()+sunlight()*scatter;
+    if(sun.y>0. && sun.y<.35 && dist>1.){
+        float stepLength=min(96.,dist)/8.;
+        float shade=0.;
+        for(int i=0;i<8;i++){
+            float t=(float(i)+.5)*stepLength;
+            vec3 uv=projectSun(eye+ray*t,1);
+            float blocked=1.-texture(shadowMap,vec4(uv.xy,1.,uv.z-.00004));
+            shade+=blocked*(1.-border(uv))*exp(-.0026*t);
+        }
+        air-=sunlight()*scatter*shade*(1.-smoothstep(.22,.35,sun.y))*(min(96.,dist)/dist)/8.;
+    }
+    return mix(air,colourIn,transmission);
 }
 // Each hex digit is a row of four pixels. 0-9, A Z R G N - M and degree.
 uniform vec3 instrument;
@@ -248,6 +305,42 @@ vec3 optics(vec2 p){
     discard;
     return vec3(0.);
 }
+// Use the same world-space footprint for adjacent material IDs. Keep
+// derivatives outside per-material branches, including at tile seams.
+vec3 groundMap(vec2 p,vec2 dx,vec2 dy,float scale,float layer){
+    float stepSize=scale*1.8;
+    return textureGrad(terrainMaps,vec3(p*scale,layer),dx*stepSize,dy*stepSize).rgb;
+}
+vec3 linearColour(vec3 x){
+    x=max(x,vec3(0.));
+    return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(.04045,x));
+}
+float roughness(){
+    if(kind==30) return .29;
+    if(kind==27 || kind==32) return .46;
+    if(kind==26 || kind==33) return .69;
+    return .88;
+}
+// GGX, Smith masking and dielectric Fresnel. Irradiance includes 1/pi.
+vec3 reflectance(vec3 base,vec3 n,vec3 v,vec3 l){
+    float nl=max(0.,dot(n,l)),nv=max(.001,dot(n,v));
+    if(nl<=0.) return vec3(0.);
+    vec3 h=normalize(v+l);
+    float nh=clamp(dot(n,h),0.,1.);
+    float a2=pow(roughness(),4.);
+    float d=1.+nh*nh*(a2-1.);
+    float mask=.5/(nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
+    float f=.04+.96*pow(clamp(1.-dot(v,h),0.,1.),5.);
+    return nl*((1.-f)*base+f*mask*a2/(d*d));
+}
+uniform vec3 lampLeft,lampRight,lampAxis;
+vec3 beam(vec3 point,vec3 base,vec3 n,vec3 v){
+    vec3 d=point-world;
+    float r2=max(.0001,dot(d,d));
+    vec3 l=d*inversesqrt(r2);
+    float cone=smoothstep(.90,.986,-dot(l,lampAxis));
+    return reflectance(base,n,v,l)*vec3(345.,313.,251.)*cone*(1.-smoothstep(900.,2500.,r2))/(2.+r2);
+}
 vec3 surfaceColour(){
     if(kind!=10 && kind!=11) return colour;
     vec2 uv=(cloth.xy+cloth.z*vec2(.69,-.72))*vec2(13.,19.);
@@ -266,6 +359,13 @@ vec3 surfaceColour(){
 }
 vec4 plume();
 void main(){
+    if(mode==16){
+        vec3 x=max(vec3(0.),sceneExposure*texelFetch(radiance,ivec2(gl_FragCoord.xy),0).rgb);
+        // Linear midtones, continuous shoulder for highlights.
+        x=min(x,vec3(.55))+.45*(1.-exp(-max(x-.55,vec3(0.))/.45));
+        outputColour=vec4(mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x)),1.);
+        return;
+    }
     if(mode==15){ outputColour=vec4(.003,.005,.006,1.); return; }
     if(mode==14){
         vec3 n=normalize(cross(dFdx(world),dFdy(world)));
@@ -432,27 +532,34 @@ void main(){
     float dist=length(view);
     if(kind==15){outputColour=vec4(colour,1.);return;}
     vec3 albedo=surfaceColour();
-    vec2 p=kind==16 ? groundUV : world.xz;
+    vec2 p=world.xz,dx=dFdx(p),dy=dFdy(p);
     if(kind==18) albedo=vec3(.74,.59,.32);
     if(kind==16 || kind==19){
-        vec3 cement=texture(terrainMaps,vec3(p*.3,0)).rgb;
+        vec3 cement=groundMap(p,dx,dy,.3,0);
         albedo=vec3(.407,.446,.484)+.055*cement;
-        if(kind==19) albedo+=.067*(1.-smoothstep(14.,50.,dist));
+        // Integrate the 72 mm survey paint across the pixel footprint on
+        // both sides of the mesh edge. Yellow lane markings are separate.
+        if(survey && dist<50. && max(abs(p.x),abs(p.y))<115.){
+            vec2 span=max(abs(dx)+abs(dy),vec2(.0001));
+            vec2 offset=abs(mod(p+2.5,5.)-2.5);
+            vec2 cover=clamp((.036+.5*span-offset)/span,vec2(0.),min(vec2(1.),.072/span));
+            albedo+=.067*(cover.x+cover.y-cover.x*cover.y)*(1.-smoothstep(14.,50.,dist));
+        }
     }
     if(kind>=20 && kind<32) {
         const int layers[12]=int[12](0,1,2,3,4,4,5,5,6,0,7,7);
         const vec3 tint[12]=vec3[12](vec3(.7),vec3(.42),vec3(.84),vec3(.65,.86,.54),
             vec3(1.),vec3(.72),vec3(.9),vec3(.57),vec3(.97,.87,.7),vec3(1.),vec3(.7,.85,.99),vec3(.9));
         int k=kind-20;
-        albedo=texture(terrainMaps,vec3(p*.39,float(layers[k]))).rgb*tint[k];
+        albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
         if(k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
         if(k==10) albedo=mix(albedo,vec3(.54,.65,.72),.43);
         albedo*=colour.r;
     }
     if(kind==1){
-        vec3 grass=texture(terrainMaps,vec3(p*.18,3)).rgb*vec3(.68,.91,.52);
-        vec3 gravel=texture(terrainMaps,vec3(p*.32,2)).rgb;
-        vec3 asphalt=texture(terrainMaps,vec3(p*.5,1)).rgb*.48;
+        vec3 grass=groundMap(p,dx,dy,.18,3)*vec3(.68,.91,.52);
+        vec3 gravel=groundMap(p,dx,dy,.32,2);
+        vec3 asphalt=groundMap(p,dx,dy,.5,1)*.48;
         float x=abs(p.x);
         albedo=mix(grass,gravel,1.-smoothstep(25.,36.,length(p)));
         float edge=1.-smoothstep(.045,.065,abs(x-3.22));
@@ -469,18 +576,23 @@ void main(){
     float nd=max(0.,dot(n,sun));
     float lit=visibility(n,nd);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
-    float skyWeight=.5+.5*n.y;
-    vec3 ambient=mix(vec3(.26,.238,.205),vec3(.40,.445,.50),skyWeight);
-    vec3 c=pow(max(albedo,vec3(0.)),vec3(2.2))*(ambient+vec3(1.02,.95,.835)*lit*nd);
+    vec3 ambient=indirect(n);
+    vec3 base=linearColour(albedo);
+    vec3 c=base*ambient+reflectance(base,n,normalize(view),sun)*sunlight()*lit;
+    if(dot(lampAxis,lampAxis)>.5){
+        c+=beam(lampLeft,base,n,normalize(view))+beam(lampRight,base,n,normalize(view));
+        if(kind==32 && min(distance(world,lampLeft),distance(world,lampRight))<.15)
+            c+=vec3(5.,4.,3.);
+    }
     if(mode==4) c+=muzzleFlash*vec3(.38,.15,.04);
-    c=pow(c,vec3(1./2.2));
+
     // Approximate spill from the six overhead fixtures in each shed.
     vec3 local=world-(world.x<0. ? vec3(-14.,0.,-12.) : vec3(19.,0.,-9.));
     if(!gridRange && abs(local.x)<6.4 && abs(local.z)<6. && world.y<5.){
         vec3 lamp=vec3(sign(local.x)*3.1,4.78,round(local.z/4.)*4.)-local;
         float falloff=max(0.,dot(n,lamp))*inversesqrt(.01+dot(lamp,lamp));
         if(abs(local.z+4.)<1.8 && world.y<2.5) falloff*=.15;
-        c+=albedo*vec3(.65,.63,.53)*falloff/(1.+.055*dot(lamp,lamp));
+        c+=base*vec3(.65,.63,.53)*falloff/(1.+.055*dot(lamp,lamp));
     }
     if(kind==8){
         float r=length(vec2(abs(world.x)-3.1,world.y-1.56));
@@ -494,7 +606,7 @@ void main(){
         if(abs(uv.x-uv.y)<.115 || max(uv.x,uv.y)>.66) c=vec3(.99,.72,.16);
     }
     if(kind==7) c=vec3(1.,.99,.91);
-    if(kind==4) c=mix(colour,sky(reflect(-normalize(view),n)),.39);
+    if(kind==4) c=mix(base,sky(reflect(-normalize(view),n)),.39);
 
     for(int i=0;i<lightCount;++i){
         vec3 delta=ignition[i].xyz-world;
@@ -502,8 +614,7 @@ void main(){
         float exposure=ignition[i].w*max(0.,dot(n,delta)*inversesqrt(squared))/(1.+.115*squared);
         c+=vec3(2.9,1.65,.69)*exposure;
     }
-    float fog=1.-exp(-dist*(kind==6?.0049:.0031));
-    outputColour=vec4(mix(c,haze,fog),1.);
+    outputColour=vec4(aerial(c,dist),1.);
 }
 )GLSL";
 } // namespace top::range

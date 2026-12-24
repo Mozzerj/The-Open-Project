@@ -94,7 +94,8 @@ public:
     bool crateInReach() const { return state_.crateInReach(world_,geometry_); }
     ContactView contacts() const { return state_.contacts.view(); }
     const Score& score() const { return state_.score; }
-    auto ticks() const { return clock_.completed(); }
+    float solarHour() const { return world_.daylight.sample(ticks()); }
+    std::int64_t ticks() const { return clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input,
               std::span<const infantry::MotionOrder> orders={}) {
         return clock_.pump(elapsed,[&](auto) {

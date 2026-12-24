@@ -52,7 +52,7 @@ vec4 plume(){
         float direct=exp(-.67*dot(cover,vec3(1.))-.39*density*eddies);
         vec3 albedo=(vec3(.60,.59,.565)*weights.x+vec3(.87,.78,.64)*weights.y+
                      vec3(.52,.395,.265)*weights.z)/density;
-        vec3 lit=albedo*(vec3(.22,.235,.26)+vec3(.92,.87,.77)*direct);
+        vec3 lit=albedo*(indirect(vec3(0.,.5,0.))*.7+sunlight()*direct);
         for(int j=0;j<lightCount;++j){
             vec3 delta=ignition[j].xyz-p;
             lit+=vec3(1.4,.72,.29)*ignition[j].w/(1.+dot(delta,delta));

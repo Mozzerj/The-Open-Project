@@ -11,6 +11,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 // Small OpenGL 3.3 dispatch table. The host supplies current-context symbols.
 namespace top::range {
@@ -44,6 +45,7 @@ using Byte = unsigned char;
  F(void,TexImage3D,UInt,int,int,int,int,int,int,UInt,UInt,const void*) \
  F(void,TexSubImage3D,UInt,int,int,int,int,int,int,int,UInt,UInt,const void*) \
  F(void,TexImage2D,UInt,int,int,int,int,int,UInt,UInt,const void*) \
+ F(void,FramebufferTextureLayer,UInt,UInt,UInt,int,int) \
  F(void,GenFramebuffers,int,UInt*) F(void,BindFramebuffer,UInt,UInt) \
  F(void,FramebufferTexture2D,UInt,UInt,UInt,UInt,int) F(UInt,CheckFramebufferStatus,UInt) \
  F(void,DrawBuffer,UInt) F(void,ReadBuffer,UInt) \
@@ -192,30 +194,63 @@ class Renderer {
         GenerateMipmap(arrayTarget);
         ActiveTexture(0x84C0);
     }
-    Vec shadowCentre{};
+    UInt target{},radiance{},sceneDepth{};
+    int targetWidth{},targetHeight{};
+    void beginScene(int w,int h) {
+        if(!target) {
+            GenFramebuffers(1,&target);
+            GenTextures(1,&radiance);
+            GenTextures(1,&sceneDepth);
+        }
+        BindFramebuffer(framebuffer,target);
+        ActiveTexture(0x84C7);
+        if(w!=targetWidth || h!=targetHeight) {
+            for(auto id:{radiance,sceneDepth}) {
+                bool rgb=id==radiance;
+                BindTexture(texture,id);
+                TexImage2D(texture,0,rgb ? 0x881A : 0x81A6,w,h,0,rgb ? 0x1908 : 0x1902,0x1406,nullptr);
+                for(UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2600);
+                FramebufferTexture2D(framebuffer,rgb ? 0x8CE0 : 0x8D00,texture,id,0);
+            }
+            if(CheckFramebufferStatus(framebuffer)!=0x8CD5)
+                throw std::runtime_error("HDR framebuffer incomplete");
+            targetWidth=w;
+            targetHeight=h;
+        }
+        BindTexture(texture,0);
+        ActiveTexture(0x84C0);
+    }
+    void resolveScene() {
+        BindFramebuffer(framebuffer,0);
+        ActiveTexture(0x84C7);
+        BindTexture(texture,radiance);
+        ActiveTexture(0x84C0);
+        Disable(depth_test);
+        Uniform1i(mode,16);
+        DrawArrays(triangles,0,3);
+    }
+    static constexpr int resolution=1536;
+    static constexpr UInt layers=0x8C1A;
+    using Regions=std::array<std::array<float,4>,2>;
+    Regions cachedMaps{};
+    Vec cachedSun{};
     bool movingShadow{};
     void bake() {
         GenTextures(1,&shadow);
-        BindTexture(texture,shadow);
-        TexImage2D(texture,0,0x81A6,2048,2048,0,0x1902,0x1405,nullptr);
-        for (UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601); // linear
-        for (UInt key:{0x2802,0x2803}) TexParameteri(texture,key,0x812F); // clamp
-        TexParameteri(texture,0x884C,0x884E); // depth comparison
-        BindTexture(texture,0);
+        BindTexture(layers,shadow);
+        TexImage3D(layers,0,0x81A6,resolution,resolution,2,0,0x1902,0x1405,nullptr);
+        for(UInt key:{0x2800,0x2801}) TexParameteri(layers,key,0x2601);
+        for(UInt key:{0x2802,0x2803}) TexParameteri(layers,key,0x812F);
+        TexParameteri(layers,0x884C,0x884E);
+        BindTexture(layers,0);
         GenFramebuffers(1,&fbo);
         BindFramebuffer(framebuffer,fbo);
-        FramebufferTexture2D(framebuffer,0x8D00,texture,shadow,0);
+        FramebufferTextureLayer(framebuffer,0x8D00,shadow,0,0);
         DrawBuffer(0);
         ReadBuffer(0);
-        if (CheckFramebufferStatus(framebuffer)!=0x8CD5)
+        if(CheckFramebufferStatus(framebuffer)!=0x8CD5)
             throw std::runtime_error("Shadow framebuffer incomplete");
-        Viewport(0,0,2048,2048);
-        Enable(depth_test);
-        Clear(depth_bit);
-        Uniform1i(mode,0);
-        DrawArrays(triangles,0,vertices);
         BindFramebuffer(framebuffer,0);
-        BindTexture(texture,shadow);
         check("Shadow pass");
     }
 
@@ -246,6 +281,8 @@ public:
         UseProgram(program);
         Uniform1i(GetUniformLocation(program,"gridRange"),std::any_of(mesh.begin(),mesh.end(),
             [](const Vertex& v){ return v.material==16; }));
+        Uniform1i(GetUniformLocation(program,"survey"),std::any_of(mesh.begin(),mesh.end(),
+            [](const Vertex& v){ return v.material==19; }));
         lowReady=GetUniformLocation(program,"lowReady");
         muzzleDepth=GetUniformLocation(program,"muzzleDepth");
         muzzleFlash=GetUniformLocation(program,"muzzleFlash");
@@ -274,6 +311,7 @@ public:
         lateral=GetUniformLocation(program,"rightDir");
         aspect=GetUniformLocation(program,"aspect");
         Uniform1i(GetUniformLocation(program,"shadowMap"),0);
+        Uniform1i(GetUniformLocation(program,"radiance"),7);
         loadTerrain();
         hitCount=GetUniformLocation(program,"hitCount");
         hitList=GetUniformLocation(program,"hits[0]");
@@ -328,6 +366,9 @@ public:
     Renderer& operator=(const Renderer&)=delete;
     ~Renderer() {
         UseProgram(0);
+        DeleteFramebuffers(1,&target);
+        DeleteTextures(1,&radiance);
+        DeleteTextures(1,&sceneDepth);
         DeleteFramebuffers(1,&fbo);
         DeleteTextures(1,&densityMap);
         DeleteTextures(1,&curlMap);
@@ -358,6 +399,14 @@ public:
         bool pip=frame.pip;
         if (width<=0 || height<=0) return;
         static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
+        UseProgram(program);
+        BindVertexArray(vao);
+        Disable(0x8DB9); // The resolve performs sRGB encoding.
+        ActiveTexture(0x84C6);
+        BindTexture(0x8C1A,terrainMaps);
+        ActiveTexture(0x84C1);
+        BindTexture(texture,sheet);
+        ActiveTexture(0x84C0);
         Uniform1i(hitCount,score.count);
         if (score.count) Uniform3fv(hitList,score.count,&score.hits.front().x);
         bool present=!animated.empty();
@@ -368,27 +417,48 @@ public:
             uploadedRevision=frame.actorRevision;
         }
         auto at=p.camera();
-        Vec centre{std::round(at.x/32)*32,0,std::round(at.z/32)*32};
-        if(upload || present!=movingShadow || shadowCentre!=centre) {
-            movingShadow=present;
-            shadowCentre=centre;
-            Uniform3f(GetUniformLocation(program,"shadowOrigin"),centre.x,0,centre.z);
-            BindTexture(texture,0);
-            BindFramebuffer(framebuffer,fbo);
-            Viewport(0,0,2048,2048);
-            Enable(depth_test);
-            Clear(depth_bit);
-            Uniform1i(mode,0);
-            BindVertexArray(vao);
-            DrawArrays(triangles,0,vertices);
-            if(present) {
-                BindVertexArray(actorVao);
-                DrawArrays(triangles,0,int(animated.size()));
-                BindVertexArray(vao);
-            }
-            BindFramebuffer(framebuffer,0);
-            BindTexture(texture,shadow);
+        Vec sun=frame.lighting.sunlight();
+        Uniform1f(GetUniformLocation(program,"sceneExposure"),frame.lighting.exposure);
+        Uniform3f(GetUniformLocation(program,"sun"),sun.x,sun.y,sun.z);
+        auto vectorUniform=[&](const char* name,Vec v) {
+            Uniform3f(GetUniformLocation(program,name),v.x,v.y,v.z);
+        };
+        vectorUniform("lampLeft",frame.lamps.left);
+        vectorUniform("lampRight",frame.lamps.right);
+        vectorUniform("lampAxis",frame.lamps.direction);
+        Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
+        // Fixed extents and depth origin. Camera motion shifts each map by
+        // integral light-space texels only, independent of yaw and FOV.
+        Regions maps{};
+        for(int i=0;i<2;++i) {
+            float radius=i ? 160.f : 24.f, step=2*radius/resolution;
+            auto snap=[&](Vec axis){return step*std::round(infantry::dot(p.camera(),axis)/step);};
+            maps[i]={snap(sx),snap(sy),radius,0};
         }
+        if(upload || present!=movingShadow || cachedMaps!=maps || cachedSun!=sun) {
+            movingShadow=present;
+            cachedSun=sun;
+            cachedMaps=maps;
+            Uniform4fv(GetUniformLocation(program,"maps[0]"),2,maps[0].data());
+            BindTexture(layers,0);
+            BindFramebuffer(framebuffer,fbo);
+            Viewport(0,0,resolution,resolution);
+            Enable(depth_test);
+            Uniform1i(mode,0);
+            for(int i=0;i<2;++i) {
+                FramebufferTextureLayer(framebuffer,0x8D00,shadow,0,i);
+                Uniform1i(GetUniformLocation(program,"layer"),i);
+                Clear(depth_bit);
+                DrawArrays(triangles,0,vertices);
+                if(present) {
+                    BindVertexArray(actorVao);
+                    DrawArrays(triangles,0,int(animated.size()));
+                    BindVertexArray(vao);
+                }
+            }
+        }
+        BindTexture(layers,shadow);
+        beginScene(width,height);
         auto axis=p.earAxis();
         auto look=p.gaze();
         Viewport(0,0,width,height);
@@ -472,10 +542,6 @@ public:
             // projection needs its own depth values, even for the same mesh.
             if (pip) Clear(depth_bit);
             view(Player::zoom,pip ? diameter*.40f : 0);
-            Disable(depth_test);
-            Uniform1i(mode,3);
-            Uniform3f(instrument,frame.bearing,frame.distance,diameter);
-            DrawArrays(triangles,0,3);
         }
         if (!frame.local.empty()) {
             auto local=frame.local;
@@ -490,9 +556,15 @@ public:
             DrawArrays(triangles,lowerCount,int(local.size())-lowerCount);
             BindVertexArray(vao);
         }
-        if (p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && !p.turned()) {
-            if (gun.flash) particles(7,1);
-            Disable(depth_test);
+        bool aiming=p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && !p.turned();
+        if(aiming && gun.flash) particles(7,1);
+        resolveScene();
+        if(p.observing) {
+            Uniform1i(mode,3);
+            Uniform3f(instrument,frame.bearing,frame.distance,diameter);
+            DrawArrays(triangles,0,3);
+        }
+        if(aiming) {
             Uniform1i(mode,5);
             DrawArrays(triangles,0,3);
         }

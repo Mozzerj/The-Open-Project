@@ -1,0 +1,105 @@
+# Ridge lighting trial · launcher 23
+
+The range is the acceptance scene. Keep Finland, winter assets and the BTR-80
+on hold until the owner checks motion and lighting on the affected Windows GPU.
+
+## Scope and evidence
+
+The owner approved steps 1–10. Master v0.3 sections 1, 2 and 8, correction
+C03 and the [world](../architecture/WORLD.md) and
+[presentation](../architecture/PRESENTATION.md) boundaries apply. The
+mission provides time at the last completed tick. Drawing, camera movement,
+exposure and shadow coverage never change simulation, collision or soil.
+
+1. **Isolation.** Run the same 640 × 360 test before play on WGL and as a
+   required check on EGL. Hold a wall and ground fixed. Compare a plain
+   surface, concrete and mud. Cross the old shadow origin boundary at
+   z = 16 by 0.2 mm. Count red-channel changes of at least three codes
+   inside the crop. Reproject 4,096 fixed ground locations into two views
+   0.22 radians apart and take the mean absolute red difference. This
+   includes pixel resampling error. It cannot identify every source of
+   perceived motion. Even the plain floor showed a large discontinuity.
+2. **Filtering.** Keep the eight existing maps, world coordinates and
+   trilinear mipmaps. Compute gradients before material selection and
+   widen the footprint by 1.8×. A trial with 8× anisotropy and a 1.35×
+   footprint raised the mud error to 1.370 on llvmpipe. The selected
+   setting trades some distant sharpness for stability. Integrate the
+   72 mm grey paint across pixel footprints on both sides of its edge.
+   Yellow paint retains separate geometry. Compare
+   [anisotropic filtering](https://learn.microsoft.com/en-gb/windows/uwp/graphics-concepts/anisotropic-texture-filtering).
+3. **Linear light.** Decode authored base colour after sampling, add
+   illumination in RGBA16F, resolve once with fixed exposure, a smooth
+   highlight shoulder and sRGB encoding. Both optical projections share
+   that target. Reticles, inventory and prompts remain display referred.
+   The colour atlas still filters encoded source bytes. Legacy effects
+   retain artistic intensity values. See [HDR](https://learnopengl.com/Advanced-Lighting/HDR).
+4. **Shadows.** Two 1536² depth layers span 48 and 320 metres. Snap each
+   centre in light space, fix depth origin, correct filter taps for
+   receiver slope and blend at the edges. Camera yaw never changes the
+   grid. Moving casters and sun changes refresh both layers. See
+   [Microsoft's stable projection guidance](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps)
+   and [cascade filtering](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/cascaded-shadow-maps).
+5. **Materials.** Direct light uses GGX, Smith masking and Schlick Fresnel.
+   Roughness presets cover ice, mud, paint, rubber and matte surfaces.
+   No measured material scans, metal maps or reflection probes.
+   [Filament](https://google.github.io/filament/Filament.html) informed
+   the separation of diffuse colour, specular response and exposure.
+6. **Sky and time.** Default noon is repeatable. The optional dusk grid
+   begins at 17 solar hours and advances one hour per 90 simulation
+   seconds. Use an idealised equinox path and approximate extinction,
+   Rayleigh and forward aerosol scattering. The path is not calibrated
+   for Finland. See [Bruneton's atmosphere reference](https://ebruneton.github.io/precomputed_atmospheric_scattering/atmosphere/functions.glsl.html).
+7. **Ambient.** Integrate a broad upper hemisphere from horizon and zenith
+   colours. Estimate ground return in the lower hemisphere. Smoke consumes
+   the same solar light. This approximation can overlight enclosed spaces.
+8. **Local light.** Keep existing shed and transient lights. The running
+   truck supplies two downward-aimed beams from its body transform, including
+   for an external viewer. Beams have a finite range and inverse-square
+   falloff with a near-field limit. Local sources do not cast shadows and
+   can leak through walls.
+9. **Air.** Apply exponential height fog and sample sunlight visibility at
+   eight positions through the first 96 m of the view ray at low sun.
+   No temporal jitter or history buffer. Thin shafts can be missed.
+10. **Acceptance.** Run `python3 tests/build.py --render` on Linux and
+    [the Windows drill](../WINDOWS.md#lighting-and-motion) on the target.
+    The graphics test also requires a genuine blocker shadow, a uniform
+    clear floor, moving caster removal, optical agreement and repeatability.
+
+## Linux measurements
+
+Mesa 25.0.7 llvmpipe, same camera and sample points before and after.
+
+| Surface | Boundary pixels before → after | Turn mean before → after |
+| --- | ---: | ---: |
+| Plain | 421 → 1 | 0.009 → 0.026 |
+| Concrete | 373 → 1 | 0.114 → 0.076 |
+| Mud | 138 → 1 | 0.782 → 0.407 |
+
+The wall sample rose from 61 to 67. The survey stripe measured 82.5 and
+82.1 against 72 beside it. The road measured 117 at noon, 84 at half
+exposure, 65 at 17.5 hours, 5 at night and 221 at night with headlights.
+These are red codes out of 255. Returning to noon reproduced 117.
+
+The two depth maps cost about 18 MiB with four-byte depth storage,
+compared with 16 MiB before. HDR colour and depth add about 23.7 MiB at
+1920 × 1080. The second shadow pass and full-screen resolve add GPU work.
+Software rendering does not establish native frame cost or reproduce the
+reported Windows darkness. Collect the log and inspect motion before
+closing those issues.
+
+## Cost and rebuild checks
+
+A temporary 640 × 360 EGL comparison used the default grid, stationary
+truck, no body, ten yaw steps of 0.045 radians per batch and synchronous
+readback. GCC -O0, Mesa llvmpipe, four raster workers, two warmup frames,
+three batches per process, baseline/new/new/baseline. Median batch mean
+was 27.3 ms/frame at 98bb3a9 and 27.5 ms/frame here. Ranges overlapped
+(22.9–31.4 and 23.6–31.3 ms). With the default worker count a single pair
+gave 19.8 and 25.9 ms/frame. Concurrent build activity, software shading,
+readback and cached shadows limit this comparison. It cannot predict
+moving vehicle, dusk or Windows frame rates.
+
+Recompile the vehicle adapter whenever World changes. Linking a separately
+built test against a stale vehicle.o crashed during validation. The same
+test passed after recompiling the adapter. Both standard launch paths
+already rebuild it. The bundled Jolt library itself is unchanged.

@@ -1,5 +1,6 @@
 // Linux-only optional offscreen OpenGL test. No display server required.
 #include "../src/range/client.hpp"
+#include "../src/range/lighting_probe.hpp"
 #include <fstream>
 #include <string_view>
 #include "../src/range/scene.hpp"
@@ -56,6 +57,7 @@ int main(int argc,char** argv) try {
     auto context=eglCreateContext(d,cfg,nullptr,nullptr);
     CHECK(context && surface && eglMakeCurrent(d,surface,surface,context));
     checkFailedBake();
+    CHECK(lightingProbe(eglGetProcAddress));
     {
         Scene scene;
         // A flat unoccluded surface should never shadow itself. Keep a real

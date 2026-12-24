@@ -188,6 +188,9 @@ need Visual Studio 2022+ or Build Tools with Desktop development with C++,
 a Windows SDK and a driver supporting OpenGL 3.3. Python 3.10+ enables
 additional tests after the window closes. No asset downloads are needed.
 
+The default grid stays at noon. Run `.\Windows-Test.bat dusk` for a
+[sunset and headlight check](docs/WINDOWS.md#lighting-and-motion).
+
 Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
 left or right. The view tilts and dips while your feet stay planted.

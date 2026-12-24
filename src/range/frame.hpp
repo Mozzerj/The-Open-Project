@@ -13,6 +13,7 @@ struct ParticleSprite {
     Vec style;  // material, age in seconds, soft depth flag
     bool operator==(const ParticleSprite&) const = default;
 };
+struct Headlamps { Vec left{},right{},direction{}; };
 struct Light { Vec point; float intensity; };
 struct EffectFrame {
     std::vector<ParticleSprite> particles;
@@ -28,6 +29,16 @@ struct WeaponView {
     Fittings fittings{};
 };
 
+// Mission lighting sampled at the completed simulation tick. Solar hours
+// use an idealised equinox path, independent of camera and frame rate.
+struct Lighting {
+    float hour=12;
+    float exposure=1;
+    Vec sunlight() const {
+        float a=(hour-12)*infantry::pi/12;
+        return infantry::unit(Vec{-.74f,.68f,.38f}*std::cos(a)+Vec{-.38f,0,-.74f}*std::sin(a));
+    }
+};
 // Borrowed from one presentation instance through the synchronous draw.
 struct RenderFrame {
     const Player& player;
@@ -39,5 +50,7 @@ struct RenderFrame {
     std::uint64_t actorRevision;
     int lowerCount;
     const EffectFrame& fx;
+    Lighting lighting{};
+    Headlamps lamps{};
 };
 } // namespace top::range

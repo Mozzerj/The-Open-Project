@@ -1,12 +1,12 @@
 # Ridge follow-up tasks
 
-Open work after the [soil trial](results/ridge-soil.md).
+Open work after the [lighting trial](results/ridge-lighting.md).
 These tasks record gaps and ideas for discussion. Research and agree each
 change with the owner before implementation.
 
 ## Terrain and rendering
 
-- [ ] Verify grey lines, moving shadows and cab lighting on Windows at native resolution.
+- [ ] Run the [noon and dusk checks](WINDOWS.md#lighting-and-motion) on Windows at native resolution before starting Finland.
 - [ ] Tune soil response against reference loads and cross-slope tests. Measure repeated
   tile edits and long sessions before extending the trial to streamed maps.
 - [ ] Integrate the soil codec with future mission saves and replication. Review

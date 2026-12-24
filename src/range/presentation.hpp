@@ -39,7 +39,8 @@ public:
     void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
               bool showBody=true,ContactView contacts={},
-              const Inventory* kit=nullptr,const Projectiles* flight=nullptr,ObjectView objects={},const Truck* vehicle=nullptr,const Soil* soil=nullptr) {
+              const Inventory* kit=nullptr,const Projectiles* flight=nullptr,ObjectView objects={},const Truck* vehicle=nullptr,const Soil* soil=nullptr,
+              Lighting lighting={}) {
         if(width<=0 || height<=0) return;
         bool present=!view.bodies.empty();
         bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
@@ -92,9 +93,15 @@ public:
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;
         const EffectFrame empty;
+        Headlamps lamps;
+        if(vehicle && vehicle->running) {
+            const auto& f=vehicle->body.pose;
+            lamps={f.point({-.75f,.41f,2.3f}),f.point({.75f,.41f,2.3f}),
+                   infantry::unit(f.z-f.y*.095f)};
+        }
         renderer.draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
-                       contacts.stream ? effects.update(contacts,&world.terrain) : empty},width,height);
+                       contacts.stream ? effects.update(contacts,&world.terrain) : empty,lighting,lamps},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {

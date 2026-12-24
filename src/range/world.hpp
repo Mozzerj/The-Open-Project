@@ -30,7 +30,15 @@ struct EquipmentRules {
     std::array<Access,5> permissions{Access::denied,Access::backpack,Access::full,Access::full,Access::full};
     Access operator()(Subject s) const { return permissions.at(int(s)); }
 };
+// Idealised solar hours on the range's 100 Hz mission clock.
+struct DayCycle {
+    float start=12, hoursPerSecond{};
+    float sample(std::int64_t tick) const {
+        return float(std::fmod(start+double(tick)*.01*hoursPerSecond,24.));
+    }
+};
 struct World {
+    DayCycle daylight{};
     EquipmentRules equipment;
     std::optional<Vec> supplyAnchor;
     bool vehicles{},externalCamera{};

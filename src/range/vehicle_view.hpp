@@ -44,6 +44,7 @@ struct UtilityModel {
                                            {.006f,.009f,.004f},0xcbcdb9);
         }
         hull.swap(m.part.mesh);
+        for(auto& vertex:hull) vertex.material=32;
         m.shell({},{{-.14f,0,0},{-.14f,.35f,.35f},{-.105f,.415f,.415f},{.105f,.415f,.415f},
                     {.14f,.35f,.35f},{.14f,0,0}},rubber);
         m.shell({},{{-.153f,0,0},{-.153f,.22f,.22f},{.153f,.22f,.22f},{.153f,0,0}},green);
@@ -52,6 +53,7 @@ struct UtilityModel {
             m.box({.17f*std::sin(a),0,.17f*std::cos(a)},{.041f,.31f,.041f},trim);
         }
         tyre.swap(m.part.mesh);
+        for(auto& vertex:tyre) vertex.material=33;
         m.shell({},{{-.015f,.155f,.155f},{-.015f,.177f,.177f},{.015f,.177f,.177f},
                     {.015f,.155f,.155f},{-.015f,.155f,.155f}},rubber);
         m.box({},{.33f,.036f,.034f},trim);
