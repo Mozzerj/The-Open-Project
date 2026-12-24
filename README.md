@@ -32,12 +32,28 @@ including the casualty on the grid. **F9** resets the range and all equipment. B
 and leg hits with the soldiers moving. The pose responds to contact
 position, incoming direction and speed. Injuries now persist after the flinch.
 
+## Self-care in the inventory
+
+On the default grid, press **F8** once to try a left forearm injury.
+Press **I** and hover over the marked area on your character. With the
+model facing you, its left arm is on your right. Scroll to an action and
+**left-click once** to begin. A drag turns the model instead. You can
+move the pointer away after starting. Right-click or close the inventory
+to cancel. **F9** restores health and gear.
+
+![Self-treatment choices on the worn player model](docs/ridge-self-care.jpg)
+
+The next two **F8** impacts target the right shin and right forearm.
+The drill is grid-only. Player and soldier injuries share wound and
+recovery rules. See the [Windows checks](docs/WINDOWS.md#self-care)
+and [scope and limitations](docs/results/ridge-self-care.md).
+
 ## Medical range test
 
 The patrol and guard can limp, lose the use of an arm, collapse,
 regain consciousness or die. A soldier can be conscious and unable
-to stand. Blood loss continues while you browse inventory. The range
-has no player injuries or visible bleeding yet.
+to stand. Blood loss continues while you browse inventory. There are
+no world-space bleeding effects yet.
 
 Look directly at an injured soldier's limb from within 2.15 m. Use the
 **mouse wheel** to choose an action, **Space** once to start and
@@ -116,14 +132,14 @@ takes its place on the ground.
 
 **[Open gear in a crate](docs/crate-storage.jpg)**. Look at the case
 and press **I**. Click **Open** beside a uniform, vest or backpack.
-Drag items between the left column and your kit. Click **Crate** to
+Drag items between the source column beside the model and your kit. Click **Crate** to
 return to the list. You can drag an item straight onto **Open** to
 store it, or onto the **Crate** back button to leave it loose in the
 case. Dragging the garment itself still swaps it.
 
 **[Open dropped storage](docs/ground-storage.jpg)**. Look at the dropped
 uniform, vest or backpack within 2.15 m. Press **I** and click **Open**
-on its Ground row. Drag items into or out of the left column without
+on its Ground row. Drag items into or out of the source column without
 wearing the gear. Click **Ground** to return to the list. You can also
 drag an item straight onto **Open** to stow it. You can repack accessible magazines in place.
 Only carried magazines supply reloads.
@@ -148,7 +164,7 @@ additional tests after the window closes. No asset downloads are needed.
 Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
 left or right. The view tilts and dips while your feet stay planted.
-**Space** interacts, **V** jumps, **F9** resets, **Tab** releases the mouse,
+**Space** interacts, **V** jumps, **F8** runs a grid injury trial, **F9** resets, **Tab** releases the mouse,
 and **Esc** closes the window and checks the replay.
 
 [Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)

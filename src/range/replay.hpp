@@ -27,8 +27,10 @@ class ReplayTape {
     std::vector<Impact> retired;
     // A reset must not erase evidence of a divergent wound or fall.
     std::vector<infantry::MedicalRoster> retiredMedical;
+    std::vector<infantry::Patient> retiredPlayer;
 public:
-    void beforeReset(const Contacts& log,const infantry::Actors& actors) {
+    void beforeReset(const Contacts& log,const infantry::Actors& actors,const infantry::Patient& health) {
+        retiredPlayer.push_back(health);
         retiredMedical.push_back(actors.medical());
         retired.insert(retired.end(),log.entries.begin(),log.entries.end());
     }
@@ -60,7 +62,7 @@ public:
         for(const auto& r:runs) {
             for(int i=0;i<r.ticks;++i) {
                 if(r.input.keys&reset) {
-                    if(resets>=retiredMedical.size() || retiredMedical[resets++]!=replay.actors.medical())
+                    if(resets>=retiredMedical.size() || retiredPlayer[resets]!=replay.health || retiredMedical[resets++]!=replay.actors.medical())
                         return false;
                     const auto& hits=replay.contacts.entries;
                     if(hits.size()>remaining.size() ||

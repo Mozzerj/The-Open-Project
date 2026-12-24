@@ -14,6 +14,7 @@ layout(location=7) in vec3 extent;
 layout(location=8) in vec3 style;
 flat out vec2 particleInfo;
 uniform vec3 anchor;
+uniform vec3 scroll;
 uniform vec3 lens;
 uniform vec3 forwardDir;
 uniform vec3 rightDir;
@@ -31,10 +32,24 @@ flat out int kind;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
 void main(){
     vec3 up=cross(rightDir,forwardDir);
-    if(mode==12){
+    if(mode==14){
+        float unit=min(lens.x/800.,lens.y/450.);
+        vec3 d=position-vec3(0,.9,0);
+        world=vec3(dot(d.xz,anchor.xy*vec2(1,-1)),d.y,dot(d.xz,anchor.yx));
+        colour=tint;
+        kind=int(material);
+        cloth=pattern;
+        gl_Position=vec4((vec2(scroll.x,0.)+world.xy*scroll.y)*unit/lens.xy,-world.z,1.);
+        return;
+    }
+    if(mode==12 || mode==13){
         vec3 d=anchor-eye;
         float depth=dot(d,forwardDir);
         vec2 centre=vec2(dot(d,rightDir)/aspect,dot(d,up))/(max(depth,.001)*halfFovTan);
+        if(mode==13){
+            centre=anchor.xy*vec2(1.,-1.)*min(lens.x/800.,lens.y/450.)/lens.xy;
+            depth=1.;
+        }
         centre=round(centre*lens.xy)/lens.xy;
         if(depth<=.001 || any(greaterThan(abs(centre),vec2(1.)))){
             gl_Position=vec4(2.,2.,2.,1.);
@@ -187,6 +202,7 @@ vec2 eddy(vec2 p){
 uniform int lightCount;
 uniform vec4 ignition[4];
 uniform vec3 scroll;
+uniform vec4 injuries[6];
 uniform vec3 lens; // centre in pixels, radius zero for a full viewport
 bool glyph(vec2 p,int id){
     const int font[18]=int[18](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000);
@@ -244,7 +260,22 @@ vec3 surfaceColour(){
 }
 vec4 plume();
 void main(){
-    if(mode==12){
+    if(mode==15){ outputColour=vec4(.003,.005,.006,1.); return; }
+    if(mode==14){
+        vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+        float diffuse=max(0.,dot(n,normalize(vec3(-.52,.83,.58))));
+        float edge=pow(1.-abs(n.z),3.);
+        vec3 paint=surfaceColour()*(.66+.68*diffuse)+vec3(.08,.10,.12)*edge;
+        for(int i=0;i<6;++i) if(injuries[i].w>0. && abs(world.z-injuries[i].z)<injuries[i].w){
+            float r=length(world.xy-injuries[i].xy);
+            float mark=1.-smoothstep(.022,.096,r);
+            paint=mix(paint,vec3(.84,.29,.16),mark*.68);
+            paint+=vec3(.42,.23,.11)*(1.-smoothstep(.001,.006,abs(r-.046)));
+        }
+        outputColour=vec4(paint,1.);
+        return;
+    }
+    if(mode==12 || mode==13){
         vec2 p=world.xy;
         vec3 paper=vec3(.96,.97,.93),ink=vec3(.044,.06,.067);
         if(p.x<24.){
@@ -286,14 +317,16 @@ void main(){
         vec2 uv=x<88. ? vec2(x-29.,176.+y) : vec2((x-88.)/size,32.*row+16.+y);
         float label=texture(sheet,uv/vec2(320.,192.)).a;
         if(scroll.y>=0. && y>12. && x<=mix(24.,right,scroll.y)) label=1.;
-        outputColour=vec4(mix(ink,paper,label),fade*mix(.60,.91,emphasis)*(.8+.2*label));
+        float opacity=mode==13 ? mix(.88,.98,emphasis) : mix(.60,.91,emphasis)*(.8+.2*label);
+        vec3 textColour=mode==13 ? paper*mix(.77,1.,emphasis) : paper;
+        outputColour=vec4(mix(ink,textColour,label),fade*opacity);
         return;
     }
     if(mode==11){
-        vec2 uv=(gl_FragCoord.xy-lens.xy)*vec2(1.,-1.)/min(lens.x/640.,lens.y/360.);
-        uv=uv/vec2(1280.,720.)+.5;
+        vec2 uv=(gl_FragCoord.xy-lens.xy)*vec2(1.,-1.)/min(lens.x/800.,lens.y/450.);
+        uv=uv/vec2(1600.,720.)+.5;
         outputColour=any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.))) ?
-            vec4(.025,.04,.055,.8) : texture(sheet,uv);
+            vec4(.024,.039,.051,.33) : texture(sheet,uv);
         return;
     }
     if(mode==10){ outputColour=plume(); return; }

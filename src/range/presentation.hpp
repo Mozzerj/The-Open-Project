@@ -17,6 +17,9 @@ class Presentation {
     std::uint64_t revision{};
     std::size_t bodyVertices{},staticVertices{};
     Inventory lastKit;
+    DynamicMesh portrait;
+    std::uint64_t portraitVersion{};
+    std::array<unsigned,7> supports{};
     bool hadTracer{};
     Effects effects;
     Renderer renderer;
@@ -75,7 +78,41 @@ public:
         float progress=care.active() ? 1.f-float(care.remaining)/care.duration : -1.f;
         renderer.prompt(promptFor(selector,care,anchor.source),anchor.point,selector.slide,progress);
     }
-    void inventory(const PanelState& state) { renderer.inventory(state); }
+    void blackout() { renderer.blackout(); }
+    void inventory(const PanelState& state,const SelfView& view,const infantry::Patient& patient,const Care& care) {
+        renderer.inventory(state);
+        auto& pose=inspectionPose();
+        bool changed=portrait.empty() || portraitVersion!=state.kit.revision || supports!=patient.applied;
+        if(changed) {
+            infantry::Body wearer{};
+            wearer.kit=infantry::Kit::read(state.kit,Store::player);
+            wearer.joints=pose;
+            wearer.applied=patient.applied;
+            portrait.clear();
+            soldierModel(portrait,patrol,wearer,state.kit,body.undershirt);
+            portraitVersion=state.kit.revision;
+            supports=patient.applied;
+        }
+        std::array<float,24> marks{};
+        auto frame=view.camera();
+        if(!patient.wounds.empty()) infantry::anatomy(pose,[&](const infantry::Section& part){
+            for(auto& wound:patient.wounds) {
+                if(wound.part!=part.part || wound.side!=part.side || wound.constricted ||
+                   wound.compressed || wound.dressed || wound.sealed || wound.loss<=0) continue;
+                auto centre=part.joint.get().point((wound.entry+wound.end)*.5f)-frame.o;
+                int index=(int(infantry::siteOf(wound))-1)*4;
+                marks[index]=infantry::dot(centre,frame.x);
+                marks[index+1]=centre.y;
+                marks[index+2]=infantry::dot(centre,frame.z);
+                marks[index+3]=part.region==infantry::Region::torso ? .25f : .15f;
+            }
+        });
+        renderer.portrait(portrait,view,marks,changed);
+        if(!view.choice.options.size || state.selected>=0) return;
+        float progress=view.busy ? 1.f-float(care.remaining)/care.duration : -1.f;
+        renderer.prompt(promptFor(view.choice,care,InteractionAnchor::soldier),
+                        view.busy ? view.lockedPoint : view.point,view.choice.slide,progress);
+    }
     auto omittedLightFrames() const { return renderer.omittedLightFrames(); }
     auto capture(int width,int height) { return renderer.capture(width,height); }
 };

@@ -228,6 +228,7 @@ public:
         constexpr const char* sites[]{"","head","torso","left arm","right arm","left leg","right leg"};
         constexpr const char* reports[]{"","No visible wound","Bleeding","Possible fracture","Treated",
             "Responsive","Unresponsive","Absent","Weak","Rapid","Steady","Laboured","Regular"};
+        margin=0;
         pixels.assign(1280*192,0);
         for(int i=0;i<5;++i) {
             auto action=p.rows[i];
@@ -246,12 +247,19 @@ public:
             pixels[32*i*1280+319]=unsigned((end+11)/2);
         }
         outline(3,6+160,52,20,white,185);
-        text(p.working ? 14 : 9,180,p.working ? "RMB" : "SPACE",12,white,true);
+        text(p.working || p.self ? 14 : 9,180,p.working ? "RMB" : p.self ? "LMB" : "SPACE",12,white,true);
         for(int y=1;y<192;++y) std::copy_n(pixels.data()+y*1280,320,pixels.data()+y*320);
     }
     void paint(const PanelState& s) {
         pixels.resize(s.width*s.height);
-        box(0,0,1280,720,0x060a0d,85);
+        margin=320;
+        box(-margin,0,s.width,s.height,0x060a0d,85);
+        box(-304,60,304,593,base,194);
+        outline(-304,60,304,593,edge,100);
+        text(-288,89,"Self care",18,white,true);
+        text(-121,88,"Drag to rotate",14,dim);
+        box(-304,665,304,44,base,178);
+        text(-288,692,"Wheel to select    /    Click to start",15,accent,true);
         equipment(s);
         for(int c=0;c<4;++c) storage(s,c);
         footer(s);

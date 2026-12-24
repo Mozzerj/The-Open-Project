@@ -55,6 +55,7 @@ class Renderer {
 #define DECLARE(ret,name,...) ret (RANGE_CALL *name)(__VA_ARGS__) = nullptr;
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
+    UInt portraitVao{},portraitBuffer{};
     UInt spriteVao{},spriteBuffer{};
     SmokeGrid smoke;
     UInt densityMap{},curlMap{};
@@ -65,7 +66,7 @@ class Renderer {
     PanelState cachedPanel;
     bool panelValid{};
     std::optional<InteractionPrompt> cachedPrompt;
-    UInt sheet{},actorVao{},actorBuffer{},bodyVao{},bodyBuffer{};
+    UInt promptTexture{},sheet{},actorVao{},actorBuffer{},bodyVao{},bodyBuffer{};
     std::uint64_t uploadedRevision{},skippedLights{};
     void layout(int stride=sizeof(Vertex)) {
         for (UInt i=0;i<3;++i) {
@@ -84,7 +85,7 @@ class Renderer {
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
     int pose{},status{},lowReady{},ignition{};
-    int anchor{},scroll{},scale{},instrument{},lens{},muzzleFlash{},muzzleDepth{};
+    int injuries{},anchor{},scroll{},scale{},instrument{},lens{},muzzleFlash{},muzzleDepth{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
     static constexpr UInt texture=0x0DE1, framebuffer=0x8D40, depth_test=0x0B71;
@@ -240,6 +241,7 @@ public:
         createTurbulence();
         status=GetUniformLocation(program,"status");
         lens=GetUniformLocation(program,"lens");
+        injuries=GetUniformLocation(program,"injuries[0]");
         anchor=GetUniformLocation(program,"anchor");
         scroll=GetUniformLocation(program,"scroll");
         scale=GetUniformLocation(program,"halfFovTan");
@@ -255,9 +257,12 @@ public:
         Uniform1i(GetUniformLocation(program,"sheet"),1);
         GenTextures(1,&sheet);
         ActiveTexture(0x84C1);
-        BindTexture(texture,sheet);
-        for (UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601);
-        for (UInt key:{0x2802,0x2803}) TexParameteri(texture,key,0x812F);
+        GenTextures(1,&promptTexture);
+        for(auto id:{promptTexture,sheet}) {
+            BindTexture(texture,id);
+            for (UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601);
+            for (UInt key:{0x2802,0x2803}) TexParameteri(texture,key,0x812F);
+        }
         ActiveTexture(0x84C0);
         GenVertexArrays(1,&vao);
         BindVertexArray(vao);
@@ -276,6 +281,11 @@ public:
         BindVertexArray(actorVao);
         GenBuffers(1,&actorBuffer);
         BindBuffer(0x8892,actorBuffer);
+        bodyLayout();
+        GenVertexArrays(1,&portraitVao);
+        BindVertexArray(portraitVao);
+        GenBuffers(1,&portraitBuffer);
+        BindBuffer(0x8892,portraitBuffer);
         bodyLayout();
         GenVertexArrays(1,&spriteVao);
         BindVertexArray(spriteVao);
@@ -300,8 +310,11 @@ public:
         DeleteTextures(1,&curlMap);
         DeleteTextures(1,&turbulence);
         DeleteTextures(1,&depthCopy);
+        DeleteTextures(1,&promptTexture);
         DeleteTextures(1,&sheet);
         DeleteTextures(1,&shadow);
+        DeleteVertexArrays(1,&portraitVao);
+        DeleteBuffers(1,&portraitBuffer);
         DeleteVertexArrays(1,&spriteVao);
         DeleteBuffers(1,&spriteBuffer);
         DeleteVertexArrays(1,&bodyVao);
@@ -439,7 +452,6 @@ public:
         }
         if (frame.review) {
             if (cachedShots!=gun.shots || cachedScore!=score) {
-                cachedPrompt.reset();
                 panelValid=false;
                 Card card(score,gun.shots);
                 ActiveTexture(0x84C1);
@@ -455,27 +467,50 @@ public:
         check("Scene");
     }
     void prompt(const InteractionPrompt& p,Vec point,float slide,float progress) {
+        ActiveTexture(0x84C1);
+        BindTexture(texture,promptTexture);
         if(cachedPrompt!=p) {
             panel.prompt(p);
-            ActiveTexture(0x84C1);
             TexImage2D(texture,0,0x8058,320,192,0,0x1908,0x1401,panel.pixels.data());
-            ActiveTexture(0x84C0);
             cachedPrompt=p;
-            panelValid=false;
-            cachedShots=-1;
         }
         Disable(depth_test);
         Enable(0x0BE2);
         BlendFunc(0x0302,0x0303);
         Uniform3f(anchor,point.x,point.y,point.z);
         Uniform3f(scroll,slide,progress,p.rows[2]==Action::equipment ? 1.f : 0.f);
-        Uniform1i(mode,12);
+        Uniform1i(mode,p.self ? 13 : 12);
         DrawArrays(triangles,0,6);
         Disable(0x0BE2);
+        BindTexture(texture,sheet);
+        ActiveTexture(0x84C0);
         check("Interaction prompt");
     }
+    void blackout() {
+        Disable(depth_test);
+        Uniform1i(mode,15);
+        DrawArrays(triangles,0,3);
+    }
+    void portrait(std::span<const infantry::BodyVertex> mesh,const SelfView& view,
+                  const std::array<float,24>& marks,bool upload) {
+        BindVertexArray(portraitVao);
+        if(upload) {
+            BindBuffer(0x8892,portraitBuffer);
+            BufferData(0x8892,mesh.size_bytes(),mesh.data(),0x88E0);
+        }
+        auto frame=view.camera();
+        Uniform3f(anchor,frame.x.x,frame.z.x,0);
+        Uniform3f(scroll,view.centre,view.scale,0);
+        Uniform4fv(injuries,6,marks.data());
+        Enable(depth_test);
+        Clear(depth_bit);
+        Uniform1i(mode,14);
+        DrawArrays(triangles,0,int(mesh.size()));
+        Disable(depth_test);
+        BindVertexArray(vao);
+        check("Inventory body");
+    }
     void inventory(const PanelState& state) {
-        cachedPrompt.reset();
         // Score and inventory overlays are mutually exclusive on unit 1.
         if(!panelValid || state!=cachedPanel) {
             panel.paint(state);

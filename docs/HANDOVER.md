@@ -1,3 +1,17 @@
+# Ridge · Inventory self-care · 24 December 2026
+
+The grid now has an F8 injury drill. I opens the equipped model, the
+wheel previews treatment and a single click starts it. Drag to rotate.
+See [evidence and limitations](results/ridge-self-care.md) and the
+[Windows playtest](WINDOWS.md#self-care). Start with **player_health.hpp**,
+**simulation.hpp**, **self_view.hpp**, **inventory_menu.hpp** and
+**presentation.hpp**. The simulation owns the injury, item and timer.
+Incoming projectile paths must specify **RoundSource::incoming**.
+
+Next, verify native Windows mouse behaviour and text at the player's
+usual resolution. No hostile firing AI or advanced treatments were added.
+Discuss further medical scope before implementation.
+
 # Ridge · World interaction prompts · 24 December 2026
 
 The shared Space prompt now follows posed body sections, the supply case

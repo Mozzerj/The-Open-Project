@@ -10,6 +10,30 @@ You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
+## Self-care
+
+1. Start the default grid with `.\Windows-Test.bat`. From a fresh
+   **F9** reset, press **F8** once, then **I**. Look for a muted mark
+   on the model’s left forearm, on your right as you face it.
+2. Hover over the forearm. Compare the [prompt](ridge-self-care.jpg)
+   with the in-world one. Scroll both ways and check the middle option
+   matches the preview. Scrolling over a long case list should move the
+   list alone. Drag the model around to see the pack and rifle. No
+   treatment should start from a drag.
+3. Select **Pressure dressing**, left-click once and move the mouse away.
+   Check the progress line continues. Right-click before it finishes.
+   Open the medical pouch in your uniform and confirm the dressing remains.
+4. Repeat to completion. Check for the wrap and one fewer supply in the
+   pouch. Reopening inventory should preserve the result. Remove or swap
+   clothing, equipment or the backpack and check the model updates.
+5. Reset. Press **F8** twice for the arm and shin. Check that jumping is
+   impaired. A third impact in quick succession can knock you unconscious.
+   The screen goes dark and treatment is unavailable. Use **F9** to reset.
+   Leave **F6** off during this test so the medical clock keeps running.
+6. Exit with **Esc** outside inventory. Check the replay verdict in
+   Windows-Test.log. If a click lands on the wrong limb, record the
+   window dimensions and rotation angle along with a screenshot.
+
 ## Interaction and ammunition boxes
 
 1. Run `.\Windows-Test.bat` from PowerShell. Face empty space and press
@@ -32,7 +56,7 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 1. In PowerShell, run `.\Windows-Test.bat`. Move about a metre right
    and look down at the casualty’s chest. Check the [prompt](range-interaction.jpg)
    disappears when you turn away and returns when you look back.
-2. Press **Space**, open the field vest on the left and move its magazine
+2. Press **Space**, open the field vest beside the model and move its magazine
    to your backpack. Reserve ammunition should rise from 60 to 80.
    Go back, drag the rifle to your primary slot and check that your
    original rifle appears on the casualty. Remove the helmet and close
@@ -81,7 +105,7 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
 1. Reset with **F9**, look down just ahead of your feet and press **I**.
    Drag the patrol backpack header to **Ground**. Click **Open** beside
-   the backpack. The left column should show the canteen, brake and grip.
+   the backpack. The source column should show the canteen, brake and grip.
    The backpack slot should still be empty.
 2. Move the canteen into the vest. Check that it occupies 1.2 L.
    Return the canteen and click **Ground**. The backpack should list

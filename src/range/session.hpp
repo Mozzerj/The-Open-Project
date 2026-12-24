@@ -35,6 +35,8 @@ public:
         }
         return result;
     }
+    const infantry::Patient& health() const { return state_.health; }
+    Options selfOptions(Site site) const { return state_.selfOptions(world_,site); }
     const Care& care() const { return state_.care; }
     Nearby nearby() const { return interactionFocus(true).nearby; }
     Result lastTransfer() const { return state_.lastTransfer; }
@@ -44,13 +46,14 @@ public:
     auto ticks() const { return clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input) {
         return clock_.pump(elapsed,[&](auto) {
-            if(input.keys&reset) tape_.beforeReset(state_.contacts,state_.actors);
+            if(input.keys&reset) tape_.beforeReset(state_.contacts,state_.actors,state_.health);
             if(!state_.tick(world_,geometry_,input)) return false;
             tape_.record(input,state_);
             input.toggleFreeze=input.toggleInfantry=false;
             input.selectRifle=input.selectOptics=input.fire=input.reload=false;
             input.transfer={};
             input.use={};
+            input.testInjury=false;
             input.cancelWork=false;
             input.mx=input.my=0;
             input.keys &= ~(jump|reset);

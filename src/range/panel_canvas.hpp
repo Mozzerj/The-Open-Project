@@ -118,9 +118,11 @@ class PanelCanvas {
         return (a<<24)|((c&255)<<16)|(c&0xff00)|(c>>16);
     }
 protected:
+    int margin{};
     void blend(int x,int y,unsigned c,float opacity) {
-        if(unsigned(x)>=w || unsigned(y)>=h || opacity<=0) return;
-        auto& dst=pixels[y*w+x];
+        x+=margin;
+        if(unsigned(x)>=unsigned(w+margin) || unsigned(y)>=h || opacity<=0) return;
+        auto& dst=pixels[y*(w+margin)+x];
         if(opacity>=1) { dst=rgba(c); return; }
         unsigned src=rgba(c),a=unsigned(opacity*255+.5f),b=255-a;
         dst=((((src&0xff00ff)*a+(dst&0xff00ff)*b+0x800080)>>8)&0xff00ff) |
@@ -146,10 +148,10 @@ protected:
         for(auto p:it->second) blend(x+p.x,baseline+p.y-30,tint,float(p.alpha)/255);
     }
     void box(int x,int y,int width,int height,unsigned c,unsigned a=255) {
-        int lo=std::max(0,x),hi=std::min(w,x+width);
+        int lo=std::max(-margin,x),hi=std::min(w,x+width);
         if(hi<=lo) return;
         for(int j=std::max(0,y);j<std::min(h,y+height);++j)
-            std::fill_n(pixels.data()+j*w+lo,hi-lo,rgba(c,a));
+            std::fill_n(pixels.data()+j*(w+margin)+margin+lo,hi-lo,rgba(c,a));
     }
     void line(int x,int y,int x2,int y2,float thickness,unsigned c) {
         int p=int(thickness*.5f)+1;

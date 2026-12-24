@@ -19,7 +19,7 @@ inline int supplyFor(const Inventory& kit,int host,Item kind) {
             if(root.host!=owner || !wearable(root)) continue;
             if(best<0 || kit.access(kit.where(i))<kit.access(kit.where(best))) best=i;
         }
-        if(best>=0) return best;
+        if(best>=0 || owner==Store::player) return best;
     }
     return -1;
 }

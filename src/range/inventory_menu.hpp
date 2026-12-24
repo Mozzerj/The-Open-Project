@@ -1,6 +1,6 @@
 #pragma once
 #include "inventory.hpp"
-#include "interaction.hpp"
+#include "self_view.hpp"
 #include <algorithm>
 
 namespace top::range {
@@ -29,7 +29,7 @@ struct PanelState {
     Result result{};
     bool operator==(const PanelState&) const = default;
 
-    static constexpr int width=1280,height=720,top=294,row=50,rows=7;
+    static constexpr int width=1600,height=720,top=294,row=50,rows=7;
     static constexpr Store sockets[]{Store::head,Store::eyes,Store::radio,Store::compass};
     static constexpr int leftEdge(int col) { return 16+315*col; }
     static constexpr Store mounts[]{Store::muzzle,Store::rail,Store::optic};
@@ -77,6 +77,30 @@ struct PanelState {
 struct InventoryMenu {
     PanelState state;
     Selector selector;
+    SelfView self;
+    int cursorX{},cursorY{};
+    // The gear sheet occupies the right 1280 units, the model the left 320.
+    void pointer(int px,int py,int w,int h) {
+        if(w<=0 || h<=0) return;
+        double scale=std::min(w/1600.,h/900.);
+        cursorX=int(std::lround((px-w*.5)/scale));
+        cursorY=int(std::lround((py-h*.5)/scale));
+        self.move(cursorX,cursorY);
+        point(cursorX+480,cursorY+360,1280,720);
+    }
+    void press() {
+        if(self.busy || waiting || state.loading || state.kit.work.active()) return;
+        if(self.over && state.selected<0) self.down(cursorX,cursorY);
+        else down();
+    }
+    void release(Input& input,bool single=false) {
+        if(self.pressed) self.up(input.use);
+        else if(!self.busy) up(input.transfer,single);
+    }
+    void scroll(int delta) {
+        if(self.over) self.choice.wheel(delta);
+        else if(!self.pressed) wheel(delta>0 ? -1 : 1);
+    }
     bool open{},waiting{},canInteract{};
     int pressed=-1;
     bool overFilter{},overTab{},switching{};
@@ -122,7 +146,7 @@ struct InventoryMenu {
         state.loading=loading;
         for(int c=0;c<4;++c) state.scroll[c]=std::min(state.scroll[c],state.maxScroll(c));
     }
-    void cancel() { state.selected=pressed=-1; state.result=Result::ok; }
+    void cancel() { self.pressed=self.dragged=false; state.selected=pressed=-1; state.result=Result::ok; }
     void wheel(int direction) {
         if(state.column==Store::none) return;
         for(int c=0;c<4;++c) if(state.storage(c)==state.column)

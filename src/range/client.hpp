@@ -29,8 +29,9 @@ public:
         sounds.update(audio.mixer,!muted && audio.available(),geometry,listener,
                       weaponSounds(simulation.weapon(),simulation.inventory().fittings()),actors.footPhase(),contacts);
         audio.update(listener);
-        bool browsing=menu && menu->open;
-        bool hint=!review && !listener.observing && listener.aim<.05f && !simulation.weapon().loading;
+        bool awake=simulation.health().vitals.awake();
+        bool browsing=menu && menu->open && awake;
+        bool hint=awake && !review && !listener.observing && listener.aim<.05f && !simulation.weapon().loading;
         auto focus=browsing || hint ? simulation.interactionFocus(browsing) : InteractionFocus{};
         auto& care=simulation.care();
         if(menu) {
@@ -42,10 +43,12 @@ public:
                           review,actors.view(),true,contacts,&simulation.inventory(),&simulation.flight());
         if(menu && menu->canInteract && width>0 && height>0)
             presentation.prompt(listener,actors.view(),simulation.inventory(),focus,menu->selector,care);
-        if(menu && menu->open && width>0 && height>0) {
+        if(!awake && width>0 && height>0) presentation.blackout();
+        if(browsing && width>0 && height>0) {
             menu->sync(simulation.inventory(),focus.crate(),
                        simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1,focus.nearby);
-            presentation.inventory(menu->state);
+            menu->self.sync(simulation,std::chrono::duration<float>(elapsed).count());
+            presentation.inventory(menu->state,menu->self,simulation.health(),care);
         }
     }
 };

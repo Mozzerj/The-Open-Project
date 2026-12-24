@@ -57,6 +57,7 @@ unsigned key_for(WPARAM key) {
 
 void closeInventory() {
     inventoryMenu={};
+    controls.use={};
     controls.transfer={};
     controls.cancelWork=true;
     SetCursor(nullptr);
@@ -70,17 +71,18 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             case WM_LBUTTONUP: {
                 RECT r{};
                 GetClientRect(window,&r);
-                inventoryMenu.point(short(LOWORD(data)),short(HIWORD(data)),r.right,r.bottom);
+                inventoryMenu.pointer(short(LOWORD(data)),short(HIWORD(data)),r.right,r.bottom);
                 if(msg==WM_LBUTTONDOWN) {
-                    inventoryMenu.down();
-                } else if(msg==WM_LBUTTONUP) inventoryMenu.up(controls.transfer,(key&MK_SHIFT)!=0);
+                    inventoryMenu.press();
+                } else if(msg==WM_LBUTTONUP) inventoryMenu.release(controls,(key&MK_SHIFT)!=0);
                 return 0;
             }
             case WM_MOUSEWHEEL:
-                inventoryMenu.wheel(short(HIWORD(key))>0 ? -1 : 1);
+                inventoryMenu.scroll(short(HIWORD(key)));
                 return 0;
             case WM_RBUTTONDOWN:
                 inventoryMenu.cancel();
+                controls.use={};
                 controls.transfer={};
                 controls.cancelWork=true;
                 return 0;
@@ -89,6 +91,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                 if(!(data&(1L<<30)) && (key=='I' || key==VK_ESCAPE)) {
                     closeInventory();
                 } else if(key==VK_TAB) capture(window,false);
+                else if(key==VK_F8 && !(data&(1L<<30))) controls.testInjury=true;
                 else if(key==VK_F9) { inventoryMenu={}; controls.keys=reset; SetCursor(nullptr); }
                 return 0;
             case WM_SETCURSOR:
@@ -171,6 +174,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                     if (key=='P') pip=!pip;
                     if (key==VK_F6) controls.toggleFreeze=!controls.toggleFreeze;
                     if (key==VK_F7) controls.toggleInfantry=!controls.toggleInfantry;
+                    if (key==VK_F8) controls.testInjury=true;
                     if (key==VK_F9) controls.keys|=reset;
                 }
             }

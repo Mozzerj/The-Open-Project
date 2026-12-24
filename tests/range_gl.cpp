@@ -527,10 +527,13 @@ int main(int argc,char** argv) try {
         inventoryFrame();
         menu.open=true;
         inventoryFrame();
+        auto gearPoint=[&](int x,int y) {
+            menu.pointer(int(std::lround((x+320)*w/1600.)),int(std::lround((y+90)*h/900.)),w,h);
+        };
         auto exchange=[&](int x,int y,int destX,int destY) {
-            menu.point(x,y,w,h);
+            gearPoint(x,y);
             menu.down();
-            menu.point(destX,destY,w,h);
+            gearPoint(destX,destY);
             menu.up(look.transfer);
             return inventoryFrame();
         };
@@ -558,9 +561,9 @@ int main(int argc,char** argv) try {
         CHECK(test.inventory().stowed(contentsOf(22)));
         exchange(80,469,400,262);
         CHECK(test.inventory()==Inventory(true));
-        menu.point(699,302,w,h);
+        gearPoint(699,302);
         menu.down();
-        menu.point(1025,440,w,h);
+        gearPoint(1025,440);
         menu.up(look.transfer);
         CHECK(look.transfer.id==1 && look.transfer.to==contentsOf(21));
         auto moved=inventoryFrame();
@@ -575,9 +578,9 @@ int main(int argc,char** argv) try {
         CHECK(inventoryFrame()==moved);
         // Move the brake from the pack to the physical muzzle slot.
         // Row zero now holds the magazine just transferred from the vest.
-        menu.point(1030,415,w,h);
+        gearPoint(1030,415);
         menu.down();
-        menu.point(410,190,w,h);
+        gearPoint(410,190);
         menu.up(look.transfer);
         CHECK(look.transfer.id==15 && look.transfer.to==Store::muzzle);
         inventoryFrame();
@@ -595,9 +598,9 @@ int main(int argc,char** argv) try {
             return bay.capture(w,h);
         };
         auto withSight=scoped(test.inventory());
-        menu.point(830,190,w,h);
+        gearPoint(830,190);
         menu.down();
-        menu.point(1030,515,w,h);
+        gearPoint(1030,515);
         menu.up(look.transfer);
         CHECK(look.transfer.id==14 && look.transfer.to==contentsOf(21));
         CHECK(test.pump(std::chrono::milliseconds(10),look));
@@ -618,9 +621,9 @@ int main(int argc,char** argv) try {
         inventoryFrame();
         CHECK(menu.state.ground);
         auto drag=[&](int x,int y,int a,int b) {
-            menu.point(x,y,w,h);
+            gearPoint(x,y);
             menu.down();
-            menu.point(a,b,w,h);
+            gearPoint(a,b);
             menu.up(look.transfer);
         };
         drag(1050,260,100,312);
@@ -794,6 +797,69 @@ int main(int argc,char** argv) try {
         inventoryFrame();
         CHECK(!test.care().active() && !menu.selector.busy);
         CHECK(test.actors().view().bodies[1].applied[int(Site::leftArm)]&infantry::Patient::mark(Action::pressure));
+        // Grid self-care uses real window coordinates, including the scale
+        // and margins shared with the inventory shader.
+        menu={};
+        menu.open=true;
+        look={reset};
+        auto healthy=inventoryFrame();
+        look.testInjury=true;
+        auto injured=inventoryFrame();
+        CHECK(healthy!=injured && test.health().wounds.size()==1);
+        auto& preview=menu.self;
+        auto arm=inspectionPose().forearm[1].point({0,-.17f,0});
+        int sx=int(std::lround((800+preview.centre+arm.x*preview.scale)*w/1600.f));
+        int sy=int(std::lround((450+(.9f-arm.y)*preview.scale)*h/900.f));
+        menu.pointer(sx/2,h/4+sy/2,w/2,h);
+        CHECK(preview.hover==Site::leftArm);
+        menu.pointer(sx,sy,w,h);
+        auto selfPrompt=inventoryFrame();
+        CHECK(preview.hover==Site::leftArm && selfPrompt!=injured && preview.choice.action()==Action::dress);
+        if(argc>51) save(argv[51],selfPrompt);
+        menu.scroll(-120);
+        for(int i=0;i<13;++i) inventoryFrame();
+        CHECK(preview.choice.action()==Action::pressure);
+        menu.press();
+        menu.release(look);
+        CHECK(look.use.action==Action::pressure);
+        inventoryFrame();
+        CHECK(test.care().active() && preview.busy);
+        int supply=test.care().supply;
+        menu.pointer(850,430,w,h);
+        advanceCareTest({},test.care().remaining/2);
+        auto treating=inventoryFrame();
+        CHECK(treating!=selfPrompt && test.inventory().where(supply)!=Store::none);
+        if(argc>52) save(argv[52],treating);
+        look.cancelWork=true;
+        inventoryFrame();
+        CHECK(!preview.busy && test.inventory().where(supply)!=Store::none);
+        menu.pointer(sx,sy,w,h);
+        menu.scroll(-120);
+        menu.press();
+        menu.release(look);
+        inventoryFrame();
+        CHECK(test.care().active() && test.care().supply==supply);
+        advanceCareTest({},test.care().remaining);
+        menu.pointer(850,430,w,h);
+        auto treated=inventoryFrame();
+        CHECK(treated!=injured && !preview.busy && test.inventory().where(supply)==Store::none);
+        if(argc>53) save(argv[53],treated);
+        menu.pointer(sx,sy,w,h);
+        menu.press();
+        menu.pointer(sx+185,sy,w,h);
+        menu.release(look);
+        auto rotated=inventoryFrame();
+        CHECK(rotated!=treated && !test.care().active());
+        if(argc>54) save(argv[54],rotated);
+        look.testInjury=true;
+        inventoryFrame();
+        look.testInjury=true;
+        auto blackout=inventoryFrame();
+        CHECK(!test.health().vitals.awake() && blackout[0]<5 && blackout[middle]<5);
+        look={reset};
+        menu={};
+        inventoryFrame();
+        CHECK(test.health().wounds.empty());
         CHECK(test.verify());
     }
     {

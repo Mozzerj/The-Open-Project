@@ -4,10 +4,14 @@
 #include <stdexcept>
 
 namespace top::range {
+// Existing local shots must clear their own shooter. Only an explicitly
+// incoming path can hit the player.
+enum class RoundSource : std::uint8_t { player,incoming };
 struct Round {
     Vec position{},velocity{};
     int ticks{};
     Ammo ammo=Ammo::ball;
+    RoundSource source=RoundSource::player;
     bool operator==(const Round&) const = default;
 };
 
@@ -17,13 +21,13 @@ struct Projectiles {
     std::size_t next{};
     bool operator==(const Projectiles&) const = default;
 
-    void launch(Vec position,Vec velocity,Ammo ammo=Ammo::ball) {
+    void launch(Vec position,Vec velocity,Ammo ammo=Ammo::ball,RoundSource source=RoundSource::player) {
         if(rounds[next].ticks) throw std::logic_error("Occupied projectile slot");
-        rounds[next]={position,velocity,lifetime,ammo};
+        rounds[next]={position,velocity,lifetime,ammo,source};
         next=(next+1)%rounds.size();
     }
-    template<class Resolve>
-    void tick(const Queries& queries,Resolve resolve) {
+    template<class Resolve,class Intercept>
+    void tick(const Queries& queries,Resolve resolve,Intercept intercept) {
         for (auto& round:rounds) {
             if (!round.ticks) continue;
             Vec delta=round.velocity*.01f-Vec{0,.0004905f,0};
@@ -31,7 +35,9 @@ struct Projectiles {
             float distance=std::sqrt(length2(delta.x,delta.z)+delta.y*delta.y);
             Vec dir=delta*(1/distance);
             auto hit=queries.trace(round.position,dir,distance);
-            if(hit.distance>=0) {
+            if(round.source==RoundSource::incoming && intercept(round.position,round.velocity,dir,hit.distance<0 ? distance : hit.distance)) {
+                round.ticks=0;
+            } else if(hit.distance>=0) {
                 resolve(hit,round.position+dir*hit.distance,round.velocity,dir);
                 round.ticks=0;
             } else {

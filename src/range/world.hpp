@@ -25,6 +25,7 @@ struct EquipmentRules {
 struct World {
     EquipmentRules equipment;
     std::optional<Vec> supplyAnchor;
+    bool injuryDrill{};
     bool basicCare=true;
     bool casualty{};
     Terrain terrain;

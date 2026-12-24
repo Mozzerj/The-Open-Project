@@ -4,7 +4,7 @@
 #include "ground_items.hpp"
 #include "contacts.hpp"
 #include "score.hpp"
-#include "care.hpp"
+#include "player_health.hpp"
 
 namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
@@ -63,18 +63,40 @@ struct RangeState {
         if(site==Site::none) return out;
         for(auto& body:view.bodies) if(body.handle==hit.target) {
             auto& p=actors.medical()[body.handle.slot].patient;
-            if(p.wounds.empty() || p.vitals.life==infantry::Life::dead) break;
-            out.target={body.host,site};
-            for(auto proc:procedures)
-                if(p.candidate(site,proc.action)>=0 && supplyFor(inventory,body.host,proc.supply)>=0)
-                    out.add(proc.action);
-            out.add(Action::examine);
-            if(site==Site::head) out.add(Action::response);
-            if(site==Site::head || site==Site::leftArm || site==Site::rightArm) out.add(Action::pulse);
-            if(site==Site::torso) out.add(Action::breathing);
-            break;
+            return careOptions(p,inventory,body.host,site,health.vitals);
         }
         return out;
+    }
+    infantry::Patient health;
+    unsigned drillStep{};
+    Options selfOptions(const World& world,Site site) const {
+        if(!world.basicCare || inventory.work.active() || weapon.loading || !player.grounded) return {};
+        return careOptions(health,inventory,Store::player,site,health.vitals);
+    }
+    // Resolve a swept incoming segment against the current player, with
+    // scenery and other bodies taking precedence at equal or nearer range.
+    bool incoming(const World& world,const Sight& geometry,Vec start,Vec velocity,float distance) {
+        auto dir=infantry::unit(velocity);
+        auto block=Queries{world,geometry,actors.view()}.trace(start,dir,distance);
+        return interceptPlayer(world,start,velocity,dir,block.distance<0 ? distance : block.distance);
+    }
+    bool interceptPlayer(const World& world,Vec start,Vec velocity,Vec dir,float limit) {
+        if(limit<=0) return false;
+        auto body=playerBody(player,world,inventory);
+        float entry=limit;
+        infantry::Contact hit;
+        body.trace(start,dir,0,entry,hit);
+        if(!hit || entry>=limit) return false;
+        if(health.vitals.life==infantry::Life::dead) return true;
+        auto previous=health.wounds.size();
+        body.strike(health,start+dir*entry,dir,infantry::length(velocity),contacts.tick,limit-entry);
+        if(health.wounds.size()!=previous) care={};
+        return true;
+    }
+    void drill(const World& world,const Sight& geometry) {
+        auto pose=playerBody(player,world,inventory).joints;
+        auto& limb=drillStep%3==0 ? pose.forearm[1] : drillStep%3==1 ? pose.shin[0] : pose.forearm[0];
+        if(incoming(world,geometry,limb.point({0,-.16f,.11f}),limb.z*(-340),.22f)) ++drillStep;
     }
     void advanceCare(const World& world,const Sight& geometry,const Input& in,bool interrupt) {
         if(interrupt || in.cancelWork || in.transfer.id!=-1 || in.observing || (in.keys&(sprint|jump))) {
@@ -84,14 +106,18 @@ struct RangeState {
         if(care.reportTicks && !--care.reportTicks) care={};
         if(!care.active() && in.use.action==Action::none) return;
         Use use=care.active() ? care.current : in.use;
-        auto available=options(world,geometry);
-        auto* patient=actors.patient(use.target.host);
+        bool self=use.target.host==Store::player;
+        auto available=self ? selfOptions(world,use.target.site) : options(world,geometry);
+        auto* patient=self ? &health : actors.patient(use.target.host);
         if(!patient || use.revision!=inventory.revision || use.target!=available.target ||
            available.index(use.action)<0) { care={}; return; }
         if(!care.active()) { care.begin(use,*patient,inventory); return; }
         if(--care.remaining) return;
         if(care.supply>=0) {
-            actors.treat(use,care.wound,inventory,care.supply,care.origin);
+            if(self) {
+                if(health.candidate(use.target.site,use.action)==care.wound && inventory.consume(care.supply,care.origin))
+                    health.apply(use.target.site,use.action,care.wound);
+            } else actors.treat(use,care.wound,inventory,care.supply,care.origin);
             care={};
         } else {
             care.result=inspect(*patient,use.target.site,use.action);
@@ -119,6 +145,8 @@ struct RangeState {
             }
             if(hit.surface==Surface::panel) score.record(point);
             contacts.add(point,hit.surface,soldierId,velocity);
+        },[&](Vec start,Vec velocity,Vec dir,float limit) {
+            return interceptPlayer(world,start,velocity,dir,limit);
         });
     }
     bool tick(const World& world,const Sight& geometry,Input in) {
@@ -128,7 +156,29 @@ struct RangeState {
             if(!player.armed && !in.selectRifle) in.observing=false;
         }
         if(in.keys&~validKeys) return false;
-        if(in.keys&reset) inventory.resetStock(world.casualty);
+        if(in.keys&reset) {
+            inventory.resetStock(world.casualty);
+            health={};
+            drillStep=0;
+        } else {
+            if(in.testInjury && world.injuryDrill && health.vitals.awake()) drill(world,geometry);
+            bool frozen=actors.frozen!=in.toggleFreeze;
+            if(!health.wounds.empty() && !frozen) health.vitals.tick();
+            const auto& v=health.vitals;
+            if(!v.awake()) {
+                bool toggle=in.toggleFreeze;
+                in={};
+                in.toggleFreeze=toggle;
+                in.keys=prone;
+                in.cancelWork=true;
+                player.armed=false;
+            }
+            if(std::min(v.leg[0],v.leg[1])<.25f) in.keys&=~(jump|sprint);
+            if(!canReach(v,Site::none)) {
+                in.fire=in.reload=in.selectRifle=in.selectOptics=in.observing=false;
+                player.armed=false;
+            }
+        }
         if(!actors.tick(world,player,in,(in.keys&jump) ? inventory.load(true)*.001f : 0,&inventory)) return false;
         if(in.keys&reset) {
             care={};

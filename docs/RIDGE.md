@@ -54,6 +54,14 @@ third-party assets or additional Windows packages are required.
 
 ## Inventory
 
+The full-height left pane shows the equipped player in an inspection
+pose. The external inventory and ground share the next column. The
+three worn storage columns retain their destinations. The gear sheet
+and character share a 1600 by 900 reference viewport. Inventory icons
+are approximately 75% of their earlier displayed size on a 16:9 screen.
+The original slot and row hit regions remain in gear-sheet coordinates.
+See [self-care evidence](results/ridge-self-care.md).
+
 The simulation owns one set of physical items. [Equipment components](../src/range/equipment.hpp)
 describe what an owner can hold, the slot or storage containing each item,
 ordered ammunition stores and each weapon’s chamber. [Range stock](../src/range/range_stock.hpp)
@@ -142,7 +150,7 @@ a live tracer produces a luminous trail in the main and optic views.
 
 ### Ground and crate storage
 
-The left column opens an individual garment and returns to its parent.
+The source column opens an individual garment and returns to its parent.
 The menu clears the view and selection when access is lost or the
 garment moves. The simulation resolves both pocket owners independently.
 A garment in the case requires the same unobstructed case hit as loose
@@ -159,7 +167,7 @@ ray within 2.15 m. Timed attachment transfers repeat the check at commit.
 The application never submits a world coordinate. Shift+R attempts to
 leave the removed magazine on the ground. If placement fails it retains
 the magazine, or stops the exchange if there is no space. The case
-and nearby items share the left column. See [checks](results/ridge-gear.md).
+and nearby items share the source column. See [checks](results/ridge-gear.md).
 
 The rifle checks the requested raised pose every armed tick. Two rays
 test scenery and posed soldiers along the eye-to-muzzle line and the barrel axis.
@@ -379,7 +387,7 @@ still includes all nearby accessible items. Aiming, observation, reloading, scor
 inventory suppress the hint. **Space** uses this prompt. **V** jumps. **I** continues to open personal kit anywhere.
 
 **RangeStock** issues each soldier a host in the same equipment store
-as the player. The left panel exposes the selected host or a single
+as the player. The source column exposes the selected host or a single
 backpack interior. Commands recheck access in simulation. Losing access
 during timed work cancels the move. Matching occupied slots can exchange
 gear. Garments keep their contents and weapons keep the chamber, magazine
@@ -420,6 +428,21 @@ head motions before the elbow and knee solves. The current rifle fires
 at a fixed speed so most shots have similar strength. The latest hit on
 each soldier replaces that soldier’s short response. It lasts 450 ms.
 Body contacts never score. Persistent wounds are separate from these responses.
+
+### Player injuries and self-care
+
+Explicit incoming projectiles test the current player body before the
+nearest pre-existing contact. Local rounds skip the shooter. On the grid,
+F8 exercises the same intersection and wound code on a short segment.
+F6 pauses automatic progression. F9 resets the drill, wounds and equipment.
+
+The player's **Patient** shares anatomical sites, physiology and treatment
+with the roster. The inventory camera rotates separately from the actual
+player. Its hover ray queries the inspection pose. The view sends one
+versioned action on click release. Simulation checks consciousness,
+remaining arm function, supplies and mission permission each tick.
+Moving the cursor does not change an active self-treatment. World care
+still requires the helper to keep looking at the other person.
 
 ### Treatment selection
 

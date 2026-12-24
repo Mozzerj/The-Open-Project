@@ -67,12 +67,13 @@ struct InteractionPrompt {
     Site site{};
     InteractionAnchor::Source source{};
     Finding result{};
-    bool working{};
+    bool working{},self{};
     bool operator==(const InteractionPrompt&) const = default;
 };
 inline InteractionPrompt promptFor(const Selector& selector,const Care& care,InteractionAnchor::Source source) {
     InteractionPrompt prompt;
     prompt.site=selector.options.target.site;
+    prompt.self=selector.options.target.host==Store::player;
     prompt.source=source;
     prompt.working=care.active();
     if(prompt.working) prompt.rows[2]=care.current.action;
