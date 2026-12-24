@@ -1,3 +1,12 @@
+# Ridge · Launcher 25 · 24 December 2026
+
+Mesh shading reconstructs position from the active view and forward depth.
+Check [the recording comparison and Linux reference](results/ridge-lighting.md#launcher-25)
+against the [Windows drill](WINDOWS.md#lighting-and-motion). The simulated
+fault matched the recording but the Windows cause is unconfirmed. Look for
+the final Lighting comparison row and inspect the door, shadow and ground
+in motion. Keep Finland deferred until the owner confirms the Windows view.
+
 # Ridge · Launcher 24 · 24 December 2026
 
 The range now uses a mipmapped survey mask and flat triangle normals.

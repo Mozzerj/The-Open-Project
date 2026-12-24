@@ -12,8 +12,8 @@ uniform vec3 flow;
 vec4 plume(){
     if(lens.z>0. && length(gl_FragCoord.xy-lens.xy)>lens.z) discard;
     float depth=texelFetch(opaqueDepth,ivec2(gl_FragCoord.xy),0).r;
-    float rayLength=length(world);
-    vec3 dir=world/rayLength;
+    float rayLength=length(passCoord);
+    vec3 dir=passCoord/rayLength;
     vec3 inv=mix(vec3(1.),sign(dir),greaterThan(abs(dir),vec3(0.)))/max(abs(dir),vec3(.000001));
     vec3 a=(volumeMin-eye)*inv,b=(volumeMin+volumeSize-eye)*inv;
     vec3 nearSide=min(a,b),farSide=max(a,b);

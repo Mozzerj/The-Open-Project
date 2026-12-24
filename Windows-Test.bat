@@ -8,7 +8,7 @@ if /i "%~1"=="dusk" set "TOP_SCENE=dusk"
 if /i "%~1"=="ridge" set "TOP_SCENE=ridge"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 24
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 25
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul

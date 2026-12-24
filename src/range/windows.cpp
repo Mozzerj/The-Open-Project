@@ -229,7 +229,8 @@ PROC resolve(const char* symbol) {
 }
 
 void play(HWND window,HDC dc,Scene::Layout layout,bool dusk) {
-    lightingProbe(resolve);
+    bool stable=lightingProbe(resolve);
+    std::cout<<"Lighting comparison "<<(stable ? "PASS" : "REVIEW")<<std::endl;
     Scene scene(layout);
     if(dusk) scene.world.daylight={17.f,1.f/90};
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh);

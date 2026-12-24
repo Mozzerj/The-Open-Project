@@ -54,6 +54,27 @@ bool lightingProbe(Resolver resolve) {
         }
         delta/=4096;
         bool contrast=true;
+        if(material==0) {
+            // At noon the box casts toward +X and -Z. Keep the receiver
+            // and control fixed while the eye turns and crosses map texels.
+            constexpr Vec receiver{0,0,12.33f},control{1,0,12.33f};
+            float darkest=255,brightest=0,minimumContrast=255;
+            auto checkShadow=[&](const auto& pixels) {
+                float shade=sample(pixels,receiver);
+                darkest=std::min(darkest,shade);
+                brightest=std::max(brightest,shade);
+                minimumContrast=std::min(minimumContrast,sample(pixels,control)-shade);
+            };
+            p.yaw=0;
+            checkShadow(fixed);
+            p.yaw=.22f;
+            checkShadow(rotated);
+            p.feet.x=.65f;
+            checkShadow(frame(15.8f,-.18f));
+            contrast=minimumContrast>25 && brightest-darkest<4;
+            std::cout<<"Lighting shadow spread="<<brightest-darkest<<" contrast="<<minimumContrast
+                     <<(contrast ? " PASS" : " REVIEW")<<std::endl;
+        }
         if(material==19) {
             for(float yaw:{0.f,.22f}) {
                 p.yaw=yaw;
@@ -117,6 +138,28 @@ bool lightingProbe(Resolver resolve) {
                  <<" shadow="<<shade<<" concrete="<<sun<<" sight="<<sight
                  <<(lit ? " PASS" : " REVIEW")<<std::endl;
         stable&=lit && steady;
+
+        // Approach the same painted door panel as in the Windows recording.
+        // Its centre stays between the ribs, below the white identification plate.
+        p=Player{};
+        p.yaw=infantry::pi;
+        int minimum=255,maximum=0;
+        std::cout<<"Lighting container green";
+        for(float metres:{3.6f,1.8f,.9f,.45f}) {
+            p.feet={-8.46f,0,21.95f-metres};
+            scene.draw(p,w,h,false,{}, {},false,{},false);
+            auto pixels=scene.capture(w,h);
+            int sum=0;
+            for(int y=h/2-3;y<h/2+3;++y) for(int x=w/2-3;x<w/2+3;++x)
+                sum+=pixels[4*(y*w+x)+1];
+            int green=sum/36;
+            minimum=std::min(minimum,green);
+            maximum=std::max(maximum,green);
+            std::cout<<" "<<metres<<"m="<<green;
+        }
+        bool consistent=minimum>55 && maximum<105 && maximum-minimum<12;
+        std::cout<<(consistent ? " PASS" : " REVIEW")<<std::endl;
+        stable&=consistent;
     }
     // Measure a fixed patch of road ahead of the actual truck, excluding
     // the vehicle geometry. The camera looks down the beam towards -Z.

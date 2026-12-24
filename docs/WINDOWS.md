@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 24**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 25**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
@@ -13,14 +13,17 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 ## Lighting and motion
 
 1. Run `.\Windows-Test.bat`. Before the window opens, the launcher records
-   the GPU, four surface probes, a nine-angle turn, the parked truck view
-   and the road test in Windows-Test.log. A REVIEW result still lets the
+   the GPU, surface probes, a turn across the grey stripe, a moving-camera
+   shadow test, a parked truck view, a container approach and a road test
+   in Windows-Test.log. A REVIEW result still lets the
    range open. The console repeats the readings after you exit.
-   Compare the Survey turn and Lighting truck rows with the
-   [Linux reference](results/ridge-lighting.md#launcher-24).
+   Compare the Lighting container, Lighting shadow and Survey turn rows
+   with the [Linux reference](results/ridge-lighting.md#launcher-25).
 2. On foot, turn slowly and sidestep across a grey intersection. Compare it
    with the yellow paint. Watch for sliding bands on bare concrete and mud.
-   Check shaded walls, soldiers, the truck and the cab for lost detail.
+   Check the truck and rifle sight for lost detail. Walk up to the blue
+   container near the truck. Watch the paint under the vent. It should
+   keep its colour as you approach.
 3. Close the range. Save a copy of Windows-Test.log before the next run.
    Run `.\Windows-Test.bat dusk` to start at 17 solar hours. Take the driver
    seat to switch on both headlights. Check the road and long shadows as
@@ -32,7 +35,7 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 ## Driving the 4×4
 
 From PowerShell in the repository root run `git pull --ff-only` and
-`.\Windows-Test.bat`. Stay on the default grid. Launcher 24 builds the
+`.\Windows-Test.bat`. Stay on the default grid. Launcher 25 builds the
 bundled Jolt source once with MSVC. Allow several minutes the first time.
 Delete build/jolt-5.3.0 after changing compiler or platform.
 
@@ -79,7 +82,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 24 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 25 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -111,7 +114,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 24 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 25 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

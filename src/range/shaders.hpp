@@ -5,7 +5,9 @@ layout(location=0) in vec3 position;
 layout(location=1) in vec3 tint;
 layout(location=2) in float material;
 layout(location=3) in vec3 pattern;
-out vec3 cloth;
+// Fabric coordinates and soil wear vary across a triangle. Face colour,
+// material ID and the posed normal stay constant.
+smooth out vec4 surfaceDetail;
 layout(location=9) in vec3 faceNormal;
 flat out vec3 surfaceNormal;
 
@@ -31,22 +33,22 @@ uniform float lowReady;
 uniform float muzzleFlash;
 uniform float muzzleDepth;
 uniform int layer;
-out vec3 world;
-out vec3 colour;
+noperspective out vec3 passCoord;
+flat out vec3 colour;
 
 flat out int kind;
 uniform vec3 sun;
 uniform vec4 maps[2];
 void main(){
     vec3 up=cross(rightDir,forwardDir);
+    surfaceDetail=vec4(pattern,1.-tint.r);
     if(mode==14){
         float unit=min(lens.x/800.,lens.y/450.);
         vec3 d=position-vec3(0,.9,0);
-        world=vec3(dot(d.xz,anchor.xy*vec2(1,-1)),d.y,dot(d.xz,anchor.yx));
+        passCoord=vec3(dot(d.xz,anchor.xy*vec2(1,-1)),d.y,dot(d.xz,anchor.yx));
         colour=tint;
         kind=int(material);
-        cloth=pattern;
-        gl_Position=vec4((vec2(scroll.x,0.)+world.xy*scroll.y)*unit/lens.xy,-world.z,1.);
+        gl_Position=vec4((vec2(scroll.x,0.)+passCoord.xy*scroll.y)*unit/lens.xy,-passCoord.z,1.);
         return;
     }
     if(mode==12 || mode==13){
@@ -67,7 +69,7 @@ void main(){
         float scale=min(lens.x/640.,lens.y/360.);
         float side=(1.-centre.x)*lens.x<340.*scale ? -1. : 1.;
         vec2 offset=mix(vec2(-16.,-47.),vec2(340.,47.),corners[gl_VertexID]);
-        world=vec3(offset,side);
+        passCoord=vec3(offset,side);
         gl_Position=vec4(centre+offset*vec2(side,-1.)*scale/lens.xy,0.,1.);
         return;
     }
@@ -76,7 +78,7 @@ void main(){
         const vec2 corners[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),
                                      vec2(-1,-1),vec2(1,1),vec2(-1,1));
         vec2 uv=corners[gl_VertexID%6];
-        world=vec3(uv,0.);
+        passCoord=vec3(uv,0.);
         vec3 local;
         if(mode==6){
             vec3 d=centre-eye;
@@ -90,7 +92,7 @@ void main(){
                 offset=mat2(axis.y,-axis.x,axis.x,axis.y)*offset;
             }
             local.xy+=offset;
-            world.z=extent.z;
+            passCoord.z=extent.z;
             colour=variation;
             particleInfo=style.yz;
         } else {
@@ -102,11 +104,9 @@ void main(){
         return;
     }
     if(mode==4){
-        cloth=pattern;
         kind=int(material);
         vec3 local=position;
         surfaceNormal=rightDir*faceNormal.x+up*faceNormal.y+forwardDir*faceNormal.z;
-        world=eye+rightDir*local.x+up*local.y+forwardDir*local.z;
         colour=tint;
         gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
                          1.00032*local.z-.160026,local.z);
@@ -114,13 +114,11 @@ void main(){
     }
     if(mode>=2){
         vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
-        world=mode==3 ? vec3(p*vec2(aspect,1.)/min(aspect,1.),0.) : forwardDir+halfFovTan*(p.x*aspect*rightDir+p.y*up);
+        passCoord=mode==3 ? vec3(p*vec2(aspect,1.)/min(aspect,1.),0.) : forwardDir+halfFovTan*(p.x*aspect*rightDir+p.y*up);
         gl_Position=vec4(p,.999999,1.);
         return;
     }
-    cloth=pattern;
     surfaceNormal=faceNormal;
-    world=position;
     colour=tint;
     kind=int(material);
     if(mode==0 && (kind==14 || kind==15)){gl_Position=vec4(2.,2.,2.,1.);return;}
@@ -132,7 +130,7 @@ void main(){
         gl_Position=vec4((uv-maps[layer].xy)/maps[layer].z,-dot(position,sun)/600.,1.);
         return;
     }
-    vec3 d=world-eye;
+    vec3 d=position-eye;
     float depth=dot(d,forwardDir);
     gl_Position=vec4(dot(d,rightDir)/(halfFovTan*aspect),dot(d,up)/halfFovTan,
                      1.00032*depth-.160026,depth);
@@ -140,12 +138,13 @@ void main(){
 )GLSL";
 
 constexpr auto fragment_source = R"GLSL(#version 330 core
-in vec3 world;
-in vec3 colour;
+noperspective in vec3 passCoord;
+uniform vec3 rightDir,forwardDir;
+flat in vec3 colour;
 
 flat in int kind;
 flat in vec2 particleInfo;
-in vec3 cloth;
+smooth in vec4 surfaceDetail;
 flat in vec3 surfaceNormal;
 
 uniform vec3 eye;
@@ -224,7 +223,7 @@ float filtered(vec3 uv,int k,vec3 normal,float incidence){
     }
     return v/9.;
 }
-float visibility(vec3 n,float nd){
+float visibility(vec3 world,vec3 n,float nd){
     if(nd<=0. || sun.y<=0.) return 0.;
     vec3 a=projectSun(world,0);
     float fade=border(a);
@@ -236,7 +235,7 @@ float visibility(vec3 n,float nd){
 }
 // Exponential height density integrated over the view segment. Sample the
 // low sun at fixed world distances along the ray, without screen noise.
-vec3 aerial(vec3 colourIn,float dist){
+vec3 aerial(vec3 world,vec3 colourIn,float dist){
     vec3 ray=(world-eye)/max(.001,dist);
     float dy=clamp((world.y-eye.y)/55.,-8.,8.);
     float density=exp(-eye.y/55.)*(abs(dy)<.001 ? 1. : (1.-exp(-dy))/dy);
@@ -342,7 +341,7 @@ vec3 reflectance(vec3 base,vec3 n,vec3 v,vec3 l){
     return nl*((1.-f)*base+f*mask*a2/(d*d));
 }
 uniform vec3 lampLeft,lampRight,lampAxis;
-vec3 beam(vec3 point,vec3 base,vec3 n,vec3 v){
+vec3 beam(vec3 world,vec3 point,vec3 base,vec3 n,vec3 v){
     vec3 d=point-world;
     float r2=max(.0001,dot(d,d));
     vec3 l=d*inversesqrt(r2);
@@ -351,6 +350,7 @@ vec3 beam(vec3 point,vec3 base,vec3 n,vec3 v){
 }
 vec3 surfaceColour(){
     if(kind!=10 && kind!=11) return colour;
+    vec3 cloth=surfaceDetail.xyz;
     vec2 uv=(cloth.xy+cloth.z*vec2(.69,-.72))*vec2(13.,19.);
     float patch=.62*noise(uv)+.26*noise(uv*3.4)+.12*noise(uv*9.);
     float blur=clamp(length(fwidth(uv))*.27,.016,.23);
@@ -376,12 +376,12 @@ void main(){
     }
     if(mode==15){ outputColour=vec4(.003,.005,.006,1.); return; }
     if(mode==14){
-        vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+        vec3 n=normalize(cross(dFdx(passCoord),dFdy(passCoord)));
         float diffuse=max(0.,dot(n,normalize(vec3(-.52,.83,.58))));
         float edge=pow(1.-abs(n.z),3.);
         vec3 paint=surfaceColour()*(.66+.68*diffuse)+vec3(.08,.10,.12)*edge;
-        for(int i=0;i<6;++i) if(injuries[i].w>0. && abs(world.z-injuries[i].z)<injuries[i].w){
-            float r=length(world.xy-injuries[i].xy);
+        for(int i=0;i<6;++i) if(injuries[i].w>0. && abs(passCoord.z-injuries[i].z)<injuries[i].w){
+            float r=length(passCoord.xy-injuries[i].xy);
             float mark=1.-smoothstep(.022,.096,r);
             paint=mix(paint,vec3(.84,.29,.16),mark*.68);
             paint+=vec3(.42,.23,.11)*(1.-smoothstep(.001,.006,abs(r-.046)));
@@ -390,7 +390,7 @@ void main(){
         return;
     }
     if(mode==12 || mode==13){
-        vec2 p=world.xy;
+        vec2 p=passCoord.xy;
         vec3 paper=vec3(.96,.97,.93),ink=vec3(.044,.06,.067);
         if(p.x<24.){
             float r=length(p);
@@ -425,7 +425,7 @@ void main(){
         float width=round(texelFetch(sheet,ivec2(319,int(row)*32),0).r*510.);
         if(width<1.) discard;
         float right=88.+size*width;
-        float x=world.z>0. ? p.x : right+24.-p.x;
+        float x=passCoord.z>0. ? p.x : right+24.-p.x;
         float y=(p.y-offset*29.)/size;
         if(abs(y)>14. || x>right || x<mix(88.,24.,emphasis)) discard;
         vec2 uv=x<88. ? vec2(x-29.,176.+y) : vec2((x-88.)/size,32.*row+16.+y);
@@ -454,13 +454,13 @@ void main(){
     }
     if(mode==6){
         if(lens.z>0. && length(gl_FragCoord.xy-lens.xy)>lens.z) discard;
-        vec2 uv=world.xy;
+        vec2 uv=passCoord.xy;
         float r=length(uv);
         if(r>1.) discard;
         float age=particleInfo.x;
         if(kind==4 || kind==6 || kind==7){
             vec3 tint=kind==6 ? mix(vec3(1.,.85,.54),vec3(.79,.32,.075),age*4.) : vec3(.19,.155,.114);
-            outputColour=vec4(tint,world.z*(1.-smoothstep(.49,1.,r)));
+            outputColour=vec4(tint,passCoord.z*(1.-smoothstep(.49,1.,r)));
             return;
         }
         if(particleInfo.y>.5){
@@ -486,7 +486,7 @@ void main(){
                 tint=mix(vec3(.105,.082,.062),vec3(.54,.45,.345),light);
                 tint+=vec3(.84,.49,.21)*exp(-age*25.);
             }
-            outputColour=vec4(tint,world.z*density*fade);
+            outputColour=vec4(tint,passCoord.z*density*fade);
             return;
         }
         // Ordinary dirt impacts retain their lighter single-layer shader.
@@ -495,13 +495,13 @@ void main(){
         float density=smoothstep(.025,.78,1.-r+(n-.53)*1.38)*(1.-smoothstep(.76,1.,r));
         float lit=clamp(.42+.36*uv.y-.19*uv.x+.84*(n-.5)+.18*colour.z,0.,1.);
         vec3 tint=mix(vec3(.33,.27,.20),vec3(.87,.80,.66),lit);
-        outputColour=vec4(tint,world.z*density);
+        outputColour=vec4(tint,passCoord.z*density);
         return;
     }
     if(mode==7){
-        float angle=atan(world.y,world.x);
-        float r=length(world.xy);
-        float taper=.42+.32*pow(abs(sin(3.*angle+muzzleFlash)),6.)+.14*noise(world.xy*7.);
+        float angle=atan(passCoord.y,passCoord.x);
+        float r=length(passCoord.xy);
+        float taper=.42+.32*pow(abs(sin(3.*angle+muzzleFlash)),6.)+.14*noise(passCoord.xy*7.);
         float glow=(1.-smoothstep(.02,taper,r))*muzzleFlash;
         outputColour=vec4(1.,.44+.54*glow,.08+.58*glow,glow);
         return;
@@ -532,8 +532,13 @@ void main(){
             return;
         }
         if(radius>1.) discard;
-    } else if(mode==3){outputColour=vec4(optics(world.xy),1.);return;}
-    if(mode==2){outputColour=vec4(sky(normalize(world)),1.);return;}
+    } else if(mode==3){outputColour=vec4(optics(passCoord.xy),1.);return;}
+    if(mode==2){outputColour=vec4(sky(normalize(passCoord)),1.);return;}
+    // The projection sets clip W to forward depth. Invert it once at
+    // the pixel centre, using the active projection for either lens.
+    vec2 plane=(gl_FragCoord.xy-lens.xy)*(halfFovTan/lens.y);
+    vec3 ray=forwardDir+rightDir*plane.x+cross(rightDir,forwardDir)*plane.y;
+    vec3 world=eye+ray/gl_FragCoord.w;
     vec3 n=normalize(surfaceNormal);
     vec3 view=eye-world;
     if(dot(n,view)<0.) n=-n;
@@ -559,7 +564,7 @@ void main(){
         albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
         if(k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
         if(k==10) albedo=mix(albedo,vec3(.54,.65,.72),.43);
-        albedo*=colour.r;
+        albedo*=1.-surfaceDetail.w;
     }
     if(kind==1){
         vec3 grass=groundMap(p,dx,dy,.18,3)*vec3(.68,.91,.52);
@@ -579,13 +584,13 @@ void main(){
     if(kind==3 && fract((world.x-world.y)*2.3)<.5) albedo=vec3(.13,.14,.12);
     if(kind==6) albedo=mix(colour,vec3(.99,1.,1.),smoothstep(35.,49.,world.y+noise(p*.15)*12.)*smoothstep(.15,.75,n.y));
     float nd=max(0.,dot(n,sun));
-    float lit=visibility(n,nd);
+    float lit=visibility(world,n,nd);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);
     vec3 base=linearColour(albedo);
     vec3 c=base*ambient+reflectance(base,n,normalize(view),sun)*sunlight()*lit;
     if(dot(lampAxis,lampAxis)>.5){
-        c+=beam(lampLeft,base,n,normalize(view))+beam(lampRight,base,n,normalize(view));
+        c+=beam(world,lampLeft,base,n,normalize(view))+beam(world,lampRight,base,n,normalize(view));
         if(kind==32 && min(distance(world,lampLeft),distance(world,lampRight))<.15)
             c+=vec3(5.,4.,3.);
     }
@@ -619,7 +624,7 @@ void main(){
         float exposure=ignition[i].w*max(0.,dot(n,delta)*inversesqrt(squared))/(1.+.115*squared);
         c+=vec3(2.9,1.65,.69)*exposure;
     }
-    outputColour=vec4(aerial(c,dist),1.);
+    outputColour=vec4(aerial(world,c,dist),1.);
 }
 )GLSL";
 } // namespace top::range

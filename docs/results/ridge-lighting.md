@@ -154,3 +154,52 @@ averaged 70.3 and 72.7 ms/frame before, 38.5 and 42.4 after. The smaller
 grid cuts shadow-pass work. Lit vertices now take 52 bytes each and the
 renderer retains CPU staging space for the largest upload. These timings
 include concurrent build activity and cannot predict Windows frame rates.
+
+## Launcher 25
+
+The Windows recording showed the blue container turning bright turquoise
+at close range, a very bright rifle and moving ground bands. In a private
+copy of launcher 24, multiplying the interpolated position and colour by
+reciprocal clip W reproduced those symptoms on Linux. The original source
+has no such explicit multiply. This experiment establishes a plausible
+failure mode. It does not identify a driver fault or prove the Windows cause.
+
+1. Use the pixel centre, active lens, camera basis and reciprocal clip W
+   to reconstruct the point once. In Ridge the clip W of a mesh vertex
+   equals its forward depth. The shader scales the camera ray by that
+   depth. This applies to first-person geometry and both world projections.
+   See the Khronos references for [fragment coordinates](https://wikis.khronos.org/opengl/GLSL_Predefined_Variables)
+   and [interpolation qualifiers](https://wikis.khronos.org/opengl/Type_Qualifier).
+2. Keep face tint, material ID and normal constant per triangle. Interpolate
+   cloth coordinates and the amount of soil wear smoothly. Keep screen
+   coordinates and particle offsets separate. No exposure, shadow bias,
+   material preset, texture, simulation or collision changes.
+3. Check the same shaded and sunlit ground points across a turn and
+   translation. Require stable shade and a visible contrast so disabling
+   shadows fails the check.
+4. Face the vented container at x = −8.46 m. Approach from 3.6, 1.8,
+   0.9 and 0.45 m. Average green over the central 6 × 6 pixels below the
+   vent. Require less than 12 codes of variation and a plausible absolute
+   level at every distance.
+5. Run the same 640 × 360 checks before Windows play and in Linux EGL.
+   Compare the log and the actual view. A REVIEW result still allows play.
+
+| Check | Fault injected into 24 | Launcher 25 Linux |
+| --- | ---: | ---: |
+| Door green, far to near | 56 / 68 / 86 / 180 | 76 / 75 / 74 / 74 |
+| Ground shadow minimum contrast | 0 | 48 |
+| Shadow brightness spread | 1 | 1 |
+| Survey stripe spread | 4.57 | 1.61 |
+| Truck rear / side | 59 / 76 | 61 / 98 |
+| Rifle sight red | 174 | 47 |
+
+Fault injection was confined to a temporary diagnostic build. The unmodified
+launcher 24 already passed the earlier Linux checks. The wider 1280 × 720
+turn still measured 3.15 codes at worst with launcher 25. No further
+reduction in that Linux measurement is claimed.
+
+A temporary repeat of the moving truck comparison above used 8c3004a
+and this candidate on Mesa llvmpipe with four raster workers. Both drew
+12,902 static triangles and the armed view with the moving truck. Baseline
+runs were 42.3 and 53.4 ms/frame. Candidate runs were 45.2 and 48.1.
+The timing ranges overlap. Native Windows performance remains unverified.
