@@ -1,9 +1,18 @@
+# Koivu environment and game startup · 24 December 2026
+
+The [integrated roadmap](KOIVU.md) preserves the original 40 items and
+adds 18 stages for the [agreed environment](WEATHER.md). Both are linked
+from [TODO](TODO.md). The current discussion is [menus, loading and
+creator content](CONTENT.md). Confirm that direction before implementation.
+First proposed check is a portable Windows build reaching a working menu
+without a developer toolchain. No game behaviour changed in this pass.
+
 # Koivu terrain and weather discussion · 24 December 2026
 
 [Koivu](KOIVU.md) records the approved 40 stages, five decisions and prior
 622 m diagnostic. [Weather](WEATHER.md) records new proposals for review.
 Both are linked from [TODO](TODO.md). This update is documentation only.
-Keep the weather ideas separate from the agreed sequence. Begin terrain
+The later approval above supersedes the original draft status. Begin terrain
 work with the baseline matrix in stage 01. The existing diagnostic covers
 one drive and cannot establish campaign memory requirements.
 

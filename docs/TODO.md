@@ -6,7 +6,7 @@ change with the owner before implementation.
 
 ## Terrain and rendering
 
-See the [approved 40-stage Koivu plan](KOIVU.md) and [weather proposals](WEATHER.md).
+See the [integrated 58-stage Koivu plan](KOIVU.md), [weather design](WEATHER.md) and [menu and content proposal](CONTENT.md).
 
 - [x] Owner confirmed the launcher 25 lighting fix.
 - [ ] Verify Vulkan presentation, resize, ground stability and lighting against OpenGL. Record native CPU and GPU times and memory on target hardware.

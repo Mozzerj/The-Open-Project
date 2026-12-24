@@ -1,10 +1,21 @@
 # Weather, seasons and player choices
 
-Discussion draft · 24 December 2026 · [Approved terrain plan](KOIVU.md)
+Approved direction · 24 December 2026 · [Approved terrain plan](KOIVU.md)
 
 Launcher 32 has a lighting clock, a preparation-time erosion pass and
 shaded wet patches. Those do not yet supply a calendar, weather-driven
-moisture, stored water depth or snow history. The following are proposals.
+moisture, stored water depth or snow history. The decisions below guide the integrated sequence. The forestry delivery is an illustrative test, not a required game mode.
+
+## Agreed direction
+
+- Use region-specific seasons, a configurable calendar, moving local weather
+  and one clock. Empty servers pause unless the host chooses otherwise.
+- Accumulate and deform snow. Model drainage, puddles and floods. Weather
+  may hide tracks and change the ground. Preserve meaningful physical damage.
+- Share wind across systems. Temperature affects people, vehicles and soil.
+  Keep weather-driven damage and obstructions in persistent saves.
+- Offer imperfect forecasts through appropriate equipment as an option.
+  Keep simulation independent of graphical quality.
 
 ## First encounter · The forestry road
 
