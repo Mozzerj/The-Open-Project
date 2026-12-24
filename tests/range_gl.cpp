@@ -609,6 +609,14 @@ int main(int argc,char** argv) try {
             return bay.capture(w,h);
         };
         auto withSight=scoped(test.inventory());
+        aimed.physical.arm[0]=0;
+        aimed.physical.phase=infantry::pi*.5f;
+        auto oneHand=scoped(test.inventory());
+        int displaced=h/2-int(std::lround(std::tan(aimed.physical.sway(false))*h*.5f*1.55f/.62f));
+        int dotPixel=4*(displaced*w+w/2);
+        CHECK(oneHand[dotPixel]>240 && oneHand[dotPixel+1]<60 && oneHand!=withSight);
+        if(argc>55) save(argv[55],oneHand);
+        aimed.physical={};
         gearPoint(830,190);
         menu.down();
         gearPoint(1030,629);

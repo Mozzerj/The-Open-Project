@@ -12,11 +12,12 @@ struct Rifle {
     static constexpr int removeAt=111, resumeAt=75, insertAt=39;
     int fetching{},incoming=Inventory::none;
     int removals{},insertions{};
-    bool discard{};
+    bool discard{},halfStep{};
     bool startReload(const Inventory& kit,int id,bool drop=false) {
         if(loading || !kit.hasRifle() || !kit.magazine(id) ||
            !kit.stowed(kit.where(id)) || !kit.rounds(id)) return false;
         if(!drop && kit.seated()!=Inventory::none && kit.returnSlot()==Store::none) return false;
+        halfStep=false;
         discard=drop && kit.seated()!=Inventory::none;
         incoming=id;
         fetching=kit.access(kit.where(id));
@@ -32,10 +33,13 @@ struct Rifle {
     template<class Clearance>
     std::optional<Discharge> tick(Player& p,Input input,Inventory& kit,const Clearance& queries,std::optional<Vec> dropPoint={},bool handling=false) {
         if (cooldown) --cooldown;
-        if (!p.armed || !kit.hasRifle()) {
+        auto& limits=p.physical;
+        if (!p.armed || p.pulling() || !kit.hasRifle() || !limits.hands() || (loading && !limits.canReload(p.supported))) {
             discard=false;
             loading=fetching=0;
             incoming=Inventory::none;
+        } else if (loading && limits.hands()==1 && (halfStep=!halfStep)) {
+            // Both hand-offs still occur once, at the same pose fractions.
         } else if (loading==resumeAt && fetching) --fetching;
         else if (loading) {
             --loading;
@@ -58,17 +62,19 @@ struct Rifle {
                 incoming=Inventory::none;
                 ++insertions;
             }
-        } else if(input.reload) startReload(kit,kit.replacement(),(input.keys&sprint)!=0);
+        } else if(input.reload && limits.canReload(p.supported)) startReload(kit,kit.replacement(),(input.keys&sprint)!=0);
         bool sprinting=(input.keys&sprint) && length2(p.velocity.x,p.velocity.z)>16;
-        bool ready=!handling && p.armed && kit.hasRifle() && !loading && !sprinting;
+        bool ready=limits.hands() && !p.pulling() && !handling && p.armed && kit.hasRifle() && !loading && !sprinting;
         float target=ready && input.observing ? 1.f : 0.f;
         p.aim=p.armed ? std::clamp(p.aim+std::clamp(target-p.aim,-.06f,.06f),0.f,1.f) : 0;
         p.kick*=.89f;
         if (p.kick<.00001f) p.kick=0;
         Vec dir=p.look(),eye=p.camera(),rightAxis=p.viewRight();
         Vec up=p.viewUp();
+        float sway=limits.sway(p.supported);
+        if(sway!=0) dir=dir*std::cos(sway)-up*std::sin(sway);
         auto parts=kit.fittings();
-        Vec offset=dir*parts.muzzle()+rightAxis*(.16f*(1-p.aim))-up*(.07f+.10f*(1-p.aim));
+        Vec offset=dir*parts.muzzle()+rightAxis*(p.shoulderSide()*.16f*(1-p.aim))-up*(.07f+.10f*(1-p.aim));
         // A little extra clearance on release prevents boundary chatter.
         blocked=p.armed && queries.obstructed(eye,dir,offset,blocked ? .08f : .02f);
         float low=handling || blocked || sprinting ? 1.f : 0.f;
@@ -76,7 +82,8 @@ struct Rifle {
         bool trigger=ready && !blocked && p.lowered==0 && input.fire && !cooldown;
         if (trigger && !kit.chamber()) ++emptyClicks;
         if (trigger && kit.chamber()) {
-            p.kick+=(.024f-.010f*p.aim)*(parts.brake ? .78f : 1.f)*(parts.grip ? .88f : 1.f);
+            p.kick+=(.024f-.010f*p.aim)*(parts.brake ? .78f : 1.f)*(parts.grip && limits.hands()==2 ? .88f : 1.f)
+                    *(1+limits.instability(p.supported));
             auto ammo=ammoType(kit.chamber());
             ++shots;
             kit.cycle();

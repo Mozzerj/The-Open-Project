@@ -18,6 +18,25 @@ Open labels and footer for clipping. Scroll the case one step and drag
 the last visible item to a free store. Resize the window narrower and
 wider, then check the same row and the forearm in the drill below.
 
+## Physical consequences
+
+1. Start the default grid with `.\Windows-Test.bat`. Leave **F6** off.
+   Press **F9**, then **F8** once and **1**. Aim downrange and fire.
+   Check that the left hand releases the rifle and that the dot moves
+   with the rifle. **R** while standing in the open should fail.
+2. Hold **Z**, aim roughly level and wait until still. Press **R**.
+   Check the slower reload. Repeat after firing, then move halfway
+   through the reload. Check the removed magazine stays in inventory.
+3. Reset with **F9**, press **F8** twice, then try **W**, **Shift**
+   and **V**. Check you drop, can look around and can crawl. Stop.
+   Press **I**, hover over your right shin, scroll to **Splint** and
+   left-click once. After completion check you can stand and walk
+   with a limp, but cannot jump or sprint.
+4. Repeat the [soldier checks](#injury-and-recovery). Watch the moving
+   patrol after the fall settles. Report sliding, failed support, or a
+   mismatch between the selected action and the result. Exit with **Esc**
+   outside inventory and check the replay verdict in Windows-Test.log.
+
 ## Self-care
 
 1. Start the default grid with `.\Windows-Test.bat`. From a fresh

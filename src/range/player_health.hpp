@@ -5,16 +5,14 @@
 namespace top::range {
 // The first-person rig uses camera coordinates and indexes the player's
 // right side last. The shared anatomical rig indexes the left side last.
-inline infantry::Body playerBody(const Player& p,const World& world,const Inventory& kit) {
+inline infantry::Body playerBody(const Player& p,const World& world,const Inventory& kit,float reload=0) {
     using namespace infantry;
     Body body{};
     body.host=Store::player;
     body.kit=Kit::read(kit,Store::player);
-    if(!p.armed) { body.kit.rifle=-1; body.kit.seated=false; }
-    auto hands=handling(p,0,kit.fittings());
+    auto hands=handling(p,reload,kit.fittings());
     auto& pose=body.joints;
     pose=bodyPose(p,hands,world);
-    pose.weapon=hands.rifle;
     pose.head=Frame{};
     auto vector=[&](Vec v){ return p.viewRight()*v.x+p.viewUp()*v.y+p.look()*v.z; };
     auto convert=[&](Frame& f){
@@ -28,8 +26,7 @@ inline infantry::Body playerBody(const Player& p,const World& world,const Invent
     return body;
 }
 inline bool canReach(const infantry::Physiology& v,Site site) {
-    bool left=v.arm[1]>=.25f,right=v.arm[0]>=.25f;
-    return v.awake() && ((left && site!=Site::leftArm) || (right && site!=Site::rightArm));
+    return v.capabilities().reach(site);
 }
 inline Options careOptions(const infantry::Patient& patient,const Inventory& kit,int host,Site site,
                            const infantry::Physiology& helper) {

@@ -20,6 +20,7 @@ uniform vec3 forwardDir;
 uniform vec3 rightDir;
 uniform float aspect;
 uniform float halfFovTan;
+uniform vec3 deviation;
 uniform int mode;
 uniform vec3 pose;
 uniform float lowReady;
@@ -87,7 +88,7 @@ void main(){
             colour=variation;
             particleInfo=style.yz;
         } else {
-            local=vec3(.16,-.10,0.)*(1.-pose.x)+vec3(0.,-.07,muzzleDepth-pose.y*1.3);
+            local=vec3(.16*deviation.x,-.10,0.)*(1.-pose.x)+vec3(0.,-.07-deviation.y*muzzleDepth,muzzleDepth-pose.y*1.3);
             local.xy+=uv*.129;
         }
         gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
@@ -203,6 +204,8 @@ uniform int lightCount;
 uniform vec4 ignition[4];
 uniform vec3 scroll;
 uniform vec4 injuries[6];
+uniform vec3 deviation;
+uniform float halfFovTan;
 uniform vec3 lens; // centre in pixels, radius zero for a full viewport
 bool glyph(vec2 p,int id){
     const int font[18]=int[18](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000);
@@ -404,7 +407,8 @@ void main(){
     if(mode==5){
         vec2 d=gl_FragCoord.xy-lens.xy;
         float unit=max(1.,min(lens.x,lens.y)/180.);
-        if(status.z>.5 && lowReady==0. && pose.x>.97 && length(d)<1.35*unit){
+        vec2 sight=d+vec2(0.,deviation.y*lens.y/halfFovTan);
+        if(status.z>.5 && lowReady==0. && pose.x>.97 && length(sight)<1.35*unit){
             outputColour=vec4(1.,.13,.045,1.);
             return;
         }

@@ -48,6 +48,14 @@ The drill is grid-only. Player and soldier injuries share wound and
 recovery rules. See the [Windows checks](docs/WINDOWS.md#self-care)
 and [scope and limitations](docs/results/ridge-self-care.md).
 
+## Physical consequences
+
+After **F8** once, select **1** and compare unsupported aim with lying
+still on **Z**. One-handed reloads need support. Fire a round, then try
+**R** while stationary and prone on the flat grid. After **F9**, press
+**F8** twice. Crawl, stop, then use **I** to splint the right shin.
+Expect a limp after standing. See [checks and limits](docs/results/ridge-capabilities.md).
+
 ## Medical range test
 
 The patrol and guard can limp, lose the use of an arm, collapse,

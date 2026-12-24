@@ -84,7 +84,7 @@ class Renderer {
     }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
-    int pose{},status{},lowReady{},ignition{};
+    int deviation{},pose{},status{},lowReady{},ignition{};
     int injuries{},anchor{},scroll{},scale{},instrument{},lens{},muzzleFlash{},muzzleDepth{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
@@ -228,6 +228,7 @@ public:
         lowReady=GetUniformLocation(program,"lowReady");
         muzzleDepth=GetUniformLocation(program,"muzzleDepth");
         muzzleFlash=GetUniformLocation(program,"muzzleFlash");
+        deviation=GetUniformLocation(program,"deviation");
         pose=GetUniformLocation(program,"pose");
         ignition=GetUniformLocation(program,"ignition[0]");
         lightCount=GetUniformLocation(program,"lightCount");
@@ -418,6 +419,8 @@ public:
         Uniform3f(status,float(gun.ammo),float(gun.reserve),gun.fittings.reflex ? 1.f : 0.f);
         float lowering=std::sin(3.14159265f*gun.reload);
         Uniform1f(lowReady,p.lowered);
+        float sway=p.physical.sway(p.supported);
+        Uniform3f(deviation,p.shoulderSide(),std::tan(sway),0);
         Uniform3f(pose,p.aim,p.kick,lowering);
         Clear(colour_bit|depth_bit);
         if (!p.observing || pip) view(1+p.sightAlignment()*.55f,0);
@@ -440,11 +443,11 @@ public:
             Uniform1i(mode,4);
             DrawArrays(triangles,0,lowerCount);
             // Keep sleeves and weapon together in front of the carrier.
-            if(p.armed) Clear(depth_bit);
+            if(p.armed && !p.pulling()) Clear(depth_bit);
             DrawArrays(triangles,lowerCount,int(local.size())-lowerCount);
             BindVertexArray(vao);
         }
-        if (p.armed) {
+        if (p.armed && !p.pulling()) {
             if (gun.flash) particles(7,1);
             Disable(depth_test);
             Uniform1i(mode,5);

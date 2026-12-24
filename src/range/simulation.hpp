@@ -82,7 +82,7 @@ struct RangeState {
     }
     bool interceptPlayer(const World& world,Vec start,Vec velocity,Vec dir,float limit) {
         if(limit<=0) return false;
-        auto body=playerBody(player,world,inventory);
+        auto body=playerBody(player,world,inventory,float(weapon.loading)/Rifle::reloadTime);
         float entry=limit;
         infantry::Contact hit;
         body.trace(start,dir,0,entry,hit);
@@ -134,7 +134,7 @@ struct RangeState {
         std::optional<Vec> drop;
         if(weapon.discard && weapon.loading==Rifle::removeAt+1)
             drop=loose(world,geometry).place(inventory.seated());
-        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active()))
+        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.pulling()))
             flight.launch(shot->position,shot->velocity,shot->ammo);
         flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
@@ -163,9 +163,13 @@ struct RangeState {
         } else {
             if(in.testInjury && world.injuryDrill && health.vitals.awake()) drill(world,geometry);
             bool frozen=actors.frozen!=in.toggleFreeze;
-            if(!health.wounds.empty() && !frozen) health.vitals.tick();
+            if(!health.wounds.empty() && !frozen) {
+                float speed=std::sqrt(length2(player.velocity.x,player.velocity.z));
+                health.vitals.tick(saturate(speed/(player.eye<1 ? .85f : 6.4f)));
+            }
             const auto& v=health.vitals;
-            if(!v.awake()) {
+            player.physical=v.capabilities();
+            if(!player.physical.conscious) {
                 bool toggle=in.toggleFreeze;
                 in={};
                 in.toggleFreeze=toggle;
@@ -173,8 +177,11 @@ struct RangeState {
                 in.cancelWork=true;
                 player.armed=false;
             }
-            if(std::min(v.leg[0],v.leg[1])<.25f) in.keys&=~(jump|sprint);
-            if(!canReach(v,Site::none)) {
+            if(!player.physical.athletic()) in.keys&=~(jump|sprint);
+            if(!player.physical.hands()) {
+                if(in.transfer.id!=-1 || inventory.work.active()) lastTransfer=Result::busy;
+                inventory.work={};
+                in.transfer={};
                 in.fire=in.reload=in.selectRifle=in.selectOptics=in.observing=false;
                 player.armed=false;
             }
@@ -188,8 +195,22 @@ struct RangeState {
             score={};
             contacts.reset();
         } else {
+            const auto& limits=player.physical;
+            player.supported=limits.instability(false)>0 && world.rifleRest(player);
+            if(player.pulling()) {
+                in.fire=in.reload=in.observing=false;
+                player.observing=false;
+                in.cancelWork=true;
+            }
             bool interrupt=in.fire || in.reload || in.selectRifle || in.selectOptics;
             advanceCare(world,geometry,in,interrupt);
+            auto permitted=[&](const Transfer& t) {
+                return limits.manipulate(t.target>=0 || weaponSlot(t.from) || weaponSlot(t.to),player.supported);
+            };
+            if(inventory.work.active() && !permitted(inventory.work.transfer)) {
+                inventory.work={};
+                lastTransfer=Result::busy;
+            }
             if(in.cancelWork || interrupt) {
                 inventory.work={};
                 lastTransfer=Result::ok;
@@ -212,11 +233,11 @@ struct RangeState {
             if(in.transfer.id!=-1 && !in.cancelWork) {
                 bool busy=weapon.loading || interrupt;
                 auto t=in.transfer;
-                if(busy || inventory.work.active()) lastTransfer=Result::busy;
+                if(busy || inventory.work.active() || !permitted(t)) lastTransfer=Result::busy;
                 else if(!inventory.current(t)) lastTransfer=Result::stale;
                 else if(t.to==Store::well && t.target==Inventory::none) {
                     bool valid=inventory.magazine(t.id) && inventory.where(t.id)==t.from;
-                    if(valid && weapon.startReload(inventory,t.id)) {
+                    if(valid && limits.canReload(player.supported) && weapon.startReload(inventory,t.id)) {
                         player.armed=true;
                         player.observing=false;
                         lastTransfer=Result::ok;

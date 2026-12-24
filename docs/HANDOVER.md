@@ -1,3 +1,12 @@
+# Ridge · Physical consequences · 24 December 2026
+
+The six approved stages now use **capabilities.hpp** for shared physical
+rules. Read [results and scope](results/ridge-capabilities.md) and run the
+[Windows drill](WINDOWS.md#physical-consequences). Check ledge support,
+one-handed handling, patrol crawl and recovery on hardware. The current
+roster is scripted. Future controllers need the same capability checks.
+Discuss further scope with the owner first.
+
 # Ridge · Inventory spacing · 24 December 2026
 
 The approved [layout fix](results/ridge-layout.md) expands the sheet

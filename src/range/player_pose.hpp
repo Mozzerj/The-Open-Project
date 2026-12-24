@@ -20,19 +20,30 @@ inline Handling handling(const Player& p,float reload,Fittings parts={}) {
     Frame gunFrame=Frame{}.pitch(.73f*low);
     Vec pivot{0,-.07f,.18f};
     gunFrame.o=pivot-gunFrame.point(pivot)
-              +Vec{.16f*(1-p.aim)+.065f*low,-.10f*(1-p.aim)-.085f*low,-p.kick*1.3f};
+              +Vec{p.shoulderSide()*(.16f*(1-p.aim)+.065f*low),-.10f*(1-p.aim)-.085f*low,-p.kick*1.3f};
     // Small motion around the muzzle leaves the camera and aimed sight still.
     Vec tip{0,-.07f,parts.muzzle()},muzzle=gunFrame.point(tip);
     float phase=p.stride*2*pi,amount=length(p.gait)*(1-p.aim)*(1-.6f*settle);
     gunFrame=gunFrame.turn(.023f*amount*std::sin(phase)).pitch(.016f*amount*std::cos(2*phase));
     gunFrame.o=gunFrame.o+(muzzle-gunFrame.point(tip));
+    float sway=p.physical.sway(p.supported);
+    if(sway!=0) {
+        // Rotate around the eye so the sight tracks the simulated bore.
+        Frame axis=Frame{}.pitch(sway);
+        gunFrame={axis.point(gunFrame.o),axis.point(gunFrame.x),axis.point(gunFrame.y),axis.point(gunFrame.z)};
+    }
     Frame mag=gunFrame.at({0,-.19f*away,0});
     mag.o=mag.o+Vec{-.19f,-.18f,-.12f}*ease((away-.32f)/.68f);
     Frame left=gunFrame;
     auto support=parts.grip ? Vec{-.035f,-.17f,.49f} : Vec{-.044f,-.122f,.47f};
     left.o=blend(gunFrame.point(support),mag.point({-.039f,-.21f,.346f}),grip)
            +Vec{-.103f,-.014f,.018f}*(4*grip*(1-grip));
-    return {gunFrame,mag,left,gunFrame.at({.033f,-.184f,.217f})};
+    auto trigger=gunFrame.at({p.shoulderSide()*.033f,-.184f,.217f});
+    if(p.physical.hands()==1) {
+        trigger.o=blend(trigger.o,mag.point({p.shoulderSide()*.039f,-.21f,.346f}),grip);
+        if(p.physical.trigger()==1) left=trigger;
+    }
+    return {gunFrame,mag,left,trigger};
 }
 
 // Convert the upright body into view coordinates. Head pitch changes
@@ -66,6 +77,8 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     float swing=std::sin(phase), lift=std::cos(phase);
     Pose pose;
     pose.pelvis=base.at({0,.91f-.43f*bend-.29f*crawl,-.155f-.09f*bend-.585f*crawl});
+    float limp=(1-p.physical.leg[lift>0 ? 1 : 0])*std::abs(lift)*walk*(1-crawl);
+    pose.pelvis.o=pose.pelvis.o-base.y*(.084f*limp);
     pose.chest=pose.pelvis.at({.31f*p.lean,.085f,-.15f-.025f*bend+.175f*crawl}).pitch(.18f*bend+1.12f*crawl);
     float leanAngle=p.lean*1.1f;
     pose.chest.y=pose.chest.y*std::cos(leanAngle)+base.x*std::sin(leanAngle);
@@ -73,7 +86,9 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     for(int i:{0,1}) {
         float s=i ? 1.f : -1.f;
         float step=s*swing*(.285f-.09f*bend);
-        float up=std::max(0.f,s*lift)*walk;
+        float use=crawl>0 ? p.physical.leg[1-i] : .65f+.35f*p.physical.support();
+        step*=use;
+        float up=std::max(0.f,s*lift)*walk*use;
         Vec foot={s*(.135f+.07f*bend)+p.gait.x*step*.38f,
                   .105f+.112f*up+(p.grounded ? 0.f : .085f),
                   .125f-s*.056f+p.gait.z*step-1.76f*crawl};
@@ -85,23 +100,29 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         if(reach>.895f) hip=pose.boot[i].o+(hip-pose.boot[i].o)*(.895f/reach);
         solveLeg(pose,i,hip,base.z+base.x*(s*(.56f-.29f*bend)),base.x);
         Vec shoulder=pose.chest.point({s*.2f,.43f,0});
-        if (p.armed) {
+        bool holding=p.armed && !p.pulling() && p.physical.grip(1-i);
+        if (holding) {
             pose.hand[i]=i ? h.right : h.left;
             // Shoulders follow the weapon when sighting steeply up or down.
             shoulder={s*.235f,-.23f,-.075f};
         } else {
             Vec relaxed=shoulder+base.x*(s*.121f)-base.y*(.61f-.15f*bend)
                          +base.z*(.196f-.21f*s*swing*walk+.10f*bend);
-            Vec crawlTarget=base.point({s*.26f,.087f+.08f*up,.31f-.18f*s*swing*walk});
+            float reach=p.pulling() ? .62f : .31f;
+            Vec crawlTarget=base.point({s*.26f,.087f+.08f*std::max(0.f,s*lift)*walk,reach-.18f*s*swing*walk});
             pose.hand[i]=base;
+            if(!p.physical.grip(1-i))
+                crawlTarget=base.point({s*.3f,.085f,-.54f});
             pose.hand[i].o=blend(relaxed,crawlTarget,crawl);
         }
-        Vec wrist=p.armed ? pose.hand[i].point({s*.016f,-.027f,-.055f}) : pose.hand[i].o;
-        Vec pole=p.armed ? Vec{s*.5f,-1,.18f} : base.x*(s*.54f)-base.z-base.y*.35f;
+        Vec wrist=holding ? pose.hand[i].point({s*.016f,-.027f,-.055f}) : pose.hand[i].o;
+        Vec pole=holding ? Vec{s*.5f,-1,.18f} : base.x*(s*.54f)-base.z-base.y*.35f;
         float arm=length(wrist-shoulder);
         if(arm>.687f) shoulder=wrist+(shoulder-wrist)*(.687f/arm);
-        solveArm(pose,i,shoulder,wrist,pole,p.armed ? Vec{1,0,0} : base.x);
+        solveArm(pose,i,shoulder,wrist,pole,holding ? Vec{1,0,0} : base.x);
     }
+    pose.weapon=p.armed && !p.pulling() ? h.rifle : pose.chest.at({.185f,.31f,-.23f}).pitch(1.52f);
+    fracturePose(pose,p.physical,true);
     return pose;
 }
 

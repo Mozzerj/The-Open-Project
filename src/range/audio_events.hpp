@@ -18,9 +18,9 @@ void footfalls(int before,int now,Play play) {
 template<class Play>
 void soundEvents(const WeaponSounds& before,const WeaponSounds& now,const Player& p,Play play) {
     Vec ear=p.camera(),right=p.viewRight(),up=p.viewUp();
-    Vec receiver=ear+p.look()*.24f+right*.15f-up*.22f;
+    Vec receiver=ear+p.look()*.24f+right*(.15f*p.shoulderSide())-up*.22f;
     if (now.shots>before.shots)
-        play(Cue::shot,.74f,ear+p.look()*now.muzzle+right*(.16f*(1-p.aim))-up*(.17f-.10f*p.aim));
+        play(Cue::shot,.74f,ear+p.look()*now.muzzle+right*(p.shoulderSide()*.16f*(1-p.aim))-up*(.17f-.10f*p.aim));
     if (now.emptyClicks>before.emptyClicks) play(Cue::click,.4f,receiver);
     if (now.removals>before.removals) play(Cue::release,.45f,receiver);
     if (now.insertions>before.insertions) play(Cue::insert,.5f,receiver);

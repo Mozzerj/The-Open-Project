@@ -1,7 +1,7 @@
 #pragma once
 #include "math.hpp"
 #include "inventory.hpp"
-#include "interaction.hpp"
+#include "capabilities.hpp"
 
 namespace top::range {
 enum Keys : unsigned {
@@ -26,6 +26,11 @@ struct Player {
     bool grounded=true, observing=false;
     bool armed{};
     float aim{},kick{},lowered{};
+    bool supported{},recovering{};
+    bool pulling() const {
+        return !physical.stand() && eye<.46f && length2(velocity.x,velocity.z)>.0001f;
+    }
+    float shoulderSide() const { return physical.trigger()==1 ? -1.f : 1.f; }
     float sightAlignment() const { return aim*(1-lowered); }
     static constexpr float zoom=4;
     Vec look() const {
@@ -34,6 +39,7 @@ struct Player {
     }
     float stepOffset{}, lean{};
     float stride{};
+    infantry::PhysicalCapabilities physical;
     Vec gait{}; // Smoothed local movement, for the visible body only.
     Vec uprightView() const { return feet + Vec{0,eye+stepOffset,0}; }
     Vec lateral() const { return {std::cos(yaw),0,std::sin(yaw)}; }

@@ -1,6 +1,6 @@
 #pragma once
 #include "anatomy.hpp"
-#include "interaction.hpp"
+#include "capabilities.hpp"
 
 namespace top::range::infantry {
 enum class Life { conscious,unconscious,arrest,dead };
@@ -13,10 +13,33 @@ struct Physiology {
     float pain{},trauma{},oxygenDebt{};
     float cardiac=1,lung[2]{1,1};
     float arm[2]{1,1},leg[2]{1,1};
+    Fracture armBend[2]{},legBend[2]{};
+    // Bracing changes usable support, never the underlying injury.
+    float armBrace[2]{},legBrace[2]{};
+    bool armBlocked[2]{},legBlocked[2]{};
     float bleeding{};
+    float exertion{},breathPhase{};
+    bool winded{};
     int stableTicks{};
     bool operator==(const Physiology&) const = default;
     bool awake() const { return life==Life::conscious; }
+    PhysicalCapabilities capabilities() const {
+        PhysicalCapabilities result;
+        result.conscious=awake();
+        result.pain=pain;
+        result.effort=exertion;
+        result.winded=winded;
+        result.breath=1-breathing;
+        result.phase=breathPhase;
+        result.weakness=saturate((1-std::min(blood,oxygen))*1.65f);
+        for(int i:{0,1}) {
+            result.armBend[i]=armBend[i];
+            result.legBend[i]=legBend[i];
+            result.arm[i]=armBlocked[i] ? arm[i] : std::max(arm[i],armBrace[i]);
+            result.leg[i]=legBlocked[i] ? leg[i] : std::max(leg[i],legBrace[i]);
+        }
+        return result;
+    }
     void die() {
         life=Life::dead;
         circulation=breathing=pulse=0;
@@ -35,10 +58,21 @@ struct Physiology {
         if(w.side) {
             int side=w.side>0;
             bool upper=w.part==Part::upperArm || w.part==Part::forearm || w.part==Part::hand;
+            if(w.has(nerve)) (upper ? armBlocked[side] : legBlocked[side])=true;
+            auto& brace=upper ? armBrace[side] : legBrace[side];
+            brace=w.has(bone) ? 0.f : std::max(0.f,brace-amount*.42f);
+            if(w.has(bone)) {
+                auto& bend=upper ? armBend[side] : legBend[side];
+                auto& angle=w.part==Part::hand || w.part==Part::foot ? bend.tip :
+                            w.part==Part::upperArm || w.part==Part::thigh ? bend.proximal : bend.distal;
+                angle=std::max(angle,amount);
+            }
             float& capacity=upper ? arm[side] : leg[side];
             capacity=saturate(capacity-amount*(w.has(bone|nerve) ? 1.25f : .42f));
         }
         if(w.has(spine) && amount>.55f) {
+            legBlocked[0]=legBlocked[1]=true;
+            if(w.part==Part::neck) armBlocked[0]=armBlocked[1]=true;
             leg[0]=leg[1]=0;
             if(w.part==Part::neck) arm[0]=arm[1]=0;
         }
@@ -62,13 +96,20 @@ struct Physiology {
         }
     }
     // Range simulation runs at 100 Hz. Wake only after sustained improvement.
-    void tick() {
+    void tick(float activity=0) {
         if(life==Life::dead) return;
         blood=saturate(blood-bleeding*.01f);
         pain=std::max(0.f,pain-.00035f);
         trauma=std::max(0.f,trauma-.0006f);
         assess();
+        // Injury-related exertion only. Rest releases the sprint lock
+        // well below its onset to avoid alternating sprint/walk ticks.
         float delivery=circulation*breathing;
+        float strain=(1-delivery)+pain*.5f;
+        exertion=saturate(exertion+(awake() ? activity : 0)*strain*.006f-.00085f);
+        if(exertion>.84f) winded=true;
+        if(exertion<.45f) winded=false;
+        breathPhase=std::fmod(breathPhase+.016f+.026f*(strain+exertion),2*pi);
         oxygen+=(delivery-oxygen)*.006f;
         oxygenDebt=std::max(0.f,oxygenDebt+(.38f-oxygen)*.01f);
         if(oxygenDebt>=8.f) { die(); return; }
@@ -140,7 +181,17 @@ struct Patient {
                 if(a==Action::tourniquet) injury.constricted=true;
                 else if(injury.has(bone)) injury.splinted=true;
             }
-            if(a==Action::splint) vitals.pain=std::max(0.f,vitals.pain-.12f);
+            if(a==Action::splint) {
+                int side=site==Site::leftArm || site==Site::leftLeg;
+                bool upper=site==Site::leftArm || site==Site::rightArm;
+                float damage=0;
+                for(const auto& injury:wounds) if(siteOf(injury)==site) damage+=injury.severity;
+                auto& brace=upper ? vitals.armBrace[side] : vitals.legBrace[side];
+                brace=std::max(0.f,.57f-.21f*damage);
+                auto& bend=upper ? vitals.armBend[side] : vitals.legBend[side];
+                bend={};
+                vitals.pain=std::max(0.f,vitals.pain-.12f);
+            }
         }
         if(a==Action::seal) {
             w.sealed=true;
@@ -149,7 +200,7 @@ struct Patient {
         }
         vitals.bleeding=0;
         for(auto& injury:wounds) vitals.bleeding+=loss(injury);
-        vitals.assess();
+        if(vitals.life!=Life::dead) vitals.assess();
     }
     bool operator==(const Patient&) const = default;
 };

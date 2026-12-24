@@ -48,6 +48,18 @@ struct World {
             if (b.hi.y>floor && b.hi.y<=ceiling && overlaps(p,b)) floor=b.hi.y;
         return floor;
     }
+    // Only a horizontal surface under the fore-end can carry the load.
+    bool rifleRest(const Player& p) const {
+        if(!p.grounded || length2(p.velocity.x,p.velocity.z)>.01f) return false;
+        Vec probe=p.camera()+p.look()*.48f+p.viewRight()*(.16f*p.shoulderSide()*(1-p.aim))
+                  -p.viewUp()*(.17f-.10f*p.aim);
+        auto fits=[&](float top){ return probe.y>=top+.035f && probe.y<=top+.36f; };
+        if(fits(terrain.ground(probe.x,probe.z))) return true;
+        for(const auto& b:solids)
+            if(probe.x>=b.lo.x && probe.x<=b.hi.x && probe.z>=b.lo.z && probe.z<=b.hi.z && fits(b.hi.y))
+                return true;
+        return false;
+    }
     void updateLean(Player& p,unsigned keys,bool running,std::span<const Box> people={}) const {
         int side=int(bool(keys&leanRight))-int(bool(keys&leanLeft));
         float reach=p.eye<1.f ? .16f : .43f;
@@ -89,18 +101,29 @@ struct World {
         p.yaw=std::remainder(p.yaw+in.mx*sensitivity,6.2831853f);
         p.pitch=std::clamp(p.pitch-in.my*sensitivity,-1.49f,1.49f);
         auto k=in.keys;
+        const auto& limits=p.physical;
+        if(!limits.stand()) {
+            k|=prone;
+            p.recovering=true;
+        }
+        if(p.recovering && limits.stand()) k&=~(jump|sprint);
+        if(!limits.athletic()) k&=~(jump|sprint);
         float eye=(k&prone) ? .42f : (k&crouch) ? 1.05f : 1.68f;
         // Stay low under an obstruction until the next stance fits.
         if (p.eye<1.f && eye>.42f && !clear(p.feet,1.19f)) eye=.42f;
-        float next_eye=p.eye+std::clamp(eye-p.eye,-.04f,.04f);
+        float rise=p.recovering ? .012f : .04f;
+        float next_eye=p.eye+std::clamp(eye-p.eye,-.04f,rise);
         if (clear(p.feet,next_eye+.14f)) p.eye=next_eye;
+        if(p.eye>=1.68f && limits.stand()) p.recovering=false;
         float f=float(bool(k&forward))-float(bool(k&back));
         float s=float(bool(k&right))-float(bool(k&left));
         bool crawling=(k&prone) || p.eye<1.f;
         bool running=(k&sprint) && !(k&crouch) && !crawling && p.eye>=1.66f;
         float speed=running ? 6.4f : 3.6f;
         if ((k&crouch) || p.eye<1.05f) speed=1.8f;
-        if (crawling) speed=.85f;
+        int bearing=std::cos(6.2831853f*p.stride)>0 ? 1 : 0;
+        speed=crawling ? limits.crawlSpeed() : speed*limits.pace(bearing);
+        if(!limits.stand() && p.eye>.46f) speed=0;
         if (f && s) speed*=.70710678f;
         float c=std::cos(p.yaw), t=std::sin(p.yaw);
         float accel=p.grounded ? .29f : .035f;
@@ -165,6 +188,7 @@ struct World {
         Vec motion{};
         if (p.grounded && distance>0) {
             float cycle=crawling ? .84f : running ? 2.55f : (k&crouch) ? 1.12f : 1.72f;
+            if(!crawling) cycle*=.65f+.35f*limits.support();
             p.stride=std::fmod(p.stride+distance/cycle,1.f);
             motion=Vec{c*travel.x+t*travel.z,0,t*travel.x-c*travel.z}*
                    (1/std::max(distance,crawling ? .0085f : .018f));

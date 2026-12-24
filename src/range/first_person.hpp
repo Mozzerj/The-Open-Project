@@ -6,7 +6,7 @@ namespace top::range::infantry {
 struct FirstPerson {
     Mesh rifle=carbine(false),bare=carbine(false,false),mag=magazine(),brake=brakeMesh(),grip=gripMesh();
     std::array<Mesh,2> gloves;
-    Mesh undershirt;
+    Mesh undershirt,leftTrigger;
     explicit FirstPerson(Model& builder) {
         builder.jacket();
         undershirt.swap(builder.part.mesh);
@@ -34,6 +34,8 @@ struct FirstPerson {
             builder.oval({-s*.006f,.049f,.039f},{.019f,.012f,.024f},pad);
             gloves[i].swap(builder.part.mesh);
         }
+        leftTrigger=gloves[1];
+        for(auto& vertex:leftTrigger) vertex.pos.x=-vertex.pos.x;
     }
     int build(const Model& model,const World& world,const Player& p,float reload,std::vector<BodyVertex>& mesh,
               bool showMagazine=true,Fittings fittings={},const Inventory* kit=nullptr) const {
@@ -77,9 +79,11 @@ struct FirstPerson {
             int k=4+i*6;
             append(parts[k+3],pose.sleeve[i]);
             append(parts[k+4],pose.forearm[i]);
-            append(p.armed ? gloves[i] : parts[k+5],pose.hand[i]);
+            bool holding=p.armed && !p.pulling() && p.physical.grip(1-i);
+            auto& glove=!i && p.physical.trigger()==1 ? leftTrigger : gloves[i];
+            append(holding ? glove : parts[k+5],pose.hand[i]);
         }
-        if(p.armed) {
+        if(p.armed && !p.pulling()) {
             append(fittings.reflex ? rifle : bare,h.rifle);
             if(fittings.brake) append(brake,h.rifle);
             if(fittings.grip) append(grip,h.rifle);

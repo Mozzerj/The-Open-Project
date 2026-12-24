@@ -466,6 +466,14 @@ The independent **basicCare** switch grants no looting rights. See
 [design and measurements](results/ridge-care.md) and the
 [Windows check](WINDOWS.md#treatment-selection).
 
+### Physical capabilities
+
+Every patient derives the same grip, exertion and movement limits from
+**physiology.hpp** and **capabilities.hpp**. The player controller,
+scripted route, rifle and medical interactions use those limits. Support
+is checked under the fore-end while stationary. Restoring a limb's support
+does not remove the wound. See [implementation and checks](results/ridge-capabilities.md).
+
 ### Injury and recovery
 
 **anatomy.hpp** defines the joint-relative volumes and wound paths.
@@ -475,7 +483,7 @@ wounds, function and life state. **actors.hpp** owns a medical component
 for each roster slot, validates live handles before applying hits and
 publishes the resulting pose and access together. **collapse.hpp** uses
 gravity and constrained body points during falls. Once settled the body
-stops integrating until recovery. The main view, optic and collision
+stops integrating. A conscious patrol can then pull along its route. The main view, optic and collision
 queries use the same pose. See [tests and limits](results/ridge-medical.md).
 
 F6 freezes the scripts, medical progression and reaction timers while leaving collisions

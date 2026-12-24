@@ -1,5 +1,6 @@
 #pragma once
 #include "math.hpp"
+#include "capabilities.hpp"
 #include <array>
 #include <cstdint>
 
@@ -60,6 +61,28 @@ inline void solveArm(Pose& pose,int i,Vec shoulder,Vec wrist,Vec pole,Vec axis) 
     Vec elbow=hinge(shoulder,wrist,pole,.344f);
     pose.sleeve[i]=limb(shoulder,elbow,axis);
     pose.forearm[i]=limb(elbow,wrist,axis);
+}
+
+// Deflect the elbow or knee about the root-to-tip axis. This keeps the
+// planted sole or grip and both segment lengths, even during recovery.
+inline void fracturePose(Pose& p,const PhysicalCapabilities& limits,bool camera,float weight=1) {
+    for(int i:{0,1}) {
+        int side=camera ? 1-i : i;
+        auto bend=[&](Frame& a,Frame& b,Frame& end,Fracture f,float length) {
+            if(f==Fracture{}) return;
+            float sign=(i ? 1.f : -1.f)*weight;
+            Vec tip=b.point({0,-length,0}), axis=unit(tip-a.o);
+            Vec link=b.o-a.o;
+            float angle=sign*(.68f*f.proximal-.56f*f.distal);
+            Vec mid=a.o+link*std::cos(angle)+cross(axis,link)*std::sin(angle)
+                     +axis*(dot(axis,link)*(1-std::cos(angle)));
+            a=limb(a.o,mid,a.x);
+            b=limb(mid,tip,b.x);
+            end=end.tilt(sign*.44f*f.tip);
+        };
+        bend(p.thigh[i],p.shin[i],p.boot[i],limits.legBend[side],.448f);
+        bend(p.sleeve[i],p.forearm[i],p.hand[i],limits.armBend[side],.344f);
+    }
 }
 
 enum class Region { none,head,torso,arm,leg,gear };

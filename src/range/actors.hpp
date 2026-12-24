@@ -29,15 +29,42 @@ struct Medical {
     float stride{};
     int onset{};
     bool canStand() const {
-        return patient.vitals.leg[0]+patient.vitals.leg[1]>.75f;
+        return patient.vitals.capabilities().stand();
     }
     bool advanceStride(int phase) {
         if(patient.wounds.empty()) return true;
         const auto& v=patient.vitals;
-        float support=v.leg[(phase/strideTicks)%2];
-        stride+=std::max(.15f,.35f+.65f*support-.12f*v.pain);
+        stride+=v.capabilities().pace((phase/strideTicks)%2);
         if(stride<1) return false;
         stride-=1;
+        return true;
+    }
+    // Keep the downed patrol on its existing route. Translate both Verlet
+    // samples together so a later collapse inherits no artificial impulse.
+    bool pull(Soldier& s,const World& world,Box hull,BodyView view,Handle self,const Player& player) {
+        if(s.role!=Role::patrol || !fall.settled || fall.rising) return false;
+        float speed=patient.vitals.capabilities().crawlSpeed();
+        if(!speed) return false;
+        stride+=speed/(.59f*100/strideTicks);
+        if(stride<1) return false;
+        stride-=1;
+        int phase=(s.phase+1)%cycleTicks;
+        Vec delta=anchor(s.role,phase)-s.feet();
+        Box dest{hull.lo+delta,hull.hi+delta};
+        auto touches=[&](const Box& b) {
+            return dest.lo.x<b.hi.x && dest.hi.x>b.lo.x && dest.lo.z<b.hi.z &&
+                   dest.hi.z>b.lo.z && dest.lo.y<b.hi.y && dest.hi.y>b.lo.y;
+        };
+        if(World::overlaps(player.feet,dest)) return false;
+        for(auto& other:view.bodies) if(other.handle!=self && touches(other.hull)) return false;
+        for(auto& box:world.solids) if(touches(box)) return false;
+        auto hip=fall.points[Collapse::hip]+delta;
+        delta.y=world.terrain.ground(hip.x,hip.z)-fall.ground;
+        if(std::abs(delta.y)>.08f) return false;
+        fall.ground+=delta.y;
+        for(auto* sample:{&fall.points,&fall.previous})
+            for(auto& node:*sample) node=node+delta;
+        s.phase=phase;
         return true;
     }
     Pose pose(const Soldier& s) const {
@@ -47,21 +74,39 @@ struct Medical {
         if(!onset) return p;
         float response=ease(onset/12.f);
         const auto& v=patient.vitals;
-        float support=v.leg[(s.phase/strideTicks)%2];
+        auto limits=v.capabilities();
+        float support=limits.leg[(s.phase/strideTicks)%2];
         float dip=response*(1-support)*.084f*std::sin(pi*float(s.phase%strideTicks)/strideTicks);
         for(auto* f:{&p.pelvis,&p.chest,&p.head,&p.weapon}) f->o.y-=dip;
-        float weakness=1-std::min(v.arm[0],v.arm[1]);
-        p.weapon=p.weapon.pitch(response*(weakness*.5f+v.pain*.09f));
+        float weakness=limits.instability(false);
+        if(limits.trigger()==1) p.weapon.o=p.weapon.o+p.chest.x*(response*.22f);
+        if(!limits.hands()) p.weapon=p.chest.at({-.185f,.31f,-.23f}).pitch(1.52f);
+        p.weapon=p.weapon.pitch(response*(weakness*.28f+limits.sway(false)));
         for(int i:{0,1}) {
             float side=i ? 1.f : -1.f;
             if(dip>0) solveLeg(p,i,p.pelvis.point({side*.105f,0,0}),p.pelvis.z+p.pelvis.x*(side*.14f),p.pelvis.x);
             Vec shoulder=p.chest.point({side*.202f,.443f,0});
-            p.hand[i]=p.weapon.at(i ? Vec{.024f,-.099f,.456f} : Vec{-.012f,-.145f,.204f});
-            if(v.arm[i]<.25f || s.kit.rifle<0)
+            p.hand[i]=p.weapon.at(i==limits.trigger() ? Vec{side*.012f,-.145f,.204f} : Vec{.024f,-.099f,.456f});
+            if(!limits.grip(i) || s.kit.rifle<0)
                 p.hand[i].o=blend(p.hand[i].o,p.chest.point({side*.29f,-.19f,.08f}),response);
             solveArm(p,i,shoulder,p.hand[i].o,p.chest.x*side-p.chest.y,p.chest.x);
         }
-        return fall.active() ? fall.pose(p) : p;
+        if(fall.active()) {
+            p=fall.pose(p);
+            if(fall.settled && !fall.rising && !canStand() && limits.crawl() && s.role==Role::patrol) {
+                for(int i:{0,1}) if(limits.grip(i)) {
+                    float side=i ? 1.f : -1.f;
+                    float stroke=side*std::sin(pi*s.phase/strideTicks);
+                    Vec shoulder=p.chest.point({side*.202f,.443f,0});
+                    Vec target=shoulder+p.chest.x*(side*.22f)+p.chest.y*(.28f*stroke);
+                    target.y=fall.ground+.09f+.06f*std::max(0.f,stroke);
+                    p.hand[i].o=target;
+                    solveArm(p,i,shoulder,target,p.chest.x*side+Vec{0,.3f,0},p.chest.x);
+                }
+            }
+        }
+        fracturePose(p,limits,false,response);
+        return p;
     }
     Subject access(Subject normal) const {
         if(patient.vitals.life==Life::dead) return Subject::dead;
@@ -221,14 +266,20 @@ public:
             auto& state=conditions[body.handle.slot];
             auto& patient=state.patient;
             if(!patient.wounds.empty()) {
-                patient.vitals.tick();
+                float activity=0;
+                if(current.role==Role::patrol && !current.waiting)
+                    activity=state.fall.active() ? (state.fall.settled ? patient.vitals.capabilities().crawlSpeed()/.85f : 0)
+                                                 : 1.18f/6.4f;
+                patient.vitals.tick(activity);
                 if(state.onset<12) ++state.onset;
             }
-            if(!patient.vitals.awake() && !state.fall.active()) state.fall.start(body.joints,{});
+            if(!state.canStand() && !state.fall.active()) state.fall.start(body.joints,{});
             if(state.fall.active()) {
                 bool recover=patient.vitals.awake() && state.canStand() &&
                              world.clear(next.feet(),1.86f) && !overlaps(next.hull(),p);
                 bool moved=state.fall.tick(world,recover,next.kit.bag>=0);
+                if(!moved && !state.canStand())
+                    moved=state.pull(next,world,body.hull,view(),body.handle,p);
                 if(moved || next!=current || state.access(next.subject)!=body.subject)
                     store.set(body.handle,next);
                 continue;

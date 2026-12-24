@@ -241,6 +241,169 @@ void checkInteractionAnchor() {
     CHECK(!queries.trace(player.camera(),player.look(),2.15f).body);
 }
 
+void checkPhysicalConsequences() {
+    namespace rig=top::range::infantry;
+    using rig::Part;
+    Scene lane(Scene::Layout::grid,false);
+    auto tick=[&](RangeState& state,Input in={},int n=1) {
+        for(int i=0;i<n;++i) CHECK(state.tick(lane.world,lane.collision,in));
+    };
+    auto fracture=[](Part part,int sign,float severity=1.f) {
+        return rig::Wound{part,sign,{},{},rig::bone,severity,.0001f};
+    };
+    for(int sign:{-1,1}) {
+        int side=sign>0;
+        RangeState state;
+        state.health.add(fracture(Part::forearm,sign));
+        Input press;
+        press.fire=press.selectRifle=true;
+        tick(state,press);
+        auto& p=state.player;
+        CHECK(p.physical.trigger()==1-side && state.weapon.shots==1);
+        CHECK(!p.physical.reach(sign>0 ? Site::rightArm : Site::leftArm));
+        CHECK(p.physical.reach(sign>0 ? Site::leftArm : Site::rightArm));
+        auto h=rig::handling(p,0);
+        CHECK((h.rifle.o.x<0)==(side==0));
+        CHECK(p.physical.instability(true)<p.physical.instability(false));
+        Input load;
+        load.reload=true;
+        tick(state,load);
+        CHECK(!state.weapon.loading);
+        auto replacement=state.inventory.replacement();
+        Input drag;
+        drag.transfer={replacement,state.inventory.where(replacement),Store::well};
+        tick(state,drag);
+        CHECK(!state.weapon.loading && state.lastTransfer==Result::busy);
+        tick(state,{prone},45);
+        CHECK(p.supported);
+        load.keys=prone;
+        drag.keys=prone;
+        tick(state,side ? load : drag);
+        CHECK(state.weapon.loading);
+        int elapsed=0;
+        while(state.weapon.loading && elapsed<500) { tick(state,{prone}); ++elapsed; }
+        CHECK(elapsed>=299 && elapsed<500 && state.weapon.removals==1 && state.weapon.insertions==1);
+        CHECK(state.inventory.seated()==replacement);
+        drag.transfer={0,state.inventory.where(0),Store::well};
+        tick(state,drag);
+        tick(state,{prone},80);
+        CHECK(state.inventory.seated()<0 && state.weapon.loading);
+        tick(state,{prone|forward});
+        CHECK(!state.weapon.loading && state.inventory.seated()<0);
+        CHECK(state.inventory.carried()+state.weapon.ammo(state.inventory)==79);
+        // Losing both grips interrupts manual work without removing the weapon.
+        state.health.vitals.pain=0;
+        state.health.add(fracture(Part::upperArm,-sign));
+        Input move;
+        move.transfer={4,Store::head,contentsOf(21)};
+        tick(state,move);
+        CHECK(state.inventory.where(4)==Store::head && state.inventory.hasRifle());
+        tick(state,press);
+        CHECK(!p.armed && state.weapon.shots==1 && p.physical.conscious);
+        tick(state,{reset});
+        CHECK(p.physical==rig::PhysicalCapabilities{});
+
+        // Repeat an actual wound path on each controller, including the
+        // stationary guard and moving patrol. Check recovery from a splint.
+        auto id=side ? rig::patrolId : rig::guardId;
+        auto& cast=state.actors;
+        auto body=cast.view().bodies[side ? 0 : 1];
+        auto joint=body.joints.shin[side];
+        auto ray=joint.z*(-1);
+        CHECK(cast.record({0,body.handle,rig::Region::leg,sign},joint.point({0,-.2f,.08f}),
+                          ray*420,0,ray,.16f)==id);
+        auto& condition=cast.condition(id);
+        CHECK(condition.fall.active() && condition.patient.vitals.awake());
+        for(auto w:condition.patient.wounds) state.health.add(w);
+        tick(state);
+        CHECK(p.physical==condition.patient.vitals.capabilities());
+        CHECK(!p.physical.stand() && p.physical.crawl());
+        tick(state,{sprint|jump},300);
+        CHECK(p.eye==.42f && p.grounded && condition.fall.settled);
+        if(side) CHECK(cast.get(id).phase>0);
+        auto before=p.feet;
+        Input crawl{forward|sprint|jump};
+        crawl.mx=1;
+        tick(state,crawl,60);
+        CHECK(p.grounded && p.eye==.42f && p.yaw!=0 && p.feet.z<before.z);
+        crawl.selectRifle=crawl.fire=true;
+        tick(state,crawl);
+        CHECK(p.pulling() && !state.weapon.shots);
+        tick(state,{},15);
+        tick(state,press);
+        CHECK(!p.pulling() && state.weapon.shots==1);
+        Site site=side ? Site::leftLeg : Site::rightLeg;
+        int wound=state.health.candidate(site,Action::splint);
+        CHECK(wound>=0);
+        auto supply=supplyFor(state.inventory,body.host,Item::splint);
+        CHECK(supply>=0);
+        CHECK(cast.treat({{body.host,site},Action::splint},wound,state.inventory,supply,state.inventory.where(supply)));
+        state.health.apply(site,Action::splint,wound);
+        CHECK(state.health.vitals.leg[side]==0);
+        tick(state,{jump},125);
+        CHECK(p.eye==1.68f && p.grounded && !condition.fall.active());
+        CHECK(p.physical.stand() && !p.physical.athletic());
+        CHECK(condition.patient.vitals.capabilities().support()==p.physical.support());
+        CHECK(p.physical.legBend[side]==rig::Fracture{});
+    }
+    rig::Patient patient;
+    patient.add(fracture(Part::shin,-1,.45f));
+    auto limp=patient.vitals.capabilities();
+    CHECK(limp.stand() && !limp.athletic() && limp.pace(0)<limp.pace(1));
+    auto pose=rig::animate(rig::Role::patrol,23);
+    auto original=pose;
+    rig::fracturePose(pose,limp,false);
+    CHECK(pose.shin[0]!=original.shin[0] && pose.shin[1]==original.shin[1] && pose.boot==original.boot);
+    CHECK(std::abs(rig::length(pose.shin[0].o-pose.thigh[0].o)-.448f)<.001f);
+    patient.add({Part::chest,0,{},{},rig::spine,.7f});
+    patient.apply(Site::rightLeg,Action::splint,0);
+    CHECK(!patient.vitals.capabilities().stand());
+    rig::Patient nerve;
+    nerve.add({Part::forearm,1,{},{},rig::bone|rig::nerve,.9f});
+    nerve.apply(Site::leftArm,Action::splint,0);
+    CHECK(nerve.vitals.capabilities().hands()==1);
+    rig::Patient lung;
+    lung.add({Part::chest,0,{},{},rig::leftLung,.8f});
+    auto resting=lung;
+    for(int i=0;i<650;++i) { lung.vitals.tick(1); resting.vitals.tick(); }
+    auto strained=lung.vitals.capabilities();
+    CHECK(strained.winded && !strained.athletic() && strained.sway(false)!=0);
+    CHECK(strained.pace(0)<resting.vitals.capabilities().pace(0));
+    lung.apply(Site::torso,Action::seal,0);
+    CHECK(lung.vitals.breathing>resting.vitals.breathing && lung.vitals.breathing<1);
+    for(int i=0;i<900;++i) lung.vitals.tick();
+    CHECK(!lung.vitals.winded);
+    // A supported one-arm reload works on a ledge, never in midair.
+    Player ledge;
+    CHECK(!lane.world.rifleRest(ledge));
+    auto world=lane.world;
+    world.solids.push_back({{-.4f,0,17.2f},{.4f,1.4f,17.6f}});
+    CHECK(world.rifleRest(ledge));
+    ledge.grounded=false;
+    CHECK(!world.rifleRest(ledge));
+
+    // Exercise the range drill through the real self-care timer and replay.
+    Simulation drill(lane.world,lane.collision);
+    auto step=[&](Input in,int n=1) { while(n--) CHECK(drill.pump(10ms,in)); };
+    Input hit;
+    hit.testInjury=true;
+    step(hit);
+    step(hit);
+    step({},45);
+    CHECK(drill.player().eye==.42f && drill.player().physical.hands()==1);
+    Input splint;
+    splint.use={{Store::player,Site::rightLeg},Action::splint,drill.inventory().revision};
+    step(splint);
+    CHECK(drill.care().active());
+    step({},drill.care().remaining+120);
+    CHECK(drill.player().physical.stand() && !drill.player().physical.athletic());
+    CHECK(drill.player().eye==1.68f && drill.verify());
+    RangeState still;
+    still.health.add({Part::neck,0,{},{},rig::spine,.7f});
+    tick(still,{forward},100);
+    CHECK(still.player.eye==.42f && still.player.feet.z==18 && still.player.physical.conscious);
+}
+
 void checkSelfCare() {
     Scene level(Scene::Layout::grid,false);
     Simulation sim(level.world,level.collision);
@@ -1640,6 +1803,7 @@ int main() {
     checkMedical();
     checkInteractionAnchor();
     checkCare();
+    checkPhysicalConsequences();
     checkSelfCare();
     checkResponses();
     checkFirstPerson();
