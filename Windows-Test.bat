@@ -9,7 +9,7 @@ if /i "%~1"=="finland" set "TOP_SCENE=finland"
 if /i "%~1"=="ridge" set "TOP_SCENE=ridge"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 28
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 29
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -112,7 +112,8 @@ if not "%errorlevel%"=="0" goto :failed
 
 set "TOP_STAGE=running the desktop window"
 if not defined TOP_SCENE echo Shoot the yellow X on the right for a blast. The pale plates on the left are steel.
-if /i "%TOP_SCENE%"=="finland" echo Finland - approach the left side of the BTR, select Drive with the wheel, tap Space. WASD to drive, C for chase view.
+echo Alt+Enter switches fullscreen. F3 displays local telemetry. Save Performance.csv after the test.
+if /i "%TOP_SCENE%"=="finland" echo Finland - stand clear of the side door. Space to open, lower step and climb. Walk to the front left seat. Space to drive.
 if /i not "%TOP_SCENE%"=="finland" echo Press 1. Compare shoulder and leg hits. Fire quickly at separate ground positions to check overlapping dust.
 if /i not "%TOP_SCENE%"=="finland" echo F6 freezes soldiers. F7 removes or restores them and their collision.
 if not defined TOP_SCENE echo F5 wounded guard left of spawn. Scroll at chest, Space drag or carry, X emergency release.

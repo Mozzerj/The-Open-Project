@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 28**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 29**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
@@ -17,27 +17,54 @@ For the OpenGL 3.3 comparison run `.\Windows-Test.bat opengl` or
 only for the extra tests. Save each log before the next launch overwrites it.
 Compare the same resolution, camera, scene and time of day.
 
+## Display and telemetry
+
+The Windows client starts borderless on the primary monitor. Vulkan renders
+1920×1080, scales to fit and adds black bars where needed. **Alt+Enter**
+switches to a resizable window. The reference OpenGL path renders at the
+client area's native size. Check the inventory pointer at all four corners
+after switching and after Alt+Tab.
+
+**F3** toggles the overlay. The first sample takes a second. Each launch
+replaces Performance.csv in the project directory. Keep it with
+Windows-Test.log. Nothing is transmitted. Frame intervals include presentation
+and the existing 120 Hz ceiling. Vulkan uses FIFO presentation. See the
+[measurement notes](results/crew.md) before comparing logs.
+
 ## Finland winter drive
 
-Run `.\Windows-Test.bat finland` from the project root in PowerShell.
-To compare the reference renderer, use `.\Windows-Test.bat finland opengl`.
+Run `.\Windows-Test.bat finland` in PowerShell at the project root.
+For the reference renderer run `.\Windows-Test.bat finland opengl`.
 
-1. You start behind the BTR on the driver's side. Walk up its left flank
-   as viewed from behind. At the gap between the second and third wheels,
-   look at the hull, scroll to **Drive** and press **Space**. The opposite
-   side offers a passenger seat. The engine and headlights start on entry.
-2. Use **W/S** for forward and reverse, **A/D** to steer, **C** for chase
-   view and **Shift** to brake. Shifting is automatic. Try **G** for low
-   range, **L** for differential lock and **H** for reduced tyre pressure
-   while stationary. These are toggles.
-3. Follow the track, then stop and press **Space** to get out. Inspect the
-   ruts and walk through the snowy verge. Return to the driver's side to
-   continue. **F9** resets the BTR and soil. The mission clock continues.
-4. Compare cab and chase views on the same bend. The sun crosses the
-   horizon after about 11 minutes of simulation. Watch the tree shadows,
-   headlamps and ground during a slow turn. Check for stutter after a
-   long drive. Press **Esc** and let the replay check finish. Save
-   Windows-Test.log before running another test.
+1. Approach the left side from behind. Stand about 1.3 metres back from
+   the gap between wheels two and three. Look at the upper door. Tap
+   **Space** for **Open door**, **Lower step**, then **Climb in**, waiting
+   for each movement. Step back if the door stops against you. **X**
+   cancels the climb. Both sides work.
+2. Inside, use **WASD** and the mouse. The low roof keeps you crouched.
+   Face the front and follow the left aisle past the turret. Look down
+   at the front left seat and tap **Space** on **Drive**. The engine and
+   lamps start. Front right is the commander. Aim at the centre seat
+   under the turret for the gunner. The other seven seats are for passengers.
+3. Scroll at an open side entry to raise the step, then close the upper
+   door. The two front hatches provide alternate access from beside the
+   forward wheels or inside near the front seats. A climb needs a stationary
+   vehicle, a clear landing, usable legs and a free hand.
+4. **W/S** drive and reverse, **A/D** steer, **Shift** brakes, **C** switches
+   the driver's chase view. Transmission is automatic. **G**, **L**, **H**
+   toggle low range, differential lock and reduced tyre pressure while
+   stopped. **F9** resets vehicle and soil. The mission clock continues.
+5. From the driver or commander seat scroll to operate your visor. Hold
+   **RMB** for the observation port. The gunner turns the turret with the
+   mouse. Passengers can look around or hold **RMB** for their side view.
+   Stop, return to first person and tap **Space** on **Leave seat**. Walk
+   back to the doorway, look out and select **Climb out**. Check the
+   opposite door as well. The grid truck retains direct interaction.
+6. For a comparison record 15 seconds outside, 15 in the driver's seat,
+   then the first bend in chase view. Check the snow, cabin, steering and
+   tyre marks. The sun crosses the horizon after about 11 simulation
+   minutes. Press **Esc** and wait for replay verification before sharing
+   both logs. Include the monitor resolution, refresh rate and GPU.
 
 ### Checking the trees
 
@@ -76,7 +103,7 @@ See [scene details](results/finland.md) and [foliage checks](results/foliage.md)
 ## Driving the 4×4
 
 From PowerShell in the repository root run `git pull --ff-only` and
-`.\Windows-Test.bat`. Stay on the default grid. Launcher 28 builds the
+`.\Windows-Test.bat`. Stay on the default grid. Launcher 29 builds the
 bundled Jolt source once with MSVC. Allow several minutes the first time.
 Delete build/jolt-5.3.0 after changing compiler or platform.
 
@@ -123,7 +150,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 28 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 29 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -155,7 +182,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 28 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 29 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

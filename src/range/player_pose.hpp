@@ -108,7 +108,7 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         Vec foot={s*(.135f+.07f*bend)+p.gait.x*step*.38f,
                   .105f+.112f*up+(p.grounded ? 0.f : .085f),
                   .125f-s*.056f+p.gait.z*step-1.76f*crawl};
-        if(p.grounded && crawl<1) foot.y+=soleOffset(world,p,foot,s*.15f)*(1-crawl);
+        if(p.grounded && crawl<1 && !p.cabin) foot.y+=soleOffset(world,p,foot,s*.15f)*(1-crawl);
         pose.boot[i]=base.at(foot).turn(s*.15f).pitch(-.22f*s*swing*up);
         if(action.active()) {
             float rise=ease((progress-(i ? .26f : .12f))/.21f);
@@ -121,6 +121,12 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
                 Vec contactFoot=blend(local(ankle),pose.boot[i].o,release);
                 pose.boot[i].o=blend(pose.boot[i].o,contactFoot,ease(progress/.09f));
             }
+        }
+        if(p.boarding.portal>=0) {
+            float t=float(p.boarding.ticks)/(p.boarding.portal>=2 ? 160 : 95);
+            float phaseOffset=(p.boarding.leaving ? 1-t : t)-i*.12f;
+            float weight=ease((phaseOffset-.14f)*5)*(1-ease((phaseOffset-.58f)*5));
+            pose.boot[i].o=blend(pose.boot[i].o,local(p.boarding.step)+base.x*(s*.105f),weight);
         }
         Vec hip=pose.pelvis.point({s*.104f,0,0});
         // Lower the leading hip on a long stride to keep the foot in reach.
@@ -147,6 +153,10 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
             Vec lip=action.edge+p.lateral()*(s*.21f)+action.direction*.055f+Vec{0,.052f,0};
             pose.hand[i].o=blend(pose.hand[i].o,local(lip),contact);
             pose.hand[i]=pose.hand[i].pitch(1.25f*contact);
+        }
+        if(p.boarding.portal>=0 && p.physical.grip(1-i)) {
+            Vec reach=local(p.gripPoints[i])-shoulder;
+            pose.hand[i].o=shoulder+reach*std::min(1.f,.685f/std::max(.001f,length(reach)));
         }
         if(p.rescuing || (p.gripping() && (p.grasp.hands==2 || 1-i==p.physical.trigger()))) {
             Vec reach=local(p.rescuing ? p.gripPoints[1-i] : p.grasp.point[1-i])-shoulder;

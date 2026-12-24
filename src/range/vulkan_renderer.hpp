@@ -10,7 +10,8 @@ class Renderer : public FrameCommands, private SurfaceData {
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
     bool grid{};
-    Image foliage,shadow,terrain,blank,noise,density,curl,inventoryImage,cardImage,promptImage;
+    unsigned meterVersion{};
+    Image meterImage,foliage,shadow,terrain,blank,noise,density,curl,inventoryImage,cardImage,promptImage;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
     Vec lastSun{};
@@ -39,6 +40,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
+        counters.batch(count,instances);
         cmd.draw(count,instances,first,instanceStart);
     }
     void world(Pass pass) {
@@ -130,6 +132,7 @@ public:
     void draw(const RenderFrame& f,int width,int height) {
         if(width<=0 || height<=0) return;
         start();
+        counters={};
         targets(width,height);
         const auto& p=f.player;
         auto& gun=f.gun;
@@ -226,6 +229,21 @@ public:
     void resume() {
         if(!recording) start();
         if(!rendering) beginPass(size,*z.view,&colour,false);
+    }
+    RenderStats stats(bool memory) const {
+        auto result=totals();
+        result.gpuMs=lastGpu;
+        if(memory) result.heapMiB=deviceMiB();
+        return result;
+    }
+    void meter(const Meter& m) {
+        if(meterVersion!=m.revision) {
+            endPass();
+            paint(meterImage,m.width,m.height,m.pixels.data());
+            meterVersion=m.revision;
+        }
+        resume();
+        drawBatch(Pass::overlay,17,nullptr,3,0,&meterImage);
     }
     void blackout() { resume(); drawBatch(Pass::resolve,15); }
     void inventory(const PanelState& state) {

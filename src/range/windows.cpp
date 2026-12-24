@@ -6,6 +6,7 @@
 #include "lighting_probe.hpp"
 #include "../peak_memory.hpp"
 #include "audio_windows.hpp"
+#include "performance.hpp"
 #include <stdexcept>
 #include <thread>
 
@@ -18,6 +19,35 @@ InventoryMenu inventoryMenu;
 bool review=false, pip=true, muted=false;
 bool running=true, focused=false, captured=false, restart=true;
 
+bool fullscreen=true,metrics=false;
+struct Viewport {
+    int w,h,x,y;
+    Viewport(int width,int height):w(width),h(height),x(0),y(0) {
+#ifdef TOP_VULKAN
+        if(fullscreen) {
+            int dw=std::min(width,height*16/9),dh=std::min(height,width*9/16);
+            x=(width-dw)/2;
+            y=(height-dh)/2;
+            w=1920; h=1080;
+        }
+#endif
+    }
+};
+void display(HWND window) {
+    MONITORINFO monitor{};
+    monitor.cbSize=sizeof(monitor);
+    if(!GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST),&monitor)) return;
+    auto r=fullscreen ? monitor.rcMonitor : monitor.rcWork;
+    int w=r.right-r.left,h=r.bottom-r.top;
+    if(!fullscreen) {
+        r.left+=(w-std::min(w,1280))/2;
+        r.top+=(h-std::min(h,720))/2;
+        w=std::min(w,1280); h=std::min(h,720);
+    }
+    SetWindowLongPtrW(window,GWL_STYLE,(fullscreen ? WS_POPUP : WS_OVERLAPPEDWINDOW) |
+                      (IsWindowVisible(window) ? WS_VISIBLE : 0));
+    SetWindowPos(window,HWND_TOP,r.left,r.top,w,h,SWP_FRAMECHANGED);
+}
 void require(bool ok,const char* operation) {
     if (!ok) throw std::runtime_error(std::string(operation)+" failed, Win32 "+std::to_string(GetLastError()));
 }
@@ -67,6 +97,14 @@ void closeInventory() {
 }
 
 LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
+    if(msg==WM_SYSKEYDOWN && key==VK_RETURN && (data&(1L<<29))) {
+        if(!(data&(1L<<30))) { fullscreen=!fullscreen; display(window); restart=true; }
+        return 0;
+    }
+    if(msg==WM_KEYDOWN && key==VK_F3) {
+        if(!(data&(1L<<30))) metrics=!metrics;
+        return 0;
+    }
     if (inventoryMenu.open) {
         switch(msg) {
             case WM_MOUSEMOVE:
@@ -74,7 +112,9 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             case WM_LBUTTONUP: {
                 RECT r{};
                 GetClientRect(window,&r);
-                inventoryMenu.pointer(short(LOWORD(data)),short(HIWORD(data)),r.right,r.bottom);
+                Viewport view(r.right,r.bottom);
+                inventoryMenu.pointer(short(LOWORD(data))-view.x,short(HIWORD(data))-view.y,
+                                      r.right-2*view.x,r.bottom-2*view.y);
                 if(msg==WM_LBUTTONDOWN) {
                     inventoryMenu.press();
                 } else if(msg==WM_LBUTTONUP) inventoryMenu.release(controls,(key&MK_SHIFT)!=0);
@@ -252,6 +292,7 @@ void play(HWND window,HDC dc,Scene::Layout layout,bool dusk) {
     UpdateWindow(window);
     focused=GetFocus()==window;
     capture(window,focused);
+    Performance performance;
     std::vector<double> intervals;
     auto last=Clock::now(),report=last;
     std::uint64_t frames=0;
@@ -280,18 +321,25 @@ void play(HWND window,HDC dc,Scene::Layout layout,bool dusk) {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
         bool pending=simulation.actors().pending;
+        Viewport view(client.right,client.bottom);
         local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,
-                    audio,muted,client.right,client.bottom,pip,review,&inventoryMenu);
+                    audio,muted,view.w,view.h,pip,review,&inventoryMenu);
+        if(metrics && performance.overlay.revision) local.presentation.meter(performance.overlay);
+        double interval=std::chrono::duration<double,std::milli>(now-last).count();
         last=now;
         const auto& actors=simulation.actors();
         if(actors.pending && !pending)
             std::cout<<"Infantry return pending. Step away from their positions."<<std::endl;
+        auto beforePresent=Clock::now();
 #ifdef TOP_VULKAN
-        local.presentation.present();
+        local.presentation.present(client.right,client.bottom,view.x,view.y);
 #else
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
 #endif
         ++frames;
+        performance.frame(local,view.w,view.h,frames,interval,
+            std::chrono::duration<double,std::milli>(beforePresent-now).count(),
+            std::chrono::duration<double,std::milli>(Clock::now()-beforePresent).count());
         // Keep the desktop test from spinning at uncapped frame rates.
         std::this_thread::sleep_until(now+std::chrono::microseconds(8333));
         if (now-report>=std::chrono::seconds(2)) {
@@ -345,6 +393,7 @@ struct DesktopWindow {
 } // namespace
 
 int main(int argc,char** argv) try {
+    SetProcessDPIAware();
     WNDCLASSW wc{};
     wc.style=CS_OWNDC;
     wc.hInstance=GetModuleHandleW(nullptr);
@@ -360,6 +409,7 @@ int main(int argc,char** argv) try {
         WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,box.right-box.left,box.bottom-box.top,
         nullptr,nullptr,wc.hInstance,nullptr);
     require(window!=nullptr,"CreateWindow");
+    display(window);
 #ifndef TOP_VULKAN
     dc=GetDC(window);
     require(dc!=nullptr,"GetDC");

@@ -32,7 +32,8 @@ class Presentation {
     DynamicMesh portrait;
     std::uint64_t portraitVersion{};
     std::array<unsigned,7> supports{};
-    bool hadTracer{};
+    bool hadTracer{},distant{};
+    VehicleType modelType{};
     Effects effects;
     Renderer renderer;
 public:
@@ -65,7 +66,10 @@ public:
         }
         bool moved=!std::equal(objects.begin(),objects.end(),lastObjects.begin(),lastObjects.end());
         bool vehicleChanged=vehicle ? !lastVehicle || *vehicle!=*lastVehicle : lastVehicle.has_value();
-        moved|=vehicleChanged;
+        bool nextDistant=vehicle && vehicle->spec().walkable && !p.observing && p.aim<.1f &&
+            infantry::length(p.camera()-vehicle->body.pose.o)>(distant ? 48.f : 56.f);
+        moved|=vehicleChanged || nextDistant!=distant;
+        distant=nextDistant;
         moved|=soilView.update(soil,p.camera());
         if(changed || moved || gearChanged) {
             actors.resize(bodyVertices);
@@ -76,8 +80,11 @@ public:
             }
             for(std::size_t i=0;i<objects.size();++i) infantry::appendSection(actors,models[i],objects[i].frame());
             if(vehicle) {
-                if(!vehicleModel) vehicleModel.emplace(vehicle->type);
-                vehicleModel->append(actors,*vehicle);
+                if(!vehicleModel || modelType!=vehicle->type) {
+                    modelType=vehicle->type;
+                    vehicleModel.emplace(modelType);
+                }
+                vehicleModel->append(actors,*vehicle,distant);
                 lastVehicle=*vehicle;
             } else lastVehicle.reset();
             if(moved) lastObjects.assign(objects.begin(),objects.end());
@@ -151,8 +158,10 @@ public:
                         view.busy ? view.lockedPoint : view.point,view.choice.slide,progress);
     }
 #ifdef TOP_VULKAN
-    void present() { renderer.present(); }
+    void present(int w,int h,int x,int y) { renderer.present(w,h,x,y); }
 #endif
+    RenderStats stats(bool memory=false) const { return renderer.stats(memory); }
+    void meter(const Meter& m) { renderer.meter(m); }
     auto omittedLightFrames() const { return renderer.omittedLightFrames(); }
     auto capture(int width,int height) { return renderer.capture(width,height); }
 };

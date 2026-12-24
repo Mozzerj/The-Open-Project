@@ -1,4 +1,5 @@
 #include "world.hpp"
+#include <chrono>
 #include <Jolt/Jolt.h>
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Core/Factory.h>
@@ -126,8 +127,9 @@ struct RigidWorld {
             props.mInertia+=point.mInertia;
         };
         load(float(v.fuel)*.83f,{0,0,-1});
+        if(v.walkingKg) load(v.walkingKg,v.walkingCentre);
         load(v.freightKg,{0,.55f,-1.55f});
-        for(int i=0;i<4;++i) load(v.loads[i],v.spec().seats[i]-Vec{0,.46f,0});
+        for(int i=0;i<v.spec().capacity;++i) load(v.loads[i],v.spec().seats[i]-Vec{0,.46f,0});
         props.mInertia(3,3)=1;
         props.mMass=kg;
         chassis->GetMotionProperties()->SetMassProperties(EAllowedDOFs::All,props);
@@ -136,7 +138,10 @@ struct RigidWorld {
         system.Init(1024+uint(w.solids.size()),0,4096,2048,layers,layers,layers);
         terrain(w);
         StaticCompoundShapeSettings compound;
-        for(auto m:v.spec().shell) compound.AddShape(j(m.center),Quat::sIdentity(),new BoxShape(j(m.half),.02f));
+        for(int i=0;i<v.spec().modules;++i) {
+            auto m=v.spec().shell[i];
+            compound.AddShape(j(m.center),Quat::sIdentity(),new BoxShape(j(m.half),.02f));
+        }
         shell=compound.Create().Get();
         chassis=add(shell,v.body.pose.o,EMotionType::Dynamic);
         weigh(v);
@@ -275,6 +280,7 @@ VehiclePhysics& VehiclePhysics::operator=(VehiclePhysics&&) noexcept=default;
 void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> people) {
     auto& v=truck;
     if(!enabled) return;
+    auto started=std::chrono::steady_clock::now();
     // A sustained opposite pedal first stops the vehicle, then changes direction.
     if(in.reverse || in.throttle>0) {
         int requested=in.reverse ? -1 : 1;
@@ -305,6 +311,7 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
     runtime->sync(w.terrain.soil);
     runtime->obstacles(w,v,people);
     runtime->advance(v,in);
+    vehicleStepMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
     float burn=v.running ? .00032f+.0038f*saturate(in.throttle)*v.rpm/5000 : 0;
     v.fuel=std::max(0.,v.fuel-.01f*(burn+.04f*(1-v.condition[2])));
 }

@@ -17,7 +17,19 @@ namespace top::range {
 using Byte = unsigned char;
 
 // Shared mesh, terrain atlas and sun projection for both renderers.
+struct RenderStats {
+    int calls{},trees{};
+    uint64_t triangles{};
+    double gpuMs=-1,heapMiB=-1;
+    void batch(int count,int instances=1) { ++calls; triangles+=uint64_t(count/3)*instances; }
+};
 struct SurfaceData {
+    RenderStats counters;
+    RenderStats totals() const {
+        auto result=counters;
+        for(auto& g:groups) result.trees+=g.visible;
+        return result;
+    }
     // Mip-major RGBA array. Colour and detail are paired for each material.
     static constexpr int treeLayers=14,treeSize=256,treeLevels=9;
     static std::vector<Byte> treePixels() {

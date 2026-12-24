@@ -21,7 +21,11 @@ change with the owner before implementation.
 
 - [ ] Check the launcher 28 tree transitions and shadow stability on Windows.
 - [ ] Review bogging and recovery with the owner. The BTR currently gets stuck too easily.
-- [ ] Review the BTR exterior proportions, detail and cab model before revising them.
+- [x] Replace the placeholder BTR and add physical access and ten stations.
+- [ ] Review the new proportions, interior clearance, climbing poses and port views on Windows.
+- [ ] Collect native 1080p performance logs on the minimum and reference systems.
+- [ ] Validate independent network clients and disconnect recovery when sessions are available.
+- [ ] Review detailed instruments, intercom, mounted weapons, damage and casualty extraction separately.
 
 ## Ground vehicles
 

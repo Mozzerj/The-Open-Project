@@ -134,7 +134,7 @@ struct World {
     bool tick(CharacterMotion& p, Input in,std::span<const Box> people={},float loadKg=0) const {
         if (in.keys & ~validKeys) return false;
         if (in.keys&reset) { p=Player{}; p.feet=start; p.yaw=heading; return true; }
-        if(p.riding || p.seated) return true;
+        if(p.riding || p.aboard()) return true;
         if(!p.crossing.active()) {
             if(in.selectRifle) p.armed=true;
             if(in.selectOptics) p.armed=false;

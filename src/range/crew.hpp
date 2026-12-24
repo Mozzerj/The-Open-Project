@@ -1,9 +1,11 @@
 #pragma once
 #include "actors.hpp"
 #include "object_physics.hpp"
+#include "cabin.hpp"
 
 namespace top::range {
-inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterMotion& m,const Hit& hit) {
+inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterMotion& m,const Hit& hit,Vec* anchor=nullptr) {
+    if(v.spec().walkable) return cabinOptions(v,m,hit,anchor);
     Options options;
     options.target.host=Truck::id;
     if(v.speed()>.6f || !m.physical.conscious) return options;
@@ -73,17 +75,159 @@ struct CrewStep {
             }
         }
     }
+    bool room(Vec p,int host) const {
+        if(!floorSpace(p,v.spec())) return false;
+        auto blocks=[&](const CharacterMotion& other) {
+            if(!other.cabin) return false;
+            auto q=other.boarding.portal<0 ? other.deck : other.boarding.inside;
+            return length2(p.x-q.x,p.z-q.z)<.40f*.40f;
+        };
+        if(host!=Store::player && blocks(player)) return false;
+        for(auto& b:actors.view().bodies) if(b.host!=host && blocks(actors.motion(b.host))) return false;
+        return true;
+    }
+    void walk(CharacterMotion& m,int host,const Input& in) {
+        if(!m.physical.stand()) return;
+        m.seatLook=std::remainder(m.seatLook+.0022f*in.mx,2*infantry::pi);
+        m.pitch=std::clamp(m.pitch-.0022f*in.my,-1.42f,1.38f);
+        float ahead=float(bool(in.keys&forward))-float(bool(in.keys&back));
+        float across=float(bool(in.keys&right))-float(bool(in.keys&left));
+        float stride=.009f*m.physical.pace(0)/std::max(1.f,std::hypot(ahead,across));
+        float s=std::sin(m.seatLook),c=std::cos(m.seatLook);
+        Vec dx{(-s*ahead-c*across)*stride,0,0},dz{0,0,(c*ahead-s*across)*stride};
+        Vec last=m.deck;
+        for(auto d:{dx,dz}) if(room(m.deck+d,host)) m.deck=m.deck+d;
+        float movement=infantry::length(m.deck-last);
+        m.gait=movement>0 ? Vec{across*.45f,0,ahead*.45f} : Vec{};
+        m.stride+=movement*1.8f;
+    }
+    bool passageClear(int portal,Vec outside) const {
+        Vec from=outside+Vec{0,.74f,0};
+        auto clear=[&](Vec to) {
+            Vec d=to-from;
+            float distance=infantry::length(d);
+            if(distance<.01f) return true;
+            auto dir=d*(1/distance);
+            if(sight.trace(from,dir,distance)>=0) return false;
+            for(auto& object:objects) if(object.trace(from,dir,distance,0,.14f)>=0) return false;
+            from=to;
+            return true;
+        };
+        if(portal>=2) {
+            auto roof=v.body.pose.point({portal%2 ? -.5f : .5f,1.97f,2.03f});
+            if(!clear({from.x,roof.y,from.z}) || !clear(roof)) return false;
+        }
+        return clear(v.body.pose.point(landing(portal)+Vec{0,.71f,0}));
+    }
+    void beginClimb(CharacterMotion& m,int host,int portal,bool leaving) {
+        Vec inside=leaving ? m.deck : landing(portal);
+        if(!room(inside,host)) return;
+        if(portal>=2) {
+            Vec roof=v.body.pose.point({portal%2 ? -.5f : .5f,1.3f,2.03f});
+            if(sight.trace(roof,v.body.pose.y,1.1f)>=0) return;
+        }
+        Vec out=m.feet;
+        if(leaving) {
+            out=v.body.pose.point({portal%2 ? -2.28f : 2.28f,0,landing(portal).z});
+            out.y=world.support(out,v.body.pose.o.y+.2f);
+            if(std::abs(v.body.pose.o.y-out.y)>1.45f || !vacant(out,host)) return;
+        }
+        if(!passageClear(portal,out)) return;
+        v.climbing[portal]=host;
+        m.boarding={portal,0,leaving,v.local(out),inside};
+        m.cabin=true;
+        m.seatLook=m.yaw-vehicleYaw(v);
+        m.lean=m.impact=m.headYaw=m.headPitch=m.aim=0;
+        m.observing=false;
+    }
+    void climb(CharacterMotion& m,int host,const Input& in) {
+        auto& b=m.boarding;
+        bool roof=b.portal>=2;
+        int duration=roof ? 160 : 95;
+        bool abort=in.emergency || !m.physical.stand() || !m.physical.hands() || v.speed()>1;
+        if(abort) b.ticks=duration;
+        else ++b.ticks;
+        float t=float(b.ticks)/duration;
+        if(b.leaving) t=1-t;
+        t=t*t*(3-2*t);
+        Vec via=landing(b.portal);
+        via.x=(b.portal%2 ? -1.f : 1.f)*(roof ? .5f : 1.5f);
+        via.z=roof ? 2.03f : .21f;
+        via.y=roof ? 1.29f : .035f;
+        auto mix=[](Vec a,Vec z,float u){ return a+(z-a)*u; };
+        if(roof && t<.5f) {
+            Vec edge{b.outside.x,via.y,via.z};
+            m.deck=t<.28f ? mix(b.outside,edge,t/.28f) : mix(edge,via,(t-.28f)/.22f);
+        } else m.deck=t<.5f ? mix(b.outside,via,t*2) : mix(via,b.inside,t*2-1);
+        m.eye=.82f+(1-saturate(t*2))*.86f;
+        m.stance=3;
+        if(b.ticks<duration) return;
+        Vec outside=v.body.pose.point(b.outside);
+        outside.y=world.support(outside,outside.y+.25f);
+        bool exit=(b.leaving!=abort) && vacant(outside,host) && passageClear(b.portal,outside);
+        v.climbing[b.portal]=0;
+        m.deck=b.inside;
+        b={};
+        if(exit) {
+            m.cabin=false;
+            m.eye=1.68f;
+            m.stance=7;
+            m.feet=outside;
+            m.velocity=v.body.velocity+infantry::cross(v.body.spin,outside-v.body.pose.o);
+        }
+    }
+    void cabinUse(CharacterMotion& m,int host,Use use,int& seat) {
+        int i=use.target.mount;
+        switch(use.action) {
+        case Action::openShield: case Action::closeShield:
+            v.panels[seat*panelsPerSide+visionCover].opened=use.action==Action::openShield;
+            break;
+        case Action::standUp: {
+            Vec p=v.spec().seats[seat];
+            p.y=.04f;
+            bool found=room(m.aisle,host);
+            if(found) m.deck=m.aisle;
+            for(float x:{1.f,-1.f}) for(Vec d:{Vec{0,0,-.48f},Vec{.48f*x,0,0},Vec{0,0,.48f}}) {
+                if(!found && room(p+d,host)) { m.deck=p+d; found=true; }
+            }
+            if(!found) return;
+            if(!seat) { v.park=true; v.external=false; }
+            v.occupants[seat]=0;
+            seat=-1;
+            m.cabin=true;
+            m.seated=false;
+            m.seatLook=m.yaw-vehicleYaw(v);
+            break;
+        }
+        case Action::climbIn: case Action::climbOut:
+            beginClimb(m,host,i,use.action==Action::climbOut);
+            break;
+        default: {
+            int base=(i%2)*panelsPerSide;
+            if(i>=2) v.panels[base+roofHatch].opened=use.action==Action::openHatch;
+            else if(use.action==Action::lowerStep || use.action==Action::raiseStep)
+                v.panels[base+lowerDoor].opened=use.action==Action::lowerStep;
+            else v.panels[base].opened=use.action==Action::swing;
+        }
+        }
+    }
     void command(CharacterMotion& m,int host,const Input& input,bool busy) {
         auto f=v.body.pose;
         auto use=input.use;
         int seat=v.seat(host);
         if(!busy && use.target.host==Truck::id && use.revision==kit.revision) {
             auto hit=Queries{world,sight,actors.view(),objects}.trace(m.camera(),m.gaze(),2.15f,0,host);
-            if(vehicleOptions(v,objects,m,hit).index(use.action)>=0) {
-                if(use.action==Action::drive || use.action==Action::ride) {
+            auto available=vehicleOptions(v,objects,m,hit);
+            if(available.target==use.target && available.index(use.action)>=0) {
+                if(use.action==Action::drive || use.action==Action::ride ||
+                   use.action==Action::commander || use.action==Action::gunner) {
                     bool leftSide=infantry::dot(m.feet-f.o,f.x)>0;
-                    seat=use.action==Action::drive ? 0 : leftSide ? 2 : v.occupants[1] ? 3 : 1;
+                    seat=v.spec().walkable ? use.target.mount : use.action==Action::drive ? 0 : leftSide ? 2 : v.occupants[1] ? 3 : 1;
+                    if(v.occupants[seat]) return;
                     v.occupants[seat]=host;
+                    m.cabin=false;
+                    m.aisle=m.deck;
+                    m.deck=v.spec().seats[seat];
                     if(!seat) {
                         v.running=v.fuel>0 && v.condition[0]>0 && v.condition[1]>0;
                         v.direction=1;
@@ -93,6 +237,8 @@ struct CrewStep {
                     m.pitch=-.14f;
                     m.seatLook=m.headYaw=m.headPitch=m.lean=m.impact=m.aim=0;
                     m.observing=false;
+                } else if(v.spec().walkable) {
+                    cabinUse(m,host,use,seat);
                 } else if(use.action==Action::leave && seat>=0) {
                     float side=seat%2 ? -1.f : 1.f;
                     for(float offset:{0.f,-.65f,.65f}) {
@@ -116,10 +262,20 @@ struct CrewStep {
                 } else freight(use.action);
             }
         }
+        if(m.cabin) {
+            if(m.boarding.portal>=0) climb(m,host,input);
+            else walk(m,host,input);
+            return;
+        }
         if(seat<0 || !m.physical.conscious) return;
+        if(v.spec().role(seat)==Station::gunner && m.physical.hands()) {
+            v.turretYaw=std::remainder(v.turretYaw-.0022f*input.mx,2*infantry::pi);
+            m.pitch=std::clamp(m.pitch-.0022f*input.my,-.45f,.65f);
+            return;
+        }
         m.seatLook=std::clamp(m.seatLook+.0022f*input.mx,-1.86f,1.86f);
         m.pitch=std::clamp(m.pitch-.0022f*input.my,-1.2f,.85f);
-        if(seat || !m.physical.hands()) return;
+        if(v.spec().role(seat)!=Station::driver || !m.physical.hands()) return;
         pedals=input.drive;
         if(input.keys&forward) pedals.throttle=1;
         if(input.keys&back) pedals.reverse=true;
@@ -128,17 +284,60 @@ struct CrewStep {
     }
     void attach(CharacterMotion& m,int i) const {
         auto f=v.body.pose;
+        if(m.cabin) {
+            if(m.boarding.portal<0) { m.eye=.82f; m.stance=3; }
+            if(m.boarding.portal>=0) {
+                int portal=m.boarding.portal;
+                float side=portal%2 ? -1.f : 1.f;
+                bool roof=portal>=2;
+                m.boarding.step=f.point(roof ? Vec{side*.52f,1.29f,2.03f} : Vec{side*1.58f,.15f,.21f});
+                for(int i:{0,1}) {
+                    float offset=i ? .28f : -.28f;
+                    m.gripPoints[i]=f.point(roof ? Vec{side*.83f,1.22f,2.03f+offset} :
+                                                     Vec{side*1.18f,1.04f,.21f+offset});
+                }
+            }
+            m.feet=f.point(m.deck);
+            m.passengerEye=m.feet+f.y*m.eye;
+            m.velocity=v.body.velocity+infantry::cross(v.body.spin,m.feet-f.o);
+            m.yaw=vehicleYaw(v)+m.seatLook;
+            m.grounded=true;
+            return;
+        }
         m.passengerEye=f.point(v.spec().seats[i]);
         m.feet=m.passengerEye-f.y*.78f;
         m.velocity=v.body.velocity;
-        m.yaw=std::atan2(f.z.x,-f.z.z)+m.seatLook;
+        m.yaw=vehicleYaw(v)+m.seatLook-v.spec().facing(i);
+        if(v.spec().role(i)==Station::gunner) {
+            m.yaw-=v.turretYaw;
+            m.passengerEye=f.at({0,1.18f,.78f}).turn(v.turretYaw).point({.265f,.342f,.605f});
+        }
         m.eye=.78f;
         m.grounded=true;
     }
     void tick(Input& in,std::span<const infantry::MotionOrder> orders,bool busy) {
+        // Test moving edges against scenery, loose objects and nearby people.
+        for(int i=0;i<int(v.panels.size());++i) {
+            auto& p=v.panels[i];
+            if(!p.moving()) continue;
+            float next=std::clamp(p.amount+(p.opened ? .02f : -.02f),0.f,1.f);
+            auto f=panelMount(v.body.pose,i,next);
+            constexpr Vec tips[]={{-.14f,.24f,-.76f},{.24f,.52f,0},{0,.03f,.68f},{0,-.39f,.38f}};
+            Vec tip=f.point(tips[i%panelsPerSide]);
+            bool blocked=false;
+            for(auto& box:world.solids) if(tip.y>=box.lo.y && tip.y<=box.hi.y && World::overlaps(tip,box)) blocked=true;
+            for(auto& o:objects) if(o.touches(tip,.10f,.07f)) blocked=true;
+            auto obstructs=[&](const CharacterMotion& m) {
+                return !m.aboard() && tip.y>m.feet.y && tip.y<m.feet.y+m.eye+.10f &&
+                    length2(tip.x-m.feet.x,tip.z-m.feet.z)<.47f*.47f;
+            };
+            if(obstructs(player)) blocked=true;
+            for(auto& b:actors.view().bodies) if(obstructs(actors.motion(b.host))) blocked=true;
+            if(!blocked) p.amount=next;
+        }
         command(player,Store::player,in,busy);
         if(in.use.target.host==Truck::id) in.use={};
-        if(player.seated) {
+        if(player.aboard()) {
             in.keys=0;
             in.traverse=in.vDown=in.vReleased=in.fire=in.reload=in.observing=in.selectRifle=in.selectOptics=false;
             in.transfer={};
@@ -148,18 +347,33 @@ struct CrewStep {
         for(auto& body:actors.view().bodies) {
             int host=body.host;
             auto it=std::find_if(orders.begin(),orders.end(),[&](auto& o){return o.target==body.handle;});
-            if(it==orders.end() && v.seat(host)<0) continue;
+            if(it==orders.end() && !actors.motion(host).aboard()) continue;
             auto m=actors.motion(host);
             m.physical=actors.patient(host)->vitals.capabilities();
             command(m,host,it==orders.end() ? Input{} : it->intent,false);
             if(m!=actors.motion(host)) actors.relocate(host,m,world);
         }
-        std::array<float,4> riders{};
-        for(int i=0;i<4;++i) if(int host=v.occupants[i]) riders[i]=79+kit.load(false,host)*.001f;
-        v.weigh(riders,v.cargo<0 ? 0 : objectMass(objects[v.cargo],kit));
+        Loads riders{};
+        for(int i=0;i<v.spec().capacity;++i) if(int host=v.occupants[i]) riders[i]=79+kit.load(false,host)*.001f;
+        float walking=0;
+        Vec moment{};
+        auto weighWalker=[&](const CharacterMotion& m,int id) {
+            if(!m.cabin) return;
+            float kg=79+kit.load(false,id)*.001f;
+            walking+=kg;
+            moment=moment+(m.deck+Vec{0,.44f,0})*kg;
+        };
+        weighWalker(player,Store::player);
+        for(auto& b:actors.view().bodies) weighWalker(actors.motion(b.host),b.host);
+        v.weigh(riders,v.cargo<0 ? 0 : objectMass(objects[v.cargo],kit),walking,moment);
         std::vector<Box> obstacles;
-        if(!player.seated) obstacles.push_back({player.feet-Vec{.31f,0,.31f},player.feet+Vec{.31f,player.eye+.12f,.31f}});
-        for(auto& b:actors.view().bodies) if(v.seat(b.host)<0) obstacles.push_back(b.hull);
+        if(!player.aboard()) obstacles.push_back({player.feet-Vec{.31f,0,.31f},player.feet+Vec{.31f,player.eye+.12f,.31f}});
+        for(auto& b:actors.view().bodies) if(!actors.motion(b.host).aboard()) obstacles.push_back(b.hull);
+        if(std::any_of(v.climbing.begin(),v.climbing.end(),[](int h){return h!=0;})) {
+            pedals.throttle=0;
+            pedals.reverse=false;
+            pedals.brake=1;
+        }
         physics.step(world,pedals,obstacles);
         if(v.cargo>=0) {
             auto& o=objects[v.cargo];
@@ -167,8 +381,17 @@ struct CrewStep {
             o.yaw=std::atan2(v.body.pose.z.x,v.body.pose.z.z);
         }
         float severity=saturate((v.shock-4)*.09f);
+        if(player.cabin) { attach(player,-1); health.landing(severity,0); }
+        for(auto& b:actors.view().bodies) {
+            auto m=actors.motion(b.host);
+            if(!m.cabin) continue;
+            attach(m,-1);
+            auto pose=infantry::worldPose(m,world);
+            actors.relocate(b.host,m,world,&pose);
+            if(severity>0) actors.crash(b.host,severity);
+        }
         v.condition[0]=saturate(v.condition[0]-severity*.55f);
-        for(int i=0;i<4;++i) if(int host=v.occupants[i]) {
+        for(int i=0;i<v.spec().capacity;++i) if(int host=v.occupants[i]) {
             if(host==Store::player) {
                 attach(player,i);
                 health.landing(severity,0);

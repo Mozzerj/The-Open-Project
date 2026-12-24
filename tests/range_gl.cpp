@@ -59,9 +59,11 @@ int main(int argc,char** argv) try {
         Presentation window(&display,grid.world,grid.collision,grid.mesh);
         for(int width:{640,640,640,640,800,800,640}) {
             window.draw({},width,360);
-            window.present();
+            window.present(width,360,0,0);
         }
-        std::cout<<"PASS Vulkan headless present and resize"<<std::endl;
+        window.draw({},1920,1080);
+        window.present(800,600,0,75);
+        std::cout<<"PASS Vulkan headless present, resize and scaled 1080p"<<std::endl;
     } else std::cout<<"SKIP VK_EXT_headless_surface unavailable"<<std::endl;
     gpu::Device device;
     auto backend=&device;
@@ -137,6 +139,14 @@ int main(int argc,char** argv) try {
         auto fine=size(contact);
         CHECK(size({0,1,0})<fine && size(contact)==fine && edited.save()==snapshot);
         auto startView=sample(16.5f);
+        auto stats=demo.stats(true);
+        CHECK(stats.calls>0 && stats.triangles>0 && stats.trees>0);
+        Meter meter;
+        meter.update({"Frame 16.67 ms","GPU"});
+        demo.draw(sim.player(),640,360,false,{}, {},false,{},false,{},nullptr,nullptr,{},
+                  sim.vehicle(),&sim.soil(),{16.5f});
+        demo.meter(meter);
+        CHECK(demo.capture(640,360)!=startView);
         auto dusk=sample(18.5f);
         CHECK(startView!=dusk && sample(16.5f)==startView);
         std::cout<<"PASS Finland instanced forest and repeatable sunset"<<std::endl;

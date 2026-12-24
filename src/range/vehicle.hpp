@@ -4,6 +4,7 @@
 #include <memory>
 
 namespace top::range {
+inline thread_local double vehicleStepMs{};
 struct World;
 struct DriveInput {
     float throttle{},steer{},brake{};
@@ -17,15 +18,27 @@ struct RigidState {
 };
 struct Module { Vec center,half; int part; };
 enum class VehicleType { utility4x4,btr80 };
+enum class Station { driver,commander,gunner,passenger };
+inline constexpr int maxSeats=10;
+using Loads=std::array<float,maxSeats>;
 struct VehicleSpec {
+    int capacity=4;
+    bool walkable=false;
+    std::array<Station,maxSeats> roles{};
+    Station role(int i) const { return walkable ? roles[i] : i==0 ? Station::driver : Station::passenger; }
+    float facing(int i) const {
+        if(!walkable || i<4) return 0;
+        return (i%2 ? -1.f : 1.f)*infantry::pi*.5f;
+    }
     int count=4;
     float secondSteer=0,brake=3200,parking=4300,halfWidth=.97f,halfLength=2.27f;
     Vec lamp{.75f,.41f,2.3f};
     float dryKg=1940,torque=470,radius=.415f,width=.285f,finalDrive=4.1f,reduction=2.3f;
     bool locking=true,inflation=true,speedAssist=true;
     std::array<Vec,8> mounts{{{.81f,-.08f,1.42f},{-.81f,-.08f,1.42f},{.81f,-.08f,-1.42f},{-.81f,-.08f,-1.42f}}};
-    std::array<Vec,4> seats{{{.44f,.98f,.45f},{-.44f,.98f,.45f},{.44f,.98f,-.43f},{-.44f,.98f,-.43f}}};
-    std::array<Module,8> shell{{
+    std::array<Vec,maxSeats> seats{{{.44f,.98f,.45f},{-.44f,.98f,.45f},{.44f,.98f,-.43f},{-.44f,.98f,-.43f}}};
+    int modules=8;
+    std::array<Module,24> shell{{
         {{0,0,0},{.96f,.23f,2.27f},0},{{0,.375f,1.585f},{.91f,.16f,.655f},1},
         {{0,.38f,-1.58f},{.84f,.145f,.63f},2},{{0,1.28f,.04f},{.93f,.06f,.93f},0},
         {{.92f,.42f,.04f},{.04f,.19f,.93f},0},{{-.92f,.42f,.04f},{.04f,.19f,.93f},0},
@@ -35,10 +48,16 @@ inline constexpr VehicleSpec utility{};
 inline constexpr VehicleSpec carrier=[]{
     VehicleSpec s;
     s.count=8;
+    s.capacity=10;
+    s.walkable=true;
+    s.roles.fill(Station::passenger);
+    s.roles[0]=Station::driver;
+    s.roles[1]=Station::commander;
+    s.roles[2]=Station::gunner;
     s.secondSteer=.34f;
     s.halfWidth=1.45f;
     s.halfLength=3.825f;
-    s.lamp={1.05f,.46f,3.58f};
+    s.lamp={1.035f,.743f,3.73f};
     s.dryKg=13450;
     s.torque=1180;
     s.finalDrive=8.6f;
@@ -49,11 +68,26 @@ inline constexpr VehicleSpec carrier=[]{
     int i=0;
     for(float z:{2.4f,1.11f,-.69f,-1.98f})
         for(float x:{1.205f,-1.205f}) s.mounts[i++]={x,-.08f,z};
-    s.seats={{{.48f,.96f,2.05f},{-.48f,.96f,2.05f},{.66f,.89f,-.64f},{-.66f,.89f,-.64f}}};
-    s.shell={{{{0,.02f,0},{1,.26f,3.48f},0},{{0,.45f,-2.6f},{1.24f,.32f,.97f},1},
-              {{0,.39f,3.12f},{1.09f,.20f,.62f},0},{{0,1.16f,.44f},{1.08f,.07f,2.18f},0},
-              {{1.22f,.57f,0},{.15f,.38f,2.62f},0},{{-1.22f,.57f,0},{.15f,.38f,2.62f},0},
-              {{0,1.49f,.59f},{.52f,.27f,.57f},0},{{0,.79f,-1.68f},{1,.29f,.12f},2}}};
+    s.seats={{{.50f,.94f,2.03f},{-.50f,.94f,2.03f},{0,1.38f,.82f},{-.85f,.89f,1.24f},
+              {.22f,.89f,-.39f},{-.22f,.89f,-.39f},{.22f,.89f,-.89f},{-.22f,.89f,-.89f},
+              {.22f,.89f,-1.39f},{-.22f,.89f,-1.39f}}};
+    // Leave physical gaps for the side entries and roof hatches.
+    s.modules=0;
+    auto add=[&](Vec p,Vec h,int part=0) { s.shell[s.modules++]={p,h,part}; };
+    add({0,-.08f,0},{.89f,.10f,3.48f});
+    add({0,.45f,-2.69f},{1.24f,.49f,1.10f},1);
+    add({0,.29f,3.14f},{1.09f,.39f,.62f});
+    add({0,1.15f,-.70f},{1.08f,.03f,.89f});
+    add({0,1.15f,1.49f},{1.08f,.03f,.19f});
+    add({0,1.15f,2.46f},{1.08f,.03f,.09f});
+    add({0,1.15f,2.03f},{.18f,.03f,.35f});
+    add({0,1.44f,.78f},{.56f,.26f,.54f});
+    for(float side:{1.f,-1.f}) {
+        add({side*1.28f,.57f,-.90f},{.15f,.55f,.71f});
+        add({side*1.28f,.57f,1.58f},{.15f,.55f,.97f});
+        add({side*.94f,1.15f,1.99f},{.13f,.03f,.38f});
+        add({side*.81f,1.15f,.76f},{.26f,.03f,.55f});
+    }
     return s;
 }();
 struct WheelState {
@@ -62,41 +96,72 @@ struct WheelState {
     bool contact{};
     bool operator==(const WheelState&) const = default;
 };
+// Left and right pairs use the same local pivots for queries and rendering.
+enum PanelIndex { upperDoor,lowerDoor,roofHatch,visionCover,panelsPerSide };
+struct PanelMotion {
+    float amount{};
+    bool opened{};
+    bool operator==(const PanelMotion&) const = default;
+    bool moving() const { return amount!=float(opened); }
+};
+inline infantry::Frame panelMount(infantry::Frame f,int index,float amount) {
+    float s=index<panelsPerSide ? 1.f : -1.f;
+    switch(index%panelsPerSide) {
+    case upperDoor: f=f.at({1.44f*s,.54f,.61f}).turn(-s*2.25f*amount); break;
+    case lowerDoor: f=f.at({1.20f*s,.02f,.21f}).tilt(s*1.14f*amount); break;
+    case roofHatch: f=f.at({.50f*s,1.18f,1.68f}).pitch(-2.12f*amount); break;
+    default: f=f.at({.54f*s,1.18f,2.54f}).pitch(-1.39f*amount); break;
+    }
+    f.x=f.x*s;
+    return f;
+}
 struct Truck {
+    std::array<PanelMotion,2*panelsPerSide> panels{};
+    std::array<int,4> climbing{};
+    float turretYaw{};
+    Vec local(Vec point) const {
+        Vec d=point-body.pose.o;
+        return {infantry::dot(d,body.pose.x),infantry::dot(d,body.pose.y),infantry::dot(d,body.pose.z)};
+    }
+    infantry::Frame panel(int i) const { return panelMount(body.pose,i,panels[i].amount); }
     static constexpr int id=20001;
     RigidState body{{{1,.89f,23}}};
     VehicleType type=VehicleType::utility4x4;
     const VehicleSpec& spec() const { return type==VehicleType::btr80 ? carrier : utility; }
     std::array<WheelState,8> wheels{};
-    std::array<int,4> occupants{};
+    std::array<int,maxSeats> occupants{};
     std::array<float,11> condition{1,1,1,1,1,1,1,1,1,1,1};
     double fuel=74;
     float mass=0,rpm{},steer{},shock{};
     Vec centre{};
-    std::array<float,4> loads{};
-    float freightKg{};
+    Loads loads{};
+    float freightKg{},walkingKg{};
+    Vec walkingCentre{};
     int reversing{};
     int gear{},direction=1,cargo=-1;
     bool running{},low{},locked{},soft{},park=true,external{};
     Truck() : Truck(VehicleType::utility4x4,{1,.89f,23}) {}
     Truck(VehicleType model,Vec origin) : type(model) {
         body.pose.o=origin;
+        if(spec().walkable) for(int i:{3,7}) panels[i]={1,true};
         weigh({},0);
         for(int i=0;i<spec().count;++i) wheels[i].pose=body.pose.at(spec().mounts[i]-Vec{0,.395f,0});
     }
     bool operator==(const Truck&) const = default;
     int seat(int host) const {
-        for(int i=0;i<4;++i) if(occupants[i]==host) return i;
+        for(int i=0;i<spec().capacity;++i) if(occupants[i]==host) return i;
         return -1;
     }
     float speed() const { return infantry::length(body.velocity); }
-    void weigh(std::array<float,4> riders,float freight) {
+    void weigh(Loads riders,float freight,float walking=0,Vec moment={}) {
+        walkingKg=walking;
+        walkingCentre=walking>0 ? moment*(1/walking) : Vec{};
         loads=riders;
         freightKg=freight;
         float fuelKg=float(fuel)*.83f;
-        mass=spec().dryKg+fuelKg+freight;
-        Vec moment={0,.55f*freight,-1.55f*freight-fuelKg};
-        for(int i=0;i<4;++i) {
+        mass=spec().dryKg+fuelKg+freight+walking;
+        moment=moment+Vec{0,.55f*freight,-1.55f*freight-fuelKg};
+        for(int i=0;i<spec().capacity;++i) {
             mass+=riders[i];
             moment=moment+(spec().seats[i]-Vec{0,.46f,0})*riders[i];
         }
@@ -109,12 +174,31 @@ struct Truck {
             float d=boxEntry({h*(-1),h},axes(eye-f.o),axes(dir),limit,minimum);
             if(d>=0 && (best<0 || d<best)) { best=d; part=index; }
         };
-        for(auto m:spec().shell) test(body.pose.at(m.center),m.half,m.part);
+        for(int i=0;i<spec().modules;++i) {
+            auto m=spec().shell[i];
+            test(body.pose.at(m.center),m.half,m.part);
+        }
+        if(spec().walkable) for(int i=0;i<int(panels.size());++i) {
+            auto f=panel(i);
+            switch(i%panelsPerSide) {
+            case upperDoor: test(f.at({-.182f,.32f,-.4f}).tilt(-.522f),{.028f,.37f,.4f},0); break;
+            case lowerDoor: test(f.at({.12f,.26f,0}).tilt(.43f),{.03f,.289f,.4f},0); break;
+            case roofHatch: test(f.at({0,.035f,.35f}),{.32f,.04f,.35f},0); break;
+            case visionCover: test(f.at({0,-.199f,.193f}).pitch(-.8f),{.47f,.026f,.28f},0); break;
+            }
+        }
         for(int i=0;i<spec().count;++i) test(wheels[i].pose,{spec().width*.5f,spec().radius,spec().radius},3+i);
         return best;
     }
     bool touches(Vec p,float height) const {
         auto& f=body.pose;
+        if(spec().walkable) for(int i:{0,4}) if(panels[i].amount>0) {
+            auto door=panel(i);
+            Vec d=p-door.o;
+            float level=infantry::dot(d,door.y);
+            if(level<.64f && level+height>0 && std::abs(infantry::dot(d,door.z)+.40f)<.60f &&
+               std::abs(infantry::dot(d,door.x)+.16f)<.36f) return true;
+        }
         for(float h=.2f;h<height+.2f;h+=.32f) {
             Vec d=p+Vec{0,std::min(h,height),0}-f.point({0,.31f,0});
             if(std::abs(infantry::dot(d,f.x))<spec().halfWidth+.32f && std::abs(infantry::dot(d,f.y))<1.25f &&

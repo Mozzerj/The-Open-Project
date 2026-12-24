@@ -180,28 +180,154 @@ void checkFinland() {
     CHECK(!state.actors.active && v.spec().count==8 && v.spec().secondSteer>0);
     CHECK(w.soilArea.material(0,-166)==SurfaceType::gravel);
     CHECK(w.soilArea.material(13,-166)==SurfaceType::snow);
-    auto use=[&](Action a) {
+    auto wait=[&](int ticks) { while(ticks--) step({}); };
+    auto aim=[&](Vec target) {
+        auto d=v.body.pose.point(target)-state.player.camera();
+        state.player.yaw=std::atan2(d.x,-d.z);
+        state.player.seatLook=state.player.yaw-vehicleYaw(v);
+        state.player.pitch=std::atan2(d.y,std::hypot(d.x,d.z));
+    };
+    auto use=[&](Action action,int mount) {
+        auto hit=state.interactionHit(w,scene.collision);
+        auto choices=vehicleOptions(v,state.objects,state.player,hit);
+        CHECK(choices.index(action)>=0 && choices.target.mount==mount);
         Input in;
-        in.use.target.host=Truck::id;
-        in.use.revision=state.inventory.revision;
-        in.use.action=a;
+        in.use={choices.target,action,state.inventory.revision};
         step(in);
     };
     auto approach=[&] {
-        state.player.feet={2.35f,state.soil.ground(2.35f,-166),-166};
-        state.player.yaw=-1.57f;
+        state.player.feet={2.78f,state.soil.ground(2.78f,-166),-165.79f};
+        aim({1.33f,.80f,.21f});
     };
+    // Every station must be reachable from its aisle and relinquish control.
+    for(int i=0;i<v.spec().capacity;++i) {
+        auto& m=state.player;
+        auto p=v.spec().seats[i];
+        m.cabin=true;
+        m.deck=i<2 ? landing(2+i) : i==2 ? Vec{.59f,.04f,.81f} :
+               i==3 ? Vec{-.42f,.04f,1.24f} : Vec{p.x>0 ? .75f : -.75f,.04f,p.z};
+        CHECK(floorSpace(m.deck,v.spec()));
+        step({});
+        aim(p-Vec{0,.36f,0});
+        use(stationAction(v.spec().role(i)),i);
+        CHECK(m.seated && v.seat(Store::player)==i);
+        if(i==2) {
+            Input turn;
+            turn.mx=50;
+            turn.keys=forward;
+            step(turn);
+            CHECK(v.turretYaw<0 && v.park && !v.occupants[0]);
+        }
+        use(Action::standUp,-1);
+        CHECK(m.cabin && v.seat(Store::player)==-1);
+        step({reset});
+    }
+    // Both controllers can issue commands concurrently. A previously valid
+    // seat request cannot evict the winner or confer driving authority.
+    {
+        Scene grid(Scene::Layout::grid,false);
+        RangeState shared(nullptr,true);
+        auto& truck=shared.vehicles.truck;
+        truck=Truck(VehicleType::btr80,{1,1.033f,23});
+        auto h=shared.actors.handle(infantry::guardId);
+        int id=shared.actors.get(infantry::guardId).host;
+        auto bot=shared.actors.motion(id);
+        auto advance=[&](Input human,Input order){
+            infantry::MotionOrder cmd{h,order};
+            CHECK(shared.tick(grid.world,grid.collision,human,{&cmd,1}));
+        };
+        auto& human=shared.player;
+        human.cabin=bot.cabin=true;
+        human.deck={.83f,.04f,1.52f};
+        bot.deck={.19f,.04f,1.52f};
+        shared.actors.relocate(id,bot,grid.world);
+        advance({},{});
+        auto look=[&](CharacterMotion& who,Vec target) {
+            auto d=truck.body.pose.point(target)-who.camera();
+            who.yaw=std::atan2(d.x,-d.z);
+            who.seatLook=who.yaw-vehicleYaw(truck);
+            who.pitch=std::atan2(d.y,std::hypot(d.x,d.z));
+        };
+        bot=shared.actors.motion(id);
+        look(bot,{.5f,.58f,2.03f});
+        look(human,{.5f,.58f,2.03f});
+        shared.actors.relocate(id,bot,grid.world);
+        Input drive;
+        drive.use={{Truck::id,Site::none,0},Action::drive,shared.inventory.revision};
+        advance(drive,drive);
+        CHECK(truck.occupants[0]==Store::player && !shared.actors.motion(id).seated);
+        auto before=shared.actors.motion(id).deck;
+        for(int i=0;i<95;++i) advance({forward},{});
+        bot=shared.actors.motion(id);
+        CHECK(truck.speed()>.5f && bot.deck==before);
+        CHECK(infantry::length(bot.feet-truck.body.pose.point(before))<.001f);
+        look(bot,{-.5f,.58f,2.03f});
+        shared.actors.relocate(id,bot,grid.world);
+        Input command;
+        command.use={{Truck::id,Site::none,1},Action::commander,shared.inventory.revision};
+        advance({},command);
+        CHECK(truck.occupants[1]==id);
+    }
+    CHECK(v.spec().capacity==10 && v.spec().walkable);
     approach();
-    use(Action::drive);
-    CHECK(state.player.seated && v.running);
-    for(int i=0;i<90;++i) step({});
+    Input invalid;
+    invalid.use={{Truck::id},Action::drive,state.inventory.revision};
+    step(invalid);
+    CHECK(!state.player.seated && !v.running);
+    use(Action::swing,0);
+    wait(52);
+    use(Action::lowerStep,0);
+    wait(52);
+    use(Action::climbIn,0);
+    CHECK(state.player.boarding.portal==0);
+    Input cancel;
+    cancel.emergency=true;
+    step(cancel);
+    CHECK(!state.player.aboard() && !v.climbing[0]);
+    approach();
+    use(Action::climbIn,0);
+    wait(99);
+    aim({1.27f,.80f,.21f});
+    auto exit=v.body.pose.point({2.28f,0,.21f});
+    w.solids.push_back({exit-Vec{.26f,1.5f,.26f},exit+Vec{.26f,.8f,.26f}});
+    use(Action::climbOut,0);
+    CHECK(state.player.cabin && state.player.boarding.portal<0);
+    w.solids.pop_back();
+    use(Action::climbOut,0);
+    wait(98);
+    CHECK(!state.player.aboard());
+    auto board=[&] {
+        approach();
+        use(Action::climbIn,0);
+        wait(98);
+        CHECK(state.player.cabin && !state.player.seated && !v.climbing[0]);
+        aim({.78f,.84f,2});
+        for(int i=0;i<145;++i) step({forward});
+        CHECK(state.player.deck.z>1.35f);
+        aim({.5f,.58f,2.03f});
+        use(Action::drive,0);
+        CHECK(state.player.seated && v.running && !state.player.cabin);
+    };
+    board();
+    wait(90);
     for(auto& wheel:v.wheels) CHECK(wheel.contact);
-    use(Action::leave);
-    CHECK(!state.player.seated && !v.touches(state.player.feet,1.8f));
+    use(Action::standUp,-1);
+    CHECK(!state.player.seated && state.player.cabin && !v.occupants[0]);
+    aim({.50f,1.18f,2.03f});
+    use(Action::openHatch,2);
+    wait(52);
+    use(Action::climbOut,2);
+    wait(165);
+    CHECK(!state.player.aboard() && !v.touches(state.player.feet,1.8f));
     step({reset});
     CHECK(state.player.feet==w.start && !state.actors.active && v.type==VehicleType::btr80);
+    CHECK(!v.panels[0].opened && !v.panels[1].opened && !v.panels[2].opened);
     approach();
-    use(Action::drive);
+    use(Action::swing,0);
+    wait(52);
+    use(Action::lowerStep,0);
+    wait(52);
+    board();
     for(int i=0;i<525;++i) step({forward});
     CHECK(v.body.pose.o.z>-151 && v.speed()>1 && !state.soil.tiles.empty());
     Soil copy;

@@ -38,3 +38,32 @@ colour and coverage. The .nrsm files pack normal X and Y, roughness and
 snow mask. Lower levels use opacity-weighted colour and adjust the
 alpha threshold coverage for cutouts. Both renderers load these levels
 directly. Keep the whole folder when copying the project.
+
+## Rigid vehicles
+
+The BTR-80 is original project geometry. The client loads
+`assets/vehicles/btr80.mesh` on the first Finland draw. No Blender install
+is needed to run or build the game. To edit the source, run from the root
+with Blender 4.3.2 or a compatible version:
+
+```sh
+blender -b -t 1 -P tools/btr80.py
+```
+
+This creates editable named parts in build/btr80.blend and exports
+build/btr80.gltf and its buffer. The parts overlap at their mount origins
+by design. Isolate one at a time in Blender. To repack an edited export:
+
+```sh
+python tools/pack_gltf.py build/btr80.gltf assets/vehicles/btr80.mesh
+```
+
+The offline importer accepts a restricted rigid glTF 2.0 subset. Use
+applied transforms, flat named nodes, indexed triangles, separate local
+buffers, metres and Y up. Use material names like `32_606344` for the
+engine material number and sRGB tint. The runtime reads little-endian
+millimetre positions, RGB, material and 16-bit indices. It derives flat
+normals and samples the existing photographic plaster and silt layers
+in part space for paint wear and grime. Hinges, wheel transforms, access
+rules, seating and collision live in the vehicle simulation. No imported
+weapon logic, licensed vehicle mesh or generated image is required.

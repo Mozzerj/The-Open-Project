@@ -12,6 +12,22 @@ protected:
     vk::UniqueCommandPool pool;
     vk::CommandBuffer cmd;
     vk::UniqueFence fence;
+    vk::UniqueQueryPool timer;
+    uint32_t timerBits{};
+    double lastGpu=-1;
+    bool budget{};
+    double deviceMiB() const {
+        if(!budget) return -1;
+        vk::PhysicalDeviceMemoryBudgetPropertiesEXT b;
+        vk::PhysicalDeviceMemoryProperties2 info;
+        info.pNext=&b;
+        host.physical.getMemoryProperties2(&info);
+        double bytes=0;
+        for(unsigned i=0;i<info.memoryProperties.memoryHeapCount;++i)
+            if(info.memoryProperties.memoryHeaps[i].flags & vk::MemoryHeapFlagBits::eDeviceLocal)
+                bytes+=double(b.heapUsage[i]);
+        return bytes/1048576.;
+    }
     bool recording{},pending{},rendering{};
     std::vector<Buffer> transfers;
     std::size_t transferCount{};
@@ -23,11 +39,22 @@ protected:
         pool=d.createCommandPoolUnique({{},h.family});
         cmd=d.allocateCommandBuffers({*pool,vk::CommandBufferLevel::ePrimary,1}).front();
         fence=d.createFenceUnique({});
+        timerBits=h.physical.getQueueFamilyProperties()[h.family].timestampValidBits;
+        if(timerBits) timer=d.createQueryPoolUnique({{},vk::QueryType::eTimestamp,2});
+        for(auto& ext:h.physical.enumerateDeviceExtensionProperties())
+            if(std::string_view(ext.extensionName.data())=="VK_EXT_memory_budget") budget=true;
     }
     void wait() {
         if(pending) {
             if(d.waitForFences(*fence,true,UINT64_MAX)!=vk::Result::eSuccess)
                 throw std::runtime_error("Vulkan frame wait failed");
+            if(timer) {
+                uint64_t stamp[2]{};
+                if(d.getQueryPoolResults(*timer,0,2,sizeof(stamp),stamp,sizeof(uint64_t),vk::QueryResultFlagBits::e64)==vk::Result::eSuccess) {
+                    auto ticks=(stamp[1]-stamp[0]) & (UINT64_MAX>>(64-timerBits));
+                    lastGpu=double(ticks)*host.physical.getProperties().limits.timestampPeriod/1e6;
+                }
+            }
             d.resetFences(*fence);
             pending=false;
         }
@@ -39,6 +66,10 @@ protected:
         pipes.reset();
         transferCount=0;
         cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+        if(timer) {
+            cmd.resetQueryPool(*timer,0,2);
+            cmd.writeTimestamp(Stage::eTopOfPipe,*timer,0);
+        }
         recording=true;
     }
     void endPass() {
@@ -47,6 +78,7 @@ protected:
     }
     void submit(vk::Semaphore signal={}) {
         endPass();
+        if(timer) cmd.writeTimestamp(Stage::eBottomOfPipe,*timer,1);
         cmd.end();
         vk::SubmitInfo work;
         work.setCommandBuffers(cmd);
@@ -123,10 +155,11 @@ public:
         std::memcpy(pixels.data(),readback.mapped,pixels.size());
         return pixels;
     }
-    void present() {
+    void present(int width,int height,int x,int y) {
         if(!recording) return;
         endPass();
-        if((!host.chain || size!=host.extent) && !host.resize(size)) { submit(); return; }
+        vk::Extent2D requested(width,height);
+        if((!host.chain || requested!=host.extent) && !host.resize(requested)) { submit(); return; }
         uint32_t i{};
         auto r=d.acquireNextImageKHR(*host.chain,UINT64_MAX,*host.acquired,{},&i);
         if(r==vk::Result::eErrorOutOfDateKHR) { host.extent=vk::Extent2D{}; submit(); return; }
@@ -136,9 +169,14 @@ public:
         vk::ImageSubresourceRange range(Aspect::eColor,0,1,0,1);
         transition(cmd,window,range,Layout::eUndefined,dst);
         vk::ImageSubresourceLayers plane(Aspect::eColor,0,0,1);
+        if(requested!=host.extent) x=y=0;
+        if(x || y) {
+            cmd.clearColorImage(window,dst,vk::ClearColorValue(std::array<float,4>{0,0,0,1}),range);
+            transition(cmd,window,range,dst,dst);
+        }
         vk::ImageBlit blit(plane,{vk::Offset3D{},vk::Offset3D(size.width,size.height,1)},plane,
-            {vk::Offset3D(0,host.extent.height,0),vk::Offset3D(host.extent.width,0,1)});
-        cmd.blitImage(*colour.handle,src,window,dst,blit,vk::Filter::eNearest);
+            {vk::Offset3D(x,host.extent.height-y,0),vk::Offset3D(host.extent.width-x,y,1)});
+        cmd.blitImage(*colour.handle,src,window,dst,blit,vk::Filter::eLinear);
         transition(cmd,window,range,dst,Layout::ePresentSrcKHR);
         submit(*host.ready[i]);
         vk::PresentInfoKHR presentInfo(1,&*host.ready[i],1,&*host.chain,&i);

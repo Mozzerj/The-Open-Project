@@ -47,6 +47,15 @@ class Renderer : private SurfaceData {
 #define DECLARE(ret,name,...) ret (RANGE_CALL *name)(__VA_ARGS__) = nullptr;
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
+    UInt meterTexture{},meterVersion{};
+    void batch(UInt kind,int start,int count) {
+        counters.batch(count);
+        DrawArrays(kind,start,count);
+    }
+    void repeated(UInt kind,int start,int count,int instances) {
+        counters.batch(count,instances);
+        DrawArraysInstanced(kind,start,count,instances);
+    }
     UInt portraitVao{},portraitBuffer{};
     UInt treeVao{},treeMesh{},treeLocations[treeGroups]{};
     void drawTrees(int cascade) {
@@ -58,7 +67,7 @@ class Renderer : private SurfaceData {
             BindBuffer(0x8892,treeLocations[i]);
             for(UInt j=0;j<2;++j)
                 VertexAttribPointer(4+j,3,0x1406,0,sizeof(ParticleSprite),reinterpret_cast<void*>(g.offset(cascade)*sizeof(ParticleSprite)+j*sizeof(Vec)));
-            DrawArraysInstanced(triangles,g.first,g.count,g.instances(cascade));
+            repeated(triangles,g.first,g.count,g.instances(cascade));
         }
         BindVertexArray(vao);
     }
@@ -249,7 +258,7 @@ class Renderer : private SurfaceData {
         ActiveTexture(0x84C0);
         Disable(depth_test);
         Uniform1i(mode,16);
-        DrawArrays(triangles,0,3);
+        batch(triangles,0,3);
     }
     static constexpr UInt layers=0x8C1A;
     Regions cachedMaps{};
@@ -339,8 +348,9 @@ public:
         Uniform1i(GetUniformLocation(program,"sheet"),1);
         GenTextures(1,&sheet);
         ActiveTexture(0x84C1);
+        GenTextures(1,&meterTexture);
         GenTextures(1,&promptTexture);
-        for(auto id:{promptTexture,sheet}) {
+        for(auto id:{meterTexture,promptTexture,sheet}) {
             BindTexture(texture,id);
             for (UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601);
             for (UInt key:{0x2802,0x2803}) TexParameteri(texture,key,0x812F);
@@ -405,6 +415,7 @@ public:
         DeleteTextures(1,&curlMap);
         DeleteTextures(1,&turbulence);
         DeleteTextures(1,&depthCopy);
+        DeleteTextures(1,&meterTexture);
         DeleteTextures(1,&promptTexture);
         DeleteTextures(1,&sheet);
         DeleteTextures(1,&treeMaps);
@@ -430,6 +441,7 @@ public:
     std::uint64_t omittedLightFrames() const { return skippedLights; }
     void draw(const RenderFrame& frame,int width,int height) {
         const auto& p=frame.player;
+        counters={};
         const auto& gun=frame.gun;
         const auto& score=frame.score;
         const auto& animated=frame.actors;
@@ -488,10 +500,10 @@ public:
                 FramebufferTextureLayer(framebuffer,0x8D00,shadow,0,i);
                 Uniform1i(GetUniformLocation(program,"layer"),i);
                 Clear(depth_bit);
-                DrawArrays(triangles,0,vertices); drawTrees(i);
+                batch(triangles,0,vertices); drawTrees(i);
                 if(present) {
                     BindVertexArray(actorVao);
-                    DrawArrays(triangles,0,int(animated.size()));
+                    batch(triangles,0,int(animated.size()));
                     BindVertexArray(vao);
                 }
             }
@@ -514,9 +526,9 @@ public:
             Uniform1i(mode,pass);
             if(pass==6) {
                 BindVertexArray(spriteVao);
-                DrawArraysInstanced(triangles,0,6,count);
+                repeated(triangles,0,6,count);
                 BindVertexArray(vao);
-            } else DrawArrays(triangles,0,6);
+            } else batch(triangles,0,6);
             DepthMask(1);
             Disable(blend);
         };
@@ -535,14 +547,14 @@ public:
             Uniform1f(scale,.62f/zoom);
             Disable(depth_test);
             Uniform1i(mode,2);
-            DrawArrays(triangles,0,3);
+            batch(triangles,0,3);
             Enable(depth_test);
             Uniform1i(mode,1);
-            DrawArrays(triangles,0,vertices); drawTrees(-1);
+            batch(triangles,0,vertices); drawTrees(-1);
             if (present) {
                 BindVertexArray(actorVao);
                 Uniform1i(mode,1);
-                DrawArrays(triangles,0,int(animated.size()));
+                batch(triangles,0,int(animated.size()));
                 BindVertexArray(vao);
             }
             if(frame.fx.soft) captureDepth(width,height);
@@ -551,7 +563,7 @@ public:
                 Enable(0x0BE2);
                 BlendFunc(1,0x0303); // premultiplied scattering and transmittance
                 Uniform1i(mode,10);
-                DrawArrays(triangles,0,3);
+                batch(triangles,0,3);
                 Disable(0x0BE2);
                 Enable(depth_test);
             }
@@ -589,10 +601,10 @@ public:
             BindBuffer(0x8892,bodyBuffer);
             uploadSurface(local,0x88E0);
             Uniform1i(mode,4);
-            DrawArrays(triangles,0,lowerCount);
+            batch(triangles,0,lowerCount);
             // Keep sleeves and weapon together in front of the carrier.
             if(p.armed && !p.occupied() && !p.crossing.active() && !p.pulling()) Clear(depth_bit);
-            DrawArrays(triangles,lowerCount,int(local.size())-lowerCount);
+            batch(triangles,lowerCount,int(local.size())-lowerCount);
             BindVertexArray(vao);
         }
         bool aiming=p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && !p.turned();
@@ -601,11 +613,11 @@ public:
         if(p.observing) {
             Uniform1i(mode,3);
             Uniform3f(instrument,frame.bearing,frame.distance,diameter);
-            DrawArrays(triangles,0,3);
+            batch(triangles,0,3);
         }
         if(aiming) {
             Uniform1i(mode,5);
-            DrawArrays(triangles,0,3);
+            batch(triangles,0,3);
         }
         if (frame.review) {
             if (cachedShots!=gun.shots || cachedScore!=score) {
@@ -619,7 +631,7 @@ public:
             }
             Disable(depth_test);
             Uniform1i(mode,8);
-            DrawArrays(triangles,0,3);
+            batch(triangles,0,3);
         }
         check("Scene");
     }
@@ -637,16 +649,33 @@ public:
         Uniform3f(anchor,point.x,point.y,point.z);
         Uniform3f(scroll,slide,progress,p.rows[2]==Action::equipment ? 1.f : 0.f);
         Uniform1i(mode,p.self ? 13 : 12);
-        DrawArrays(triangles,0,6);
+        batch(triangles,0,6);
         Disable(0x0BE2);
         BindTexture(texture,sheet);
         ActiveTexture(0x84C0);
         check("Interaction prompt");
     }
+    RenderStats stats(bool) const { return totals(); }
+    void meter(const Meter& m) {
+        ActiveTexture(0x84C1);
+        BindTexture(texture,meterTexture);
+        if(meterVersion!=m.revision) {
+            TexImage2D(texture,0,0x8058,m.width,m.height,0,0x1908,0x1401,m.pixels.data());
+            meterVersion=m.revision;
+        }
+        Disable(depth_test);
+        Enable(0x0BE2);
+        BlendFunc(0x0302,0x0303);
+        Uniform1i(mode,17);
+        batch(triangles,0,3);
+        Disable(0x0BE2);
+        BindTexture(texture,sheet);
+        ActiveTexture(0x84C0);
+    }
     void blackout() {
         Disable(depth_test);
         Uniform1i(mode,15);
-        DrawArrays(triangles,0,3);
+        batch(triangles,0,3);
     }
     void portrait(std::span<const infantry::BodyVertex> mesh,const SelfView& view,
                   const std::array<float,24>& marks,bool upload) {
@@ -662,7 +691,7 @@ public:
         Enable(depth_test);
         Clear(depth_bit);
         Uniform1i(mode,14);
-        DrawArrays(triangles,0,int(mesh.size()));
+        batch(triangles,0,int(mesh.size()));
         Disable(depth_test);
         BindVertexArray(vao);
         check("Inventory body");
@@ -682,7 +711,7 @@ public:
         Enable(0x0BE2);
         BlendFunc(0x0302,0x0303);
         Uniform1i(mode,11);
-        DrawArrays(triangles,0,3);
+        batch(triangles,0,3);
         Disable(0x0BE2);
         check("Inventory");
     }

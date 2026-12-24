@@ -11,6 +11,7 @@ class LocalClient {
     const Sight& geometry;
     RangeAudio sounds;
 public:
+    double simulationMs{};
     Simulation simulation;
     Presentation presentation;
 
@@ -21,8 +22,11 @@ public:
     template<class AudioOutput>
     void frame(std::chrono::nanoseconds elapsed,Input& input,AudioOutput& audio,
                bool muted,int width,int height,bool pip,bool review,InventoryMenu* menu=nullptr) {
+        auto start=std::chrono::steady_clock::now();
+        vehicleStepMs=0;
         if(!simulation.pump(elapsed,input))
             throw std::runtime_error("Simulation rejected an input");
+        simulationMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
         const auto& actors=simulation.actors();
         const auto& listener=simulation.player();
         auto contacts=simulation.contacts();
@@ -41,13 +45,27 @@ public:
         }
         Player camera=listener;
         auto truck=simulation.vehicle();
-        if(truck && listener.seated && truck->external) {
+        if(truck && listener.seated && truck->seat(Store::player)==0 && truck->external) {
             float extra=truck->spec().halfLength-utility.halfLength;
             Vec delta=listener.gaze()*(-6-3*extra)+Vec{0,2,0};
             auto direction=infantry::unit(delta);
             float limit=geometry.trace(listener.camera(),direction,infantry::length(delta));
             camera.passengerEye=listener.camera()+(limit<0 ? delta : direction*std::max(0.f,limit-.22f));
             camera.pitch-=.25f+.028f*extra;
+        }
+        if(truck && truck->spec().walkable && listener.seated && input.observing &&
+           !(truck->external && truck->seat(Store::player)==0)) {
+            int seat=truck->seat(Store::player);
+            if(seat>=0 && truck->spec().role(seat)!=Station::gunner) {
+                auto mount=truck->spec().seats[seat];
+                float side=mount.x>0 ? 1.f : -1.f;
+                bool front=seat<2;
+                camera.passengerEye=truck->body.pose.point(front ? Vec{side*.50f,1.26f,2.60f}
+                                                                  : Vec{side*1.36f,1.08f,mount.z});
+                camera.yaw=vehicleYaw(*truck)-(front ? 0.f : side*infantry::pi*.5f)
+                           +std::clamp(listener.seatLook,-.56f,.56f);
+                camera.pitch=std::clamp(listener.pitch,-.43f,.32f);
+            }
         }
         presentation.draw(camera,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
                           review,actors.view(),!listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),truck,&simulation.soil(),

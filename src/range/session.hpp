@@ -36,10 +36,11 @@ public:
         state_.focus(world_,result.hit,result.nearby);
         result.version=state_.inventory.revision;
         if(vehicle() && !browsing && !care().active() && !inventory().work.active() && !actors().frozen) {
-            result.choices=vehicleOptions(*vehicle(),objects(),player(),result.hit);
-            if(result.choices.size || player().seated) {
+            Vec anchor=player().camera()+player().gaze()*result.hit.distance;
+            result.choices=vehicleOptions(*vehicle(),objects(),player(),result.hit,&anchor);
+            if(result.choices.size || player().aboard()) {
                 result.anchor=player().seated ? player().camera()+player().gaze()-player().gazeUp()*.38f
-                    : player().camera()+player().gaze()*result.hit.distance;
+                    : anchor;
                 if(result.hit.object>=0) result.choices.add(Action::equipment);
                 return result;
             }

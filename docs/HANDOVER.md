@@ -1,3 +1,13 @@
+# Finland 01 · Launcher 29 · 24 December 2026
+
+The owner approved the 17-stage display, telemetry and BTR pass. Use
+`.\Windows-Test.bat finland` after updating the entire checkout.
+[Windows steps](WINDOWS.md#display-and-telemetry) cover the physical entry,
+controls and two local logs. [Results](results/crew.md) record the baseline,
+simulation and presentation checks, asset assumptions and open limits.
+The grid truck retains direct seat entry. Both controllers use CrewStep.
+No mud retuning. Native Windows review and hardware numbers remain open.
+
 # Finland 01 · Launcher 28 · 24 December 2026
 
 The owner approved the foliage pass with one Norway spruce reviewed first.

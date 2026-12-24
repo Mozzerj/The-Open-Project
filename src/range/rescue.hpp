@@ -122,7 +122,7 @@ struct RescueStep {
         int host=use.target.host;
         if(use.revision!=kit.revision || (host!=local && !actors.byHost(host)) || host==helper ||
            !actors.active || actors.frozen || state.find(host) || state.find(helper)) return;
-        if(motion(helper).seated || motion(host).seated) return;
+        if(motion(helper).aboard() || motion(host).aboard()) return;
         Options options;
         state.offer(options,motion(helper),helper,host,patient(host),Site::torso);
         if(options.index(use.action)<0) return;

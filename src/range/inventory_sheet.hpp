@@ -227,7 +227,9 @@ public:
             "Check breathing","Dress","Pressure dressing","Tourniquet","Splint","Chest seal",
             "Open","Close","Locked","Grab (hold)","Carry","Push / pull (hold)","Place","Drop","Throw","Release",
             "Drag casualty","Shoulder carry","Set down","Accept help","Decline help",
-            "Drive","Ride","Get out","Secure case","Unload case"};
+            "Drive","Ride","Get out","Secure case","Unload case",
+            "Open door","Close door","Lower step","Raise step","Open hatch","Close hatch",
+            "Climb in","Climb out","Commander","Gunner","Leave seat","Open visor","Close visor"};
         constexpr const char* sites[]{"","head","torso","left arm","right arm","left leg","right leg"};
         constexpr const char* reports[]{"","No visible wound","Bleeding","Possible fracture","Treated",
             "Responsive","Unresponsive","Absent","Weak","Rapid","Steady","Laboured","Regular"};

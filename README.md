@@ -191,6 +191,10 @@ See [Windows setup](docs/WINDOWS.md) and [renderer checks](docs/results/ridge-vu
 
 For the [Finland winter drive](docs/WINDOWS.md#finland-winter-drive) run
 `.\Windows-Test.bat finland`. The grid remains the default test scene.
+Vulkan starts in borderless 1080p. **Alt+Enter** switches window modes,
+**F3** toggles timing and memory readings. On the BTR use **Space** at a
+side door, lower the step, climb in and walk forward to the driver's seat.
+See [vehicle assets](assets/README.md#rigid-vehicles) for rebuilding the model.
 
 The default grid stays at noon. Run `.\Windows-Test.bat dusk` for a
 [sunset and headlight check](docs/WINDOWS.md#lighting-and-motion).

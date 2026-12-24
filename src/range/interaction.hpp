@@ -8,11 +8,14 @@ enum class Site : std::uint8_t { none,head,torso,leftArm,rightArm,leftLeg,rightL
 enum class Action : std::uint8_t {
     none,equipment,examine,response,pulse,breathing,dress,pressure,tourniquet,splint,seal,
     open,close,locked,grab,carry,drag,place,drop,toss,release,
-    dragPerson,liftPerson,setDown,acceptHelp,refuseHelp,drive,ride,leave,loadCase,unloadCase,count
+    dragPerson,liftPerson,setDown,acceptHelp,refuseHelp,drive,ride,leave,loadCase,unloadCase,
+    swing,shut,lowerStep,raiseStep,openHatch,closeHatch,climbIn,climbOut,
+    commander,gunner,standUp,openShield,closeShield,count
 };
 struct Target {
     int host{};
     Site site{};
+    int mount=-1;
     bool operator==(const Target&) const = default;
 };
 struct Use {

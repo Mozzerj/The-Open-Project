@@ -340,7 +340,9 @@ float roughness(){
     if(kind>=40) return woodRoughness;
     if(kind==35) return mix(.55,.22,surfaceDetail.y);
     if(kind==30) return .29;
-    if(kind==32 && woodland) return .75;
+    if(kind==36) return .51;
+    if(kind==37) return .16;
+    if(kind==32 && woodland) return .66;
     if(kind==27 || kind==32) return .46;
     if(kind==26 || kind==33) return .69;
     return .88;
@@ -451,6 +453,12 @@ void main(){
         float opacity=mode==13 ? mix(.88,.98,emphasis) : mix(.60,.91,emphasis)*(.8+.2*label);
         vec3 textColour=mode==13 ? paper*mix(.77,1.,emphasis) : paper;
         outputColour=vec4(mix(ink,textColour,label),fade*opacity);
+        return;
+    }
+    if(mode==17){
+        vec2 uv=(vec2(gl_FragCoord.x,2.*lens.y-gl_FragCoord.y)-12.)/vec2(448.,148.);
+        if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) discard;
+        outputColour=texture(sheet,uv);
         return;
     }
     if(mode==11){
@@ -567,6 +575,16 @@ void main(){
     vec3 albedo=surfaceColour();
     vec2 p=world.xz,dx=dFdx(p),dy=dFdy(p);
     float puddle=0.;
+    // Part-space UVs hold the photographed paint grain and dirt to moving parts.
+    if(kind==32 || kind==33 || kind==36 || kind==37) {
+        vec3 q=surfaceDetail.xyz;
+        vec2 uv=q.xy+q.z*vec2(.71,.56);
+        float grain=texture(terrainMaps,vec3(uv*.79,0.)).r;
+        vec3 grime=texture(terrainMaps,vec3(uv*.48,6.)).rgb;
+        albedo*=.82+.28*grain;
+        if(kind==32 || kind==33)
+            albedo=mix(albedo,grime*.42,clamp(.44-.80*q.y,0.,.44));
+    }
     if(kind==34 || kind==35){
         vec3 frost=groundMap(p,dx,dy,.26,0.);
         vec3 earth=groundMap(p,dx,dy,.32,4.);
@@ -679,6 +697,7 @@ void main(){
         float fresnel=.045+.78*pow(1.-clamp(dot(v,water),0.,1.),5.);
         c=mix(c,sky(reflect(-v,water)),puddle*fresnel);
     }
+    if(kind==37) c=mix(c,sky(reflect(-normalize(view),n)),.28);
     if(kind==4) c=mix(base,sky(reflect(-normalize(view),n)),.39);
 
     for(int i=0;i<lightCount;++i){

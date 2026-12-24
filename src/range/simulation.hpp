@@ -245,11 +245,13 @@ struct RangeState {
         if(vehicles.enabled && !(in.keys&reset)) {
             if(!paused) CrewStep{vehicles,world,geometry,player,health,actors,inventory,objects}.tick(
                 in,orders,care.active() || inventory.work.active() || weapon.loading);
+            for(auto& b:actors.view().bodies)
+                if(actors.motion(b.host).aboard()) in.toggleInfantry=false;
             for(int h:vehicles.truck.occupants) if(h && h!=Store::player) in.toggleInfantry=false;
         }
         Queries view{world,geometry,actors.view(),objects};
         Manipulation handling{objects,inventory,view};
-        if(!(in.keys&reset) && !player.rescuing && !player.riding && !player.seated) {
+        if(!(in.keys&reset) && !player.rescuing && !player.riding && !player.aboard()) {
             handling.control(player,Store::player,in,care.active() || weapon.loading || inventory.work.active());
             ObjectPhysics::leanOn(objects,player,in);
         }
@@ -266,7 +268,7 @@ struct RangeState {
             in.traverse=false;
         float mass=(in.keys&jump) || in.traverse || !player.grounded || soil.area.contains(player.feet.x,player.feet.z) ? inventory.load(true)*.001f : 0;
         auto command=[&](CharacterMotion& m,int host,Input& intent) {
-            if(m.seated) { intent={}; return; }
+            if(m.aboard()) { intent={}; return; }
             if(m.rescuing || m.riding) { RescueStep::restrictInput(intent,m); return; }
             handling.control(m,host,intent);
             ObjectPhysics::leanOn(objects,m,intent);
@@ -275,7 +277,7 @@ struct RangeState {
         if(!(in.keys&reset) && (!paused || in.emergency || in.toggleInfantry)) rescue.finish();
         if(!(in.keys&reset))
             ObjectPhysics{objects,world,player,actors.view()}.advance(handling,actors.frozen);
-        if(!paused && !player.seated && player.grounded && soil.profile(player.feet).depth>0)
+        if(!paused && !player.aboard() && player.grounded && soil.profile(player.feet).depth>0)
             health.vitals.exertion=saturate(health.vitals.exertion+.009f*soil.profile(player.feet).drag*
                 std::sqrt(length2(player.velocity.x,player.velocity.z)));
         health.landing(player.impact,player.stride);

@@ -9,9 +9,11 @@ struct UtilityModel {
     UtilityModel(VehicleType type=VehicleType::utility4x4) {
         constexpr unsigned green=0x585e46,trim=0x303530,rubber=0x202223,steel=0x858779;
         infantry::Model m;
-        if(type==VehicleType::btr80) carrierHull(m);
-        else {
-            for(auto part:utility.shell) m.box(part.center,part.half*2,part.part==2 ? trim : green);
+        if(type==VehicleType::utility4x4) {
+            for(int i=0;i<utility.modules;++i) {
+                auto part=utility.shell[i];
+                m.box(part.center,part.half*2,part.part==2 ? trim : green);
+            }
             m.box({0,.55f,1.59f},{1.86f,.042f,1.3f},green);
             m.box({0,.41f,2.247f},{1.24f,.31f,.04f},rubber);
             for(int i=-8;i<=8;++i) m.box({.069f*i,.41f,2.274f},{.026f,.27f,.034f},trim);
@@ -32,7 +34,8 @@ struct UtilityModel {
                 for(float z:{-1.42f,1.42f}) m.box({side*.93f,.16f,z},{.22f,.085f,1.12f},trim);
             }
             m.box({0,.56f,-2.23f},{1.78f,.55f,.08f},green);
-            for(auto seat:utility.seats) {
+            for(int i=0;i<utility.capacity;++i) {
+                auto seat=utility.seats[i];
                 m.box(seat-Vec{0,.685f,.05f},{.59f,.13f,.54f},trim);
                 m.box(seat-Vec{0,.39f,.29f},{.57f,.61f,.115f},trim);
                 m.box(seat-Vec{0,.005f,.29f},{.32f,.21f,.105f},rubber);
@@ -57,14 +60,7 @@ struct UtilityModel {
             m.box({.17f*std::sin(a),0,.17f*std::cos(a)},{.041f,.31f,.041f},trim);
         }
         tyre.swap(m.part.mesh);
-        for(auto& vertex:tyre) {
-            vertex.material=33;
-            if(type==VehicleType::btr80) {
-                vertex.pos.x*=carrier.radius/utility.radius;
-                vertex.pos.z*=carrier.radius/utility.radius;
-                vertex.pos.y*=carrier.width/utility.width;
-            }
-        }
+        for(auto& vertex:tyre) vertex.material=33;
         m.shell({},{{-.015f,.155f,.155f},{-.015f,.177f,.177f},{.015f,.177f,.177f},
                     {.015f,.155f,.155f},{-.015f,.155f,.155f}},rubber);
         m.box({},{.33f,.036f,.034f},trim);
@@ -73,16 +69,18 @@ struct UtilityModel {
         m.box({0,.024f,0},{.004f,.055f,.003f},0xdba36a);
         needle.swap(m.part.mesh);
     }
-    void append(std::vector<infantry::BodyVertex>& out,const Truck& v) const {
+    void append(std::vector<infantry::BodyVertex>& out,const Truck& v,bool distant=false) const {
         auto f=v.body.pose;
-        infantry::appendSection(out,hull,f);
-        for(int j=0;j<v.spec().count;++j) infantry::appendSection(out,tyre,v.wheels[j].pose.tilt(infantry::pi*.5f));
         if(v.type==VehicleType::btr80) {
+            appendCarrier(out,v,distant);
+            if(distant) return;
             infantry::appendSection(out,controls,f.at({.48f,.6f,2.24f}).pitch(-1.2f).turn(v.steer*2));
-            infantry::appendSection(out,needle,f.at({.32f,.64f,2.3f}).tilt(2.25f-4.5f*saturate(v.rpm/6000)));
-            infantry::appendSection(out,needle,f.at({.66f,.64f,2.3f}).tilt(2.25f-4.5f*saturate(v.speed()/35)));
+            infantry::appendSection(out,needle,f.at({.32f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.rpm/6000)));
+            infantry::appendSection(out,needle,f.at({.66f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.speed()/35)));
             return;
         }
+        infantry::appendSection(out,hull,f);
+        for(int j=0;j<v.spec().count;++j) infantry::appendSection(out,tyre,v.wheels[j].pose.tilt(infantry::pi*.5f));
         infantry::appendSection(out,controls,f.at({.44f,.55f,.647f}).pitch(-1.2f).turn(v.steer*2));
         infantry::appendSection(out,needle,f.at({.35f,.633f,.71f}).tilt(2.25f-4.5f*saturate(v.rpm/6000)));
         infantry::appendSection(out,needle,f.at({.53f,.633f,.71f}).tilt(2.25f-4.5f*saturate(v.speed()/50)));
