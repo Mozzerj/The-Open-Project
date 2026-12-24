@@ -276,20 +276,24 @@ void benchmark(HWND window,gpu::Device& device) {
     Performance metricsLog(true);
     std::ofstream results("Benchmark.csv");
     if(!results) throw std::runtime_error("Cannot write Benchmark.csv");
-    results<<"phase,first_frame,frames,mean_ms,p95_ms,p99_ms,max_ms,over_33ms,end_z\n";
+    results<<"phase,first_frame,frames,mean_ms,p95_ms,p99_ms,max_ms,over_33ms,end_z,mode,wall_ms,low_1pct,over_16ms\n";
     ShowWindow(window,SW_SHOW);
     UpdateWindow(window);
     uint64_t frame=0;
-    for(auto layout:{Scene::Layout::grid,Scene::Layout::finland}) {
+    for(int pass=0;pass<3 && running;++pass) {
+        auto layout=pass==0 ? Scene::Layout::grid : Scene::Layout::finland;
+        bool assisted=pass==1;
         Scene scene(layout);
         Benchmark run(scene);
         auto& state=run.state;
         auto& v=state.vehicles.truck;
         Presentation view(&device,scene.world,scene.collision,scene.mesh);
-        auto phase=[&](const char* name,int count,auto advance,auto camera) {
+        auto phase=[&](const char* name,int count,auto advance,auto camera,bool stopAtFinish=false) {
+            metricsLog.startPhase();
             std::vector<double> times;
             times.reserve(count);
             double elapsed=0;
+            auto phaseStart=Clock::now();
             for(int i=0;i<count && running;++i) {
                 MSG event{};
                 while(PeekMessageW(&event,nullptr,0,0,PM_REMOVE)) {
@@ -319,15 +323,22 @@ void benchmark(HWND window,gpu::Device& device) {
                 elapsed+=times.back();
                 metricsLog.record(view,&v,0,state.objects.size(),sim,1920,1080,frame,
                                   times.back(),client,present);
+                if(stopAtFinish && v.body.pose.o.z>=170) break;
             }
             if(times.empty()) return;
+            count=int(times.size());
+            double wall=millisecondsSince(phaseStart);
             double mean=elapsed/count;
             std::sort(times.begin(),times.end());
+            int tail=(count+99)/100;
+            double slow=0;
+            for(int i=1;i<=tail;++i) slow+=times[count-i];
             auto q=[&](double f) { return times[size_t(std::ceil(f*count))-1]; };
             results<<name<<','<<frame-count+1<<','<<count<<','<<mean<<','<<q(.95)<<','<<q(.99)
                    <<','<<times.back()<<','<<std::count_if(times.begin(),times.end(),[](double t){return t>1000./30;})
-                   <<','<<v.body.pose.o.z<<std::endl;
-            std::cout<<"Benchmark "<<name<<" mean_ms="<<mean<<" p99_ms="<<q(.99)<<" z="<<v.body.pose.o.z<<std::endl;
+                   <<','<<v.body.pose.o.z<<','<<device.modeName()<<','<<wall<<','<<1000*tail/slow
+                   <<','<<std::count_if(times.begin(),times.end(),[](double t){return t>1000./60;})<<std::endl;
+            std::cout<<"Benchmark "<<name<<" mode="<<device.modeName()<<" mean_ms="<<mean<<" p99_ms="<<q(.99)<<" z="<<v.body.pose.o.z<<std::endl;
         };
         auto player=[&](int){return state.player;};
         auto idle=[&](int){run.step();run.step();};
@@ -341,9 +352,33 @@ void benchmark(HWND window,gpu::Device& device) {
             phase("empty",120,[&](int){grid(false);},player);
             phase("infantry",180,[&](int){grid(true);},player);
         } else {
-            phase("forest",180,idle,[&](int i){auto p=state.player;p.yaw+=i*infantry::pi/90;return p;});
-            phase("optics",120,idle,[&](int){auto p=state.player;p.observing=true;return p;});
-            phase("boarding",176,[&](int i){run.board(i*2);run.board(i*2+1);},player);
+            if(assisted) {
+                // Compare identical moving views. Warm both slots outside each sample.
+                using Mode=gpu::Device::Mode;
+                auto sweep=[&](int i){
+                    auto p=state.player;
+                    p.yaw+=i*infantry::pi/180;
+                    return p;
+                };
+                auto fixed=[](int){};
+                for(auto mode:{Mode::eFifo,Mode::eMailbox,Mode::eImmediate}) {
+                    if(!device.supports(mode)) continue;
+                    device.select(mode);
+                    phase("warm",12,fixed,sweep);
+                    phase("pacing",360,fixed,sweep);
+                }
+                device.offscreen=true;
+                phase("warm",12,fixed,sweep);
+                phase("pacing",360,fixed,sweep);
+                device.offscreen=false;
+                device.select(Mode::eMailbox);
+                phase("forest",180,idle,[&](int i){auto p=state.player;p.yaw+=i*infantry::pi/90;return p;});
+                phase("optics",120,idle,[&](int){auto p=state.player;p.observing=true;return p;});
+            } else {
+                // Match the pre-boarding ticks on a fresh copy of the scene.
+                for(int i=0;i<600;++i) run.step();
+            }
+            phase(assisted ? "boarding" : "stock_boarding",176,[&](int i){run.board(i*2);run.board(i*2+1);},player);
             auto chase=[&](int){
                 auto p=state.player;
                 p.passengerEye=v.body.pose.o+Vec{0,5,-9};
@@ -351,10 +386,12 @@ void benchmark(HWND window,gpu::Device& device) {
                 p.pitch=-.42f;
                 return p;
             };
-            auto drive=[&](int){run.drive();run.drive();};
-            phase("departure",200,drive,chase);
-            phase("track",3200,drive,chase);
-            phase("ruts",180,idle,[&](int i){
+            auto drive=[&](int){
+                for(int tick=0;tick<2;++tick) run.drive(assisted,assisted,assisted);
+            };
+            phase(assisted ? "departure" : "stock_departure",200,drive,chase);
+            phase(assisted ? "track" : "stock_track",3200,drive,chase,true);
+            if(assisted) phase("ruts",180,idle,[&](int i){
                 auto p=chase(i);
                 p.passengerEye={0,5,-155+i*1.6f};
                 return p;
@@ -362,6 +399,8 @@ void benchmark(HWND window,gpu::Device& device) {
         }
         if(!running) { std::cout<<"Benchmark cancelled"<<std::endl; return; }
     }
+    device.device.waitIdle();
+    device.feedback();
     std::cout<<"Benchmark complete"<<std::endl;
 }
 #endif
@@ -370,6 +409,10 @@ void play(HWND window,HDC dc,Scene::Layout layout,bool dusk,bool test) {
     if(test) throw std::runtime_error("Benchmark requires Vulkan");
 #else
     (void)dc;
+    DEVMODEW monitor{};
+    monitor.dmSize=sizeof(monitor);
+    if(EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&monitor))
+        std::cout<<"Primary display nominal Hz="<<monitor.dmDisplayFrequency<<std::endl;
     gpu::Device device(window);
     if(test) return benchmark(window,device);
     auto resolve=&device;
@@ -438,8 +481,12 @@ void play(HWND window,HDC dc,Scene::Layout layout,bool dusk,bool test) {
         performance.frame(local,view.w,view.h,frames,interval,
             std::chrono::duration<double,std::milli>(beforePresent-now).count(),
             std::chrono::duration<double,std::milli>(Clock::now()-beforePresent).count());
-        // Keep the desktop test from spinning at uncapped frame rates.
-        std::this_thread::sleep_until(now+std::chrono::microseconds(8333));
+        // FIFO already paces the queue. Limit free-running work without
+        // imposing a second sleep on a synchronised display.
+#ifdef TOP_VULKAN
+        if(device.mode!=gpu::Device::Mode::eFifo)
+#endif
+            std::this_thread::sleep_until(now+std::chrono::microseconds(8333));
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
             const auto& patrol=actors.get(infantry::patrolId);

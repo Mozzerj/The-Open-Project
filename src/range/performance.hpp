@@ -35,13 +35,14 @@ class Performance {
     }
 public:
     Meter overlay;
+    void startPhase() { reset(threadTime()); }
     Performance(bool benchmarking=false) {
-        traction<<"frame,wheel,x,z,speed_mps,rpm,gear,low,locked,soft,throttle,rolling,belly,contact,load_n,slip,side_slip,grip,drag,material,depth_mm,packing,churn\n";
+        traction<<"frame,wheel,x,z,speed_mps,rpm,gear,low,locked,soft,throttle,rolling,belly,contact,load_n,slip,side_slip,grip,drag,material,depth_mm,packing,churn,contact_x,contact_z,pressure_kpa,patch_m,sliding_mps,travel_m\n";
         frames<<"frame,ticks,prepare,record,wait,soil,terrain,rigid,visibility,collision,solve,uploads,"
                 "allocations,bytes,soilBytes,sections,patches,gpuFrame,backlog_ms,"
               <<(benchmarking ? "frame_ms" : "previous_interval_ms")
               <<",simulation_ms,vehicle_physics_ms,client_ms,present_ms,gpu_ms,near_ms,far_ms,"
-                "world_ms,local_ms,finish_ms,over_33ms\n";
+                "world_ms,local_ms,finish_ms,over_33ms,mode,acquire_ms,submit_ms,queue_present_ms,submitted,present_queued\n";
         if(!file || !frames || !traction) {
             if(benchmarking) throw std::runtime_error("Cannot open performance logs");
             std::cerr<<"Some performance logs are unavailable\n";
@@ -69,7 +70,8 @@ public:
               <<','<<s.patches<<','<<s.gpuFrame
               <<','<<backlog<<','<<interval<<','<<simulationMs<<','<<vehicleStepMs<<','<<work<<','<<swap<<','<<stats.gpuMs;
         for(double value:stats.passes) frames<<','<<(stats.gpuMs<0 ? -1 : value);
-        frames<<','<<(interval>1000./30)<<'\n';
+        frames<<','<<(interval>1000./30)<<','<<s.mode<<','<<s.acquire<<','<<s.submit
+              <<','<<s.present<<','<<s.submitted<<','<<s.presented<<'\n';
         if(truck && frame%5==0) for(int i=0;i<s.wheelCount;++i) {
             const auto& v=*truck;
             auto& a=s.wheels[i];
@@ -78,7 +80,8 @@ public:
                     <<','<<v.rpm<<','<<v.gear<<','<<v.low<<','<<v.locked<<','<<v.soft<<','<<s.throttle
                     <<','<<s.rolling<<','<<s.belly<<','<<wheel.contact<<','<<a.load<<','<<wheel.slip
                     <<','<<wheel.sideSlip<<','<<a.grip<<','<<a.drag<<','<<a.material<<','<<a.depth
-                    <<','<<a.packing<<','<<a.churn<<'\n';
+                    <<','<<a.packing<<','<<a.churn<<','<<a.x<<','<<a.z<<','<<a.pressure
+                    <<','<<a.patch<<','<<a.sliding<<','<<wheel.travel<<'\n';
         }
         if(stats.gpuMs>=0) { gpu+=stats.gpuMs; ++stamps; }
         if(elapsed<1000) return;

@@ -119,7 +119,15 @@ void checkVehicles() {
     CHECK(lifted && a.truck.gear>=2 && a.truck.body.pose.o.z>70);
     Soil sample;
     sample.area=w.soilArea;
-    CHECK(Road::sample({0,0,53},true,&sample).grip>Road::sample({0,0,53},false,&sample).grip);
+    for(auto spec:{utility,carrier}) {
+        float load=spec.dryKg*9.81f/spec.count;
+        auto contact=[&](bool soft) {
+            ContactPatch patch{{0,0,53},{0,0,1},spec.patchLength(load,soft),spec.width,load,0,.01f};
+            return Road::sample(patch.at,&sample,patch.pressure());
+        };
+        CHECK(spec.patchLength(load,true)>spec.patchLength(load,false));
+        CHECK(contact(true).grip>contact(false).grip && contact(true).resistance<contact(false).resistance);
+    }
     a.truck.condition[1]=0;
     a.step(w,command,{});
     CHECK(!a.truck.running);

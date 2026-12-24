@@ -18,6 +18,20 @@ void checkSoil() {
     CHECK(s.ground(0,60)<first && s.sample({0,0,60}).churn>0);
     CHECK(std::max(s.ground(.2f,60),s.ground(.3f,60))>0 && std::max(s.ground(-.2f,60),s.ground(-.3f,60))>0);
     CHECK(std::abs(s.trace({0,2,60},{0,-1,0},4,0)-(2-w.terrain.ground(0,60)))<.001f);
+    // Vertical load compacts soil without inventing shear. Spinning at
+    // the same load breaks down the surface and reduces available grip.
+    Soil compact=s,spun=s;
+    Vec point{0,0,60};
+    for(int i=0;i<10;++i) {
+        compact.submit({point,{0,0,1},.26f,.28f,5500,0,.07f});
+        spun.submit({point,{0,0,1},.26f,.28f,5500,4,.07f});
+        compact.commit();
+        spun.commit();
+    }
+    CHECK(compact.sample(point).packing>s.sample(point).packing);
+    CHECK(compact.sample(point).churn==s.sample(point).churn);
+    CHECK(spun.sample(point).churn>compact.sample(point).churn);
+    CHECK(Road::sample(point,&spun,90).grip<Road::sample(point,&compact,90).grip);
     auto saved=s.save();
     Soil restored;
     restored.area=w.soilArea;

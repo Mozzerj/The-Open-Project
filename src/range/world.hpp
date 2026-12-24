@@ -235,11 +235,15 @@ struct World {
         if (f && s) speed*=.70710678f;
         float c=std::cos(p.yaw), t=std::sin(p.yaw);
         float accel=p.grounded ? .29f : .035f;
+        float supportedKg=79+loadKg+p.grasp.load+(p.rescuing ? (p.lowCarry ? 34.f : 85.f) : 0.f);
+        ContactPatch footprint{p.feet,p.ahead(),crawling ? .45f : .275f,crawling ? .32f : .12f,
+                               supportedKg*9.81f*(running ? 1.43f : 1.f),0,.20f};
         if(terrain.soil && p.grounded && std::abs(p.feet.y-terrain.ground(p.feet.x,p.feet.z))<.055f) {
             auto soil=terrain.soil->profile(p.feet);
-            float resistance=Road::sample(p.feet,false,terrain.soil).resistance;
+            auto contact=Road::sample(p.feet,terrain.soil,footprint.pressure());
+            float resistance=contact.resistance;
             if(soil.depth>0) speed/=1+resistance*(3.3f+.025f*loadKg+(p.rescuing ? 2.f : 0.f));
-            accel*=std::clamp(soil.grip,.18f,1.f);
+            accel*=std::clamp(contact.grip,.18f,1.f);
         }
         auto& v=p.velocity;
         // Limit the horizontal change as one vector. Independent axis limits
@@ -338,9 +342,8 @@ struct World {
             if(terrain.soil && int(last*2)!=int(p.stride*2) &&
                std::abs(p.feet.y-terrain.ground(p.feet.x,p.feet.z))<.045f) {
                 Vec foot=p.feet+p.lateral()*(p.stride<.5f ? .108f : -.108f);
-                float weight=79+loadKg+p.grasp.load+(p.rescuing ? (p.lowCarry ? 34.f : 85.f) : 0.f);
-                terrain.soil->submit({foot,p.ahead(),crawling ? .45f : .275f,crawling ? .32f : .12f,
-                    weight*9.81f*(running ? 1.43f : 1.f),0,.20f});
+                footprint.at=foot;
+                terrain.soil->submit(footprint);
             }
             motion=Vec{c*travel.x+t*travel.z,0,t*travel.x-c*travel.z}*
                    (1/std::max(distance,crawling ? .0085f : .018f));

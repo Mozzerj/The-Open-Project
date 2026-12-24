@@ -10,7 +10,7 @@ if /i "%~1"=="finland" set "TOP_SCENE=finland"
 if /i "%~1"=="ridge" set "TOP_SCENE=ridge"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 30
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 31
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -112,7 +112,7 @@ cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe U
 if not "%errorlevel%"=="0" goto :failed
 
 set "TOP_STAGE=running the desktop window"
-if /i "%TOP_SCENE%"=="benchmark" echo Automatic 1080p performance run. Leave the window open. Esc cancels.
+if /i "%TOP_SCENE%"=="benchmark" echo 1080p pacing and mobility tests. Brief tearing and a frozen view during offscreen timing are expected. Leave the window open. Esc cancels.
 if not defined TOP_SCENE echo Shoot the yellow X on the right for a blast. The pale plates on the left are steel.
 echo Alt+Enter switches fullscreen. F3 displays local telemetry. The launcher will package results after the checks.
 if /i "%TOP_SCENE%"=="finland" echo Finland - stand clear of the side door. Space to open, lower step and climb. Walk to the front left seat. Space to drive.

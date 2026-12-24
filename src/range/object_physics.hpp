@@ -144,7 +144,16 @@ struct ObjectPhysics {
                 v.y=0;
                 if(!o.owner && down) {
                     float speed=std::sqrt(length2(v.x,v.z));
-                    float factor=std::max(0.f,1-.0981f*o.friction/std::max(.0001f,speed));
+                    float friction=o.friction;
+                    auto soil=world.terrain.soil;
+                    if(soil && soil->profile(o.center).depth && supportOf(o)==-1) {
+                        ContactPatch patch{o.center,o.frame().z,2*o.half.z,2*o.half.x,
+                                           9.81f*objectMass(o,control.kit),speed,.01f};
+                        auto road=Road::sample(o.center,soil,patch.pressure());
+                        friction=friction*road.grip+road.resistance;
+                        if(speed>.01f) soil->submit(patch);
+                    }
+                    float factor=std::max(0.f,1-.0981f*friction/std::max(.0001f,speed));
                     v=v*factor;
                     o.spin*=.9f;
                     if(std::abs(o.spin)<.01f) o.spin=0;

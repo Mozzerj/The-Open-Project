@@ -48,11 +48,15 @@ struct Benchmark {
             if(!state.player.seated) throw std::runtime_error("Benchmark driver missing");
         } else step();
     }
-    void drive() {
+    void drive(bool low=true,bool pressure=true,bool lock=true) {
         auto& v=state.vehicles.truck;
         auto p=v.body.pose.o,f=v.body.pose.z;
         Input in;
-        in.drive.pressure=in.drive.range=in.drive.lock=driveTicks++==0;
+        if(!driveTicks++) {
+            in.drive.range=low;
+            in.drive.pressure=pressure;
+            in.drive.lock=lock;
+        }
         float target=std::atan2(finland::track(p.z+6)-p.x,6.f);
         in.drive.steer=std::clamp(-2*(target-std::atan2(f.x,f.z)),-1.f,1.f);
         in.drive.throttle=v.speed()<6 ? 1.f : .25f;

@@ -3,6 +3,7 @@
 #define VK_USE_PLATFORM_WIN32_KHR
 #endif
 #include <vulkan/vulkan.hpp>
+#include <algorithm>
 #include <iostream>
 #include <fstream>
 #include <cstring>
@@ -23,6 +24,45 @@ struct Device {
     std::vector<vk::Image> images;
     std::vector<vk::UniqueSemaphore> ready;
     vk::UniquePipelineCache cache;
+    using Mode=vk::PresentModeKHR;
+    std::vector<Mode> modes;
+    Mode mode=Mode::eFifo;
+    bool offscreen{};
+    PFN_vkGetPastPresentationTimingGOOGLE past{};
+    uint64_t previousDisplay{};
+    bool supports(Mode candidate) const {
+        return std::find(modes.begin(),modes.end(),candidate)!=modes.end();
+    }
+    const char* modeName() const {
+        if(offscreen) return "offscreen";
+        if(mode==Mode::eImmediate) return "immediate";
+        if(mode==Mode::eMailbox) return "mailbox";
+        return "fifo";
+    }
+    void select(Mode next) {
+        if(!supports(next)) next=Mode::eFifo;
+        if(mode!=next) extent=vk::Extent2D{};
+        mode=next;
+    }
+    // Feedback can arrive in bursts. Preserve source IDs in the existing log.
+    void feedback() {
+        if(!past || !chain) return;
+        VkPastPresentationTimingGOOGLE samples[16]{};
+        uint32_t count=16;
+        auto result=past(device,*chain,&count,samples);
+        if(result!=VK_SUCCESS && result!=VK_INCOMPLETE) return;
+        for(uint32_t i=0;i<count;++i) {
+            auto& sample=samples[i];
+            auto t=sample.actualPresentTime;
+            if(!t || t<=previousDisplay) continue;
+            auto earliest=sample.earliestPresentTime;
+            std::cout<<"Display frame="<<sample.presentID<<" actual_ns="<<t
+                     <<" interval_ns="<<(previousDisplay ? t-previousDisplay : 0)
+                     <<" delayed_ns="<<(earliest && t>=earliest ? t-earliest : 0)
+                     <<" margin_ns="<<sample.presentMargin<<'\n';
+            previousDisplay=t;
+        }
+    }
 
     explicit Device(
 #ifdef _WIN32
@@ -81,12 +121,29 @@ struct Device {
         vk::PhysicalDeviceVulkan13Features enabled;
         enabled.dynamicRendering=true;
         vk::DeviceCreateInfo create({},qi);
-        const char* swap=VK_KHR_SWAPCHAIN_EXTENSION_NAME;
-        if(surface) create.setEnabledExtensionCount(1).setPpEnabledExtensionNames(&swap);
+        bool timing=false;
+        std::vector<const char*> required;
+        if(surface) {
+            required.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+            for(auto& ext:physical.enumerateDeviceExtensionProperties())
+                timing|=std::string_view(ext.extensionName.data())==VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME;
+            if(timing) required.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
+            create.setPEnabledExtensionNames(required);
+            modes=physical.getSurfacePresentModesKHR(*surface);
+            select(Mode::eMailbox);
+            std::cout<<"Vulkan FIFO="<<supports(Mode::eFifo)<<" mailbox="<<supports(Mode::eMailbox)
+                     <<" immediate="<<supports(Mode::eImmediate)<<'\n';
+        }
         create.pNext=&enabled;
         owner=physical.createDeviceUnique(create);
         device=*owner;
         queue=device.getQueue(family,0);
+        if(timing) {
+            auto proc=device.getProcAddr("vkGetPastPresentationTimingGOOGLE");
+            static_assert(sizeof(proc)==sizeof(past));
+            std::memcpy(&past,&proc,sizeof(proc));
+        }
+        if(surface) std::cout<<"Vulkan display timing="<<(past ? "available" : "unavailable")<<'\n';
         auto bytes=loadCache();
         try { cache=device.createPipelineCacheUnique({{},bytes.size(),bytes.data()}); }
         catch(const vk::SystemError&) { cache=device.createPipelineCacheUnique({}); }
@@ -126,6 +183,8 @@ struct Device {
         extent=caps.currentExtent.width==UINT32_MAX ? size : caps.currentExtent;
         if(!extent.width || !extent.height) return false;
         device.waitIdle();
+        feedback();
+        previousDisplay=0;
         auto formats=physical.getSurfaceFormatsKHR(*surface);
         auto selected=std::find_if(formats.begin(),formats.end(),[&](auto f) {
             return (f.format==vk::Format::eB8G8R8A8Unorm || f.format==vk::Format::eR8G8B8A8Unorm)
@@ -134,13 +193,14 @@ struct Device {
         });
         if(selected==formats.end() || !(caps.supportedUsageFlags&vk::ImageUsageFlagBits::eTransferDst))
             throw std::runtime_error("Vulkan window requires a UNORM blit target");
-        auto n=caps.minImageCount+1;
+        auto n=std::max(3u,caps.minImageCount+1);
         if(caps.maxImageCount) n=std::min(n,caps.maxImageCount);
         vk::SwapchainCreateInfoKHR ci({},*surface,n,selected->format,selected->colorSpace,extent,1,
             vk::ImageUsageFlagBits::eTransferDst,vk::SharingMode::eExclusive,0,nullptr,caps.currentTransform,
-            vk::CompositeAlphaFlagBitsKHR::eOpaque,vk::PresentModeKHR::eFifo,VK_TRUE,chain.get());
+            vk::CompositeAlphaFlagBitsKHR::eOpaque,mode,VK_TRUE,chain.get());
         chain=device.createSwapchainKHRUnique(ci);
         images=device.getSwapchainImagesKHR(*chain);
+        std::cout<<"Vulkan mode="<<modeName()<<" images="<<images.size()<<'\n';
         ready.clear();
         for(std::size_t i=0;i<images.size();++i) ready.push_back(device.createSemaphoreUnique({}));
         return true;

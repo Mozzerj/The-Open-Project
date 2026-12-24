@@ -1,3 +1,13 @@
+# Finland 01 · Launcher 31 · 24 December 2026
+
+The owner approved the twenty-stage frame pacing and mobility pass.
+Run [the Windows benchmark](WINDOWS.md#automatic-benchmark) and send the
+timestamped ZIP. See [measurements and assumptions](results/mobility-pacing.md).
+All eight local BTR configurations completed the mixed track. The deep
+pit retained the 4×4. More wheel contacts increased measured simulation
+cost. Check default driving, display cadence, GPU time and low percentiles
+on Windows before treating the performance goals as achieved.
+
 # Windows test results · Launcher 30
 
 The owner approved a single timestamped local ZIP for each completed test.

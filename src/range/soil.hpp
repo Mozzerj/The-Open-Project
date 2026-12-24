@@ -39,11 +39,16 @@ struct SoilArea {
 struct SoilNode {
     // Millimetres and thousandths. Only changed nodes are persisted.
     int depth{},packing{},churn{};
+    float support(SoilProfile m) const {
+        // Packing strengthens the bed. Remoulding mainly weakens wet soil.
+        return m.strength*(1+.0015f*packing*(1-.9f*m.moisture)-.00042f*churn*m.moisture);
+    }
     bool operator==(const SoilNode&) const = default;
 };
 struct ContactPatch {
     Vec at,forward;
     float length,width,newtons,sliding,seconds;
+    float pressure() const { return .001f*newtons/(length*width); }
 };
 struct Soil {
     static constexpr int side=80;
@@ -135,7 +140,7 @@ struct Soil {
     }
     void press(const ContactPatch& p) {
         Vec f=infantry::unit({p.forward.x,0,p.forward.z}),r={f.z,0,-f.x};
-        float pressure=.001f*p.newtons/(p.length*p.width);
+        float pressure=p.pressure();
         int cx=int(std::round((p.at.x-area.x)*10)),cz=int(std::round((p.at.z-area.z)*10));
         int radius=int(std::ceil(5*(p.length+p.width)))+1;
         for(int z=cz-radius;z<=cz+radius;++z) for(int x=cx-radius;x<=cx+radius;++x) {
@@ -149,14 +154,14 @@ struct Soil {
                            saturate((.5f*p.length+.055f-std::abs(v))*10);
             if(!coverage) continue;
             auto n=node(x,z);
-            float strength=soil.strength*(1+.0014f*n.packing*(1-soil.moisture)-.00056f*n.churn*soil.moisture);
-            float shear=std::min(p.sliding,5.f);
-            float sink=pressure/(pressure+strength);
-            float target=1000*soil.depth*saturate(sink*sink+.08f*shear);
+            float sink=pressure/(pressure+n.support(soil));
             float step=coverage*p.seconds;
-            int cut=int(std::round(std::max(0.f,target-n.depth)*saturate(step*(2.1f+shear))));
+            float shear=std::min(5.f,std::abs(p.sliding));
+            float displacement=step*shear;
+            float target=1000*soil.depth*saturate(sink*sink+.00018f*n.churn*soil.moisture);
+            int cut=int(std::round(std::max(0.f,target-n.depth)*saturate(step*2.1f+.38f*displacement)));
             n.packing=std::min(1000,n.packing+int(1100*step*sink));
-            n.churn=std::min(1000,n.churn+int(900*step*shear));
+            n.churn=std::min(1000,n.churn+int(650*displacement*sink));
             n.depth+=cut;
             write(x,z,n);
             // Part of the displaced volume forms a shoulder. The rest compacts.
@@ -229,14 +234,17 @@ struct Soil {
 };
 struct Road {
     float grip,resistance;
-    static Road sample(Vec p,bool low,const Soil* soil=nullptr) {
+    static Road sample(Vec p,const Soil* soil=nullptr,float pressure=0) {
         auto material=soil ? soil->profile(p) : profiles[0];
-        if(!material.depth) return {material.grip*(low ? .87f : 1.f),material.drag};
+        if(!material.depth) return {material.grip,material.drag};
         auto n=soil->sample(p);
         float sink=saturate(n.depth*.001f/material.depth);
-        float strength=.28f*n.packing*.001f*(1-material.moisture)-.58f*n.churn*.001f*material.moisture;
-        return {material.grip*(1+strength)*(low ? 1.23f : 1.f),
-                material.drag*(1+2.5f*sink)*(low ? .68f : 1.f)};
+        float support=n.support(material);
+        float stress=pressure/(pressure+support);
+        float cohesion=.00024f*n.packing*(1-material.moisture)-.00044f*n.churn*material.moisture;
+        float grip=material.grip*(1+cohesion+(.75f-stress)*.32f);
+        float drag=material.drag*(.55f+.55f*stress+1.6f*sink*material.moisture);
+        return {grip,drag};
     }
 };
 }

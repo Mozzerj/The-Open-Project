@@ -47,6 +47,26 @@ struct RigidWorld {
     std::vector<BodyID> proxies;
     std::array<float,8> grip{};
     bool soft{};
+    int stalled{};
+    // Match road forces and deformation to the same physical contact.
+    bool onSoil(const Wheel& wheel) const {
+        if(!soil || !wheel.HasContact() || wheel.GetContactNormal().GetY()<=.55f) return false;
+        auto p=read(wheel.GetContactPosition());
+        if(!soil->area.contains(p.x,p.z)) return false;
+        auto& a=soil->area;
+        int tile=int((p.z-a.z)/8)*a.columns+int((p.x-a.x)/8);
+        return patches[tile].id==wheel.GetContactBodyID();
+    }
+    VehicleSpec const* spec{};
+    Road road(const Wheel& wheel) const {
+        if(!onSoil(wheel)) return Road::sample({},nullptr);
+        float force=load(wheel);
+        float pressure=.001f*force/(spec->width*spec->patchLength(force,soft));
+        return Road::sample(read(wheel.GetContactPosition()),soil,pressure);
+    }
+    float load(const Wheel& wheel) const {
+        return std::clamp(wheel.GetSuspensionLambda()/.0025f,0.f,kg*9.81f);
+    }
     Body* add(const Shape* shape,Vec p,EMotionType type,Quat q=Quat::sIdentity()) {
         BodyCreationSettings s(shape,j(p),q,type,type==EMotionType::Dynamic ? 1 : 0);
         if(type==EMotionType::Dynamic) s.mMotionQuality=EMotionQuality::LinearCast;
@@ -143,6 +163,7 @@ struct RigidWorld {
     }
     // The first active tick owns the loaded mass and centre of gravity.
     void mount(const Truck& v) {
+        spec=&v.spec();
         StaticCompoundShapeSettings compound;
         for(int i=0;i<v.spec().modules;++i) {
             auto m=v.spec().shell[i];
@@ -164,6 +185,12 @@ struct RigidWorld {
             wheel->mWidth=v.spec().width;
             wheel->mSuspensionMinLength=.16f;
             wheel->mSuspensionMaxLength=.51f;
+            // Size each spring for 115 mm static sag at dry weight.
+            // Payload and COM changes then compress individual corners.
+            float mass=v.spec().dryKg/v.spec().count;
+            float stiffness=mass*9.81f/.115f;
+            wheel->mSuspensionSpring={ESpringMode::StiffnessAndDamping,stiffness,1.5f*std::sqrt(stiffness*mass)};
+            wheel->mInertia=.5f*v.spec().wheelKg*wheel->mRadius*wheel->mRadius;
             wheel->mMaxSteerAngle=i<2 ? .56f : i<4 ? v.spec().secondSteer : 0;
             wheel->mMaxHandBrakeTorque=i<v.spec().count/2 ? 0 : v.spec().parking;
             wheel->mMaxBrakeTorque=v.spec().brake;
@@ -180,7 +207,7 @@ struct RigidWorld {
         suspension->SetVehicleCollisionTester(new VehicleCollisionTesterCastCylinder(1));
         suspension->SetCombineFriction([this](uint i,float& x,float& y,const Body&,const SubShapeID&) {
             auto wheel=suspension->GetWheel(i);
-            float scale=grip[i]*Road::sample(read(wheel->GetContactPosition()),soft,soil).grip;
+            float scale=grip[i]*road(*wheel).grip;
             x*=scale;
             y*=scale;
         });
@@ -223,7 +250,9 @@ struct RigidWorld {
         auto& controller=*static_cast<WheeledVehicleController*>(suspension->GetController());
         auto& engine=controller.GetEngine();
         auto& gearbox=controller.GetTransmission();
-        float bias=v.locked ? 1.001f : 2.5f;
+        // Bias towards the slower wheels progressively, avoiding a near
+        // binary torque switch on small speed differences in corners.
+        float bias=v.locked ? 1.30f : 2.5f;
         controller.SetDifferentialLimitedSlipRatio(bias);
         for(auto& diff:controller.GetDifferentials()) {
             diff.mDifferentialRatio=v.spec().finalDrive*(v.low ? v.spec().reduction : 1);
@@ -235,13 +264,26 @@ struct RigidWorld {
         if(!engaged || v.direction<0) gearbox.Set(engaged ? -1 : 0,engaged ? 1.f : 0.f);
         else if(gearbox.GetCurrentGear()<0) gearbox.Set(1,1);
         float pedal=engaged ? saturate(in.throttle)*v.direction : 0;
+        // Under sustained wheelspin, RPM can stay above the normal
+        // downshift threshold even when the chassis has stopped.
+        int spinning=0;
+        for(int i=0;i<v.spec().count;++i)
+            spinning+=v.wheels[i].contact && v.wheels[i].slip>.5f;
+        bool recover=pedal>.5f && !v.park && !in.handbrake && !in.brake && v.speed()<.7f &&
+                     spinning>=2 && gearbox.GetCurrentGear()>1 && gearbox.GetClutchFriction()>.95f;
+        stalled=recover ? stalled+1 : 0;
+        if(stalled>=45) {
+            gearbox.Set(gearbox.GetCurrentGear()-1,1.f);
+            stalled=0;
+        }
         float assist=v.spec().speedAssist ? 1/(1+.055f*v.speed()) : 1;
         v.steer+=std::clamp(std::clamp(in.steer,-1.f,1.f)*assist-v.steer,-.032f,.032f);
         soft=v.soft;
         float resistance=0;
         for(int i=0;i<v.spec().count;++i) {
             grip[i]=.18f+.82f*v.condition[3+i];
-            if(v.wheels[i].contact) resistance+=Road::sample(v.wheels[i].pose.o,soft,soil).resistance/v.spec().count;
+            auto& wheel=*suspension->GetWheel(i);
+            if(wheel.HasContact()) resistance+=road(wheel).resistance*load(wheel)/(kg*9.81f);
         }
         controller.SetDriverInput(pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
         if(v.running || in.brake || v.speed()>.05f) system.GetBodyInterface().ActivateBody(chassis->GetID());
@@ -251,10 +293,10 @@ struct RigidWorld {
         Vec previous=v.body.velocity;
         Vec planar={previous.x,0,previous.z};
         // Ploughing load on the belly increases as clearance disappears.
-        if(soil) for(float z:{-1.4f,0.f,1.4f}) {
-            Vec belly=v.body.pose.point({0,-.23f,z});
+        if(soil) for(float z:{-spec->bellyLength,0.f,spec->bellyLength}) {
+            Vec belly=v.body.pose.point({0,spec->bellyHeight,z});
             if(soil->area.contains(belly.x,belly.z))
-                resistance+=.16f*saturate((soil->ground(belly.x,belly.z)+.09f-belly.y)/.09f);
+                resistance+=.16f*saturate((soil->ground(belly.x,belly.z)+.025f-belly.y)/.025f);
         }
         workStats.belly=resistance-workStats.rolling;
         if(infantry::length(planar)>.08f)
@@ -271,21 +313,16 @@ struct RigidWorld {
             sample={};
             if(wheel->HasContact()) {
                 Vec at=read(wheel->GetContactPosition());
-                auto road=Road::sample(at,soft,soil);
-                auto n=soil ? soil->sample(at) : SoilNode{};
-                sample={wheel->GetSuspensionLambda()/.0025f,road.grip*grip[i],road.resistance,
-                        n.depth,n.packing,n.churn,soil ? int(soil->area.material(at.x,at.z)) : 0};
-            }
-            if(soil && wheel->HasContact() && wheel->GetContactNormal().GetY()>.55f) {
-                Vec p=read(wheel->GetContactPosition());
-                if(std::abs(p.y-soil->ground(p.x,p.z))<.035f) {
-                    float force=std::clamp(wheel->GetSuspensionLambda()/.0025f,0.f,kg*9.81f);
-                    float slip=std::abs(wheel->GetAngularVelocity()*v.spec().radius-
-                        infantry::dot(v.body.velocity,read(wheel->GetContactLongitudinal())));
-                    // Contact grows sublinearly with load as the carcass stiffens.
-                    float patch=std::clamp((soft ? .235f : .15f)*std::sqrt(force/5000),.10f,.34f);
-                    soil->submit({p,read(wheel->GetContactLongitudinal()),patch,v.spec().width,force,slip,.01f});
-                }
+                auto surface=road(*wheel);
+                bool ground=onSoil(*wheel);
+                auto n=ground ? soil->sample(at) : SoilNode{};
+                float force=load(*wheel);
+                float patch=spec->patchLength(force,soft);
+                auto relative=chassis->GetPointVelocity(wheel->GetContactPosition())-wheel->GetContactPointVelocity();
+                float slip=std::abs(wheel->GetAngularVelocity()*spec->radius-relative.Dot(wheel->GetContactLongitudinal()));
+                sample={force,surface.grip*grip[i],surface.resistance,.001f*force/(patch*spec->width),
+                        patch,slip,at.x,at.z,n.depth,n.packing,n.churn,ground ? int(soil->area.material(at.x,at.z)) : 0};
+                if(ground) soil->submit({at,read(wheel->GetContactLongitudinal()),patch,spec->width,force,slip,.01f});
             }
             v.wheels[i]={frame(suspension->GetWheelWorldTransform(i,Vec3::sAxisX(),Vec3::sAxisY())),
                 wheel->GetSuspensionLength(),wheel->mLongitudinalSlip,wheel->mLateralSlip,wheel->HasContact()};

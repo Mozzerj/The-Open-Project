@@ -9,13 +9,16 @@ inline double millisecondsSince(ProfileClock::time_point start) {
     return std::chrono::duration<double,std::milli>(ProfileClock::now()-start).count();
 }
 struct WheelSample {
-    float load{},grip{},drag{};
+    float load{},grip{},drag{},pressure{},patch{},sliding{},x{},z{};
     int depth{},packing{},churn{},material{};
 };
 struct FrameWork {
     WheelSample wheels[8]{};
     float throttle{},rolling{},belly{};
     int wheelCount{};
+    double acquire{},submit{},present{};
+    const char* mode="reference";
+    bool submitted{},presented{};
     double soil{},prepare{},record{},wait{},uploads{},collision{},solve{},terrain{},rigid{},visibility{};
     uint64_t bytes{},soilBytes{},allocations{},sections{},patches{},gpuFrame{},frame{};
     int ticks{};

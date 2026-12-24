@@ -63,6 +63,20 @@ int main(int argc,char** argv) try {
         }
         window.draw({},1920,1080);
         window.present(800,600,0,75);
+        using Mode=gpu::Device::Mode;
+        for(auto mode:{Mode::eFifo,Mode::eMailbox,Mode::eImmediate,Mode::eFifo}) {
+            display.select(mode);
+            CHECK(display.mode==(display.supports(mode) ? mode : Mode::eFifo));
+            for(int i=0;i<6;++i) {
+                workStats={};
+                workStats.frame=uint64_t(i+1);
+                display.offscreen=i==3 || i==4;
+                window.draw({},320,180);
+                window.present(320,180,0,0);
+                CHECK(workStats.submitted && workStats.presented!=display.offscreen);
+                if(i>=2 && window.stats().gpuMs>=0) CHECK(workStats.gpuFrame==uint64_t(i-1));
+            }
+        }
         std::cout<<"PASS Vulkan headless present, resize and scaled 1080p"<<std::endl;
     } else std::cout<<"SKIP VK_EXT_headless_surface unavailable"<<std::endl;
     gpu::Device device;

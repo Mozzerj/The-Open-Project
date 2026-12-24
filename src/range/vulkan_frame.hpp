@@ -55,9 +55,10 @@ protected:
     }
     void wait() {
         if(pending) {
-            ScopeTime waiting{workStats.wait};
+            auto before=ProfileClock::now();
             if(d.waitForFences(*fence,true,UINT64_MAX)!=vk::Result::eSuccess)
                 throw std::runtime_error("Vulkan frame wait failed");
+            workStats.wait+=millisecondsSince(before);
             if(timer && marks==7) {
                 uint64_t stamp[7]{};
                 if(d.getQueryPoolResults(*timer,0,7,sizeof(stamp),stamp,sizeof(uint64_t),vk::QueryResultFlagBits::e64)==vk::Result::eSuccess) {
@@ -99,7 +100,11 @@ protected:
         work.setCommandBuffers(cmd);
         vk::PipelineStageFlags stage=Stage::eTransfer;
         if(signal) work.setWaitSemaphores(*acquired).setWaitDstStageMask(stage).setSignalSemaphores(signal);
-        host.queue.submit(work,*fence);
+        {
+            ScopeTime timerScope{workStats.submit};
+            host.queue.submit(work,*fence);
+            workStats.submitted=true;
+        }
         pending=true;
         recording=false;
     }
@@ -173,10 +178,14 @@ public:
     void present(int width,int height,int x,int y) {
         if(!recording) return;
         endPass();
+        workStats.mode=host.modeName();
+        if(host.offscreen) { submit(); return; }
         vk::Extent2D requested(width,height);
         if((!host.chain || requested!=host.extent) && !host.resize(requested)) { submit(); return; }
         uint32_t i{};
+        auto before=ProfileClock::now();
         auto r=d.acquireNextImageKHR(*host.chain,UINT64_MAX,*acquired,{},&i);
+        workStats.acquire=millisecondsSince(before);
         if(r==vk::Result::eErrorOutOfDateKHR) { host.extent=vk::Extent2D{}; submit(); return; }
         if(r!=vk::Result::eSuccess && r!=vk::Result::eSuboptimalKHR) throw std::runtime_error("Cannot acquire Vulkan window");
         auto window=host.images[i];
@@ -195,7 +204,14 @@ public:
         transition(cmd,window,range,dst,Layout::ePresentSrcKHR);
         submit(*host.ready[i]);
         vk::PresentInfoKHR presentInfo(1,&*host.ready[i],1,&*host.chain,&i);
+        VkPresentTimeGOOGLE time{uint32_t(workStats.frame),0};
+        VkPresentTimesInfoGOOGLE info{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE,nullptr,1,&time};
+        if(host.past) presentInfo.pNext=&info;
+        before=ProfileClock::now();
         auto result=host.queue.presentKHR(&presentInfo);
+        workStats.present=millisecondsSince(before);
+        workStats.presented=result==vk::Result::eSuccess || result==vk::Result::eSuboptimalKHR;
+        if(workStats.presented) host.feedback();
         if(result==vk::Result::eErrorOutOfDateKHR || result==vk::Result::eSuboptimalKHR || r==vk::Result::eSuboptimalKHR)
             host.extent=vk::Extent2D{};
         else if(result!=vk::Result::eSuccess) throw std::runtime_error("Vulkan present failed");

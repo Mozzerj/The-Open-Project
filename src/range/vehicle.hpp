@@ -35,6 +35,14 @@ struct VehicleSpec {
     float secondSteer=0,brake=3200,parking=4300,halfWidth=.97f,halfLength=2.27f;
     Vec lamp{.75f,.41f,2.3f};
     float dryKg=1940,torque=470,radius=.415f,width=.285f,finalDrive=4.1f,reduction=2.3f;
+    // Nominal tyre parameters for the simulation, in kilograms and kPa.
+    float wheelKg=28,pressure=215,reduced=125;
+    float bellyHeight=-.23f,bellyLength=1.4f;
+    float patchLength(float load,bool soft) const {
+        float reference=dryKg*9.81f/count;
+        float area=std::sqrt(reference*std::max(0.f,load))/(1000*(soft ? reduced : pressure));
+        return std::clamp(area/width,.18f*radius,.95f*radius);
+    }
     bool locking=true,inflation=true,speedAssist=true;
     std::array<Vec,8> mounts{{{.81f,-.08f,1.42f},{-.81f,-.08f,1.42f},{.81f,-.08f,-1.42f},{-.81f,-.08f,-1.42f}}};
     std::array<Vec,maxSeats> seats{{{.44f,.98f,.45f},{-.44f,.98f,.45f},{.44f,.98f,-.43f},{-.44f,.98f,-.43f}}};
@@ -64,6 +72,11 @@ inline constexpr VehicleSpec carrier=[]{
     s.finalDrive=8.6f;
     s.brake=10200;
     s.parking=13000;
+    s.wheelKg=90;
+    s.pressure=270;
+    s.reduced=150;
+    s.bellyHeight=-.18f;
+    s.bellyLength=2.9f;
     s.radius=.558f;
     s.width=.355f;
     int i=0;

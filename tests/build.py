@@ -20,7 +20,7 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
-    if name in ("range_test", "range_gl", "range_vk", "Ridge"):
+    if name in ("range_test", "mobility", "range_gl", "range_vk", "Ridge"):
         if windows:
             libraries += (out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -42,6 +42,8 @@ if __name__ == "__main__":
                         help="also run the Linux EGL offscreen graphics test")
     parser.add_argument("--vulkan", action="store_true",
                         help="compile SPIR-V and run the same Linux graphics checks on Vulkan 1.3")
+    parser.add_argument("--mobility", action="store_true",
+                        help="compare default and assisted Finland drives on fresh soil")
     args = parser.parse_args()
     if (args.render or args.vulkan) and windows:
         parser.error("Use Windows-Test.bat for the native graphics test")
@@ -55,6 +57,11 @@ if __name__ == "__main__":
                 "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-isystem", out/"jolt-5.3.0",
                 "-c", "src/range/vehicle.cpp", "-o", out/"vehicle.o")
         run(build("range_test", "tests/range.cpp"))
+    if args.mobility:
+        mobility = build("mobility", "tests/mobility.cpp")
+        run(mobility, "0", "ordinary")
+        run(mobility, "0")
+        run(mobility, "7")
     run(build("yard_test", "tests/yard.cpp"))
     run(build("runtime", "tests/runtime.cpp"))
     run(build("entities", "tests/entities.cpp"))
