@@ -5,15 +5,16 @@
 #include "sound.hpp"
 #include "physical_objects.hpp"
 #include "ridge_motion.hpp"
+#include "actors.hpp"
 
 namespace top::range {
 // At most eight ticks elapse per pump, well below a 50-tick stride.
 template<class Play>
-void footfalls(int before,int now,Play play) {
+void footfalls(int before,int now,Play play,infantry::Path path=infantry::defaultPath()) {
     using namespace infantry;
     if(before<0 || now<0 || before/strideTicks==now/strideTicks ||
        (now-before+cycleTicks)%cycleTicks>8) return;
-    auto at=footprint(now/strideTicks).o;
+    auto at=footprint(now/strideTicks,path).o;
     play(Cue::step,.46f,at);
 }
 
@@ -51,17 +52,18 @@ inline void fireReflections(Mixer& mixer,const Player& p,const Sight& geometry) 
 class RangeAudio {
     ContactReader reader;
     WeaponSounds previous;
-    int patrol{};
+    std::vector<int> phases;
 public:
     void update(Mixer& mixer,bool enabled,const Sight& geometry,const Player& listener,
-                const WeaponSounds& weapon,int patrolPhase,ContactView log,ObjectView objects={}) {
+                const WeaponSounds& weapon,int patrolPhase,ContactView log,ObjectView objects={},const infantry::Actors* group=nullptr) {
         const bool resetAudio=reader.changed(log);
         auto arrivals=reader.read(log);
         if(resetAudio) {
             mixer.clear();
             previous={};
-            patrol={};
+            phases.clear();
         }
+        phases.resize(group ? group->size() : 1,-1);
         if(enabled) {
             auto play=[&](Cue cue,float gain,Vec source) {
                 Vec path=source-listener.camera();
@@ -71,12 +73,15 @@ public:
                 mixer.start(cue,gain,source,listener);
                 if(cue==Cue::shot) fireReflections(mixer,listener,geometry);
             };
-            footfalls(patrol,patrolPhase,play);
+            for(size_t i=0;i<phases.size();++i) {
+                if(group) footfalls(phases[i],group->footPhase(i),play,group->placement(i).path);
+                else footfalls(phases[i],patrolPhase,play);
+            }
             soundEvents(previous,weapon,listener,play);
             impactSounds(arrivals,play);
         }
         previous=weapon;
-        patrol=patrolPhase;
+        for(size_t i=0;i<phases.size();++i) phases[i]=group ? group->footPhase(i) : patrolPhase;
     }
 };
 } // namespace top::range

@@ -244,7 +244,7 @@ function build(){
       const link={skeleton:"rig",medical:"medicine",animation:"motion"}[kind];
       d.person={preset:links.human,[link]:ref};mission.character=ns+".person";
     } else if(kind==="faction"){
-      d.team={preset:links.team,guard_faction:ref};mission.roster=ns+".team";
+      d.team={preset:links.team,[Object.keys(resolve(local(links.team))).find(k=>k.endsWith(".faction"))||"guard_faction"]:ref};mission.roster=ns+".team";
     } else if(kind==="loadout") mission.loadout=ref;
     else mission[kind]=ref;
   }

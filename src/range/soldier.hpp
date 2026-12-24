@@ -46,12 +46,13 @@ struct Soldier {
     Response reaction{};
     bool waiting{};
     std::optional<CharacterMotion> motion{};
+    Path path=defaultPath(role);
     bool operator==(const Soldier&) const = default;
     // Stationary range placement, independent of hit reactions and health.
     Pose pose() const {
-        if(role!=Role::casualty) return animate(role,phase,reaction);
+        if(role!=Role::casualty) return solvePose(sampleMotion(role,phase,path),reaction);
         Pose p{};
-        Frame root{feet()};
+        Frame root=Frame{feet()}.turn(path.yaw);
         p.pelvis=root.at({0,.16f,0}).pitch(-pi*.5f);
         p.chest=p.pelvis.at({0,.08f,kit.bag>=0 ? .14f : .012f});
         p.head=p.chest.at({0,.64f,kit.bag>=0 ? -.10f : .015f}).turn(.42f);
@@ -65,7 +66,7 @@ struct Soldier {
         }
         return p;
     }
-    Vec feet() const { return motion ? motion->feet : anchor(role,phase); }
+    Vec feet() const { return motion ? motion->feet : anchor(role,phase,path); }
     Box hull() const {
         Vec at=feet();
         if(motion) return {at-Vec{.32f,0,.32f},at+Vec{.32f,motion->eye+.14f,.32f}};

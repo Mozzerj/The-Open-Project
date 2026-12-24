@@ -223,10 +223,11 @@ struct InventoryCompiler {
         for(auto& d:*rows) d.data.name=d.name.c_str();
         definitions=rows;
     }
-    std::shared_ptr<const StockPlan> compile(const Catalog& c,const Record& kit,int mobileCount) const {
+    std::shared_ptr<const StockPlan> compile(const Catalog& c,const Record& kit,const std::vector<infantry::Placement>& cast) const {
         auto plan=std::make_shared<StockPlan>();
         plan->definitions=definitions;
-        plan->mobileCount=mobileCount;
+        plan->members=std::make_shared<const std::vector<infantry::Placement>>(cast);
+        plan->soldier.resize(cast.size());
         plan->defaults.fill(-1);
         plan->crate.litres10=kit.integer("crate_dl",1,100000);
         auto item=[&](const std::string& field,Item role) {
@@ -282,11 +283,12 @@ struct InventoryCompiler {
             if(key.starts_with("actor.")) {
                 auto end=key.find('.',6);
                 check(end!=key.npos,kit.id+" bad actor binding");
-                auto index=numeric(key.substr(6,end-6),key,0,2);
+                auto index=numeric(key.substr(6,end-6),key,0,255);
                 check(int(index)==index,key+" invalid actor index");
                 auto role=behaviour(key.substr(end+1));
-                auto& row=plan->issue.try_emplace(RangeStock::host(int(index)),plan->defaults).first->second;
-                row[int(role)]=item(key,role);
+                int handle=item(key,role);
+                for(size_t i=0;i<cast.size();++i) if(cast[i].issue==index)
+                    plan->issue.try_emplace(RangeStock::host(int(i)),plan->defaults).first->second[int(role)]=handle;
             }
             if(!key.starts_with("stock.")) continue;
             std::string type,s,dest,extra;
@@ -301,7 +303,7 @@ struct InventoryCompiler {
             plan->entries.push_back({h,{slot(s),host}});
         }
         for(int i=0;i<int(plan->soldier.size());++i) {
-            auto prefix="issue."+std::to_string(i)+".";
+            auto prefix="issue."+std::to_string(cast[i].issue)+".";
             auto& row=plan->soldier[i];
             std::map<std::string,int> earlier;
             for(auto& [key,value]:kit.values) if(key.starts_with(prefix) && !value.empty()) {
@@ -345,7 +347,7 @@ struct InventoryCompiler {
 struct CharacterProfile {
     infantry::Human human;
     std::array<Item,5> supplies{Item::dressing,Item::pressure,Item::tourniquet,Item::splint,Item::seal};
-    std::array<Subject,2> teams{};
+    std::vector<infantry::Placement> cast;
     CharacterProfile(const Catalog& c,const Record& mission) {
         const auto& character=c.link(mission,"character","character");
         const auto& rig=c.link(character,"rig","skeleton");
@@ -383,23 +385,46 @@ struct CharacterProfile {
         if(team.values.contains("guard_yaw_rad")) human.guardYaw=float(team.number("guard_yaw_rad",-6.29,6.29));
         if(team.values.contains("patrol_yaw_rad")) human.patrolYaw=float(team.number("patrol_yaw_rad",-6.29,6.29));
         if(team.values.contains("patrol_steps")) human.steps=team.integer("patrol_steps",2,400);
-        auto position=[&](std::string name) {
-            return Vec{float(team.number(name+"_x",-500,500)),0,float(team.number(name+"_z",-500,500))};
-        };
-        human.patrol=position("patrol"); human.guard=position("guard"); human.casualty=position("casualty");
         auto faction=[&](std::string key){
             auto relation=c.link(team,key,"faction").require("relation");
             check(relation=="friendly" || relation=="hostile",team.id+" unsupported relation");
             return relation=="friendly"?Subject::friendly:Subject::hostile;
         };
-        teams={faction("patrol_faction"),faction("guard_faction")};
+        using namespace infantry;
+        bool enabled=mission.get("actors")=="true";
+        bool casualties=mission.get("casualty","true")=="true";
+        std::set<int> ids;
+        for(auto& [key,value]:team.values) if(key.starts_with("member.") && key.ends_with(".id")) {
+            auto prefix=key.substr(0,key.size()-2);
+            int id=team.integer(key,1,2147483647);
+            check(ids.insert(id).second && ids.size()<=256,team.id+" repeated ID or too many members");
+            auto mode=team.require(prefix+"behaviour");
+            check(mode=="patrol" || mode=="guard" || mode=="casualty",team.id+" unknown behaviour "+mode);
+            auto role=mode=="patrol"?Role::patrol:mode=="guard"?Role::guard:Role::casualty;
+            Vec feet{float(team.number(prefix+"x",-500,500)),0,float(team.number(prefix+"z",-500,500))};
+            if(team.values.contains(prefix+"y")) feet.y=float(team.number(prefix+"y",-100,500));
+            float yaw=float(team.number(prefix+"yaw",-6.29,6.29));
+            auto subject=faction(prefix+"faction");
+            int issue=team.integer(prefix+"issue",0,255);
+            if(enabled && (casualties || role!=Role::casualty))
+                cast.push_back({PersistentId(id),role,role==Role::casualty?Subject::dead:subject,{feet,yaw},issue});
+        }
+        // Read version-one packs into the same instance list.
+        if(ids.empty() && team.values.contains("patrol_x")) {
+            auto point=[&](std::string key) {
+                return Vec{float(team.number(key+"_x",-500,500)),0,float(team.number(key+"_z",-500,500))};
+            };
+            int count=enabled?(team.values.contains("mobile_count")?team.integer("mobile_count",0,2):2):0;
+            if(count) cast.push_back({1,Role::patrol,faction("patrol_faction"),{point("patrol"),human.patrolYaw},0});
+            if(count==2) cast.push_back({2,Role::guard,faction("guard_faction"),{point("guard"),human.guardYaw},1});
+            if(count==2 && casualties) cast.push_back({3,Role::casualty,Subject::dead,{point("casualty"),0},2});
+        }
     }
     void install() const {
         infantry::human=human;
         infantry::strideTicks=human.strideTicks;
         infantry::cycleTicks=infantry::stepsPerCycle()*human.strideTicks;
         for(size_t i=0;i<supplies.size();++i) procedures[i].supply=supplies[i];
-        for(size_t i=0;i<teams.size();++i) infantry::roster[i].subject=teams[i];
         for(size_t i=0;i<human.treatment.size();++i) procedures[i].ticks=human.treatment[i];
     }
 };
@@ -482,11 +507,8 @@ struct Mission {
             timeline=sorted;
         }
         auto& kit=c.link(mission,"loadout","loadout");
-        auto& roster=c.link(mission,"roster","roster");
-        int mobile=roster.values.contains("mobile_count")?roster.integer("mobile_count",0,2):2;
-        actors=flag(mission,"actors") && mobile>0;
-        if(!actors) mobile=0;
-        stock=equipment.compile(c,kit,mobile);
+        actors=flag(mission,"actors") && !people.cast.empty();
+        stock=equipment.compile(c,kit,people.cast);
         for(size_t i=0;i<names.size();++i) if(stock->defaults[i]>=0) names[i]=stock->definitions->at(stock->defaults[i]).name;
         auto& w=c.link(mission,"world","world");
         world=w.id;
@@ -548,7 +570,8 @@ struct Mission {
         check(layouts.contains(key),world+" unsupported layout "+key);
         layout=layouts.at(key);
         // Validate against the live transfer rules without changing the active mission.
-        casualty=mobile==2 && (mission.values.contains("casualty")?flag(mission,"casualty"):key=="grid");
+        if(mission.values.contains("casualty")) (void)flag(mission,"casualty");
+        casualty=std::any_of(people.cast.begin(),people.cast.end(),[](const auto& a){return a.role==infantry::Role::casualty;});
         try { (void)Inventory(stock,casualty); }
         catch(const std::logic_error& e) { throw std::runtime_error(kit.id+": "+e.what()); }
         paths.seed=w.integer("seed",0,2147483647);

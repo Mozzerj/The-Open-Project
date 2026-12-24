@@ -22,6 +22,7 @@ public:
         std::size_t completed;
         bool success;
     };
+    std::size_t capacity() const { return capacity_; }
     Batch(std::size_t workers, std::size_t capacity) : capacity_(capacity) {
         if (!workers || !capacity)
             throw std::invalid_argument("positive workers and capacity required");

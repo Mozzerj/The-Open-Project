@@ -21,7 +21,7 @@ struct Rescue {
 };
 struct Rescues {
     std::vector<Rescue> pairs;
-    std::array<Care,infantry::roster.size()> assistance{};
+    std::vector<Care> assistance;
     infantry::Collapse recovery{};
     bool operator==(const Rescues&) const = default;
     const Rescue* find(int host) const {
@@ -318,6 +318,7 @@ struct RescueStep {
     // An ordered third character can treat an exposed wound. Check the
     // actual posed limb every step and consume supplies only on completion.
     void assist() {
+        state.assistance.resize(actors.size());
         for(auto& b:actors.view().bodies) {
             auto& task=state.assistance[b.handle.slot];
             auto intent=command(b.host);

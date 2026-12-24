@@ -139,10 +139,36 @@ and vehicle_z in metres on the world. Optional spawn_height_m on the
 vehicle offsets the chassis origin above terrain. A mission separately sets
 spawn_x, spawn_z and heading_rad for the player. Object support references
 must point to an earlier object. Use the grid world as a worked example.
-Set actors to false for a player-only mission. The roster accepts mobile_count
-from zero to two. The second mobile slot provides the guard. A mission
-with two mobile slots can set casualty to true for the third placement.
-Unused defaults are optional. This complete loadout issues one item.
+Set actors to false for a player-only mission. A roster lists up to 256
+members in key order. Give each a stable positive integer id, a behaviour
+(patrol, guard or casualty), a faction reference, x and z in metres,
+optional y, yaw in radians and an issue number from 0 to 255. The mission
+casualty switch filters casualty entries. Reuse an issue number for the
+same starting kit. Every character receives independent item instances.
+For example, add these definitions to a package named demo requiring core
+version 1 to place another guard in the test range.
+
+```json
+{
+  "team": {
+    "preset": "core.team",
+    "member.03.id": 77,
+    "member.03.behaviour": "guard",
+    "member.03.faction": "core.friendly",
+    "member.03.x": 8,
+    "member.03.z": 12,
+    "member.03.yaw": 0,
+    "member.03.issue": 1
+  },
+  "exercise": {"preset": "core.grid", "roster": "demo.team"}
+}
+```
+
+For a different cast, define a fresh roster with kind set to roster.
+Version-one standalone rosters with patrol_x and no member entries
+still use mobile_count. When inheriting core.team, use member fields.
+
+This complete loadout issues one item.
 
 ```json
 {"kind":"loadout","crate_dl":10,"stock.0":"core.helmet head player"}

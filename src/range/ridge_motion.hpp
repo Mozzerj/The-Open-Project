@@ -8,30 +8,40 @@ namespace top::range::infantry {
 enum class Role { patrol, guard, casualty };
 inline int strideTicks=50, cycleTicks=1600;
 inline int stepsPerCycle() { return 2*(human.steps+4); }
+struct Path {
+    Vec origin{};
+    float yaw{};
+    bool operator==(const Path&) const = default;
+};
+inline Path defaultPath(Role role=Role::patrol) {
+    if(role==Role::guard) return {human.guard,human.guardYaw};
+    if(role==Role::casualty) return {human.casualty,0};
+    return {human.patrol,human.patrolYaw};
+}
 struct Step { Vec pos; float yaw; };
-inline Step route(int n) {
+inline Step route(int n,Path path=defaultPath()) {
     int period=stepsPerCycle(),half=period/2;
     int k=(n%period+period)%period;
     int stride=k<half ? std::min(k,human.steps) : std::max(period-4-k,0);
     float yaw=(std::clamp(k-human.steps,0,4)+std::clamp(k-period+4,0,4))*(pi/4);
-    return {Frame{human.patrol}.turn(human.patrolYaw).point({0,0,human.stride*stride}),human.patrolYaw+yaw};
+    return {Frame{path.origin}.turn(path.yaw).point({0,0,human.stride*stride}),path.yaw+yaw};
 }
-inline Frame footprint(int n) {
-    auto step=route(n);
+inline Frame footprint(int n,Path path=defaultPath()) {
+    auto step=route(n,path);
     return Frame{step.pos}.turn(step.yaw).at({(n%2 ? .5f : -.5f)*human.stanceWidth,.105f,0});
 }
 
 // The broad movement hull follows the centre of the stride. Shoulder
 // sway is confined to the pose used for rendering and contact tests.
-inline Vec anchor(Role actor,std::int64_t tick) {
-    if(actor==Role::casualty) return human.casualty;
-    if(actor==Role::guard) return human.guard;
+inline Vec anchor(Role actor,std::int64_t tick,Path path) {
+    if(actor!=Role::patrol) return path.origin;
     int n=int((tick/strideTicks)%stepsPerCycle());
-    Vec a=route(n).pos;
-    return blend((route(n-1).pos+a)*.5f,(a+route(n+1).pos)*.5f,float(tick%strideTicks)/strideTicks);
+    Vec a=route(n,path).pos;
+    return blend((route(n-1,path).pos+a)*.5f,(a+route(n+1,path).pos)*.5f,float(tick%strideTicks)/strideTicks);
 }
 
-inline Motion sampleMotion(Role actor,std::int64_t tick) {
+inline Vec anchor(Role actor,std::int64_t tick) { return anchor(actor,tick,defaultPath(actor)); }
+inline Motion sampleMotion(Role actor,std::int64_t tick,Path path) {
     std::array<Frame,2> boots;
     float t=float(tick%cycleTicks)*.01f;
     float breathing=std::sin(t*pi*.5f);
@@ -42,12 +52,12 @@ inline Motion sampleMotion(Role actor,std::int64_t tick) {
         int n=int((tick/strideTicks)%stepsPerCycle());
         float f=float(tick%strideTicks)/strideTicks, wave=std::sin(pi*f);
         wave*=wave;
-        auto a=route(n),b=route(n+1);
-        float yaw=(n==31 ? 2*pi : b.yaw);
-        root=Frame{anchor(actor,tick)}.turn(a.yaw+(yaw-a.yaw)*ease(f));
-        boots[n%2]=footprint(n);
-        auto from=footprint(n-1),to=footprint(n+1);
-        float start=route(n-1).yaw,end=route(n+1).yaw;
+        auto a=route(n,path),b=route(n+1,path);
+        float yaw=(n==stepsPerCycle()-1 ? path.yaw+2*pi : b.yaw);
+        root=Frame{anchor(actor,tick,path)}.turn(a.yaw+(yaw-a.yaw)*ease(f));
+        boots[n%2]=footprint(n,path);
+        auto from=footprint(n-1,path),to=footprint(n+1,path);
+        float start=route(n-1,path).yaw,end=route(n+1,path).yaw;
         if (end<start) end+=2*pi;
         Vec foot=blend(from.o,to.o,ease(f))+Vec{0,human.lift*wave,0};
         boots[1-n%2]=Frame{foot}.turn(start+(end-start)*ease(f)).pitch(.24f*wave*std::sin(2*pi*f));
@@ -58,7 +68,7 @@ inline Motion sampleMotion(Role actor,std::int64_t tick) {
         bob=human.bob*wave;
         root.o=root.o+root.x*(-human.sway*std::sin(2*pi*t));
     } else {
-        root=Frame{anchor(actor,tick)}.turn(human.guardYaw);
+        root=Frame{anchor(actor,tick,path)}.turn(path.yaw);
         for(int i:{0,1}) boots[i]=root.at({i ? .185f : -.185f,.105f,i ? .14f : -.14f});
         float phase=std::fmod(t,8.f);
         bend=ease((phase-2.7f)/.85f)-ease((phase-5.65f)/.9f);
@@ -74,6 +84,7 @@ inline Motion sampleMotion(Role actor,std::int64_t tick) {
     return {root,boots,breathing,bend,raise,twist,bob,lead,gaze};
 }
 
+inline Motion sampleMotion(Role actor,std::int64_t tick) { return sampleMotion(actor,tick,defaultPath(actor)); }
 inline Pose animate(Role actor,std::int64_t tick,const Response& reaction={}) {
     return solvePose(sampleMotion(actor,tick),reaction);
 }

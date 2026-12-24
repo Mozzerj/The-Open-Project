@@ -1149,10 +1149,8 @@ void checkPublication(const World& world,const Sight& geometry) {
     }
     CHECK(session.verify());
     top::Batch small(1,1);
-    bool rejected=false;
-    try { rig::Actors invalid(&small); }
-    catch(const std::runtime_error&) { rejected=true; }
-    CHECK(rejected);
+    rig::Actors inlineGroup(&small);
+    CHECK(inlineGroup.view().bodies.size()==2);
 }
 
 void checkSoldierAccess() {

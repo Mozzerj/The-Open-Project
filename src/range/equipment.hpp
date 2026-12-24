@@ -95,8 +95,9 @@ struct RoundProfile {
     float speed;
     Ammo appearance;
 };
+namespace infantry { struct Placement; }
 struct StockPlan {
-    int mobileCount=2;
+    std::shared_ptr<const std::vector<infantry::Placement>> members;
     Capabilities wearer=loadout;
     std::vector<RoundProfile> rounds;
     std::map<std::string,std::vector<unsigned>> feeds;
@@ -105,7 +106,7 @@ struct StockPlan {
     std::array<int,int(Item::count)> defaults{};
     std::vector<Entry> entries;
     std::vector<int> supplies,pouch;
-    std::array<std::vector<Entry>,3> soldier;
+    std::vector<std::vector<Entry>> soldier;
     int ballCount{},tracerCount{};
     std::map<int,std::array<int,int(Item::count)>> issue;
     Capabilities crate{0,240,true};
@@ -195,8 +196,9 @@ protected:
     std::vector<Store> location;
     std::vector<Vec> ground;
 public:
+    const auto* members() const { return plan ? plan->members.get() : nullptr; }
     int actorCount(bool casualty) const {
-        return (plan ? plan->mobileCount : 2)+int(casualty);
+        return plan ? int(plan->soldier.size()) : 2+int(casualty);
     }
     Store where(int id) const { return location.at(id); }
     Vec placement(int id) const { return ground.at(id); }

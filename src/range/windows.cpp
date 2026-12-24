@@ -507,8 +507,8 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
             const infantry::Soldier absent{};
-            const auto& patrol=actors.size()>0?actors.get(infantry::patrolId):absent;
-            const auto& guard=actors.size()>1?actors.get(infantry::guardId):absent;
+            const auto& patrol=actors.size()>0?actors.at(0):absent;
+            const auto& guard=actors.size()>1?actors.at(1):absent;
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
                      <<" patrolTick="<<patrol.phase<<" guardTick="<<guard.phase
                      <<" infantry="<<actors.active<<" waiting="<<patrol.waiting

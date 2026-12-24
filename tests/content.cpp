@@ -171,6 +171,12 @@ int main() {
     auto bad=mods/"bad.json";
     for(auto text:{
         R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
+             "team":{"preset":"core.team","member.01.id":1},
+             "demo":{"preset":"core.grid","roster":"b.team"}}})",
+        R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
+             "team":{"preset":"core.team","member.01.behaviour":"unknown"},
+             "demo":{"preset":"core.grid","roster":"b.team"}}})",
+        R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
              "test":{"preset":"core.grid","at.20":"infantry on infantry off"}}})",
         R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
              "bad":{"preset":"core.utility","part.gearbox.forward":"1 2 3"}}})",

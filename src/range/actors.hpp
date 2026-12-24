@@ -15,12 +15,14 @@ struct Placement {
     PersistentId id;
     Role role;
     Subject subject;
+    Path path=defaultPath(role);
+    int issue=0;
 };
-inline std::array roster{Placement{patrolId,Role::patrol,Subject::friendly},
+inline const std::array roster{Placement{patrolId,Role::patrol,Subject::friendly},
     Placement{guardId,Role::guard,Subject::hostile},Placement{casualtyId,Role::casualty,Subject::dead}};
 
 struct ActorSnapshot {
-    std::array<Soldier,roster.size()> soldiers{};
+    std::vector<Soldier> soldiers;
     bool active{},frozen{},pending{};
     bool operator==(const ActorSnapshot&) const = default;
 };
@@ -54,7 +56,7 @@ struct Medical {
         if(stride<1) return false;
         stride-=1;
         int phase=(s.phase+1)%cycleTicks;
-        Vec delta=anchor(s.role,phase)-s.feet();
+        Vec delta=anchor(s.role,phase,s.path)-s.feet();
         Box dest{hull.lo+delta,hull.hi+delta};
         auto touches=[&](const Box& b) {
             return dest.lo.x<b.hi.x && dest.hi.x>b.lo.x && dest.lo.z<b.hi.z &&
@@ -122,12 +124,14 @@ struct Medical {
     }
     bool operator==(const Medical&) const = default;
 };
-using MedicalRoster=std::array<Medical,roster.size()>;
+using MedicalRoster=std::vector<Medical>;
 
 class Actors {
     using Store=Entities<Soldier>;
-    Store store{roster.size()};
-    std::array<Body,roster.size()> published{},scratch{};
+    std::vector<Placement> cast;
+    Store store;
+    std::vector<Body> published,scratch;
+    std::vector<Box> bodies,obstacles;
     std::uint64_t revision{};
     MedicalRoster conditions{};
     // A supplied pool belongs to the host and must outlive this session.
@@ -148,7 +152,7 @@ class Actors {
         auto commit=[&](const Store::Row& row,const Body& body) noexcept {
             published[row.handle.slot]=body;
         };
-        if(!publish_changes(store,std::span<Body>(scratch),derive,commit,workers).success)
+        if(!publish_changes(store,std::span<Body>(scratch),derive,commit,workers && store.dirty().size()<=workers->capacity()?workers:nullptr).success)
             throw std::runtime_error("Actor pose stage failed");
         ++revision;
     }
@@ -160,17 +164,29 @@ public:
     bool active=true,frozen=false,pending=false;
     explicit Actors(Batch* pool=nullptr) : Actors(pool,false,Inventory{}) {}
     Actors(Batch* pool,bool casualty,const Inventory& inventory)
-        : workers(pool),count(inventory.actorCount(casualty)) { restart(inventory); }
+        : store(inventory.actorCount(casualty)),workers(pool),count(inventory.actorCount(casualty)) {
+        if(auto members=inventory.members()) cast=*members;
+        else cast.assign(roster.begin(),roster.end());
+        if(count>cast.size()) throw std::logic_error("Roster and issue plan disagree");
+        cast.resize(count);
+        published.resize(count); scratch.resize(count);
+        bodies.resize(count); obstacles.resize(count);
+        restart(inventory);
+    }
+    const Placement& placement(size_t i) const { return cast.at(i); }
+    const Soldier& at(size_t i) const { return get(placement(i).id); }
 
     void restart(const Inventory& inventory=Inventory{}) {
-        conditions={};
+        conditions.assign(count,Medical{});
         // Remove the whole cast in reverse order, then rebuild in placement order.
         while(!store.rows().empty()) store.erase(store.rows().back().handle);
         for(std::size_t i=0;i<count;++i) {
-            auto placement=roster[i];
-            if(i==2) publish(); // the mobile pair fits the existing two-task pool
+            auto placement=cast[i];
+
             int host=RangeStock::host(int(i));
-            if(!store.create(placement.id,Soldier{placement.role,Kit::read(inventory,host),host,placement.subject}))
+            Soldier actor{placement.role,Kit::read(inventory,host),host,placement.subject};
+            actor.path=placement.path;
+            if(!store.create(placement.id,actor))
                 throw std::runtime_error("Invalid actor placement");
             if(placement.subject==Subject::dead)
                 conditions[handle(placement.id).slot].patient.vitals.die();
@@ -181,11 +197,10 @@ public:
     }
     void refresh(const Inventory& inventory) {
         for(std::size_t i=0;i<count;++i) {
-            auto h=handle(roster[i].id);
+            auto h=handle(cast[i].id);
             Soldier s=store.get(h)->value;
             s.kit=Kit::read(inventory,s.host);
             if(s!=store.get(h)->value) store.set(h,s);
-            if(i==1) publish();
         }
         publish();
     }
@@ -223,8 +238,10 @@ public:
         return {};
     }
     void rescueDrill(const World& world,const Player& player) {
-        if(count<2 || !active || frozen) return;
-        auto h=handle(guardId);
+        if(!active || frozen) return;
+        auto guard=std::find_if(cast.begin(),cast.end(),[](const auto& entry){return entry.role==Role::guard;});
+        if(guard==cast.end()) return;
+        auto h=handle(guard->id);
         auto& state=conditions[h.slot];
         if(!state.patient.wounds.empty() || state.attached) return;
         CharacterMotion m;
@@ -240,7 +257,7 @@ public:
         state.patient.vitals.trauma=.98f;
         state.patient.vitals.life=Life::unconscious;
         m.physical=state.patient.vitals.capabilities();
-        relocate(get(guardId).host,m,world);
+        relocate(get(guard->id).host,m,world);
         state.fall.start(*state.driven,{});
     }
     void exert(int host,float amount) {
@@ -252,7 +269,7 @@ public:
         if(s.motion) return *s.motion;
         CharacterMotion m;
         m.feet=s.feet();
-        m.yaw=s.role==Role::guard ? human.guardYaw : human.patrolYaw+(s.phase<cycleTicks/2 ? pi : 0.f);
+        m.yaw=s.role==Role::guard ? s.path.yaw : s.path.yaw+(s.phase<cycleTicks/2 ? pi : 0.f);
         m.physical=conditions[byHost(host)->slot].patient.vitals.capabilities();
         return m;
     }
@@ -279,14 +296,17 @@ public:
     }
     const MedicalRoster& medical() const { return conditions; }
     const Medical& condition(PersistentId id) const { return conditions[handle(id).slot]; }
-    int footPhase() const { return count && active && !get(patrolId).motion && !condition(patrolId).fall.active() ? get(patrolId).phase : -1; }
+    int footPhase(size_t i=0) const {
+        if(!active || i>=count || cast[i].role!=Role::patrol) return -1;
+        return !at(i).motion && !condition(cast[i].id).fall.active() ? at(i).phase : -1;
+    }
     BodyView view() const {
-        if(!active) return {};
+        if(!active || !count) return {};
         return {std::span<const Body>(published).first(count),published.front().handle.world,revision};
     }
     ActorSnapshot snapshot() const {
         ActorSnapshot result{{},active,frozen,pending};
-        for(std::size_t i=0;i<count;++i) result.soldiers[i]=get(roster[i].id);
+        for(std::size_t i=0;i<count;++i) result.soldiers.push_back(at(i));
         return result;
     }
     bool operator==(const Actors& other) const { return snapshot()==other.snapshot() && conditions==other.conditions; }
@@ -332,9 +352,10 @@ public:
             pending=false;
         }
         if(!active) return world.tick(p,in,{},loadKg);
-        std::array<Box,roster.size()> bodies;
+
         for(std::size_t i=0;i<count;++i) bodies[i]=published[i].hull;
-        auto localObstacles=bodies;
+        auto& localObstacles=obstacles;
+        localObstacles=bodies;
         for(std::size_t i=0;i<count;++i) if(published[i].host==p.passenger)
             localObstacles[i]={{0,-100,0},{0,-99,0}};
         if(!p.riding && !world.tick(p,in,std::span<const Box>(localObstacles).first(count),loadKg)) return false;
@@ -381,7 +402,7 @@ public:
                 auto& m=next.motion.emplace(current.motion.value_or(CharacterMotion{}));
                 if(!current.motion) {
                     m.feet=current.feet();
-                    m.yaw=current.role==Role::guard ? human.guardYaw : human.patrolYaw+(current.phase<cycleTicks/2 ? pi : 0.f);
+                    m.yaw=current.role==Role::guard ? current.path.yaw : current.path.yaw+(current.phase<cycleTicks/2 ? pi : 0.f);
                 }
                 m.physical=patient.vitals.capabilities();
                 m.packed=next.kit.bag>=0;
@@ -392,7 +413,7 @@ public:
                 if(m.gripping()) { intent.keys&=~jump; intent.traverse=false; }
                 intent.keys&=validKeys&~reset;
                 intent.selectOptics=intent.selectRifle=false;
-                auto obstacles=bodies;
+                obstacles=bodies;
                 obstacles[body.handle.slot]={p.feet-Vec{.32f,0,.32f},p.feet+Vec{.32f,p.eye+.14f,.32f}};
                 if(m.rescuing) for(std::size_t i=0;i<count;++i) {
                     int host=i==body.handle.slot ? range::Store::player : published[i].host;
@@ -426,7 +447,7 @@ public:
                 continue;
             }
             auto blocked=[&](int phase) {
-                Vec feet=anchor(next.role,phase);
+                Vec feet=anchor(next.role,phase,next.path);
                 Soldier candidate=next;
                 candidate.phase=phase;
                 if(overlaps(candidate.hull(),p) || !world.clear(feet,1.86f)) return true;
@@ -441,7 +462,7 @@ public:
                     next.waiting=blocked((next.phase+strideTicks)%cycleTicks);
             }
             if(next.waiting && next.role==Role::patrol && next.phase%strideTicks==0 &&
-               !world.clear(anchor(next.role,(next.phase+strideTicks)%cycleTicks),1.86f)) {
+               !world.clear(anchor(next.role,(next.phase+strideTicks)%cycleTicks,next.path),1.86f)) {
                 Input attempt;
                 attempt.traverse=true;
                 if(drive(attempt,true)) { store.set(body.handle,next); continue; }

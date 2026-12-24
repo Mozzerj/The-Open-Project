@@ -93,7 +93,7 @@ imply that every compiled example has been retired.
 | 19 | Named hit regions and trauma tuning | Ten supported regions |
 | 20 | Medical parameters, treatment timing and supply roles | Procedure logic remains compiled |
 | 21 | Stride length, cadence, stance width, scan and sway | Existing pose solver |
-| 22 | Factions, patrol length and facing, spawn positions, optional casualty and kits | Zero to two mobile roles and one optional casualty |
+| 22 | Factions, patrol length and facing, spawn positions, optional casualty and kits | Up to 256 authored members using three behaviours |
 | 23 | Clean chassis configuration per definition with direct or walk-in entry | One active vehicle, two boarding behaviours |
 | 24 | Four, six and eight wheel configurations | Paired wheel slots and one live truck |
 | 25 | Forward ratios, reverse gear, automatic thresholds and torque weights | One propulsion chain per ground vehicle |
@@ -129,7 +129,8 @@ ran ten simulation ticks. It created one helmet, no weapon and no hidden
 soldiers. A second test applied freeze and activation orders together,
 resumed them and repeated the sequence after reset.
 
-The remaining roster work is to replace the fixed role slots with an
-authored list and test multiple independent characters using the same
-role. The master leaves the scripting runtime and sandbox design open.
-Persistent package compilation remains deferred.
+A temporary package adds a fourth member and repeats a guard issue.
+The regression checks position and separate inventory after reset.
+Behaviour implementations remain compiled. The master leaves the
+scripting runtime and sandbox design open. Persistent package
+compilation remains deferred.

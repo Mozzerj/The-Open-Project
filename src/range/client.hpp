@@ -38,7 +38,7 @@ public:
         const auto& listener=simulation.player();
         auto contacts=simulation.contacts();
         sounds.update(audio.mixer,!muted && audio.available(),geometry,listener,
-                      weaponSounds(simulation.weapon(),simulation.inventory().fittings()),actors.footPhase(),contacts,simulation.objects());
+                      weaponSounds(simulation.weapon(),simulation.inventory().fittings()),actors.footPhase(),contacts,simulation.objects(),&actors);
         audio.update(listener);
         bool awake=simulation.health().vitals.awake();
         bool browsing=menu && menu->open && awake;

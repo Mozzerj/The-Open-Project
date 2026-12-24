@@ -42,6 +42,10 @@ int main() {
     std::ofstream(dir/"copy.json")<<R"({
         "id":"copy","version":"1","requires":{"core":"1"},
         "definitions":{
+            "team":{"preset":"core.team","member.03.id":77,"member.03.behaviour":"guard",
+                    "member.03.x":8,"member.03.z":12,"member.03.yaw":0,
+                    "member.03.faction":"core.friendly","member.03.issue":1},
+            "group":{"preset":"core.grid","roster":"copy.team"},
             "minimal":{"kind":"loadout","crate_dl":10,"stock.0":"core.helmet head player"},
             "solo":{"preset":"core.grid","actors":false,"casualty":false,"loadout":"copy.minimal"},
             "orders":{"preset":"core.grid","at.0":"infantry off simulation freeze","at.1":"infantry on simulation run"},
@@ -54,6 +58,21 @@ int main() {
             "cold":{"preset":"copy.mission","world":"copy.alt"}
         }})";
     data::Library library("assets/package.json",dir);
+    {
+        auto& m=library.missions.at("copy.group");
+        m.install();
+        auto scene=std::make_unique<Scene>(m.layout,false);
+        m.prepare(*scene);
+        auto test=std::make_unique<Benchmark>(*scene);
+        auto& group=test->state.actors;
+        for(int i=0;i<2;++i) {
+            test->step();
+            check(group.size()==4 && group.get(77).feet().x==8,"Missing mod guard");
+            check(group.get(77).host!=group.get(2).host && group.get(77).kit.rifle>=0 &&
+                  group.get(77).kit.rifle!=group.get(2).kit.rifle,"Shared guard inventory");
+            test->step({reset});
+        }
+    }
     {
         auto& m=library.missions.at("copy.orders");
         m.install();

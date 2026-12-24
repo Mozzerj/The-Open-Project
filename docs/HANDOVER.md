@@ -1,3 +1,18 @@
+# Authored character rosters · 24 December 2026
+
+Start with core.team and the example in [Packages](PACKAGES.md).
+CharacterProfile in src/range/content.hpp resolves each member and the loadout
+compiler binds issues to that same ordered list. Actors uses this plan
+for identity, movement, poses and patient state. Pose batches exceeding
+worker capacity run inline. The legacy fixture stays available to the
+standalone simulation tests. The accepted member limit is a validation
+bound, with no performance guarantee for large groups.
+
+The next constraint is vehicle ownership. RigidWorld currently owns
+both a Jolt world and a single chassis. Share terrain and the solver
+before adding more chassis. Then address equipment behaviours. Mission
+scripting is under discussion. No execution runtime has been added.
+
 # Two playable missions and public definitions · 24 December 2026
 
 The base Play list is Test range and Koivu. The test launcher now uses
