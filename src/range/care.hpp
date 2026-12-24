@@ -10,8 +10,8 @@ inline constexpr Procedure procedures[]{
 };
 
 // Treatment permission permits use in place, never transfer to the helper.
-inline int supplyFor(const Inventory& kit,int host,Item kind) {
-    for(int owner:{host,Store::player}) {
+inline int supplyFor(const Inventory& kit,int host,Item kind,int helper=Store::player) {
+    for(int owner:{host,helper}) {
         int best=-1;
         for(int i=0;i<kit.count();++i) {
             if(kit.kind(i)!=kind || !pocket(kit.where(i))) continue;
@@ -19,7 +19,7 @@ inline int supplyFor(const Inventory& kit,int host,Item kind) {
             if(root.host!=owner || !wearable(root)) continue;
             if(best<0 || kit.access(kit.where(i))<kit.access(kit.where(best))) best=i;
         }
-        if(best>=0 || owner==Store::player) return best;
+        if(best>=0 || owner==helper) return best;
     }
     return -1;
 }
@@ -42,13 +42,13 @@ struct Care {
     Finding result{};
     bool active() const { return remaining>0; }
     bool operator==(const Care&) const = default;
-    void begin(Use use,const infantry::Patient& p,const Inventory& kit) {
+    void begin(Use use,const infantry::Patient& p,const Inventory& kit,int helper=Store::player) {
         *this={};
         current=use;
         duration=use.action==Action::response ? 80 : 160;
         for(auto proc:procedures) if(proc.action==use.action) {
             wound=p.candidate(use.target.site,use.action);
-            supply=supplyFor(kit,use.target.host,proc.supply);
+            supply=supplyFor(kit,use.target.host,proc.supply,helper);
             origin=kit.where(supply);
             duration=proc.ticks+kit.access(origin);
         }

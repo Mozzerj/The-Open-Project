@@ -6,7 +6,9 @@
 namespace top::range {
 enum class Site : std::uint8_t { none,head,torso,leftArm,rightArm,leftLeg,rightLeg };
 enum class Action : std::uint8_t {
-    none,equipment,examine,response,pulse,breathing,dress,pressure,tourniquet,splint,seal,open,close,locked,grab,carry,drag,place,drop,toss,release,count
+    none,equipment,examine,response,pulse,breathing,dress,pressure,tourniquet,splint,seal,
+    open,close,locked,grab,carry,drag,place,drop,toss,release,
+    dragPerson,liftPerson,setDown,acceptHelp,refuseHelp,count
 };
 struct Target {
     int host{};

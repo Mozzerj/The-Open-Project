@@ -89,6 +89,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                 controls.cancelWork=true;
                 return 0;
             case WM_KEYDOWN:
+                if(key=='X' && !(data&(1L<<30))) controls.emergency=true;
                 controls.keys|=key_for(key)&(prone|crouch|leanLeft|leanRight);
                 if(!(data&(1L<<30)) && (key=='I' || key==VK_ESCAPE)) {
                     closeInventory();
@@ -160,7 +161,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                 if(key==VK_SPACE && (choice.busy || choice.action()!=Action::equipment)) {
                     if(!choice.busy) {
                         controls.use=choice.request();
-                        controls.spaceHeld=choice.action()>=Action::open;
+                        controls.spaceHeld=choice.action()>=Action::open && choice.action()<Action::dragPerson;
                     }
                     return 0;
                 }
@@ -190,6 +191,8 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                         std::cout<<"Audio muted="<<muted<<std::endl;
                     }
                     if (key=='P') pip=!pip;
+                    if (key=='X') controls.emergency=true;
+                    if (key==VK_F5) controls.rescueDrill=true;
                     if (key==VK_F6) controls.toggleFreeze=!controls.toggleFreeze;
                     if (key==VK_F7) controls.toggleInfantry=!controls.toggleInfantry;
                     if (key==VK_F8) controls.testInjury=true;

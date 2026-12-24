@@ -80,6 +80,29 @@ int main(int argc,char** argv) try {
             std::cout<<"Flat ground red="<<darkest<<".."<<brightest<<" shadow="<<shadow<<std::endl;
             CHECK(brightest-darkest<=9 && darkest-shadow>30);
         }
+        {
+            // The material under a projected case must stay the grid. Move
+            // the case off the sample so a bright patch cannot pass as shade.
+            Scene floor(Scene::Empty{});
+            floor.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.4f,.45f,.5f},16);
+            Presentation grid(eglGetProcAddress,floor.world,floor.collision,floor.mesh);
+            Player observer;
+            observer.pitch=-1.49f;
+            PhysicalObject box{{-.64f,.35f,18.18f},{.22f,.35f,.24f}};
+            auto image=[&](ObjectView objects) {
+                grid.draw(observer,w,h,true,{}, {},false,{},false,{},nullptr,nullptr,objects);
+                return grid.capture(w,h);
+            };
+            auto lit=image({});
+            auto shaded=image({&box,1});
+            int dark=0;
+            for(int y=h/2-40;y<h/2+40;++y) for(int x=w/2-30;x<w/2+30;++x) {
+                int k=4*(x+y*w);
+                CHECK(shaded[k]<=lit[k]+2 && shaded[k]>48);
+                if(shaded[k]+15<lit[k]) ++dark;
+            }
+            CHECK(dark>1200 && image({})==lit);
+        }
         const auto& geometry=scene.collision;
         Presentation render(eglGetProcAddress,scene.world,scene.collision,scene.mesh);
         Player p;

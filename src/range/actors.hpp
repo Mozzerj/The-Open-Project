@@ -26,7 +26,7 @@ struct ActorSnapshot {
 struct MotionOrder { Handle target; Input intent; };
 // Sparse history and pose cache stay out of the packed movement rows.
 struct Medical {
-    std::optional<Pose> driven{};
+    std::optional<Pose> driven{},attached{};
     Patient patient;
     Collapse fall;
     float stride{};
@@ -72,6 +72,7 @@ struct Medical {
         return true;
     }
     Pose pose(const Soldier& s) const {
+        if(attached) return *attached;
         if(driven) return fall.active() ? fall.pose(*driven) : *driven;
         Pose p=s.pose();
         // Contact changes physiology immediately. Motion starts on the next
@@ -138,7 +139,7 @@ class Actors {
             const auto& s=row.value;
             const auto& state=conditions[row.handle.slot];
             Pose pose=state.pose(s);
-            Box hull=state.fall.active() ? state.fall.hull(pose) : s.hull();
+            Box hull=state.attached || state.fall.active() ? state.fall.hull(pose) : s.hull();
             body={row.handle,s.role,s.kit,pose,hull,s.host,state.access(s.subject),state.patient.applied};
             return true;
         };
@@ -205,6 +206,67 @@ public:
         }
         return false;
     }
+    // Host IDs are stable for the duration of the scenario. Always resolve
+    // the live handle again before changing the motion or pose.
+    std::optional<Handle> byHost(int host) const {
+        for(std::size_t i=0;i<count;++i) if(published[i].host==host) return published[i].handle;
+        return {};
+    }
+    void rescueDrill(const World& world,const Player& player) {
+        if(!active || frozen) return;
+        auto h=handle(guardId);
+        auto& state=conditions[h.slot];
+        if(!state.patient.wounds.empty() || state.attached) return;
+        CharacterMotion m;
+        m.feet={-4,0,15};
+        m.packed=true;
+        if(!world.clear(m.feet,1.85f) || World::overlaps(player.feet,{m.feet-Vec{1,0,1},m.feet+Vec{1,2,1}})) return;
+        Wound wound{};
+        wound.part=Part::thigh;
+        wound.side=1;
+        wound.severity=.38f;
+        wound.loss=.001f;
+        state.patient.add(wound);
+        state.patient.vitals.trauma=.98f;
+        state.patient.vitals.life=Life::unconscious;
+        m.physical=state.patient.vitals.capabilities();
+        relocate(get(guardId).host,m,world);
+        state.fall.start(*state.driven,{});
+    }
+    void exert(int host,float amount) {
+        auto& v=conditions[byHost(host)->slot].patient.vitals;
+        v.exertion=saturate(v.exertion+amount);
+    }
+    CharacterMotion motion(int host) const {
+        auto& s=store.get(byHost(host).value())->value;
+        if(s.motion) return *s.motion;
+        CharacterMotion m;
+        m.feet=s.feet();
+        m.yaw=s.role==Role::guard ? -.48f : s.phase<800 ? pi : 0.f;
+        m.physical=conditions[byHost(host)->slot].patient.vitals.capabilities();
+        return m;
+    }
+    void relocate(int host,const CharacterMotion& m,const World& world,
+                  const Pose* attached=nullptr,bool release=false) {
+        auto h=byHost(host).value();
+        auto s=store.get(h)->value;
+        auto& med=conditions[h.slot];
+        s.motion=m;
+        med.driven=worldPose(m,world);
+        if(attached && !release) med.attached=*attached;
+        else med.attached.reset();
+        if(attached) {
+            med.fall={};
+            if(release) {
+                med.fall.start(*attached,{});
+                med.fall.age=2;
+                med.fall.ground=m.feet.y;
+                med.fall.towardsFeet=unit(attached->boot[0].o-attached->pelvis.o);
+            }
+        }
+        store.set(h,s);
+        publish();
+    }
     const MedicalRoster& medical() const { return conditions; }
     const Medical& condition(PersistentId id) const { return conditions[handle(id).slot]; }
     int footPhase() const { return active && !get(patrolId).motion && !condition(patrolId).fall.active() ? get(patrolId).phase : -1; }
@@ -231,7 +293,7 @@ public:
         const auto& body=published[hit.target.slot];
         if(direction==Vec{}) direction=unit(velocity);
         body.strike(state.patient,point,direction,length(velocity),tick,limit);
-        if((!state.patient.vitals.awake() || !state.canStand()) && !state.fall.active())
+        if(!state.attached && (!state.patient.vitals.awake() || !state.canStand()) && !state.fall.active())
             state.fall.start(body.joints,direction);
         Soldier changed=row->value;
         changed.record(hit,point,velocity,published[hit.target.slot].joints.chest);
@@ -261,24 +323,31 @@ public:
         if(!active) return world.tick(p,in,{},loadKg);
         std::array<Box,roster.size()> bodies;
         for(std::size_t i=0;i<count;++i) bodies[i]=published[i].hull;
-        if(!world.tick(p,in,std::span<const Box>(bodies).first(count),loadKg)) return false;
+        auto localObstacles=bodies;
+        for(std::size_t i=0;i<count;++i) if(published[i].host==p.passenger)
+            localObstacles[i]={{0,-100,0},{0,-99,0}};
+        if(!p.riding && !world.tick(p,in,std::span<const Box>(localObstacles).first(count),loadKg)) return false;
         if(frozen) return true;
 
         // Every movement decision sees the same pre-step hulls.
         for(const auto& body:view().bodies) {
             const auto current=store.get(body.handle)->value;
-            if(current.role==Role::casualty) continue;
+            if(current.role==Role::casualty && !conditions[body.handle.slot].fall.active()) continue;
             Soldier next=current;
             if(next.reaction.remaining) --next.reaction.remaining;
             auto& state=conditions[body.handle.slot];
             auto& patient=state.patient;
-            if(!patient.wounds.empty()) {
+            if(!patient.wounds.empty() || patient.vitals.exertion>0) {
                 float activity=0;
                 if(current.role==Role::patrol && !current.waiting)
                     activity=state.fall.active() ? (state.fall.settled ? patient.vitals.capabilities().crawlSpeed()/.85f : 0)
                                                  : 1.18f/6.4f;
                 patient.vitals.tick(activity);
-                if(state.onset<12) ++state.onset;
+                if(!patient.wounds.empty() && state.onset<12) ++state.onset;
+            }
+            if(state.attached) {
+                if(state.access(next.subject)!=body.subject || next!=current) store.set(body.handle,next);
+                continue;
             }
             if(!state.canStand() && !state.fall.active()) state.fall.start(body.joints,{});
             if(state.fall.active()) {
@@ -314,6 +383,10 @@ public:
                 intent.selectOptics=intent.selectRifle=false;
                 auto obstacles=bodies;
                 obstacles[body.handle.slot]={p.feet-Vec{.32f,0,.32f},p.feet+Vec{.32f,p.eye+.14f,.32f}};
+                if(m.rescuing) for(std::size_t i=0;i<count;++i) {
+                    int host=i==body.handle.slot ? range::Store::player : published[i].host;
+                    if(host==m.passenger) obstacles[i]={{0,-100,0},{0,-99,0}};
+                }
                 float mass=resetStock ? resetStock->load(true,next.host)*.001f : 0;
                 world.tick(m,intent,std::span<const Box>(obstacles).first(count),mass);
                 if(probe && !m.crossing.active()) { next.motion.reset(); return false; }
@@ -325,7 +398,7 @@ public:
             if(command!=orders.end() || current.motion) {
                 Input intent;
                 if(command!=orders.end()) intent=command->intent;
-                else if(current.role==Role::patrol && !current.motion->crossing.active()) {
+                else if(current.role==Role::patrol && !current.motion->rescuing && !current.motion->crossing.active()) {
                     auto& m=*current.motion;
                     if((m.ahead().z>0 && m.feet.z>=13.55f) || (m.ahead().z<0 && m.feet.z<=6.7f))
                         intent.mx=1428;

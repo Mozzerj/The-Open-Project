@@ -5,12 +5,13 @@
 #include "ground_items.hpp"
 #include "contacts.hpp"
 #include "score.hpp"
-#include "player_health.hpp"
+#include "rescue.hpp"
 
 namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
 static_assert(Projectiles{}.rounds.size()*Rifle::interval>=Projectiles::lifetime);
 struct RangeState {
+    Rescues rescues;
     Objects objects;
     Player player;
     Rifle weapon;
@@ -72,7 +73,7 @@ struct RangeState {
     infantry::Patient health;
     unsigned drillStep{};
     Options selfOptions(const World& world,Site site) const {
-        if(!world.basicCare || inventory.work.active() || weapon.loading || !player.grounded) return {};
+        if(!world.basicCare || player.occupied() || inventory.work.active() || weapon.loading || !player.grounded) return {};
         return careOptions(health,inventory,Store::player,site,health.vitals);
     }
     // Resolve a swept incoming segment against the current player, with
@@ -84,7 +85,7 @@ struct RangeState {
     }
     bool interceptPlayer(const World& world,Vec start,Vec velocity,Vec dir,float limit) {
         if(limit<=0) return false;
-        auto body=playerBody(player,world,inventory,float(weapon.loading)/Rifle::reloadTime);
+        auto body=rescues.localBody(player,world,inventory,float(weapon.loading)/Rifle::reloadTime);
         float entry=limit;
         infantry::Contact hit;
         body.trace(start,dir,0,entry,hit);
@@ -136,7 +137,7 @@ struct RangeState {
         std::optional<Vec> drop;
         if(weapon.discard && weapon.loading==Rifle::removeAt+1)
             drop=loose(world,geometry).place(inventory.seated());
-        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.gripping() || player.pulling() || player.crossing.active() || player.stumble))
+        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.occupied() || player.pulling() || player.crossing.active() || player.stumble))
             flight.launch(shot->position,shot->velocity,shot->ammo);
         flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
@@ -172,12 +173,13 @@ struct RangeState {
         }
         if(in.keys&reset) {
             inventory.resetStock(world.casualty);
+            rescues={};
             health={};
             drillStep=0;
         } else {
             if(in.testInjury && world.injuryDrill && health.vitals.awake()) drill(world,geometry);
             bool frozen=actors.frozen!=in.toggleFreeze;
-            if(!health.wounds.empty() && !frozen) {
+            if((!health.wounds.empty() || health.vitals.exertion>0) && !frozen) {
                 float speed=std::sqrt(length2(player.velocity.x,player.velocity.z));
                 health.vitals.tick(saturate(speed/(player.eye<1 ? .85f : 6.4f)));
             }
@@ -201,14 +203,32 @@ struct RangeState {
                 player.armed=false;
             }
         }
+        if(in.rescueDrill && world.injuryDrill && rescues.pairs.empty() && !(in.keys&reset))
+            actors.rescueDrill(world,player);
+        RescueStep rescue{rescues,player,health,actors,inventory,world,geometry,orders,in};
+        bool paused=actors.frozen!=in.toggleFreeze;
+        if(!(in.keys&reset)) {
+            if(!paused && rescues.recovery.active())
+                rescues.recovery.tick(world,player.physical.stand() && world.clear(player.feet,1.82f),player.packed);
+            if(rescues.recovery.active()) {
+                in.keys=prone;
+                in.vDown=in.vReleased=in.fire=in.reload=in.selectRifle=in.selectOptics=in.traverse=false;
+                in.transfer={};
+                in.use={};
+                in.cancelWork=true;
+            }
+            if(!paused || in.emergency || in.toggleInfantry)
+                rescue.prepare(care.active() || inventory.work.active() || weapon.loading || in.transfer.id!=-1);
+            else if(player.rescuing || player.riding) { in.keys=0; in.mx=in.my=0; RescueStep::restrictInput(in,player); }
+        }
         Queries view{world,geometry,actors.view(),objects};
         Manipulation handling{objects,inventory,view};
-        if(!(in.keys&reset)) {
+        if(!(in.keys&reset) && !player.rescuing && !player.riding) {
             handling.control(player,Store::player,in,care.active() || weapon.loading || inventory.work.active());
             ObjectPhysics::leanOn(objects,player,in);
         }
         player.movementKeys(in);
-        if(player.gripping()) {
+        if(player.occupied()) {
             in.keys&=~jump;
             in.traverse=false;
             if(in.transfer.id!=-1) lastTransfer=Result::busy;
@@ -220,10 +240,12 @@ struct RangeState {
             in.traverse=false;
         float mass=(in.keys&jump) || in.traverse || !player.grounded ? inventory.load(true)*.001f : 0;
         auto command=[&](CharacterMotion& m,int host,Input& intent) {
+            if(m.rescuing || m.riding) { RescueStep::restrictInput(intent,m); return; }
             handling.control(m,host,intent);
             ObjectPhysics::leanOn(objects,m,intent);
         };
         if(!actors.tick(world,player,in,mass,&inventory,orders,command)) return false;
+        if(!(in.keys&reset) && (!paused || in.emergency || in.toggleInfantry)) rescue.finish();
         if(!(in.keys&reset))
             ObjectPhysics{objects,world,player,actors.view()}.advance(handling,actors.frozen);
         health.landing(player.impact,player.stride);

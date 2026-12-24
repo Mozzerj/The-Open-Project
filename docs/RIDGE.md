@@ -7,6 +7,12 @@ can link it, and the same shaders can be tested with EGL on Linux.
 It remains a replaceable backend. No permanent graphics API decision,
 third-party assets or additional Windows packages are required.
 
+## Casualty transport
+
+[Transport and grid lighting](results/ridge-rescue.md) covers the shared
+attachment, anatomical pose, patient continuity and supported release.
+The [Windows exercise](WINDOWS.md#casualty-transport) uses F5 on the grid.
+
 ## Physical interactions
 
 [Doors and cargo](results/ridge-objects.md) use the same character

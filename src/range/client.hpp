@@ -40,7 +40,7 @@ public:
             menu->canInteract=focus.choices.size>0;
         }
         presentation.draw(listener,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
-                          review,actors.view(),true,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects());
+                          review,actors.view(),!listener.riding,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects());
         if(menu && menu->canInteract && width>0 && height>0)
             presentation.prompt(listener,actors.view(),simulation.inventory(),focus,menu->selector,care);
         if(!awake && width>0 && height>0) presentation.blackout();

@@ -1,3 +1,13 @@
+# Ridge · Casualty transport · 24 December 2026
+
+Launcher 20 includes the [casualty drill](WINDOWS.md#casualty-transport)
+and the [implementation notes](results/ridge-rescue.md). Test the grid on
+the affected Windows GPU. The earlier extreme darkness was not reproduced
+on Mesa. Check the floor beneath the cases and the projection of the two
+characters during a lift. The drill reuses the guard and his equipment.
+AI transport is available through orders. Autonomous selection of patients
+and evacuation routes remains open.
+
 # Ridge · Doors and cargo · 24 December 2026
 
 The default grid now has three moving panels and physical cases. Read

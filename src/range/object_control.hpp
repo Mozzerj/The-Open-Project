@@ -79,7 +79,7 @@ struct Manipulation {
     void control(CharacterMotion& m,int host,Input& in,bool busy=false) {
         auto& g=m.grasp;
         auto use=in.use;
-        bool request=use.action>=Action::open && use.action<Action::count;
+        bool request=use.action>=Action::open && use.action<Action::dragPerson;
         if(request) in.use={};
         if(!m.gripping()) {
             if(busy || !request || use.action==Action::locked) return;

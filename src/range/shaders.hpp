@@ -6,6 +6,7 @@ layout(location=1) in vec3 tint;
 layout(location=2) in float material;
 layout(location=3) in vec3 pattern;
 out vec3 cloth;
+uniform bool gridRange;
 uniform vec3 eye;
 layout(location=4) in vec3 centre;
 layout(location=5) in vec3 variation;
@@ -115,12 +116,12 @@ void main(){
     world=position;
     colour=tint;
     kind=int(material);
-    // Project the two depot actors onto their flat strip of service road.
+    // Project mobile geometry onto the receiving surface.
     if(mode==9){
         if(kind==14 || kind==15){gl_Position=vec4(2.,2.,2.,1.);return;}
         world-=sun*(position.y/sun.y);
         world.y=.006;
-        kind=1;
+        kind=gridRange ? 16 : 1;
     }
     vec3 sx=normalize(cross(vec3(0,1,0),sun));
     vec3 sy=cross(sun,sx);
@@ -448,10 +449,10 @@ void main(){
         vec2 major=abs(fract(p/5.+.5)-.5)*5.;
         vec2 fine=(1.-smoothstep(vec2(.006),.006+px,minor))*(1.-smoothstep(.025,.16,px));
         vec2 bold=(1.-smoothstep(vec2(.016),.016+px,major))*(1.-smoothstep(.08,.55,px));
-        float aggregate=noise(p*.67)*.45+noise(p*3.1)*.25+
-                        mix(noise(p*24.),.5,smoothstep(.01,.07,footprint))*.3;
-        albedo*=vec3(.99,.95,.91)*(.84+.25*aggregate);
-        albedo+=vec3(.063)*max(fine.x,fine.y)+vec3(.115)*max(bold.x,bold.y);
+        // Identical material for the floor and projected contact shadows.
+        float grain=.013*(noise(p*2.)-.5)*(1.-smoothstep(.05,.24,footprint));
+        float lines=.026*max(fine.x,fine.y)+.056*max(bold.x,bold.y);
+        albedo=vec3(.426,.465,.503)+grain+lines*(1.-smoothstep(9.,42.,dist));
         float lane=abs(abs(p.x)-2.3);
         float mark=min(lane,abs(p.y-16.));
         if(abs(p.x)<2.35 && p.y<16.06 && p.y>-32.)
@@ -480,6 +481,7 @@ void main(){
     float nd=max(0.,dot(n,sun));
     float lit=mode==9 ? 0. : visibility(n,nd);
     vec3 ambient=vec3(.52,.58,.65)*(.85+.15*n.y);
+    if(gridRange) ambient=vec3(.62,.635,.65)*(.92+.08*max(0.,n.y));
     vec3 c=albedo*(ambient+vec3(.74,.65,.49)*lit*nd);
     // Approximate spill from the six overhead fixtures in each shed.
     vec3 local=world-(world.x<0. ? vec3(-14.,0.,-12.) : vec3(19.,0.,-9.));

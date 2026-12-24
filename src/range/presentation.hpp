@@ -85,7 +85,7 @@ public:
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {
         auto anchor=interactionAnchor(focus,player,kit,{world,geometry,actors},selector.action());
-        float progress=care.active() ? 1.f-float(care.remaining)/care.duration : -1.f;
+        float progress=care.active() ? 1.f-float(care.remaining)/care.duration : focus.progress;
         renderer.prompt(promptFor(selector,care,anchor.source),anchor.point,selector.slide,progress);
     }
     void blackout() { renderer.blackout(); }

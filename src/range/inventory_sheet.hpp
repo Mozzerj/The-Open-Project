@@ -225,7 +225,8 @@ public:
         constexpr const char* gear[]{"Equipment","Backpack","Supply case","Ground items"};
         constexpr const char* labels[]{"","Equipment","Examine","Check response","Check pulse",
             "Check breathing","Dress","Pressure dressing","Tourniquet","Splint","Chest seal",
-            "Open","Close","Locked","Grab (hold)","Carry","Push / pull (hold)","Place","Drop","Throw","Release"};
+            "Open","Close","Locked","Grab (hold)","Carry","Push / pull (hold)","Place","Drop","Throw","Release",
+            "Drag casualty","Shoulder carry","Set down","Accept help","Decline help"};
         constexpr const char* sites[]{"","head","torso","left arm","right arm","left leg","right leg"};
         constexpr const char* reports[]{"","No visible wound","Bleeding","Possible fracture","Treated",
             "Responsive","Unresponsive","Absent","Weak","Rapid","Steady","Laboured","Regular"};

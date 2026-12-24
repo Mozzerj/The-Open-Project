@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 19**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 20**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
@@ -10,10 +10,42 @@ You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
+## Casualty transport
+
+In PowerShell from the repository root, run `git pull --ff-only` and
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 20 in
+Windows-Test.log.
+
+1. **Start with the body to the right of spawn.** Move about a metre right,
+   look down at the chest or shoulder, scroll past Equipment to **Drag
+   casualty** and tap **Space**. Wait 1.4 seconds for the grip. Back up with
+   **S**. Check that the boots follow the ground, that you can turn and
+   that your rifle stays slung.
+2. Tap **Space** on **Set down**. Try the same with **Shoulder carry**.
+   The lift takes 4.6 seconds. Try a narrow doorway and turn beside a wall.
+   Either body should be able to block the turn. Press **X** to release
+   immediately. Check the body settles, then check its equipment again.
+3. **Live drill.** Use **F9** to reset, then **F5** to move the guard to
+   the patch four metres left and three metres forward of spawn. Walk
+   round the supply case. The guard collapses and can wake after about
+   ten seconds. Start a drag before then. Watch for the change in posture
+   after you set the guard down. Use **F9** then **F5** to repeat.
+   The guard remains hostile. Once awake, a new pickup needs consent.
+4. In a separate run use **F8** during a lift to test the existing
+   injury drill. The grip should release if an arm loses function.
+   **F9** clears the entire exercise.
+5. Check the ground beside the cases to the right beyond the stairs.
+   Shadows should darken the grey grid without changing the material.
+   Look from both directions. If it still goes dark, please send the
+   log, a screenshot and the direction you were looking.
+6. Exit with **Esc** to run replay verification. The automated tests also
+   drive a guard carrying the local player and a patrol soldier dragging
+   the guard. Autonomous rescue decisions are outside this exercise.
+
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 19 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 20 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

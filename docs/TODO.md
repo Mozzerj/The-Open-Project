@@ -1,6 +1,6 @@
 # Ridge follow-up tasks
 
-Open work after [physical interactions](results/ridge-objects.md).
+Open work after [casualty transport](results/ridge-rescue.md).
 These tasks record gaps and ideas for discussion. Research and agree each
 change with the owner before implementation.
 
@@ -22,9 +22,11 @@ change with the owner before implementation.
 
 ## Casualty movement and treatment
 
-- [ ] Drag and carry an injured or unconscious character. Test release
-  near a wall, an injured carrier and a casualty waking during transport.
-  Keep equipment, bleeding and treatment history attached to the patient.
+- [ ] Run the [Windows transport drill](WINDOWS.md#casualty-transport).
+  Check grid brightness, contact shadows, tight doorways, pose alignment,
+  interrupted lifts and waking up during movement.
+- [ ] Consider two-person transport and stretchers separately. Revisit
+  one-handed dragging when sidearms are available.
 - [ ] Consider assisted walking separately for conscious casualties with
   partial leg support. Agree how the helper can disengage.
 - [ ] Improve crawl direction and hand contact. The patrol can currently

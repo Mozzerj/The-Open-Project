@@ -20,6 +20,7 @@ class ReplayTape {
         std::size_t contacts{};
         int points{};
         Objects objects{};
+        Rescues rescues{};
     };
     std::vector<Run> runs;
     // Identical equipment is shared by consecutive input runs. Timed
@@ -54,6 +55,7 @@ public:
         run.contacts=state.contacts.entries.size();
         run.points=state.score.total;
         run.objects=state.objects;
+        run.rescues=state.rescues;
     }
     bool verify(const World& world,const Sight& geometry,const RangeState& finalState,
                 std::int64_t ticks) const {
@@ -79,7 +81,7 @@ public:
                replay.inventory.work!=r.work || replay.lastTransfer!=r.transfer || replay.care!=r.care ||
                replay.player!=r.end || replay.weapon!=r.weapon || replay.flight!=r.flight ||
                replay.actors.snapshot()!=r.actors || replay.contacts.entries.size()!=r.contacts ||
-               replay.objects!=r.objects || replay.score.total!=r.points) return false;
+               replay.rescues!=r.rescues || replay.objects!=r.objects || replay.score.total!=r.points) return false;
         }
         return resets==retiredMedical.size() && remaining.empty() && n==ticks && replay==finalState;
     }

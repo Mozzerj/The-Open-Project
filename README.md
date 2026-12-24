@@ -6,6 +6,11 @@ OpenGL renderer.
 
 [Open development tasks](docs/TODO.md)
 
+For [casualty transport](docs/WINDOWS.md#casualty-transport) look at the
+chest of the body on the right, scroll to drag or shoulder carry, and tap
+**Space**. **X** releases immediately. **F5** starts a live casualty drill
+to the left on a fresh grid.
+
 The [handling bay](docs/WINDOWS.md#doors-and-cargo) is to the right,
 past the stairs. Tap **Space** on a door or hold it and move the mouse
 to control the swing. Scroll over a case to choose a handling action.

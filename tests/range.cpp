@@ -2107,7 +2107,198 @@ void checkObjects() {
     CHECK(!blockedByObject(shot.objects,{0,1,18},{0,0,-1},2));
 }
 
+void checkRescue() {
+    namespace rig=top::range::infantry;
+    Scene scene(Scene::Layout::grid,false);
+    auto& world=scene.world;
+    auto& sight=scene.collision;
+    auto aim=[](Player& m,Vec point) {
+        Vec d=point-m.camera();
+        m.yaw=std::atan2(d.x,-d.z);
+        m.pitch=std::atan2(d.y,std::sqrt(length2(d.x,d.z)));
+    };
+    for(Action mode:{Action::dragPerson,Action::liftPerson}) {
+        RangeState s(nullptr,true);
+        auto& m=s.player;
+        auto tick=[&](Input in={},int n=1){while(n--) CHECK(s.tick(world,sight,in));};
+        int host=s.actors.get(rig::casualtyId).host;
+        auto body=[&]{return s.actors.view().bodies[2];};
+        m.feet={.78f,0,17.53f};
+        m.armed=true;
+        aim(m,body().joints.chest.point({0,.27f,0}));
+        Input lift;
+        lift.use={{host,Site::torso},mode,s.inventory.revision};
+        auto stock=s.inventory;
+        tick(lift);
+        CHECK(m.rescuing && s.rescues.find(host));
+        Input attempt;
+        attempt.fire=attempt.reload=attempt.traverse=true;
+        attempt.keys=jump|sprint;
+        tick(attempt,490);
+        CHECK(m.rescuing && !m.crossing.active() && !s.weapon.loading && s.inventory==stock);
+        CHECK(s.rescues.find(host)->tick==s.rescues.find(host)->duration());
+        CHECK((body().joints.pelvis.o.y>1)==(mode==Action::liftPerson));
+        auto old=body().joints.pelvis.o;
+        tick({back},35);
+        CHECK(rig::length(body().joints.pelvis.o-old)>.2f);
+        CHECK(s.health.vitals.exertion>0);
+        Input release;
+        if(mode==Action::liftPerson) release.emergency=true;
+        else release.use={{host,Site::torso},Action::setDown,s.inventory.revision};
+        tick(release);
+        if(release.emergency) CHECK(!m.rescuing);
+        tick({},190);
+        CHECK(!m.rescuing && !s.rescues.find(host) && s.inventory==stock);
+        CHECK(body().joints.pelvis.o.y<.4f);
+    }
+    // Real order, reversed roles. Require agreement from a conscious player.
+    for(bool awake:{false,true}) {
+        RangeState s(nullptr,true);
+        s.health.add({rig::Part::thigh,1,{},{},0,.25f,.001f});
+        if(!awake) {
+            s.health.vitals.trauma=.46f;
+            s.health.vitals.life=rig::Life::unconscious;
+            s.player.eye=.42f;
+            s.player.physical=s.health.vitals.capabilities();
+        }
+        auto h=s.actors.handle(rig::guardId);
+        int host=s.actors.get(rig::guardId).host;
+        auto m=s.actors.motion(host);
+        m.feet={0,0,16.85f};
+        auto local=s.rescues.localBody(s.player,world,s.inventory);
+        aim(m,local.joints.chest.point({0,.28f,0}));
+        s.actors.relocate(host,m,world);
+        rig::MotionOrder order{h,{}};
+        order.intent.use={{Store::player,Site::torso},Action::liftPerson,s.inventory.revision};
+        auto step=[&](Input in={}) {
+            CHECK(s.tick(world,sight,in,std::span(&order,1)));
+            order.intent.use={};
+        };
+        step();
+        CHECK(s.rescues.find(host));
+        if(awake) {
+            CHECK(!s.player.riding);
+            Input consent;
+            consent.use={{host,Site::torso},Action::acceptHelp,s.inventory.revision};
+            step(consent);
+        }
+        CHECK(s.player.riding);
+        for(int i=0;i<480;++i) step();
+        CHECK(s.player.riding && s.health.vitals.awake() && s.health.vitals.blood<1);
+        auto carried=s.rescues.localBody(s.player,world,s.inventory);
+        CHECK(carried.joints.pelvis.o.y>1);
+        CHECK(s.actors.motion(host).rescuing);
+        Input leave;
+        leave.emergency=true;
+        step(leave);
+        for(int i=0;i<160;++i) step();
+        CHECK(!s.player.riding && !s.actors.motion(host).rescuing && s.health.wounds.size()==1);
+    }
+    // F5 sets up a real injured patient. Frozen scripted orders and a second
+    // competing rescuer must not displace an existing reservation.
+    RangeState s(nullptr,true);
+    Input drill;
+    drill.rescueDrill=true;
+    CHECK(s.tick(world,sight,drill));
+    for(int i=0;i<200;++i) CHECK(s.tick(world,sight,{}));
+    auto h=s.actors.handle(rig::guardId);
+    auto guard=s.actors.view().bodies[h.slot];
+    CHECK(guard.subject==Subject::unconscious);
+    auto m=s.actors.motion(s.actors.get(rig::patrolId).host);
+    m.feet={-5.12f,0,15};
+    aim(m,guard.joints.chest.point({0,.24f,0}));
+    auto patrol=s.actors.handle(rig::patrolId);
+    int helper=s.actors.get(rig::patrolId).host;
+    s.actors.relocate(helper,m,world);
+    rig::MotionOrder order{patrol,{}};
+    order.intent.use={{guard.host,Site::torso},Action::dragPerson,s.inventory.revision};
+    CHECK(s.tick(world,sight,{},std::span(&order,1)));
+    CHECK(s.rescues.find(helper));
+    order.intent={};
+    for(int i=0;i<180;++i) CHECK(s.tick(world,sight,{},std::span(&order,1)));
+    CHECK(s.rescues.find(helper) && s.actors.motion(helper).rescuing);
+    CHECK(s.actors.patient(guard.host)->vitals.blood<1);
+    // Another character can dress an accessible limb during a stationary
+    // drag. Moving out of reach cancels the procedure without using stock.
+    auto& transported=s.rescues.find(helper)->pose;
+    auto leg=transported.thigh[1].point({0,-.2f,0});
+    s.player.feet=leg+Vec{0,0,1.f};
+    s.player.feet.y=0;
+    s.player.eye=1.05f;
+    aim(s.player,leg);
+    auto seen=s.interactionHit(world,sight);
+    CHECK(seen.body && seen.body.target==h && rig::siteOf(seen.body.region,seen.body.side)==Site::leftLeg);
+    Input dress;
+    dress.keys=crouch;
+    dress.use={{guard.host,Site::leftLeg},Action::dress,s.inventory.revision};
+    CHECK(s.tick(world,sight,dress,std::span(&order,1)) && s.care.active());
+    int stock=s.care.supply;
+    auto pocket=s.inventory.where(stock);
+    s.player.feet.z+=3;
+    CHECK(s.tick(world,sight,{},std::span(&order,1)) && !s.care.active() && s.inventory.where(stock)==pocket);
+    s.player.feet.z-=3;
+    s.player.eye=1.05f;
+    CHECK(s.tick(world,sight,dress,std::span(&order,1)) && s.care.active());
+    for(int i=0;i<350;++i) CHECK(s.tick(world,sight,{crouch},std::span(&order,1)));
+    CHECK(s.actors.patient(guard.host)->wounds.front().dressed);
+    order.intent.emergency=true;
+    CHECK(s.tick(world,sight,{},std::span(&order,1)));
+    CHECK(!s.rescues.find(helper));
+    // Selector and command replay use live targets. A stale selector cannot
+    // start transport after equipment has changed.
+    Simulation session(world,sight);
+    Input walk{right};
+    for(int i=0;i<28;++i) CHECK(session.pump(10ms,walk));
+    walk={};
+    for(int i=0;i<20;++i) CHECK(session.pump(10ms,walk));
+    Player face=session.player();
+    aim(face,session.actors().view().bodies[2].joints.chest.point({0,.24f,0}));
+    walk.mx=int(std::round((face.yaw-session.player().yaw)/.0022f));
+    walk.my=int(std::round((session.player().pitch-face.pitch)/.0022f));
+    CHECK(session.pump(10ms,walk));
+    auto focus=session.interactionFocus(false);
+    CHECK(focus.choices.index(Action::liftPerson)>=0);
+    walk.use={focus.choices.target,Action::liftPerson,focus.version+1};
+    CHECK(session.pump(10ms,walk) && !session.player().rescuing);
+    walk.use={focus.choices.target,Action::liftPerson,focus.version};
+    CHECK(session.pump(10ms,walk) && session.player().rescuing);
+    for(int i=0;i<64;++i) CHECK(session.pump(80ms,walk));
+    CHECK(session.player().rescuing && session.interactionFocus(false).choices.index(Action::setDown)>=0);
+    walk.emergency=true;
+    CHECK(session.pump(10ms,walk) && !session.player().rescuing && !walk.emergency);
+    walk.keys=reset;
+    CHECK(session.pump(10ms,walk) && session.verify());
+
+    // Both grips required. Interrupt on injury even halfway through a lift.
+    RangeState wounded(nullptr,true);
+    auto& a=wounded.player;
+    a.feet={.78f,0,17.53f};
+    auto target=wounded.actors.view().bodies[2];
+    aim(a,target.joints.chest.point({0,.27f,0}));
+    Input start;
+    start.use={{target.host,Site::torso},Action::liftPerson,wounded.inventory.revision};
+    CHECK(wounded.tick(world,sight,start) && a.rescuing);
+    for(int i=0;i<100;++i) CHECK(wounded.tick(world,sight,{}));
+    wounded.health.vitals.arm[0]=0;
+    CHECK(wounded.tick(world,sight,{}) && !a.rescuing && wounded.rescues.pairs.empty());
+
+    // A moving load hits a barrier before the helper's own hull does.
+    RangeState narrow(nullptr,true);
+    narrow.player.feet={.78f,0,17.53f};
+    aim(narrow.player,target.joints.chest.point({0,.27f,0}));
+    start.use.action=Action::dragPerson;
+    CHECK(narrow.tick(world,sight,start));
+    for(int i=0;i<155;++i) CHECK(narrow.tick(world,sight,{}));
+    World lane=world;
+    auto boot=narrow.rescues.pairs.at(0).pose.boot[0].o;
+    lane.solids.push_back({{boot.x+.18f,0,boot.z-1},{boot.x+.26f,2,boot.z+1}});
+    for(int i=0;i<75;++i) CHECK(narrow.tick(lane,sight,{forward}));
+    CHECK(narrow.player.rescuing && narrow.rescues.pairs[0].pose.boot[0].o.x<boot.x+.18f);
+}
+
 int main() {
+    checkRescue();
+    std::cout<<"PASS casualty transport, consent, medical continuity, role reversal and replay\n";
     checkObjects();
     std::cout<<"PASS hinged doors, physical handling, shared controls and object replay\n";
     checkGroundPockets();

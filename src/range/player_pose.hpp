@@ -95,6 +95,7 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         pose.chest=pose.chest.pitch(.37f*tuck);
         pose.chest.o=pose.chest.o+base.z*(.11f*tuck)-base.y*(.10f*tuck);
     }
+    if(p.rescuing) pose.chest=pose.chest.pitch(p.lowCarry ? .27f : .14f);
     float leanAngle=p.lean*1.1f;
     pose.chest.y=pose.chest.y*std::cos(leanAngle)+base.x*std::sin(leanAngle);
     pose.chest.x=base.x*std::cos(leanAngle)-base.y*std::sin(leanAngle);
@@ -127,7 +128,7 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         if(reach>.895f) hip=pose.boot[i].o+(hip-pose.boot[i].o)*(.895f/reach);
         solveLeg(pose,i,hip,base.z+base.x*(s*(.56f-.29f*bend)),base.x);
         Vec shoulder=pose.chest.point({s*.2f,.43f,0});
-        bool holding=p.armed && !p.gripping() && !action.active() && !p.pulling() && p.physical.grip(1-i);
+        bool holding=p.armed && !p.occupied() && !action.active() && !p.pulling() && p.physical.grip(1-i);
         if (holding) {
             pose.hand[i]=i ? h.right : h.left;
             // Shoulders follow the weapon when sighting steeply up or down.
@@ -147,8 +148,8 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
             pose.hand[i].o=blend(pose.hand[i].o,local(lip),contact);
             pose.hand[i]=pose.hand[i].pitch(1.25f*contact);
         }
-        if(p.gripping() && (p.grasp.hands==2 || 1-i==p.physical.trigger())) {
-            Vec reach=local(p.grasp.point[1-i])-shoulder;
+        if(p.rescuing || (p.gripping() && (p.grasp.hands==2 || 1-i==p.physical.trigger()))) {
+            Vec reach=local(p.rescuing ? p.gripPoints[1-i] : p.grasp.point[1-i])-shoulder;
             pose.hand[i].o=shoulder+reach*(.705f/std::max(.705f,length(reach)));
         }
         Vec wrist=holding ? pose.hand[i].point({s*.016f,-.027f,-.055f}) : pose.hand[i].o;
@@ -157,7 +158,7 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         if(arm>.687f) shoulder=wrist+(shoulder-wrist)*(.687f/arm);
         solveArm(pose,i,shoulder,wrist,pole,holding ? Vec{1,0,0} : base.x);
     }
-    pose.weapon=p.armed && !p.gripping() && !action.active() && !p.pulling() ? h.rifle : pose.chest.at({.185f,.31f,-.23f}).pitch(1.52f);
+    pose.weapon=p.armed && !p.occupied() && !action.active() && !p.pulling() ? h.rifle : pose.chest.at({.185f,.31f,-.23f}).pitch(1.52f);
     fracturePose(pose,p.physical,true);
     return pose;
 }

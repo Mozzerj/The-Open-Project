@@ -9,6 +9,7 @@ struct InteractionFocus {
     Options choices;
     std::optional<Vec> anchor{};
     std::uint64_t version{};
+    float progress=-1;
     bool crate() const { return hit.distance>=0 && hit.surface==Surface::crate; }
 };
 class Simulation {
@@ -32,6 +33,20 @@ public:
         result.nearby=state_.loose(world_,geometry_).nearby();
         state_.focus(world_,result.hit,result.nearby);
         result.version=state_.inventory.revision;
+        if(auto r=state_.rescues.find(Store::player); r && !browsing) {
+            bool helper=r->helper==Store::player;
+            result.choices.target={helper ? r->patient : r->helper,Site::torso};
+            result.anchor=player().camera()+player().gaze()*.85f-player().gazeUp()*.23f;
+            if(r->offer && !helper) {
+                result.choices.add(Action::acceptHelp);
+                result.choices.add(Action::refuseHelp);
+            } else if(!r->offer && helper) {
+                if(!r->lower) result.choices.add(Action::setDown);
+                if(r->tick<r->duration()) result.progress=float(r->tick)/r->duration();
+                if(r->drag()) result.anchor=r->pose.chest.point({0,.35f,0});
+            }
+            return result;
+        }
         if(!browsing && (result.hit.object>=0 || player().gripping())) {
             int id=player().gripping() ? player().grasp.id : result.hit.object;
             auto& o=objects()[id];
@@ -50,6 +65,13 @@ public:
             result.choices=state_.options(world_,result.hit.body);
             if(result.crate() || result.nearby.hasSource() || !result.nearby.ids.empty())
                 result.choices.add(Action::equipment);
+            auto hit=result.hit.body;
+            if(hit && !state_.rescues.recovery.active() && !state_.actors.frozen && !care().active() && !weapon().loading && !inventory().work.active()) {
+                auto view=actors().view();
+                auto& b=view.bodies[hit.target.slot];
+                auto site=Rescues::gripSite(hit) ? Site::torso : Site::none;
+                state_.rescues.offer(result.choices,player(),Store::player,b.host,*actors().patient(b.host),site);
+            }
         }
         return result;
     }
@@ -71,7 +93,7 @@ public:
             input.selectRifle=input.selectOptics=input.fire=input.reload=false;
             input.transfer={};
             input.use={};
-            input.testInjury=false;
+            input.testInjury=input.emergency=input.rescueDrill=false;
             input.cancelWork=false;
             input.mx=input.my=input.fine=input.stanceSteps=0;
             input.vReleased=input.traverse=false;

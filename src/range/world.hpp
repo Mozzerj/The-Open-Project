@@ -112,6 +112,7 @@ struct World {
     bool tick(CharacterMotion& p, Input in,std::span<const Box> people={},float loadKg=0) const {
         if (in.keys & ~validKeys) return false;
         if (in.keys&reset) { p=Player{}; return true; }
+        if(p.riding) return true;
         if(!p.crossing.active()) {
             if(in.selectRifle) p.armed=true;
             if(in.selectOptics) p.armed=false;
@@ -131,6 +132,7 @@ struct World {
         const auto& limits=p.physical;
         p.impact=0;
         if(p.stumble) { --p.stumble; k=prone; p.recovering=true; }
+        if(p.rescuing) { in.traverse=false; k&=~(jump|sprint|prone|leanLeft|leanRight); }
         if(in.traverse && !p.stumble && !p.sliding && !p.crossing.active()) p.crossing=planCrossing(*this,p,loadKg,people);
         if(p.crossing.active()) {
             auto& t=p.crossing;
@@ -176,6 +178,7 @@ struct World {
         if(in.keys&prone) p.stance=7;
         int requested=(k&prone) ? 1 : (k&crouch) && !p.adjusting ? 4 : p.stance;
         if(!limits.athletic()) requested=std::min(requested,7);
+        if(p.rescuing) requested=p.lowCarry ? 4 : 7;
         float eye=p.heights[requested];
         // Anticipate a low passage over level ground. Never fold the
         // character just because they are pushing against a wall.
@@ -204,6 +207,7 @@ struct World {
         if ((k&crouch) || p.eye<1.05f) speed=1.8f;
         int bearing=std::cos(6.2831853f*p.stride)>0 ? 1 : 0;
         speed=crawling ? limits.crawlSpeed() : speed*limits.pace(bearing);
+        if(p.rescuing) speed=p.rescueSpeed*limits.energy();
         if(p.gripping()) speed*=1.f/(1.f+.036f*p.grasp.load);
         if(!limits.stand() && p.eye>.46f) speed=0;
         if (f && s) speed*=.70710678f;
