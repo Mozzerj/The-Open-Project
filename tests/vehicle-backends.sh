@@ -1,4 +1,6 @@
 #!/bin/sh
+# Physics developers use this to compare candidate vehicle backends.
+# It builds the standalone comparison programs against their local dependencies.
 # Optional Jolt v5.3 comparison. Run from repo root with a clean build/props.
 set -eu
 root=$(cd "$1" && pwd)

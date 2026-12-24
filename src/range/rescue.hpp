@@ -1,3 +1,5 @@
+// simulation.hpp uses this file to coordinate casualty attachment, movement and safe release.
+// It uses player_health.hpp to apply the common treatment and hit rules to the local character.
 #pragma once
 #include "player_health.hpp"
 #include "queries.hpp"

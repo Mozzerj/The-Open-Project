@@ -1,3 +1,5 @@
+// card.hpp uses this file to draw compact labels without a platform font dependency.
+// It uses embedded glyph rows to keep test and client labels consistent.
 #pragma once
 namespace top::range {
 template<class Rect>

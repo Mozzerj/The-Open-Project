@@ -1,3 +1,5 @@
+// probe.cpp and session.hpp use this file to turn elapsed wall time into bounded simulation work.
+// It uses integer time units to avoid accumulating rounding error.
 #pragma once
 
 #include <chrono>

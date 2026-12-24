@@ -1,3 +1,5 @@
+// cabin.hpp and ground_items.hpp use this file to compare terrain, body, vehicle and object intersections.
+// It uses world.hpp to resolve movement and terrain queries against static and live obstacles.
 #pragma once
 #include "world.hpp"
 #include "sight.hpp"

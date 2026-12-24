@@ -1,3 +1,5 @@
+// windows.cpp and range_gl.cpp use this file to compare rendered surfaces under controlled lighting and camera changes.
+// It uses scene.hpp to build the selected terrain, collision geometry and initial objects.
 #pragma once
 #include "scene.hpp"
 #include "presentation.hpp"

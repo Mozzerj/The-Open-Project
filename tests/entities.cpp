@@ -1,3 +1,5 @@
+// The test runner checks stable identity and worker equivalence here.
+// Entity storage and batch publication are exercised together so stale updates are visible.
 #include "../src/entities.hpp"
 #include "../src/changes.hpp"
 #include <memory>

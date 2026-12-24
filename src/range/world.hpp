@@ -1,3 +1,5 @@
+// actors.hpp and collapse.hpp use this file to resolve movement and terrain queries against static and live obstacles.
+// It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
 #include "physical_objects.hpp"
 #include "traversal.hpp"
@@ -40,6 +42,10 @@ struct DayCycle {
 };
 struct World {
     DayCycle daylight{};
+    // A small deterministic mission timeline. Only validated actions cross
+    // this boundary. No file, process or native access during simulation.
+    struct Order { int tick; bool infantry; };
+    std::shared_ptr<const std::vector<Order>> timeline;
     EquipmentRules equipment;
     std::optional<Vec> supplyAnchor;
     bool vehicles{},externalCamera{},rangeActors=true;

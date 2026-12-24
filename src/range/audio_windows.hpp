@@ -1,3 +1,5 @@
+// windows.cpp uses this file to deliver mixed stereo blocks to Windows.
+// It uses the sound mixer for samples and XAudio2 for device playback.
 #pragma once
 #include <objbase.h>
 #include <xaudio2.h>

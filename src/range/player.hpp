@@ -1,3 +1,5 @@
+// frame.hpp and rifle.hpp use this file to collect character commands and equipment-dependent movement state.
+// It uses vehicle.hpp to describe vehicle layout, occupant state and component condition.
 #pragma once
 #include "vehicle.hpp"
 #include "locomotion.hpp"

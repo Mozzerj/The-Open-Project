@@ -1,3 +1,5 @@
+// changes.hpp and contact_view.hpp use this file to separate persistent entity IDs from reusable live slots.
+// It uses dense arrays for iteration and generation counters for stale handles.
 #pragma once
 
 #include <atomic>

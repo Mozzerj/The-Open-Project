@@ -1,3 +1,5 @@
+// gear_models.hpp and vehicle_view.hpp use this file to construct articulated character meshes for the pose renderer.
+// It uses animation.hpp to solve a shared skeleton for world and first-person poses.
 #pragma once
 #include "animation.hpp"
 #include "viewmodel.hpp"

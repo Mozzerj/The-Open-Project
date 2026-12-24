@@ -1,3 +1,5 @@
+// koivu.hpp uses this file to move sediment across the shared height lattice.
+// It uses temporary water and sediment buffers to separate flow from deposition.
 #pragma once
 #include <algorithm>
 #include <cmath>

@@ -1,3 +1,5 @@
+// client.hpp and range.cpp use this file to derive visible weapon status and sound counters from gameplay.
+// It uses frame.hpp to describe a rendered frame independently of the graphics backend.
 #pragma once
 #include "frame.hpp"
 #include "range_cues.hpp"
@@ -9,7 +11,7 @@ inline WeaponSounds weaponSounds(const Rifle& weapon,Fittings parts={}) {
 }
 
 inline WeaponView weaponView(const Rifle& gun,const Inventory& kit) {
-    return {gun.ammo(kit),kit.carried(),gun.shots,float(gun.loading)/Rifle::reloadTime,
-            .25f*std::max(0,gun.cooldown-Rifle::interval+4),gun.loading!=0 || kit.seated()!=Inventory::none,kit.fittings()};
+    return {gun.ammo(kit),kit.carried(),gun.shots,float(gun.loading)/gun.duration,
+            .25f*std::max(0,gun.cooldown-gun.spacing+4),gun.loading!=0 || kit.seated()!=Inventory::none,kit.fittings()};
 }
 } // namespace top::range

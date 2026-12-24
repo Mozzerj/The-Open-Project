@@ -1,3 +1,5 @@
+// client.hpp and interaction_view.hpp use this file to advance local simulation and expose the state needed by presentation.
+// It uses replay.hpp to verify recorded commands against an independent simulation.
 #pragma once
 #include "replay.hpp"
 #include "../fixed_step.hpp"

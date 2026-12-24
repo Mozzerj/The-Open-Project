@@ -1,3 +1,5 @@
+// vulkan_frame.hpp uses this file to bind shaders and construct graphics pipelines.
+// It uses vulkan_resources.hpp to allocate and upload Vulkan buffers, textures and descriptors.
 #pragma once
 #include "vulkan_resources.hpp"
 #include <map>

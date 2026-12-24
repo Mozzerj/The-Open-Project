@@ -1,3 +1,5 @@
+// rescue.hpp uses this file to apply the common treatment and hit rules to the local character.
+// It uses care.hpp to match a treatment with an accessible supply and track its duration.
 #pragma once
 #include "care.hpp"
 #include "player_pose.hpp"

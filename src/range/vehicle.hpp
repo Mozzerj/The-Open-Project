@@ -1,3 +1,5 @@
+// VehiclePhysics and crew actions share chassis settings, occupant state and component condition.
+// Soil supplies contact properties. Physical objects provide obstacles and cargo.
 #pragma once
 #include "physical_objects.hpp"
 #include "soil.hpp"
@@ -29,11 +31,18 @@ struct VehicleSpec {
         {{1.20f,.02f,.21f},1.14f,{.03f,.289f,.4f}},
         {{.50f,1.18f,1.68f},2.12f,{.32f,.04f,.35f}},
         {{.54f,1.18f,2.54f},1.39f,{.47f,.026f,.28f}}}};
+    float capacityAh{},initialAh{},startAh{},chargeA{};
+    float suspensionMin=.16f,suspensionMax=.51f,sag=.115f,damping=1.5f,maxSteer=.56f;
+    float aisleHalf=.955f,aisleRear=-1.4f,aisleFront=1.65f;
+    float hullDamage=.0001f,moduleDamage=.00095f,leak=.04f;
+    std::array<float,maxSeats> angles{};
+    bool authored=false;
     int capacity=4;
     bool walkable=false;
     std::array<Station,maxSeats> roles{};
-    Station role(int i) const { return walkable ? roles[i] : i==0 ? Station::driver : Station::passenger; }
+    Station role(int i) const { return (authored || walkable) ? roles[i] : i==0 ? Station::driver : Station::passenger; }
     float facing(int i) const {
+        if(authored) return angles[i];
         if(!walkable || i<4) return 0;
         return (i%2 ? -1.f : 1.f)*infantry::pi*.5f;
     }
@@ -166,7 +175,17 @@ struct Truck {
     std::array<int,maxSeats> occupants{};
     std::array<float,11> condition{1,1,1,1,1,1,1,1,1,1,1};
     double fuel=74;
-    float temperatureC=15;
+    float temperatureC=15,chargeAh{};
+    void startEngine() {
+        if(running || fuel<=0 || condition[0]<=0 || condition[1]<=0 || chargeAh<spec().startAh) return;
+        chargeAh-=spec().startAh;
+        running=true;
+    }
+    int passenger(bool left) const {
+        for(int i=1;i<spec().capacity;++i)
+            if(!occupants[i] && (spec().seats[i].x>0)==left) return i;
+        return -1;
+    }
     float mass=0,rpm{},steer{},shock{};
     Vec centre{};
     Loads loads{};
@@ -180,6 +199,7 @@ struct Truck {
         body.pose.o=origin;
         temperatureC=spec().ambientC;
         fuel=spec().fuelLitres;
+        chargeAh=spec().initialAh;
         if(spec().walkable) for(int i:{3,7}) panels[i]={1,true};
         weigh({},0);
         for(int i=0;i<spec().count;++i) wheels[i].pose=body.pose.at(spec().mounts[i]-Vec{0,.395f,0});

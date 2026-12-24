@@ -1,6 +1,8 @@
+// carrier_model.hpp and gear_models.hpp use this file to hold the selected visual resources and starting object data.
+// It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
 #include <string>
-#include <map>
+#include "physical_objects.hpp"
 #include <array>
 #include <vector>
 
@@ -11,8 +13,15 @@ struct SessionAssets {
     std::string terrain="assets/terrain.rgb",trees="assets/trees/",survey="assets/maps/meridia.map";
     std::string vehicle="assets/vehicles/btr80.mesh";
     float density=.72f,scale=1,channel=68;
+    int walkable=-1;
     unsigned seed=417;
-    std::map<int,std::string> gear;
+    Objects objects;
+    std::array<float,4> heights{15,18,12,8},radius{.18f,.18f,.18f,.18f},threshold{.48f,.85f,.97f,1};
+    std::array<float,8> levels{1,1,1,1,1,1,1,1};
+    std::array<int,4> particles{48,44,72,26};
+    std::array<unsigned,8> palette{0xf3f4ee,0xced1ca,0xe5e8d9,0xa6aaa6,0x101518,0x121718,0x384044,0x49564e};
+    Vec wind{.94f,0,.21f};
+    float exposure=1;
     std::array<std::string,4> panels{"upper","step","hatch","visor"};
     std::array<std::string,10> seats{};
     struct Block { float x,y,z,w,h,d; unsigned colour; };

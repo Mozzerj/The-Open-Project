@@ -1,5 +1,7 @@
+// anatomy.hpp and collapse.hpp use this file to solve a shared skeleton for world and first-person poses.
+// It uses human.hpp to share body dimensions and medical tuning across characters.
 #pragma once
-#include "math.hpp"
+#include "human.hpp"
 #include "capabilities.hpp"
 #include <array>
 #include <cstdint>
@@ -53,12 +55,12 @@ struct Pose {
 // Their target frames can be in camera space or world space.
 inline void solveLeg(Pose& pose,int i,Vec hip,Vec pole,Vec axis) {
     Vec ankle=pose.boot[i].o;
-    Vec knee=hinge(hip,ankle,pole,.448f);
+    Vec knee=hinge(hip,ankle,pole,human.leg);
     pose.thigh[i]=limb(hip,knee,axis);
     pose.shin[i]=limb(knee,ankle,axis);
 }
 inline void solveArm(Pose& pose,int i,Vec shoulder,Vec wrist,Vec pole,Vec axis) {
-    Vec elbow=hinge(shoulder,wrist,pole,.344f);
+    Vec elbow=hinge(shoulder,wrist,pole,human.arm);
     pose.sleeve[i]=limb(shoulder,elbow,axis);
     pose.forearm[i]=limb(elbow,wrist,axis);
 }

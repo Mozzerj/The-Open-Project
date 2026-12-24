@@ -1,3 +1,5 @@
+# Artists use this offline converter to produce rigid models for RigidAsset.
+# It reads flat glTF accessors and packs indexed positions and materials into TOP1.
 """Bake rigid named Blender glTF primitives into indexed, millimetre-scale parts."""
 import json
 import struct

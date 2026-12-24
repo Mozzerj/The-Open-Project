@@ -1,3 +1,5 @@
+// actors.hpp and queries.hpp use this file to combine character movement, worn equipment and anatomical contacts.
+// It uses ridge_motion.hpp to sample the training patrol route and guard pose.
 #pragma once
 #include "ridge_motion.hpp"
 #include "physiology.hpp"
@@ -9,10 +11,17 @@ struct Kit {
     // Derived slot references only. Inventory owns every item and round.
     int rifle=-1,shirt=-1,vest=-1,bag=-1,eyes=-1,radio=-1,head=-1;
     bool seated{};
+    float helmetResistance=.26f,packResistance=.04f,vestResistance=.37f,weaponResistance=.52f;
     static Kit read(const Inventory& stock,int host) {
         auto item=[&](Store::Slot slot){return stock.first({slot,host});};
+        auto protection=[&](Store::Slot s,float fallback) {
+            int i=item(s);
+            return i>=0 && stock.info(i).resistance>=0?stock.info(i).resistance:fallback;
+        };
         return {item(Store::primary),item(Store::jacket),item(Store::carrier),item(Store::ruck),
-                item(Store::eyes),item(Store::radio),item(Store::head),stock.seated(item(Store::primary))>=0};
+                item(Store::eyes),item(Store::radio),item(Store::head),stock.seated(item(Store::primary))>=0,
+                protection(Store::head,.26f),protection(Store::ruck,.04f),
+                protection(Store::carrier,.37f),protection(Store::primary,.52f)};
     }
     bool operator==(const Kit&) const = default;
 };
@@ -87,10 +96,10 @@ struct Body {
     void sections(Visit visit) const {
         anatomy(joints,visit);
         const auto& p=joints;
-        if(kit.head>=0) visit(Section{Part::helmet,Region::gear,0,p.head,{0,.11f,0},{.145f,.075f,.16f},.26f});
-        if(kit.bag>=0) visit(Section{Part::pack,Region::gear,0,p.chest,{0,.28f,-.224f},{.155f,.18f,.078f},.04f});
-        if(kit.vest>=0) visit(Section{Part::vest,Region::gear,0,p.chest,{0,.19f,.19f},{.14f,.09f,.04f},.37f});
-        if(kit.rifle>=0) visit(Section{Part::weapon,Region::gear,0,p.weapon,{0,-.093f,.32f},{.038f,.045f,.30f},.52f});
+        if(kit.head>=0) visit(Section{Part::helmet,Region::gear,0,p.head,{0,.11f,0},{.145f,.075f,.16f},kit.helmetResistance});
+        if(kit.bag>=0) visit(Section{Part::pack,Region::gear,0,p.chest,{0,.28f,-.224f},{.155f,.18f,.078f},kit.packResistance});
+        if(kit.vest>=0) visit(Section{Part::vest,Region::gear,0,p.chest,{0,.19f,.19f},{.14f,.09f,.04f},kit.vestResistance});
+        if(kit.rifle>=0) visit(Section{Part::weapon,Region::gear,0,p.weapon,{0,-.093f,.32f},{.038f,.045f,.30f},kit.weaponResistance});
         if(kit.seated) visit(Section{Part::weapon,Region::gear,0,p.weapon,{0,-.20f,.35f},{.025f,.068f,.041f},.18f});
     }
     void trace(Vec origin,Vec dir,float minimum,float& limit,Contact& result) const {

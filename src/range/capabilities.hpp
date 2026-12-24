@@ -1,3 +1,5 @@
+// animation.hpp and physiology.hpp use this file to translate physical limitations into permitted actions and movement.
+// It uses interaction.hpp to describe target identity, sites and possible actions.
 #pragma once
 #include "interaction.hpp"
 #include <cmath>

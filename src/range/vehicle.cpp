@@ -1,3 +1,5 @@
+// VehiclePhysics callers use this file to advance the grounded chassis and return wheel contacts.
+// It uses Jolt for suspension and collision and Soil for terrain reaction.
 #include "world.hpp"
 #include <chrono>
 #include <Jolt/Jolt.h>
@@ -192,15 +194,15 @@ struct RigidWorld {
             wheel->mPosition=j(v.spec().mounts[i]);
             wheel->mRadius=v.spec().radius;
             wheel->mWidth=v.spec().width;
-            wheel->mSuspensionMinLength=.16f;
-            wheel->mSuspensionMaxLength=.51f;
+            wheel->mSuspensionMinLength=spec->suspensionMin;
+            wheel->mSuspensionMaxLength=spec->suspensionMax;
             // Size each spring for 115 mm static sag at dry weight.
             // Payload and COM changes then compress individual corners.
             float mass=v.spec().dryKg/v.spec().count;
-            float stiffness=mass*9.81f/.115f;
-            wheel->mSuspensionSpring={ESpringMode::StiffnessAndDamping,stiffness,1.5f*std::sqrt(stiffness*mass)};
+            float stiffness=mass*9.81f/spec->sag;
+            wheel->mSuspensionSpring={ESpringMode::StiffnessAndDamping,stiffness,spec->damping*std::sqrt(stiffness*mass)};
             wheel->mInertia=.5f*v.spec().wheelKg*wheel->mRadius*wheel->mRadius;
-            wheel->mMaxSteerAngle=i<2 ? .56f : i<4 ? v.spec().secondSteer : 0;
+            wheel->mMaxSteerAngle=i<2 ? spec->maxSteer : i<4 ? v.spec().secondSteer : 0;
             wheel->mMaxHandBrakeTorque=i<v.spec().count/2 ? 0 : v.spec().parking;
             wheel->mMaxBrakeTorque=v.spec().brake;
             settings.mWheels.push_back(wheel);
@@ -367,7 +369,7 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
             if(in.reverse) in.throttle=1;
         }
     } else v.reversing=0;
-    if(in.ignition) v.running=!v.running;
+    if(in.ignition) { if(v.running) v.running=false; else v.startEngine(); }
     if(v.speed()<.6f) {
         if(in.shift) v.direction=v.direction==-1 ? 1 : v.direction-1;
         if(in.range) v.low=!v.low;
@@ -387,10 +389,11 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
     { ScopeTime t{workStats.solve}; runtime->advance(v,in); }
     vehicleStepMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
     const auto& engine=v.spec();
+    if(v.running) v.chargeAh=std::min(engine.capacityAh,v.chargeAh+engine.chargeA*.01f/3600);
     float target=v.running ? engine.operatingC : engine.ambientC;
     v.temperatureC+=(target-v.temperatureC)*(1-std::exp(-.01f/engine.thermalSeconds));
     float burn=v.running ? (engine.idleLph+(engine.loadedLph-engine.idleLph)*
         saturate(in.throttle)*saturate(v.rpm/engine.maxRpm))/3600.f : 0;
-    v.fuel=std::max(0.,v.fuel-.01f*(burn+.04f*(1-v.condition[2])));
+    v.fuel=std::max(0.,v.fuel-.01f*(burn+engine.leak*(1-v.condition[2])));
 }
 }

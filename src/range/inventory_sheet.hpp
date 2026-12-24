@@ -1,14 +1,16 @@
+// surface_data.hpp uses this file to draw slot contents, treatment choices and transfer progress.
+// InventoryMenu supplies the selected slots. Kit art renders the item each slot actually holds.
 #pragma once
+#include "session_assets.hpp"
 #include "inventory_menu.hpp"
 #include "kit_art.hpp"
 #include "interaction_view.hpp"
 
 namespace top::range {
 class InventorySheet : public KitArt {
-    static constexpr unsigned white=0xf3f4ee,dim=0xced1ca,accent=0xe5e8d9,edge=0xa6aaa6,
-        base=0x101518,row=0x121718,over=0x384044,focus=0x49564e;
+    unsigned white=resources.palette[0],dim=resources.palette[1],accent=resources.palette[2],edge=resources.palette[3],
+        base=resources.palette[4],row=resources.palette[5],over=resources.palette[6],focus=resources.palette[7];
     static std::string decimal(int n) { return std::to_string(n/10)+"."+std::to_string(n%10); }
-    static std::string name(Item k) { return items[int(k)].name; }
     void outline(int x,int y,int w,int h,unsigned colour,unsigned alpha=132) {
         box(x,y,w,1,colour,alpha);
         box(x,y+h-1,w,1,colour,alpha);
@@ -41,15 +43,15 @@ class InventorySheet : public KitArt {
         box(x+1,y+1,w-2,h-2,selected || target ? focus : hover ? over : row,173);
         progress(s,id,x+1,y+h-3,w-2);
         if(mount) {
-            if(id>=0) icon(x+30,y+32,s.kit.kind(id),s.kit);
+            if(id>=0) icon(x+30,y+32,s.kit.kind(id),s.kit,false,id);
             else {
                 line(x+22,y+32,x+34,y+32,1.5f,dim);
                 line(x+28,y+26,x+28,y+38,1.5f,dim);
             }
             text(x+55,y+26,label,13,dim,true);
-            text(x+55,y+48,id<0 ? "Empty" : name(s.kit.kind(id)),17,id<0 ? dim : white);
+            text(x+55,y+48,id<0 ? "Empty" : std::string(s.kit.info(id).name),17,id<0 ? dim : white);
         } else {
-            if(id>=0) icon(x+35,y+41,s.kit.kind(id),s.kit);
+            if(id>=0) icon(x+35,y+41,s.kit.kind(id),s.kit,false,id);
             else {line(x+30,y+41,x+40,y+41,2,dim);line(x+35,y+36,x+35,y+46,2,dim);}
             text(x+5,y+89,label,13,id<0 ? dim : white);
         }
@@ -77,15 +79,15 @@ class InventorySheet : public KitArt {
         };
         box(16,148,302,92,surface(Store::observer),173);
         outline(16,148,302,92,edge,105);
-        if(s.kit.hasFinder()) icon(57,194,Item::finder,s.kit);
+        if(s.kit.hasFinder()) icon(57,194,Item::finder,s.kit,false,s.kit.first(Store::observer));
         text(94,184,"OBSERVATION",14,dim,true);
         text(94,211,s.kit.hasFinder() ? "4x rangefinder" : "Equip rangefinder",17,white,true);
         box(331,32,618,132,surface(Store::primary),173);
         outline(331,32,618,132,edge,105);
-        text(346,58,"CARBINE",14,dim,true);
+        text(346,58,s.kit.hasRifle()?s.kit.info(s.kit.primary()).name:"PRIMARY",14,dim,true);
         bool armed=s.kit.hasRifle();
         if(armed) icon(640,98,Item::rifle,s.kit,true);
-        else text(579,104,"Equip carbine",17,dim,true);
+        else text(579,104,"Equip weapon",17,dim,true);
         const char* mounts[]{"MUZZLE","LOWER RAIL","OPTIC"};
         for(int i=0;i<3;++i) slot(s,s.mountX(i),176,198,s.mounts[i],mounts[i]);
         if(armed && s.kit.seated()>=0) {
@@ -117,8 +119,8 @@ class InventorySheet : public KitArt {
             text(x+92,282,s.kit.info(s.kit.owner(dest)).name,18,white,true);
             text(x+92,306,decimal(volume)+" / "+decimal(limit)+" L",15,dim);
         } else if(worn>=0) {
-            icon(x+30,289,s.kit.kind(worn),s.kit);
-            text(x+57,282,name(s.kit.kind(worn)),18,white,true);
+            icon(x+30,289,s.kit.kind(worn),s.kit,false,worn);
+            text(x+57,282,std::string(s.kit.info(worn).name),18,white,true);
         } else text(x+15,295,ground ? "Ground" : c ? labels[c] : s.label(),18,white,true);
         if(!c && !ground && !inside && !s.nearby.hasSource()) {
             text(x+85,295,s.filters[s.filter],14,accent,true);
@@ -152,7 +154,8 @@ class InventorySheet : public KitArt {
             if(active || receiver) outline(x+2,y,299,s.row,white,200);
             progress(s,id,x+4,y+s.row-5,295);
             icon(x+36,y+32,kind,s.kit,false,id);
-            auto title=ammo ? std::string(loadName(s.kit,id))+(kind==Item::mag ? " magazine" : " ammo box") : name(kind);
+            auto title=std::string(s.kit.info(id).name);
+            if(ammo) title+=" / "+std::string(loadName(s.kit,id));
             text(x+65,y+26,title,18,white);
             if(ammo) {
                 sequence(s.kit,id,x+65,y+40);
@@ -190,7 +193,7 @@ class InventorySheet : public KitArt {
         if(s.loading) message="Reloading";
         else if(task.active()) {
             int a=task.transfer.id,b=task.transfer.target;
-            if(b<0) message="Changing "+name(s.kit.kind(a))+"    /    "+decimal(task.ticks/10)+" s";
+            if(b<0) message="Changing "+std::string(s.kit.info(a).name)+"    /    "+decimal(task.ticks/10)+" s";
             else message="Repacking    /    "+std::to_string(s.kit.rounds(b))+" / "+std::to_string(s.kit.info(b).rounds);
         } else if(s.result!=Result::ok) { message=errors[int(s.result)]; colour=0xf3b27c; }
         else if(s.kit.holdsAmmo(s.selected) || (s.selected<0 && s.kit.holdsAmmo(s.hover)))
@@ -200,7 +203,7 @@ class InventorySheet : public KitArt {
                 "Drag onto the matching column to equip. Your current kit goes back in its place.";
         else if(s.selected>=0 && s.kit.where(s.selected)==Store::ground && s.kit.info(s.selected).socket!=Store::none)
             message="Drag to the matching equipment slot to equip.";
-        else if(s.selected>=0) message=name(s.kit.kind(s.selected))+" selected. Choose a destination.";
+        else if(s.selected>=0) message=std::string(s.kit.info(s.selected).name)+" selected. Choose a destination.";
         else if(s.hover>=0 && (s.kit.where(s.hover).host!=Store::player || !wearable(s.kit.where(s.hover))) && wearable(s.kit.info(s.hover).socket))
             message="Open to access contents, or drag the garment onto its column to equip.";
         else if(s.opened!=Store::none)

@@ -1,3 +1,5 @@
+// audio_events.hpp and particles.hpp use this file to classify contact events for the visual and audio consumers.
+// It uses contact_view.hpp to expose immutable impact events and track each consumer's progress.
 #pragma once
 #include "contact_view.hpp"
 

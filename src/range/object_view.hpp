@@ -1,3 +1,5 @@
+// presentation.hpp uses this file to render movable objects from their current physical transforms.
+// It uses loose_view.hpp to place worn, dropped and airborne objects into the world view.
 #pragma once
 #include "loose_view.hpp"
 #include "physical_objects.hpp"

@@ -1,3 +1,5 @@
+// The range test includes these crew and vehicle regressions.
+// It drives the same vehicle adapter as the client to exercise suspension and controls.
 // Included by the native Ridge test to exercise the same linked adapter.
 void checkVehicles() {
     namespace rig=top::range::infantry;

@@ -1,3 +1,5 @@
+// Wheel and foot contacts update this ground state. The terrain renderer reads the resulting ruts.
+// Material profiles set ground response. Sparse tiles allocate samples only where the ground changes.
 #pragma once
 #include "animation.hpp"
 #include <map>
@@ -9,7 +11,7 @@ enum class SurfaceType { concrete,asphalt,gravel,grass,dirt,wet,mud,deep,sand,sn
 struct SoilProfile {
     float depth,moisture,strength,grip,drag; // metres, saturation, kPa, friction scale, rolling coefficient
 };
-inline constexpr std::array<SoilProfile,12> profiles{{
+inline std::array<SoilProfile,12> profiles{{
     {0,0,0,1,.008f},{0,0,0,.94f,.012f},{.04f,.1f,180,.76f,.035f},
     {.07f,.3f,120,.8f,.03f},{.09f,.1f,145,.82f,.024f},{.16f,.65f,90,.68f,.05f},
     {.24f,.8f,60,.55f,.068f},{.91f,.99f,24,.43f,.11f},{.36f,.04f,52,.66f,.08f},

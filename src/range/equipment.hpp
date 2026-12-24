@@ -1,5 +1,10 @@
+// range_stock.hpp uses this file to track item instances, ownership, ammunition and carried mass.
+// It uses compact definition indices for lookup and vectors for append-only instance state.
 #pragma once
 #include "math.hpp"
+#include <memory>
+#include <string>
+#include <map>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -38,6 +43,7 @@ struct Capabilities {
 constexpr Capabilities loadout{bit(Store::head)|bit(Store::eyes)|bit(Store::radio)|bit(Store::compass)|
     bit(Store::primary)|bit(Store::observer)|bit(Store::jacket)|bit(Store::carrier)|bit(Store::ruck)};
 constexpr Capabilities carbineSlots{bit(Store::optic)|bit(Store::muzzle)|bit(Store::rail)|bit(Store::well)};
+// Behaviour and fallback art roles only. Multiple definitions may share a role.
 enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,ammoBox,pressure,tourniquet,splint,seal,count };
 constexpr bool supplyItem(Item k) { return k==Item::dressing || (k>=Item::pressure && k<Item::count); }
 enum class Calibre { none,rifle };
@@ -51,6 +57,10 @@ struct ItemInfo {
     unsigned sockets{};
     int rounds{};
     Calibre calibre{};
+    float recoilScale=1,resistance=-1;
+    int interval=12,reload=150;
+    std::array<float,3> speed{0,420,420};
+    std::array<int,3> mass{0,12,12};
 };
 inline constexpr ItemInfo fixtureItems[]={
     {"Rifle magazine",5,110,Store::none,0,0,true,false,0,20,Calibre::rifle},
@@ -73,6 +83,23 @@ static_assert(std::size(fixtureItems)==int(Item::count));
 inline auto items=std::to_array(fixtureItems);
 inline std::array<int,3> cartridgeGrams{0,12,12};
 inline std::array<float,3> launchSpeed{0,420,420};
+struct ItemDefinition {
+    std::string key,name,model;
+    Item role;
+    ItemInfo data;
+};
+struct StockPlan {
+    struct Entry { int definition; Store destination; };
+    std::shared_ptr<const std::vector<ItemDefinition>> definitions;
+    std::array<int,int(Item::count)> defaults{};
+    std::vector<Entry> entries;
+    std::vector<int> supplies,pouch;
+    std::array<std::vector<Entry>,3> soldier;
+    int ballCount{},tracerCount{};
+    std::map<int,std::array<int,int(Item::count)>> issue;
+    Capabilities crate{0,240,true};
+};
+inline std::shared_ptr<const StockPlan> stockPlan;
 struct Transfer {
     int id=-1;
     Store from=Store::none,to=Store::none;
@@ -89,6 +116,7 @@ using Cartridge=std::uint16_t;
 constexpr Cartridge boxedBall=256,boxedTracer=316;
 constexpr Ammo ammoType(Cartridge token) {
     if(!token) return Ammo::empty;
+    if(token>=boxedTracer+60) return token%5?Ammo::ball:Ammo::tracer;
     if(token>=boxedBall) return token<boxedTracer ? Ammo::ball : Ammo::tracer;
     if((token>60 && token<=80) || (token>40 && token%5==0)) return Ammo::tracer;
     return Ammo::ball;
@@ -141,13 +169,27 @@ struct WeaponState {
 struct Equipment {
 protected:
     std::vector<Capabilities> hosts;
-    std::vector<Item> kinds;
+    std::shared_ptr<const StockPlan> plan=stockPlan;
+    std::vector<int> kinds;
+    int resolveRole(Item role,int owner=Store::player) const {
+        if(!plan) return int(role);
+        auto it=plan->issue.find(owner);
+        return (it==plan->issue.end()?plan->defaults:it->second)[int(role)];
+    }
+    Item roleOf(int handle) const { return plan?plan->definitions->at(handle).role:Item(handle); }
+    const ItemInfo& properties(int handle) const {
+        return plan?plan->definitions->at(handle).data:items.at(handle);
+    }
     std::vector<Store> location;
     std::vector<Vec> ground;
 public:
     Store where(int id) const { return location.at(id); }
     Vec placement(int id) const { return ground.at(id); }
-    Item kind(int id) const { return kinds.at(id); }
+    int definition(int id) const { return kinds.at(id); }
+    Item kind(int id) const { return roleOf(definition(id)); }
+    const ItemDefinition* record(int id) const {
+        return plan && valid(id)?&plan->definitions->at(definition(id)):nullptr;
+    }
     int inside(Store slot) const { return int(std::count(location.begin(),location.end(),slot)); }
     bool sameGround(const Equipment& other) const {
         return ground==other.ground && ((first(Store::ground)<0 && other.first(Store::ground)<0) ||
@@ -158,7 +200,7 @@ public:
     bool operator==(const Equipment&) const = default;
     int count() const { return int(kinds.size()); }
     bool valid(int id) const { return id>=0 && id<count(); }
-    const ItemInfo& info(int id) const { return items[int(kinds.at(id))]; }
+    const ItemInfo& info(int id) const { return properties(definition(id)); }
     Capabilities capabilities(int id) const {
         if(id<0) return -(id+1)<int(hosts.size()) ? hosts[-(id+1)] : Capabilities{};
         if(!valid(id)) return {};
@@ -171,7 +213,7 @@ public:
         return (s.slot==Store::crate && s.host<0) || owner(s)>=0 ? capabilities(s.host).litres10 : 0;
     }
     bool holdsAmmo(int id) const { return valid(id) && info(id).rounds>0; }
-    bool magazine(int id) const { return valid(id) && kinds[id]==Item::mag; }
+    bool magazine(int id) const { return valid(id) && kind(id)==Item::mag; }
     const AmmoStore& ammoStore(int id) const {
         for(auto& m:ammunition) if(m.id==id) return m;
         throw std::logic_error("Missing ammunition component");
@@ -238,8 +280,8 @@ public:
         int mass=info(id).grams;
         if(holdsAmmo(id)) {
             auto& store=ammoStore(id);
-            for(int i=0;i<store.count;++i) mass+=cartridgeGrams[int(ammoType(store.order[i]))];
-        } else mass+=cartridgeGrams[int(ammoType(chamber(id)))];
+            for(int i=0;i<store.count;++i) mass+=info(id).mass[int(ammoType(store.order[i]))];
+        } else mass+=info(id).mass[int(ammoType(chamber(id)))];
         return mass;
     }
     int load(bool distribution=false,int host=Store::player) const {

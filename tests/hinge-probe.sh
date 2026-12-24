@@ -1,4 +1,6 @@
 #!/bin/sh
+# Physics developers use this isolated experiment to check hinge behaviour.
+# It links a small C++ harness against the supplied Jolt checkout.
 # Jolt v5.3.0. Reuse its HelloWorld allocator, layer definitions and physics settings.
 set -eu
 root=$(cd "$1" && pwd)

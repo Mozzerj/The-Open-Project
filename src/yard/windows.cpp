@@ -1,3 +1,5 @@
+// The yard test launcher uses this file to run the early yard movement test.
+// It uses Win32 for the event loop and the yard view for drawing.
 // Temporary desktop test host. No window API is used by the simulation.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX

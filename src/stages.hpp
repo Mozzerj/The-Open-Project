@@ -1,3 +1,5 @@
+// movement.cpp and spatial.cpp use this file to run ordered batches with explicit completion barriers.
+// It uses batch.hpp to partition bounded work across the host's worker pool.
 #pragma once
 
 #include "batch.hpp"

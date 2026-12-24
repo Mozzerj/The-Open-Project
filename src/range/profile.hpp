@@ -1,3 +1,5 @@
+// vehicle.hpp and vulkan_resources.hpp use this file to accumulate scoped timings and workload counts.
+// It uses thread-local counters and a monotonic clock for low-overhead sampling.
 #pragma once
 #include <chrono>
 #include <cstdint>

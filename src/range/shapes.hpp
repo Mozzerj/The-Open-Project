@@ -1,3 +1,5 @@
+// Forest and rigid asset builders use these primitives to produce consistently wound geometry.
+// Mesh stores the triangles and sight queries use their surface labels for collision.
 #pragma once
 #include "sight.hpp"
 #include "mesh.hpp"

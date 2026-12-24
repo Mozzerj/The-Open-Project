@@ -1,3 +1,5 @@
+// contacts.hpp and range_cues.hpp use this file to expose immutable impact events and track each consumer's progress.
+// Surface labels from sight.hpp and persistent entity IDs identify what each impact struck.
 #pragma once
 #include "sight.hpp"
 #include "../entities.hpp"

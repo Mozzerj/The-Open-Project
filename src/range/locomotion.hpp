@@ -1,3 +1,5 @@
+// player.hpp uses this file to represent movement intent and character traversal state.
+// It uses math.hpp to share vector operations, bounds and intersection tests.
 #pragma once
 #include "math.hpp"
 #include <array>

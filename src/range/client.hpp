@@ -1,3 +1,5 @@
+// windows.cpp and range_gl.cpp use this file to coordinate the local session, presentation and sound.
+// It uses session.hpp to advance local simulation and expose the state needed by presentation.
 #pragma once
 #include "session.hpp"
 #include "presentation.hpp"

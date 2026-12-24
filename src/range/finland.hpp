@@ -1,3 +1,5 @@
+// koivu.hpp uses this file to sample the winter road and its surface conditions.
+// It uses world.hpp to resolve movement and terrain queries against static and live obstacles.
 #pragma once
 #include "world.hpp"
 

@@ -1,3 +1,5 @@
+// movement.cpp and spatial.cpp use this file to query an immutable spatial snapshot by entity.
+// It uses entities.hpp to separate persistent entity IDs from reusable live slots.
 #pragma once
 
 #include "entities.hpp"

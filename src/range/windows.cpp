@@ -1,3 +1,5 @@
+// The player and Windows-Test.bat use this file to run the Windows player and diagnostic client.
+// It uses Win32 for the event loop and LocalClient for gameplay.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -426,8 +428,7 @@ void play(HWND window,HDC dc,const data::Mission& mission,bool test,const char* 
     bool stable=shell::player || lightingProbe(resolve);
     std::cout<<"Lighting comparison "<<(stable ? "PASS" : "REVIEW")<<std::endl;
     Scene scene(mission.layout);
-    scene.world.daylight.start=mission.hour;
-    scene.world.daylight.hoursPerSecond=mission.rate;
+    mission.prepare(scene);
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh);
     auto& simulation=local.simulation;
     scene.mesh.clear();
@@ -563,7 +564,7 @@ int main(int argc,char** argv) try {
     options.read();
     fullscreen=options.full; pip=options.scope; muted=options.mute; metrics=options.stats;
 #endif
-    data::Library library("assets/package.json",options.mods?"Mods":"");
+    data::Library library("assets/package.json",options.mods?"Mods":"",true,options.disabled);
     bool test=scene=="benchmark";
     auto id=shell::player ? std::string(argv[2]) : "core."+(test ? std::string("island") : scene.empty() ? std::string("grid") : scene);
     auto& mission=library.missions.at(id);

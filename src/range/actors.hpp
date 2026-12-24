@@ -1,3 +1,5 @@
+// care.hpp and crew.hpp use this file to publish character poses, health and access after each tick.
+// It uses Soldier for live state and publish_changes for synchronised pose updates.
 #pragma once
 #include "world.hpp"
 #include "soldier.hpp"
@@ -14,7 +16,7 @@ struct Placement {
     Role role;
     Subject subject;
 };
-constexpr std::array roster{Placement{patrolId,Role::patrol,Subject::friendly},
+inline std::array roster{Placement{patrolId,Role::patrol,Subject::friendly},
     Placement{guardId,Role::guard,Subject::hostile},Placement{casualtyId,Role::casualty,Subject::dead}};
 
 struct ActorSnapshot {
@@ -48,7 +50,7 @@ struct Medical {
         if(s.motion || s.role!=Role::patrol || !fall.settled || fall.rising) return false;
         float speed=patient.vitals.capabilities().crawlSpeed();
         if(!speed) return false;
-        stride+=speed/(.59f*100/strideTicks);
+        stride+=speed/(human.stride*100/strideTicks);
         if(stride<1) return false;
         stride-=1;
         int phase=(s.phase+1)%cycleTicks;

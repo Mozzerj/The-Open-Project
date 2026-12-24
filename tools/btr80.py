@@ -1,3 +1,5 @@
+# Vehicle artists run this in Blender to reproduce the carrier source model.
+# Blender geometry tools construct named parts for the rigid mesh pipeline.
 """Original BTR-80 source. Run blender -b -t 1 -P tools/btr80.py from the repo root.
 Each named part is built about its mount, in metres, +Y up, +Z forward.
 The editable Blender file and standard glTF intermediate stay in build/.

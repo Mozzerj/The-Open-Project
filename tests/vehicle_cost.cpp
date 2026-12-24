@@ -1,3 +1,5 @@
+// Vehicle profiling uses this to estimate per-step cost.
+// It runs repeatable chassis workloads and reports the measured simulation time.
 // Standalone adapter cost. Each instance has its own identical grid and
 // collision broad phase. This measures isolated work, not convoy behaviour.
 #include "../src/range/scene.hpp"

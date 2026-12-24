@@ -1,9 +1,11 @@
+// content.hpp and player_health.hpp use this file to match a treatment with an accessible supply and track its duration.
+// It uses actors.hpp to publish character poses, health and access after each tick.
 #pragma once
 #include "actors.hpp"
 
 namespace top::range {
 struct Procedure { Action action; Item supply; int ticks; };
-inline constexpr Procedure procedures[]{
+inline Procedure procedures[]{
     {Action::dress,Item::dressing,250},{Action::pressure,Item::pressure,350},
     {Action::tourniquet,Item::tourniquet,300},{Action::splint,Item::splint,500},
     {Action::seal,Item::seal,300}

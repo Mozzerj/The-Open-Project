@@ -1,3 +1,5 @@
+// presentation.hpp uses this file to present engine frames through the Vulkan backend.
+// It uses vulkan_frame.hpp to record and synchronise Vulkan frame work.
 #pragma once
 #include "vulkan_frame.hpp"
 #include <map>

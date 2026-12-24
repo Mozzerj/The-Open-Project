@@ -1,3 +1,5 @@
+// surface_data.hpp and range.cpp use this file to prepare smoke density and lighting data for the renderer.
+// It uses frame.hpp to describe a rendered frame independently of the graphics backend.
 #pragma once
 #include "frame.hpp"
 

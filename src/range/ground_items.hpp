@@ -1,3 +1,5 @@
+// simulation.hpp uses this file to test visibility and supported placement of dropped equipment.
+// It uses queries.hpp to compare terrain, body, vehicle and object intersections.
 #pragma once
 #include "queries.hpp"
 

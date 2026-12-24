@@ -1,3 +1,5 @@
+// Presentation draws each vehicle using the chassis pose and wheel contacts from VehiclePhysics.
+// carrier_model.hpp resolves packed parts. UtilityModel supplies geometry when art is absent.
 #pragma once
 #include "infantry.hpp"
 #include "frame.hpp"

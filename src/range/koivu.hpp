@@ -1,3 +1,5 @@
+// meridia.hpp and scene.hpp use this file to combine survey relief, erosion and road detail into playable terrain.
+// It uses finland.hpp to sample the winter road and its surface conditions.
 #pragma once
 #include "finland.hpp"
 #include "island.hpp"

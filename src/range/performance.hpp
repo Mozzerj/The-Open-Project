@@ -1,3 +1,5 @@
+// windows.cpp uses this file to record frame, simulation and wheel measurements.
+// It uses Windows timing counters and CSV streams for local diagnostics.
 #pragma once
 #include <iomanip>
 #include <sstream>
@@ -37,7 +39,7 @@ public:
     Meter overlay;
     void startPhase() { reset(threadTime()); }
     Performance(bool benchmarking=false) {
-        traction<<"frame,wheel,x,z,speed_mps,rpm,gear,low,locked,soft,throttle,rolling,belly,contact,load_n,slip,side_slip,grip,drag,material,depth_mm,packing,churn,contact_x,contact_z,pressure_kpa,patch_m,sliding_mps,travel_m,fuel_l,engine_c\n";
+        traction<<"frame,wheel,x,z,speed_mps,rpm,gear,low,locked,soft,throttle,rolling,belly,contact,load_n,slip,side_slip,grip,drag,material,depth_mm,packing,churn,contact_x,contact_z,pressure_kpa,patch_m,sliding_mps,travel_m,fuel_l,engine_c,charge_ah\n";
         frames<<"frame,ticks,prepare,record,wait,soil,terrain,rigid,visibility,collision,solve,uploads,"
                 "allocations,bytes,soilBytes,sections,patches,gpuFrame,backlog_ms,"
               <<(benchmarking ? "frame_ms" : "previous_interval_ms")
@@ -81,7 +83,7 @@ public:
                     <<','<<s.rolling<<','<<s.belly<<','<<wheel.contact<<','<<a.load<<','<<wheel.slip
                     <<','<<wheel.sideSlip<<','<<a.grip<<','<<a.drag<<','<<a.material<<','<<a.depth
                     <<','<<a.packing<<','<<a.churn<<','<<a.x<<','<<a.z<<','<<a.pressure
-                    <<','<<a.patch<<','<<a.sliding<<','<<wheel.travel<<','<<v.fuel<<','<<v.temperatureC<<'\n';
+                    <<','<<a.patch<<','<<a.sliding<<','<<wheel.travel<<','<<v.fuel<<','<<v.temperatureC<<','<<v.chargeAh<<'\n';
         }
         if(stats.gpuMs>=0) { gpu+=stats.gpuMs; ++stamps; }
         if(elapsed<1000) return;

@@ -1,3 +1,5 @@
+// The inventory menu uses the body preview to select a treatment region under the pointer.
+// Session supplies current pose and injuries so the preview matches the simulated character.
 #pragma once
 #include "session.hpp"
 

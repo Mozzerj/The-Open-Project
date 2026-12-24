@@ -1,3 +1,5 @@
+// actors.hpp uses this file to advance a fallen body and reconstruct its joint pose.
+// It uses animation.hpp to solve a shared skeleton for world and first-person poses.
 #pragma once
 #include "animation.hpp"
 #include "world.hpp"

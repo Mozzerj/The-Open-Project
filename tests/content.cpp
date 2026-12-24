@@ -1,3 +1,5 @@
+// The regression runner checks package isolation and mod behaviour here.
+// Temporary manifests exercise the real registry, inventory and fallback geometry.
 #include "../src/range/content.hpp"
 #include "../src/range/vehicle_view.hpp"
 #include <chrono>
@@ -18,7 +20,7 @@ struct Workspace {
 }
 int main() {
     data::Library official;
-    check(official.missions.size()==6,"Stock mission count");
+    check(official.missions.size()==7,"Stock mission count");
     auto& grid=official.missions.at("core.grid");
     grid.install();
     for(size_t i=0;i<items.size();++i) {
@@ -41,6 +43,51 @@ int main() {
     rec.values["part.gearbox.input"]="missing";
     rejects([&]{ Assembly::compile(rec); });
     Workspace temp;
+    // A total conversion may have a different namespace and no base manifest.
+    auto folder=temp.path/"standalone"/"replacement";
+    fs::create_directories(folder);
+    fs::copy("assets",folder,fs::copy_options::recursive);
+    std::ifstream input("assets/package.json");
+    std::string text{std::istreambuf_iterator<char>(input),{}};
+    for(size_t i=0;(i=text.find("\"core",i))!=text.npos;i+=5) text.replace(i,5,"\"north");
+    std::ofstream(folder/"package.json")<<text;
+    data::Library alternate(temp.path/"absent.json",folder.parent_path());
+    check(!alternate.catalog.packages.contains("core"),"Base package was still loaded");
+    auto& workshop=alternate.missions.at("north.sandbox");
+    workshop.install();
+    auto flat=std::make_unique<Scene>(workshop.layout,false);
+    workshop.prepare(*flat);
+    check(flat->world.vehicles && flat->world.initialVehicle.spec().count==6 &&
+          flat->world.initial.size()==1 && !flat->world.rangeActors,"Standalone workshop");
+    auto truckCopy=flat->world.initialVehicle;
+    check(truckCopy.body.pose.o.x==2 && truckCopy.body.pose.o.z==19,"Package vehicle spawn");
+    truckCopy.chargeAh=0;
+    truckCopy.startEngine();
+    check(!truckCopy.running,"Empty battery started engine");
+    truckCopy.chargeAh=2;
+    truckCopy.startEngine();
+    check(truckCopy.running && truckCopy.chargeAh<2 && !flat->world.initialVehicle.running,"Starter isolation");
+    auto& dusk=alternate.missions.at("north.dusk");
+    dusk.install();
+    Inventory mixed(true);
+    int worn=mixed.first(Store::head),spare=mixed.count()-1;
+    int guard=mixed.first({Store::head,RangeStock::host(1)});
+    check(mixed.record(worn)->key=="north.helmet" && mixed.record(spare)->key=="north.light_helmet" &&
+          mixed.definition(guard)==mixed.definition(spare) && mixed.grams(spare)==980 &&
+          mixed.grams(worn)==1340 && mixed.kind(worn)==mixed.kind(guard),"Multiple definitions for one role");
+    check(mixed.move({worn,Store::head,Store::crate},true)==Result::ok &&
+          mixed.move({spare,Store::crate,Store::head},true)==Result::ok &&
+          mixed.record(mixed.first(Store::head))->key=="north.light_helmet","Variant transfer");
+    auto training=std::make_unique<Scene>(dusk.layout,false);
+    dusk.prepare(*training);
+    check(training->world.initial.size()==9 && training->world.initial[5].support==4 &&
+          training->world.timeline && training->world.timeline->front().tick==0,"Object placement and timeline");
+    fs::remove(folder/"terrain.rgb");
+    rejects([&]{data::Library missing(folder/"package.json");});
+    data::Library headless(folder/"package.json",{},false);
+    check(headless.missions.at("north.grid").stock->entries.size()==25,"Headless package");
+    grid.install();
+    check(mixed.record(spare)->key=="north.light_helmet","Session lost its definitions");
     auto mods=temp.path/"Mods";
     fs::create_directories(mods/"north");
     auto mod=mods/"north/package.json";
@@ -98,6 +145,12 @@ int main() {
     auto bad=mods/"bad.json";
     for(auto text:{
         R"({"id":"north","version":"1","definitions":{"a":{"kind":"assembly"}}})",
+        R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
+             "kit":{"preset":"core.kit","stock.017":"rifle primary 000"},
+             "demo":{"preset":"core.grid","loadout":"b.kit"}}})",
+        R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
+             "kit":{"preset":"core.kit","stock.999":"helmet head player"},
+             "demo":{"preset":"core.grid","loadout":"b.kit"}}})",
         R"({"id":"b","version":"1","requires":{"core":"2"},"definitions":{"a":{"kind":"assembly"}}})",
         R"({"id":"b","version":"1","definitions":{"a":{"preset":"b.a"}}})",
         R"({"id":"b","version":"1","definitions":{"a":{"preset":"core.helmet"}}})",
@@ -106,5 +159,7 @@ int main() {
         std::ofstream(bad)<<text;
         rejects([&]{data::Library broken("assets/package.json",mods);});
     }
+    data::Library filtered("assets/package.json",mods,true,{"bad.json"});
+    check(filtered.missions.contains("north.demo"),"Disabled package was still loaded");
     std::cout<<"PASS packages, stock data, mod mission, assembly, isolation and validation\n";
 }

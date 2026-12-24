@@ -1,11 +1,14 @@
+// content.hpp uses this file to validate named mechanical connections and evaluate the unloaded bench.
+// It uses catalog.hpp to resolve package dependencies, namespaces and preset inheritance.
 #pragma once
 #include "catalog.hpp"
 #include <array>
 
 namespace top::content {
 struct Part {
-    std::string id,type,mesh;
-    int input=-1;
+    std::string id,type,mesh,role;
+    int input=-1,starter=-1;
+    float capacityAh{},initialAh{},startAh{},chargeA{};
     std::array<float,3> centre{},half{};
     float idle{},maximum{},ratio=1,torque{},idleBurn{},burn{},cold{},hot{},seconds{},litres{};
 };
@@ -33,6 +36,7 @@ struct Assembly {
             auto& n=nodes.at(name);
             Part p;
             p.id=name; p.type=n.require("type"); p.mesh=n.get("mesh");
+            if(p.type=="seat") p.role=n.require("role");
             auto value=[&](std::string k,double lo,double hi){return float(n.number(k,lo,hi));};
             for(int a=0;a<3;++a) {
                 std::string k(1,"xyz"[a]);
@@ -42,7 +46,12 @@ struct Assembly {
                     p.half[a]=value("h"+k,.001,500);
             }
             std::string source;
-            if(p.type=="tank") p.litres=value("litres",.01,1000000);
+            if(p.type=="battery") {
+                p.capacityAh=value("capacity_ah",.01,100000);
+                p.initialAh=value("charge_ah",0,p.capacityAh);
+                p.startAh=value("start_ah",0,p.capacityAh);
+                p.chargeA=value("charge_a",0,10000);
+            } else if(p.type=="tank") p.litres=value("litres",.01,1000000);
             else if(p.type=="engine") {
                 source="tank";
                 p.idle=value("idle_rpm",1,100000);
@@ -60,9 +69,9 @@ struct Assembly {
             else if(p.type=="wheel") source="axle";
             else check(p.type=="door" || p.type=="seat" || p.type=="box",n.id+" unsupported component "+p.type);
             static const std::map<std::string,std::set<std::string>> fields{
-                {"tank",{"litres"}},{"engine",{"idle_rpm","max_rpm","torque_nm","idle_lph","loaded_lph","ambient_c","operating_c","thermal_seconds"}},
+                {"tank",{"litres"}},{"battery",{"capacity_ah","charge_ah","start_ah","charge_a"}},{"engine",{"starter","idle_rpm","max_rpm","torque_nm","idle_lph","loaded_lph","ambient_c","operating_c","thermal_seconds"}},
                 {"axle",{"radius_m","width_m","wheel_kg","pressure_kpa","reduced_kpa","brake_nm","parking_nm","second_steer_rad","low_ratio"}},
-                {"transmission",{"ratio"}},{"seat",{"role"}},{"door",{"angle_rad"}},{"box",{"damage","colour"}}};
+                {"transmission",{"ratio"}},{"seat",{"role","facing_rad"}},{"door",{"angle_rad"}},{"box",{"damage","colour"}}};
             static const std::set<std::string> common{"type","input","slot","mesh","x","y","z","hx","hy","hz"};
             for(auto& [key,v]:n.values)
                 check(common.contains(key) || (fields.contains(p.type) && fields.at(p.type).contains(key)),n.id+" unknown field "+key);
@@ -70,6 +79,10 @@ struct Assembly {
                 p.input=self(self,n.require("input"));
                 check(result.parts.at(p.input).type==source,n.id+" expects "+source);
             } else check(!n.values.contains("input"),n.id+" has no power input");
+            if(p.type=="engine" && n.values.contains("starter")) {
+                p.starter=self(self,n.require("starter"));
+                check(result.parts.at(p.starter).type=="battery",n.id+" starter expects battery");
+            }
             active.erase(name);
             int i=int(result.parts.size());
             result.indices.emplace(name,i);

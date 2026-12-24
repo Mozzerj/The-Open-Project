@@ -1,3 +1,5 @@
+// audio_events.hpp and soldier.hpp use this file to sample the training patrol route and guard pose.
+// It uses animation.hpp to solve a shared skeleton for world and first-person poses.
 #pragma once
 #include "animation.hpp"
 
@@ -10,7 +12,7 @@ inline Step route(int n) {
     int k=(n%32+32)%32;
     int stride=k<16 ? std::min(k,12) : std::max(28-k,0);
     float yaw=(std::clamp(k-12,0,4)+std::clamp(k-28,0,4))*(pi/4);
-    return {{-2.35f,0,6.6f+.59f*stride},yaw};
+    return {human.patrol+Vec{0,0,human.stride*stride},yaw};
 }
 inline Frame footprint(int n) {
     auto step=route(n);
@@ -20,8 +22,8 @@ inline Frame footprint(int n) {
 // The broad movement hull follows the centre of the stride. Shoulder
 // sway is confined to the pose used for rendering and contact tests.
 inline Vec anchor(Role actor,std::int64_t tick) {
-    if(actor==Role::casualty) return {1.94f,0,17.53f};
-    if(actor==Role::guard) return {2.35f,0,13.55f};
+    if(actor==Role::casualty) return human.casualty;
+    if(actor==Role::guard) return human.guard;
     int n=int((tick/strideTicks)%32);
     Vec a=route(n).pos;
     return blend((route(n-1).pos+a)*.5f,(a+route(n+1).pos)*.5f,float(tick%strideTicks)/strideTicks);
@@ -45,14 +47,14 @@ inline Motion sampleMotion(Role actor,std::int64_t tick) {
         auto from=footprint(n-1),to=footprint(n+1);
         float start=route(n-1).yaw,end=route(n+1).yaw;
         if (end<start) end+=2*pi;
-        Vec foot=blend(from.o,to.o,ease(f))+Vec{0,.115f*wave,0};
+        Vec foot=blend(from.o,to.o,ease(f))+Vec{0,human.lift*wave,0};
         boots[1-n%2]=Frame{foot}.turn(start+(end-start)*ease(f)).pitch(.24f*wave*std::sin(2*pi*f));
         // Look into each turn before the shoulders and feet follow.
         float turn=std::fmod(t,8.f);
         lead=.61f*(ease((turn-5.4f)/.62f)-ease((turn-7.1f)/.76f));
         twist=.09f*std::cos(2*pi*t);
-        bob=.029f*wave;
-        root.o=root.o+root.x*(-.036f*std::sin(2*pi*t));
+        bob=human.bob*wave;
+        root.o=root.o+root.x*(-human.sway*std::sin(2*pi*t));
     } else {
         root=Frame{anchor(actor,tick)}.turn(-.48f);
         for(int i:{0,1}) boots[i]=root.at({i ? .185f : -.185f,.105f,i ? .14f : -.14f});

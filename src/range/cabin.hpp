@@ -1,3 +1,5 @@
+// crew.hpp uses this file to offer reachable doors, hatches and seats to any character.
+// It uses queries.hpp to compare terrain, body, vehicle and object intersections.
 #pragma once
 #include "queries.hpp"
 
@@ -19,7 +21,7 @@ inline float vehicleYaw(const Truck& v) {
     return std::atan2(v.body.pose.z.x,-v.body.pose.z.z);
 }
 inline bool floorSpace(Vec p,const VehicleSpec& spec) {
-    if(std::abs(p.x)>.955f || p.z< -1.40f || p.z>1.65f) return false;
+    if(std::abs(p.x)>spec.aisleHalf || p.z<spec.aisleRear || p.z>spec.aisleFront) return false;
     for(int i=0;i<spec.capacity;++i) {
         auto d=p-spec.seats[i];
         if(std::abs(d.x)<.365f && std::abs(d.z)<.348f) return false;

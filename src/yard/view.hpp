@@ -1,3 +1,5 @@
+// windows.cpp and yard.cpp use this file to project the early yard movement experiment onto the window.
+// It uses world.hpp to advance the early yard movement experiment.
 #pragma once
 
 #include "world.hpp"

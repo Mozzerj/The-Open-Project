@@ -1,3 +1,5 @@
+# The portable build uses this to stage the player and offline creator.
+# It copies compiled assets and embeds the preset manifest before writing a clean archive.
 """Assemble a clean portable archive. Never include the player's local mods or settings."""
 import json
 import shutil

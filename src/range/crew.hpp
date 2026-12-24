@@ -1,3 +1,5 @@
+// simulation.hpp uses this file to apply boarding, seating, cargo and control requests for players and AI.
+// It uses actors.hpp to publish character poses, health and access after each tick.
 #pragma once
 #include "actors.hpp"
 #include "object_physics.hpp"
@@ -25,7 +27,7 @@ inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterM
     }
     if(std::abs(along)<=v.spec().halfLength-.57f && std::abs(side)>1 && std::abs(side)<2.6f) {
         if(side>0 && !v.occupants[0]) options.add(Action::drive);
-        if(!v.occupants[side>0 ? 2 : 1] || (side<0 && !v.occupants[3])) options.add(Action::ride);
+        if(v.passenger(side>0)>=0) options.add(Action::ride);
     }
     return options;
 }
@@ -222,14 +224,14 @@ struct CrewStep {
                 if(use.action==Action::drive || use.action==Action::ride ||
                    use.action==Action::commander || use.action==Action::gunner) {
                     bool leftSide=infantry::dot(m.feet-f.o,f.x)>0;
-                    seat=v.spec().walkable ? use.target.mount : use.action==Action::drive ? 0 : leftSide ? 2 : v.occupants[1] ? 3 : 1;
-                    if(v.occupants[seat]) return;
+                    seat=v.spec().walkable ? use.target.mount : use.action==Action::drive ? 0 : v.passenger(leftSide);
+                    if(seat<0 || seat>=v.spec().capacity || v.occupants[seat]) return;
                     v.occupants[seat]=host;
                     m.cabin=false;
                     m.aisle=m.deck;
                     m.deck=v.spec().seats[seat];
                     if(!seat) {
-                        v.running=v.fuel>0 && v.condition[0]>0 && v.condition[1]>0;
+                        v.startEngine();
                         v.direction=1;
                         v.park=false;
                     }

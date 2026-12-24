@@ -1,3 +1,5 @@
+// frame.hpp and presentation.hpp use this file to rebuild visible mesh patches affected by terrain deformation.
+// It uses soil.hpp to accumulate wheel and foot pressure into sparse terrain changes.
 #pragma once
 #include "soil.hpp"
 #include "mesh.hpp"

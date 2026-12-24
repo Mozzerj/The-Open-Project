@@ -1,3 +1,5 @@
+// The Windows launcher and automated suite use this to detect gameplay regressions.
+// It exercises the shared range simulation and replay without opening a window.
 #include "../src/range/interaction_view.hpp"
 #include "../src/range/scene.hpp"
 #include "../src/range/first_person.hpp"

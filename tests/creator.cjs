@@ -1,3 +1,5 @@
+// Content developers run this to check exports without installing browser automation.
+// Node executes the shipped editor logic against lightweight form controls and the stock presets.
 // Optional Node check. Exercise the actual offline editor logic without a browser.
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const source=fs.readFileSync("tools/Creator.html","utf8").split("<script>")[1].split("</script>")[0];

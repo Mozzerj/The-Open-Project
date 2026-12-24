@@ -1,3 +1,5 @@
+// infantry.hpp uses this file to assemble weapon and optic geometry from reusable primitives.
+// It uses shapes.hpp to emit consistently wound primitives for meshes and collision.
 #pragma once
 #include "shapes.hpp"
 #include <utility>

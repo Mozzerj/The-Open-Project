@@ -1,3 +1,5 @@
+// physiology.hpp uses this file to trace wound paths through joint-local volumes.
+// It uses animation.hpp to solve a shared skeleton for world and first-person poses.
 #pragma once
 #include "animation.hpp"
 #include <functional>
@@ -20,18 +22,22 @@ struct Section {
 
 template<class Visit>
 void anatomy(const Pose& p,Visit visit) {
-    visit(Section{Part::head,Region::head,0,p.head,{0,0,.01f},{.12f,.148f,.137f}});
-    visit(Section{Part::neck,Region::head,0,p.chest,{0,.504f,0},{.067f,.045f,.07f}});
-    visit(Section{Part::chest,Region::torso,0,p.chest,{0,.22f,0},{.202f,.26f,.158f}});
-    visit(Section{Part::pelvis,Region::torso,0,p.pelvis,{},{.19f,.13f,.132f}});
+    auto section=[&](Part part,Region region,int side,const Frame& joint) {
+        const auto& box=human.hit[int(part)];
+        visit(Section{part,region,side,joint,box.centre,box.radius});
+    };
+    section(Part::head,Region::head,0,p.head);
+    section(Part::neck,Region::head,0,p.chest);
+    section(Part::chest,Region::torso,0,p.chest);
+    section(Part::pelvis,Region::torso,0,p.pelvis);
     for(int i:{0,1}) {
-        int side=i ? 1 : -1;
-        visit(Section{Part::upperArm,Region::arm,side,p.sleeve[i],{0,-.16f,0},{.082f,.19f,.085f}});
-        visit(Section{Part::forearm,Region::arm,side,p.forearm[i],{0,-.17f,0},{.061f,.18f,.066f}});
-        visit(Section{Part::hand,Region::arm,side,p.hand[i],{},{.054f,.057f,.064f}});
-        visit(Section{Part::thigh,Region::leg,side,p.thigh[i],{0,-.21f,0},{.096f,.24f,.104f}});
-        visit(Section{Part::shin,Region::leg,side,p.shin[i],{0,-.21f,0},{.077f,.22f,.083f}});
-        visit(Section{Part::foot,Region::leg,side,p.boot[i],{0,-.02f,.04f},{.073f,.085f,.137f}});
+        int side=i?1:-1;
+        section(Part::upperArm,Region::arm,side,p.sleeve[i]);
+        section(Part::forearm,Region::arm,side,p.forearm[i]);
+        section(Part::hand,Region::arm,side,p.hand[i]);
+        section(Part::thigh,Region::leg,side,p.thigh[i]);
+        section(Part::shin,Region::leg,side,p.shin[i]);
+        section(Part::foot,Region::leg,side,p.boot[i]);
     }
 }
 
@@ -126,7 +132,7 @@ struct WoundPath {
             float loss=severity*(.001f+depth*.006f);
             if(mask&vessel) loss+=severity*.014f;
             if(mask&(liver|spleen|kidney|heart)) loss+=severity*.007f;
-            add(Wound{s.part,s.side,entry,entry+delta,mask,severity,loss,tick});
+            add(Wound{s.part,s.side,entry,entry+delta,mask,severity,loss*human.bloodLoss,tick});
             energy-=depth/.62f+((mask&bone) ? .19f : 0.f);
         }
     }

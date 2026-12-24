@@ -1,3 +1,5 @@
+// surface_data.hpp uses this file to draw the range review sheet when the shot group changes.
+// It uses lettering.hpp to draw compact labels without a platform font dependency.
 #pragma once
 #include "lettering.hpp"
 #include <vector>

@@ -1,3 +1,5 @@
+// card.hpp and frame.hpp use this file to map shot locations to target panels and score groups.
+// It uses math.hpp to share vector operations, bounds and intersection tests.
 #pragma once
 #include "math.hpp"
 #include <cstdint>

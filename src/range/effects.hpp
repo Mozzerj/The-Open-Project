@@ -1,3 +1,5 @@
+// presentation.hpp and range.cpp use this file to advance independent client effects for each impact.
+// It uses particles.hpp to emit and integrate short-lived visual particles.
 #pragma once
 #include "particles.hpp"
 

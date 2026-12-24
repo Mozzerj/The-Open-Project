@@ -1,3 +1,5 @@
+// Vehicle profiling uses this to measure how terrain changes under traffic.
+// It advances the linked vehicle backend over a controlled surface.
 // Isolate a loaded Jolt world and the soil commit, excluding rendering.
 #include "../src/range/scene.hpp"
 #include <iostream>

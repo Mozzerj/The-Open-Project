@@ -1,3 +1,5 @@
+// The regression runner compares equivalent official and community drives here.
+// Benchmark supplies identical input to the actual Jolt simulation.
 #include "../src/range/benchmark.hpp"
 #include "../src/range/content.hpp"
 #include "../src/peak_memory.hpp"
@@ -16,6 +18,7 @@ static auto drive(const data::Mission& mission) {
     mission.install();
     auto start=Clock::now();
     auto scene=std::make_unique<Scene>(mission.layout);
+    mission.prepare(*scene);
     auto test=std::make_unique<Benchmark>(*scene);
     auto ready=Clock::now();
     for(int i=0;i<600;++i) test->step();

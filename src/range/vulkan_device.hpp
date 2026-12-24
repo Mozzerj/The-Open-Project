@@ -1,3 +1,5 @@
+// vulkan_resources.hpp uses this file to select a Vulkan device and manage queues and presentation.
+// It uses Vulkan handles and platform surface APIs to negotiate device support.
 #pragma once
 #ifdef _WIN32
 #define VK_USE_PLATFORM_WIN32_KHR

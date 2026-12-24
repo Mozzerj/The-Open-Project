@@ -1,3 +1,5 @@
+# The regression runner uses this to catch excess retained storage.
+# It measures the spatial test binary across changing query workloads.
 """Measure retained output capacity across sparse, clustered and dispersed scenes."""
 import csv
 from datetime import datetime, timezone

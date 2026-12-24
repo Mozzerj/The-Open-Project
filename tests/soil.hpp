@@ -1,3 +1,5 @@
+// The range test includes these checks for deformation and replay.
+// It applies known contact loads to real soil tiles and compares the changed state.
 void checkSoil() {
     Scene scene(Scene::Layout::grid,false);
     auto w=scene.world;

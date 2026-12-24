@@ -1,3 +1,5 @@
+// vulkan_renderer.hpp uses this file to record and synchronise Vulkan frame work.
+// It uses vulkan_pipeline.hpp to bind shaders and construct graphics pipelines.
 #pragma once
 #include "vulkan_pipeline.hpp"
 

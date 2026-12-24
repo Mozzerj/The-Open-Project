@@ -1,3 +1,5 @@
+// vehicle_view.hpp uses this file to attach named rigid meshes to the hull, seats and moving panels.
+// It uses session_assets.hpp to hold the selected visual resources and starting object data.
 #pragma once
 #include "session_assets.hpp"
 #include "rigid_asset.hpp"

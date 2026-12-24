@@ -1,3 +1,5 @@
+// Presentation projects nearby actions and scroll choices onto the display.
+// Session supplies the focused interaction and its world anchor so prompts follow their targets.
 #pragma once
 #include "session.hpp"
 

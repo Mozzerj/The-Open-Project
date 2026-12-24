@@ -1,3 +1,5 @@
+// capabilities.hpp uses this file to describe target identity, sites and possible actions.
+// It uses small value types so input and replay share a stable command format.
 #pragma once
 #include <algorithm>
 #include <array>

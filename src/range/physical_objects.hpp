@@ -1,3 +1,5 @@
+// World queries and object physics share these boxes so reach, obstruction and contact agree.
+// Vector maths transforms between local and world space. Capability flags constrain available actions.
 #pragma once
 #include "animation.hpp"
 #include <span>

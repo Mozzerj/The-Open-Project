@@ -1,3 +1,5 @@
+// content.hpp and simulation.hpp use this file to sequence magazine handoffs, clearance checks and discharge.
+// It uses player.hpp to collect character commands and equipment-dependent movement state.
 #pragma once
 #include "player.hpp"
 #include <cstdint>
@@ -11,18 +13,21 @@ struct Rifle {
     static inline int reloadTime=150, interval=minimumInterval;
     // Remaining ticks at the two hand-offs in the existing low reload.
     static inline int removeAt=111, resumeAt=75, insertAt=39;
+    int duration=reloadTime,spacing=interval;
+    int removal() const {return duration*74/100;}
     int fetching{},incoming=Inventory::none;
     int removals{},insertions{};
     bool discard{},halfStep{};
     bool startReload(const Inventory& kit,int id,bool drop=false) {
-        if(loading || !kit.hasRifle() || !kit.magazine(id) ||
+        if(loading || !kit.hasRifle() || !kit.compatible(id) ||
            !kit.stowed(kit.where(id)) || !kit.rounds(id)) return false;
         if(!drop && kit.seated()!=Inventory::none && kit.returnSlot()==Store::none) return false;
         halfStep=false;
         discard=drop && kit.seated()!=Inventory::none;
         incoming=id;
         fetching=kit.access(kit.where(id));
-        loading=kit.seated()==Inventory::none ? resumeAt : reloadTime;
+        duration=kit.info(kit.primary()).reload;
+        loading=kit.seated()==Inventory::none ? duration/2 : duration;
         return true;
     }
     int ammo(const Inventory& kit) const { return kit.loaded()+int(kit.chamber()!=0); }
@@ -41,10 +46,10 @@ struct Rifle {
             incoming=Inventory::none;
         } else if (loading && limits.hands()==1 && (halfStep=!halfStep)) {
             // Both hand-offs still occur once, at the same pose fractions.
-        } else if (loading==resumeAt && fetching) --fetching;
+        } else if (loading==duration/2 && fetching) --fetching;
         else if (loading) {
             --loading;
-            if (loading==removeAt) {
+            if (loading==removal()) {
                 if(!kit.removeMagazine(discard ? dropPoint : std::nullopt)) {
                     loading=fetching=0;
                     incoming=Inventory::none;
@@ -54,7 +59,7 @@ struct Rifle {
                 discard=false;
                 ++removals;
             }
-            if (loading==insertAt) {
+            if (loading==duration*26/100) {
                 if(!kit.insertMagazine(incoming)) {
                     loading=0;
                     incoming=Inventory::none;
@@ -83,13 +88,14 @@ struct Rifle {
         bool trigger=ready && !blocked && p.lowered==0 && input.fire && !cooldown;
         if (trigger && !kit.chamber()) ++emptyClicks;
         if (trigger && kit.chamber()) {
-            p.kick+=(.024f-.010f*p.aim)*(parts.brake ? .78f : 1.f)*(parts.grip && limits.hands()==2 ? .88f : 1.f)
+            const auto& weapon=kit.info(kit.primary());
+            p.kick+=weapon.recoilScale*(.024f-.010f*p.aim)*(parts.brake ? .78f : 1.f)*(parts.grip && limits.hands()==2 ? .88f : 1.f)
                     *(1+limits.instability(p.supported));
             auto ammo=ammoType(kit.chamber());
             ++shots;
             kit.cycle();
-            cooldown=interval;
-            return Discharge{eye+offset,dir*launchSpeed[int(ammo)],ammo};
+            cooldown=spacing=weapon.interval;
+            return Discharge{eye+offset,dir*weapon.speed[int(ammo)],ammo};
         }
         return std::nullopt;
     }

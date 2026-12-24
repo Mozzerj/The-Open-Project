@@ -1,3 +1,5 @@
+// Terrain profiling uses this to measure soil update costs.
+// It drives repeatable contacts through the soil solver to isolate deformation work.
 #include <Jolt/Jolt.h>
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Core/Factory.h>

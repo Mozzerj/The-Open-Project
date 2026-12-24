@@ -1,3 +1,5 @@
+// contact_view.hpp and queries.hpp use this file to find the nearest indexed static triangle and its surface type.
+// It uses player.hpp to collect character commands and equipment-dependent movement state.
 #pragma once
 #include "player.hpp"
 #include <cstdint>

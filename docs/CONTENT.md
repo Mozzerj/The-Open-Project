@@ -1,5 +1,7 @@
 # Starting the game and adding content
 
+Historical first pass. See [the current migration status](MIGRATION.md).
+
 First implementation · 24 December 2026 · [Current package guide](PACKAGES.md)
 
 The approved sequence below records the delivery boundaries. Later design

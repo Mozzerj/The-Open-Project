@@ -1,3 +1,5 @@
+// actors.hpp and entities.cpp use this file to publish only dirty entity rows after a successful batch.
+// It uses batch.hpp to partition bounded work across the host's worker pool.
 #pragma once
 
 #include "batch.hpp"

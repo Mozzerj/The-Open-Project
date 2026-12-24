@@ -1,3 +1,5 @@
+# Developers and the Windows diagnostic launcher use this regression runner.
+# It calls the platform compiler, graphics tests and workload validators from the repository root.
 """Build and test from any directory. Use a VS developer prompt on Windows."""
 from pathlib import Path
 import argparse

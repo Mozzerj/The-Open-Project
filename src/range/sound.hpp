@@ -1,4 +1,7 @@
+// audio_events.hpp and audio_windows.hpp use this file to mix positioned sound events for the current listener.
+// It uses session_assets.hpp to hold the selected visual resources and starting object data.
 #pragma once
+#include "session_assets.hpp"
 #include "player.hpp"
 #include <cstdint>
 #include <vector>
@@ -124,6 +127,7 @@ public:
     std::size_t droppedVoices() const { return dropped; }
     void clear() { voices={}; }
     bool start(Cue cue,float level,Vec source,const Player& listener,float extraPath=0) {
+        level*=resources.levels.at(size_t(cue));
         for (auto& v:voices) if (!v.active) {
             float path=distanceTo(source-listener.camera())+extraPath;
             v={true,cue,source,level,-int(path*sampleRate/343.f),spatialise(listener,source,level)};

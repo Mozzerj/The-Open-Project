@@ -1,3 +1,5 @@
+# The test runner and timing scripts use this to reject inconsistent probe results.
+# It launches the probe and validates work counts before timings can be compared.
 """Validate workload and telemetry on Linux or Windows."""
 from pathlib import Path
 import subprocess

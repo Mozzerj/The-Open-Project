@@ -1,3 +1,5 @@
+// assembly.hpp uses this file to resolve package dependencies, namespaces and preset inheritance.
+// It uses filesystem paths for discovery and ordered tables for deterministic resolution.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -5,6 +7,8 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
+#include <cstdint>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -106,6 +110,23 @@ struct Record {
         return int(v);
     }
 };
+// Stable names cross package and save boundaries. Runtime instances keep
+// only a compact index into the immutable table owned by their session.
+template<class T> struct Definitions {
+    std::vector<T> rows;
+    std::map<std::string,int> keys;
+    int insert(std::string id,T value) {
+        int index=int(rows.size());
+        check(keys.emplace(id,index).second,"Duplicate definition "+id);
+        rows.push_back(std::move(value));
+        return index;
+    }
+    int find(const std::string& id) const {
+        auto it=keys.find(id);
+        check(it!=keys.end(),"Unresolved definition "+id);
+        return it->second;
+    }
+};
 struct Package {
     std::string id,version;
     Fields dependencies;
@@ -176,9 +197,17 @@ struct Catalog {
             reference(id,base);
             auto& parent=resolve(base);
             output.values=parent.values;
+            // A resource alias keeps the declaring package's base directory.
+            if(parent.get("kind")=="resource" && !def.values.contains("path")) output.directory=parent.directory;
             check(def.get("kind",parent.get("kind"))==parent.get("kind"),id+" changes preset type");
         }
-        for(auto& [k,v]:def.values) if(k!="preset") output.values[k]=v;
+        for(auto& [k,v]:def.values) if(k.starts_with("remove.")) {
+            check(v=="true" && !base.empty(),id+" invalid component removal");
+            auto prefix="part."+k.substr(7)+".";
+            check(std::erase_if(output.values,[&](auto& pair){return pair.first.starts_with(prefix);})>0,
+                  id+" missing inherited part "+k);
+        }
+        for(auto& [k,v]:def.values) if(k!="preset" && !k.starts_with("remove.")) output.values[k]=v;
         check(output.values.size()<=4096,id+" has too many fields");
         output.require("kind");
         visiting.erase(id);
@@ -199,6 +228,8 @@ struct Catalog {
         for(auto& [id,p]:packages) for(auto& entry:p.definitions) resolve(id+"."+entry.first);
     }
 };
+// Resolve a complete set before the caller publishes it. Registry objects
+// contain no open streams, renderer handles or mutable gameplay state.
 inline std::vector<fs::path> manifests(const fs::path& root) {
     std::vector<fs::path> paths;
     if(fs::is_directory(root)) for(auto& entry:fs::directory_iterator(root)) {

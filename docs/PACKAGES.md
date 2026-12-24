@@ -6,7 +6,10 @@ Extract the entire ZIP to a writable folder on Windows x64 with a Vulkan driver.
 Open TheOpenProject.exe. Choose Play, select a mission and press Enter or click.
 Esc closes inventory first. Otherwise Esc offers to return to the menu.
 The menu saves display, scope, mute, performance and content profile options
-in profile.ini next to the player. The base game works offline.
+in profile.ini next to the player. The base game works offline. Content remembers individually disabled manifest
+paths in the profile. Re-enable dependencies before loading their dependants.
+A standalone replacement can supply its own complete package in Mods when
+assets/package.json is absent. Keep all of its referenced resources beside it.
 
 ## Create your first mod
 
@@ -56,8 +59,20 @@ Box parts add visible solid geometry in metres with centre x, y, z, half
 extents hx, hy, hz and a decimal RGB colour. Test your spawn clearance.
 
 Equipment mass is in grams and volume in tenths of a litre. One tick is
-10 milliseconds. Current adapters allow one definition per inventory role
-per session. The magazine and ammunition box use their existing capacities.
+10 milliseconds. A role selects behaviour. Multiple definitions with that
+role can coexist and each physical item keeps its definition when moved.
+Try Test range at dusk. Swap the issued helmet for the 980 g Light helmet
+in the supply crate. The guard also uses the light variant.
+
+- `item.helmet` selects a default. `actor.1.helmet` overrides it for the guard.
+- `stock.000` set to `mag well 017` puts a magazine into the rifle at entry 017.
+  Destinations can also be player or crate. Use unique zero-padded keys.
+- `issue.0.00` set to `rifle primary self` equips the patrol. Later issue rows
+  may reference an earlier row in the same issue list. Actor 2 is the casualty.
+- `supply.light` set to `core.light_helmet` adds a specific variant to the crate.
+- `mounts` lists compatible socket names. The well accepts a matching calibre.
+  Magazine and box capacity is 1–60 rounds.
+
 The rifle accepts intervals of at least 12 ticks and reloads of at least 30.
 Ammunition controls individual cartridge mass and launch speed in m/s.
 Stock models remain the default. Optional packed TOP1 meshes with a body
@@ -74,8 +89,12 @@ a ground axle. The simple preview assumes constant throttle, no external
 load and exponential warming. A dry tank stops the C++ test engine.
 The helicopter is an assembly test, with no flight or mission entry.
 
-For a drivable example choose carrier or utility. The layout determines the
-number and roles of seats, wheel count and door movement axes. Edit
+Try utility, six_wheel or carrier. Use 4, 6 or 8 wheel slots in pairs.
+Seat zero drives. Direct entry supports 1–10 seats and walk-in entry
+supports 2–10 with four mirrored panel definitions. Give each part a unique
+name and each indexed group contiguous slots starting at zero. A derived
+preset can drop an inherited part with `"remove.tail": true`. Update its
+links too. A starter can reference a battery with limited charge. Edit
 the named station anchors, hull collision boxes, engine and final drive.
 Wheel mounts link to the drive. The drive sets shared tyre dimensions,
 pressures, brake torque and low range. Keep the visual model in sync.
@@ -94,6 +113,16 @@ in the source repository accepts flat named glTF with its material convention.
 An explicit .mesh reference must exist beside the subfolder manifest.
 The carrier expects body, distant, cabin, turret, wheel, rolling, seat and
 the named panel parts. The default 4x4 uses its built-in geometric model.
+
+## World and mission placement
+
+Use the flat sandbox_world preset for an empty terrain base. Set vehicle_x
+and vehicle_z in metres on the world. Optional spawn_height_m on the
+vehicle offsets the chassis origin above terrain. A mission separately sets
+spawn_x, spawn_z and heading_rad for the player. Object support references
+must point to an earlier object. Use the grid world as a worked example.
+A mission can schedule `"at.0": "infantry on"` or `"at.500": "infantry off"`.
+These two commands run on simulation ticks. They do not execute arbitrary code.
 
 ## Current boundaries
 

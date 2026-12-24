@@ -1,3 +1,5 @@
+// client.hpp and range.cpp use this file to turn contact and movement changes into positional cues.
+// It uses range_cues.hpp to classify contact events for the visual and audio consumers.
 #pragma once
 #include "range_cues.hpp"
 #include "sound.hpp"

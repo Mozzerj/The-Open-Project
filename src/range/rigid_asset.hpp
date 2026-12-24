@@ -1,3 +1,5 @@
+// carrier_model.hpp and gear_models.hpp use this file to decode bounded indexed TOP1 meshes by part name.
+// It uses shapes.hpp to emit consistently wound primitives for meshes and collision.
 #pragma once
 #include "shapes.hpp"
 #include <fstream>

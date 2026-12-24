@@ -1,4 +1,6 @@
 @echo off
+rem Developers use this for native diagnostics and Build-Game.bat uses its portable branch.
+rem It locates MSVC and the SDK, builds Jolt and shaders, then runs or packages the client.
 setlocal EnableExtensions DisableDelayedExpansion
 set "TOP_PUSHED="
 set "TOP_ROOT=%~dp0"

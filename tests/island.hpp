@@ -1,3 +1,5 @@
+// The range regression includes these island continuity checks.
+// It samples survey cells and terrain seams through the production world functions.
 void checkIsland() {
     using namespace top::range::island;
     auto west=Axis::split(-.25);

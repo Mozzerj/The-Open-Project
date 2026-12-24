@@ -1,3 +1,5 @@
+// benchmark.hpp and replay.hpp use this file to advance authoritative gameplay and publish contacts in tick order.
+// It uses projectiles.hpp to advance shots and report their earliest contacts.
 #pragma once
 #include "projectiles.hpp"
 #include "object_physics.hpp"
@@ -88,7 +90,7 @@ struct RangeState {
     }
     bool interceptPlayer(const World& world,Vec start,Vec velocity,Vec dir,float limit) {
         if(limit<=0) return false;
-        auto body=rescues.localBody(player,world,inventory,float(weapon.loading)/Rifle::reloadTime);
+        auto body=rescues.localBody(player,world,inventory,float(weapon.loading)/weapon.duration);
         float entry=limit;
         infantry::Contact hit;
         body.trace(start,dir,0,entry,hit);
@@ -132,6 +134,7 @@ struct RangeState {
     }
     Score score;
     Contacts contacts;
+    size_t nextOrder{};
     void initialise(const World& w) {
         objects=w.initial;
         soil.area=w.soilArea;
@@ -148,7 +151,7 @@ struct RangeState {
     void fireStep(const World& world,const Sight& geometry,Input in) {
         Queries queries{world,geometry,actors.view(),objects};
         std::optional<Vec> drop;
-        if(weapon.discard && weapon.loading==Rifle::removeAt+1)
+        if(weapon.discard && weapon.loading==weapon.removal()+1)
             drop=loose(world,geometry).place(inventory.seated());
         if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.occupied() || player.pulling() || player.crossing.active() || player.stumble))
             flight.launch(shot->position,shot->velocity,shot->ammo);
@@ -156,7 +159,7 @@ struct RangeState {
             PersistentId soldierId=0;
             if(hit.vehiclePart>=0) {
                 auto& part=vehicles.truck.condition.at(hit.vehiclePart);
-                part=saturate(part-infantry::length(velocity)*(hit.vehiclePart==0 ? .0001f : .00095f));
+                part=saturate(part-infantry::length(velocity)*(hit.vehiclePart==0 ? vehicles.truck.spec().hullDamage : vehicles.truck.spec().moduleDamage));
             }
             if(hit.body) {
                 float cover=geometry.trace(point,dir,2.f);
@@ -176,6 +179,13 @@ struct RangeState {
     bool tick(const World& scene,const Sight& geometry,Input in,
               std::span<const infantry::MotionOrder> orders={}) {
         if(in.keys&~validKeys) return false;
+        if(in.keys&reset) nextOrder=0;
+        else if(scene.timeline) {
+            while(nextOrder<scene.timeline->size() && scene.timeline->at(nextOrder).tick<=contacts.tick) {
+                const auto& order=scene.timeline->at(nextOrder++);
+                in.toggleInfantry=actors.active!=order.infantry;
+            }
+        }
         if(objects.empty() || (in.keys&reset)) objects=scene.initial;
         std::optional<World> live;
         if(in.keys&reset) { vehicles={}; soil={}; vehicles.truck=scene.initialVehicle; }

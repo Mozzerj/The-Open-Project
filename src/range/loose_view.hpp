@@ -1,3 +1,5 @@
+// object_view.hpp and presentation.hpp use this file to place worn, dropped and airborne objects into the world view.
+// It uses gear_models.hpp to supply the same local item geometry to inventory and world views.
 #pragma once
 #include "gear_models.hpp"
 #include "projectiles.hpp"

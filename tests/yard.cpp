@@ -1,3 +1,5 @@
+// The regression suite keeps this small collision and replay reference.
+// It drives the yard world through a repeatable movement sequence.
 #include "../src/yard/view.hpp"
 #include <iostream>
 #include <stdexcept>

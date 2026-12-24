@@ -1,3 +1,5 @@
+// koivu.hpp uses this file to read the world survey and sample its terrain features.
+// It uses session_assets.hpp to hold the selected visual resources and starting object data.
 #pragma once
 #include "session_assets.hpp"
 #include <algorithm>

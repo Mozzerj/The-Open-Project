@@ -1,3 +1,5 @@
+// view.hpp uses this file to advance the early yard movement experiment.
+// It uses fixed_step.hpp to turn elapsed wall time into bounded simulation work.
 #pragma once
 
 #include "../fixed_step.hpp"

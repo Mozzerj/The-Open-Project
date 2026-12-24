@@ -1,4 +1,6 @@
 @echo off
+rem Windows-Test.bat and build.py call this to prepare the vehicle library.
+rem PowerShell extracts bundled Jolt sources. MSVC builds them and the engine adapter.
 setlocal
 set "OUT=build\jolt-5.3.0"
 if exist "%OUT%\Jolt.lib" goto :adapter

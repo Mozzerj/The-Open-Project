@@ -1,3 +1,5 @@
+// world.hpp uses this file to resolve steps, obstacles and supported climbing paths.
+// It uses player.hpp to collect character commands and equipment-dependent movement state.
 #pragma once
 #include "player.hpp"
 

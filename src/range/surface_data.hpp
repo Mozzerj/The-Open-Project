@@ -1,3 +1,5 @@
+// renderer.hpp and vulkan_resources.hpp use this file to provide material layers and visibility calculations to both backends.
+// It uses session_assets.hpp to hold the selected visual resources and starting object data.
 #pragma once
 #include "session_assets.hpp"
 #include "frame.hpp"

@@ -1,3 +1,5 @@
+// The island test option checks streaming work and memory here.
+// It requests survey regions through the same cell APIs used by the world.
 // Offline cold traversal of the whole survey, independent of camera and Jolt.
 #include "../src/range/meridia.hpp"
 #include <iostream>

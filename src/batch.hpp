@@ -1,3 +1,5 @@
+// changes.hpp and soil_view.hpp use this file to partition bounded work across the host's worker pool.
+// It uses standard threads and condition variables to join each batch.
 #pragma once
 
 #include <algorithm>

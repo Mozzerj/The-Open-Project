@@ -1,8 +1,12 @@
+// shell.hpp and content.cpp use this file to compile public package records into the selected session's typed settings.
+// It uses the catalogue for stable references and Assembly for checked power links.
 #pragma once
 #include "../content/assembly.hpp"
 #include "scene.hpp"
 #include "rifle.hpp"
 #include "vehicle.hpp"
+#include "care.hpp"
+#include <sstream>
 
 namespace top::range::data {
 using namespace top::content;
@@ -20,10 +24,35 @@ inline std::string resource(const Catalog& c,const Record& r,const std::string& 
 }
 inline Vec vector3(const std::array<float,3>& a) {return {a[0],a[1],a[2]};}
 inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=nullptr) {
-    check(r.require("role")== (walkable?"8x8":"4x4"),r.id+" incompatible chassis");
+    check(r.require("entry")== (walkable?"walk":"direct"),r.id+" invalid entry mode");
     VehicleSpec s=walkable ? carrier : utility;
+    s.authored=true;
+    s.halfWidth=float(r.number("half_width_m",.3,10));
+    s.halfLength=float(r.number("half_length_m",.5,20));
+    s.bellyHeight=float(r.number("belly_y",-4,4));
+    s.bellyLength=float(r.number("belly_length_m",.1,s.halfLength));
+    s.suspensionMin=float(r.number("suspension_min_m",0,2));
+    s.suspensionMax=float(r.number("suspension_max_m",s.suspensionMin+.001,3));
+    s.sag=float(r.number("sag_m",.01,s.suspensionMax-s.suspensionMin));
+    s.damping=float(r.number("damping",.1,10));
+    s.maxSteer=float(r.number("steer_rad",0,1.5));
+    s.hullDamage=float(r.number("hull_damage",0,1));
+    s.moduleDamage=float(r.number("module_damage",0,1));
+    s.leak=float(r.number("leak_lps",0,100));
+    if(walkable) {
+        s.aisleHalf=float(r.number("aisle_half_m",.1,s.halfWidth));
+        s.aisleRear=float(r.number("aisle_rear_m",-s.halfLength,s.halfLength));
+        s.aisleFront=float(r.number("aisle_front_m",s.aisleRear+.01,s.halfLength));
+    }
     s.dryKg=float(r.number("mass_kg",100,100000));
     auto graph=Assembly::compile(r);
+    s.count=0; s.capacity=0;
+    for(auto& p:graph.parts) {
+        s.count+=p.type=="wheel";
+        s.capacity+=p.type=="seat";
+    }
+    check(s.count>=4 && s.count<=8 && !(s.count%2),r.id+" needs two to four paired axles");
+    check(s.capacity>=(walkable?2:1) && s.capacity<=maxSeats,r.id+" invalid seat count");
     int axles=0;
     std::set<int> seats,boxes,doors,wheels;
     for(auto& p:graph.parts) {
@@ -42,6 +71,11 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             s.reduction=value("low_ratio",1,20);
             auto& drive=graph.parts.at(p.input);
             auto& engine=graph.parts.at(drive.input);
+            if(engine.starter>=0) {
+                auto& battery=graph.parts.at(engine.starter);
+                s.capacityAh=battery.capacityAh; s.initialAh=battery.initialAh;
+                s.startAh=battery.startAh; s.chargeA=battery.chargeA;
+            }
             s.fuelLitres=graph.parts.at(engine.input).litres;
             s.finalDrive=drive.ratio;
             s.idleRpm=engine.idle; s.maxRpm=engine.maximum;
@@ -55,7 +89,11 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
         } else if(p.type=="seat") {
             int i=r.integer(key+"slot",0,s.capacity-1);
             static const char* names[]{"driver","commander","gunner","passenger"};
-            check(seats.insert(i).second && r.require(key+"role")==names[int(s.role(i))],r.id+" invalid station "+p.id);
+            auto role=std::find(std::begin(names),std::end(names),p.role);
+            check(seats.insert(i).second && role!=std::end(names) && (i==0)==(p.role=="driver") &&
+                  (walkable || i==0 || p.role=="passenger"),r.id+" invalid station "+p.id);
+            s.roles[i]=Station(role-std::begin(names));
+            s.angles[i]=float(r.number(key+"facing_rad",-6.29,6.29));
             s.seats[i]=vector3(p.centre);
             if(assets) assets->seats[i]=p.mesh;
         } else if(p.type=="box") {
@@ -77,56 +115,295 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
 }
 inline constexpr const char* roles[]={"mag","helmet","goggles","radio","compass","aid","water","dressing","tools","reflex","brake","grip","rifle","finder","uniform","vest","pack","fielduniform","fieldvest","fieldpack","ammobox","pressure","tourniquet","splint","seal"};
 static_assert(std::size(roles)==std::size(fixtureItems));
-struct Mission {
-    std::string id,name,world;
-    Scene::Layout layout{};
-    SessionAssets paths;
-    float hour{},rate{};
-    VehicleSpec chassis;
-    bool hasVehicle=false;
-    std::array<std::string,std::size(roles)> names;
-    decltype(items) properties=std::to_array(fixtureItems);
-    decltype(launchSpeed) speeds{};
-    decltype(cartridgeGrams) masses{};
-    int interval{},reload{};
-    Mission(const Catalog& c,const Record& mission) {
-        id=mission.id; name=mission.require("name");
-        hour=float(mission.number("hour",0,24));
-        rate=float(mission.number("hours_per_second",0,24));
-        auto& kit=c.link(mission,"loadout","loadout");
-        for(size_t i=0;i<properties.size();++i) {
-            auto& r=c.link(kit,std::string("item.")+roles[i],"item");
-            check(r.require("role")==roles[i],r.id+" incompatible with "+roles[i]);
-            names[i]=r.require("name");
-            if(!r.get("model").empty()) paths.gear[int(i)]=resource(c,r,"model");
-            auto& prop=properties[i];
+inline Store::Slot slot(const std::string& key) {
+    static constexpr const char* slots[]={"none","ground","crate","cargo","head","eyes","radio","compass",
+        "primary","observer","jacket","carrier","ruck","optic","muzzle","rail","well"};
+    for(size_t i=0;i<std::size(slots);++i) if(key==slots[i]) return Store::Slot(i);
+    throw std::runtime_error("Unknown slot "+key);
+}
+inline Item behaviour(const std::string& name) {
+    for(size_t i=0;i<std::size(roles);++i) if(name==roles[i]) return Item(i);
+    throw std::runtime_error("Unknown item behaviour "+name);
+}
+struct InventoryCompiler {
+    Definitions<ItemDefinition> table;
+    std::shared_ptr<const std::vector<ItemDefinition>> definitions;
+    explicit InventoryCompiler(const Catalog& c,bool visuals) {
+        std::map<std::string,int> feeds;
+        for(auto& [id,r]:c.records) if(r.get("kind")=="item") {
+            auto role=behaviour(r.require("role"));
+            auto flag=[&](const char* field) {
+                auto v=r.require(field);
+                check(v=="true" || v=="false",id+" invalid flag "+field);
+                return v=="true";
+            };
+            ItemInfo prop{};
+            prop.socket=slot(r.require("socket"));
             prop.grams=r.integer("grams",0,100000);
             prop.volume=r.integer("volume_dl",0,10000);
-            if(prop.litres10) {
+            if(r.values.contains("resistance")) prop.resistance=float(r.number("resistance",0,100));
+            prop.equipmentOnly=flag("equipment_only");
+            prop.droppable=flag("droppable");
+            if(r.values.contains("capacity_dl")) {
                 prop.litres10=r.integer("capacity_dl",1,10000);
                 prop.fetchTicks=r.integer("access_ticks",0,6000);
             }
-            if(prop.rounds) r.integer("rounds",prop.rounds,prop.rounds);
-            if(i==size_t(Item::rifle)) {
-                interval=r.integer("interval_ticks",Rifle::minimumInterval,6000);
-                reload=r.integer("reload_ticks",30,6000);
+            if(r.values.contains("rounds")) prop.rounds=r.integer("rounds",1,AmmoStore::capacity);
+            if(role==Item::mag || role==Item::ammoBox) check(prop.rounds>0,id+" missing capacity");
+            if(role==Item::rifle || prop.rounds) {
+                auto key=r.require("calibre");
+                prop.calibre=Calibre(feeds.try_emplace(key,int(feeds.size())+1).first->second);
+            }
+            if(role==Item::rifle) {
+                std::istringstream in(r.require("mounts"));
+                for(std::string key;in>>key;) {
+                    auto s=slot(key);
+                    check(weaponSlot(s),id+" invalid weapon mount "+key);
+                    prop.sockets|=bit(s);
+                }
+                check(prop.sockets & bit(Store::well),id+" requires magazine well");
+                prop.interval=r.integer("interval_ticks",Rifle::minimumInterval,6000);
+                prop.reload=r.integer("reload_ticks",30,6000);
+                prop.recoilScale=float(r.number("recoil_scale",0,10));
                 for(int a:{1,2}) {
                     auto& ammo=c.link(r,a==1?"ball":"tracer","ammunition");
-                    masses[a]=ammo.integer("grams",1,1000);
-                    speeds[a]=float(ammo.number("speed_mps",1,3000));
+                    prop.mass[a]=ammo.integer("grams",1,1000);
+                    prop.speed[a]=float(ammo.number("speed_mps",1,3000));
                 }
             }
+            auto art=visuals && !r.get("model").empty()?resource(c,r,"model"):"";
+            table.insert(id,{id,r.require("name"),art,role,prop});
         }
+        auto rows=std::make_shared<std::vector<ItemDefinition>>(std::move(table.rows));
+        for(auto& d:*rows) d.data.name=d.name.c_str();
+        definitions=rows;
+    }
+    std::shared_ptr<const StockPlan> compile(const Catalog& c,const Record& kit) const {
+        auto plan=std::make_shared<StockPlan>();
+        plan->definitions=definitions;
+        plan->crate.litres10=kit.integer("crate_dl",1,100000);
+        auto item=[&](const std::string& field,Item role) {
+            int h=table.find(c.link(kit,field,"item").id);
+            check(definitions->at(h).role==role,kit.id+" wrong role for "+field);
+            return h;
+        };
+        for(size_t i=0;i<std::size(roles);++i)
+            plan->defaults[i]=item(std::string("item.")+roles[i],Item(i));
+        std::map<std::string,int> entries;
+        for(auto& [key,value]:kit.values) if(key.starts_with("stock."))
+            entries.emplace(key.substr(6),int(entries.size()));
+        for(auto& [key,value]:kit.values) {
+            if(key.starts_with("supply.")) plan->supplies.push_back(table.find(c.link(kit,key,"item").id));
+            if(key.starts_with("actor.")) {
+                auto end=key.find('.',6);
+                check(end!=key.npos,kit.id+" bad actor binding");
+                auto index=numeric(key.substr(6,end-6),key,0,2);
+                check(int(index)==index,key+" invalid actor index");
+                auto role=behaviour(key.substr(end+1));
+                auto& row=plan->issue.try_emplace(RangeStock::host(int(index)),plan->defaults).first->second;
+                row[int(role)]=item(key,role);
+            }
+            if(!key.starts_with("stock.")) continue;
+            std::string type,s,dest,extra;
+            std::istringstream in(value);
+            check(bool(in>>type>>s>>dest) && !(in>>extra),kit.id+" invalid "+key);
+            int host=dest=="player"?Store::player:dest=="crate"?Store::supply:
+                entries.contains(dest)?entries.at(dest):int(entries.size());
+            check(host<int(entries.size()) && host!=int(plan->entries.size()),kit.id+" invalid parent at "+key);
+            int h=type.find('.')==type.npos?plan->defaults[int(behaviour(type))]:table.find(type);
+            c.reference(kit.id,definitions->at(h).key);
+            plan->entries.push_back({h,{slot(s),host}});
+        }
+        for(int i=0;i<int(plan->soldier.size());++i) {
+            auto prefix="issue."+std::to_string(i)+".";
+            auto& row=plan->soldier[i];
+            std::map<std::string,int> earlier;
+            for(auto& [key,value]:kit.values) if(key.starts_with(prefix) && !value.empty()) {
+                std::string type,s,dest,extra;
+                std::istringstream in(value);
+                check(bool(in>>type>>s>>dest) && !(in>>extra),kit.id+" invalid "+key);
+                int owner=RangeStock::host(i);
+                check(dest=="self" || earlier.contains(dest),kit.id+" missing earlier owner for "+key);
+                int parent=dest=="self"?owner:earlier.at(dest);
+                int h;
+                if(type.find('.')==type.npos) {
+                    auto& defs=plan->issue.contains(owner)?plan->issue.at(owner):plan->defaults;
+                    h=defs[int(behaviour(type))];
+                } else {
+                    c.reference(kit.id,type);
+                    h=table.find(type);
+                }
+                earlier.emplace(key.substr(prefix.size()),int(row.size()));
+                row.push_back({h,{slot(s),parent}});
+            }
+        }
+        std::istringstream contents(kit.get("pouch"));
+        for(std::string key;contents>>key;) {
+            auto role=behaviour(key);
+            check(supplyItem(role),kit.id+" invalid pouch supply");
+            plan->pouch.push_back(plan->defaults[int(role)]);
+        }
+        plan->ballCount=kit.integer("box_ball",0,AmmoStore::capacity);
+        plan->tracerCount=kit.integer("box_tracer",0,AmmoStore::capacity);
+        for(size_t i=0;i<plan->entries.size();++i) {
+            int parent=int(i);
+            for(size_t depth=0;parent>=0;++depth) {
+                check(depth<32,kit.id+" cyclic or too deep stock hierarchy");
+                parent=plan->entries[parent].destination.host;
+            }
+        }
+        return plan;
+    }
+};
+struct CharacterProfile {
+    infantry::Human human;
+    std::array<Subject,2> teams{};
+    CharacterProfile(const Catalog& c,const Record& mission) {
+        const auto& character=c.link(mission,"character","character");
+        const auto& rig=c.link(character,"rig","skeleton");
+        human.arm=float(rig.number("arm_m",.15,.8));
+        human.leg=float(rig.number("leg_m",.15,.9));
+        constexpr const char* names[]={"head","neck","chest","pelvis","upperarm","forearm","hand","thigh","shin","foot"};
+        for(size_t i=0;i<human.hit.size();++i) {
+            auto n=[&](std::string k,double min){return float(rig.number(std::string(names[i])+"."+k,min,2));};
+            human.hit[i]={{n("x",-2),n("y",-2),n("z",-2)},{n("hx",.001),n("hy",.001),n("hz",.001)}};
+        }
+        const auto& med=c.link(character,"medicine","medical");
+        human.bloodLoss=float(med.number("blood_loss_scale",0,100));
+        human.fracturePain=float(med.number("fracture_pain",0,1));
+        human.tissuePain=float(med.number("tissue_pain",0,1));
+        human.collapse=float(med.number("collapse_oxygen",0,.99));
+        human.recover=float(med.number("recover_oxygen",human.collapse,1));
+        human.debtLimit=float(med.number("debt_limit",.01,1000));
+        human.recoveryTicks=med.integer("recovery_ticks",1,60000);
+        constexpr const char* times[]={"dress_ticks","pressure_ticks","tourniquet_ticks","splint_ticks","seal_ticks"};
+        for(size_t i=0;i<human.treatment.size();++i) human.treatment[i]=med.integer(times[i],1,60000);
+        const auto& motion=c.link(character,"motion","animation");
+        human.stride=float(motion.number("stride_m",.05,1));
+        human.lift=float(motion.number("lift_m",0,.5));
+        human.bob=float(motion.number("bob_m",0,.25));
+        human.sway=float(motion.number("sway_m",0,.25));
+        const auto& team=c.link(mission,"roster","roster");
+        auto position=[&](std::string name) {
+            return Vec{float(team.number(name+"_x",-500,500)),0,float(team.number(name+"_z",-500,500))};
+        };
+        human.patrol=position("patrol"); human.guard=position("guard"); human.casualty=position("casualty");
+        auto faction=[&](std::string key){
+            auto relation=c.link(team,key,"faction").require("relation");
+            check(relation=="friendly" || relation=="hostile",team.id+" unsupported relation");
+            return relation=="friendly"?Subject::friendly:Subject::hostile;
+        };
+        teams={faction("patrol_faction"),faction("guard_faction")};
+    }
+    void install() const {
+        infantry::human=human;
+        for(size_t i=0;i<teams.size();++i) infantry::roster[i].subject=teams[i];
+        for(size_t i=0;i<human.treatment.size();++i) procedures[i].ticks=human.treatment[i];
+    }
+};
+inline bool flag(const Record& r,const std::string& key) {
+    auto v=r.require(key);
+    check(v=="true" || v=="false",r.id+" invalid "+key);
+    return v=="true";
+}
+inline void objects(const Catalog& c,const Record& world,SessionAssets& paths) {
+    std::map<std::string,int> indices;
+    static const std::map<std::string,unsigned> flags{{"hinged",hinged},{"movable",movable},{"graspable",graspable},
+        {"portable",portable},{"pushable",pushable},{"pullable",pullable},{"throwable",throwable},
+        {"two_hands",twoHands},{"droppable",droppable}};
+    for(auto& [k,v]:world.values) if(k.starts_with("object.")) {
+        auto& r=c.link(world,k,"object");
+        auto pos=[&](std::string field){return float(r.number(field,-500,500));};
+        auto half=[&](std::string field){return float(r.number(field,.01,25));};
+        PhysicalObject o{{pos("x"),pos("y"),pos("z")},{half("hx"),half("hy"),half("hz")}};
+        o.kg=float(r.number("kg",.01,100000));
+        o.friction=float(r.number("friction",0,5));
+        std::istringstream in(r.require("flags"));
+        for(std::string token;in>>token;) {
+            check(flags.contains(token),r.id+" invalid capability "+token);
+            o.flags|=flags.at(token);
+        }
+        if(o.has(hinged)) {
+            o.pivot=o.center-Vec{o.half.x,0,0};
+            o.high=float(r.number("limit_rad",.01,3.14));
+            o.locked=flag(r,"locked"); o.latched=flag(r,"latched");
+            o.rotate(float(r.number("angle_rad",0,o.high+.000001)));
+        } else o.sleeping=true;
+        if(!r.get("support").empty()) {
+            check(indices.contains(r.get("support")),r.id+" needs an earlier support in "+world.id);
+            o.support=indices.at(r.get("support"));
+        }
+        indices.emplace(k.substr(7),int(paths.objects.size()));
+        paths.objects.push_back(o);
+    }
+}
+struct Mission {
+    CharacterProfile people;
+    std::string id,name,world;
+    Scene::Layout layout{};
+    SessionAssets paths;
+    float hour{},rate{},azimuth{},x{},z{},heading{};
+    bool actors{};
+    std::shared_ptr<const std::vector<World::Order>> timeline;
+    decltype(profiles) soils{};
+    VehicleSpec chassis;
+    bool hasVehicle=false;
+    float vehicleX{},vehicleZ{},clearance{};
+    std::array<std::string,std::size(roles)> names;
+    std::shared_ptr<const StockPlan> stock;
+    Mission(const Catalog& c,const Record& mission,const InventoryCompiler& equipment,bool visuals) : people(c,mission) {
+        id=mission.id; name=mission.require("name");
+        hour=float(mission.number("hour",0,24));
+        rate=float(mission.number("hours_per_second",0,24));
+        std::map<int,bool> schedule;
+        for(auto& [k,cmd]:mission.values) if(k.starts_with("at.")) {
+            auto t=numeric(k.substr(3),k,0,2147483647);
+            check(int(t)==t && (cmd=="infantry on" || cmd=="infantry off") &&
+                  schedule.emplace(int(t),cmd=="infantry on").second,id+" invalid mission order "+k);
+        }
+        if(!schedule.empty()) {
+            auto sorted=std::make_shared<std::vector<World::Order>>();
+            for(auto [tick,enabled]:schedule) sorted->push_back({tick,enabled});
+            timeline=sorted;
+        }
+        auto& kit=c.link(mission,"loadout","loadout");
+        stock=equipment.compile(c,kit);
+        for(size_t i=0;i<names.size();++i) names[i]=stock->definitions->at(stock->defaults[i]).name;
         auto& w=c.link(mission,"world","world");
         world=w.id;
+        objects(c,w,paths);
+        auto& ground=c.link(w,"surfaces","surfaces");
+        constexpr const char* materials[]={"concrete","asphalt","gravel","grass","dirt","wet","mud","deep","sand","snow","ice","rock"};
+        for(size_t i=0;i<soils.size();++i) {
+            auto get=[&](std::string k,double hi){return float(ground.number(std::string(materials[i])+"."+k,0,hi));};
+            soils[i]={get("depth_m",4),get("moisture",1),get("strength_kpa",100000),get("grip",5),get("drag",5)};
+        }
+        auto& sky=c.link(mission,"environment","environment");
+        paths.wind={float(sky.number("wind_x",-100,100)),0,float(sky.number("wind_z",-100,100))};
+        paths.exposure=float(sky.number("exposure",.01,10));
+        azimuth=float(sky.number("azimuth_rad",-6.29,6.29));
+        auto& audio=c.link(mission,"audio","audio");
+        constexpr const char* cues[]={"shot","release","insert","click","thud","ring","step","blast"};
+        for(size_t i=0;i<paths.levels.size();++i) paths.levels[i]=float(audio.number(cues[i],0,4));
+        auto& fx=c.link(mission,"effects","effects");
+        constexpr const char* counts[]={"blast_smoke","blast_dust","blast_debris","impact_count"};
+        for(size_t i=0;i<paths.particles.size();++i) paths.particles[i]=fx.integer(counts[i],0,256);
+        auto& ui=c.link(mission,"interface","interface");
+        constexpr const char* colours[]={"white","dim","accent","edge","base","row","over","focus"};
+        for(size_t i=0;i<paths.palette.size();++i) paths.palette[i]=ui.integer(colours[i],0,0xffffff);
+        x=float(mission.number("spawn_x",-500,500)); z=float(mission.number("spawn_z",-500,500));
+        heading=float(mission.number("heading_rad",-6.29,6.29)); actors=flag(mission,"actors");
         static const std::map<std::string,Scene::Layout> layouts{
-            {"grid",Scene::Layout::grid},{"depot",Scene::Layout::depot},{"range",Scene::Layout::range},
+            {"flat",Scene::Layout::flat},{"grid",Scene::Layout::grid},{"depot",Scene::Layout::depot},{"range",Scene::Layout::range},
             {"finland",Scene::Layout::finland},{"island",Scene::Layout::island}};
         auto key=w.require("layout");
         check(layouts.contains(key),world+" unsupported layout "+key);
         layout=layouts.at(key);
+        // Validate against the live transfer rules without changing the active mission.
+        try { (void)Inventory(stock,key=="grid"); }
+        catch(const std::logic_error& e) { throw std::runtime_error(kit.id+": "+e.what()); }
         paths.seed=w.integer("seed",0,2147483647);
-        paths.terrain=resource(c,w,"terrain");
+        if(visuals) paths.terrain=resource(c,w,"terrain");
         for(auto& [field,value]:w.values) if(field.starts_with("part.") && field.ends_with(".type")) {
             auto k=field.substr(0,field.size()-4);
             check(value=="box" && paths.blocks.size()<256,w.id+" unsupported world part");
@@ -141,44 +418,84 @@ struct Mission {
         bool winter=key=="island" || key=="finland";
         if(winter) {
             auto& forest=c.link(w,"forest","vegetation");
+            constexpr const char* species[]={"spruce_tree","pine_tree","birch_tree","snag"};
+            for(int i=0;i<4;++i) {
+                auto& tree=c.link(forest,species[i],"tree");
+                paths.radius[i]=float(tree.number("radius_m",.01,4));
+                paths.heights[i]=float(tree.number("height_m",.1,100));
+                paths.threshold[i]=float(tree.number("threshold",0,1));
+                check(!i || paths.threshold[i]>=paths.threshold[i-1],forest.id+" unordered species thresholds");
+            }
+            check(paths.threshold[3]==1,forest.id+" incomplete tree distribution");
             paths.density=float(forest.number("density",0,1));
             paths.scale=float(forest.number("scale",.25,3));
-            paths.trees=resource(c,forest,"trees",true);
+            if(visuals) paths.trees=resource(c,forest,"trees",true);
         }
-        if(winter || key=="grid") {
+        if(winter || key=="grid" || (key=="flat" && !w.get("vehicle").empty())) {
             hasVehicle=true;
             auto& v=c.link(w,"vehicle","vehicle");
-            chassis=vehicle(v,winter,&paths);
-            paths.vehicle=v.get("model").empty()?"":resource(c,v,"model");
+            chassis=vehicle(v,v.get("entry")=="walk",&paths);
+            vehicleX=float(w.number("vehicle_x",-100000,100000));
+            vehicleZ=float(w.number("vehicle_z",-100000,100000));
+            clearance=v.values.contains("spawn_height_m") ? float(v.number("spawn_height_m",0,10)) :
+                      (chassis.walkable?1.033f:.89f);
+            paths.walkable=chassis.walkable;
+            paths.vehicle=!visuals || v.get("model").empty()?"":resource(c,v,"model");
         }
     }
-    // A session owns one binding. Legacy consumers use role indices.
+    // Bind gameplay placement only after the terrain exists. Both the
+    // headless simulation and desktop player use this same setup path.
+    void prepare(Scene& scene) const {
+        auto& w=scene.world;
+        auto position=[&](float px,float pz,float lift) {
+            check(std::abs(px)<w.terrain.limit && std::abs(pz)<w.terrain.limit,id+" spawn outside terrain");
+            float y=w.terrain.ground(px,pz);
+            if(w.soilArea.contains(px,pz)) {
+                Soil soil; soil.area=w.soilArea; y=soil.ground(px,pz);
+            }
+            return Vec{px,y+lift,pz};
+        };
+        if(hasVehicle) {
+            auto mode=chassis.walkable ? VehicleType::btr80 : VehicleType::utility4x4;
+            w.initialVehicle=Truck(mode,position(vehicleX,vehicleZ,clearance));
+        }
+        w.start=position(x,z,0); w.heading=heading; w.rangeActors=actors;
+        w.daylight={hour,rate,azimuth}; w.timeline=timeline;
+    }
     void install() const {
+        people.install();
+        profiles=soils;
         resources=paths;
         if(hasVehicle) (chassis.walkable?carrier:utility)=chassis;
-        items=properties;
-        static decltype(names) labels;
-        labels=names;
-        for(size_t i=0;i<items.size();++i) items[i].name=labels[i].c_str();
-        cartridgeGrams=masses; launchSpeed=speeds;
-        Rifle::interval=interval; Rifle::reloadTime=reload;
-        Rifle::removeAt=reload*74/100; Rifle::resumeAt=reload/2; Rifle::insertAt=reload*26/100;
+        stockPlan=stock;
+        for(size_t i=0;i<items.size();++i) items[i]=stock->definitions->at(stock->defaults[i]).data;
+        const auto& rifle=items[int(Item::rifle)];
+        cartridgeGrams=rifle.mass; launchSpeed=rifle.speed;
+        Rifle::interval=rifle.interval; Rifle::reloadTime=rifle.reload;
+        Rifle::removeAt=rifle.reload*74/100; Rifle::resumeAt=rifle.reload/2; Rifle::insertAt=rifle.reload*26/100;
     }
 };
 struct Library {
     Catalog catalog;
     std::map<std::string,Mission> missions;
     std::map<std::string,Assembly> assemblies;
-    explicit Library(const fs::path& primary="assets/package.json",const fs::path& extra={}) {
-        catalog.load(primary);
-        if(!extra.empty()) for(auto& file:manifests(extra)) catalog.load(file);
+    explicit Library(const fs::path& primary="assets/package.json",const fs::path& extra={},bool visuals=true,
+                     const std::set<std::string>& disabled={}) {
+        if(fs::is_regular_file(primary)) catalog.load(primary);
+        else check(!extra.empty(),"Missing base package and no active content folder");
+        if(!extra.empty()) for(auto& file:manifests(extra)) {
+            if(!disabled.contains(file.lexically_relative(extra).generic_string())) catalog.load(file);
+        }
         catalog.compile();
+        InventoryCompiler equipment(catalog,visuals);
         for(auto& [id,r]:catalog.records) {
             auto kind=r.get("kind");
-            if(kind=="mission") missions.try_emplace(id,catalog,r);
+            if(kind=="mission") missions.try_emplace(id,catalog,r,equipment,visuals);
             else if(kind=="assembly") assemblies.emplace(id,Assembly::compile(r));
-            else if(kind=="vehicle") vehicle(r,r.get("role")=="8x8");
-            else check(kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
+            else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
+            else check(kind=="object" || kind=="tree" || kind=="environment" || kind=="surfaces" ||
+                       kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
+                       kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
                        kind=="loadout" || kind=="vegetation",id+" unknown kind "+kind);
         }
         check(!missions.empty(),"No playable missions");

@@ -1,3 +1,5 @@
+// First-person and inventory views share item geometry so equipped and loose items look consistent.
+// Inventory identifies each definition. Session assets locate optional model files.
 #pragma once
 #include "inventory.hpp"
 #include "session_assets.hpp"
@@ -7,8 +9,6 @@
 namespace top::range {
 // The world and inventory sample the same immutable local-space geometry.
 inline Mesh looseModel(Item item) {
-    if(auto it=resources.gear.find(int(item));it!=resources.gear.end())
-        return RigidAsset(it->second).parts.at("body");
     infantry::Model m;
     constexpr unsigned web=0x968566,olive=0x696c4e,dark=0x282f30,metal=0x838e8e,glass=0x47767c;
     switch(item) {
@@ -124,6 +124,13 @@ inline Mesh looseModel(Item item) {
     return std::move(m.part.mesh);
 }
 inline const Mesh& gearModel(Item item,const Inventory& kit,int id=-1) {
+    if(id<0 && item==Item::rifle) id=kit.primary();
+    if(auto def=kit.record(id);def && !def->model.empty()) {
+        static std::map<std::string,Mesh> models;
+        auto it=models.find(def->model);
+        if(it==models.end()) it=models.emplace(def->model,RigidAsset(def->model).parts.at("body")).first;
+        return it->second;
+    }
     static const auto loose=[] {
         std::array<Mesh,int(Item::count)> out;
         for(int i=0;i<int(Item::count);++i) out[i]=looseModel(Item(i));

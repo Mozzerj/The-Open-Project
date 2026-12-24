@@ -1,3 +1,16 @@
+# Package sources
+
+The player, content tests and offline Creator read package.json. It defines
+the official presets, missions, loadouts, worlds and named component links.
+JSON has no comments. Keep explanations here and field examples in
+[the package guide](../docs/PACKAGES.md).
+
+The catalogue resolves paths from the package that owns each resource.
+Maps provide survey heights for simulation. Trees and vehicles supply
+presentation meshes. The terrain colour array supplies material layers.
+Headless loads still need the survey when a world uses it. Preserve the
+relative folders when copying a standalone package.
+
 # Terrain colour maps
 
 Eight existing Poly Haven colour textures under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

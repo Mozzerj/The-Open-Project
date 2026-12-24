@@ -1,3 +1,5 @@
+# Movement profiling uses this to compare sustained trajectories.
+# It launches the movement binary and records its samples for comparison.
 """Compare identical sustained trajectories, preserving per-tick samples."""
 import csv
 from datetime import datetime, timezone

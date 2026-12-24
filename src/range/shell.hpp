@@ -1,3 +1,5 @@
+// windows.cpp uses this file to select content profiles and launch isolated Windows sessions.
+// It uses Win32 for menu input and the content library for validated mission choices.
 #pragma once
 #include "content.hpp"
 #include <shellapi.h>
@@ -12,13 +14,18 @@ inline std::wstring wide(const std::string& text) {
 }
 struct Options {
     bool mods=false,full=true,scope=true,mute=false,stats=false;
+    std::set<std::string> disabled;
     void read() {
         Options value;
-        if(std::ifstream("profile.ini")>>value.mods>>value.full>>value.scope>>value.mute>>value.stats) *this=value;
+        std::ifstream file("profile.ini");
+        if(!(file>>value.mods>>value.full>>value.scope>>value.mute>>value.stats)) return;
+        for(std::string line;std::getline(file,line);) if(!line.empty()) value.disabled.insert(line);
+        *this=value;
     }
     void save() const {
         std::ofstream file("profile.ini");
         file<<mods<<' '<<full<<' '<<scope<<' '<<mute<<' '<<stats<<'\n';
+        for(auto& path:disabled) file<<path<<'\n';
         if(!file.flush()) throw std::runtime_error("Cannot write profile.ini. Extract to a writable folder.");
     }
 };
@@ -35,7 +42,7 @@ struct Menu {
     Page page=home;
     Options options;
     std::unique_ptr<data::Library> library;
-    std::vector<std::string> ids;
+    std::vector<std::string> ids,files;
     std::vector<std::wstring> rows;
     int selected=0,scroll=0;
     HWND window{};
@@ -43,7 +50,7 @@ struct Menu {
     bool cancelling=false;
     static constexpr int visible=7;
     void refresh() {
-        auto next=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"");
+        auto next=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled);
         library=std::move(next);
         ids.clear();
         for(auto& [id,m]:library->missions) ids.push_back(id);
@@ -64,7 +71,14 @@ struct Menu {
                   std::wstring(L"Performance     /     ")+state(options.stats),L"Back"}; break;
         case contentPage:
             rows={options.mods?L"Profile     /     With mods":L"Profile     /     Base game",
-                  L"Open Mods folder",L"Reload packages",L"Back"}; break;
+                  L"Open Mods folder",L"Reload packages"};
+            files.clear();
+            for(auto& file:top::content::manifests("Mods")) {
+                auto path=file.lexically_relative("Mods").generic_string();
+                files.push_back(path);
+                rows.push_back((options.disabled.contains(path)?L"[ ]  ":L"[+]  ")+wide(path));
+            }
+            rows.push_back(L"Back"); break;
         case loading: break;
         }
         InvalidateRect(window,nullptr,FALSE);
@@ -130,8 +144,12 @@ struct Menu {
         else {
             auto old=options;
             if(!selected) options.mods=!options.mods;
+            if(selected>=3) {
+                auto& key=files.at(selected-3);
+                if(!options.disabled.erase(key)) options.disabled.insert(key);
+            }
             try { refresh(); } catch(...) {options=old; throw;}
-            options.save(); show(contentPage,selected);
+            options.save(); show(contentPage);
         }
     }
     void paint() {
@@ -170,7 +188,7 @@ struct Menu {
             label(412,237,848,19,soft,L"World    /    "+wide(m.world));
             int t=int(m.hour*60);
             label(412,273,848,19,soft,L"Local time    /    "+std::to_wstring(t/60)+L":"+(t%60<10?L"0":L"")+std::to_wstring(t%60));
-            if(m.hasVehicle) label(412,309,848,19,soft,m.chassis.walkable?L"8 x 8     /     Walkable cabin":L"4 x 4     /     Utility");
+            if(m.hasVehicle) label(412,309,848,19,soft,std::to_wstring(m.chassis.count)+(m.chassis.walkable?L" wheels     /     Walkable cabin":L" wheels     /     Direct entry"));
             if(page==loading) {
                 label(412,413,848,18,accent,cancelling?L"Returning to menu":L"Preparing session"+std::wstring(1+GetTickCount64()/350%3,L'.'));
                 if(!cancelling) label(36,507,360,15,soft,L"Esc    Cancel loading");
@@ -228,8 +246,9 @@ struct Menu {
     int run() {
         std::filesystem::create_directories("Mods");
         options.read();
+        if(!std::filesystem::is_regular_file("assets/package.json")) options.mods=true;
         try {refresh();} catch(const std::exception& e) {
-            if(!options.mods) throw;
+            if(!options.mods || !std::filesystem::is_regular_file("assets/package.json")) throw;
             options.mods=false; refresh(); options.save();
             MessageBoxW(nullptr,wide(e.what()).c_str(),L"Mods disabled",MB_ICONWARNING);
         }

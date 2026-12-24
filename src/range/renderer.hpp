@@ -1,3 +1,5 @@
+// presentation.hpp uses this file to submit reference OpenGL draws and manage their resources.
+// It uses surface_data.hpp to provide material layers and visibility calculations to both backends.
 #pragma once
 #include "surface_data.hpp"
 #include "shaders.hpp"

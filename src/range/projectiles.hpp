@@ -1,3 +1,5 @@
+// loose_view.hpp and simulation.hpp use this file to advance shots and report their earliest contacts.
+// It uses queries.hpp to compare terrain, body, vehicle and object intersections.
 #pragma once
 #include "queries.hpp"
 #include <array>

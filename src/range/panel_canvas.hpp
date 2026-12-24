@@ -1,3 +1,5 @@
+// kit_art.hpp uses this file to rasterise flat interface elements into the overlay.
+// It uses pixel buffers for colour blending without backend-specific draw calls.
 #pragma once
 #include <algorithm>
 #include <cmath>

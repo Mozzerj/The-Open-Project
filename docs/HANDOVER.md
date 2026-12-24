@@ -1,3 +1,14 @@
+# Shared package migration · 24 December 2026
+
+Start with [stage status](MIGRATION.md) and [field examples](PACKAGES.md).
+The rules now require every new configurable feature to ship with a public
+example and every hand-written source to document callers and dependencies.
+Check the Vehicle workshop and Test range at dusk in the native player.
+Keep package identity separate from behaviour when replacing the remaining
+slot, actor, map and chassis adapters. The portable player still starts
+each mission in its own process. See tests/content.cpp for the standalone
+namespace test and tests/content_parity.cpp for the repeatable Jolt drive.
+
 # Portable player and component packages · 24 December 2026
 
 Use [the guide](PACKAGES.md) and [stage ledger](CONTENT.md). The permanent

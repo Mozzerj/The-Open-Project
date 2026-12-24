@@ -9,6 +9,10 @@ and Settings. Distribute **build/TheOpenProject.zip** for offline play.
 See [Creating and installing packages](docs/PACKAGES.md) for a model-free
 helmet example, the helicopter powertrain bench and current limits.
 
+Try **Vehicle workshop** for a data-defined six-wheeler or **Test range at dusk**
+for two helmet variants in one loadout. See [the migration status](docs/MIGRATION.md)
+for supported components and the remaining compiled layouts.
+
 Run `.\Windows-Test.bat benchmark` for the [automatic 1080p performance check](docs/WINDOWS.md#automatic-benchmark).
 
 Run `.\Windows-Test.bat island` for [Koivu](docs/WINDOWS.md#koivu--meridia-island), the first playable square of [Meridia](docs/results/meridia.md).

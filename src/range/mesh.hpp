@@ -1,3 +1,5 @@
+// frame.hpp and shapes.hpp use this file to define static and posed vertices for both renderers.
+// It uses math.hpp to share vector operations, bounds and intersection tests.
 #pragma once
 #include "math.hpp"
 #include <cstdint>

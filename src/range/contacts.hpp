@@ -1,3 +1,5 @@
+// simulation.hpp uses this file to record ordered impacts and distinguish resets during replay.
+// It uses contact_view.hpp to expose immutable impact events and track each consumer's progress.
 #pragma once
 #include "contact_view.hpp"
 

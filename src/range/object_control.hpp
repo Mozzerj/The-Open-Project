@@ -1,3 +1,5 @@
+// object_physics.hpp uses this file to decide which physical interactions are in reach.
+// It uses queries.hpp to compare terrain, body, vehicle and object intersections.
 #pragma once
 #include "queries.hpp"
 

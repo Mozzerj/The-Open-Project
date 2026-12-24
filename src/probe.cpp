@@ -1,3 +1,5 @@
+// tests/check.py and the measurement scripts use this file to compare fixed-step work against deterministic reference totals.
+// It uses fixed_step.hpp to turn elapsed wall time into bounded simulation work.
 // Original, synthetic fixed-step workload. No game rules or rendering dependencies.
 #include "fixed_step.hpp"
 #include "peak_memory.hpp"

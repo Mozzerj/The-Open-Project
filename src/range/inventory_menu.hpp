@@ -1,3 +1,5 @@
+// inventory_sheet.hpp and range.cpp use this file to translate inventory navigation into checked transfer requests.
+// It uses inventory.hpp to validate and commit movements, swaps, repacking and reloads.
 #pragma once
 #include "inventory.hpp"
 #include "self_view.hpp"
@@ -37,7 +39,7 @@ struct PanelState {
     bool sameStack(int i,int j) const {
         if(kit.where(i)==Store::ground || kit.info(i).litres10 || kit.info(i).sockets ||
            kit.holdsAmmo(i)) return i==j;
-        return kit.where(i)==kit.where(j) && kit.kind(i)==kit.kind(j);
+        return kit.where(i)==kit.where(j) && kit.definition(i)==kit.definition(j);
     }
     int quantity(int id) const {
         int n=0;

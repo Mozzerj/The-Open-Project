@@ -1,3 +1,5 @@
+// particles.hpp and smoke.hpp use this file to describe a rendered frame independently of the graphics backend.
+// Mesh references and SoilView spans let both renderers borrow geometry without copying it.
 #pragma once
 #include "player.hpp"
 #include <span>

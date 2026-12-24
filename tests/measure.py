@@ -1,3 +1,5 @@
+# Developers use this to record repeatable workload comparisons.
+# It runs the probe in fresh processes and uses check.py to validate each sample.
 """Record five validated pairs of fresh processes after one warm-up pair."""
 import csv
 from datetime import datetime, timezone

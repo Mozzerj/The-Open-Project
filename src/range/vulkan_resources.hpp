@@ -1,3 +1,5 @@
+// vulkan_pipeline.hpp uses this file to allocate and upload Vulkan buffers, textures and descriptors.
+// It uses vulkan_device.hpp to select a Vulkan device and manage queues and presentation.
 #pragma once
 #include "vulkan_device.hpp"
 #include "surface_data.hpp"

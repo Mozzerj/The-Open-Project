@@ -1,3 +1,5 @@
+// The session loader and benchmarks build terrain, collision and initial objects here.
+// World stores simulation geometry. Koivu and the range builders supply layout-specific data.
 #pragma once
 #include "score.hpp"
 #include "koivu.hpp"
@@ -23,6 +25,8 @@ inline float levelNode(int x,int z) {
     float height=z<=6 ? 3.2f : std::min(3.2f,(20-z)*.32f);
     return height*std::min(1.f,std::min(x+32,-20-x)*.5f);
 }
+inline float flatNode(int,int) {return 0;}
+constexpr Terrain flatTerrain{flatNode,114.f};
 constexpr Terrain gridTerrain{levelNode,114.f};
 constexpr Terrain ridgeTerrain{height_node,114.f};
 
@@ -195,7 +199,7 @@ struct Scene : Shapes<SceneOutput> {
     }
     struct Empty {};
     explicit Scene(Empty) {}
-    enum class Layout { depot,range,grid,finland,island };
+    enum class Layout { depot,range,grid,finland,island,flat };
     // A clear firing line. Only the striped plate has the effects material.
     void rangeBay() {
         // A physical supply case just left of the firing line.
@@ -265,7 +269,24 @@ struct Scene : Shapes<SceneOutput> {
         casePart(-1.35f,.38f,17.397f,.31f,.13f,.02f,0xc9a862);
         for(int i=0;i<3;++i) casePart(-1.37f,.403f+i*.031f,17.408f,.22f-i*.043f,.012f,.003f,seal);
     }
+    void placeObjects() {
+        int base=int(world.initial.size());
+        for(auto o:resources.objects) {
+            if(o.support>=0) o.support+=base;
+            if(o.has(hinged)) {
+                auto x=o.pivot.x+o.half.x,z=o.pivot.z;
+                for(float side:{-1.f,1.f}) box(x+side*(o.half.x+.43f),0,z,.76f,2*o.pivot.y,.21f,0x5a6469,true);
+                box(x,2*o.pivot.y,z,2*o.half.x+1.62f,.21f,.21f,0x414c53,true);
+            }
+            world.initial.push_back(o);
+        }
+    }
     void handlingBay() {
+        if(!resources.objects.empty()) {
+            placeObjects();
+            box(22,0,17,1.7f,.72f,.84f,0x505d63,true);
+            return;
+        }
         for(float x:{15.25f,18.25f,21.25f}) {
             for(float side:{-1.f,1.f}) box(x+side*.97f,0,14,.76f,2.22f,.21f,0x5a6469,true);
             box(x,2.22f,14,2.70f,.21f,.21f,0x414c53,true);
@@ -297,6 +318,7 @@ struct Scene : Shapes<SceneOutput> {
     }
     void gridBay() {
         world.vehicles=world.externalCamera=true;
+        if(resources.walkable==1) world.initialVehicle=Truck(VehicleType::btr80,{1,1.033f,23});
         world.injuryDrill=true;
         world.casualty=true;
         // Replace one patch of the grid with the same bank used for support.
@@ -406,7 +428,7 @@ struct Scene : Shapes<SceneOutput> {
         area.classify=expanded ? koivu::material : finland::material;
         Soil ground;
         ground.area=area;
-        world.initialVehicle=Truck(VehicleType::btr80,{0,ground.ground(0,-166)+1.033f,-166});
+        world.initialVehicle=Truck(resources.walkable==0?VehicleType::utility4x4:VehicleType::btr80,{0,ground.ground(0,-166)+(resources.walkable==0?.89f:1.033f),-166});
         world.start={3.4f,ground.ground(3.4f,-173),-173};
         world.heading=-2.72f;
         auto road=std::make_shared<std::vector<std::array<Vec,3>>>();
@@ -436,13 +458,14 @@ struct Scene : Shapes<SceneOutput> {
             if(expanded && (koivu::bank(x,z)<7 || verge(x,z)<5.9f || surface(x,z)<-.4f)) return;
             if(area.contains(x,z) && verge(x,z)<(z<-158 ? 8.f : 5.6f)) return;
             float y=surface(x,z),scale=(.68f+.57f*random())*resources.scale,chance=random();
-            int species=chance<.48f ? 0 : chance<.85f ? 1 : chance<.97f ? 2 : 3;
+            int species=0;
+            while(species<3 && chance>=resources.threshold[species]) ++species;
             // Preserve the authored stand positions and RNG stream across detail changes.
             unsigned placement=seed>>8;
             int variant=int(placement%unsigned(species==2 ? 3 : species==3 ? 1 : 5));
             if(species<2 && placement%11==0) scale*=.38f;
             trees->push_back({{x,y,z},scale,random()*6.283f,species,variant});
-            float r=.18f*scale,h=(species==0 ? 15 : species==1 ? 18 : species==2 ? 12 : 8)*scale;
+            float r=resources.radius[species]*scale,h=resources.heights[species]*scale;
             bool draw=visuals;
             visuals=false;
             box(x,y-.35f,z,2*r,h+.35f,2*r,0,true);
@@ -540,9 +563,17 @@ struct Scene : Shapes<SceneOutput> {
         world.forest=trees;
     }
     explicit Scene(Layout layout=Layout::depot,bool draw=true)
-        : world(layout==Layout::island ? Terrain{koivu::node,510} : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
+        : world(layout==Layout::flat ? flatTerrain : layout==Layout::island ? Terrain{koivu::node,510} : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
         visuals=draw;
         for(auto& b:resources.blocks) box(b.x,b.y-b.h/2,b.z,b.w,b.h,b.d,b.colour,true);
+        if(layout!=Layout::grid) placeObjects();
+        if(layout==Layout::flat) {
+            quad({-120,0,-120},{-120,0,120},{120,0,120},{120,0,-120},rgb(0x83888a),16);
+            world.rangeActors=false;
+            world.vehicles=world.externalCamera=resources.walkable>=0;
+            if(resources.walkable==1) world.initialVehicle=Truck(VehicleType::btr80,{1,1.033f,23});
+            return;
+        }
         if(layout==Layout::finland || layout==Layout::island) {
             world.vehicles=world.externalCamera=true;
             world.daylight={16.5f,2.f/900,2.53f};

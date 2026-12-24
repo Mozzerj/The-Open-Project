@@ -1,3 +1,5 @@
+// equipment.hpp and human.hpp use this file to share vector operations, bounds and intersection tests.
+// It uses standard scalar maths to keep geometry independent of rendering.
 #pragma once
 #include <algorithm>
 #include <cmath>

@@ -1,3 +1,5 @@
+// The suite uses these deterministic checks for timing and stage failures.
+// The step clock and job barriers receive synthetic delays and faults.
 #include "../src/fixed_step.hpp"
 #include <chrono>
 #include <iostream>

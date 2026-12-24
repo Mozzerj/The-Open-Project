@@ -1,3 +1,5 @@
+# Spatial profiling uses this to gather repeatable query timings.
+# It runs the spatial executable and records samples after warm-up.
 """Record five validated spatial runs after one discarded process."""
 import csv
 from datetime import datetime, timezone

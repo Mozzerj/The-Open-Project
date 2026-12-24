@@ -2,6 +2,8 @@
 
 ## Simple is best
 
+Give every hand-written source file a short header explaining its job, who uses it and why, and which dependencies it uses and why. Keep these notes current when ownership changes. Explain non-obvious decisions inline. For formats without comments use adjacent documentation.
+
 Choose the simplest design that meets the master design, correctness and performance requirements. Use established engine techniques and libraries where they fit.
 
 - Give each piece of state one clear owner. Keep simulation independent of rendering and put scene-specific choices in scene data.
@@ -10,6 +12,8 @@ Choose the simplest design that meets the master design, correctness and perform
 - Remove redundant paths when a replacement is verified. Keep diagnostic experiments separate from normal gameplay.
 
 ## Permanent content rules
+
+- Every new engine feature must expose its configurable content through the public content system from its first implementation. Official content must demonstrate how a community creator would use that feature.
 
 - Drive content through data wherever possible, across all engine systems.
 - Official maps, missions, assets and community packages must use the same public discovery, compiler, runtime loader and rendering paths. Trust and permissions may differ. Benchmark equivalent workloads.

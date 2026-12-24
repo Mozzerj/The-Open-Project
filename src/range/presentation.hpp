@@ -1,3 +1,5 @@
+// The client and lighting tests prepare visible meshes, lighting and overlays here.
+// The chosen OpenGL or Vulkan backend draws the same frame description.
 #pragma once
 #ifdef TOP_VULKAN
 #include "vulkan_renderer.hpp"
@@ -136,11 +138,12 @@ public:
                    infantry::unit(f.z-f.y*.095f)};
         }
         lighting.azimuth=world.daylight.azimuth;
+        lighting.exposure*=resources.exposure;
         workStats.prepare=millisecondsSince(beginPrepare);
         ScopeTime timer{workStats.record};
         active->draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
-                       contacts.stream ? effects.update(contacts,&world.terrain) : empty,lighting,lamps,rigid,soilView.sections,modelVersion},width,height);
+                       contacts.stream ? effects.update(contacts,&world.terrain,resources.wind) : empty,lighting,lamps,rigid,soilView.sections,modelVersion},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {

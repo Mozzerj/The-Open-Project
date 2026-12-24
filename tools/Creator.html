@@ -1,4 +1,6 @@
 <!doctype html>
+<!-- Players open this offline page from the Content creator to edit package presets.
+     package_game.py embeds the installed definitions. Browser file APIs read glTF bounds and export JSON. -->
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -79,7 +81,7 @@ const resolve=key=>{
   const {preset,...fields}=definition;
   return {...(preset?resolve(preset.slice(5)):{}),...fields};
 };
-const types={tank:{litres:74},engine:{input:"tank",torque_nm:820,idle_rpm:1000,max_rpm:6000,idle_lph:1.152,
+const types={battery:{capacity_ah:65,charge_ah:60,start_ah:.15,charge_a:8},wheel:{input:"drive",x:0,y:0,z:0},tank:{litres:74},engine:{input:"tank",torque_nm:820,idle_rpm:1000,max_rpm:6000,idle_lph:1.152,
  loaded_lph:17.568,ambient_c:15,operating_c:92,thermal_seconds:180},transmission:{input:"engine",ratio:16},
  rotor:{input:"gearbox"},seat:{x:0,y:1,z:0,role:"passenger"},door:{x:1,y:1,z:0,hx:.05,hy:.6,hz:.4},box:{x:0,y:1,z:0,hx:.5,hy:.5,hz:.5}};
 const sources={engine:"tank",transmission:"engine",rotor:"transmission",axle:"transmission",wheel:"axle"};
@@ -98,9 +100,9 @@ function render(){
   const assembly=edit.kind==="assembly", world=edit.kind==="world", drive=edit.kind==="vehicle";
   $("tree").hidden=$("geometry").hidden=!(drive||world||assembly);
   $("bench").hidden=!(assembly||drive);
-  $("visual").hidden=!(edit.kind==="item" || drive&&edit.role==="8x8");
+  $("visual").hidden=!(edit.kind==="item" || drive&&edit.entry==="walk");
   $("kind").replaceChildren();
-  for(const type of assembly?Object.keys(types):["box"]) option($("kind"),type);
+  for(const type of assembly?Object.keys(types).filter(k=>k!=="wheel"):drive?["box","seat","wheel"]:["box"]) option($("kind"),type);
   $("parts").replaceChildren();
   for(const id of ["",...ids()]){
     const b=document.createElement("button");
@@ -115,21 +117,23 @@ function render(){
   for(const [k,v] of Object.entries(edit)){
     if(active?!k.startsWith(prefix(active)):k.startsWith("part.")) continue;
     const name=k.slice(prefix(active).length);
-    if(["name","kind","type","slot","layout","model","rounds"].includes(name)) continue;
-    if(name==="role" && edit.kind!=="assembly") continue;
+    if(["name","kind","type","slot","layout","model"].includes(name)) continue;
+    if(name==="role" && !active) continue;
     const label=document.createElement("label");
     label.textContent=name.replaceAll("_"," ");
     let input=document.createElement("input");
-    if(name==="input" || (typeof v==="string" && v.startsWith("core."))){
+    if(name==="starter" || name==="input" || (typeof v==="string" && v.startsWith("core."))){
       input=document.createElement("select");
-      if(name==="input"){
-        for(const id of ids()) if(field(id,"type")===sources[field(active,"type")]) option(input,id);
+      if(name==="starter" || name==="input"){
+        for(const id of ids()) if(field(id,"type")===(name==="starter"?"battery":sources[field(active,"type")])) option(input,id);
       } else {
         for(const id of Object.keys(core)) if(resolve(id).kind===resolve(v.slice(5)).kind) option(input,"core."+id);
       }
+    } else if(typeof v==="boolean"){
+      input=document.createElement("select");option(input,"true");option(input,"false");
     } else if(typeof v==="number"){input.type="number";input.step="any"}
     input.value=v;
-    input.oninput=()=>{edit[k]=typeof v==="number"?input.valueAsNumber:input.value;update()};
+    input.oninput=()=>{edit[k]=typeof v==="number"?input.valueAsNumber:typeof v==="boolean"?input.value==="true":input.value;update()};
     label.append(input);$("props").append(label);
   }
   update();
@@ -140,8 +144,10 @@ function add(){
   const values={type,...types[type]};
   if(edit.kind==="world") values.colour=5530439;
   if(edit.kind==="vehicle"){
-    values.slot=ids().filter(i=>field(i,"type")==="box").length;
-    assert(values.slot<24,"Hull slots full"); values.damage=0;
+    values.slot=ids().filter(i=>field(i,"type")===type).length;
+    assert(values.slot<({box:24,wheel:8,seat:10})[type],"Component slots full");
+    if(type==="box") values.damage=0;
+    if(type==="seat") values.facing_rad=0;
   }
   if(sources[type]) values.input=ids().find(i=>field(i,"type")===sources[type])||"";
   for(const [k,v] of Object.entries(values)) edit[prefix(id)+k]=v;
@@ -187,6 +193,7 @@ function build(){
     if(typeof v==="number") assert(Number.isFinite(v),"Check "+k);
     if(v!==base[k]) entry[k]=v;
   }
+  if(edit.kind==="vehicle") assert(ids().filter(i=>field(i,"type")==="wheel").length%2===0,"Add wheels in pairs");
   const d={asset:entry},ref=ns+".asset";
   if(!$("visual").hidden){
     if($("plain").checked) entry.model="";
@@ -197,17 +204,34 @@ function build(){
   }
   const kind=edit.kind;
   if(kind!=="assembly"&&kind!=="mission"){
-    const grid=kind==="item"||kind==="ammunition"||edit.role==="4x4";
+    const grid=!["tree","vegetation","surfaces"].includes(kind) && !(kind==="vehicle"&&edit.entry==="walk") &&
+      !(kind==="world"&&["finland","island"].includes(edit.layout));
     const mission=d.play={preset:grid?"core.grid":"core.island",name};
     if(kind==="item"||kind==="ammunition"){
       if(kind==="ammunition") d.weapon={preset:"core.rifle",[key]:ref};
       d.kit={preset:"core.kit",["item."+(edit.role||"rifle")]:kind==="item"?ref:ns+".weapon"};
       mission.loadout=ns+".kit";
-    } else if(kind==="world") mission.world=ref;
-    else {
-      d.map={preset:grid?"core.grid_world":"core.island_world",[kind==="vegetation"?"forest":"vehicle"]:ref};
+    } else if(kind==="world") {
+      mission.world=ref;
+      if(edit.layout==="flat") mission.actors=false;
+    } else if(kind==="object") {
+      d.map={preset:"core.sandbox_world","object.case":ref};
+      if(edit.support) d.map["object.base"]="core."+edit.support;
+      if(edit.support) entry.support="base";
+      mission.world=ns+".map";mission.actors=false;
+    } else if(kind==="vehicle"||kind==="vegetation"||kind==="surfaces"||kind==="tree"){
+      d.map={preset:grid?"core.grid_world":"core.island_world"};
+      if(kind==="tree"){
+        d.stand={preset:"core.spruce",[key]:ref};d.map.forest=ns+".stand";
+      } else d.map[kind==="vegetation"?"forest":kind]=ref;
       mission.world=ns+".map";
-    }
+    } else if(["skeleton","medical","animation"].includes(kind)){
+      const link={skeleton:"rig",medical:"medicine",animation:"motion"}[kind];
+      d.person={preset:"core.human",[link]:ref};mission.character=ns+".person";
+    } else if(kind==="faction"){
+      d.team={preset:"core.team",guard_faction:ref};mission.roster=ns+".team";
+    } else if(kind==="loadout") mission.loadout=ref;
+    else mission[kind]=ref;
   }
   return {id:ns,version:"1",requires:{core:"1"},definitions:d};
 }
@@ -265,7 +289,7 @@ $("fit").onclick=guard(()=>{
 });
 $("remove").onclick=guard(()=>{
   assert(!ids().some(i=>field(i,"input")===active),"Reconnect dependent parts first");
-  if(edit.kind==="vehicle") assert(field(active,"slot")===ids().filter(i=>field(i,"type")==="box").length-1,"Remove the last hull box first");
+  if(edit.kind==="vehicle") assert(field(active,"slot")===ids().filter(i=>field(i,"type")===field(active,"type")).length-1,"Remove the last part of this type first");
   for(const k of Object.keys(edit)) if(k.startsWith(prefix(active))) delete edit[k];
   active="";render();
 });
@@ -291,7 +315,7 @@ $("preset").onchange=()=>blank();
 for(const k of ["author","title","throttle","model","plain"]) $(k).oninput=update;
 for(const k of Object.keys(core)){
   const r=resolve(k);
-  if(!["resource","loadout"].includes(r.kind)) option($("preset"),k,r.kind+" / "+k);
+  if(r.kind!=="resource") option($("preset"),k,r.kind+" / "+k);
 }
 if(core.helmet){$("preset").value="helmet";blank();$("title").value="Patrol helmet";update()}
 else error(Error("Open Creator.html from the built Game folder to use the installed presets."));

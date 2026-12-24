@@ -1,3 +1,5 @@
+// windows.cpp and content_parity.cpp use this file to repeat an identical sequence of crew and driving inputs.
+// It uses scene.hpp to build the selected terrain, collision geometry and initial objects.
 #pragma once
 #include "scene.hpp"
 #include "simulation.hpp"

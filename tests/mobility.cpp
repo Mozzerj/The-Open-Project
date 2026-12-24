@@ -1,3 +1,5 @@
+// The mobility and island options check vehicle progress under different soil conditions.
+// Benchmark supplies reproducible crew and throttle inputs for the Jolt vehicle.
 // Offline comparison. Each case starts with undisturbed terrain and the same crew.
 #include "../src/range/benchmark.hpp"
 #include <iostream>

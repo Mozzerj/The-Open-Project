@@ -1,3 +1,5 @@
+// surface_data.hpp and world.hpp use this file to construct tree geometry at the requested level of detail.
+// It uses shapes.hpp to emit consistently wound primitives for meshes and collision.
 #pragma once
 #include "shapes.hpp"
 #include <memory>

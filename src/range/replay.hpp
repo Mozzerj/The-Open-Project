@@ -1,3 +1,5 @@
+// session.hpp uses this file to verify recorded commands against an independent simulation.
+// It uses simulation.hpp to advance authoritative gameplay and publish contacts in tick order.
 #pragma once
 #include "simulation.hpp"
 

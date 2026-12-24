@@ -1,3 +1,5 @@
+// probe.cpp and windows.cpp use this file to measure peak process residency.
+// It uses operating system counters for platform-specific memory accounting.
 #pragma once
 
 #include <cstdint>

@@ -1,3 +1,5 @@
+// The suite and profiling tools use this to compare spatial query strategies.
+// It checks indexed results against reference work before reporting timing and capacity.
 #include "../src/peak_memory.hpp"
 #include "../src/spatial.hpp"
 #include <string_view>

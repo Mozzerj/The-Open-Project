@@ -1,3 +1,5 @@
+// Simulation commits transfers and reloads here. The inventory UI asks the same rules for previews.
+// Equipment owns the items. RangeStock fills ammunition and supplies the diagnostic fallback.
 #pragma once
 #include "range_stock.hpp"
 
@@ -25,26 +27,57 @@ struct Inventory : Equipment {
     }
     // Range setup uses a second pass because magazines precede their owners.
     Inventory(Capabilities wearer,Capabilities supply) { hosts={wearer,supply}; }
-    Inventory(bool casualty=false) : Inventory(loadout,RangeStock::supply) {
-        auto& stock=RangeStock::stock;
-        kinds.reserve(std::size(stock));
-        location.reserve(std::size(stock));
-        ground.reserve(std::size(stock));
-        for(auto entry:stock) append(entry.kind,entry.slot);
+    Inventory(bool casualty=false) : Inventory(stockPlan,casualty) {}
+    Inventory(std::shared_ptr<const StockPlan> selected,bool casualty) : Inventory(loadout,RangeStock::supply) {
+        plan=std::move(selected);
+        if(plan) {
+            hosts[1]=plan->crate;
+            for(auto entry:plan->entries) append(entry.definition,entry.destination);
+        } else {
+            auto& stock=RangeStock::stock;
+            kinds.reserve(std::size(stock));
+            location.reserve(std::size(stock));
+            ground.reserve(std::size(stock));
+            for(auto entry:stock) append(resolveRole(entry.kind),entry.slot);
+        }
         for(int i=0;i<count();++i) {
             auto slot=location[i];
-            if(!accepts(kinds[i],slot) || (limit(slot) ? used(slot)>limit(slot) : first(slot)!=i))
+            if(wouldNest(i,slot) || !accepts(kinds[i],slot) || (limit(slot) ? used(slot)>limit(slot) : first(slot)!=i))
                 throw std::logic_error("Invalid range stock");
         }
-        for(int i=0;i<(casualty ? 3 : 2);++i) RangeStock::issue(*this,i);
+        for(int i=0;i<(casualty ? 3 : 2);++i) {
+            if(!plan) { RangeStock::issue(*this,i); continue; }
+            addHost(loadout);
+            int base=count();
+            for(auto entry:plan->soldier[i]) {
+                if(entry.destination.host>=0) entry.destination.host+=base;
+                if(addDefinition(entry.definition,entry.destination)<0)
+                    throw std::logic_error("Invalid soldier issue for "+std::to_string(i));
+            }
+        }
         RangeStock::fill(*this);
-        RangeStock::boxes(*this);
-        RangeStock::pouches(*this);
-        for(auto& weapon:weapons) weapon.chamber=pop(seated(weapon.id));
+        if(plan) {
+            RangeStock::boxes(*this,plan->ballCount,plan->tracerCount);
+            for(int i=0;i<count();++i) if(kind(i)==Item::aid)
+                for(int h:plan->pouch) if(addDefinition(h,contentsOf(i))<0)
+                    throw std::logic_error("Invalid medical pouch");
+            for(int h:plan->supplies) if(addDefinition(h,Store::crate)<0)
+                throw std::logic_error("Invalid extra crate item");
+        } else {
+            RangeStock::boxes(*this);
+            RangeStock::pouches(*this);
+        }
+        for(auto& weapon:weapons) if(loaded(weapon.id)) weapon.chamber=pop(seated(weapon.id));
     }
     int add(Item kind,Store destination) {
-        if(kind>=Item::count || !accepts(kind,destination) ||
-           (limit(destination) ? used(destination)+items[int(kind)].volume>limit(destination) :
+        return kind>=Item::count ? none : addDefinition(resolveRole(kind),destination);
+    }
+    int issue(Item role,Store destination,int host) {
+        return addDefinition(resolveRole(role,host),destination);
+    }
+    int addDefinition(int kind,Store destination) {
+        if(kind<0 || kind>=int(plan?plan->definitions->size():items.size()) || !accepts(kind,destination) ||
+           (limit(destination) ? used(destination)+properties(kind).volume>limit(destination) :
             destination!=Store::ground && first(destination)!=none)) return none;
         ++revision;
         return append(kind,destination);
@@ -93,6 +126,7 @@ struct Inventory : Equipment {
             return rounds(t.target)<info(t.target).rounds ? Result::ok : Result::full;
         }
         if(t.from==t.to) return Result::stale;
+        if(wouldNest(t.id,t.to)) return Result::incompatible;
         if(t.from.slot==Store::well || t.to.slot==Store::well || !accepts(kinds[t.id],t.to))
             return Result::incompatible;
         if(t.to==Store::ground) return Result::ok;
@@ -100,7 +134,7 @@ struct Inventory : Equipment {
         int old=first(t.to);
         if(old==none) return Result::ok;
         if(!exchange(t)) return Result::full;
-        if(!accepts(kinds[old],t.from)) return Result::incompatible;
+        if(wouldNest(old,t.from) || !accepts(kinds[old],t.from)) return Result::incompatible;
         if(limit(t.from) && used(t.from)-info(t.id).volume+info(old).volume>limit(t.from))
             return Result::full;
         return Result::ok;
@@ -144,11 +178,14 @@ struct Inventory : Equipment {
         for(auto& m:ammunition) if(magazine(m.id) && stowed(location[m.id])) total+=m.count;
         return total;
     }
+    bool compatible(int id) const {
+        return magazine(id) && hasRifle() && accepts(definition(id),{Store::well,primary()});
+    }
     int replacement() const {
         int best=none,minimum=loaded();
         for(auto& m:ammunition) {
             auto s=location[m.id];
-            if(!magazine(m.id) || !stowed(s) || m.count<=minimum) continue;
+            if(!compatible(m.id) || !stowed(s) || m.count<=minimum) continue;
             if(best==none || m.count>rounds(best) ||
                (m.count==rounds(best) && access(s)<access(location[best]))) best=m.id;
         }
@@ -157,7 +194,7 @@ struct Inventory : Equipment {
     Store returnSlot() const {
         for(Store socket:{Store::carrier,Store::jacket,Store::ruck}) {
             auto s=contents(socket);
-            if(s!=Store::none && used(s)+items[int(Item::mag)].volume<=limit(s)) return s;
+            if(s!=Store::none && used(s)+(seated()>=0?info(seated()).volume:items[int(Item::mag)].volume)<=limit(s)) return s;
         }
         return Store::none;
     }
@@ -171,7 +208,7 @@ struct Inventory : Equipment {
         return true;
     }
     bool insertMagazine(int id) {
-        if(!hasRifle() || seated()!=none || !magazine(id) || !stowed(location[id])) return false;
+        if(!hasRifle() || seated()!=none || !compatible(id) || !stowed(location[id])) return false;
         location[id]={Store::well,primary()};
         ++revision;
         if(!chamber()) cycle();
@@ -187,8 +224,19 @@ struct Inventory : Equipment {
         }
     }
 private:
-    bool accepts(Item kind,Store s) const {
-        auto& item=items[int(kind)];
+    // A package can give an item both storage and sockets. Walk both kinds
+    // of parent link so a swap cannot put a container inside its own child.
+    bool wouldNest(int id,Store s) const {
+        for(int depth=0;s.host>=0;++depth) {
+            if(s.host==id || !valid(s.host) || depth>=count()) return true;
+            s=location[s.host];
+        }
+        return false;
+    }
+    bool accepts(int handle,Store s) const {
+        if(s.host>=0 && !valid(s.host)) return false;
+        auto& item=properties(handle);
+        auto kind=roleOf(handle);
         if(s==Store::ground) return item.droppable;
         auto profile=capabilities(s.host);
         // Only roots may contain garments. This also prevents ownership cycles.
@@ -197,15 +245,15 @@ private:
         if(s.slot==Store::crate || s.slot==Store::cargo || s.slot==Store::none) return false;
         if(weaponSlot(s) && s.host<0) return false;
         if(!profile.accepts(s.slot)) return false;
-        return s.slot==Store::well ? kind==Item::mag : item.socket.slot==s.slot;
+        return s.slot==Store::well ? kind==Item::mag && (info(s.host).calibre==Calibre::none || info(s.host).calibre==item.calibre) : item.socket.slot==s.slot;
     }
-    int append(Item kind,Store slot) {
+    int append(int kind,Store slot) {
         int id=count();
         kinds.push_back(kind);
         location.push_back(slot);
         ground.emplace_back();
-        if(items[int(kind)].rounds) ammunition.push_back({id});
-        if(items[int(kind)].sockets & bit(Store::well)) weapons.push_back({id});
+        if(properties(kind).rounds) ammunition.push_back({id});
+        if(properties(kind).sockets & bit(Store::well)) weapons.push_back({id});
         return id;
     }
     static bool exchange(Transfer t) {

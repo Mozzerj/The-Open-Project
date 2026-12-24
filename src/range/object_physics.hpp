@@ -1,3 +1,5 @@
+// crew.hpp and simulation.hpp use this file to advance held, moving and hinged objects against world constraints.
+// It uses object_control.hpp to decide which physical interactions are in reach.
 #pragma once
 #include "object_control.hpp"
 

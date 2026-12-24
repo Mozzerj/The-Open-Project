@@ -1,3 +1,5 @@
+// island_stream.cpp and survey.cpp use this file to sample the island lattice with the local road sector embedded.
+// It uses koivu.hpp to combine survey relief, erosion and road detail into playable terrain.
 #pragma once
 #include "koivu.hpp"
 

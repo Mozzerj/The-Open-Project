@@ -1,3 +1,5 @@
+# The Linux test build uses this to prepare the vehicle backend offline.
+# It extracts the pinned archive and builds a static library with the local C++ toolchain.
 """Build the bundled MIT-licensed Jolt sources. No network or CMake required."""
 import concurrent.futures
 import os

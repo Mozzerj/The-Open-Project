@@ -1,3 +1,5 @@
+# Both Windows and headless builds call this before compiling the Vulkan client.
+# It extracts the shared GLSL, invokes the shader compiler and generates matching layout data.
 """Compile the shared Ridge shaders and generate their matching std140 C++ block."""
 from pathlib import Path
 import re

@@ -1,3 +1,5 @@
+// World authors run this to inspect the Meridia terrain outside the game.
+// It samples the island lattice directly for reproducible survey output.
 // Run from project root. Authoring output only, never loaded by the game.
 #include "../src/range/meridia.hpp"
 #include <iostream>

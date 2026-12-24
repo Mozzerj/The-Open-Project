@@ -1,3 +1,5 @@
+// The regression runner checks sustained movement and collision here.
+// It drives fixed inputs through the production movement code and compares outcomes.
 #include "../src/fixed_step.hpp"
 #include "../src/spatial.hpp"
 #include "../src/stages.hpp"

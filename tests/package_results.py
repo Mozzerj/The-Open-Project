@@ -1,3 +1,5 @@
+# Windows-Test.bat uses this to share only the current diagnostic run.
+# Python's ZIP writer collects the expected logs while preserving the originals.
 """Bundle only the current Windows launcher's diagnostic files."""
 from datetime import datetime
 from pathlib import Path

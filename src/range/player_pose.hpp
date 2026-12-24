@@ -1,3 +1,5 @@
+// actors.hpp and first_person.hpp use this file to transform the shared rig into player and camera poses.
+// It uses world.hpp to resolve movement and terrain queries against static and live obstacles.
 #pragma once
 #include "world.hpp"
 #include "animation.hpp"

@@ -1,3 +1,5 @@
+// inventory.hpp uses this file to issue default supplies and preserve the original diagnostic loadout.
+// It uses equipment.hpp to track item instances, ownership, ammunition and carried mass.
 #pragma once
 #include "equipment.hpp"
 
@@ -26,7 +28,7 @@ struct RangeStock {
         const int owner=kit.addHost(loadout);
         if(owner!=host(index)) throw std::logic_error("Invalid range host");
         auto give=[&](Item type,Store dest) {
-            int id=kit.add(type,dest);
+            int id=kit.issue(type,dest,owner);
             if(id<0) throw std::logic_error("Invalid soldier equipment");
             return id;
         };
@@ -52,13 +54,15 @@ struct RangeStock {
                 if(kit.add(supply,contentsOf(i))<0) throw std::logic_error("Invalid medical pouch");
     }
     template<class Stock>
-    static void boxes(Stock& kit) {
+    static void boxes(Stock& kit,int ball=60,int tracer=20) {
         // Separate lots leave room for the soldier loadouts on both layouts.
         for(auto first:{boxedBall,boxedTracer}) {
+            int amount=first==boxedBall?ball:tracer;
+            if(!amount) continue;
             int id=kit.add(Item::ammoBox,Store::crate);
             if(id<0) throw std::logic_error("No space for range ammunition");
             auto& box=kit.ammoStore(id);
-            box.count=first==boxedBall ? kit.info(id).rounds : 20;
+            box.count=std::min(amount,kit.info(id).rounds);
             if(box.count>kit.info(id).rounds || (first==boxedBall && first+box.count>boxedTracer))
                 throw std::logic_error("Invalid range ammunition lot");
             for(int i=0;i<box.count;++i) box.order[i]=Cartridge(first+i);
@@ -68,8 +72,12 @@ struct RangeStock {
         int token=0;
         for(auto& m:kit.ammunition) {
             m.count=kit.info(m.id).rounds;
-            if(token+m.count>=boxedBall) throw std::logic_error("Range magazine lot exhausted");
-            for(int i=0;i<m.count;++i) m.order[i]=Cartridge(++token);
+            for(int i=0;i<m.count;++i) {
+                // Reserve the two boxed lots. Extended lots use a repeating mixed belt.
+                if(++token==boxedBall) token=boxedTracer+60;
+                if(token>65535) throw std::logic_error("Range magazine lot exhausted");
+                m.order[i]=Cartridge(token);
+            }
         }
     }
 };

@@ -1,3 +1,5 @@
+// The graphics suite uses this to verify both rendering backends.
+// It renders controlled scenes and checks pixels and geometry with the chosen backend.
 // Linux offscreen test shared by Vulkan and OpenGL. No display server required.
 #include "../src/range/client.hpp"
 #include "../src/range/lighting_probe.hpp"

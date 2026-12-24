@@ -1,3 +1,5 @@
+// presentation.hpp and range.cpp use this file to draw the player's body and equipment in camera space.
+// It uses gear_models.hpp to supply the same local item geometry to inventory and world views.
 #pragma once
 #include "gear_models.hpp"
 #include "player_pose.hpp"

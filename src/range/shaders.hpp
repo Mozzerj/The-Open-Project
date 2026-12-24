@@ -1,3 +1,5 @@
+// renderer.hpp uses this file to supply the shared world, material and lighting shader sources.
+// It uses embedded GLSL strings for OpenGL compilation and Vulkan shader extraction.
 #pragma once
 namespace top::range {
 constexpr auto vertex_source = R"GLSL(#version 330 core

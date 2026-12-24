@@ -1,3 +1,5 @@
+// inventory_sheet.hpp uses this file to rasterise inventory previews from the real equipment geometry.
+// It uses gear_models.hpp to supply the same local item geometry to inventory and world views.
 #pragma once
 #include "gear_models.hpp"
 #include "panel_canvas.hpp"

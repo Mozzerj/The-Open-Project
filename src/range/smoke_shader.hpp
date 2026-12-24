@@ -1,3 +1,5 @@
+// renderer.hpp uses this file to supply the smoke rendering pass.
+// It uses embedded GLSL strings for the shared shader build.
 #pragma once
 namespace top::range {
 // The interpolated world vector is a ray with unit forward component.
