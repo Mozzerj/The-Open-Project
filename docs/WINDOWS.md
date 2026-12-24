@@ -2,13 +2,20 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 25**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 26**. If you see Yard 01,
 check which folder you opened.
 
-The launcher uses the same x64 compiler and SDK discovery as launcher 3.
-You need Visual Studio 2022+ or Build Tools with Desktop development with
-C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
-OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+Install Visual Studio 2022+ or Build Tools with Desktop development with
+C++, a Windows 10/11 SDK, Python 3.10+ and the [x64 Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows)
+with glslang. Use a graphics driver supporting Vulkan 1.3 and dynamic rendering.
+Reopen PowerShell so it sees VULKAN_SDK, then run `.\Windows-Test.bat` in
+the repository root. Check for Renderer Vulkan and the device name in Windows-Test.log.
+The launcher builds SPIR-V in build/ from the shared shader sources.
+
+For the OpenGL 3.3 comparison run `.\Windows-Test.bat opengl` or
+`.\Windows-Test.bat dusk opengl`. These skip the Vulkan SDK and need Python
+only for the extra tests. Save each log before the next launch overwrites it.
+Compare the same resolution, camera, scene and time of day.
 
 ## Lighting and motion
 
@@ -35,7 +42,7 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 ## Driving the 4×4
 
 From PowerShell in the repository root run `git pull --ff-only` and
-`.\Windows-Test.bat`. Stay on the default grid. Launcher 25 builds the
+`.\Windows-Test.bat`. Stay on the default grid. Launcher 26 builds the
 bundled Jolt source once with MSVC. Allow several minutes the first time.
 Delete build/jolt-5.3.0 after changing compiler or platform.
 
@@ -82,7 +89,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 25 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 26 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -114,7 +121,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 25 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 26 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 
@@ -577,7 +584,7 @@ After a successful build, `build\Ridge.exe` runs directly. Use the batch
 file for a fresh build and log. If the console disappears early, open
 Command Prompt in the project folder and run `Windows-Test.bat` there.
 If automatic tool discovery fails, try the x64 Native Tools Command Prompt.
-A missing OpenGL function or shader error is recorded in the log.
+A Vulkan setup failure, missing OpenGL function or shader error is recorded in the log.
 
 ## Straight walking and ground check
 

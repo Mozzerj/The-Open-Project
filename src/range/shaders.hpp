@@ -352,11 +352,11 @@ vec3 surfaceColour(){
     if(kind!=10 && kind!=11) return colour;
     vec3 cloth=surfaceDetail.xyz;
     vec2 uv=(cloth.xy+cloth.z*vec2(.69,-.72))*vec2(13.,19.);
-    float patch=.62*noise(uv)+.26*noise(uv*3.4)+.12*noise(uv*9.);
+    float fabricMask=.62*noise(uv)+.26*noise(uv*3.4)+.12*noise(uv*9.);
     float blur=clamp(length(fwidth(uv))*.27,.016,.23);
-    vec3 paint=mix(vec3(.24,.235,.17),vec3(.385,.41,.28),smoothstep(.36-blur,.36+blur,patch));
-    paint=mix(paint,vec3(.51,.46,.335),smoothstep(.56-blur,.56+blur,patch));
-    paint=mix(paint,vec3(.62,.575,.44),smoothstep(.69-blur,.69+blur,patch));
+    vec3 paint=mix(vec3(.24,.235,.17),vec3(.385,.41,.28),smoothstep(.36-blur,.36+blur,fabricMask));
+    paint=mix(paint,vec3(.51,.46,.335),smoothstep(.56-blur,.56+blur,fabricMask));
+    paint=mix(paint,vec3(.62,.575,.44),smoothstep(.69-blur,.69+blur,fabricMask));
     if(kind==11) paint=paint*vec3(1.04,.96,.89)+vec3(.018,.012,.008);
     // Cloth grain follows the local section, fading before it aliases.
     float span=length(fwidth(uv));

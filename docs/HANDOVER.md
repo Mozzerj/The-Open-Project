@@ -1,3 +1,12 @@
+# Ridge · Launcher 26 · 24 December 2026
+
+Owner confirmed lighting in 25 and chose Vulkan as primary. See the
+[Windows prerequisites](WINDOWS.md) and [comparison](results/ridge-vulkan.md).
+Check native Windows presentation, resize, optics, inventory, noon and dusk.
+Compare the grey markings during slow turns and sidesteps with OpenGL.
+Keep Finland on hold until the ground and lighting checks pass.
+Hardware performance and device-loss recovery remain open.
+
 # Ridge · Launcher 25 · 24 December 2026
 
 Mesh shading reconstructs position from the active view and forward depth.

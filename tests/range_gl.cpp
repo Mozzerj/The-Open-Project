@@ -1,9 +1,10 @@
-// Linux-only optional offscreen OpenGL test. No display server required.
+// Linux offscreen test shared by Vulkan and OpenGL. No display server required.
 #include "../src/range/client.hpp"
 #include "../src/range/lighting_probe.hpp"
 #include <fstream>
 #include <string_view>
 #include "../src/range/scene.hpp"
+#ifndef TOP_VULKAN
 extern "C" {
 void* eglGetDisplay(void*);
 unsigned eglInitialize(void*,int*,int*);
@@ -17,8 +18,10 @@ unsigned eglDestroyContext(void*,void*);
 unsigned eglDestroySurface(void*,void*);
 unsigned eglTerminate(void*);
 }
+#endif
 #define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while(false)
 using namespace top::range;
+#ifndef TOP_VULKAN
 // Fail after the buffers and textures have been allocated. A second
 // renderer must be able to use the same context after unwinding.
 void checkFailedBake() {
@@ -43,8 +46,27 @@ void checkFailedBake() {
     }
     throw std::runtime_error("Expected framebuffer failure");
 }
+#endif
 int main(int argc,char** argv) try {
-    constexpr int w=1280,h=720,end=0x3038;
+    constexpr int w=1280,h=720;
+#ifdef TOP_VULKAN
+    bool canPresent=false;
+    for(const auto& ext:vk::enumerateInstanceExtensionProperties())
+        canPresent|=std::string_view(ext.extensionName.data())==VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME;
+    if(canPresent) {
+        gpu::Device display(true);
+        Scene grid(Scene::Layout::grid);
+        Presentation window(&display,grid.world,grid.collision,grid.mesh);
+        for(int width:{640,640,640,640,800,800,640}) {
+            window.draw({},width,360);
+            window.present();
+        }
+        std::cout<<"PASS Vulkan headless present and resize"<<std::endl;
+    } else std::cout<<"SKIP VK_EXT_headless_surface unavailable"<<std::endl;
+    gpu::Device device;
+    auto backend=&device;
+#else
+    constexpr int end=0x3038;
     void* d=eglGetDisplay(nullptr);
     CHECK(d && eglInitialize(d,nullptr,nullptr));
     CHECK(eglBindAPI(0x30A2));
@@ -57,7 +79,9 @@ int main(int argc,char** argv) try {
     auto context=eglCreateContext(d,cfg,nullptr,nullptr);
     CHECK(context && surface && eglMakeCurrent(d,surface,surface,context));
     checkFailedBake();
-    CHECK(lightingProbe(eglGetProcAddress));
+    auto backend=eglGetProcAddress;
+#endif
+    CHECK(lightingProbe(backend));
     {
         Scene scene;
         // A flat unoccluded surface should never shadow itself. Keep a real
@@ -66,7 +90,7 @@ int main(int argc,char** argv) try {
             Scene floor(Scene::Empty{});
             floor.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.65f,.65f,.65f});
             floor.box(-2.15f,0,18.55f,.5f,1.2f,.5f,0x999999);
-            Presentation plane(eglGetProcAddress,floor.world,floor.collision,floor.mesh);
+            Presentation plane(backend,floor.world,floor.collision,floor.mesh);
             Player observer;
             observer.pitch=-1.45f;
             plane.draw(observer,w,h,true,{}, {},false,{},false);
@@ -87,7 +111,7 @@ int main(int argc,char** argv) try {
             // the case off the sample so a bright patch cannot pass as shade.
             Scene floor(Scene::Empty{});
             floor.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.4f,.45f,.5f},16);
-            Presentation grid(eglGetProcAddress,floor.world,floor.collision,floor.mesh);
+            Presentation grid(backend,floor.world,floor.collision,floor.mesh);
             Player observer;
             observer.pitch=-1.49f;
             PhysicalObject box{{-.64f,.35f,18.18f},{.22f,.35f,.24f}};
@@ -106,7 +130,7 @@ int main(int argc,char** argv) try {
             CHECK(dark>1200 && image({})==lit);
         }
         const auto& geometry=scene.collision;
-        Presentation render(eglGetProcAddress,scene.world,scene.collision,scene.mesh);
+        Presentation render(backend,scene.world,scene.collision,scene.mesh);
         Player p;
         render.draw(p,w,h);
         auto first=render.capture(w,h);
@@ -440,7 +464,7 @@ int main(int argc,char** argv) try {
         render.draw(Player{},w,h);
         CHECK(first==render.capture(w,h));
         Scene lane(Scene::Layout::grid);
-        LocalClient local(eglGetProcAddress,lane.world,lane.collision,lane.mesh);
+        LocalClient local(backend,lane.world,lane.collision,lane.mesh);
         auto& bay=local.presentation;
         auto& test=local.simulation;
         {
@@ -997,7 +1021,7 @@ int main(int argc,char** argv) try {
     {
         Scene wall(Scene::Empty{});
         wall.box(0,-10,15,30,25,.5f,0x999999);
-        Presentation covered(eglGetProcAddress,wall.world,wall.collision,wall.mesh);
+        Presentation covered(backend,wall.world,wall.collision,wall.mesh);
         Contacts blast;
         blast.add({0,1,-6},Surface::demonstration);
         blast.tick=350;
@@ -1006,9 +1030,11 @@ int main(int argc,char** argv) try {
         covered.draw({},w,h,false,{}, {},false,{},false,blast.view());
         CHECK(opaque==covered.capture(w,h));
     }
+#ifndef TOP_VULKAN
     eglMakeCurrent(d,nullptr,nullptr,nullptr);
     eglDestroyContext(d,context);
     eglDestroySurface(d,surface);
     eglTerminate(d);
-    std::cout<<"PASS OpenGL shader, depth pass, optics, camera turn and repeat frame\n";
+#endif
+    std::cout<<"PASS shader, depth pass, optics, camera turn and repeat frame\n";
 } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }

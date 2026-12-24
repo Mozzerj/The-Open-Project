@@ -8,7 +8,7 @@ if /i "%~1"=="dusk" set "TOP_SCENE=dusk"
 if /i "%~1"=="ridge" set "TOP_SCENE=ridge"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 25
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 26
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -66,6 +66,27 @@ if errorlevel 1 goto :compiler_error
 set "TOP_STAGE=creating build directory"
 if not exist "build\" mkdir "build" >> "%TOP_LOG%" 2>&1
 if not exist "build\" goto :failed
+set "TOP_RENDERER=Vulkan"
+if /i "%~1"=="opengl" set "TOP_RENDERER=OpenGL"
+if /i "%~2"=="opengl" set "TOP_RENDERER=OpenGL"
+echo Renderer %TOP_RENDERER%
+>> "%TOP_LOG%" echo Renderer %TOP_RENDERER%
+set "TOP_GRAPHICS=OpenGL32.lib"
+if "%TOP_RENDERER%"=="OpenGL" goto :physics
+set "TOP_STAGE=checking Vulkan SDK"
+if not exist "%VULKAN_SDK%\Include\vulkan\vulkan.hpp" goto :sdk_error
+if not exist "%VULKAN_SDK%\Lib\vulkan-1.lib" goto :sdk_error
+set "TOP_STAGE=compiling Vulkan shaders"
+set "TOP_PY=py -3"
+py -3 -c "import sys; sys.exit(sys.version_info < (3,10))" >nul 2>&1
+if errorlevel 1 set "TOP_PY=python"
+%TOP_PY% -c "import sys; sys.exit(sys.version_info < (3,10))" >nul 2>&1
+if errorlevel 1 goto :python_error
+%TOP_PY% tests\vulkan_shaders.py >> "%TOP_LOG%" 2>&1
+if errorlevel 1 goto :failed
+set TOP_GRAPHICS=/DTOP_VULKAN /Ibuild /I"%VULKAN_SDK%\Include" /bigobj "%VULKAN_SDK%\Lib\vulkan-1.lib"
+
+:physics
 set "TOP_STAGE=vehicle physics"
 echo Preparing vehicle physics. Allow several minutes on the first build.
 call tests\build-jolt.bat >> "%TOP_LOG%" 2>&1
@@ -85,7 +106,7 @@ if not "%errorlevel%"=="0" goto :failed
 set "TOP_STAGE=building the desktop window"
 echo [3/5] Building Ridge 01...
 >> "%TOP_LOG%" echo [3/5] Compiling src\range\windows.cpp
-cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe User32.lib Gdi32.lib OpenGL32.lib Psapi.lib XAudio2.lib Ole32.lib >> "%TOP_LOG%" 2>&1
+cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe User32.lib Gdi32.lib %TOP_GRAPHICS% Psapi.lib XAudio2.lib Ole32.lib >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
 
 set "TOP_STAGE=running the desktop window"
@@ -98,7 +119,7 @@ echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB
 >> "%TOP_LOG%" echo [4/5] Opening Ridge 01. Press Esc to return.
 build\Ridge.exe %TOP_SCENE% >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
-findstr /B /C:"Survey turn" /C:"Lighting " /C:"Range ticks=" /C:"PASS headless" "%TOP_LOG%"
+findstr /B /C:"Vulkan " /C:"Survey turn" /C:"Lighting " /C:"Range ticks=" /C:"PASS headless" "%TOP_LOG%"
 
 set "TOP_STAGE=checking optional Python tools"
 echo [5/5] Checking for Python to run the remaining tests...
@@ -128,6 +149,12 @@ popd
 pause
 exit /b 0
 
+:sdk_error
+>> "%TOP_LOG%" echo Install the x64 Vulkan SDK from https://vulkan.lunarg.com/sdk/home and open a new terminal. For the reference build run .\Windows-Test.bat opengl
+goto :show_error
+:python_error
+>> "%TOP_LOG%" echo Python 3.10 or newer is required to build the Vulkan shaders.
+goto :show_error
 :compiler_error
 >> "%TOP_LOG%" echo Missing build component during %TOP_STAGE%. Check Desktop development with C++ and the Windows SDK in Visual Studio Installer.
 goto :show_error

@@ -1,5 +1,9 @@
 #pragma once
+#ifdef TOP_VULKAN
+#include "vulkan_renderer.hpp"
+#else
 #include "renderer.hpp"
+#endif
 #include "queries.hpp"
 #include "first_person.hpp"
 #include "effects.hpp"
@@ -9,7 +13,7 @@
 #include "soil_view.hpp"
 
 namespace top::range {
-// A single owner prepares all view-independent work before either GL pass.
+// A single owner prepares all view-independent work before either projection.
 class Presentation {
     const World& world;
     const Sight& geometry;
@@ -144,6 +148,9 @@ public:
         renderer.prompt(promptFor(view.choice,care,InteractionAnchor::soldier),
                         view.busy ? view.lockedPoint : view.point,view.choice.slide,progress);
     }
+#ifdef TOP_VULKAN
+    void present() { renderer.present(); }
+#endif
     auto omittedLightFrames() const { return renderer.omittedLightFrames(); }
     auto capture(int width,int height) { return renderer.capture(width,height); }
 };

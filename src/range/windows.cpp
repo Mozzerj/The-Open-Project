@@ -220,6 +220,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
     return DefWindowProcW(window,msg,key,data);
 }
 
+#ifndef TOP_VULKAN
 PROC resolve(const char* symbol) {
     auto fn=wglGetProcAddress(symbol);
     auto address=reinterpret_cast<std::intptr_t>(fn);
@@ -228,7 +229,13 @@ PROC resolve(const char* symbol) {
     return fn;
 }
 
+#endif
 void play(HWND window,HDC dc,Scene::Layout layout,bool dusk) {
+#ifdef TOP_VULKAN
+    (void)dc;
+    gpu::Device device(window);
+    auto resolve=&device;
+#endif
     bool stable=lightingProbe(resolve);
     std::cout<<"Lighting comparison "<<(stable ? "PASS" : "REVIEW")<<std::endl;
     Scene scene(layout);
@@ -279,7 +286,11 @@ void play(HWND window,HDC dc,Scene::Layout layout,bool dusk) {
         const auto& actors=simulation.actors();
         if(actors.pending && !pending)
             std::cout<<"Infantry return pending. Step away from their positions."<<std::endl;
+#ifdef TOP_VULKAN
+        local.presentation.present();
+#else
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
+#endif
         ++frames;
         // Keep the desktop test from spinning at uncapped frame rates.
         std::this_thread::sleep_until(now+std::chrono::microseconds(8333));
@@ -321,11 +332,13 @@ struct DesktopWindow {
     DesktopWindow(const DesktopWindow&)=delete;
     DesktopWindow& operator=(const DesktopWindow&)=delete;
     ~DesktopWindow() {
+#ifndef TOP_VULKAN
         if(context) {
             wglMakeCurrent(nullptr,nullptr);
             wglDeleteContext(context);
         }
         if(dc) ReleaseDC(window,dc);
+#endif
         if(window) DestroyWindow(window);
     }
 };
@@ -347,6 +360,7 @@ int main(int argc,char** argv) try {
         WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,box.right-box.left,box.bottom-box.top,
         nullptr,nullptr,wc.hInstance,nullptr);
     require(window!=nullptr,"CreateWindow");
+#ifndef TOP_VULKAN
     dc=GetDC(window);
     require(dc!=nullptr,"GetDC");
     PIXELFORMATDESCRIPTOR fmt{};
@@ -360,6 +374,7 @@ int main(int argc,char** argv) try {
     require(format && SetPixelFormat(dc,format,&fmt),"Pixel format");
     context=wglCreateContext(dc);
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
+#endif
     std::string scene=argc>1 ? argv[1] : "";
     play(window,dc,scene=="depot" ? Scene::Layout::depot :
                    scene=="ridge" ? Scene::Layout::range : Scene::Layout::grid,scene=="dusk");

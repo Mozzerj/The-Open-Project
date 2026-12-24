@@ -20,7 +20,7 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
-    if name in ("range_test", "range_gl", "Ridge"):
+    if name in ("range_test", "range_gl", "range_vk", "Ridge"):
         if windows:
             libraries += (out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -40,8 +40,10 @@ if __name__ == "__main__":
                         help="skip Ridge when the native Windows launcher already ran it")
     parser.add_argument("--render", action="store_true",
                         help="also run the Linux EGL offscreen graphics test")
+    parser.add_argument("--vulkan", action="store_true",
+                        help="compile SPIR-V and run the same Linux graphics checks on Vulkan 1.3")
     args = parser.parse_args()
-    if args.render and windows:
+    if (args.render or args.vulkan) and windows:
         parser.error("Use Windows-Test.bat for the native graphics test")
     regressions_only = args.regressions_only
     if not regressions_only:
@@ -63,9 +65,16 @@ if __name__ == "__main__":
     print("PASS spatial reuse and capacity recovery", flush=True)
     run(sys.executable, "tests/check.py", build("probe", "src/probe.cpp"))
     if windows and not regressions_only:
-        build("Ridge", "src/range/windows.cpp", "User32.lib", "Gdi32.lib", "OpenGL32.lib", "XAudio2.lib", "Ole32.lib")
+        sdk = Path(os.environ["VULKAN_SDK"])
+        run(sys.executable, "tests/vulkan_shaders.py")
+        build("Ridge", "src/range/windows.cpp", "/DTOP_VULKAN", "/bigobj", "/Ibuild",
+              f"/I{sdk / 'Include'}", sdk / "Lib/vulkan-1.lib", "User32.lib", "Gdi32.lib", "XAudio2.lib", "Ole32.lib")
     if args.render:
         gl = build("range_gl", "tests/range_gl.cpp", "-l:libEGL.so.1", "-l:libcairo.so.2")
         subprocess.run([gl, out / "ridge.ppm"], cwd=root, check=True, timeout=240,
                        env={**os.environ, "EGL_PLATFORM": "surfaceless"})
+    if args.vulkan:
+        run(sys.executable, "tests/vulkan_shaders.py")
+        vk = build("range_vk", "tests/range_gl.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
+        subprocess.run([vk, out / "ridge-vk.ppm"], cwd=root, check=True, timeout=480)
     print("PASS additional tests" if regressions_only else "PASS automated suite", flush=True)

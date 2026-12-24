@@ -17,7 +17,7 @@ class Audio {
 public:
     Mixer mixer;
     Audio() {
-        if (FAILED(com) || FAILED(XAudio2Create(&engine))) return;
+        if (FAILED(com) || FAILED(XAudio2Create(&engine,0,XAUDIO2_DEFAULT_PROCESSOR))) return;
         if (FAILED(engine->CreateMasteringVoice(&master))) return;
         WAVEFORMATEX format{WAVE_FORMAT_PCM,2,sampleRate,sampleRate*4,4,16,0};
         if (FAILED(engine->CreateSourceVoice(&voice,&format))) return;

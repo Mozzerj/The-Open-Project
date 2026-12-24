@@ -1,8 +1,7 @@
 # The Open Project
 
 A C++20 military sandbox in early development. The Windows client starts
-on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz with or without the
-OpenGL renderer.
+on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
 
 [Open development tasks](docs/TODO.md)
 
@@ -185,8 +184,10 @@ range code from proposed systems and lists the evidence needed for each change.
 
 Update the complete project and double-click **Windows-Test.bat**. You
 need Visual Studio 2022+ or Build Tools with Desktop development with C++,
-a Windows SDK and a driver supporting OpenGL 3.3. Python 3.10+ enables
-additional tests after the window closes. No asset downloads are needed.
+a Windows SDK, a Vulkan 1.3 driver, the [x64 Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows)
+and Python 3.10+ for shader compilation. Open a new terminal after installation.
+For the OpenGL reference use `.\Windows-Test.bat opengl` without the Vulkan SDK or Python.
+See [Windows setup](docs/WINDOWS.md) and [renderer checks](docs/results/ridge-vulkan.md).
 
 The default grid stays at noon. Run `.\Windows-Test.bat dusk` for a
 [sunset and headlight check](docs/WINDOWS.md#lighting-and-motion).

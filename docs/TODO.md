@@ -6,6 +6,8 @@ change with the owner before implementation.
 
 ## Terrain and rendering
 
+- [x] Owner confirmed the launcher 25 lighting fix.
+- [ ] Verify Vulkan presentation, resize, ground stability and lighting against OpenGL. Record native CPU and GPU times and memory on target hardware.
 - [ ] Run the [noon and dusk checks](WINDOWS.md#lighting-and-motion) on Windows at native resolution before starting Finland.
 - [ ] Tune soil response against reference loads and cross-slope tests. Measure repeated
   tile edits and long sessions before extending the trial to streamed maps.

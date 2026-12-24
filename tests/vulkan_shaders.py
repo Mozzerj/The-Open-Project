@@ -1,0 +1,72 @@
+"""Compile the shared Ridge shaders and generate their matching std140 C++ block."""
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import os
+
+root = Path(__file__).resolve().parents[1]
+out = root / "build"
+out.mkdir(exist_ok=True)
+sdk = os.getenv("VULKAN_SDK")
+compiler = shutil.which("glslangValidator") or shutil.which("glslang")
+if sdk and os.name == "nt":
+    for exe in ("glslangValidator.exe", "glslang.exe"):
+        if (Path(sdk) / "Bin" / exe).is_file():
+            compiler = str(Path(sdk) / "Bin" / exe)
+            break
+if not compiler:
+    raise SystemExit("Install glslang-tools or the Vulkan SDK")
+
+
+def sources(name):
+    return re.findall(r'R"GLSL\((.*?)\)GLSL"', (root / "src/range" / name).read_text(), re.S)
+
+
+vertex, fragment = sources("shaders.hpp")
+fragment += sources("smoke_shader.hpp")[0]
+varyings = ["surfaceDetail", "surfaceNormal", "particleInfo", "passCoord", "colour", "kind"]
+textures = ["shadowMap", "sheet", "opaqueDepth", "turbulence", "medium", "curlField", "terrainMaps", "radiance"]
+fields = {}
+uniform = re.compile(r'^uniform (\w+) ([^;]+);', re.M)
+
+
+def extract(match):
+    typ, names = match.groups()
+    if typ.startswith("sampler"):
+        return f"layout(binding={textures.index(names)+1}) " + match[0]
+    for name in names.split(","):
+        if fields.setdefault(name, typ) != typ:
+            raise ValueError(name)
+    return ""
+
+
+vertex, fragment = (uniform.sub(extract, src) for src in (vertex, fragment))
+block = "layout(std140,binding=0) uniform Frame {\n"
+header = ["#pragma once", "namespace top::range::gpu {", "struct Params {"]
+offset = 0
+for name, typ in fields.items():
+    block += f"layout(offset={offset}) {typ} {name};\n"
+    cpp = {"bool": "int", "int": "int", "float": "float", "vec3": "Vec", "vec4": "Four"}[typ]
+    if "[" in name:
+        offset += 16 * int(name.split("[")[1][:-1])
+        cpp = "Four"
+    else:
+        offset += 16
+    header.append(f"    alignas(16) {cpp} {name}{{}};")
+header += ["};", f"static_assert(sizeof(Params)=={offset});", "}"]
+block += "};\n"
+for stage, src in [("vert", vertex), ("frag", fragment)]:
+    src = src.replace("#version 330 core", "#version 450\n" + block)
+    for i, name in enumerate(varyings):
+        src = re.sub(r"^((?:flat |smooth |noperspective )?(?:in|out) \w+ " + name + ";)",
+                     rf"layout(location={i}) \1", src, flags=re.M)
+    src = src.replace("out vec4 outputColour;", "layout(location=0) out vec4 outputColour;")
+    if stage == "vert":
+        src = src.replace("gl_VertexID", "gl_VertexIndex").replace("void main()", "void project()")
+        # Offscreen row zero is the lower edge. Flip only when presenting.
+        src += "\nvoid main(){project(); gl_Position.z=.5*(gl_Position.z+gl_Position.w);}\n"
+    path = out / ("ridge." + stage)
+    path.write_text(src)
+    subprocess.run([compiler, "-V", "--target-env", "vulkan1.3", str(path), "-o", str(path)+".spv"], check=True)
+(out / "ridge_params.hpp").write_text("\n".join(header)+"\n")
