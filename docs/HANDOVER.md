@@ -1,3 +1,11 @@
+# Windows test results · Launcher 30
+
+The owner approved a single timestamped local ZIP for each completed test.
+Send the ZIP printed by the launcher. Benchmark runs include all five
+diagnostics, regular runs include four. The launcher checks freshness and
+keeps the originals. OpenGL without Python uses Windows PowerShell.
+See [Windows instructions](WINDOWS.md#automatic-benchmark).
+
 # Finland 01 · Launcher 30 · 24 December 2026
 
 The approved performance pass keeps the 100 Hz simulation and mud tuning.

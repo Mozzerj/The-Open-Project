@@ -48,7 +48,11 @@ beside the door, then operates the panels, climbs, walks and takes the
 driver seat through the ordinary interaction and physics code. It selects
 low range, differential lock and reduced tyre pressure for the drive.
 
-Keep these files together before launching again. The logs are local.
+After the checks finish, send just the timestamped **Windows-Test-*.zip**
+beside the launcher. Benchmark runs include the five files below. Regular
+runs omit Benchmark.csv even if it remains from a previous run. Originals
+stay in place, and each new ZIP has its own name. Nothing is sent automatically.
+If the test fails before packaging, send Windows-Test.log.
 
 - **Windows-Test.log** records the commit, device, tests and phase summaries.
   Look for **Benchmark complete**.
@@ -68,9 +72,9 @@ Keep these files together before launching again. The logs are local.
   in mm, packing and churn. Material IDs 5, 6 and 7 mean wet, mud and deep.
   Rolling and belly are vehicle resistance coefficients repeated per wheel.
 
-For a manual bogging incident, save the benchmark files first. Then run
+For a manual bogging incident, run
 `.\Windows-Test.bat finland`, drive as usual and exit after the incident.
-Keep the new logs separately and note roughly when it happened.
+Send the new ZIP and note roughly when it happened.
 
 ## Finland winter drive
 

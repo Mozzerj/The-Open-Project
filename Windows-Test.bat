@@ -114,7 +114,7 @@ if not "%errorlevel%"=="0" goto :failed
 set "TOP_STAGE=running the desktop window"
 if /i "%TOP_SCENE%"=="benchmark" echo Automatic 1080p performance run. Leave the window open. Esc cancels.
 if not defined TOP_SCENE echo Shoot the yellow X on the right for a blast. The pale plates on the left are steel.
-echo Alt+Enter switches fullscreen. F3 displays local telemetry. Save Performance.csv after the test.
+echo Alt+Enter switches fullscreen. F3 displays local telemetry. The launcher will package results after the checks.
 if /i "%TOP_SCENE%"=="finland" echo Finland - stand clear of the side door. Space to open, lower step and climb. Walk to the front left seat. Space to drive.
 if /i not "%TOP_SCENE%"=="benchmark" if /i not "%TOP_SCENE%"=="finland" echo Press 1. Compare shoulder and leg hits. Fire quickly at separate ground positions to check overlapping dust.
 if /i not "%TOP_SCENE%"=="benchmark" if /i not "%TOP_SCENE%"=="finland" echo F6 freezes soldiers. F7 removes or restores them and their collision.
@@ -122,6 +122,8 @@ if not defined TOP_SCENE echo F5 wounded guard left of spawn. Scroll at chest, S
 if not defined TOP_SCENE echo Door and cargo bay is past the stairs to the right. Tap Space or hold and move mouse.
 if /i not "%TOP_SCENE%"=="benchmark" echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB aim, LMB fire, R reload, Space interact, V jump, I inventory, hold T for scores, F9 reset, M mute. Tab releases the cursor. Esc closes inventory or exits.
 >> "%TOP_LOG%" echo [4/5] Opening Ridge 01 %TOP_SCENE%. Press Esc to return.
+type nul > "build\test-start"
+if errorlevel 1 goto :failed
 build\Ridge.exe %TOP_SCENE% >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
 findstr /B /C:"Vulkan " /C:"Benchmark " /C:"Survey turn" /C:"Lighting " /C:"Range ticks=" /C:"PASS headless" "%TOP_LOG%"
@@ -137,6 +139,7 @@ python -c "import sys; print(sys.version); sys.exit(sys.version_info < (3,10))" 
 if "%errorlevel%"=="0" goto :regressions
 >> "%TOP_LOG%" echo SKIP additional tests - Python 3.10 or newer unavailable
 echo Ridge passed. Additional tests skipped because Python was unavailable.
+set "TOP_PY="
 goto :finished
 
 :regressions
@@ -149,7 +152,16 @@ echo All automated checks passed.
 
 :finished
 >> "%TOP_LOG%" echo END Windows test
-echo Finished. Please send Windows-Test.log and any visual or control issues.
+if not defined TOP_PY goto :zip_without_python
+%TOP_PY% tests\package_results.py %TOP_SCENE%
+goto :zip_done
+
+:zip_without_python
+rem OpenGL can run without Python. Use the built-in Windows PowerShell archiver.
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $files='Windows-Test.log','Performance.csv','Frames.csv','Traction.csv'; $start=(Get-Item -LiteralPath 'build\test-start').LastWriteTimeUtc; foreach ($file in $files) { if ((Get-Item -LiteralPath $file).LastWriteTimeUtc -lt $start) { throw ('Stale result: '+$file) } }; $zip='Windows-Test-'+(Get-Date -Format yyyyMMdd-HHmmss-ffffff)+'.zip'; Compress-Archive -LiteralPath $files -DestinationPath $zip; Write-Host ('Send this ZIP: '+(Resolve-Path -LiteralPath $zip).Path)"
+
+:zip_done
+if errorlevel 1 echo ZIP unavailable. The original logs are still in the project folder.
 popd
 pause
 exit /b 0
