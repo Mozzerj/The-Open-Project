@@ -77,14 +77,17 @@ enum class Ammo { empty,ball,tracer };
 // after a repack. Lot three starts with a tracer and repeats every fifth.
 constexpr Ammo ammoType(std::uint8_t token) {
     if(!token) return Ammo::empty;
-    if(token>60 || (token>40 && token%5==0)) return Ammo::tracer;
+    if((token>60 && token<=80) || (token>40 && token%5==0)) return Ammo::tracer;
     return Ammo::ball;
 }
 // The world supplies only IDs it has verified for this interaction.
 struct Nearby {
     std::vector<int> ids;
+    int soldier{}; // fully accessible equipment host
+    int sharedPack=-1; // contents only
+    bool hasSource() const { return soldier!=0 || sharedPack>=0; }
     void add(int id) { ids.push_back(id); }
-    bool contains(int id) const { return std::find(ids.begin(),ids.end(),id)!=ids.end(); }
+    bool contains(int id) const { return (soldier && soldier==id) || std::find(ids.begin(),ids.end(),id)!=ids.end(); }
     bool operator==(const Nearby&) const = default;
 };
 struct GroundAccess {

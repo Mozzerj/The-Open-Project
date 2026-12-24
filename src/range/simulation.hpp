@@ -7,7 +7,7 @@
 #include "actors.hpp"
 
 namespace top::range {
-// This fixture has one rifle. No occupied flight slot can be reused before expiry.
+// All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
 static_assert(Projectiles{}.rounds.size()*Rifle::interval>=Projectiles::lifetime);
 struct RangeState {
     Player player;
@@ -18,6 +18,26 @@ struct RangeState {
         auto hit=Queries{world,geometry,actors.view()}.trace(player.camera(),player.look(),2.15f);
         return hit.distance>=0 && hit.surface==Surface::crate;
     }
+    void focus(const World& world,const Sight& geometry,Nearby& nearby) const {
+        auto view=actors.view();
+        auto hit=Queries{world,geometry,view}.trace(player.camera(),player.look(),2.15f);
+        if(!hit.body) return;
+        for(auto& body:view.bodies) if(body.handle==hit.body.target) {
+            auto permission=world.equipment(body.subject);
+            if(permission==Access::full) nearby.soldier=body.host;
+            if(permission==Access::backpack) nearby.sharedPack=body.kit.bag;
+            return;
+        }
+    }
+    bool touchesSoldier(Transfer t) const {
+        return inventory.parent(t.from).host<Store::supply || inventory.parent(t.to).host<Store::supply;
+    }
+    GroundAccess accessFor(const World& world,const Sight& geometry,Transfer t) const {
+        auto access=loose(world,geometry).access(t);
+        if(touchesSoldier(t))
+            focus(world,geometry,access.nearby);
+        return access;
+    }
     GroundItems loose(const World& world,const Sight& geometry) const {
         return {player,inventory,{world,geometry,actors.view()}};
     }
@@ -25,7 +45,7 @@ struct RangeState {
     infantry::Actors actors;
     Score score;
     Contacts contacts;
-    explicit RangeState(Batch* workers=nullptr) : actors(workers) {}
+    explicit RangeState(Batch* workers=nullptr,bool casualty=false) : inventory(casualty),actors(workers,casualty,inventory) {}
     bool operator==(const RangeState&) const = default;
 
     void fireStep(const World& world,const Sight& geometry,Input in) {
@@ -51,10 +71,11 @@ struct RangeState {
             in.selectOptics=false;
             if(!player.armed && !in.selectRifle) in.observing=false;
         }
-        if(!actors.tick(world,player,in,(in.keys&jump) ? inventory.load(true)*.001f : 0)) return false;
+        if(in.keys&~validKeys) return false;
+        if(in.keys&reset) inventory.resetStock(world.casualty);
+        if(!actors.tick(world,player,in,(in.keys&jump) ? inventory.load(true)*.001f : 0,&inventory)) return false;
         if(in.keys&reset) {
             weapon={};
-            inventory.resetStock();
             lastTransfer={};
             flight={};
             score={};
@@ -68,8 +89,15 @@ struct RangeState {
                 const auto& t=inventory.work.transfer;
                 bool crate=inventory.parent(t.from)==Store::crate || inventory.parent(t.to)==Store::crate;
                 GroundAccess access;
-                if(inventory.work.ticks==1) access=loose(world,geometry).access(t);
-                lastTransfer=inventory.advance(crate && inventory.work.ticks==1 && crateInReach(world,geometry),access);
+                bool shared=touchesSoldier(t);
+                bool finishing=inventory.work.ticks==1;
+                if(shared || finishing) access=accessFor(world,geometry,t);
+                // A moving soldier can leave the interaction before the hand-off.
+                if(shared && (!inventory.accessible(t.from,access.nearby) ||
+                              !inventory.accessible(t.to,access.nearby))) {
+                    inventory.work={};
+                    lastTransfer=Result::unreachable;
+                } else lastTransfer=inventory.advance(crate && finishing && crateInReach(world,geometry),access);
             }
             if(in.transfer.id!=-1 && !in.cancelWork) {
                 bool busy=weapon.loading || interrupt;
@@ -85,7 +113,9 @@ struct RangeState {
                         in.reload=false;
                     } else lastTransfer=Result::incompatible;
                 } else {
-                    lastTransfer=inventory.move(t,crateInReach(world,geometry),loose(world,geometry).access(t));
+                    lastTransfer=inventory.move(t,crateInReach(world,geometry),accessFor(world,geometry,t));
+                    if(lastTransfer==Result::ok && (t.from.host<Store::supply || t.to.host<Store::supply))
+                        actors.refresh(inventory);
                     if(lastTransfer==Result::ok && t.to==Store::primary) {
                         player.armed=true;
                         player.observing=false;

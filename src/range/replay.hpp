@@ -48,7 +48,7 @@ public:
     }
     bool verify(const World& world,const Sight& geometry,const RangeState& finalState,
                 std::int64_t ticks) const {
-        RangeState replay;
+        RangeState replay(nullptr,world.casualty);
         std::span<const Impact> remaining=retired;
         std::int64_t n=0;
         for(const auto& r:runs) {

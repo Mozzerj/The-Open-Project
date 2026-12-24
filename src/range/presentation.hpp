@@ -28,20 +28,20 @@ public:
     void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
               bool showBody=true,ContactView contacts={},
-              const Inventory* kit=nullptr,const Projectiles* flight=nullptr) {
+              const Inventory* kit=nullptr,const Projectiles* flight=nullptr,bool interact=false) {
         if(width<=0 || height<=0) return;
         bool present=!view.bodies.empty();
         bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
                                bodyVertices!=0;
         // A stationary pickup should not invalidate a frozen actor buffer.
-        static const Inventory emptyKit;
+        static const Inventory emptyKit(true);
         const auto& current=kit ? *kit : emptyKit;
         bool gearChanged=!current.sameGround(lastKit);
         if(changed) {
             actors.clear();
             for(const auto& actor:view.bodies) {
                 const auto& model=actor.role==infantry::Role::patrol ? patrol : guard;
-                model.skin(actor.joints,actors);
+                soldierModel(actors,model,actor,current,body.undershirt);
             }
             lastWorld=view.world;
             lastRevision=view.revision;
@@ -67,7 +67,7 @@ public:
         const EffectFrame empty;
         renderer.draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
-                       contacts.stream ? effects.update(contacts,&world.terrain) : empty},width,height);
+                       contacts.stream ? effects.update(contacts,&world.terrain) : empty,interact},width,height);
     }
     void inventory(const PanelState& state) { renderer.inventory(state); }
     auto omittedLightFrames() const { return renderer.omittedLightFrames(); }

@@ -39,5 +39,6 @@ struct RenderFrame {
     std::uint64_t actorRevision;
     int lowerCount;
     const EffectFrame& fx;
+    bool interact{};
 };
 } // namespace top::range

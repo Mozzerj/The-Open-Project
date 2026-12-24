@@ -4,6 +4,29 @@
 
 namespace top::range {
 using DynamicMesh=std::vector<infantry::BodyVertex>;
+inline void soldierModel(DynamicMesh& out,const infantry::Model& model,const infantry::Body& body,
+                         const Inventory& kit,const Mesh& undershirt) {
+    const auto& p=body.joints;
+    const auto& worn=body.kit;
+    auto start=out.size();
+    model.baseLayer(p,out);
+    if(worn.shirt<0) infantry::appendSection(out,undershirt,p.chest);
+    bool field=worn.shirt>=0 && kit.kind(worn.shirt)==Item::fieldUniform;
+    for(auto i=start;i<out.size();++i) {
+        auto& v=out[i];
+        if(v.material!=10 && v.material!=11) continue;
+        v.material=worn.shirt<0 ? 0 : field ? 11 : 10;
+        v.colour=rgb(worn.shirt<0 ? 0x3f4844 : field ? 0x968362 : 0x747559);
+    }
+    auto attach=[&](int id,const infantry::Frame& joint) {
+        if(id>=0) infantry::appendSection(out,gearModel(kit.kind(id),kit,id),joint);
+    };
+    for(int id:{worn.shirt,worn.vest,worn.bag}) attach(id,p.chest);
+    attach(worn.head,p.head);
+    attach(worn.eyes,p.head);
+    attach(worn.radio,p.chest.at({-.165f,.35f,.136f}));
+    attach(worn.rifle,p.weapon);
+}
 inline void groundModels(DynamicMesh& out,const Inventory& kit) {
     for(int i=0;i<kit.count();++i) {
         if(kit.where(i)!=Store::ground) continue;

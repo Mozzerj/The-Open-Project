@@ -27,13 +27,21 @@ the rifle and [crouches](docs/infantry-crouch.jpg). Both soldiers block
 movement and intercept rounds. Step into the patrol route to make the
 walker wait. Step aside to let the patrol continue.
 
-**F6** freezes both soldiers in
-place. **F7** removes or restores them, including collisions. **F9**
-resets both soldiers and the range. Behaviour is scripted. Compare shoulder, torso
+**F6** freezes the patrol and guard. **F7** removes or restores all soldiers,
+including the casualty on the grid. **F9** resets the range and all equipment. Behaviour is scripted. Compare shoulder, torso
 and leg hits with the soldiers moving. The pose responds to contact
-position, incoming direction and speed. Soldiers recover without injury.
+position, incoming direction and speed. The two moving soldiers recover without injury.
 
 ## Equipment and inventory
+
+On the grid, take two short steps right from spawn and look down at
+the casualty’s torso. When the [small bag and I prompt](docs/range-interaction.jpg)
+appears, press **I**. Use **Open** on the field vest to take its magazine,
+or drag the rifle onto your primary slot to exchange weapons. The
+[friendly patrol shares only its backpack contents](docs/RIDGE.md#soldier-equipment).
+The hostile guard denies access.
+
+![Searching the casualty on the grid](docs/soldier-inventory.jpg)
 
 Press **I** to manage your kit. From the starting position, look down
 and left at the green case with the yellow label before opening the

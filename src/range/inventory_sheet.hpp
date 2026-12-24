@@ -102,20 +102,20 @@ class InventorySheet : public KitArt {
             box(x+6,244,s.backWidth-6,31,over);
             line(x+14,259,x+19,254,1.5f,accent);
             line(x+14,259,x+19,264,1.5f,accent);
-            text(x+24,264,s.ground ? "Ground" : "Crate",12,accent,true);
+            text(x+24,264,s.ground ? "Ground" : s.label(),12,accent,true);
             text(x+92,257,s.kit.info(s.kit.owner(dest)).name,15,white,true);
             text(x+92,274,decimal(volume)+" / "+decimal(limit)+" L",12,dim);
         } else if(worn>=0) {
             icon(x+30,260,s.kit.kind(worn),s.kit);
             text(x+57,265,name(s.kit.kind(worn)),15,white,true);
-        } else text(x+15,266,ground ? "Ground" : labels[c],18,white,true);
-        if(!c && !ground && !inside) {
+        } else text(x+15,266,ground ? "Ground" : c ? labels[c] : s.label(),18,white,true);
+        if(!c && !ground && !inside && !s.nearby.hasSource()) {
             text(x+85,265,s.filters[s.filter],11,accent,true);
             line(x+152,258,x+156,262,1.5f,accent);line(x+156,262,x+160,258,1.5f,accent);
         }
-        if(!c && !inside && s.nearCrate) {
+        if(!c && !inside && s.external()) {
             box(222,244,87,31,over);
-            text(239,265,ground ? "Crate" : "Ground",14,accent,true);
+            text(239,265,ground ? s.label() : "Ground",14,accent,true);
         } else if(worn>=0) text(x+201,265,decimal(volume)+" / "+decimal(limit)+" L",13,dim);
         box(x+1,282,301,2,edge);
         if(limit) box(x+1,282,301*volume/limit,2,volume==limit ? amber : 0x9da580);
@@ -186,16 +186,18 @@ class InventorySheet : public KitArt {
         else if(s.repack) message=s.selected<0 ? "Select a carried magazine to take rounds from" :
                                                 "Select another magazine to fill, or Shift-click for one round";
         else if(s.selected>=0 && wearable(s.kit.info(s.selected).socket))
-            message=wearable(s.kit.where(s.selected)) ? "Move to Ground or Crate. Contents stay inside." :
+            message=s.kit.where(s.selected).host==Store::player && wearable(s.kit.where(s.selected)) ? "Move to Ground or Crate. Contents stay inside." :
                 "Drag onto the matching column to equip. Your current kit goes back in its place.";
         else if(s.selected>=0 && s.kit.where(s.selected)==Store::ground && s.kit.info(s.selected).socket!=Store::none)
             message="Drag to the matching equipment slot to equip.";
         else if(s.selected>=0) message=name(s.kit.kind(s.selected))+" selected. Choose a destination.";
-        else if(s.hover>=0 && !wearable(s.kit.where(s.hover)) && wearable(s.kit.info(s.hover).socket))
+        else if(s.hover>=0 && (s.kit.where(s.hover).host!=Store::player || !wearable(s.kit.where(s.hover))) && wearable(s.kit.info(s.hover).socket))
             message="Open to access contents, or drag the garment onto its column to equip.";
         else if(s.opened!=Store::none)
             message=s.ground ? "Drag items in or out. Select Ground to return." :
-                               "Drag items in or out. Select Crate to return.";
+                               std::string("Drag items in or out. Select ")+s.label()+" to return.";
+        else if(s.nearby.soldier && !s.ground)
+            message="Open clothing to search it. Drag gear onto a matching slot to exchange it.";
         else if(s.hover>=0 && wearable(s.kit.info(s.hover).socket))
             message="Drag the garment to move it with its contents. Drop it on the matching column to swap.";
         else if(s.hover>=0 && s.kit.kind(s.hover)==Item::brake) message="Muzzle brake    /    Less recoil, longer barrel clearance";

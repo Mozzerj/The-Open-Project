@@ -10,6 +10,23 @@ You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
+## Soldier equipment on the grid
+
+1. In PowerShell, run `.\Windows-Test.bat`. Move about a metre right
+   and look down at the casualty’s chest. Check the [prompt](range-interaction.jpg)
+   disappears when you turn away and returns when you look back.
+2. Press **I**, open the field vest on the left and move its magazine
+   to your backpack. Reserve ammunition should rise from 60 to 80.
+   Go back, drag the rifle to your primary slot and check that your
+   original rifle appears on the casualty. Remove the helmet and close
+   the menu. The model should match.
+3. Hold crouch or prone while opening the menu. Check you stay low
+   and release the key while browsing to check you can stand again.
+4. Freeze the patrol with **F6** and approach it. Check only the
+   contents of its pack are available. The guard should offer no gear.
+   **F7** twice should preserve changes. **F9** should restore all kit.
+5. Exit with **Esc** and check the replay result in Windows-Test.log.
+
 ## Grid and equipment swaps
 
 1. Start with `.\Windows-Test.bat`. Expect a flat grid, low cover and

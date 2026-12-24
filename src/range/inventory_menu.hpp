@@ -10,10 +10,16 @@ struct PanelState {
     static constexpr Store garments[]{Store::none,Store::jacket,Store::carrier,Store::ruck};
     Store opened=Store::none;
     static constexpr int openX=232,openWidth=62,backWidth=80;
+    bool external() const { return nearCrate || nearby.hasSource(); }
+    const char* label() const { return nearby.soldier ? "Soldier" : nearby.sharedPack>=0 ? "Pack" : "Crate"; }
+    Store source() const {
+        if(nearby.soldier) return {Store::none,nearby.soldier};
+        return nearby.sharedPack>=0 ? contentsOf(nearby.sharedPack) : Store(Store::crate);
+    }
     Store storage(int col) const {
         if(col) return kit.contents(garments[col]);
         if(opened!=Store::none) return opened;
-        return ground ? Store::ground : Store::crate;
+        return ground ? Store(Store::ground) : source();
     }
     std::array<int,4> scroll{};
     int selected=-1,hover=-1,filter{};
@@ -39,9 +45,12 @@ struct PanelState {
         return n;
     }
     bool visible(int col,int id) const {
+        if(!col && !ground && opened==Store::none && nearby.soldier)
+            return kit.where(id).host==nearby.soldier;
         if(kit.where(id)!=storage(col) || kit.where(id)==Store::none) return false;
         if(col==0 && opened==Store::none) {
             if(ground) return nearby.contains(id);
+            if(nearby.sharedPack>=0) return true;
             if(!nearCrate) return false;
             auto kind=kit.kind(id);
             int group=kind==Item::mag ? 1 : (kind==Item::aid || kind==Item::dressing) ? 2 : 3;
@@ -102,7 +111,12 @@ struct InventoryMenu {
         // The UI only displays tenths of a second. Avoid uploading a full
         // overlay at simulation frequency while a transfer is pending.
         state.kit.work.ticks=((kit.work.ticks+9)/10)*10;
-        if(state.opened==Store::none && (!reachable || !state.nearCrate)) state.ground=!reachable;
+        bool changed=state.nearby.soldier!=nearby.soldier || state.nearby.sharedPack!=nearby.sharedPack ||
+                     state.nearCrate!=reachable;
+        if(state.opened==Store::none && (changed || (!reachable && !nearby.hasSource()))) {
+            state.ground=!reachable && !nearby.hasSource();
+            if(changed) state.scroll[0]=0;
+        }
         state.nearby=nearby;
         state.nearCrate=reachable;
         state.loading=loading;
@@ -143,12 +157,12 @@ struct InventoryMenu {
             }
         }
         if(state.opened!=Store::none && x>=16 && x<16+state.backWidth && y>=236 && y<287) {
-            navigate=state.column=state.ground ? Store::ground : Store::crate;
+            navigate=state.column=state.ground ? Store(Store::ground) : state.source();
             return false;
         }
-        if(state.opened==Store::none && state.nearCrate && x>=222 && x<319 && y>=236 && y<287) {
+        if(state.opened==Store::none && state.external() && x>=222 && x<319 && y>=236 && y<287) {
             overTab=true;
-            state.column=state.ground ? Store::crate : Store::ground;
+            state.column=state.ground ? state.source() : Store(Store::ground);
             return false;
         }
         if(state.opened==Store::none && !state.ground && state.nearCrate && x>=16 && x<319 && y>=236 && y<287 && state.selected<0) {

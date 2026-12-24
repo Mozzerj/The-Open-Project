@@ -111,8 +111,6 @@ struct Model {
             box({s*.126f,.408f,.151f},{.056f,.036f,.025f},black);
             box({s*.21f,.113f,-.044f},{.085f,.147f,.118f},kit);
         }
-        box({-.144f,.443f,-.169f},{.071f,.171f,.079f},black);
-        box({-.144f,.631f,-.169f},{.009f,.234f,.009f},black);
         box({0,.365f,.165f},{.14f,.061f,.015f},trim);
         box({0,.365f,.174f},{.089f,.011f,.006f},web);
     }
@@ -130,21 +128,14 @@ struct Model {
         vestShell(kit);
         pack(kit);
         vestWebbing(kit);
+        box({-.144f,.443f,-.169f},{.071f,.171f,.079f},black);
+        box({-.144f,.631f,-.169f},{.009f,.234f,.009f},black);
         oval({0,.531f,0},{.112f,.095f,.108f},trim);
         finish(1);
         // Balaclava, goggle gasket, smoked lenses, headset and helmet shell.
         oval({0,.005f,.01f},{.111f,.149f,.119f},0x373931);
         oval({0,-.043f,.087f},{.086f,.076f,.064f},0x484a3c);
-        goggles(kit);
-        helmet(kit);
-        part.beam({.142f,-.02f,.017f},{.119f,-.069f,.146f},.009f,black);
-        part.beam({.119f,-.069f,.146f},{.046f,-.066f,.166f},.009f,black);
-        oval({.043f,-.066f,.164f},{.028f,.015f,.018f},black);
         finish(2);
-        part.mesh=carbine(true,true,true);
-        for(auto& v:part.mesh) v.material=0;
-        box({0,-.161f,.205f},{.043f,.117f,.051f},black);
-        finish(3);
         for(int i:{0,1}) {
             float side=i ? 1.f : -1.f;
             int k=4+i*6;
@@ -184,14 +175,12 @@ struct Model {
             finish(k+5);
         }
     }
-    void skin(const Pose& pose,std::vector<BodyVertex>& mesh) const {
+    void baseLayer(const Pose& pose,std::vector<BodyVertex>& mesh) const {
         auto append=[&](int section,const Frame& f) {
             appendSection(mesh,sections[section],f);
         };
         append(0,pose.pelvis);
-        append(1,pose.chest);
         append(2,pose.head);
-        append(3,pose.weapon);
         for(int i:{0,1}) {
             int k=4+i*6;
             append(k,pose.thigh[i]); append(k+1,pose.shin[i]); append(k+2,pose.boot[i]);

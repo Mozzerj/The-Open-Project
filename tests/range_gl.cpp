@@ -506,19 +506,19 @@ int main(int argc,char** argv) try {
         exchange(75,365,710,320);
         CHECK(test.inventory().carried()==20 && test.inventory().where(2)==contentsOf(23));
         exchange(710,320,80,460);
-        CHECK(test.inventory().carried()==0 && test.inventory().magazines==Inventory{}.magazines);
+        CHECK(test.inventory().carried()==0 && test.inventory().magazines==Inventory(true).magazines);
         exchange(50,260,50,260);
         CHECK(menu.state.storage(0)==Store::crate && menu.state.item(0,3)==20);
         exchange(80,469,715,260);
-        CHECK(test.inventory()==Inventory{} && menu.state.total(2)==3);
+        CHECK(test.inventory()==Inventory(true) && menu.state.total(2)==3);
         exchange(80,565,1060,262);
         CHECK(test.inventory().stowed(contentsOf(24)));
         exchange(80,469,1060,262);
-        CHECK(test.inventory()==Inventory{});
+        CHECK(test.inventory()==Inventory(true));
         exchange(80,469,400,262);
         CHECK(test.inventory().stowed(contentsOf(22)));
         exchange(80,469,400,262);
-        CHECK(test.inventory()==Inventory{});
+        CHECK(test.inventory()==Inventory(true));
         menu.point(699,302,w,h);
         menu.down();
         menu.point(1025,440,w,h);
@@ -571,7 +571,7 @@ int main(int argc,char** argv) try {
         if(argc>35) save(argv[35],bare);
         idle.keys=reset;
         local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);
-        CHECK(test.inventory()==Inventory{});
+        CHECK(test.inventory()==Inventory(true));
         look={0,0,465};
         look.toggleFreeze=true;
         menu={};
@@ -603,7 +603,7 @@ int main(int argc,char** argv) try {
         CHECK(menu.state.item(0,0)==21);
         drag(100,312,1050,260);
         inventoryFrame();
-        CHECK(test.inventory()==Inventory{} && menu.state.total(3)==3);
+        CHECK(test.inventory()==Inventory(true) && menu.state.total(3)==3);
         drag(649,100,100,312);
         auto ground=inventoryFrame();
         CHECK(menu.state.item(0,0)==17 && !test.inventory().hasRifle());
@@ -614,12 +614,12 @@ int main(int argc,char** argv) try {
             return bay.capture(w,h);
         };
         auto dropped=looseFrame(test.inventory());
-        auto clearFloor=looseFrame(Inventory{});
+        auto clearFloor=looseFrame(Inventory(true));
         CHECK(clearFloor!=dropped && looseFrame(test.inventory())==dropped);
         if(argc>37) save(argv[37],dropped);
         drag(100,312,649,100);
         inventoryFrame();
-        CHECK(test.inventory()==Inventory{} && test.player().armed);
+        CHECK(test.inventory()==Inventory(true) && test.player().armed);
         CHECK(looseFrame(test.inventory())==clearFloor);
         Projectiles trail;
         auto tracerFrame=[&] {
@@ -634,6 +634,42 @@ int main(int argc,char** argv) try {
         trail.rounds[0].ticks=0;
         CHECK(tracerFrame()==clearFloor);
         for(int i=0;i<int(Item::count);++i) CHECK(!gearModel(Item(i),test.inventory()).empty());
+        menu={};
+        look={reset};
+        inventoryFrame();
+        look={right};
+        look.toggleFreeze=true;
+        for(int i=0;i<4;++i) CHECK(test.pump(std::chrono::milliseconds(80),look));
+        look={};
+        for(int i=0;i<3;++i) CHECK(test.pump(std::chrono::milliseconds(80),look));
+        look={0,420,405};
+        auto prompt=inventoryFrame();
+        auto source=test.nearby().soldier;
+        CHECK(source==test.actors().get(infantry::casualtyId).host);
+        auto withoutPrompt=[&] {
+            bay.draw(test.player(),w,h,true,weaponView(test.weapon(),test.inventory()),test.score(),
+                     false,test.actors().view(),true,test.contacts(),&test.inventory(),&test.flight());
+            return bay.capture(w,h);
+        };
+        auto clothed=withoutPrompt();
+        CHECK(prompt!=clothed);
+        if(argc>42) save(argv[42],prompt);
+        menu.open=true;
+        auto soldier=inventoryFrame();
+        if(argc>43) save(argv[43],soldier);
+        CHECK(menu.state.total(0)==7);
+        auto rifle=menu.state.item(0,0);
+        int vest=menu.state.item(0,2);
+        exchange(275,415,275,415);
+        CHECK(menu.state.opened==contentsOf(vest) && menu.state.total(0)==1);
+        exchange(80,316,1010,505);
+        CHECK(test.inventory().carried()==80 && menu.state.total(0)==0);
+        exchange(55,260,55,260);
+        CHECK(menu.state.total(0)==7);
+        exchange(80,519,1040,517);
+        CHECK(test.actors().get(infantry::casualtyId).kit.head<0 && withoutPrompt()!=clothed);
+        exchange(80,315,620,110);
+        CHECK(test.inventory().primary()==rifle && test.inventory().first({Store::primary,source})==17);
         CHECK(test.verify());
     }
     {

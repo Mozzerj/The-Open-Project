@@ -86,6 +86,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                 controls.cancelWork=true;
                 return 0;
             case WM_KEYDOWN:
+                controls.keys|=key_for(key)&(prone|crouch|leanLeft|leanRight);
                 if(!(data&(1L<<30)) && (key=='I' || key==VK_ESCAPE)) {
                     closeInventory();
                 } else if(key==VK_TAB) capture(window,false);
@@ -132,7 +133,9 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (captured && key=='I' && !(data&(1L<<30))) {
                 review=false;
                 bool cancel=controls.cancelWork;
+                unsigned posture=controls.keys & (prone|crouch|leanLeft|leanRight);
                 controls={};
+                controls.keys=posture;
                 controls.cancelWork=cancel;
                 inventoryMenu.open=true;
                 SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));

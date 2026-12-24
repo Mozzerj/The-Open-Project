@@ -476,6 +476,103 @@ void checkPublication(const World& world,const Sight& geometry) {
     CHECK(rejected);
 }
 
+void checkSoldierAccess() {
+    namespace rig=top::range::infantry;
+    Scene level(Scene::Layout::grid,false);
+    auto& rules=level.world.equipment;
+    CHECK(rules(Subject::dead)==Access::full && rules(Subject::unconscious)==Access::full &&
+          rules(Subject::surrendered)==Access::full && rules(Subject::friendly)==Access::backpack &&
+          rules(Subject::hostile)==Access::denied);
+    top::Batch pool(2,2);
+    Simulation sim(level.world,level.collision,&pool);
+    auto step=[&](Input in={},int ticks=1) {
+        while(ticks--) CHECK(sim.pump(10ms,in));
+    };
+    auto move=[&](Transfer t,Result expected=Result::ok) {
+        Input in;
+        in.transfer=t;
+        step(in);
+        CHECK(sim.lastTransfer()==expected);
+    };
+    auto& kit=sim.inventory();
+    auto initial=kit;
+    auto dead=sim.actors().get(rig::casualtyId);
+    int host=dead.host;
+    int rifle=dead.kit.rifle;
+    int spare=kit.first(contentsOf(dead.kit.vest));
+    auto gunSlot=Store{Store::primary,host};
+    Transfer take{rifle,gunSlot,Store::primary};
+    move(take,Result::unreachable);
+    step({right},32);
+    step({},24);
+    step({0,420,405});
+    CHECK(sim.nearby().soldier==host);
+    CHECK(kit.carried()==60 && kit.where(rifle)==gunSlot);
+    CHECK(kit.chamber(rifle)!=kit.chamber() && kit.loaded(rifle)==19);
+    move({sim.actors().get(rig::guardId).kit.rifle,{Store::primary,sim.actors().get(rig::guardId).host},Store::primary},Result::unreachable);
+    auto oldRequest=kit.request(take);
+    move(oldRequest);
+    CHECK(kit.primary()==rifle && kit.chamber()==initial.chamber(rifle) && kit.seated()==initial.seated(rifle));
+    CHECK(kit.chamber(17)==20 && kit.seated(17)==0 && kit.where(17)==gunSlot);
+    move({17,gunSlot,Store::primary});
+    CHECK(kit==initial);
+    move(oldRequest,Result::stale);
+    move({spare,contentsOf(dead.kit.vest),contentsOf(21)});
+    CHECK(kit.carried()==80 && kit.mag(spare)==initial.mag(spare));
+    move({spare,contentsOf(dead.kit.vest),contentsOf(21)},Result::stale);
+    move({dead.kit.bag,{Store::ruck,host},Store::ruck});
+    CHECK(kit.first({Store::ruck,host})==21 && kit.where(spare)==contentsOf(21) && kit.carried()==60);
+    move({dead.kit.head,{Store::head,host},contentsOf(dead.kit.bag)});
+    CHECK(sim.actors().get(rig::casualtyId).kit.head<0);
+    Input hide;
+    hide.toggleInfantry=true;
+    step(hide);
+    CHECK(!sim.nearby().hasSource());
+    move(take,Result::unreachable);
+    step(hide);
+    CHECK(sim.nearby().soldier==host && sim.actors().get(rig::casualtyId).kit.head<0);
+    move({15,contentsOf(21),Store::muzzle});
+    step({0,-900,0});
+    CHECK(!kit.work.active() && sim.lastTransfer()==Result::unreachable);
+    step({0,900,0});
+    step({},175);
+    CHECK(!kit.work.active() && !kit.fittings().brake && kit.where(15)==contentsOf(21));
+    step({reset});
+    CHECK(kit==initial && sim.actors().get(rig::casualtyId).kit.head>=0 && sim.verify());
+
+    RangeState range(nullptr,true);
+    auto aim=[&](int id) {
+        auto& s=range.actors.get(id);
+        range.player.feet=s.feet()+Vec{0,0,1.2f};
+        range.player.pitch=-.32f;
+        Nearby access;
+        range.focus(level.world,level.collision,access);
+        return access;
+    };
+    CHECK(!aim(rig::guardId).hasSource());
+    auto friendly=aim(rig::patrolId);
+    auto& ally=range.actors.get(rig::patrolId);
+    CHECK(friendly.sharedPack==ally.kit.bag && !friendly.soldier);
+    auto& stock=range.inventory;
+    auto pack=contentsOf(friendly.sharedPack);
+    CHECK(stock.check({ally.kit.bag,{Store::ruck,ally.host},Store::ruck},false,friendly)==Result::unreachable);
+    CHECK(stock.check({ally.kit.rifle,{Store::primary,ally.host},Store::primary},false,friendly)==Result::unreachable);
+    CHECK(stock.check({stock.first(pack),pack,contentsOf(21)},false,friendly)==Result::ok);
+    InventoryMenu menu;
+    menu.sync(stock,false,false,Result::ok,false,friendly);
+    CHECK(menu.state.total(0)==2 && menu.state.storage(0)==pack);
+    rules.permissions[int(Subject::friendly)]=Access::denied;
+    CHECK(!aim(rig::patrolId).hasSource());
+    rules.permissions[int(Subject::friendly)]=Access::full;
+    CHECK(aim(rig::patrolId).soldier==ally.host);
+    Scene obstruction(Scene::Empty{});
+    auto p=range.player.feet;
+    obstruction.box(p.x,0,p.z-.5f,3,3,.1f,0,true);
+    Nearby blocked;
+    range.focus(level.world,obstruction.collision,blocked);
+    CHECK(!blocked.hasSource());
+}
+
 void checkComponents() {
     Inventory kit;
     auto original=kit;
@@ -981,7 +1078,7 @@ void checkGroundPockets() {
     Scene level(Scene::Layout::grid,false);
     Simulation s(level.world,level.collision);
     const auto& kit=s.inventory();
-    const Inventory initial;
+    const Inventory initial(true);
     auto step=[&](Input in={}) { CHECK(s.pump(10ms,in)); };
     auto move=[&](Transfer t,Result expected=Result::ok) {
         Input in;
@@ -1076,6 +1173,7 @@ int main() {
     checkEquipmentWork();
     checkInventory();
     checkComponents();
+    checkSoldierAccess();
     checkConsumers();
     checkBlasts();
     checkReplayReset();

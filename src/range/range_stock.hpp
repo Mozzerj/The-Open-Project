@@ -18,6 +18,33 @@ struct RangeStock {
         {Item::uniform,Store::jacket},{Item::vest,Store::carrier},{Item::pack,Store::ruck},
         {Item::fieldUniform,Store::crate},{Item::fieldVest,Store::crate},{Item::fieldPack,Store::crate}
     };
+    // Host order matches the scenario placements. No item IDs are reserved
+    // for a garment, a rifle, or its children.
+    static constexpr int host(int index) { return Store::supply-1-index; }
+    template<class Stock>
+    static void issue(Stock& kit,int index) {
+        const int owner=kit.addHost(loadout);
+        if(owner!=host(index)) throw std::logic_error("Invalid range host");
+        auto give=[&](Item type,Store dest) {
+            int id=kit.add(type,dest);
+            if(id<0) throw std::logic_error("Invalid soldier equipment");
+            return id;
+        };
+        bool field=index!=0;
+        int gun=give(Item::rifle,{Store::primary,owner});
+        int shirt=give(field ? Item::fieldUniform : Item::uniform,{Store::jacket,owner});
+        int rig=give(field ? Item::fieldVest : Item::vest,{Store::carrier,owner});
+        int bag=give(field ? Item::fieldPack : Item::pack,{Store::ruck,owner});
+        give(Item::helmet,{Store::head,owner});
+        give(Item::goggles,{Store::eyes,owner});
+        give(Item::radio,{Store::radio,owner});
+        give(Item::mag,{Store::well,gun});
+        give(Item::mag,contentsOf(rig));
+        give(Item::reflex,{Store::optic,gun});
+        give(Item::dressing,contentsOf(shirt));
+        give(Item::aid,contentsOf(bag));
+        give(Item::water,contentsOf(bag));
+    }
     static void fill(std::vector<Magazine>& magazines) {
         int token=0;
         for(auto& m:magazines) {

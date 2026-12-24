@@ -29,11 +29,20 @@ public:
         sounds.update(audio.mixer,!muted && audio.available(),geometry,listener,
                       weaponSounds(simulation.weapon(),simulation.inventory().fittings()),actors.footPhase(),contacts);
         audio.update(listener);
+        bool browsing=menu && menu->open;
+        bool hint=!review && !listener.observing && listener.aim<.05f && !simulation.weapon().loading;
+        Nearby nearby;
+        bool crate=false;
+        if(browsing || hint) {
+            nearby=simulation.nearby();
+            crate=simulation.crateInReach();
+        }
+        hint=hint && !browsing && (crate || nearby.hasSource() || !nearby.ids.empty());
         presentation.draw(listener,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
-                          review,actors.view(),true,contacts,&simulation.inventory(),&simulation.flight());
+                          review,actors.view(),true,contacts,&simulation.inventory(),&simulation.flight(),hint);
         if(menu && menu->open && width>0 && height>0) {
-            menu->sync(simulation.inventory(),simulation.crateInReach(),
-                       simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1,simulation.nearby());
+            menu->sync(simulation.inventory(),crate,
+                       simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1,nearby);
             presentation.inventory(menu->state);
         }
     }

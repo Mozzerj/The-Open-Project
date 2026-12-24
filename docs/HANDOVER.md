@@ -1,3 +1,14 @@
+# Ridge · Soldier equipment · 23 December 2026
+
+The approved range permissions, equipment and interaction hint are in place.
+See [ownership and defaults](RIDGE.md#soldier-equipment),
+[checks and costs](results/ridge-soldier-equipment.md) and the
+[Windows walkthrough](WINDOWS.md#soldier-equipment-on-the-grid).
+The grid casualty starts dead. The two scripted soldiers still recover.
+Research and discuss medical state transitions with the owner before
+connecting them to access. The score cap remains a separate open decision.
+Native Windows input and graphics still need a run.
+
 # Ridge · Equipment components · 23 December 2026
 
 The approved inventory foundation is in place. **equipment.hpp** defines

@@ -3,7 +3,7 @@
 
 namespace top::range::infantry {
 // Only this fixture defines the route and scan. Identity never selects a clip.
-enum class Role { patrol, guard };
+enum class Role { patrol, guard, casualty };
 constexpr int cycleTicks=1600, strideTicks=50;
 struct Step { Vec pos; float yaw; };
 inline Step route(int n) {
@@ -20,6 +20,7 @@ inline Frame footprint(int n) {
 // The broad movement hull follows the centre of the stride. Shoulder
 // sway is confined to the pose used for rendering and contact tests.
 inline Vec anchor(Role actor,std::int64_t tick) {
+    if(actor==Role::casualty) return {1.94f,0,17.53f};
     if(actor==Role::guard) return {2.35f,0,13.55f};
     int n=int((tick/strideTicks)%32);
     Vec a=route(n).pos;

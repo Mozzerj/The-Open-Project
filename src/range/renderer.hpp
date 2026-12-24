@@ -434,6 +434,14 @@ public:
             Uniform1i(mode,5);
             DrawArrays(triangles,0,3);
         }
+        if(frame.interact) {
+            Disable(depth_test);
+            Enable(0x0BE2);
+            BlendFunc(0x0302,0x0303);
+            Uniform1i(mode,12);
+            DrawArrays(triangles,0,3);
+            Disable(0x0BE2);
+        }
         if (frame.review) {
             if (cachedShots!=gun.shots || cachedScore!=score) {
                 panelValid=false;

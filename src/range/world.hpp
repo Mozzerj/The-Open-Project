@@ -16,7 +16,15 @@ struct Terrain {
                       : l*(1-b)+node(i,j+2)*(b-a)+r*a;
     }
 };
+enum class Access { denied,backpack,full };
+enum class Subject { hostile,friendly,surrendered,unconscious,dead };
+struct EquipmentRules {
+    std::array<Access,5> permissions{Access::denied,Access::backpack,Access::full,Access::full,Access::full};
+    Access operator()(Subject s) const { return permissions.at(int(s)); }
+};
 struct World {
+    EquipmentRules equipment;
+    bool casualty{};
     Terrain terrain;
     explicit World(Terrain surface) : terrain(surface) {}
     std::vector<Box> solids;

@@ -223,6 +223,26 @@ vec3 surfaceColour(){
 }
 vec4 plume();
 void main(){
+    if(mode==12){
+        // Inventory key and satchel, clear of the point of aim.
+        float scale=max(1.,min(lens.x/640.,lens.y/360.));
+        vec2 p=(gl_FragCoord.xy-lens.xy)/scale+vec2(0.,36.);
+        if(abs(p.x)>26. || abs(p.y)>14.) discard;
+        vec2 key=abs(p+vec2(12.,0.));
+        vec2 bag=abs(p-vec2(11.,-1.5));
+        vec2 grip=abs(p-vec2(11.,6.));
+        float edge=abs(max(key.x,key.y)-8.5);
+        float letter=min(max(key.x-.25,key.y-4.),max(key.x-2.5,abs(key.y-4.)-.18));
+        float body=abs(max(bag.x-8.,bag.y-6.));
+        float handle=abs(max(grip.x-3.5,grip.y-1.5));
+        float seam=max(bag.x-8.,abs(p.y-.5));
+        float latch=max(bag.x-1.3,abs(p.y)-1.5);
+        float ink=min(min(edge,letter),min(body,min(handle,min(seam,latch))));
+        float line=1.-smoothstep(.2,1.25,ink);
+        float shadow=1.-smoothstep(1.,2.6,ink);
+        outputColour=vec4(mix(vec3(.025,.033,.024),vec3(.96,.97,.88),line),.56*shadow+.34*line);
+        return;
+    }
     if(mode==11){
         vec2 uv=(gl_FragCoord.xy-lens.xy)*vec2(1.,-1.)/min(lens.x/640.,lens.y/360.);
         uv=uv/vec2(1280.,720.)+.5;

@@ -11,13 +11,17 @@ class Simulation {
     ReplayTape tape_;
 public:
     Simulation(const World& world,const Sight& geometry,Batch* workers=nullptr)
-        : world_(world),geometry_(geometry),state_(workers) { clock_.start(); }
+        : world_(world),geometry_(geometry),state_(workers,world.casualty) { clock_.start(); }
     const Player& player() const { return state_.player; }
     const infantry::Actors& actors() const { return state_.actors; }
     const Rifle& weapon() const { return state_.weapon; }
     const Inventory& inventory() const { return state_.inventory; }
     const Projectiles& flight() const { return state_.flight; }
-    Nearby nearby() const { return state_.loose(world_,geometry_).nearby(); }
+    Nearby nearby() const {
+        auto result=state_.loose(world_,geometry_).nearby();
+        state_.focus(world_,geometry_,result);
+        return result;
+    }
     Result lastTransfer() const { return state_.lastTransfer; }
     bool crateInReach() const { return state_.crateInReach(world_,geometry_); }
     ContactView contacts() const { return state_.contacts.view(); }

@@ -13,9 +13,9 @@ struct Inventory : Equipment {
     }
     Transfer request(Transfer t) const { t.expected=revision; return t; }
     bool current(Transfer t) const { return !t.expected || t.expected==revision; }
-    void resetStock() {
+    void resetStock(bool casualty=false) {
         auto next=revision+1;
-        *this=Inventory{};
+        *this=Inventory(casualty);
         revision=next;
     }
     int addHost(Capabilities capabilities) {
@@ -25,7 +25,7 @@ struct Inventory : Equipment {
     }
     // Range setup uses a second pass because magazines precede their owners.
     Inventory(Capabilities wearer,Capabilities supply) { hosts={wearer,supply}; }
-    Inventory() : Inventory(loadout,RangeStock::supply) {
+    Inventory(bool casualty=false) : Inventory(loadout,RangeStock::supply) {
         auto& stock=RangeStock::stock;
         kinds.reserve(std::size(stock));
         location.reserve(std::size(stock));
@@ -36,8 +36,9 @@ struct Inventory : Equipment {
             if(!accepts(kinds[i],slot) || (limit(slot) ? used(slot)>limit(slot) : first(slot)!=i))
                 throw std::logic_error("Invalid range stock");
         }
+        for(int i=0;i<(casualty ? 3 : 2);++i) RangeStock::issue(*this,i);
         RangeStock::fill(magazines);
-        cycle();
+        for(auto& weapon:weapons) weapon.chamber=pop(seated(weapon.id));
     }
     int add(Item kind,Store destination) {
         if(kind>=Item::count || !accepts(kind,destination) ||
@@ -57,6 +58,8 @@ struct Inventory : Equipment {
         if(s==Store::ground) return true;
         if(pocket(s)) {
             if(owner(s)<0) return false;
+            if(s.host==nearby.sharedPack && location[s.host].slot==Store::ruck &&
+               location[s.host].host<Store::supply) return true;
             if(location[s.host]==Store::ground) return nearby.contains(s.host);
             s=location[s.host];
         }
@@ -91,7 +94,7 @@ struct Inventory : Equipment {
         if(limit(t.to)) return used(t.to)+info(t.id).volume<=limit(t.to) ? Result::ok : Result::full;
         int old=first(t.to);
         if(old==none) return Result::ok;
-        if(!wearable(t.to)) return Result::full;
+        if(!exchange(t)) return Result::full;
         if(!accepts(kinds[old],t.from)) return Result::incompatible;
         if(limit(t.from) && used(t.from)-info(t.id).volume+info(old).volume>limit(t.from))
             return Result::full;
@@ -189,9 +192,13 @@ private:
         if(items[int(kind)].sockets & bit(Store::well)) weapons.push_back({id});
         return id;
     }
+    static bool exchange(Transfer t) {
+        return wearable(t.to) || (t.from.host<Store::supply && t.to.host==Store::player &&
+               t.from.slot==t.to.slot);
+    }
     Result commit(Transfer t,const GroundAccess& accessNow) {
         if(t.to==Store::ground && !accessNow.placement) return Result::blocked;
-        if(wearable(t.to)) {
+        if(exchange(t)) {
             int old=first(t.to);
             if(old!=none) {
                 location[old]=t.from;

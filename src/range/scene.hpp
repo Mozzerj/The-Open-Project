@@ -248,6 +248,7 @@ struct Scene : Shapes<SceneOutput> {
         box(8.5f,.85f,-6,1.44f,1.44f,.135f,0x252622,true,12,Surface::demonstration);
     }
     void gridBay() {
+        world.casualty=true;
         // A single plane for both sight and support. The grid is shaded
         // in metres, independent of tessellation or graphics settings.
         quad({-400,0,-400},{400,0,-400},{400,0,400},{-400,0,400},rgb(0x697681),16);

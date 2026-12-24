@@ -113,7 +113,7 @@ runtime. Text uses host fonts. No external font files ship with the game.
 
 ## Rifle prototype
 
-The range starts with four 20-round magazines. Each has an independent
+The player starts with four 20-round magazines. Each has an independent
 component keyed by its item ID.
 The starting load has 19 rounds seated and one in the chamber. The
 counter shows seated rounds plus the chamber, then all stowed rounds on the player.
@@ -128,7 +128,7 @@ for a backpack. At base tick 111 the rifle seats the reserved spare
 and feeds only an empty chamber. Switching to optics stops the action
 and preserves completed transfers. With an empty well, R starts at
 the midpoint and takes 75 ticks plus access time. A chambered round can still fire once
-without a magazine. Reset restores all 80 rounds. The first two lots are ball. The third starts
+without a magazine. Reset restores the player’s 80 rounds and 40 per soldier. The first two lots are ball. The third starts
 with a tracer every fifth round and the fourth is all tracer. The token
 selects the lot, so a round keeps its type when repacked. Shift-click
 stops after one transfer. Dragging a carried magazine onto the rifle
@@ -201,7 +201,7 @@ when shooting from behind. Distance from the centre determines points.
 Edges, support posts and other surfaces do not score. Accuracy divides
 face hits by rounds fired, rounded to the nearest percent. A round still
 in flight counts as fired. Empty or blocked clicks never enter the count.
-All 80 possible face hits fit in a fixed array. Simulation owns this
+The card records only the first 80 face hits, even with extra ammunition from soldiers. Simulation owns this
 array and checks the final result against a fresh replay. Each hit is
 recorded at contact, independently of the temporary impact effects.
 
@@ -352,11 +352,37 @@ limited to 20 cm down and 22 cm up. Visible gaps can remain on steep
 slopes and at drops. Hands use fixed finger
 poses. Equipment switching is instant.
 
+## Soldier equipment
+
+The grid adds a supine casualty to the right of spawn. Its role controls
+the pose. Its assigned condition controls access. The patrol is friendly
+and the guard is hostile. These assignments stay fixed during the test.
+
+| Subject | Default access |
+| --- | --- |
+| Conscious friendly | Backpack contents only |
+| Conscious hostile | None |
+| Surrendered, unconscious or dead | Full equipment |
+
+The mission can override these defaults in **World::equipment**. A
+2.15 m camera trace selects the first visible body. Cover blocks selection.
+The small bag and **I** hint also works on the supply case and accessible
+ground items. Aiming, observation, reloading, score review and the open
+inventory suppress the hint. **I** continues to open personal kit anywhere.
+
+**RangeStock** issues each soldier a host in the same equipment store
+as the player. The left panel exposes the selected host or a single
+backpack interior. Commands recheck access in simulation. Losing access
+during timed work cancels the move. Matching occupied slots can exchange
+gear. Garments keep their contents and weapons keep the chamber, magazine
+and fittings. Pose and rendering consume the resulting equipment references.
+See the [checks and limitations](results/ridge-soldier-equipment.md).
+
 ## Physical infantry
 
-**actors.hpp** owns the two placements and the live entity store.
+**actors.hpp** owns the patrol, guard and optional grid casualty placements and the live entity store.
 Each **soldier.hpp** record holds its role, kit, phase, wait state and
-contact response. Persistent IDs identify the patrol and guard in replay
+contact response. Persistent IDs identify each soldier in replay
 and impact history. Reset recreates the same placements with new handles.
 A stale handle or one from another world cannot deliver a hit.
 
@@ -370,7 +396,7 @@ the next projectile. A borrowed view lasts until the next mutation.
 Both rendering passes and collision read those joints. The audio
 adapter takes the patrol phase for spatial footfalls.
 
-The player moves against the previous soldier positions. Each movement
+The player moves against the previous soldier positions. Each mobile soldier’s movement
 box spans 62 cm horizontally and 1.86 m vertically even when crouching.
 It blocks horizontal travel and limits lean without becoming a step.
 The patrol checks the next footfall before setting off and checks each
@@ -385,14 +411,14 @@ height, side, offset, velocity and region drive separate limb, trunk and
 head motions before the elbow and knee solves. The current rifle fires
 at a fixed speed so most shots have similar strength. The latest hit on
 each soldier replaces that soldier’s response. Recovery takes 450 ms.
-Body contacts never score. Kit is fixed and has no armour or inventory simulation.
+Body contacts never score. Armour protection and medical transitions remain outside this fixture.
 
 F6 freezes the scripts and reaction timers while leaving collisions
-active. F7 suspends both soldiers including their collision and trace
-queries. Restoring waits until the player clears both positions. F9
+active. F7 suspends all soldiers including their collision and trace
+queries. Restoring waits until the player clears all occupied positions. F9
 restores the initial state. Replay includes all three controls.
 
-Each model has 16 rigid sections. The walker alternates planted feet
+The walker alternates planted feet
 every half second and turns in four steps at each end of a 16-second
 loop. The head and shoulders lead the turns. The guard pauses between
 glances during an eight-second scan and crouch cycle. The rifle
