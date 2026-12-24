@@ -2326,6 +2326,7 @@ int main() {
     checkResponses();
     checkFirstPerson();
     checkVehicles();
+    checkFinland();
     checkSoil();
     checkLocomotion();
     checkAnimation();

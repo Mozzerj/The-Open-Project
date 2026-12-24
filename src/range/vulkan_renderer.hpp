@@ -4,6 +4,8 @@
 namespace top::range::gpu {
 class Renderer : public FrameCommands, private SurfaceData {
     Params u;
+    Buffer trees;
+    std::array<Buffer,6> locations;
     Buffer fixed,actors,local,sprites,portraitMesh,zero;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
@@ -28,13 +30,13 @@ class Renderer : public FrameCommands, private SurfaceData {
         upload(image,data,std::size_t(w)*h*4);
     }
     void drawBatch(Pass pass,int mode,Buffer* mesh=nullptr,uint32_t count=3,uint32_t first=0,
-                   Image* sheet=nullptr,uint32_t instances=1) {
+                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr) {
         if(!count || !instances) return;
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
         pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,&opaque,&noise,&density,&curl,&terrain,
                                 pass==Pass::resolve ? &scene : &blank});
-        std::array buffers={mesh ? *mesh->handle : *zero.handle,pass==Pass::sprites ? *sprites.handle : *zero.handle};
+        std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
         cmd.draw(count,instances,first,0);
@@ -42,6 +44,10 @@ class Renderer : public FrameCommands, private SurfaceData {
     void world(Pass pass) {
         int mode=pass==Pass::shadow ? 0 : 1;
         drawBatch(pass,mode,&fixed,vertices);
+        if(forest) for(int i=0;i<6;++i) {
+            auto& g=groups[i];
+            drawBatch(pass,mode,&trees,g.count,g.first,nullptr,uint32_t(g.placements.size()),&locations[i]);
+        }
         drawBatch(pass,mode,&actors,actorCount);
     }
     void sunlight(const RenderFrame& f) {
@@ -95,10 +101,14 @@ class Renderer : public FrameCommands, private SurfaceData {
         density.change(cmd,read);
     }
 public:
-    Renderer(Device* h,const Mesh& mesh):FrameCommands(*h) {
+    Renderer(Device* h,const Mesh& mesh,Forest plants={}):FrameCommands(*h) {
         vertices=uint32_t(mesh.size());
         grid=std::any_of(mesh.begin(),mesh.end(),[](const Vertex& v){return v.material==16 || v.material==19;});
         geometry(fixed,std::span<const Vertex>(mesh));
+        if(plants) {
+            auto models=prototypes(plants);
+            geometry(trees,std::span<const Vertex>(models));
+        }
         std::array<float,16> zeros{};
         zero.upload(host,zeros.data(),sizeof(zeros));
         shadow.create(host,depth,resolution,resolution,Usage::eDepthStencilAttachment,2);
@@ -118,7 +128,15 @@ public:
         auto& gun=f.gun;
         u=Params{};
         u.gridRange=grid;
+        u.woodland=forest!=nullptr;
         u.eye=p.camera();
+        if(forest) {
+            place(u.eye);
+            for(int i=0;i<6;++i) {
+                auto& list=groups[i].placements;
+                if(!list.empty()) locations[i].upload(host,list.data(),list.size()*sizeof(ParticleSprite));
+            }
+        }
         u.rightDir=p.earAxis();
         u.forwardDir=p.gaze();
         u.aspect=float(width)/height;

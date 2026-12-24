@@ -13,7 +13,7 @@ inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterM
     auto f=v.body.pose;
     Vec d=m.feet-f.o;
     float side=infantry::dot(d,f.x),along=infantry::dot(d,f.z);
-    if(along<-1.25f) {
+    if(along<-1.25f && v.type==VehicleType::utility4x4) {
         if(v.cargo>=0) options.add(Action::unloadCase);
         else for(auto& o:objects) if(o.has(storage) && !o.owner && o.sleeping &&
             infantry::length(o.center-f.point({0,-.48f,-3}))<1.65f) {
@@ -21,7 +21,7 @@ inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterM
             break;
         }
     }
-    if(std::abs(along)<=1.7f && std::abs(side)>1 && std::abs(side)<2.6f) {
+    if(std::abs(along)<=v.spec().halfLength-.57f && std::abs(side)>1 && std::abs(side)<2.6f) {
         if(side>0 && !v.occupants[0]) options.add(Action::drive);
         if(!v.occupants[side>0 ? 2 : 1] || (side<0 && !v.occupants[3])) options.add(Action::ride);
     }
@@ -96,10 +96,10 @@ struct CrewStep {
                 } else if(use.action==Action::leave && seat>=0) {
                     float side=seat%2 ? -1.f : 1.f;
                     for(float offset:{0.f,-.65f,.65f}) {
-                        Vec p=f.point({side*1.72f,0,utility.seats[seat].z+offset});
+                        Vec p=f.point({side*(v.spec().halfWidth+.75f),0,v.spec().seats[seat].z+offset});
                         p.y=world.support(p,m.feet.y+.5f);
                         if(std::abs(p.y-f.o.y)>1.55f || !vacant(p,host)) continue;
-                        Vec sill=f.point({side*1.30f,0,utility.seats[seat].z});
+                        Vec sill=f.point({side*(v.spec().halfWidth+.33f),0,v.spec().seats[seat].z});
                         sill.y=p.y;
                         bool clear=true;
                         for(int j=0;j<5;++j) clear&=vacant(sill+(p-sill)*(j*.2f),host);
@@ -128,7 +128,7 @@ struct CrewStep {
     }
     void attach(CharacterMotion& m,int i) const {
         auto f=v.body.pose;
-        m.passengerEye=f.point(utility.seats[i]);
+        m.passengerEye=f.point(v.spec().seats[i]);
         m.feet=m.passengerEye-f.y*.78f;
         m.velocity=v.body.velocity;
         m.yaw=std::atan2(f.z.x,-f.z.z)+m.seatLook;

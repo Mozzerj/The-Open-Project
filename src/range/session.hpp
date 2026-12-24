@@ -20,7 +20,7 @@ class Simulation {
     ReplayTape tape_;
 public:
     Simulation(const World& world,const Sight& geometry,Batch* workers=nullptr)
-        : world_(world),geometry_(geometry),state_(workers,world.casualty) { state_.soil.area=world.soilArea; state_.objects=world.initial; state_.vehicles.enabled=world.vehicles; clock_.start(); }
+        : world_(world),geometry_(geometry),state_(workers,world.casualty) { state_.initialise(world); clock_.start(); }
     const Soil& soil() const { return state_.soil; }
     const Truck* vehicle() const { return state_.vehicles.enabled ? &state_.vehicles.truck : nullptr; }
     ObjectView objects() const { return state_.objects; }

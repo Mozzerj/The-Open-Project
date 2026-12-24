@@ -1,5 +1,6 @@
 #pragma once
 #include "frame.hpp"
+#include "forest.hpp"
 #include "card.hpp"
 #include "inventory_sheet.hpp"
 #include "smoke.hpp"
@@ -17,6 +18,33 @@ using Byte = unsigned char;
 
 // Shared mesh, terrain atlas and sun projection for both renderers.
 struct SurfaceData {
+    struct Group {
+        int first{},count{};
+        std::vector<ParticleSprite> placements;
+    };
+    Forest forest;
+    std::array<Group,6> groups;
+    Mesh prototypes(Forest source) {
+        forest=std::move(source);
+        Mesh all;
+        for(int i=0;i<6;++i) {
+            auto part=treeModel(i%3,i>=3);
+            groups[i].first=int(all.size());
+            groups[i].count=int(part.size());
+            all.insert(all.end(),part.begin(),part.end());
+        }
+        return all;
+    }
+    void place(Vec eye) {
+        for(auto& g:groups) g.placements.clear();
+        for(auto& t:*forest) {
+            Vec d=t.root-eye;
+            float r=length2(d.x,d.z);
+            if(r>195*195) continue;
+            auto& g=groups[t.species+(r>52*52 ? 3 : 0)];
+            g.placements.push_back({t.root,{t.scale,std::cos(t.angle),std::sin(t.angle)},{},{},{}});
+        }
+    }
     struct LitVertex { infantry::BodyVertex source; Vec normal; };
     std::vector<LitVertex> staging;
     template<class V>

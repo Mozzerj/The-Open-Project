@@ -43,7 +43,7 @@ struct RigidWorld {
     float kg{};
     Vec centre{};
     std::vector<BodyID> proxies;
-    std::array<float,4> grip{};
+    std::array<float,8> grip{};
     bool soft{};
     Body* add(const Shape* shape,Vec p,EMotionType type,Quat q=Quat::sIdentity()) {
         BodyCreationSettings s(shape,j(p),q,type,type==EMotionType::Dynamic ? 1 : 0);
@@ -67,9 +67,10 @@ struct RigidWorld {
         auto& a=w.soilArea;
         for(int z=0;z<a.rows;++z) for(int x=0;x<a.columns;++x) {
             std::vector<float> samples(n*n,HeightFieldShapeConstants::cNoCollisionValue);
-            for(int j=0;j<=Soil::side;++j) std::fill_n(samples.data()+j*n,Soil::side+1,0.f);
+            for(int j=0;j<=Soil::side;++j) for(int i=0;i<=Soil::side;++i)
+                samples[j*n+i]=a.base(x*80+i,z*80+j);
             HeightFieldShapeSettings config(samples.data(),Vec3::sZero(),Vec3(.1f,1,.1f),n);
-            config.mMinHeightValue=-1;
+            config.mMinHeightValue=a.height ? -1.6f : -1.f;
             config.mMaxHeightValue=.5f;
             config.mBitsPerSample=8;
             Ref<HeightFieldShape> field=static_cast<HeightFieldShape*>(config.Create().Get().GetPtr());
@@ -77,7 +78,7 @@ struct RigidWorld {
             patches.push_back({field,b->GetID(),0});
         }
         TriangleList triangles;
-        for(auto& t:w.roadMesh) triangles.emplace_back(j(t[0]),j(t[1]),j(t[2]));
+        for(auto& t:w.landscape ? *w.landscape : w.roadMesh) triangles.emplace_back(j(t[0]),j(t[1]),j(t[2]));
         MeshShapeSettings surface(triangles);
         add(surface.Create().Get(),{},EMotionType::Static);
         auto block=[&](Vec p,Vec h){add(new BoxShape(j(h),0),p,EMotionType::Static);};
@@ -116,7 +117,7 @@ struct RigidWorld {
         system.GetBodyInterface().SetShape(chassis->GetID(),shifted,true,EActivation::Activate);
         // Dry shell plus payload point masses about the loaded centre.
         auto props=shell->GetMassProperties();
-        props.ScaleToMass(utility.dryKg);
+        props.ScaleToMass(v.spec().dryKg);
         props.Translate(-j(centre));
         auto load=[&](float mass,Vec p) {
             MassProperties point;
@@ -126,16 +127,16 @@ struct RigidWorld {
         };
         load(float(v.fuel)*.83f,{0,0,-1});
         load(v.freightKg,{0,.55f,-1.55f});
-        for(int i=0;i<4;++i) load(v.loads[i],utility.seats[i]-Vec{0,.46f,0});
+        for(int i=0;i<4;++i) load(v.loads[i],v.spec().seats[i]-Vec{0,.46f,0});
         props.mInertia(3,3)=1;
         props.mMass=kg;
         chassis->GetMotionProperties()->SetMassProperties(EAllowedDOFs::All,props);
     }
     RigidWorld(const World& w,const Truck& v) {
-        system.Init(1024,0,4096,2048,layers,layers,layers);
+        system.Init(1024+uint(w.solids.size()),0,4096,2048,layers,layers,layers);
         terrain(w);
         StaticCompoundShapeSettings compound;
-        for(auto m:utility.shell) compound.AddShape(j(m.center),Quat::sIdentity(),new BoxShape(j(m.half),.02f));
+        for(auto m:v.spec().shell) compound.AddShape(j(m.center),Quat::sIdentity(),new BoxShape(j(m.half),.02f));
         shell=compound.Create().Get();
         chassis=add(shell,v.body.pose.o,EMotionType::Dynamic);
         weigh(v);
@@ -143,25 +144,25 @@ struct RigidWorld {
         settings.mMaxPitchRollAngle=JPH_PI;
         auto* drive=new WheeledVehicleControllerSettings;
         settings.mController=drive;
-        drive->mDifferentials.resize(2);
-        settings.mAntiRollBars.resize(2);
-        for(int i=0;i<4;++i) {
+        drive->mDifferentials.resize(v.spec().count/2);
+        settings.mAntiRollBars.resize(v.spec().count/2);
+        for(int i=0;i<v.spec().count;++i) {
             auto* wheel=new WheelSettingsWV;
-            wheel->mPosition=j(utility.mounts[i]);
-            wheel->mRadius=utility.radius;
-            wheel->mWidth=utility.width;
+            wheel->mPosition=j(v.spec().mounts[i]);
+            wheel->mRadius=v.spec().radius;
+            wheel->mWidth=v.spec().width;
             wheel->mSuspensionMinLength=.16f;
             wheel->mSuspensionMaxLength=.51f;
-            wheel->mMaxSteerAngle=i<2 ? .56f : 0;
-            wheel->mMaxHandBrakeTorque=i<2 ? 0 : 4300;
-            wheel->mMaxBrakeTorque=3200;
+            wheel->mMaxSteerAngle=i<2 ? .56f : i<4 ? v.spec().secondSteer : 0;
+            wheel->mMaxHandBrakeTorque=i<v.spec().count/2 ? 0 : v.spec().parking;
+            wheel->mMaxBrakeTorque=v.spec().brake;
             settings.mWheels.push_back(wheel);
             if(i%2==0) {
                 auto& axle=drive->mDifferentials[i/2];
                 auto& bar=settings.mAntiRollBars[i/2];
                 axle.mLeftWheel=bar.mLeftWheel=i;
                 axle.mRightWheel=bar.mRightWheel=i+1;
-                axle.mEngineTorqueRatio=.5f;
+                axle.mEngineTorqueRatio=2.f/v.spec().count;
             }
         }
         suspension=new VehicleConstraint(*chassis,settings);
@@ -213,22 +214,22 @@ struct RigidWorld {
         float bias=v.locked ? 1.001f : 2.5f;
         controller.SetDifferentialLimitedSlipRatio(bias);
         for(auto& diff:controller.GetDifferentials()) {
-            diff.mDifferentialRatio=utility.finalDrive*(v.low ? utility.reduction : 1);
+            diff.mDifferentialRatio=v.spec().finalDrive*(v.low ? v.spec().reduction : 1);
             diff.mLimitedSlipRatio=bias;
         }
-        engine.mMaxTorque=v.running ? utility.torque*v.condition[1] : 0;
+        engine.mMaxTorque=v.running ? v.spec().torque*v.condition[1] : 0;
         bool engaged=v.running && v.direction;
         gearbox.mMode=engaged && v.direction>0 ? ETransmissionMode::Auto : ETransmissionMode::Manual;
         if(!engaged || v.direction<0) gearbox.Set(engaged ? -1 : 0,engaged ? 1.f : 0.f);
         else if(gearbox.GetCurrentGear()<0) gearbox.Set(1,1);
         float pedal=engaged ? saturate(in.throttle)*v.direction : 0;
-        float assist=utility.speedAssist ? 1/(1+.055f*v.speed()) : 1;
+        float assist=v.spec().speedAssist ? 1/(1+.055f*v.speed()) : 1;
         v.steer+=std::clamp(std::clamp(in.steer,-1.f,1.f)*assist-v.steer,-.032f,.032f);
         soft=v.soft;
         float resistance=0;
-        for(int i=0;i<4;++i) {
+        for(int i=0;i<v.spec().count;++i) {
             grip[i]=.18f+.82f*v.condition[3+i];
-            if(v.wheels[i].contact) resistance+=Road::sample(v.wheels[i].pose.o,soft,soil).resistance*.25f;
+            if(v.wheels[i].contact) resistance+=Road::sample(v.wheels[i].pose.o,soft,soil).resistance/v.spec().count;
         }
         controller.SetDriverInput(pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
         if(v.running || in.brake || v.speed()>.05f) system.GetBodyInterface().ActivateBody(chassis->GetID());
@@ -248,17 +249,17 @@ struct RigidWorld {
         v.shock=infantry::length(previous-v.body.velocity);
         v.rpm=v.running ? engine.GetCurrentRPM() : 0;
         v.gear=gearbox.GetCurrentGear();
-        for(int i=0;i<4;++i) {
+        for(int i=0;i<v.spec().count;++i) {
             auto wheel=static_cast<const WheelWV*>(suspension->GetWheel(i));
             if(soil && wheel->HasContact() && wheel->GetContactNormal().GetY()>.55f) {
                 Vec p=read(wheel->GetContactPosition());
                 if(std::abs(p.y-soil->ground(p.x,p.z))<.035f) {
                     float force=std::clamp(wheel->GetSuspensionLambda()/.0025f,0.f,kg*9.81f);
-                    float slip=std::abs(wheel->GetAngularVelocity()*utility.radius-
+                    float slip=std::abs(wheel->GetAngularVelocity()*v.spec().radius-
                         infantry::dot(v.body.velocity,read(wheel->GetContactLongitudinal())));
                     // Contact grows sublinearly with load as the carcass stiffens.
                     float patch=std::clamp((soft ? .235f : .15f)*std::sqrt(force/5000),.10f,.34f);
-                    soil->submit({p,read(wheel->GetContactLongitudinal()),patch,utility.width,force,slip,.01f});
+                    soil->submit({p,read(wheel->GetContactLongitudinal()),patch,v.spec().width,force,slip,.01f});
                 }
             }
             v.wheels[i]={frame(suspension->GetWheelWorldTransform(i,Vec3::sAxisX(),Vec3::sAxisY())),
@@ -292,8 +293,8 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
     if(v.speed()<.6f) {
         if(in.shift) v.direction=v.direction==-1 ? 1 : v.direction-1;
         if(in.range) v.low=!v.low;
-        if(in.lock && utility.locking) v.locked=!v.locked;
-        if(in.pressure && utility.inflation) v.soft=!v.soft;
+        if(in.lock && v.spec().locking) v.locked=!v.locked;
+        if(in.pressure && v.spec().inflation) v.soft=!v.soft;
     }
     if(in.parking) v.park=!v.park;
     if(in.camera && w.externalCamera) v.external=!v.external;

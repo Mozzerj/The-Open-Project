@@ -12,6 +12,7 @@ layout(location=9) in vec3 faceNormal;
 flat out vec3 surfaceNormal;
 
 uniform bool gridRange;
+uniform bool woodland;
 uniform vec3 eye;
 layout(location=4) in vec3 centre;
 layout(location=5) in vec3 variation;
@@ -123,14 +124,21 @@ void main(){
     kind=int(material);
     if(mode==0 && (kind==14 || kind==15)){gl_Position=vec4(2.,2.,2.,1.);return;}
 
+    vec3 placed=position;
+    if(kind==40 || kind==41){
+        mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
+        placed.xz=rotation*placed.xz;
+        placed=centre+variation.x*placed;
+        surfaceNormal.xz=rotation*surfaceNormal.xz;
+    }
     vec3 sx=normalize(cross(vec3(0,1,0),sun));
     vec3 sy=cross(sun,sx);
     if(mode==0){
-        vec2 uv=vec2(dot(position,sx),dot(position,sy));
-        gl_Position=vec4((uv-maps[layer].xy)/maps[layer].z,-dot(position,sun)/600.,1.);
+        vec2 uv=vec2(dot(placed,sx),dot(placed,sy));
+        gl_Position=vec4((uv-maps[layer].xy)/maps[layer].z,-dot(placed,sun)/600.,1.);
         return;
     }
-    vec3 d=position-eye;
+    vec3 d=placed-eye;
     float depth=dot(d,forwardDir);
     gl_Position=vec4(dot(d,rightDir)/(halfFovTan*aspect),dot(d,up)/halfFovTan,
                      1.00032*depth-.160026,depth);
@@ -159,6 +167,7 @@ out vec4 outputColour;
 uniform vec3 sun;
 uniform vec4 maps[2];
 uniform bool gridRange;
+uniform bool woodland;
 uniform float sceneExposure;
 
 float hash(vec2 v){
@@ -239,7 +248,7 @@ vec3 aerial(vec3 world,vec3 colourIn,float dist){
     vec3 ray=(world-eye)/max(.001,dist);
     float dy=clamp((world.y-eye.y)/55.,-8.,8.);
     float density=exp(-eye.y/55.)*(abs(dy)<.001 ? 1. : (1.-exp(-dy))/dy);
-    float transmission=exp(-.0026*dist*density);
+    float transmission=exp(-(woodland ? .010 : .0026)*dist*density);
     float scatter=.026*phase(clamp(dot(ray,sun),-1.,1.));
     vec3 air=horizon()+sunlight()*scatter;
     if(sun.y>0. && sun.y<.35 && dist>1.){
@@ -323,7 +332,9 @@ vec3 linearColour(vec3 x){
     return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(.04045,x));
 }
 float roughness(){
+    if(kind==35) return mix(.55,.22,surfaceDetail.y);
     if(kind==30) return .29;
+    if(kind==32 && woodland) return .75;
     if(kind==27 || kind==32) return .46;
     if(kind==26 || kind==33) return .69;
     return .88;
@@ -546,6 +557,20 @@ void main(){
     if(kind==15){outputColour=vec4(colour,1.);return;}
     vec3 albedo=surfaceColour();
     vec2 p=world.xz,dx=dFdx(p),dy=dFdy(p);
+    float puddle=0.;
+    if(kind==34 || kind==35){
+        vec3 frost=groundMap(p,dx,dy,.26,0.);
+        vec3 earth=groundMap(p,dx,dy,.32,4.);
+        vec3 mud=groundMap(p,dx,dy,.51,5.);
+        vec3 snow=vec3(.78,.84,.90)+.14*(frost-.5);
+        float cover=kind==34 ? smoothstep(.48,.77,n.y) : surfaceDetail.x;
+        cover=smoothstep(.13,.88,cover+(earth.r-.44)*.7);
+        vec3 gravel=groundMap(p,dx,dy,.42,2.);
+        vec3 path=mix(.76*mud,mix(earth,gravel,.26),surfaceDetail.z);
+        albedo=mix(path,snow,cover)*(1.-surfaceDetail.w);
+        puddle=smoothstep(.29,.76,surfaceDetail.y+.42*(.45-mud.r))*(1.-cover);
+        albedo*=1.-.48*puddle;
+    }
     if(kind==18) albedo=vec3(.74,.59,.32);
     if(kind==16 || kind==19){
         vec3 cement=groundMap(p,dx,dy,.3,0);
@@ -591,14 +616,14 @@ void main(){
     vec3 c=base*ambient+reflectance(base,n,normalize(view),sun)*sunlight()*lit;
     if(dot(lampAxis,lampAxis)>.5){
         c+=beam(world,lampLeft,base,n,normalize(view))+beam(world,lampRight,base,n,normalize(view));
-        if(kind==32 && min(distance(world,lampLeft),distance(world,lampRight))<.15)
+        if(kind==32 && dot(n,lampAxis)>.2 && min(distance(world,lampLeft),distance(world,lampRight))<.15)
             c+=vec3(5.,4.,3.);
     }
     if(mode==4) c+=muzzleFlash*vec3(.38,.15,.04);
 
     // Approximate spill from the six overhead fixtures in each shed.
     vec3 local=world-(world.x<0. ? vec3(-14.,0.,-12.) : vec3(19.,0.,-9.));
-    if(!gridRange && abs(local.x)<6.4 && abs(local.z)<6. && world.y<5.){
+    if(!gridRange && !woodland && abs(local.x)<6.4 && abs(local.z)<6. && world.y<5.){
         vec3 lamp=vec3(sign(local.x)*3.1,4.78,round(local.z/4.)*4.)-local;
         float falloff=max(0.,dot(n,lamp))*inversesqrt(.01+dot(lamp,lamp));
         if(abs(local.z+4.)<1.8 && world.y<2.5) falloff*=.15;
@@ -616,6 +641,12 @@ void main(){
         if(abs(uv.x-uv.y)<.115 || max(uv.x,uv.y)>.66) c=vec3(.99,.72,.16);
     }
     if(kind==7) c=vec3(1.,.99,.91);
+    if(puddle>0.){
+        vec3 v=normalize(view);
+        vec3 water=normalize(mix(n,vec3(0,1,0),.94));
+        float fresnel=.045+.78*pow(1.-clamp(dot(v,water),0.,1.),5.);
+        c=mix(c,sky(reflect(-v,water)),puddle*fresnel);
+    }
     if(kind==4) c=mix(base,sky(reflect(-normalize(view),n)),.39);
 
     for(int i=0;i<lightCount;++i){

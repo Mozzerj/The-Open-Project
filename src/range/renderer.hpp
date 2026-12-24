@@ -48,6 +48,20 @@ class Renderer : private SurfaceData {
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
     UInt portraitVao{},portraitBuffer{};
+    UInt treeVao{},treeMesh{},treeLocations[6]{};
+    void drawTrees() {
+        if(!forest) return;
+        BindVertexArray(treeVao);
+        for(int i=0;i<6;++i) {
+            auto& g=groups[i];
+            if(g.placements.empty()) continue;
+            BindBuffer(0x8892,treeLocations[i]);
+            for(UInt j=0;j<2;++j)
+                VertexAttribPointer(4+j,3,0x1406,0,sizeof(ParticleSprite),reinterpret_cast<void*>(j*sizeof(Vec)));
+            DrawArraysInstanced(triangles,g.first,g.count,int(g.placements.size()));
+        }
+        BindVertexArray(vao);
+    }
     UInt spriteVao{},spriteBuffer{};
     SmokeGrid smoke;
     UInt densityMap{},curlMap{};
@@ -255,7 +269,7 @@ class Renderer : private SurfaceData {
 public:
     // Finish dispatch first so destruction runs even on partial GPU setup.
     template<class Resolver>
-    Renderer(Resolver resolve,const Mesh& mesh) : Renderer(resolve) {
+    Renderer(Resolver resolve,const Mesh& mesh,Forest plants={}) : Renderer(resolve) {
         std::cout << "OpenGL " << GetString(0x1F02) << " device=" << GetString(0x1F01)
                   << " triangles=" << mesh.size()/3 << std::endl;
         program=CreateProgram();
@@ -272,6 +286,7 @@ public:
         UseProgram(program);
         Uniform1i(GetUniformLocation(program,"gridRange"),std::any_of(mesh.begin(),mesh.end(),
             [](const Vertex& v){ return v.material==16 || v.material==19; }));
+        Uniform1i(GetUniformLocation(program,"woodland"),plants!=nullptr);
         lowReady=GetUniformLocation(program,"lowReady");
         muzzleDepth=GetUniformLocation(program,"muzzleDepth");
         muzzleFlash=GetUniformLocation(program,"muzzleFlash");
@@ -321,6 +336,17 @@ public:
         vertices=int(mesh.size());
         uploadSurface(std::span<const Vertex>(mesh),0x88E4);
         layout();
+        if(plants) {
+            auto models=prototypes(plants);
+            GenVertexArrays(1,&treeVao);
+            BindVertexArray(treeVao);
+            GenBuffers(1,&treeMesh);
+            BindBuffer(0x8892,treeMesh);
+            uploadSurface(std::span<const Vertex>(models),0x88E4);
+            layout();
+            GenBuffers(6,treeLocations);
+            for(UInt i:{4u,5u}) { EnableVertexAttribArray(i); VertexAttribDivisor(i,1); }
+        }
         GenVertexArrays(1,&bodyVao);
         BindVertexArray(bodyVao);
         GenBuffers(1,&bodyBuffer);
@@ -368,6 +394,11 @@ public:
         DeleteTextures(1,&shadow);
         DeleteVertexArrays(1,&portraitVao);
         DeleteBuffers(1,&portraitBuffer);
+        if(treeVao) {
+            DeleteVertexArrays(1,&treeVao);
+            DeleteBuffers(1,&treeMesh);
+            DeleteBuffers(6,treeLocations);
+        }
         DeleteVertexArrays(1,&spriteVao);
         DeleteBuffers(1,&spriteBuffer);
         DeleteVertexArrays(1,&bodyVao);
@@ -405,6 +436,14 @@ public:
             uploadedRevision=frame.actorRevision;
         }
         auto at=p.camera();
+        if(forest) {
+            place(at);
+            for(int i=0;i<6;++i) {
+                auto& list=groups[i].placements;
+                BindBuffer(0x8892,treeLocations[i]);
+                BufferData(0x8892,list.size()*sizeof(ParticleSprite),list.data(),0x88E0);
+            }
+        }
         Vec sun=frame.lighting.sunlight();
         Uniform1f(GetUniformLocation(program,"sceneExposure"),frame.lighting.exposure);
         Uniform3f(GetUniformLocation(program,"sun"),sun.x,sun.y,sun.z);
@@ -429,7 +468,7 @@ public:
                 FramebufferTextureLayer(framebuffer,0x8D00,shadow,0,i);
                 Uniform1i(GetUniformLocation(program,"layer"),i);
                 Clear(depth_bit);
-                DrawArrays(triangles,0,vertices);
+                DrawArrays(triangles,0,vertices); drawTrees();
                 if(present) {
                     BindVertexArray(actorVao);
                     DrawArrays(triangles,0,int(animated.size()));
@@ -479,7 +518,7 @@ public:
             DrawArrays(triangles,0,3);
             Enable(depth_test);
             Uniform1i(mode,1);
-            DrawArrays(triangles,0,vertices);
+            DrawArrays(triangles,0,vertices); drawTrees();
             if (present) {
                 BindVertexArray(actorVao);
                 Uniform1i(mode,1);

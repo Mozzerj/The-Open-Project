@@ -73,7 +73,7 @@ struct Pipelines {
         bool mesh=test;
         std::array<vk::VertexInputBindingDescription,2> inputs={
             vk::VertexInputBindingDescription(0,mesh ? sizeof(SurfaceData::LitVertex):0,vk::VertexInputRate::eVertex),
-            vk::VertexInputBindingDescription(1,sprite ? sizeof(ParticleSprite):0,vk::VertexInputRate::eInstance)};
+            vk::VertexInputBindingDescription(1,sizeof(ParticleSprite),vk::VertexInputRate::eInstance)};
         static_assert(sizeof(SurfaceData::LitVertex)==52 && sizeof(ParticleSprite)==60);
         constexpr uint32_t offsets[]={0,12,24,28,0,12,24,36,48,40};
         std::array<vk::VertexInputAttributeDescription,10> attrs;

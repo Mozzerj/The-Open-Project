@@ -1,3 +1,13 @@
+# Finland 01 · Launcher 27 · 24 December 2026
+
+The owner confirmed Windows Vulkan startup and approved the first winter drive.
+Run `.\Windows-Test.bat finland` for the scene. The default grid is unchanged.
+See [controls](WINDOWS.md#finland-winter-drive) and [results](results/finland.md).
+The Linux drive, crew, replay and rendering checks passed. Native Windows
+performance, long-session ground stability and visual quality need owner
+verification. Compare the first and last bends, watch the tyre marks after
+returning and check the cab, chase view and headlights around sunset.
+
 # Ridge · Launcher 26 · 24 December 2026
 
 Owner confirmed lighting in 25 and chose Vulkan as primary. See the

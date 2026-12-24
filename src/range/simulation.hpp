@@ -132,6 +132,15 @@ struct RangeState {
     }
     Score score;
     Contacts contacts;
+    void initialise(const World& w) {
+        objects=w.initial;
+        soil.area=w.soilArea;
+        actors.active=w.rangeActors;
+        player.feet=w.start;
+        player.yaw=w.heading;
+        vehicles.enabled=w.vehicles;
+        vehicles.truck=w.initialVehicle;
+    }
     explicit RangeState(Batch* workers=nullptr,bool casualty=false) : inventory(casualty),actors(workers,casualty,inventory) {}
     bool operator==(const RangeState&) const = default;
 
@@ -168,7 +177,7 @@ struct RangeState {
         if(in.keys&~validKeys) return false;
         if(objects.empty() || (in.keys&reset)) objects=scene.initial;
         std::optional<World> live;
-        if(in.keys&reset) { vehicles={}; soil={}; }
+        if(in.keys&reset) { vehicles={}; soil={}; vehicles.truck=scene.initialVehicle; }
         if(soil.area.surfaces.empty()) soil.area=scene.soilArea;
         vehicles.enabled=scene.vehicles;
         if(vehicles.enabled || !objects.empty() || !soil.area.surfaces.empty()) {

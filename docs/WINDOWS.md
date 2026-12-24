@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 26**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 27**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
@@ -16,6 +16,30 @@ For the OpenGL 3.3 comparison run `.\Windows-Test.bat opengl` or
 `.\Windows-Test.bat dusk opengl`. These skip the Vulkan SDK and need Python
 only for the extra tests. Save each log before the next launch overwrites it.
 Compare the same resolution, camera, scene and time of day.
+
+## Finland winter drive
+
+Run `.\Windows-Test.bat finland` from the project root in PowerShell.
+To compare the reference renderer, use `.\Windows-Test.bat finland opengl`.
+
+1. You start behind the BTR on the driver's side. Walk up its left flank
+   as viewed from behind. At the gap between the second and third wheels,
+   look at the hull, scroll to **Drive** and press **Space**. The opposite
+   side offers a passenger seat. The engine and headlights start on entry.
+2. Use **W/S** for forward and reverse, **A/D** to steer, **C** for chase
+   view and **Shift** to brake. Shifting is automatic. Try **G** for low
+   range, **L** for differential lock and **H** for reduced tyre pressure
+   while stationary. These are toggles.
+3. Follow the track, then stop and press **Space** to get out. Inspect the
+   ruts and walk through the snowy verge. Return to the driver's side to
+   continue. **F9** resets the BTR and soil. The mission clock continues.
+4. Compare cab and chase views on the same bend. The sun crosses the
+   horizon after about 11 minutes of simulation. Watch the tree shadows,
+   headlamps and ground during a slow turn. Check for stutter after a
+   long drive. Press **Esc** and let the replay check finish. Save
+   Windows-Test.log before running another test.
+
+See [scene details and limits](results/finland.md).
 
 ## Lighting and motion
 
@@ -42,7 +66,7 @@ Compare the same resolution, camera, scene and time of day.
 ## Driving the 4×4
 
 From PowerShell in the repository root run `git pull --ff-only` and
-`.\Windows-Test.bat`. Stay on the default grid. Launcher 26 builds the
+`.\Windows-Test.bat`. Stay on the default grid. Launcher 27 builds the
 bundled Jolt source once with MSVC. Allow several minutes the first time.
 Delete build/jolt-5.3.0 after changing compiler or platform.
 
@@ -89,7 +113,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 26 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 27 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -121,7 +145,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 26 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 27 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

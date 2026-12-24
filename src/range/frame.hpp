@@ -34,9 +34,12 @@ struct WeaponView {
 struct Lighting {
     float hour=12;
     float exposure=1;
+    float azimuth{};
     Vec sunlight() const {
         float a=(hour-12)*infantry::pi/12;
-        return infantry::unit(Vec{-.74f,.68f,.38f}*std::cos(a)+Vec{-.38f,0,-.74f}*std::sin(a));
+        Vec s=infantry::unit(Vec{-.74f,.68f,.38f}*std::cos(a)+Vec{-.38f,0,-.74f}*std::sin(a));
+        float c=std::cos(azimuth),r=std::sin(azimuth);
+        return {c*s.x+r*s.z,s.y,c*s.z-r*s.x};
     }
 };
 // Borrowed from one presentation instance through the synchronous draw.

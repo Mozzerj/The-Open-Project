@@ -189,6 +189,9 @@ and Python 3.10+ for shader compilation. Open a new terminal after installation.
 For the OpenGL reference use `.\Windows-Test.bat opengl` without the Vulkan SDK or Python.
 See [Windows setup](docs/WINDOWS.md) and [renderer checks](docs/results/ridge-vulkan.md).
 
+For the [Finland winter drive](docs/WINDOWS.md#finland-winter-drive) run
+`.\Windows-Test.bat finland`. The grid remains the default test scene.
+
 The default grid stays at noon. Run `.\Windows-Test.bat dusk` for a
 [sunset and headlight check](docs/WINDOWS.md#lighting-and-motion).
 

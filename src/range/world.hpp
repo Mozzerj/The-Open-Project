@@ -1,6 +1,7 @@
 #pragma once
 #include "physical_objects.hpp"
 #include "traversal.hpp"
+#include "forest.hpp"
 #include <span>
 #include <vector>
 
@@ -32,7 +33,7 @@ struct EquipmentRules {
 };
 // Idealised solar hours on the range's 100 Hz mission clock.
 struct DayCycle {
-    float start=12, hoursPerSecond{};
+    float start=12, hoursPerSecond{},azimuth{};
     float sample(std::int64_t tick) const {
         return float(std::fmod(start+double(tick)*.01*hoursPerSecond,24.));
     }
@@ -41,7 +42,11 @@ struct World {
     DayCycle daylight{};
     EquipmentRules equipment;
     std::optional<Vec> supplyAnchor;
-    bool vehicles{},externalCamera{};
+    bool vehicles{},externalCamera{},rangeActors=true;
+    Forest forest;
+    Vec start{0,0,18};
+    float heading{};
+    Truck initialVehicle{};
     const Truck* truck{};
     bool injuryDrill{};
     bool basicCare=true;
@@ -51,6 +56,8 @@ struct World {
     explicit World(Terrain surface) : terrain(surface) {}
     std::vector<Box> solids;
     std::vector<std::array<Vec,3>> roadMesh;
+    // Large immutable terrain stays shared when a tick binds dynamic objects.
+    std::shared_ptr<const std::vector<std::array<Vec,3>>> landscape;
     Objects initial;
     ObjectView dynamic{}; // Non-owning, bound only during the simulation tick.
     static bool overlaps(Vec p,const Box& b) {
@@ -126,7 +133,7 @@ struct World {
     }
     bool tick(CharacterMotion& p, Input in,std::span<const Box> people={},float loadKg=0) const {
         if (in.keys & ~validKeys) return false;
-        if (in.keys&reset) { p=Player{}; return true; }
+        if (in.keys&reset) { p=Player{}; p.feet=start; p.yaw=heading; return true; }
         if(p.riding || p.seated) return true;
         if(!p.crossing.active()) {
             if(in.selectRifle) p.armed=true;

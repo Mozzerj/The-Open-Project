@@ -83,6 +83,34 @@ int main(int argc,char** argv) try {
 #endif
     CHECK(lightingProbe(backend));
     {
+        Scene s(Scene::Layout::finland);
+        Simulation sim(s.world,s.collision);
+        Presentation demo(backend,s.world,s.collision,s.mesh);
+        auto sample=[&](float hour) {
+            demo.draw(sim.player(),640,360,false,{}, {},false,{},false,{},nullptr,nullptr,{},
+                      sim.vehicle(),&sim.soil(),{hour});
+            return demo.capture(640,360);
+        };
+        Soil edited=sim.soil();
+        Vec contact{1.2f,0,-144};
+        edited.submit({contact,{0,0,1},.31f,.35f,18000,2,.15f});
+        edited.commit();
+        auto snapshot=edited.save();
+        SoilView detail;
+        auto size=[&](Vec at){
+            detail.update(&edited,at);
+            std::size_t n=0;
+            for(auto& tile:detail.sections) n+=tile.mesh.size();
+            return n;
+        };
+        auto fine=size(contact);
+        CHECK(size({0,1,0})<fine && size(contact)==fine && edited.save()==snapshot);
+        auto startView=sample(16.5f);
+        auto dusk=sample(18.5f);
+        CHECK(startView!=dusk && sample(16.5f)==startView);
+        std::cout<<"PASS Finland instanced forest and repeatable sunset"<<std::endl;
+    }
+    {
         Scene scene;
         // A flat unoccluded surface should never shadow itself. Keep a real
         // blocker at the left so disabling shadows cannot satisfy the test.

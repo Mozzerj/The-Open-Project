@@ -77,8 +77,7 @@ public:
     bool verify(const World& world,const Sight& geometry,const RangeState& finalState,
                 std::int64_t ticks) const {
         RangeState replay(nullptr,world.casualty);
-        replay.objects=world.initial;
-        replay.soil.area=world.soilArea;
+        replay.initialise(world);
         std::span<const Impact> remaining=retired;
         std::size_t resets=0;
         std::int64_t n=0;

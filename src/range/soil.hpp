@@ -18,9 +18,20 @@ inline constexpr std::array<SoilProfile,12> profiles{{
 struct SoilArea {
     int x{},z{},columns{},rows{};
     std::vector<SurfaceType> surfaces;
+    float (*height)(int,int){};
+    SurfaceType (*classify)(float,float){};
+    float base(int x,int z) const {
+        if(!height) return 0;
+        int i=this->x+x/10,j=this->z+z/10;
+        float u=(x%10)*.1f,v=(z%10)*.1f;
+        float a=height(i,j),b=height(i+1,j+1);
+        return u>=v ? a*(1-u)+height(i+1,j)*(u-v)+b*v
+                    : a*(1-v)+height(i,j+1)*(v-u)+b*u;
+    }
     bool contains(float a,float b) const { return a>=x && b>=z && a<x+columns*8 && b<z+rows*8; }
     SurfaceType material(float a,float b) const {
         if(!contains(a,b)) return SurfaceType::concrete;
+        if(classify) return classify(a,b);
         return surfaces.at(int((b-z)/8)*columns+int((a-x)/8));
     }
     bool operator==(const SoilArea&) const = default;
@@ -61,7 +72,7 @@ struct Soil {
         auto t=tiles.find(key(x,z));
         return t==tiles.end() ? SoilNode{} : t->second.nodes[index(x,z)];
     }
-    float elevation(int x,int z) const { return -.001f*node(x,z).depth; }
+    float elevation(int x,int z) const { return area.base(x,z)-.001f*node(x,z).depth; }
     float ground(float a,float b) const {
         float u=(a-area.x)*10,v=(b-area.z)*10;
         int x=int(std::floor(u)),z=int(std::floor(v));
@@ -80,7 +91,7 @@ struct Soil {
             a=std::max(a,l); b=std::min(b,h);
             return a<=b;
         };
-        if(!area.columns || !clip(eye.y,dir.y,-1,.12f) ||
+        if(!area.columns || !clip(eye.y,dir.y,-1.6f,.55f) ||
            !clip(eye.x,dir.x,float(area.x),float(area.x+8*area.columns)) ||
            !clip(eye.z,dir.z,float(area.z),float(area.z+8*area.rows))) return -1;
         auto gap=[&](float t) { Vec p=eye+dir*t; return p.y-ground(p.x,p.z); };

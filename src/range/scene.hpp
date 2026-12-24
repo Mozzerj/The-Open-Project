@@ -1,5 +1,6 @@
 #pragma once
 #include "score.hpp"
+#include "finland.hpp"
 #include "world.hpp"
 #include "shapes.hpp"
 #include <array>
@@ -194,7 +195,7 @@ struct Scene : Shapes<SceneOutput> {
     }
     struct Empty {};
     explicit Scene(Empty) {}
-    enum class Layout { depot,range,grid };
+    enum class Layout { depot,range,grid,finland };
     // A clear firing line. Only the striped plate has the effects material.
     void rangeBay() {
         // A physical supply case just left of the firing line.
@@ -393,9 +394,77 @@ struct Scene : Shapes<SceneOutput> {
             block(side*5.f,28,3.5f,1.2f,.55f,light);
         }
     }
+    void winterForest() {
+        auto& area=world.soilArea;
+        area={-16,-176,4,44,std::vector<SurfaceType>(176,SurfaceType::snow)};
+        area.height=finland::section;
+        area.classify=finland::material;
+        Soil ground;
+        ground.area=area;
+        world.initialVehicle=Truck(VehicleType::btr80,{0,ground.ground(0,-166)+1.033f,-166});
+        world.start={3.4f,ground.ground(3.4f,-173),-173};
+        world.heading=-2.72f;
+        auto road=std::make_shared<std::vector<std::array<Vec,3>>>();
+        auto point=[](int x,int z){ return Vec{float(x),finland::node(x,z),float(z)}; };
+        for(int z=-252;z<252;z+=2) for(int x=-252;x<252;x+=2) {
+            if(x>=-16 && x<16 && z>=-176 && z<176) continue;
+            auto a=point(x,z),b=point(x+2,z),c=point(x+2,z+2),d=point(x,z+2);
+            quad(a,b,c,d,rgb(0xe1e7eb),34);
+            road->push_back({a,c,b});
+            road->push_back({a,d,c});
+        }
+        world.landscape=road;
+        auto trees=std::make_shared<std::vector<Tree>>();
+        auto surface=[&](float x,float z) {
+            return area.contains(x,z) ? ground.ground(x,z) : world.terrain.ground(x,z);
+        };
+        auto plant=[&](float x,float z) {
+            if(area.contains(x,z) && finland::verge(x,z)<(z<-158 ? 8.f : 5.6f)) return;
+            float y=surface(x,z),scale=.68f+.57f*random(),chance=random();
+            int species=chance<.48f ? 0 : chance<.85f ? 1 : 2;
+            trees->push_back({{x,y,z},scale,random()*6.283f,species});
+            float r=.175f*scale,h=(species==0 ? 15 : species==1 ? 18 : 12)*scale;
+            bool draw=visuals;
+            visuals=false;
+            box(x,y-.35f,z,2*r,h+.35f,2*r,0,true);
+            visuals=draw;
+        };
+        for(int z=-248;z<248;z+=8) for(int x=-248;x<248;x+=8)
+            if(random()>.12f) plant(x+random()*6,z+random()*6);
+        for(int z=-174;z<175;z+=3) for(float side:{-1.f,1.f}) {
+            float at=z+random()*2;
+            float x=finland::track(at)+side*(6.2f+random()*6);
+            plant(x,at);
+            float edge=finland::track(at)+side*(3.7f+random()*1.6f);
+            float y=surface(edge,at);
+            if(random()<.34f) {
+                float r=.17f+random()*.48f;
+                Vec centre{edge,y,at};
+                world.solids.push_back({centre-Vec{r*.67f,.21f,r*.67f},centre+Vec{r*.67f,r*.63f,r*.67f}});
+                auto corner=[&](int i) {return centre+Vec{r*std::cos(i*.8976f),-.16f,r*.8f*std::sin(i*.8976f)};};
+                for(int i=0;i<7;++i) {
+                    Vec a=corner(i),b=corner(i+1),c=centre+Vec{-.11f,r*.68f,0};
+                    tri(a,b,c,rgb(0x51565b));
+                    tri(c,c+(a-c)*.57f+Vec{0,.018f,0},c+(b-c)*.57f+Vec{0,.018f,0},rgb(0xd6dee1));
+                }
+            } else if(visuals) {
+                Vec a{edge,y+.055f,at},b{edge+.43f*side,y+.09f,at+.85f};
+                beam(a,b,.055f,0x514539);
+                beam((a+b)*.5f,b+Vec{-.48f,.055f,0},.025f,0x443834);
+            }
+        }
+        world.forest=trees;
+    }
     explicit Scene(Layout layout=Layout::depot,bool draw=true)
-        : world(layout==Layout::grid ? gridTerrain : ridgeTerrain) {
+        : world(layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
         visuals=draw;
+        if(layout==Layout::finland) {
+            world.vehicles=world.externalCamera=true;
+            world.daylight={16.5f,2.f/900,2.53f};
+            world.rangeActors=false;
+            winterForest();
+            return;
+        }
         if(layout==Layout::grid) { gridBay(); return; }
         if(visuals) mesh.reserve(550000);
         collision.reserve(350000);

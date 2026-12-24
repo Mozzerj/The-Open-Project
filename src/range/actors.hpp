@@ -315,10 +315,11 @@ public:
         if(in.keys&reset) {
             if(resetStock) restart(*resetStock);
             else restart();
+            active=world.rangeActors;
             return world.tick(p,in,{},loadKg);
         }
         if(in.toggleFreeze) frozen=!frozen;
-        if(in.toggleInfantry) {
+        if(world.rangeActors && in.toggleInfantry) {
             pending=!active && !pending;
             active=false;
         }

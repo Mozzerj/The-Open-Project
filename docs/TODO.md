@@ -8,7 +8,10 @@ change with the owner before implementation.
 
 - [x] Owner confirmed the launcher 25 lighting fix.
 - [ ] Verify Vulkan presentation, resize, ground stability and lighting against OpenGL. Record native CPU and GPU times and memory on target hardware.
-- [ ] Run the [noon and dusk checks](WINDOWS.md#lighting-and-motion) on Windows at native resolution before starting Finland.
+- [x] Owner confirmed Vulkan starts on Windows and approved the first Finland scene.
+- [ ] Compare the [Finland drive](WINDOWS.md#finland-winter-drive) with the range
+  [noon and dusk checks](WINDOWS.md#lighting-and-motion) on Windows at native resolution.
+  Profile edited soil uploads and check tree detail transitions over the full drive.
 - [ ] Tune soil response against reference loads and cross-slope tests. Measure repeated
   tile edits and long sessions before extending the trial to streamed maps.
 - [ ] Integrate the soil codec with future mission saves and replication. Review

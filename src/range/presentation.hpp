@@ -38,7 +38,7 @@ class Presentation {
 public:
     template<class Resolver>
     Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh)
-        : world(level),geometry(sight),renderer(resolve,mesh) {}
+        : world(level),geometry(sight),renderer(resolve,mesh,level.forest) {}
 
     void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
@@ -66,7 +66,7 @@ public:
         bool moved=!std::equal(objects.begin(),objects.end(),lastObjects.begin(),lastObjects.end());
         bool vehicleChanged=vehicle ? !lastVehicle || *vehicle!=*lastVehicle : lastVehicle.has_value();
         moved|=vehicleChanged;
-        moved|=soilView.update(soil);
+        moved|=soilView.update(soil,p.camera());
         if(changed || moved || gearChanged) {
             actors.resize(bodyVertices);
             if(kit) groundModels(actors,*kit);
@@ -76,7 +76,7 @@ public:
             }
             for(std::size_t i=0;i<objects.size();++i) infantry::appendSection(actors,models[i],objects[i].frame());
             if(vehicle) {
-                if(!vehicleModel) vehicleModel.emplace();
+                if(!vehicleModel) vehicleModel.emplace(vehicle->type);
                 vehicleModel->append(actors,*vehicle);
                 lastVehicle=*vehicle;
             } else lastVehicle.reset();
@@ -100,9 +100,11 @@ public:
         Headlamps lamps;
         if(vehicle && vehicle->running) {
             const auto& f=vehicle->body.pose;
-            lamps={f.point({-.75f,.41f,2.3f}),f.point({.75f,.41f,2.3f}),
+            auto l=vehicle->spec().lamp;
+            lamps={f.point({-l.x,l.y,l.z}),f.point(l),
                    infantry::unit(f.z-f.y*.095f)};
         }
+        lighting.azimuth=world.daylight.azimuth;
         renderer.draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
                        contacts.stream ? effects.update(contacts,&world.terrain) : empty,lighting,lamps},width,height);

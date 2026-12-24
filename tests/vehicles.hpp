@@ -114,7 +114,7 @@ void checkVehicles() {
         b.step(w,command,{});
         CHECK(a==b);
         command.ignition=command.parking=false;
-        for(auto& wheel:a.truck.wheels) lifted|=!wheel.contact;
+        for(int j=0;j<a.truck.spec().count;++j) lifted|=!a.truck.wheels[j].contact;
     }
     CHECK(lifted && a.truck.gear>=2 && a.truck.body.pose.o.z>70);
     Soil sample;
@@ -165,4 +165,47 @@ void checkVehicles() {
     CHECK(!replay.soil.tiles.empty());
     CHECK(tape.verify(w,sight,replay,ticks));
     std::cout<<"PASS 4x4, shared drivers, seats, cargo, drivetrain, suspension and repeatability\n";
+}
+
+void checkFinland() {
+    Scene scene(Scene::Layout::finland,false);
+    auto& w=scene.world;
+    CHECK(w.forest && w.forest->size()>1000 && scene.mesh.empty());
+    CHECK(w.daylight.sample(90000)==18.5f);
+    RangeState state;
+    state.initialise(w);
+    auto step=[&](Input in){ CHECK(state.tick(w,scene.collision,in)); };
+    step({});
+    auto& v=state.vehicles.truck;
+    CHECK(!state.actors.active && v.spec().count==8 && v.spec().secondSteer>0);
+    CHECK(w.soilArea.material(0,-166)==SurfaceType::gravel);
+    CHECK(w.soilArea.material(13,-166)==SurfaceType::snow);
+    auto use=[&](Action a) {
+        Input in;
+        in.use.target.host=Truck::id;
+        in.use.revision=state.inventory.revision;
+        in.use.action=a;
+        step(in);
+    };
+    auto approach=[&] {
+        state.player.feet={2.35f,state.soil.ground(2.35f,-166),-166};
+        state.player.yaw=-1.57f;
+    };
+    approach();
+    use(Action::drive);
+    CHECK(state.player.seated && v.running);
+    for(int i=0;i<90;++i) step({});
+    for(auto& wheel:v.wheels) CHECK(wheel.contact);
+    use(Action::leave);
+    CHECK(!state.player.seated && !v.touches(state.player.feet,1.8f));
+    step({reset});
+    CHECK(state.player.feet==w.start && !state.actors.active && v.type==VehicleType::btr80);
+    approach();
+    use(Action::drive);
+    for(int i=0;i<525;++i) step({forward});
+    CHECK(v.body.pose.o.z>-151 && v.speed()>1 && !state.soil.tiles.empty());
+    Soil copy;
+    copy.area=w.soilArea;
+    CHECK(copy.restore(state.soil.save()) && copy==state.soil);
+    std::cout<<"PASS Finland crew, 8x8 drive and soil persistence"<<std::endl;
 }

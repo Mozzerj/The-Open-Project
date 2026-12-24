@@ -42,11 +42,12 @@ public:
         Player camera=listener;
         auto truck=simulation.vehicle();
         if(truck && listener.seated && truck->external) {
-            Vec delta=listener.gaze()*(-6)+Vec{0,2,0};
+            float extra=truck->spec().halfLength-utility.halfLength;
+            Vec delta=listener.gaze()*(-6-3*extra)+Vec{0,2,0};
             auto direction=infantry::unit(delta);
             float limit=geometry.trace(listener.camera(),direction,infantry::length(delta));
             camera.passengerEye=listener.camera()+(limit<0 ? delta : direction*std::max(0.f,limit-.22f));
-            camera.pitch-=.25f;
+            camera.pitch-=.25f+.028f*extra;
         }
         presentation.draw(camera,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
                           review,actors.view(),!listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),truck,&simulation.soil(),
