@@ -4,6 +4,8 @@ A C++20 military sandbox in early development. The Windows client starts
 on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz with or without the
 OpenGL renderer.
 
+[Open development tasks](docs/TODO.md)
+
 ![View from the firing line](docs/range-lane.jpg)
 
 Press **1**, hold **right mouse** to aim and click **left mouse** to fire.

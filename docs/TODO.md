@@ -1,0 +1,49 @@
+# Ridge follow-up tasks
+
+Open work after [physical consequences](results/ridge-capabilities.md).
+These tasks record gaps and ideas for discussion. Research and agree each
+change with the owner before implementation.
+
+## Verify the current build
+
+- [ ] Run the [Windows drill](WINDOWS.md#physical-consequences). Check ledge
+  support, interrupted reloads, both arms, crawling, recovery and replay.
+  Check [inventory spacing](WINDOWS.md#inventory-layout) at native resolution.
+
+## Casualty movement and treatment
+
+- [ ] Drag and carry an injured or unconscious character. Test release
+  near a wall, an injured carrier and a casualty waking during transport.
+  Keep equipment, bleeding and treatment history attached to the patient.
+- [ ] Consider assisted walking separately for conscious casualties with
+  partial leg support. Agree how the helper can disengage.
+- [ ] Improve crawl direction and hand contact. The patrol can currently
+  pull backwards along its fixed route. Verify turns and tight spaces.
+- [ ] Improve fracture bending at the actual wound and first-person
+  collapse and recovery. Keep visible joints and hit volumes aligned.
+- [ ] Connect blast exposure to internal injuries and hearing effects.
+  Keep simulation independent of particle count and graphics settings.
+- [ ] Define medic permissions, optional facilities and advanced treatment.
+  Agree the in-game drug list and effects before adding supplies.
+
+## Equipment, movement and characters
+
+- [ ] Add a sidearm and holster. Test one-handed use, switching, carried
+  magazines and retention with either arm unavailable.
+- [ ] Extend the current stationary rifle support check to deliberate
+  bracing on edges and moving surfaces. Recheck support as either moves.
+- [ ] Separate general exertion and long-term fatigue from injury strain.
+  Account for load distribution and fitness while preserving chosen
+  walking speed. Check breathing feedback and recovery.
+- [ ] Replace scripted movement with perception, navigation and decisions
+  for combatants and civilians. Test the same wounds on every controller,
+  including movement, weapon handling, equipment and treatment permissions.
+- [ ] Verify treatment, equipment ownership and recovery from a second
+  client when hosted play is available, including joining mid-treatment.
+
+## Visual work deferred by the owner
+
+- [ ] Revisit explosion smoke, debris and terrain materials after gameplay
+  work. Keep the particle approach and compare against real reference footage.
+- [ ] Add visible wound and bleeding feedback with independent graphic
+  detail settings. Confirm identical outcomes with effects disabled.

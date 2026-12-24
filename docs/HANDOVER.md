@@ -1,5 +1,8 @@
 # Ridge · Physical consequences · 24 December 2026
 
+See [open follow-up tasks](TODO.md) for range tests, incomplete systems
+and deferred visuals. No new gameplay work has been selected.
+
 The six approved stages now use **capabilities.hpp** for shared physical
 rules. Read [results and scope](results/ridge-capabilities.md) and run the
 [Windows drill](WINDOWS.md#physical-consequences). Check ledge support,
