@@ -1,5 +1,14 @@
 # The Open Project
 
+## Simple is best
+
+Choose the simplest design that meets the master design, correctness and performance requirements. Use established engine techniques and libraries where they fit.
+
+- Give each piece of state one clear owner. Keep simulation independent of rendering and put scene-specific choices in scene data.
+- Reuse an existing engine system when it fits. Introduce a new layer, dependency or special case only when you can name the current problem it solves.
+- Reproduce faults in the smallest representative scene. Isolate one variable at a time, fix the cause in the responsible system and verify the result in the original scene on the affected platform.
+- Remove redundant paths when a replacement is verified. Keep diagnostic experiments separate from normal gameplay.
+
 ## Research and discuss before implementation
 
 The owner requires this process for features, fixes, refactors, optimisations and new dependencies. It also applies when continuing unfinished work.

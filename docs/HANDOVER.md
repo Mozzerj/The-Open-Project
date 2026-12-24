@@ -1,3 +1,18 @@
+# Ridge · Rendering review
+
+Follow [Simple is best](../AGENTS.md#simple-is-best). The owner still sees ground movement
+and inconsistent lighting beside the truck on Windows with launcher 23.
+A stationary nine-angle Linux sweep over clear concrete showed a maximum
+red-channel range of 5.90 codes near a grey stripe about 10 m away.
+Disabling the stripe reduced it to 1.00. Flattening the concrete texture
+or disabling shadow sampling alone left it near 6. The cause of the
+Windows lighting discrepancy remains open.
+
+The proposal for discussion is to compare a fixed truck view on both platforms
+and test one world-anchored, mipmapped grid material in isolation. Check
+the stripe during rotation and the truck in sunlight and shade before
+changing exposure or moving on to Finland. No renderer changes in this review.
+
 # Ridge · Lighting and ground · 24 December 2026
 
 Launcher 23 keeps the default grid at noon. See the [Windows daylight and dusk drill](WINDOWS.md#lighting-and-motion)
