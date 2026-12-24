@@ -1,17 +1,9 @@
 #pragma once
 #include "inventory_menu.hpp"
 #include "kit_art.hpp"
-#include "care.hpp"
+#include "interaction_view.hpp"
 
 namespace top::range {
-struct InteractionPrompt {
-    Action action;
-    Site site;
-    bool cycle;
-    int progress=-1;
-    Finding result{};
-    bool operator==(const InteractionPrompt&) const = default;
-};
 class InventorySheet : public KitArt {
     static constexpr unsigned white=0xf3f4ee,dim=0xced1ca,accent=0xe5e8d9,edge=0xa6aaa6,
         base=0x101518,row=0x121718,over=0x384044,focus=0x49564e;
@@ -227,26 +219,35 @@ class InventorySheet : public KitArt {
         key(1122,43,"Esc");text(1176,693,"Close",14,dim);
     }
 public:
-    void prompt(InteractionPrompt p) {
+    // Five rows let either neighbour slide into place with one row
+    // entering from outside the visible three. The last strip holds the key.
+    void prompt(const InteractionPrompt& p) {
+        constexpr const char* gear[]{"Equipment","Backpack","Supply case","Ground items"};
         constexpr const char* labels[]{"","Equipment","Examine","Check response","Check pulse",
             "Check breathing","Dress","Pressure dressing","Tourniquet","Splint","Chest seal"};
         constexpr const char* sites[]{"","head","torso","left arm","right arm","left leg","right leg"};
         constexpr const char* reports[]{"","No visible wound","Bleeding","Possible fracture","Treated",
             "Responsive","Unresponsive","Absent","Weak","Rapid","Steady","Laboured","Regular"};
-        pixels.assign(1280*44,0);
-        box(0,4,300,36,base,205);
-        bool working=p.progress>=0;
-        outline(9,12,51,20,white,164);
-        text(15,26,working ? "RMB" : "SPACE",12,white,true);
-        std::string title=labels[int(p.action)];
-        if(p.result!=Finding::none) {
-            title=p.action==Action::pulse ? "Pulse" : p.action==Action::breathing ? "Breathing" : sites[int(p.site)];
-            title+="  /  "+std::string(reports[int(p.result)]);
-        } else if(p.action!=Action::equipment) title+="  /  "+std::string(sites[int(p.site)]);
-        text(71,27,title,14,white,true);
-        if(working) box(0,38,3*p.progress,2,accent);
-        else if(p.cycle) for(int sign:{-1,1}) for(int side:{-1,1})
-            line(283+side*4,22+sign*4,283,22+sign*8,1.4f,dim);
+        pixels.assign(1280*192,0);
+        for(int i=0;i<5;++i) {
+            auto action=p.rows[i];
+            if(action==Action::none) continue;
+            std::string title=labels[int(action)];
+            if(action==Action::equipment) title=gear[p.source];
+            else if(i==2 && p.result!=Finding::none) {
+                title=action==Action::pulse ? "Pulse" : action==Action::breathing ? "Breathing" : sites[int(p.site)];
+                title+="  /  "+std::string(reports[int(p.result)]);
+            } else title+="  /  "+std::string(sites[int(p.site)]);
+            text(8,32*i+21,title,15,white,true);
+            int end=0;
+            for(int y=32*i;y<32*i+32;++y)
+                for(int x=end;x<312;++x) if(pixels[y*1280+x]) end=x;
+            // A spare texel stores the measured right edge in two-pixel units.
+            pixels[32*i*1280+319]=unsigned((end+11)/2);
+        }
+        outline(3,6+160,52,20,white,185);
+        text(p.working ? 14 : 9,180,p.working ? "RMB" : "SPACE",12,white,true);
+        for(int y=1;y<192;++y) std::copy_n(pixels.data()+y*1280,320,pixels.data()+y*320);
     }
     void paint(const PanelState& s) {
         pixels.resize(s.width*s.height);

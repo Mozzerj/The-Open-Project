@@ -3,6 +3,12 @@
 #include "../fixed_step.hpp"
 
 namespace top::range {
+struct InteractionFocus {
+    Hit hit{};
+    Nearby nearby;
+    Options choices;
+    bool crate() const { return hit.distance>=0 && hit.surface==Surface::crate; }
+};
 class Simulation {
     const World& world_;
     const Sight& geometry_;
@@ -17,13 +23,20 @@ public:
     const Rifle& weapon() const { return state_.weapon; }
     const Inventory& inventory() const { return state_.inventory; }
     const Projectiles& flight() const { return state_.flight; }
-    Options options() const { return state_.options(world_,geometry_); }
-    const Care& care() const { return state_.care; }
-    Nearby nearby() const {
-        auto result=state_.loose(world_,geometry_).nearby();
-        state_.focus(world_,geometry_,result);
+    InteractionFocus interactionFocus(bool browsing) const {
+        InteractionFocus result;
+        result.hit=state_.interactionHit(world_,geometry_);
+        result.nearby=state_.loose(world_,geometry_).nearby();
+        state_.focus(world_,result.hit,result.nearby);
+        if(!browsing) {
+            result.choices=state_.options(world_,result.hit.body);
+            if(result.crate() || result.nearby.hasSource() || !result.nearby.ids.empty())
+                result.choices.add(Action::equipment);
+        }
         return result;
     }
+    const Care& care() const { return state_.care; }
+    Nearby nearby() const { return interactionFocus(true).nearby; }
     Result lastTransfer() const { return state_.lastTransfer; }
     bool crateInReach() const { return state_.crateInReach(world_,geometry_); }
     ContactView contacts() const { return state_.contacts.view(); }

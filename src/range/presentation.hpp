@@ -28,7 +28,7 @@ public:
     void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
               bool showBody=true,ContactView contacts={},
-              const Inventory* kit=nullptr,const Projectiles* flight=nullptr,bool interact=false) {
+              const Inventory* kit=nullptr,const Projectiles* flight=nullptr) {
         if(width<=0 || height<=0) return;
         bool present=!view.bodies.empty();
         bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
@@ -67,9 +67,14 @@ public:
         const EffectFrame empty;
         renderer.draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
-                       contacts.stream ? effects.update(contacts,&world.terrain) : empty,interact},width,height);
+                       contacts.stream ? effects.update(contacts,&world.terrain) : empty},width,height);
     }
-    void prompt(InteractionPrompt p) { renderer.prompt(p); }
+    void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
+                const InteractionFocus& focus,const Selector& selector,const Care& care) {
+        auto anchor=interactionAnchor(focus,player,kit,{world,geometry,actors},selector.action());
+        float progress=care.active() ? 1.f-float(care.remaining)/care.duration : -1.f;
+        renderer.prompt(promptFor(selector,care,anchor.source),anchor.point,selector.slide,progress);
+    }
     void inventory(const PanelState& state) { renderer.inventory(state); }
     auto omittedLightFrames() const { return renderer.omittedLightFrames(); }
     auto capture(int width,int height) { return renderer.capture(width,height); }

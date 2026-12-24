@@ -13,6 +13,8 @@ layout(location=6) in vec3 velocity;
 layout(location=7) in vec3 extent;
 layout(location=8) in vec3 style;
 flat out vec2 particleInfo;
+uniform vec3 anchor;
+uniform vec3 lens;
 uniform vec3 forwardDir;
 uniform vec3 rightDir;
 uniform float aspect;
@@ -29,6 +31,24 @@ flat out int kind;
 const vec3 sun=normalize(vec3(-.74,.68,.38));
 void main(){
     vec3 up=cross(rightDir,forwardDir);
+    if(mode==12){
+        vec3 d=anchor-eye;
+        float depth=dot(d,forwardDir);
+        vec2 centre=vec2(dot(d,rightDir)/aspect,dot(d,up))/(max(depth,.001)*halfFovTan);
+        centre=round(centre*lens.xy)/lens.xy;
+        if(depth<=.001 || any(greaterThan(abs(centre),vec2(1.)))){
+            gl_Position=vec4(2.,2.,2.,1.);
+            return;
+        }
+        const vec2 corners[6]=vec2[6](vec2(0,1),vec2(1,1),vec2(1,0),
+                                     vec2(0,1),vec2(1,0),vec2(0,0));
+        float scale=min(lens.x/640.,lens.y/360.);
+        float side=(1.-centre.x)*lens.x<340.*scale ? -1. : 1.;
+        vec2 offset=mix(vec2(-16.,-47.),vec2(340.,47.),corners[gl_VertexID]);
+        world=vec3(offset,side);
+        gl_Position=vec4(centre+offset*vec2(side,-1.)*scale/lens.xy,0.,1.);
+        return;
+    }
     if(mode==6 || mode==7){
         // Six vertices per camera-facing particle, with depth from the scene.
         const vec2 corners[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),
@@ -166,9 +186,10 @@ vec2 eddy(vec2 p){
 }
 uniform int lightCount;
 uniform vec4 ignition[4];
+uniform vec3 scroll;
 uniform vec3 lens; // centre in pixels, radius zero for a full viewport
 bool glyph(vec2 p,int id){
-    const int font[22]=int[22](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000, 0x78e11e, 0xe99e88, 0x788887, 0xf8e88f);
+    const int font[18]=int[18](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000);
     ivec2 cell=ivec2(floor(p));
     int bit=23-cell.y*4-cell.x;
     return cell.x>=0 && cell.x<4 && cell.y>=0 && cell.y<6 &&
@@ -223,33 +244,49 @@ vec3 surfaceColour(){
 }
 vec4 plume();
 void main(){
-    if(mode==13){
-        vec2 p=(gl_FragCoord.xy-lens.xy)*vec2(1.,-1.)/min(lens.x/640.,lens.y/360.)+vec2(150.,-28.);
-        if(any(lessThan(p,vec2(0.))) || any(greaterThanEqual(p,vec2(300.,44.)))) discard;
-        outputColour=texture(sheet,p/vec2(1280.,44.));
-        return;
-    }
     if(mode==12){
-        // Space key and satchel, clear of the point of aim.
-        float scale=max(1.,min(lens.x/640.,lens.y/360.));
-        vec2 p=(gl_FragCoord.xy-lens.xy)/scale+vec2(0.,36.);
-        if(abs(p.x)>37. || abs(p.y)>14.) discard;
-        vec2 key=abs(p+vec2(11.,0.));
-        vec2 bag=abs(p-vec2(22.,-1.5));
-        vec2 grip=abs(p-vec2(22.,6.));
-        float edge=abs(max(key.x-18.5,key.y-8.5));
-        vec2 label=vec2(p.x+23.,3.-p.y);
-        bool lit=glyph(label,18) || glyph(label-vec2(5,0),19) || glyph(label-vec2(10,0),10)
-              || glyph(label-vec2(15,0),20) || glyph(label-vec2(20,0),21);
-        float letter=lit ? 0. : 10.;
-        float body=abs(max(bag.x-8.,bag.y-6.));
-        float handle=abs(max(grip.x-3.5,grip.y-1.5));
-        float seam=max(bag.x-8.,abs(p.y-.5));
-        float latch=max(bag.x-1.3,abs(p.y)-1.5);
-        float ink=min(min(edge,letter),min(body,min(handle,min(seam,latch))));
-        float line=1.-smoothstep(.2,1.25,ink);
-        float shadow=max(float(key.x<18.5 && key.y<8.5)*.68,1.-smoothstep(1.,2.6,ink));
-        outputColour=vec4(mix(vec3(.025,.033,.024),vec3(.96,.97,.88),line),.56*shadow+.34*line);
+        vec2 p=world.xy;
+        vec3 paper=vec3(.96,.97,.93),ink=vec3(.044,.06,.067);
+        if(p.x<24.){
+            float r=length(p);
+            if(r>12.5){
+                if(abs(p.y)>.65 || p.x<0.) discard;
+                outputColour=vec4(paper,.75);
+                return;
+            }
+            vec2 a=abs(p);
+            float mark=min(max(a.x-1.5,a.y-6.),max(a.x-6.,a.y-1.5));
+            if(scroll.z>.5){
+                float bag=abs(max(a.x-6.,abs(p.y-1.)-4.))-.7;
+                float grip=abs(max(a.x-2.5,abs(p.y+4.)-1.7))-.65;
+                mark=min(bag,min(grip,max(a.x-5.5,abs(p.y)-.6)));
+            }
+            float white=1.-smoothstep(-.4,.55,min(mark,abs(r-10.6)-.55));
+            outputColour=vec4(mix(ink,paper,white),(.82+.18*white)*(1.-smoothstep(11.5,12.5,r)));
+            return;
+        }
+        // The selected key stays fixed. Translate labels by one slot,
+        // scaling and fading them as they approach the adjacent rows.
+        float slide=scroll.x*scroll.x*sign(scroll.x);
+        float slot=round(p.y/29.-slide);
+        float row=slot+2.;
+        if(row<0. || row>4.) discard;
+        float offset=slot+slide;
+        float distanceFromCentre=abs(offset);
+        float fade=1.-smoothstep(1.,1.55,distanceFromCentre);
+        if(fade<=0.) discard;
+        float emphasis=1.-smoothstep(0.,1.,distanceFromCentre);
+        float size=mix(.8,1.,emphasis);
+        float width=round(texelFetch(sheet,ivec2(319,int(row)*32),0).r*510.);
+        if(width<1.) discard;
+        float right=88.+size*width;
+        float x=world.z>0. ? p.x : right+24.-p.x;
+        float y=(p.y-offset*29.)/size;
+        if(abs(y)>14. || x>right || x<mix(88.,24.,emphasis)) discard;
+        vec2 uv=x<88. ? vec2(x-29.,176.+y) : vec2((x-88.)/size,32.*row+16.+y);
+        float label=texture(sheet,uv/vec2(320.,192.)).a;
+        if(scroll.y>=0. && y>12. && x<=mix(24.,right,scroll.y)) label=1.;
+        outputColour=vec4(mix(ink,paper,label),fade*mix(.60,.91,emphasis)*(.8+.2*label));
         return;
     }
     if(mode==11){

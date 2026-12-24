@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -34,12 +35,23 @@ struct Selector {
     Options options;
     int selected{},remainder{};
     bool busy{};
+    float slide{};
     std::uint64_t revision{};
+    Action relative(int offset) const {
+        if(!options.size || (offset && (busy || options.size==1))) return Action::none;
+        return options.entries[(selected+options.size+offset%options.size)%options.size];
+    }
+    void advance(float seconds) {
+        slide-=std::clamp(slide,-seconds*8.f,seconds*8.f);
+    }
     Action action() const { return options.entries[selected]; }
     Use request() const { return {options.target,action(),revision}; }
     void sync(Options next,std::uint64_t version,bool working=false) {
         int keep=next.target==options.target ? next.index(action()) : -1;
-        if(keep<0 || working || next.size<2) remainder=0;
+        if(keep<0 || working || next.size<2 || next.entries!=options.entries) {
+            remainder=0;
+            slide=0;
+        }
         selected=keep<0 ? 0 : keep;
         options=next;
         revision=version;
@@ -51,6 +63,7 @@ struct Selector {
         int steps=(remainder/120)%options.size;
         remainder%=120;
         selected=(selected+options.size-steps)%options.size;
+        slide=std::clamp(slide-steps,-1.f,1.f);
     }
 };
 } // namespace top::range

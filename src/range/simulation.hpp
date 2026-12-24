@@ -14,14 +14,19 @@ struct RangeState {
     Rifle weapon;
     Inventory inventory;
     Result lastTransfer{};
+    Hit interactionHit(const World& world,const Sight& geometry) const {
+        return Queries{world,geometry,actors.view()}.trace(player.camera(),player.look(),2.15f);
+    }
     bool crateInReach(const World& world,const Sight& geometry) const {
-        auto hit=Queries{world,geometry,actors.view()}.trace(player.camera(),player.look(),2.15f);
+        auto hit=interactionHit(world,geometry);
         return hit.distance>=0 && hit.surface==Surface::crate;
     }
     void focus(const World& world,const Sight& geometry,Nearby& nearby) const {
-        auto view=actors.view();
-        auto hit=Queries{world,geometry,view}.trace(player.camera(),player.look(),2.15f);
+        focus(world,interactionHit(world,geometry),nearby);
+    }
+    void focus(const World& world,const Hit& hit,Nearby& nearby) const {
         if(!hit.body) return;
+        auto view=actors.view();
         for(auto& body:view.bodies) if(body.handle==hit.body.target) {
             auto permission=world.equipment(body.subject);
             if(permission==Access::full) nearby.soldier=body.host;
@@ -45,10 +50,12 @@ struct RangeState {
     infantry::Actors actors;
     Care care;
     Options options(const World& world,const Sight& geometry) const {
+        return options(world,interactionHit(world,geometry).body);
+    }
+    Options options(const World& world,const infantry::Contact& hit) const {
         Options out;
         if(!world.basicCare || inventory.work.active() || weapon.loading || !player.grounded) return out;
         auto view=actors.view();
-        auto hit=Queries{world,geometry,view}.trace(player.camera(),player.look(),2.15f).body;
         if(!hit) return out;
         auto site=infantry::siteOf(hit.region,hit.side);
         if(hit.part==infantry::Part::helmet) site=Site::head;

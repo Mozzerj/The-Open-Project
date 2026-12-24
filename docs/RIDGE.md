@@ -373,8 +373,9 @@ access as unconsciousness. Loss of mobility alone does not change access.
 
 The mission can override these defaults in **World::equipment**. A
 2.15 m camera trace selects the first visible body. Cover blocks selection.
-The small bag and **Space** hint also works on the supply case and accessible
-ground items. Aiming, observation, reloading, score review and the open
+The bag marker follows the visible body section, the supply case lid
+or the visible loose item nearest the viewing axis. Ground inventory
+still includes all nearby accessible items. Aiming, observation, reloading, score review and the open
 inventory suppress the hint. **Space** uses this prompt. **V** jumps. **I** continues to open personal kit anywhere.
 
 **RangeStock** issues each soldier a host in the same equipment store
@@ -424,7 +425,10 @@ Body contacts never score. Persistent wounds are separate from these responses.
 
 The client combines the current body's available care actions with
 permitted equipment access. **interaction.hpp** retains the chosen action
-by host, site and action identity. The wheel stays local. **Space** submits
+by host, site and action identity. The wheel stays local. The marker follows the posed section and shows
+the previous and next actions above and below the active one. The
+[world prompt checks](results/ridge-anchors.md) cover visibility,
+projection and scrolling. **Space** submits
 one request with the current equipment revision. Aiming at another site
 or losing the target cancels work. The inventory keeps its own scrolling.
 

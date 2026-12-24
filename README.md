@@ -42,8 +42,10 @@ has no player injuries or visible bleeding yet.
 Look directly at an injured soldier's limb from within 2.15 m. Use the
 **mouse wheel** to choose an action, **Space** once to start and
 **right-click** to cancel. Stay on the same limb until the line fills.
-The [prompt](docs/ridge-care.jpg) shows one action at a time. Open a
-medical pouch in the inventory to see its individual supplies.
+The [marker](docs/ridge-care.jpg) follows the body part. The middle row is
+the current action. Wheel up chooses the smaller row above it and wheel
+down chooses the row below. Open a medical pouch in the inventory to
+see its individual supplies.
 
 Scroll to **Equipment** when access is permitted. A dead soldier still
 uses the bag prompt. If someone wakes, their normal equipment access
@@ -63,7 +65,9 @@ The hostile guard denies access.
 ![Searching the casualty on the grid](docs/soldier-inventory.jpg)
 
 Press **I** to manage your kit. From the starting position, look down
-and left at the green case with the yellow label and press **Space**. The range keeps running.
+and left at the green case with the yellow label. The bag icon follows
+the lid as you move. On the ground it marks the visible item nearest
+your aim. **Space** opens the relevant inventory. The range keeps running.
 
 ![Range equipment and inventory](docs/ridge-inventory.jpg)
 

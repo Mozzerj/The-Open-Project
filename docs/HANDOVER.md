@@ -1,3 +1,13 @@
+# Ridge · World interaction prompts · 24 December 2026
+
+The shared Space prompt now follows posed body sections, the supply case
+and dropped gear. See [range evidence](results/ridge-anchors.md) and
+[Windows checks](WINDOWS.md#treatment-selection). Start in **session.hpp**
+for the combined focus query, **interaction_view.hpp** for marker placement
+and **shaders.hpp** for camera projection. The wheel previews use the
+same ordered choices as Space. Native Windows input and font rendering
+remain unverified. Discuss the next change with the owner first.
+
 # Ridge · Direct care · 24 December 2026
 
 Wheel selection, timed Space actions, right-click cancellation and medical

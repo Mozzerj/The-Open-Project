@@ -31,37 +31,20 @@ public:
         audio.update(listener);
         bool browsing=menu && menu->open;
         bool hint=!review && !listener.observing && listener.aim<.05f && !simulation.weapon().loading;
-        Nearby nearby;
-        bool crate=false;
-        if(browsing || hint) {
-            nearby=simulation.nearby();
-            crate=simulation.crateInReach();
-        }
+        auto focus=browsing || hint ? simulation.interactionFocus(browsing) : InteractionFocus{};
         auto& care=simulation.care();
-        Options choices;
-        if(menu && hint && !browsing) choices=simulation.options();
-        bool medical=choices.size>0;
-        hint=hint && !browsing && (crate || nearby.hasSource() || !nearby.ids.empty());
-        if(hint) choices.add(Action::equipment);
         if(menu) {
-            menu->selector.sync(choices,simulation.inventory().revision,care.active());
-            menu->canInteract=choices.size>0;
+            menu->selector.sync(focus.choices,simulation.inventory().revision,care.active());
+            menu->selector.advance(std::chrono::duration<float>(elapsed).count());
+            menu->canInteract=focus.choices.size>0;
         }
         presentation.draw(listener,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
-                          review,actors.view(),true,contacts,&simulation.inventory(),&simulation.flight(),hint && !medical);
-        if(medical && width>0 && height>0) {
-            auto selected=menu->selector.action();
-            InteractionPrompt prompt{selected,choices.target.site,choices.size>1};
-            if(care.active()) {
-                prompt.action=care.current.action;
-                prompt.progress=100*(care.duration-care.remaining)/care.duration;
-            } else if(care.reportTicks && care.current.target==choices.target && care.current.action==selected)
-                prompt.result=care.result;
-            presentation.prompt(prompt);
-        }
+                          review,actors.view(),true,contacts,&simulation.inventory(),&simulation.flight());
+        if(menu && menu->canInteract && width>0 && height>0)
+            presentation.prompt(listener,actors.view(),simulation.inventory(),focus,menu->selector,care);
         if(menu && menu->open && width>0 && height>0) {
-            menu->sync(simulation.inventory(),crate,
-                       simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1,nearby);
+            menu->sync(simulation.inventory(),focus.crate(),
+                       simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1,focus.nearby);
             presentation.inventory(menu->state);
         }
     }

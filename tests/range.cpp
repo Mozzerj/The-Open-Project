@@ -1,4 +1,4 @@
-#include "../src/range/session.hpp"
+#include "../src/range/interaction_view.hpp"
 #include "../src/range/scene.hpp"
 #include "../src/range/first_person.hpp"
 #include "../src/range/audio_events.hpp"
@@ -214,6 +214,33 @@ void checkDepot(const World& world,const Sight& ridge) {
     CHECK(sim.pump(10ms,resetAll) && sim.actors()==rig::Actors{} && sim.contacts().entries.empty() && sim.verify());
 }
 
+void checkInteractionAnchor() {
+    namespace rig=top::range::infantry;
+    Scene scene(Scene::Empty{});
+    Inventory kit;
+    Player player;
+    player.pitch=0;
+    // Isolate a forearm. Keep the camera fixed on its edge while the joint moves.
+    rig::Body body{};
+    rig::BodyView actors{{&body,1}};
+    auto& joint=body.joints.forearm[0];
+    Queries queries{scene.world,scene.collision,actors};
+    auto track=[&](float offset) {
+        joint.o=player.camera()+Vec{offset,.17f,-1};
+        InteractionFocus focus;
+        focus.hit=queries.trace(player.camera(),player.look(),2.15f);
+        CHECK(focus.hit.body && focus.hit.body.part==rig::Part::forearm);
+        return interactionAnchor(focus,player,kit,queries,Action::dress).point;
+    };
+    CHECK(track(-.05f).x==-.05f);
+    CHECK(track(.05f).x==.05f);
+    // A thin obstruction hides the centre but leaves the aimed edge visible.
+    scene.box(.025f,0,17.5f,.02f,2,.02f,0,true);
+    CHECK(track(.05f).x==0);
+    scene.box(0,0,17.6f,.2f,2,.02f,0,true);
+    CHECK(!queries.trace(player.camera(),player.look(),2.15f).body);
+}
+
 void checkCare() {
     namespace rig=top::range::infantry;
     Scene level(Scene::Layout::grid,false);
@@ -242,14 +269,23 @@ void checkCare() {
     Selector choice;
     choice.sync(options(),kit.revision);
     CHECK(choice.action()==Action::dress);
+    CHECK(choice.relative(-1)==Action::pulse && choice.relative(1)==Action::pressure);
+    auto preview=promptFor(choice,{},InteractionAnchor::soldier);
+    CHECK(preview.rows[1]==Action::pulse && preview.rows[2]==Action::dress && preview.rows[3]==Action::pressure);
     choice.wheel(-60);
-    CHECK(choice.action()==Action::dress);
+    CHECK(choice.action()==Action::dress && !choice.slide);
     choice.wheel(-60);
     CHECK(choice.action()==Action::pressure);
+    CHECK(choice.action()==preview.rows[3] && choice.slide==1);
+    choice.advance(.0625f);
+    CHECK(choice.slide==.5f);
+    choice.advance(.1f);
+    CHECK(choice.slide==0);
     auto reduced=options();
     reduced.entries[0]=Action::pressure;
     reduced.size=1;
     choice.sync(reduced,kit.revision);
+    CHECK(choice.relative(-1)==Action::none && choice.relative(1)==Action::none);
     choice.sync(options(),kit.revision);
     CHECK(choice.action()==Action::pressure);
     reduced.target.site=Site::leftArm;
@@ -257,7 +293,7 @@ void checkCare() {
     choice.sync(options(),kit.revision);
     CHECK(choice.action()==Action::dress);
     choice.wheel(120);
-    CHECK(choice.action()==Action::pulse);
+    CHECK(choice.action()==preview.rows[1] && choice.slide==-1);
     Input in;
     in.use=choice.request();
     step(in);
@@ -782,6 +818,10 @@ void checkSoldierAccess() {
     auto& ally=range.actors.get(rig::patrolId);
     CHECK(friendly.sharedPack==ally.kit.bag && !friendly.soldier);
     auto& stock=range.inventory;
+    auto hit=range.interactionHit(level.world,level.collision);
+    auto anchor=interactionAnchor({hit,friendly,{}},range.player,stock,
+        {level.world,level.collision,range.actors.view()},Action::equipment);
+    CHECK(anchor.source==InteractionAnchor::pack);
     auto pack=contentsOf(friendly.sharedPack);
     CHECK(stock.check({ally.kit.bag,{Store::ruck,ally.host},Store::ruck},false,friendly)==Result::unreachable);
     CHECK(stock.check({ally.kit.rifle,{Store::primary,ally.host},Store::primary},false,friendly)==Result::unreachable);
@@ -1499,6 +1539,7 @@ int main() {
     checkReplayReset();
     checkHeadless();
     checkMedical();
+    checkInteractionAnchor();
     checkCare();
     checkResponses();
     checkFirstPerson();

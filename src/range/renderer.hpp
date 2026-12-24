@@ -84,7 +84,7 @@ class Renderer {
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
     int pose{},status{},lowReady{},ignition{};
-    int scale{},instrument{},lens{},muzzleFlash{},muzzleDepth{};
+    int anchor{},scroll{},scale{},instrument{},lens{},muzzleFlash{},muzzleDepth{};
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
     int vertices{}, mode{}, eye{}, aspect{}, direction{}, lateral{};
     static constexpr UInt texture=0x0DE1, framebuffer=0x8D40, depth_test=0x0B71;
@@ -240,6 +240,8 @@ public:
         createTurbulence();
         status=GetUniformLocation(program,"status");
         lens=GetUniformLocation(program,"lens");
+        anchor=GetUniformLocation(program,"anchor");
+        scroll=GetUniformLocation(program,"scroll");
         scale=GetUniformLocation(program,"halfFovTan");
         instrument=GetUniformLocation(program,"instrument");
         mode=GetUniformLocation(program,"mode");
@@ -435,14 +437,6 @@ public:
             Uniform1i(mode,5);
             DrawArrays(triangles,0,3);
         }
-        if(frame.interact) {
-            Disable(depth_test);
-            Enable(0x0BE2);
-            BlendFunc(0x0302,0x0303);
-            Uniform1i(mode,12);
-            DrawArrays(triangles,0,3);
-            Disable(0x0BE2);
-        }
         if (frame.review) {
             if (cachedShots!=gun.shots || cachedScore!=score) {
                 cachedPrompt.reset();
@@ -460,11 +454,11 @@ public:
         }
         check("Scene");
     }
-    void prompt(InteractionPrompt p) {
+    void prompt(const InteractionPrompt& p,Vec point,float slide,float progress) {
         if(cachedPrompt!=p) {
             panel.prompt(p);
             ActiveTexture(0x84C1);
-            TexImage2D(texture,0,0x8058,1280,44,0,0x1908,0x1401,panel.pixels.data());
+            TexImage2D(texture,0,0x8058,320,192,0,0x1908,0x1401,panel.pixels.data());
             ActiveTexture(0x84C0);
             cachedPrompt=p;
             panelValid=false;
@@ -473,8 +467,10 @@ public:
         Disable(depth_test);
         Enable(0x0BE2);
         BlendFunc(0x0302,0x0303);
-        Uniform1i(mode,13);
-        DrawArrays(triangles,0,3);
+        Uniform3f(anchor,point.x,point.y,point.z);
+        Uniform3f(scroll,slide,progress,p.rows[2]==Action::equipment ? 1.f : 0.f);
+        Uniform1i(mode,12);
+        DrawArrays(triangles,0,6);
         Disable(0x0BE2);
         check("Interaction prompt");
     }

@@ -14,8 +14,8 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
 1. Run `.\Windows-Test.bat` from PowerShell. Face empty space and press
    **Space**. Nothing should open. **V** should jump. **I** opens your kit.
-2. Close with **Esc**. Look down and left at the case and use **Space**
-   when the bag appears. Check that the upper right is clear and that
+2. Close with **Esc**. Look down and left at the case. Pan slightly
+   and check the icon stays on its lid. Use **Space** when the bag appears. Check that the upper right is clear and that
    clicking there leaves the menu open. Click **ALL** once to show ammo.
 3. Hold **Shift** and drag the ball magazine onto the 20/60 tracer box.
    Expect 19/20 in the magazine and 21/60 in the mixed box. Drag the box
@@ -23,7 +23,8 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 4. Drag the full box onto the tracer box. Right-click during the transfer.
    Check both progress lines stop and counts still sum to 80.
 5. Move a box to the backpack header. Close, face the ground and open
-   **I**. Drop the box, close and find it with **Space**. Verify its
+   **I**. Drop the box and close. Check that the bag icon follows it
+   as you move and open it with **Space**. Verify its
    remaining load. Check **R** never selects a box. Reset with **F9**.
 
 ## Soldier equipment on the grid
@@ -130,9 +131,11 @@ For the checks below involving containers, sheds or stairs, launch
    **1** and hit the guard's forearm once. Release aim. Approach within
    two metres and point at the injured arm. The dead soldier by spawn
    only offers equipment.
-2. Turn the wheel both ways. Look for one action and two small arrows.
-   Move along the same arm and check your choice holds. Point at the
-   other arm and check the side and choices update.
+2. Check the [cross](ridge-care.jpg) follows the forearm as you lean.
+   Wheel up should move the smaller label above into the middle. Wheel
+   down should select the one below. The ends wrap. Move onto the upper
+   arm and check your choice holds. Point at the other arm and check
+   the side and choices update.
 3. Select **Pressure dressing** if offered. Tap **Space**, then
    right-click halfway through. The action should stop without aiming.
    Repeat and look away. Both times the supply should remain available.

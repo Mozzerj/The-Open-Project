@@ -196,6 +196,7 @@ struct Scene : Shapes<SceneOutput> {
         auto casePart=[&](float x,float y,float z,float w,float h,float d,unsigned paint,bool solid=false) {
             box(x,y,z,w,h,d,paint,solid,2,Surface::crate);
         };
+        world.supplyAnchor=Vec{-1.35f,.74f,17.05f};
         casePart(-1.35f,0,17.05f,1.05f,.72f,.68f,0x555d3d,true);
         constexpr unsigned seal=0x272a24,rim=0x65694d,hardware=0x88897b;
         casePart(-1.35f,.619f,17.05f,1.059f,.024f,.69f,seal);

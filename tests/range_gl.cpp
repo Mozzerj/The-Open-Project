@@ -510,6 +510,23 @@ int main(int argc,char** argv) try {
         auto kitFrame=inventoryFrame();
         CHECK(menu.state.nearCrate && menu.state.total(0)==8 && menu.state.item(0,2)==13);
         if(argc>32) save(argv[32],kitFrame);
+        auto anchorFor=[&](Action action) {
+            return interactionAnchor(test.interactionFocus(false),test.player(),test.inventory(),
+                {lane.world,lane.collision,test.actors().view()},action);
+        };
+        menu.open=false;
+        auto cratePrompt=inventoryFrame();
+        auto lid=anchorFor(Action::equipment);
+        CHECK(menu.canInteract && lid.source==InteractionAnchor::crate && lid.point==lane.world.supplyAnchor);
+        CHECK(menu.selector.relative(1)==Action::none);
+        if(argc>49) save(argv[49],cratePrompt);
+        look.mx=18;
+        auto shifted=inventoryFrame();
+        CHECK(anchorFor(Action::equipment).point==lid.point && shifted!=cratePrompt);
+        look.mx=-18;
+        inventoryFrame();
+        menu.open=true;
+        inventoryFrame();
         auto exchange=[&](int x,int y,int destX,int destY) {
             menu.point(x,y,w,h);
             menu.down();
@@ -630,6 +647,14 @@ int main(int argc,char** argv) try {
         auto ground=inventoryFrame();
         CHECK(menu.state.item(0,0)==17 && !test.inventory().hasRifle());
         if(argc>36) save(argv[36],ground);
+        menu.open=false;
+        auto groundPrompt=inventoryFrame();
+        auto loose=anchorFor(Action::equipment);
+        CHECK(menu.canInteract && loose.source==InteractionAnchor::ground);
+        CHECK(loose.point==(test.inventory().placement(17)+Vec{0,.045f,0}));
+        if(argc>50) save(argv[50],groundPrompt);
+        menu.open=true;
+        inventoryFrame();
         const Player floorCamera=test.player();
         auto looseFrame=[&](const Inventory& kit) {
             bay.draw(floorCamera,w,h,true,{}, {},false,test.actors().view(),false,{},&kit);
@@ -675,6 +700,7 @@ int main(int argc,char** argv) try {
         };
         auto clothed=withoutPrompt();
         CHECK(menu.canInteract && prompt!=clothed);
+        CHECK(anchorFor(Action::equipment).source==InteractionAnchor::soldier);
         if(argc>42) save(argv[42],prompt);
         menu.open=true;
         auto soldier=inventoryFrame();
@@ -745,8 +771,15 @@ int main(int argc,char** argv) try {
         CHECK(menu.canInteract && menu.selector.options.target.site==Site::leftArm);
         CHECK(menu.selector.action()==Action::dress);
         menu.selector.wheel(-120);
+        auto sliding=inventoryFrame();
+        CHECK(menu.selector.slide>0 && menu.selector.relative(-1)==Action::dress);
+        for(int i=0;i<12;++i) inventoryFrame();
         auto treatmentPrompt=inventoryFrame();
+        CHECK(menu.selector.slide==0 && sliding!=treatmentPrompt);
         CHECK(menu.selector.action()==Action::pressure && treatmentPrompt!=firstChoice);
+        auto armAnchor=anchorFor(Action::pressure);
+        CHECK(armAnchor.source==InteractionAnchor::soldier);
+        CHECK(infantry::length(armAnchor.point-test.actors().view().bodies[1].joints.forearm[1].point({0,-.17f,0}))<.01f);
         if(argc>47) save(argv[47],treatmentPrompt);
         look.use=menu.selector.request();
         inventoryFrame();
