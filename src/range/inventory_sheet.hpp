@@ -226,7 +226,8 @@ public:
         constexpr const char* labels[]{"","Equipment","Examine","Check response","Check pulse",
             "Check breathing","Dress","Pressure dressing","Tourniquet","Splint","Chest seal",
             "Open","Close","Locked","Grab (hold)","Carry","Push / pull (hold)","Place","Drop","Throw","Release",
-            "Drag casualty","Shoulder carry","Set down","Accept help","Decline help"};
+            "Drag casualty","Shoulder carry","Set down","Accept help","Decline help",
+            "Drive","Ride","Get out","Secure case","Unload case"};
         constexpr const char* sites[]{"","head","torso","left arm","right arm","left leg","right leg"};
         constexpr const char* reports[]{"","No visible wound","Bleeding","Possible fracture","Treated",
             "Responsive","Unresponsive","Absent","Weak","Rapid","Steady","Laboured","Regular"};

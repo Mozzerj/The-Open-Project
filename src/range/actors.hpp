@@ -187,11 +187,18 @@ public:
         }
         publish();
     }
+    PersistentId identity(Handle h) const {
+        auto row=store.get(h);
+        return row ? row->id : 0;
+    }
     Handle handle(PersistentId id) const { return store.resolve(id).value(); }
     const Soldier& get(PersistentId id) const { return store.get(handle(id))->value; }
     const Patient* patient(int host) const {
         for(auto& body:view().bodies) if(body.host==host) return &conditions[body.handle.slot].patient;
         return nullptr;
+    }
+    void crash(int host,float severity) {
+        if(auto h=byHost(host)) conditions[h->slot].patient.landing(severity,0);
     }
     bool treat(Use use,int wound,Inventory& inventory,int supply,range::Store origin) {
         for(auto& body:view().bodies) if(body.host==use.target.host) {

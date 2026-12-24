@@ -533,6 +533,6 @@ and compares pixels after movement, rotation and restoration of the
 initial view. The README previews use the additional infantry captures above.
 
 The initial implementation renders the entire static mesh and uses a
-linear obstacle scan. The scene has no gameplay AI, vehicle
-simulation, mission scripts, multiplayer, terrain streaming or production
+linear obstacle scan. The [grid 4×4](results/ridge-vehicle.md) uses Jolt behind the vehicle adapter.
+The scene has no autonomous driving planner, mission scripts, multiplayer, terrain streaming or production
 character controller. No hardware performance target has been certified.

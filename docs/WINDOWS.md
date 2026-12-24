@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 20**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 21**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
@@ -10,10 +10,53 @@ You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
+## Driving the 4×4
+
+From PowerShell in the repository root run `git pull --ff-only` and
+`.\Windows-Test.bat`. Stay on the default grid. Launcher 21 builds the
+bundled Jolt source once with MSVC. Allow several minutes the first time.
+Delete build/jolt-5.3.0 after changing compiler or platform.
+
+1. Stand still and rotate slowly across the yellow line and the bank west
+   of spawn. The line should stay attached to the floor. Check for a stripe
+   climbing the bank, sliding grid lines, or unusually dark shadows.
+2. Turn around. Walk around the truck to its left side as seen from
+   behind it. Look down at the front door panel. Scroll to **Drive** and
+   tap **Space**. The opposite side offers **Ride**. A passenger has no
+   driving authority. Stop and use **Space** to get out.
+3. Press **B** to start the engine and **K** to release the parking brake.
+   Drive through the posts. Try the staggered bumps slowly and compare
+   braking on grey paving, brown soft ground and the dark reduced-grip strip.
+   Stop before the end of the grid. Check steering in both views.
+4. At rest, press **N** once for neutral, once more for reverse, then again
+   to return to automatic drive. **W** applies power in the selected direction.
+   Try low range, traction settings and braking. Look down to see the dash.
+5. Reset with **F9**. Move the supply case close behind the tailgate and
+   release it. From beside the case look at the tailgate and press **Space**
+   on **Secure case**. Drive, stop, get out and use **Unload case** at the
+   back. Leave room for the case. Check that the same inventory survives.
+6. Try a collision on the range, then use **Esc** to check replay.
+   Send Windows-Test.log if a check fails. For a visual problem, include
+   the view direction, resolution and a short capture if possible.
+
+| Control | Function |
+| --- | --- |
+| B / K | Toggle ignition / parking brake |
+| W / S | Throttle / service brake |
+| A / D | Steer left / right |
+| N | Cycle drive, neutral and reverse while stopped |
+| G / L / H | Toggle low range, differential traction setting and reduced tyre pressure while stopped |
+| C | Toggle chase view when the mission permits it |
+| Mouse / Space | Look around / use the selected action |
+
+Dashboard lamps from the driver's left indicate ignition, parking brake,
+low range, traction setting, reduced pressure, neutral and reverse.
+The engine is silent in this build.
+
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 20 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 21 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -45,7 +88,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 20 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 21 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

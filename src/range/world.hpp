@@ -31,12 +31,15 @@ struct EquipmentRules {
 struct World {
     EquipmentRules equipment;
     std::optional<Vec> supplyAnchor;
+    bool vehicles{},externalCamera{};
+    const Truck* truck{};
     bool injuryDrill{};
     bool basicCare=true;
     bool casualty{};
     Terrain terrain;
     explicit World(Terrain surface) : terrain(surface) {}
     std::vector<Box> solids;
+    std::vector<std::array<Vec,3>> roadMesh;
     Objects initial;
     ObjectView dynamic{}; // Non-owning, bound only during the simulation tick.
     static bool overlaps(Vec p,const Box& b) {
@@ -45,6 +48,7 @@ struct World {
         return length2(dx,dz)<.32f*.32f;
     }
     bool clear(Vec p, float height) const {
+        if(truck && truck->touches(p,height)) return false;
         if (std::abs(p.x)>terrain.limit || std::abs(p.z)>terrain.limit) return false;
         for(auto& o:dynamic) if(o.touches(p,height)) return false;
         for (const auto& b : solids)
@@ -112,7 +116,7 @@ struct World {
     bool tick(CharacterMotion& p, Input in,std::span<const Box> people={},float loadKg=0) const {
         if (in.keys & ~validKeys) return false;
         if (in.keys&reset) { p=Player{}; return true; }
-        if(p.riding) return true;
+        if(p.riding || p.seated) return true;
         if(!p.crossing.active()) {
             if(in.selectRifle) p.armed=true;
             if(in.selectOptics) p.armed=false;

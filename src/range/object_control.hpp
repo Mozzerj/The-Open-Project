@@ -35,7 +35,7 @@ inline Options objectOptions(ObjectView objects,const Inventory& kit,const Chara
         } else out.add(Action::release);
         return out;
     }
-    if(o.owner) return out;
+    if(o.owner || o.secured) return out;
     if(o.has(hinged)) {
         out.add(o.locked ? Action::locked : o.yaw>.05f ? Action::close : Action::open);
     } else if(o.has(movable)) {

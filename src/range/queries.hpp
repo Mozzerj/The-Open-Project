@@ -8,7 +8,7 @@ struct Hit {
     float distance=-1;
     Surface surface{};
     infantry::Contact body{};
-    int object=-1;
+    int object=-1,vehiclePart=-1;
 };
 
 // Non-owning view, valid for the current stage. Scenery wins equal distances.
@@ -17,6 +17,7 @@ struct Queries {
     const Sight& geometry;
     infantry::BodyView actors{};
     ObjectView objects{};
+    const Truck* vehicle{};
 
     Hit trace(Vec origin,Vec dir,float limit,float minimum=0,int ignore=0) const {
         Hit result;
@@ -26,6 +27,12 @@ struct Queries {
             float d=o.trace(origin,dir,limit,minimum);
             if(d>=0 && (result.distance<0 || d<result.distance))
                 result={d,o.has(storage) && !o.owner ? Surface::crate : Surface::ordinary,{},i};
+        }
+        if(auto truck=vehicle ? vehicle : world.truck) {
+            int part=-1;
+            float d=truck->trace(origin,dir,limit,minimum,part);
+            if(d>=0 && (result.distance<0 || d<result.distance))
+                result={d,Surface::ordinary,{},-1,part};
         }
         if(!actors.bodies.empty()) {
             infantry::Contact body;
@@ -41,6 +48,10 @@ struct Queries {
     bool obstructed(Vec eye,Vec dir,Vec offset,float margin) const {
         float length=std::sqrt(length2(offset.x,offset.z)+offset.y*offset.y);
         if (geometry.trace(eye,offset*(1/length),length+margin)>=0) return true;
+        if(auto truck=vehicle ? vehicle : world.truck) {
+            int part;
+            if(truck->trace(eye,offset*(1/length),length+margin,0,part)>=0) return true;
+        }
         // The receiver and barrel run parallel to the view, offset from
         // the eye. Give this segment width, including at the edge of cover.
         Vec start=eye+offset-dir*.60f;

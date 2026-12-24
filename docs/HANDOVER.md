@@ -1,3 +1,13 @@
+# Ridge · Grid and utility vehicle · 24 December 2026
+
+Launcher 21 adds the [driving course](WINDOWS.md#driving-the-44).
+See [measurements, adapter boundaries and remaining work](results/ridge-vehicle.md).
+Check for ground movement and darkness on Windows. The native build and
+actual Windows GPU are unverified. One four-seat truck is present on the
+grid. Actor orders and player input share control checks and replay.
+Current scale measurements use isolated worlds. Research and discuss the
+next work before implementation. Assisted walking remains deferred.
+
 # Ridge · Casualty transport · 24 December 2026
 
 Launcher 20 includes the [casualty drill](WINDOWS.md#casualty-transport)

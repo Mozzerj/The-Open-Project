@@ -39,10 +39,19 @@ public:
             menu->selector.advance(std::chrono::duration<float>(elapsed).count());
             menu->canInteract=focus.choices.size>0;
         }
-        presentation.draw(listener,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
-                          review,actors.view(),!listener.riding,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects());
+        Player camera=listener;
+        auto truck=simulation.vehicle();
+        if(truck && listener.seated && truck->external) {
+            Vec delta=listener.gaze()*(-6)+Vec{0,2,0};
+            auto direction=infantry::unit(delta);
+            float limit=geometry.trace(listener.camera(),direction,infantry::length(delta));
+            camera.passengerEye=listener.camera()+(limit<0 ? delta : direction*std::max(0.f,limit-.22f));
+            camera.pitch-=.25f;
+        }
+        presentation.draw(camera,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
+                          review,actors.view(),!listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),truck);
         if(menu && menu->canInteract && width>0 && height>0)
-            presentation.prompt(listener,actors.view(),simulation.inventory(),focus,menu->selector,care);
+            presentation.prompt(camera,actors.view(),simulation.inventory(),focus,menu->selector,care);
         if(!awake && width>0 && height>0) presentation.blackout();
         if(browsing && width>0 && height>0) {
             menu->sync(simulation.inventory(),focus.crate(),

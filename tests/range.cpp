@@ -14,6 +14,7 @@
 using namespace top::range;
 using namespace std::chrono_literals;
 #define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while (false)
+#include "vehicles.hpp"
 
 void checkLocomotion() {
     namespace rig=top::range::infantry;
@@ -2320,6 +2321,7 @@ int main() {
     checkSelfCare();
     checkResponses();
     checkFirstPerson();
+    checkVehicles();
     checkLocomotion();
     checkAnimation();
     std::vector<Clip> bank;

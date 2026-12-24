@@ -1,8 +1,20 @@
 # Ridge follow-up tasks
 
-Open work after [casualty transport](results/ridge-rescue.md).
+Open work after the [4×4 range trial](results/ridge-vehicle.md).
 These tasks record gaps and ideas for discussion. Research and agree each
 change with the owner before implementation.
+
+## Ground vehicles
+
+- [ ] Run the [Windows course](WINDOWS.md#driving-the-44), including the
+  ground check on the affected GPU, and compare timing with Linux.
+- [ ] Profile multiple vehicles in one shared world, sleeping and waking,
+  collision feedback to pedestrians and cargo, and long replays.
+- [ ] Validate differential locking, tyre pressure curves, crash loads and
+  safe extraction of an unconscious occupant. Review cabin visibility,
+  physical controls, device bindings and sound.
+- [ ] Discuss autonomous route choice, tracks, winches, deformable terrain
+  and amphibious operation before extending the fixture.
 
 ## Verify the current build
 

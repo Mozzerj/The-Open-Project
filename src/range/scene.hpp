@@ -295,19 +295,49 @@ struct Scene : Shapes<SceneOutput> {
         box(22,0,17,1.7f,.72f,.84f,0x505d63,true);
     }
     void gridBay() {
+        world.vehicles=world.externalCamera=true;
         world.injuryDrill=true;
         world.casualty=true;
         // Replace one patch of the grid with the same bank used for support.
         auto floor=[&](float x,float z,float u,float v) {
-            quad({x,0,z},{u,0,z},{u,0,v},{x,0,v},rgb(0x697681),16);
+            // Flat collision stays two triangles. Split only the visual mesh
+            // and cut the painted lines into it, without coplanar overlays.
+            world.roadMesh.push_back({Vec{x,0,z},Vec{u,0,v},Vec{u,0,z}});
+            world.roadMesh.push_back({Vec{x,0,z},Vec{x,0,v},Vec{u,0,v}});
+            collision.triangle({x,0,z},{u,0,z},{u,0,v});
+            collision.triangle({x,0,z},{u,0,v},{x,0,v});
+            if(!visuals) return;
+            auto cuts=[](float a,float b,std::initializer_list<float> edges) {
+                std::vector<float> values{a,b};
+                for(float t=a+16;t<b;t+=16) values.push_back(t);
+                for(float t:edges) if(t>a && t<b) values.push_back(t);
+                std::sort(values.begin(),values.end());
+                values.erase(std::unique(values.begin(),values.end()),values.end());
+                return values;
+            };
+            auto xs=cuts(x,u,{-2.35f,-2.25f,2.25f,2.35f});
+            auto zs=cuts(z,v,{-32,15.95f,16.05f});
+            for(std::size_t i=1;i<xs.size();++i) for(std::size_t j=1;j<zs.size();++j) {
+                Vec a{xs[i-1],0,zs[j-1]},b{xs[i],0,zs[j]};
+                Vec mid=(a+b)*.5f;
+                bool paint=std::abs(mid.x)<2.35f && mid.z>-32 && mid.z<16.05f &&
+                           (std::abs(mid.x)>2.25f || mid.z>15.95f);
+                auto colour=rgb(0x697681);
+                MeshOutput::tri(a,{b.x,0,a.z},b,colour,paint ? 18 : 16);
+                MeshOutput::tri(a,b,{a.x,0,b.z},colour,paint ? 18 : 16);
+            }
         };
         floor(-400,-400,400,4);
         floor(-400,20,400,400);
         floor(-400,4,-32,20);
         floor(-20,4,400,20);
         auto node=[this](int x,int z) { return Vec{float(x),world.terrain.node(x,z),float(z)}; };
-        for(int z=4;z<20;z+=2) for(int x=-32;x<-20;x+=2)
-            quad(node(x,z),node(x+2,z),node(x+2,z+2),node(x,z+2),rgb(0x697681),16);
+        for(int z=4;z<20;z+=2) for(int x=-32;x<-20;x+=2) {
+            Vec a=node(x,z),b=node(x+2,z),c=node(x+2,z+2),d=node(x,z+2);
+            quad(a,b,c,d,rgb(0x697681),16);
+            world.roadMesh.push_back({a,c,b});
+            world.roadMesh.push_back({a,d,c});
+        }
         rangeBay();
         handlingBay();
         constexpr unsigned slate=0x465562,light=0xc3ced0,orange=0xc28b4a,blue=0x668681;
@@ -339,6 +369,10 @@ struct Scene : Shapes<SceneOutput> {
             for(float x:{-11.2f,-8.8f}) block(x,z,.22f,.75f+i*.27f,1.5f,blue);
             box(-10,.75f+i*.27f,z,2.62f,.16f,1.5f,light,true,17);
         }
+        // Vehicle circuit north of the supply line. Split bumps exercise each axle.
+        for(int i=0;i<5;++i) block(i%2 ? -1.4f : 1.4f,32.f+i*2.6f,2.65f,.09f,.58f,blue);
+        for(int i=0;i<8;++i) for(float side:{-1.f,1.f})
+            block(side*3.45f,30.f+i*10,.14f,.75f,.14f,i%2 ? light : orange);
         for(int side:{-1,1}) {
             container(side*9.f,0,25,side<0 ? 0x486d70 : 0xba7140);
             block(side*5.f,28,3.5f,1.2f,.55f,light);

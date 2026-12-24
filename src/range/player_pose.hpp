@@ -166,6 +166,22 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
 // Convert the same movement rig to world joints for collision and
 // other observers. Camera X is the opposite anatomical side.
 inline Pose worldPose(const CharacterMotion& p,const World& world,float reload=0,Fittings parts={}) {
+    if(p.seated) {
+        Pose seated;
+        auto head=Frame{p.camera()}.turn(pi-p.yaw+p.seatLook);
+        seated.head=head.turn(-p.seatLook).pitch(-p.pitch);
+        seated.pelvis=head.at({0,-.615f,-.08f});
+        seated.chest=seated.pelvis.at({0,.07f,0});
+        seated.weapon=seated.chest.at({.14f,.15f,.16f}).pitch(1.5f);
+        for(int i=0;i<2;++i) {
+            float side=i==0 ? 1.f : -1.f;
+            seated.boot[i]=head.at({side*.15f,-.78f,.41f});
+            solveLeg(seated,i,seated.pelvis.point({side*.10f,0,0}),head.z,head.x);
+            seated.hand[i]=head.at({side*.15f,-.39f,.23f});
+            solveArm(seated,i,seated.chest.point({side*.2f,.43f,0}),seated.hand[i].o,head.y*(-1),head.x);
+        }
+        return seated;
+    }
     auto hands=handling(p,reload,parts);
     auto pose=bodyPose(p,hands,world);
     pose.head=Frame{};

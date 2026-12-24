@@ -5,6 +5,11 @@ namespace top::range {
 // Diagnostic only. Runs share identical accepted input. Keep one copy of
 // retired contacts so resets cannot hide a mismatch during verification.
 class ReplayTape {
+    struct RecordedOrder {
+        PersistentId id;
+        Input intent;
+        bool operator==(const RecordedOrder&) const = default;
+    };
     struct Run {
         Input input;
         int ticks{};
@@ -21,6 +26,8 @@ class ReplayTape {
         int points{};
         Objects objects{};
         Rescues rescues{};
+        Truck truck{};
+        std::vector<RecordedOrder> orders{};
     };
     std::vector<Run> runs;
     // Identical equipment is shared by consecutive input runs. Timed
@@ -36,9 +43,16 @@ public:
         retiredMedical.push_back(actors.medical());
         retired.insert(retired.end(),log.entries.begin(),log.entries.end());
     }
-    void record(Input input,const RangeState& state) {
-        if(runs.empty() || runs.back().input!=input || runs.back().ticks>=60000)
+    void record(Input input,const RangeState& state,std::span<const infantry::MotionOrder> orders={}) {
+        // Handles cannot cross a world boundary. Store the persistent identity
+        // of accepted actors and resolve it in the replay's own directory.
+        std::vector<RecordedOrder> commands;
+        for(auto& order:orders)
+            if(auto id=state.actors.identity(order.target)) commands.push_back({id,order.intent});
+        if(runs.empty() || runs.back().input!=input || runs.back().ticks>=60000 || runs.back().orders!=commands) {
             runs.push_back({input});
+            runs.back().orders=std::move(commands);
+        }
         auto& run=runs.back();
         ++run.ticks;
         run.end=state.player;
@@ -56,6 +70,7 @@ public:
         run.points=state.score.total;
         run.objects=state.objects;
         run.rescues=state.rescues;
+        run.truck=state.vehicles.truck;
     }
     bool verify(const World& world,const Sight& geometry,const RangeState& finalState,
                 std::int64_t ticks) const {
@@ -74,14 +89,16 @@ public:
                        !std::equal(hits.begin(),hits.end(),remaining.begin())) return false;
                     remaining=remaining.subspan(hits.size());
                 }
-                if(!replay.tick(world,geometry,r.input)) return false;
+                std::vector<infantry::MotionOrder> orders;
+                for(auto& o:r.orders) orders.push_back({replay.actors.handle(o.id),o.intent});
+                if(!replay.tick(world,geometry,r.input,orders)) return false;
                 ++n;
             }
             if(snapshots[r.stock]!=replay.inventory || replay.inventory.revision!=r.version ||
                replay.inventory.work!=r.work || replay.lastTransfer!=r.transfer || replay.care!=r.care ||
                replay.player!=r.end || replay.weapon!=r.weapon || replay.flight!=r.flight ||
                replay.actors.snapshot()!=r.actors || replay.contacts.entries.size()!=r.contacts ||
-               replay.rescues!=r.rescues || replay.objects!=r.objects || replay.score.total!=r.points) return false;
+               replay.vehicles.truck!=r.truck || replay.rescues!=r.rescues || replay.objects!=r.objects || replay.score.total!=r.points) return false;
         }
         return resets==retiredMedical.size() && remaining.empty() && n==ticks && replay==finalState;
     }

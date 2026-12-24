@@ -20,7 +20,8 @@ class Simulation {
     ReplayTape tape_;
 public:
     Simulation(const World& world,const Sight& geometry,Batch* workers=nullptr)
-        : world_(world),geometry_(geometry),state_(workers,world.casualty) { state_.objects=world.initial; clock_.start(); }
+        : world_(world),geometry_(geometry),state_(workers,world.casualty) { state_.objects=world.initial; state_.vehicles.enabled=world.vehicles; clock_.start(); }
+    const Truck* vehicle() const { return state_.vehicles.enabled ? &state_.vehicles.truck : nullptr; }
     ObjectView objects() const { return state_.objects; }
     const Player& player() const { return state_.player; }
     const infantry::Actors& actors() const { return state_.actors; }
@@ -33,6 +34,15 @@ public:
         result.nearby=state_.loose(world_,geometry_).nearby();
         state_.focus(world_,result.hit,result.nearby);
         result.version=state_.inventory.revision;
+        if(vehicle() && !browsing && !care().active() && !inventory().work.active() && !actors().frozen) {
+            result.choices=vehicleOptions(*vehicle(),objects(),player(),result.hit);
+            if(result.choices.size || player().seated) {
+                result.anchor=player().seated ? player().camera()+player().gaze()-player().gazeUp()*.38f
+                    : player().camera()+player().gaze()*result.hit.distance;
+                if(result.hit.object>=0) result.choices.add(Action::equipment);
+                return result;
+            }
+        }
         if(auto r=state_.rescues.find(Store::player); r && !browsing) {
             bool helper=r->helper==Store::player;
             result.choices.target={helper ? r->patient : r->helper,Site::torso};
@@ -84,15 +94,19 @@ public:
     ContactView contacts() const { return state_.contacts.view(); }
     const Score& score() const { return state_.score; }
     auto ticks() const { return clock_.completed(); }
-    bool pump(std::chrono::nanoseconds elapsed, Input& input) {
+    bool pump(std::chrono::nanoseconds elapsed, Input& input,
+              std::span<const infantry::MotionOrder> orders={}) {
         return clock_.pump(elapsed,[&](auto) {
             if(input.keys&reset) tape_.beforeReset(state_.contacts,state_.actors,state_.health);
-            if(!state_.tick(world_,geometry_,input)) return false;
-            tape_.record(input,state_);
+            if(!state_.tick(world_,geometry_,input,orders)) return false;
+            tape_.record(input,state_,orders);
+            orders={};
             input.toggleFreeze=input.toggleInfantry=false;
             input.selectRifle=input.selectOptics=input.fire=input.reload=false;
             input.transfer={};
             input.use={};
+            auto& d=input.drive;
+            d.ignition=d.range=d.lock=d.pressure=d.shift=d.parking=d.camera=false;
             input.testInjury=input.emergency=input.rescueDrill=false;
             input.cancelWork=false;
             input.mx=input.my=input.fine=input.stanceSteps=0;

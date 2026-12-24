@@ -112,6 +112,7 @@ struct ObjectPhysics {
     }
     void advance(const Manipulation& control,bool frozen) {
         for(auto& o:list) {
+            if(o.secured) continue;
             if(o.owner && !(frozen && o.owner!=Store::player) &&
                std::find(control.participants.begin(),control.participants.end(),o.owner)==control.participants.end()) {
                 o.owner=0;

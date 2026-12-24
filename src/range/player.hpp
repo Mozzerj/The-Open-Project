@@ -1,4 +1,5 @@
 #pragma once
+#include "vehicle.hpp"
 #include "locomotion.hpp"
 #include "inventory.hpp"
 #include "capabilities.hpp"
@@ -22,6 +23,7 @@ struct Input {
     bool freeLook{},vDown{},vReleased{},traverse{};
     bool spaceHeld{},emergency{},rescueDrill{};
     int fine{};
+    DriveInput drive{};
     bool operator==(const Input&) const = default;
 };
 struct Grasp {
@@ -33,11 +35,13 @@ struct Grasp {
 };
 struct CharacterMotion {
     Grasp grasp;
+    bool seated{};
+    float seatLook{};
     bool riding{},rescuing{},lowCarry{};
     int passenger{};
     float rescueSpeed{};
     Vec gripPoints[2]{},passengerEye{};
-    bool occupied() const { return gripping() || riding || rescuing; }
+    bool occupied() const { return seated || gripping() || riding || rescuing; }
     bool gripping() const { return grasp.id>=0; }
     Vec feet{0,0,18}, velocity{};
     float yaw{}, pitch{-.035f}, eye=1.68f;
@@ -100,7 +104,7 @@ struct CharacterMotion {
     static float dip(float offset) {
         return pivot-std::sqrt(pivot*pivot-offset*offset);
     }
-    Vec camera() const { return riding ? passengerEye : uprightView()+lateral()*lean-Vec{0,dip(lean),0}; }
+    Vec camera() const { return (riding || seated) ? passengerEye : uprightView()+lateral()*lean-Vec{0,dip(lean),0}; }
     Vec viewRight() const {
         Vec r=lateral(),d=look();
         Vec up{-r.z*d.y,r.z*d.x-r.x*d.z,r.x*d.y};

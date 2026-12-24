@@ -7,7 +7,7 @@ if /i "%~1"=="depot" set "TOP_SCENE=depot"
 if /i "%~1"=="ridge" set "TOP_SCENE=ridge"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 20
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 21
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -65,7 +65,11 @@ if errorlevel 1 goto :compiler_error
 set "TOP_STAGE=creating build directory"
 if not exist "build\" mkdir "build" >> "%TOP_LOG%" 2>&1
 if not exist "build\" goto :failed
-set "TOP_FLAGS=/std:c++20 /EHsc /O2 /W4"
+set "TOP_STAGE=vehicle physics"
+echo Preparing vehicle physics. Allow several minutes on the first build.
+call tests\build-jolt.bat >> "%TOP_LOG%" 2>&1
+if errorlevel 1 goto :failed
+set "TOP_FLAGS=build\vehicle.obj build\jolt-5.3.0\Jolt.lib /std:c++20 /EHsc /O2 /W4"
 
 set "TOP_STAGE=building the 3D test"
 echo [2/5] Building and running the movement test...

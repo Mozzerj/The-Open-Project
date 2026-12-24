@@ -122,6 +122,7 @@ struct RescueStep {
         int host=use.target.host;
         if(use.revision!=kit.revision || (host!=local && !actors.byHost(host)) || host==helper ||
            !actors.active || actors.frozen || state.find(host) || state.find(helper)) return;
+        if(motion(helper).seated || motion(host).seated) return;
         Options options;
         state.offer(options,motion(helper),helper,host,patient(host),Site::torso);
         if(options.index(use.action)<0) return;
@@ -196,7 +197,7 @@ struct RescueStep {
         }
         std::erase_if(state.pairs,[](auto& r){return !r.helper;});
         restrictInput(input,player);
-        if(input.use.action>=Action::dragPerson) input.use={};
+        if(input.use.action>=Action::dragPerson && input.use.action<=Action::refuseHelp) input.use={};
     }
     float ground(Vec at,float feet) const {
         return world.support(at,feet+.24f);

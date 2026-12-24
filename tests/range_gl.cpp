@@ -441,6 +441,39 @@ int main(int argc,char** argv) try {
         LocalClient local(eglGetProcAddress,lane.world,lane.collision,lane.mesh);
         auto& bay=local.presentation;
         auto& test=local.simulation;
+        {
+            // Compare the projected paint centre against the independent ray-plane intersection.
+            Inventory stock(true);
+            Player p;
+            for(int i=-8;i<=8;i++) {
+                p.yaw=.47f+.068f*i;p.pitch=-.36f+.017f*i;
+                bay.draw(p,w,h,true,{}, {},false,{},false,{},&stock,nullptr,lane.world.initial);
+                auto px=bay.capture(w,h);
+                Vec d=Vec{2.3f,0,13.5f}-p.camera();
+                float z=infantry::dot(d,p.gaze());
+                float cy=h*.5f*(1+infantry::dot(d,p.gazeUp())/(.62f*z));
+                int y=int(cy);
+                Vec ray=p.gaze()+p.gazeUp()*((2*(y+.5f)/h-1)*.62f);
+                float cx=w*.5f+h*.5f*(2.3f*(-ray.y/p.camera().y)-ray.x)/(.62f*p.earAxis().x);
+                int lo=w,hi=-1;
+                for(int x=int(cx)-45;x<=int(cx)+45;++x){
+                    int k=4*(y*w+x);
+                    if(x>=0 && x<w && px[k]-px[k+2]>45){lo=std::min(lo,x);hi=std::max(hi,x);}
+                }
+                CHECK(hi>=lo && std::abs(.5f*(lo+hi+1)-cx)<.85f);
+            }
+            p.feet={-14,0,12};
+            for(int i=-5;i<=5;++i) {
+                p.yaw=-1.57f+.08f*i;
+                p.pitch=-.21f;
+                bay.draw(p,w,h,true,{}, {},false,{},false,{},&stock,nullptr,lane.world.initial);
+                auto px=bay.capture(w,h);
+                for(int y=h/4;y<h*3/4;y++) for(int x=w/4;x<w*3/4;x++) {
+                    int k=4*(y*w+x);
+                    CHECK(px[k]-px[k+2]<=45);
+                }
+            }
+        }
         struct SilentOutput {
             Mixer mixer;
             int updates{};
@@ -457,7 +490,8 @@ int main(int argc,char** argv) try {
         local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);
         CHECK(test.ticks()==1 && silent.updates==1);
         auto firstTick=bay.capture(w,h);
-        bay.draw(test.player(),w,h,true,weaponView(test.weapon(),test.inventory()),test.score(),false,test.actors().view(),true,test.contacts());
+        bay.draw(test.player(),w,h,true,weaponView(test.weapon(),test.inventory()),test.score(),false,test.actors().view(),true,test.contacts(),
+                 &test.inventory(),&test.flight(),test.objects(),test.vehicle());
         CHECK(firstTick==bay.capture(w,h));
         idle.keys=reset;
         local.frame(std::chrono::milliseconds(10),idle,silent,true,w,h,true,false);

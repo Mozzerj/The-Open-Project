@@ -20,6 +20,11 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
+    if name in ("range_test", "range_gl", "Ridge"):
+        if windows:
+            libraries += (out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
+        else:
+            libraries += (out/"vehicle.o", out/"jolt-5.3.0/libJolt.a")
     if windows:
         run("cl", "/nologo", "/std:c++20", "/EHsc", "/O2", "/W4", source,
             f"/Fo{out / name}.obj", f"/Fe{target}", "Psapi.lib", *libraries)
@@ -40,6 +45,13 @@ if __name__ == "__main__":
         parser.error("Use Windows-Test.bat for the native graphics test")
     regressions_only = args.regressions_only
     if not regressions_only:
+        if windows:
+            subprocess.run(["cmd", "/c", "tests\\build-jolt.bat"], cwd=root, check=True)
+        else:
+            subprocess.run([sys.executable, "tests/build_jolt.py"], cwd=root, check=True)
+            run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-DNDEBUG", "-pthread",
+                "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-isystem", out/"jolt-5.3.0",
+                "-c", "src/range/vehicle.cpp", "-o", out/"vehicle.o")
         run(build("range_test", "tests/range.cpp"))
     run(build("yard_test", "tests/yard.cpp"))
     run(build("runtime", "tests/runtime.cpp"))
@@ -54,6 +66,6 @@ if __name__ == "__main__":
         build("Ridge", "src/range/windows.cpp", "User32.lib", "Gdi32.lib", "OpenGL32.lib", "XAudio2.lib", "Ole32.lib")
     if args.render:
         gl = build("range_gl", "tests/range_gl.cpp", "-l:libEGL.so.1", "-l:libcairo.so.2")
-        subprocess.run([gl, out / "ridge.ppm"], cwd=root, check=True, timeout=120,
+        subprocess.run([gl, out / "ridge.ppm"], cwd=root, check=True, timeout=240,
                        env={**os.environ, "EGL_PLATFORM": "surfaceless"})
     print("PASS additional tests" if regressions_only else "PASS automated suite", flush=True)

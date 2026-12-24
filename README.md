@@ -6,6 +6,11 @@ OpenGL renderer.
 
 [Open development tasks](docs/TODO.md)
 
+Turn around on the grid for the [4×4 driving course](docs/WINDOWS.md#driving-the-44).
+Use **Space** at the left front door, **B** for ignition and **K** to
+release the parking brake. Drive with **WASD**. The first build compiles
+[the bundled MIT-licensed Jolt source](third_party/Jolt-LICENSE.txt).
+
 For [casualty transport](docs/WINDOWS.md#casualty-transport) look at the
 chest of the body on the right, scroll to drag or shoulder carry, and tap
 **Space**. **X** releases immediately. **F5** starts a live casualty drill

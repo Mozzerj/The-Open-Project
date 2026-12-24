@@ -6,11 +6,13 @@
 #include "contacts.hpp"
 #include "score.hpp"
 #include "rescue.hpp"
+#include "crew.hpp"
 
 namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
 static_assert(Projectiles{}.rounds.size()*Rifle::interval>=Projectiles::lifetime);
 struct RangeState {
+    VehiclePhysics vehicles;
     Rescues rescues;
     Objects objects;
     Player player;
@@ -18,7 +20,7 @@ struct RangeState {
     Inventory inventory;
     Result lastTransfer{};
     Hit interactionHit(const World& world,const Sight& geometry) const {
-        return Queries{world,geometry,actors.view(),objects}.trace(player.camera(),player.gaze(),2.15f);
+        return Queries{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr}.trace(player.camera(),player.gaze(),2.15f);
     }
     bool crateInReach(const World& world,const Sight& geometry) const {
         auto hit=interactionHit(world,geometry);
@@ -141,6 +143,10 @@ struct RangeState {
             flight.launch(shot->position,shot->velocity,shot->ammo);
         flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
+            if(hit.vehiclePart>=0) {
+                auto& part=vehicles.truck.condition.at(hit.vehiclePart);
+                part=saturate(part-infantry::length(velocity)*(hit.vehiclePart==0 ? .0001f : .00095f));
+            }
             if(hit.body) {
                 float cover=geometry.trace(point,dir,2.f);
                 for(auto& o:objects) {
@@ -161,9 +167,12 @@ struct RangeState {
         if(in.keys&~validKeys) return false;
         if(objects.empty() || (in.keys&reset)) objects=scene.initial;
         std::optional<World> live;
-        if(!objects.empty()) {
+        if(in.keys&reset) vehicles={};
+        vehicles.enabled=scene.vehicles;
+        if(vehicles.enabled || !objects.empty()) {
             live.emplace(scene);
             live->dynamic=objects;
+            if(vehicles.enabled) live->truck=&vehicles.truck;
         }
         const World& world=live ? *live : scene;
         if(!inventory.hasRifle()) in.selectRifle=false;
@@ -221,9 +230,14 @@ struct RangeState {
                 rescue.prepare(care.active() || inventory.work.active() || weapon.loading || in.transfer.id!=-1);
             else if(player.rescuing || player.riding) { in.keys=0; in.mx=in.my=0; RescueStep::restrictInput(in,player); }
         }
+        if(vehicles.enabled && !(in.keys&reset)) {
+            if(!paused) CrewStep{vehicles,world,geometry,player,health,actors,inventory,objects}.tick(
+                in,orders,care.active() || inventory.work.active() || weapon.loading);
+            for(int h:vehicles.truck.occupants) if(h && h!=Store::player) in.toggleInfantry=false;
+        }
         Queries view{world,geometry,actors.view(),objects};
         Manipulation handling{objects,inventory,view};
-        if(!(in.keys&reset) && !player.rescuing && !player.riding) {
+        if(!(in.keys&reset) && !player.rescuing && !player.riding && !player.seated) {
             handling.control(player,Store::player,in,care.active() || weapon.loading || inventory.work.active());
             ObjectPhysics::leanOn(objects,player,in);
         }
@@ -240,6 +254,7 @@ struct RangeState {
             in.traverse=false;
         float mass=(in.keys&jump) || in.traverse || !player.grounded ? inventory.load(true)*.001f : 0;
         auto command=[&](CharacterMotion& m,int host,Input& intent) {
+            if(m.seated) { intent={}; return; }
             if(m.rescuing || m.riding) { RescueStep::restrictInput(intent,m); return; }
             handling.control(m,host,intent);
             ObjectPhysics::leanOn(objects,m,intent);

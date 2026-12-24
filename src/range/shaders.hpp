@@ -6,6 +6,7 @@ layout(location=1) in vec3 tint;
 layout(location=2) in float material;
 layout(location=3) in vec3 pattern;
 out vec3 cloth;
+out vec2 groundUV;
 uniform bool gridRange;
 uniform vec3 eye;
 layout(location=4) in vec3 centre;
@@ -123,6 +124,7 @@ void main(){
         world.y=.006;
         kind=gridRange ? 16 : 1;
     }
+    groundUV=world.xz;
     vec3 sx=normalize(cross(vec3(0,1,0),sun));
     vec3 sy=cross(sun,sx);
     vec3 clip=vec3(dot(position,sx)/85.,dot(position,sy)/85.,-dot(position,sun)/220.);
@@ -142,6 +144,7 @@ in vec3 lightCoord;
 flat in int kind;
 flat in vec2 particleInfo;
 in vec3 cloth;
+in vec2 groundUV;
 uniform vec3 eye;
 uniform int mode;
 uniform vec3 pose;
@@ -439,12 +442,13 @@ void main(){
     float dist=length(view);
     if(kind==15){outputColour=vec4(colour,1.);return;}
     vec3 albedo=surfaceColour();
-    vec2 p=world.xz;
+    vec2 p=kind==16 ? groundUV : world.xz;
+    if(kind==18) albedo=vec3(.74,.59,.32);
     // Fade detail that is finer than a screen pixel at shallow view angles.
     float footprint=max(length(dFdx(p)),length(dFdy(p)));
     if(kind==16){
         // Filter each axis independently to avoid moire at shallow angles.
-        vec2 px=max(fwidth(p),vec2(.0001));
+        vec2 px=max(sqrt(dFdx(p)*dFdx(p)+dFdy(p)*dFdy(p)),vec2(.0001));
         vec2 minor=abs(fract(p+.5)-.5);
         vec2 major=abs(fract(p/5.+.5)-.5)*5.;
         vec2 fine=(1.-smoothstep(vec2(.006),.006+px,minor))*(1.-smoothstep(.025,.16,px));
@@ -453,10 +457,8 @@ void main(){
         float grain=.013*(noise(p*2.)-.5)*(1.-smoothstep(.05,.24,footprint));
         float lines=.026*max(fine.x,fine.y)+.056*max(bold.x,bold.y);
         albedo=vec3(.426,.465,.503)+grain+lines*(1.-smoothstep(9.,42.,dist));
-        float lane=abs(abs(p.x)-2.3);
-        float mark=min(lane,abs(p.y-16.));
-        if(abs(p.x)<2.35 && p.y<16.06 && p.y>-32.)
-            albedo=mix(albedo,vec3(.74,.59,.32),1.-smoothstep(.035,.055+min(.05,footprint),mark));
+        if(abs(p.x)<3. && p.y>=46. && p.y<80.)
+            albedo=(p.y<64. ? vec3(.44,.36,.27) : vec3(.27,.31,.34))+grain*3.;
     }
     if(kind==1){
         float grass=noise(p*.23)*.5+noise(p*1.2)*.3+mix(noise(p*8.),.5,smoothstep(.05,.14,footprint))*.2;

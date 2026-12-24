@@ -19,6 +19,7 @@ struct PhysicalObject {
     int support=-1; // immutable surface (-1), character (-2) or object index
     Vec pivot{};
     float low=0,high=1.68f,target{};
+    bool secured{};
     bool latched{},locked{},driving{},sleeping{},lowering{};
     unsigned revision{};
     bool operator==(const PhysicalObject&) const = default;
