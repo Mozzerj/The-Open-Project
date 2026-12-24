@@ -11,7 +11,7 @@ struct Benchmark {
     const Scene& scene;
     RangeState state;
     int ticks{},driveTicks{};
-    explicit Benchmark(const Scene& s):scene(s) { state.initialise(s.world); }
+    explicit Benchmark(const Scene& s):scene(s),state(nullptr,s.world.casualty) { state.initialise(s.world); }
 
     void step(Input in={}) {
         if(!state.tick(scene.world,scene.collision,in)) throw std::runtime_error("Benchmark tick rejected");

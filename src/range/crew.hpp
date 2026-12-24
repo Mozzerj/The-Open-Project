@@ -17,7 +17,7 @@ inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterM
     auto f=v.body.pose;
     Vec d=m.feet-f.o;
     float side=infantry::dot(d,f.x),along=infantry::dot(d,f.z);
-    if(along<-1.25f && v.type==VehicleType::utility4x4) {
+    if(along<-1.25f && v.type==VehicleType::direct) {
         if(v.cargo>=0) options.add(Action::unloadCase);
         else for(auto& o:objects) if(o.has(storage) && !o.owner && o.sleeping &&
             infantry::length(o.center-f.point({0,-.48f,-3}))<1.65f) {

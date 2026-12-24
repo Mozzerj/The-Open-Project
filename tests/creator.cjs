@@ -3,7 +3,7 @@
 // Optional Node check. Exercise the actual offline editor logic without a browser.
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
 const source=fs.readFileSync("tools/Creator.html","utf8").split("<script>")[1].split("</script>")[0];
-const definitions=JSON.parse(fs.readFileSync("assets/package.json")).definitions;
+const manifest=JSON.parse(fs.readFileSync("assets/package.json"));
 const elements=new Map();
 class Element {
     value="";options=[];checked=false;
@@ -23,7 +23,7 @@ const context=vm.createContext({
     Option:class{constructor(text,value){this.value=value}}
 });
 const run=code=>vm.runInContext(code,context);
-run(source.replace("/*PRESETS*/{}",()=>JSON.stringify(definitions)));
+run(source.replace("/*PRESETS*/{}",()=>JSON.stringify(manifest)));
 const keys=getElementById("preset").options.map(o=>o.value);
 assert(keys.length>30);
 function choose(key) {
@@ -58,4 +58,15 @@ assert.equal(p.definitions.asset["part.nose.z"],2);
 output(p);
 run('edit["part.gearbox.input"]="tank";update()');
 assert.equal(getElementById("preview").textContent,"");
+const alternate=JSON.parse(JSON.stringify(manifest).replaceAll('"core','"expedition'));
+alternate.version="2";
+run("loadPresets("+JSON.stringify(alternate)+")");
+choose("helmet");
+assert.equal(read().definitions.asset.preset,"expedition.helmet");
+assert.equal(read().definitions.play.preset,"expedition.grid");
+assert.deepEqual(read().requires,{expedition:"2"});
+choose("six_wheel");
+run('active="wheel5";$("remove").onclick();active="wheel4";$("remove").onclick();update()');
+assert.equal(read().definitions.asset["remove.wheel4"],true);
+assert.equal(read().definitions.asset["remove.wheel5"],true);
 console.log("PASS",keys.length,"presets, powertrain and glTF fit");

@@ -49,7 +49,7 @@ struct Particle {
         if(kind==ParticleKind::flash) fade=1-life;
         if(kind==ParticleKind::smoke || kind==ParticleKind::dust || kind==ParticleKind::soil)
             fade*=saturate(float(age+1)/8.f);
-        return {position,variation,velocity,{radius*aspect,radius,opacity*fade},
+        return {position,variation,velocity,{radius*aspect*resources.sizeScale,radius*resources.sizeScale,opacity*fade*resources.opacityScale},
                 {float(kind),age*.01f,blast ? 1.f : 0.f}};
     }
 };

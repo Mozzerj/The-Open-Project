@@ -59,19 +59,24 @@ class InventorySheet : public KitArt {
     static constexpr unsigned amber=0xd89459;
     void sequence(const Inventory& kit,int id,int x,int y) {
         int capacity=kit.info(id).rounds;
-        for(int i=0;i<capacity;++i) {
-            auto type=kit.nextRound(id,i);
-            box(x+i*120/capacity,y,capacity==20 ? 4 : 2,5,type==Ammo::ball ? accent : type==Ammo::tracer ? amber : edge);
+        int samples=std::min(120,capacity);
+        for(int i=0;i<samples;++i) {
+            auto type=kit.nextRound(id,i*capacity/samples);
+            box(x+i*120/samples,y,std::max(1,120/samples-1),5,type==Ammo::ball ? accent : type==Ammo::tracer ? amber : edge);
         }
     }
     static const char* loadName(const Inventory& kit,int id) {
+        auto& store=kit.ammoStore(id);
+        if(store.count) if(auto p=kit.profile(store.order[0])) {
+            for(int i=1;i<store.count;++i) if(kit.profile(store.order[i])!=p) return "Mixed";
+            return p->name.c_str();
+        }
         Ammo first=kit.nextRound(id);
         for(int i=1;i<kit.rounds(id);++i) if(kit.nextRound(id,i)!=first) return "Mixed";
         return first==Ammo::ball ? "Ball" : first==Ammo::tracer ? "Tracer" : "Empty";
     }
     void equipment(const PanelState& s) {
-        const char* labels[]{"Helmet","Goggles","Radio","Compass"};
-        for(int i=0;i<4;++i) slot(s,16+i*77,32,71,s.sockets[i],labels[i]);
+        for(int i=0;i<4;++i) slot(s,16+i*77,32,71,s.sockets[i],resources.labels[i].c_str());
         auto surface=[&](Store slot) {
             int id=s.kit.first(slot);
             if(id>=0 && id==s.selected) return focus;
@@ -97,7 +102,6 @@ class InventorySheet : public KitArt {
         }
     }
     void storage(const PanelState& s,int c) {
-        const char* labels[]{"Crate","Uniform","Vest","Backpack"};
         int x=s.leftEdge(c);
         auto dest=s.storage(c);
         bool ground=dest==Store::ground;
@@ -121,7 +125,7 @@ class InventorySheet : public KitArt {
         } else if(worn>=0) {
             icon(x+30,289,s.kit.kind(worn),s.kit,false,worn);
             text(x+57,282,std::string(s.kit.info(worn).name),18,white,true);
-        } else text(x+15,295,ground ? "Ground" : c ? labels[c] : s.label(),18,white,true);
+        } else text(x+15,295,ground ? "Ground" : c ? resources.labels[c+3].c_str() : s.label(),18,white,true);
         if(!c && !ground && !inside && !s.nearby.hasSource()) {
             text(x+85,295,s.filters[s.filter],14,accent,true);
             line(x+152,288,x+156,292,1.5f,accent);line(x+156,292,x+160,288,1.5f,accent);

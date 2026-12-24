@@ -8,12 +8,15 @@
 
 namespace top::range {
 struct UtilityModel {
+    std::optional<RigidAsset> model;
     Mesh hull,tyre,controls,needle,seat;
     std::array<Mesh,panelsPerSide> panels;
-    UtilityModel(VehicleType type=VehicleType::utility4x4) {
+    UtilityModel(VehicleType type=VehicleType::direct) {
+        if(!resources.vehicle.empty() && (type==VehicleType::walk || resources.walkable==0))
+            model.emplace(resources.vehicle);
         constexpr unsigned green=0x585e46,trim=0x303530,rubber=0x202223,steel=0x858779;
         infantry::Model m;
-        if(type==VehicleType::utility4x4) {
+        if(type==VehicleType::direct) {
             for(int i=0;i<utility.modules;++i) {
                 auto part=utility.shell[i];
                 m.box(part.center,part.half*2,part.part==2 ? trim : green);
@@ -67,7 +70,7 @@ struct UtilityModel {
             m.box({.17f*std::sin(a),0,.17f*std::cos(a)},{.041f,.31f,.041f},trim);
         }
         tyre.swap(m.part.mesh);
-        const auto& spec=type==VehicleType::utility4x4?utility:carrier;
+        const auto& spec=type==VehicleType::direct?utility:carrier;
         for(auto& vertex:tyre) {
             vertex.material=33;
             vertex.pos.x*=spec.width/.285f;
@@ -98,9 +101,9 @@ struct UtilityModel {
             else infantry::appendSection(out,mesh,pose);
         };
         auto f=v.body.pose;
-        if(v.type==VehicleType::btr80 && !resources.vehicle.empty()) {
-            appendCarrier(emit,v,distant);
-            if(distant) return;
+        if(model) {
+            appendVehicleParts(*model,emit,v,distant,tyre);
+            if(distant || !v.spec().walkable) return;
             emit(controls,f.at({.48f,.6f,2.24f}).pitch(-1.2f).turn(v.steer*2));
             emit(needle,f.at({.32f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.rpm/v.spec().maxRpm)));
             emit(needle,f.at({.66f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.speed()/35)));
@@ -108,7 +111,7 @@ struct UtilityModel {
         }
         emit(hull,f);
         for(int j=0;j<v.spec().count;++j) emit(tyre,v.wheels[j].pose.tilt(infantry::pi*.5f));
-        if(v.type==VehicleType::btr80) {
+        if(v.type==VehicleType::walk) {
             for(int i=0;i<int(v.panels.size());++i) emit(panels[i%panelsPerSide],v.panelBox(i));
             if(!distant) for(int i=0;i<v.spec().capacity;++i)
                 emit(seat,f.at(v.spec().seats[i]).turn(v.spec().facing(i)));

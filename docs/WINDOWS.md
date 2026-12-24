@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 32**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 34**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
@@ -13,7 +13,7 @@ the repository root. Check for Renderer Vulkan and the device name in Windows-Te
 The launcher builds SPIR-V in build/ from the shared shader sources.
 
 For the OpenGL 3.3 comparison run `.\Windows-Test.bat opengl` or
-`.\Windows-Test.bat dusk opengl`. These skip the Vulkan SDK and need Python
+`.\Windows-Test.bat island opengl`. These skip the Vulkan SDK and need Python
 only for the extra tests. Save each log before the next launch overwrites it.
 Compare the same resolution, camera, scene and time of day.
 
@@ -56,6 +56,10 @@ From PowerShell in the repo root, run `git pull --ff-only` and then
 `.\Windows-Test.bat benchmark`. Use Vulkan. Leave the window in front
 until the launcher finishes. Allow several minutes including builds.
 Esc cancels the run.
+
+Launcher 34 uses the same public test zone and Koivu missions as Play.
+The old Winter drive and Koivu use different terrain. Start a fresh
+performance baseline when comparing forest or vehicle phases.
 
 After the empty grid and infantry checks, the camera repeats the same
 forest sweep with each supported presentation mode. **Immediate can tear.
@@ -104,13 +108,13 @@ If the test fails before packaging, send Windows-Test.log.
   contact coordinates.
 
 For a manual bogging incident, run
-`.\Windows-Test.bat finland`, drive as usual and exit after the incident.
+`.\Windows-Test.bat island`, drive as usual and exit after the incident.
 Send the new ZIP and note roughly when it happened.
 
 ## Finland winter drive
 
-Run `.\Windows-Test.bat finland` in PowerShell at the project root.
-For the reference renderer run `.\Windows-Test.bat finland opengl`.
+Run `.\Windows-Test.bat island` in PowerShell at the project root.
+For the reference renderer run `.\Windows-Test.bat island opengl`.
 
 1. Approach the left side from behind. Stand about 1.3 metres back from
    the gap between wheels two and three. Look at the upper door. Tap
@@ -169,9 +173,8 @@ See [scene details](results/finland.md) and [foliage checks](results/foliage.md)
    container near the truck. Watch the paint under the vent. It should
    keep its colour as you approach.
 3. Close the range. Save a copy of Windows-Test.log before the next run.
-   Run `.\Windows-Test.bat dusk` to start at 17 solar hours. Take the driver
-   seat to switch on both headlights. Check the road and long shadows as
-   the sun sets after about 90 seconds of play.
+   Run `.\Windows-Test.bat island` to check the sunset in Koivu.
+   Look for ground movement while turning and inspect the BTR lights.
 4. If anything moves with the camera or looks black in daylight, send the
    log and a short clip showing a stationary turn followed by a sidestep.
    Include whether you used the cab, external camera or on-foot view.
@@ -179,7 +182,7 @@ See [scene details](results/finland.md) and [foliage checks](results/foliage.md)
 ## Driving the 4×4
 
 From PowerShell in the repository root run `git pull --ff-only` and
-`.\Windows-Test.bat`. Stay on the default grid. Launcher 29 builds the
+`.\Windows-Test.bat`. Stay on the default grid. Launcher 34 builds the
 bundled Jolt source once with MSVC. Allow several minutes the first time.
 Delete build/jolt-5.3.0 after changing compiler or platform.
 
@@ -226,7 +229,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 31 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 34 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -258,7 +261,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 31 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 34 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 
@@ -405,7 +408,6 @@ wider, then check the same row and the forearm in the drill below.
 
 1. Start with `.\Windows-Test.bat`. Expect a flat grid, low cover and
    crawl spaces to the left, stairs on the right and targets ahead.
-   Use `.\Windows-Test.bat ridge` for the outdoor firing line.
 2. Look down and left at the supply case and press **I**. Drag the
    field vest to the patrol vest column. Expect a 5 L empty vest,
    zero rounds in reserve and a patrol vest with three items in the case.
@@ -464,8 +466,9 @@ wider, then check the same row and the forearm in the drill below.
 4. **F9** clears the effects. **Esc** closes the client and checks replay.
    Send Windows-Test.log and a short clip if anything looks or sounds wrong.
 
-For the checks below involving containers, sheds or stairs, launch
-`Windows-Test.bat depot` from a command prompt in the repository.
+Use the test zone for the remaining checks. The depot route was retired.
+Use the stairs on the right and the shipping containers behind the truck.
+Older screenshots and depot-specific comparisons are historical.
 
 ## Player body and reload check
 
@@ -478,7 +481,7 @@ For the checks below involving containers, sheds or stairs, launch
    stays visible. Repeat beside cover with the rifle already lowered.
 3. Try walking, leaning and sprinting with the rifle. Check that your
    grip follows the rifle as it lowers near the container. Press **2**
-   to put it away. **F6** and **F7** only affect the two depot soldiers.
+   to put it away. **F6** and **F7** only affect active range soldiers.
 4. Press **Esc** and check the replay verdict in Windows-Test.log.
    Send a screenshot or short clip if you spot an awkward pose.
 

@@ -22,7 +22,7 @@ def package(root):
         shutil.copyfile(build / "jolt-5.3.0/LICENSE", folder / "Jolt-LICENSE.txt")
         template = (root / "tools/Creator.html").read_text(encoding="utf-8")
         base = json.loads((folder / "assets/package.json").read_text(encoding="utf-8"))
-        presets = json.dumps(base["definitions"]).replace("<", r"\u003c")
+        presets = json.dumps(base).replace("<", r"\u003c")
         (folder / "Creator.html").write_text(template.replace("/*PRESETS*/{}", presets), encoding="utf-8")
         shutil.copyfile(root / "docs/PACKAGES.md", folder / "README.md")
         shutil.make_archive(str(build / "TheOpenProject"), "zip", folder)

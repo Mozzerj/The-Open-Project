@@ -91,11 +91,13 @@ struct Rifle {
             const auto& weapon=kit.info(kit.primary());
             p.kick+=weapon.recoilScale*(.024f-.010f*p.aim)*(parts.brake ? .78f : 1.f)*(parts.grip && limits.hands()==2 ? .88f : 1.f)
                     *(1+limits.instability(p.supported));
-            auto ammo=ammoType(kit.chamber());
+            auto ammo=kit.appearance(kit.chamber());
+            auto profile=kit.profile(kit.chamber());
+            float speed=profile?profile->speed:weapon.speed[int(ammo)];
             ++shots;
             kit.cycle();
             cooldown=spacing=weapon.interval;
-            return Discharge{eye+offset,dir*weapon.speed[int(ammo)],ammo};
+            return Discharge{eye+offset,dir*speed,ammo};
         }
         return std::nullopt;
     }

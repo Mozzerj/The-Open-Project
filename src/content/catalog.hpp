@@ -92,6 +92,13 @@ struct Record {
     std::string id;
     Fields values;
     fs::path directory;
+    // Preserve the author of an inherited link. A child only needs a direct
+    // dependency when it actually supplies the reference itself.
+    Fields origins{};
+    const std::string& source(const std::string& key) const {
+        auto it=origins.find(key);
+        return it==origins.end()?id:it->second;
+    }
     std::string get(const std::string& key,std::string fallback={}) const {
         auto it=values.find(key);
         return it==values.end()?fallback:it->second;
@@ -129,7 +136,7 @@ template<class T> struct Definitions {
 };
 struct Package {
     std::string id,version;
-    Fields dependencies;
+    Fields dependencies,authoring;
     std::map<std::string,Record> definitions;
     static Package parse(const fs::path& file,const std::string& source) {
         Package p;
@@ -137,6 +144,7 @@ struct Package {
         r.object([&](auto k){
             if(k=="id") p.id=r.quoted();
             else if(k=="version") p.version=r.quoted();
+            else if(k=="authoring") r.object([&](auto name){p.authoring[name]=r.quoted();});
             else if(k=="requires") r.object([&](auto name){p.dependencies[name]=r.quoted();});
             else if(k=="definitions") r.object([&](auto name){
                 Record rec{name,{},file.parent_path()};
@@ -197,6 +205,8 @@ struct Catalog {
             reference(id,base);
             auto& parent=resolve(base);
             output.values=parent.values;
+            for(auto& [k,v]:parent.values) if(!def.values.contains(k))
+                output.origins.emplace(k,parent.source(k));
             // A resource alias keeps the declaring package's base directory.
             if(parent.get("kind")=="resource" && !def.values.contains("path")) output.directory=parent.directory;
             check(def.get("kind",parent.get("kind"))==parent.get("kind"),id+" changes preset type");
@@ -220,7 +230,7 @@ struct Catalog {
     }
     const Record& link(const Record& from,const std::string& key,const std::string& kind) const {
         auto id=from.require(key);
-        reference(from.id,id);
+        reference(from.source(key),id);
         return lookup(id,kind);
     }
     void compile() {

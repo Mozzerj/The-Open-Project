@@ -9,9 +9,10 @@ and Settings. Distribute **build/TheOpenProject.zip** for offline play.
 See [Creating and installing packages](docs/PACKAGES.md) for a model-free
 helmet example, the helicopter powertrain bench and current limits.
 
-Try **Vehicle workshop** for a data-defined six-wheeler or **Test range at dusk**
-for two helmet variants in one loadout. See [the migration status](docs/MIGRATION.md)
-for supported components and the remaining compiled layouts.
+The base game has two choices in Play. **Koivu** is the first playable part of
+Meridia. **Test range** is the flat equipment, movement and vehicle test zone.
+Mods can add missions to the same list. See [the migration status](docs/MIGRATION.md)
+for supported components and remaining limits.
 
 Run `.\Windows-Test.bat benchmark` for the [automatic 1080p performance check](docs/WINDOWS.md#automatic-benchmark).
 
@@ -48,10 +49,6 @@ soil form a 3D volume shared by the main view and the optic. The blast
 is an effects test with no damage or destruction.
 
 ![In-engine blast at the marked plate](docs/range-blast.gif)
-
-In PowerShell use `.\Windows-Test.bat ridge` for the outdoor range or
-`.\Windows-Test.bat depot` for the
-[original supply depot](docs/infantry-depot.jpg), sheds and stairs.
 
 The soldier on the left [walks and turns](docs/infantry-walk.jpg).
 The [guard on the right](docs/infantry-guard.jpg) scans the road, raises
@@ -203,15 +200,14 @@ and Python 3.10+ for shader compilation. Open a new terminal after installation.
 For the OpenGL reference use `.\Windows-Test.bat opengl` without the Vulkan SDK or Python.
 See [Windows setup](docs/WINDOWS.md) and [renderer checks](docs/results/ridge-vulkan.md).
 
-For the [Finland winter drive](docs/WINDOWS.md#finland-winter-drive) run
-`.\Windows-Test.bat finland`. The grid remains the default test scene.
+For the winter drive run `.\Windows-Test.bat island`. The test zone is the
+default for the diagnostic launcher.
 Vulkan starts in borderless 1080p. **Alt+Enter** switches window modes,
 **F3** toggles timing and memory readings. On the BTR use **Space** at a
 side door, lower the step, climb in and walk forward to the driver's seat.
 See [vehicle assets](assets/README.md#rigid-vehicles) for rebuilding the model.
 
-The default grid stays at noon. Run `.\Windows-Test.bat dusk` for a
-[sunset and headlight check](docs/WINDOWS.md#lighting-and-motion).
+The test zone stays at noon. Koivu starts near sunset.
 
 Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean

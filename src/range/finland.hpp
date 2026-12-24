@@ -2,13 +2,14 @@
 // It uses world.hpp to resolve movement and terrain queries against static and live obstacles.
 #pragma once
 #include "world.hpp"
+#include "session_assets.hpp"
 
 namespace top::range::finland {
 // The central 32 m corridor is deformable. Return to the static mesh
 // elevation at every outer edge, including the two turning clearings.
 inline float track(float z) {
-    float t=z+166;
-    return (5.6f*std::sin(.038f*t)+2.1f*std::sin(.088f*t))*saturate((t-10)/30);
+    float t=z-resources.roadStart;
+    return (resources.bend*std::sin(.038f*t)+resources.secondary*std::sin(.088f*t))*saturate((t-10)/30);
 }
 inline float verge(float x,float z) { return std::abs(x-track(z)); }
 inline float section(int i,int j) {

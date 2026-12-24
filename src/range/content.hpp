@@ -25,7 +25,19 @@ inline std::string resource(const Catalog& c,const Record& r,const std::string& 
 inline Vec vector3(const std::array<float,3>& a) {return {a[0],a[1],a[2]};}
 inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=nullptr) {
     check(r.require("entry")== (walkable?"walk":"direct"),r.id+" invalid entry mode");
-    VehicleSpec s=walkable ? carrier : utility;
+    // Always start clean. A previously installed mission cannot supply
+    // optional component settings to the next vehicle.
+    VehicleSpec s{};
+    s.walkable=walkable;
+    auto toggle=[&](const std::string& key,bool fallback) {
+        auto v=r.get(key,fallback?"true":"false");
+        check(v=="true" || v=="false",r.id+" invalid "+key);
+        return v=="true";
+    };
+    s.locking=toggle("locking",true);
+    s.inflation=toggle("inflation",true);
+    s.speedAssist=toggle("speed_assist",true);
+    if(r.values.contains("lamp_x")) s.lamp={float(r.number("lamp_x",-10,10)),float(r.number("lamp_y",-10,10)),float(r.number("lamp_z",-20,20))};
     s.authored=true;
     s.halfWidth=float(r.number("half_width_m",.3,10));
     s.halfLength=float(r.number("half_length_m",.5,20));
@@ -78,6 +90,21 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             }
             s.fuelLitres=graph.parts.at(engine.input).litres;
             s.finalDrive=drive.ratio;
+            auto gear="part."+drive.id+".";
+            if(r.values.contains(gear+"forward")) {
+                s.gears.clear();
+                std::istringstream ratios(r.require(gear+"forward"));
+                for(std::string ratio;ratios>>ratio;) {
+                    float value=float(numeric(ratio,gear,.01,100));
+                    check(s.gears.size()<32 && (s.gears.empty() || value<s.gears.back()),r.id+" expected descending gear ratios");
+                    s.gears.push_back(value);
+                }
+                check(!s.gears.empty(),r.id+" no forward gears");
+            }
+            if(r.values.contains(gear+"reverse")) s.reverse=float(r.number(gear+"reverse",.01,100));
+            if(r.values.contains(gear+"downshift")) s.downshift=float(r.number(gear+"downshift",0,.99));
+            if(r.values.contains(gear+"upshift")) s.upshift=float(r.number(gear+"upshift",0,1));
+            check(s.downshift<s.upshift,r.id+" overlapping shift thresholds");
             s.idleRpm=engine.idle; s.maxRpm=engine.maximum;
             s.torque=engine.torque;
             s.ambientC=engine.cold; s.operatingC=engine.hot; s.thermalSeconds=engine.seconds;
@@ -86,6 +113,7 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             int i=r.integer(key+"slot",0,s.count-1);
             check(wheels.insert(i).second,r.id+" duplicate wheel slot");
             s.mounts[i]=vector3(p.centre);
+            if(assets) assets->wheels[i]=p.mesh;
         } else if(p.type=="seat") {
             int i=r.integer(key+"slot",0,s.capacity-1);
             static const char* names[]{"driver","commander","gunner","passenger"};
@@ -108,6 +136,23 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             s.hinges[i]={vector3(p.centre),float(r.number(key+"angle_rad",.01,3.14)),vector3(p.half)};
         } else check(p.type!="rotor",r.id+" rotors require an aircraft assembly");
     }
+    // Resolve wheel overrides after the axle, independent of component names.
+    float total=0;
+    for(auto& p:graph.parts) if(p.type=="wheel") {
+        auto key="part."+p.id+".";
+        int i=r.integer(key+"slot",0,s.count-1);
+        s.steering[i]=r.values.contains(key+"steer_rad") ? float(r.number(key+"steer_rad",0,1.5)) :
+                      (i<2?s.maxSteer:i<4?s.secondSteer:0);
+        s.parkingTorque[i]=toggle(key+"parking",i>=s.count/2)?s.parking:0;
+        if(i%2) check(!r.values.contains(key+"drive_weight"),r.id+" set drive weight on the first wheel of each pair");
+        else {
+            auto weight=r.values.contains(key+"drive_weight") ? float(r.number(key+"drive_weight",0,100)) : 1.f;
+            s.driveWeights[i/2]=weight;
+            total+=weight;
+        }
+    }
+    check(total>0,r.id+" requires a driven axle");
+    for(auto& weight:s.driveWeights) weight/=total;
     s.modules=int(boxes.size());
     check(axles==1 && int(wheels.size())==s.count && int(seats.size())==s.capacity && s.modules && *boxes.rbegin()==s.modules-1 &&
           (!walkable || doors.size()==4),r.id+" incomplete running gear, seat, panel or hull slots");
@@ -178,17 +223,57 @@ struct InventoryCompiler {
         for(auto& d:*rows) d.data.name=d.name.c_str();
         definitions=rows;
     }
-    std::shared_ptr<const StockPlan> compile(const Catalog& c,const Record& kit) const {
+    std::shared_ptr<const StockPlan> compile(const Catalog& c,const Record& kit,int mobileCount) const {
         auto plan=std::make_shared<StockPlan>();
         plan->definitions=definitions;
+        plan->mobileCount=mobileCount;
+        plan->defaults.fill(-1);
         plan->crate.litres10=kit.integer("crate_dl",1,100000);
         auto item=[&](const std::string& field,Item role) {
             int h=table.find(c.link(kit,field,"item").id);
             check(definitions->at(h).role==role,kit.id+" wrong role for "+field);
             return h;
         };
-        for(size_t i=0;i<std::size(roles);++i)
-            plan->defaults[i]=item(std::string("item.")+roles[i],Item(i));
+        for(size_t i=0;i<std::size(roles);++i) {
+            auto field=std::string("item.")+roles[i];
+            if(!kit.get(field).empty()) plan->defaults[i]=item(field,Item(i));
+        }
+        if(kit.values.contains("wearer_slots")) {
+            plan->wearer.sockets=0;
+            std::istringstream fields(kit.require("wearer_slots"));
+            for(std::string key;fields>>key;) {
+                auto s=slot(key);
+                check(loadout.accepts(s),kit.id+" invalid wearer slot "+key);
+                plan->wearer.sockets|=bit(s);
+            }
+        }
+        int rifle=plan->defaults[int(Item::rifle)];
+        std::map<std::string,unsigned> handles;
+        auto feed=[&](const std::string& name,const std::string& text) {
+            auto& pattern=plan->feeds[name];
+            std::istringstream in(text);
+            for(std::string id;in>>id;) {
+                if(id=="ball" || id=="tracer") {
+                    check(rifle>=0,kit.id+" requires a rifle for feed aliases");
+                    id=c.link(c.lookup(definitions->at(rifle).key,"item"),id,"ammunition").id;
+                }
+                else c.reference(kit.source("feed."+name),id);
+                auto& r=c.lookup(id,"ammunition");
+                if(!handles.contains(id)) {
+                    check(handles.size()<65535,kit.id+" too many round types");
+                    auto visible=r.get("visible","false");
+                    check(visible=="true" || visible=="false",id+" invalid visibility");
+                    plan->rounds.push_back({id,r.require("name"),r.integer("grams",1,1000),
+                        float(r.number("speed_mps",1,3000)),visible=="true"?Ammo::tracer:Ammo::ball});
+                    handles.emplace(id,unsigned(plan->rounds.size()));
+                }
+                pattern.push_back(handles.at(id));
+            }
+            check(!pattern.empty(),kit.id+" empty feed "+name);
+        };
+        for(auto& [key,value]:kit.values) if(key.starts_with("feed.")) feed(key.substr(5),value);
+        if(rifle>=0 && !plan->feeds.contains("default")) feed("default","ball");
+        if(rifle>=0 && !plan->feeds.contains("box_tracer")) feed("box_tracer","tracer");
         std::map<std::string,int> entries;
         for(auto& [key,value]:kit.values) if(key.starts_with("stock."))
             entries.emplace(key.substr(6),int(entries.size()));
@@ -211,7 +296,8 @@ struct InventoryCompiler {
                 entries.contains(dest)?entries.at(dest):int(entries.size());
             check(host<int(entries.size()) && host!=int(plan->entries.size()),kit.id+" invalid parent at "+key);
             int h=type.find('.')==type.npos?plan->defaults[int(behaviour(type))]:table.find(type);
-            c.reference(kit.id,definitions->at(h).key);
+            check(h>=0,kit.id+" missing item for "+key);
+            if(type.find('.')!=type.npos) c.reference(kit.source(key),definitions->at(h).key);
             plan->entries.push_back({h,{slot(s),host}});
         }
         for(int i=0;i<int(plan->soldier.size());++i) {
@@ -230,9 +316,10 @@ struct InventoryCompiler {
                     auto& defs=plan->issue.contains(owner)?plan->issue.at(owner):plan->defaults;
                     h=defs[int(behaviour(type))];
                 } else {
-                    c.reference(kit.id,type);
+                    c.reference(kit.source(key),type);
                     h=table.find(type);
                 }
+                check(h>=0,kit.id+" missing item for "+key);
                 earlier.emplace(key.substr(prefix.size()),int(row.size()));
                 row.push_back({h,{slot(s),parent}});
             }
@@ -240,11 +327,11 @@ struct InventoryCompiler {
         std::istringstream contents(kit.get("pouch"));
         for(std::string key;contents>>key;) {
             auto role=behaviour(key);
-            check(supplyItem(role),kit.id+" invalid pouch supply");
+            check(supplyItem(role) && plan->defaults[int(role)]>=0,kit.id+" invalid pouch supply");
             plan->pouch.push_back(plan->defaults[int(role)]);
         }
-        plan->ballCount=kit.integer("box_ball",0,AmmoStore::capacity);
-        plan->tracerCount=kit.integer("box_tracer",0,AmmoStore::capacity);
+        if(kit.values.contains("box_ball")) plan->ballCount=kit.integer("box_ball",0,AmmoStore::capacity);
+        if(kit.values.contains("box_tracer")) plan->tracerCount=kit.integer("box_tracer",0,AmmoStore::capacity);
         for(size_t i=0;i<plan->entries.size();++i) {
             int parent=int(i);
             for(size_t depth=0;parent>=0;++depth) {
@@ -257,6 +344,7 @@ struct InventoryCompiler {
 };
 struct CharacterProfile {
     infantry::Human human;
+    std::array<Item,5> supplies{Item::dressing,Item::pressure,Item::tourniquet,Item::splint,Item::seal};
     std::array<Subject,2> teams{};
     CharacterProfile(const Catalog& c,const Record& mission) {
         const auto& character=c.link(mission,"character","character");
@@ -278,12 +366,23 @@ struct CharacterProfile {
         human.recoveryTicks=med.integer("recovery_ticks",1,60000);
         constexpr const char* times[]={"dress_ticks","pressure_ticks","tourniquet_ticks","splint_ticks","seal_ticks"};
         for(size_t i=0;i<human.treatment.size();++i) human.treatment[i]=med.integer(times[i],1,60000);
+        for(size_t i=0;i<supplies.size();++i) {
+            std::string key=times[i]; key.replace(key.size()-5,5,"supply");
+            if(med.values.contains(key)) supplies[i]=behaviour(med.require(key));
+            check(supplyItem(supplies[i]),med.id+" invalid treatment supply "+key);
+        }
         const auto& motion=c.link(character,"motion","animation");
         human.stride=float(motion.number("stride_m",.05,1));
         human.lift=float(motion.number("lift_m",0,.5));
         human.bob=float(motion.number("bob_m",0,.25));
         human.sway=float(motion.number("sway_m",0,.25));
         const auto& team=c.link(mission,"roster","roster");
+        if(motion.values.contains("stride_ticks")) human.strideTicks=motion.integer("stride_ticks",10,300);
+        if(motion.values.contains("stance_width_m")) human.stanceWidth=float(motion.number("stance_width_m",.05,.6));
+        if(motion.values.contains("scan_scale")) human.scanScale=float(motion.number("scan_scale",0,2));
+        if(team.values.contains("guard_yaw_rad")) human.guardYaw=float(team.number("guard_yaw_rad",-6.29,6.29));
+        if(team.values.contains("patrol_yaw_rad")) human.patrolYaw=float(team.number("patrol_yaw_rad",-6.29,6.29));
+        if(team.values.contains("patrol_steps")) human.steps=team.integer("patrol_steps",2,400);
         auto position=[&](std::string name) {
             return Vec{float(team.number(name+"_x",-500,500)),0,float(team.number(name+"_z",-500,500))};
         };
@@ -297,6 +396,9 @@ struct CharacterProfile {
     }
     void install() const {
         infantry::human=human;
+        infantry::strideTicks=human.strideTicks;
+        infantry::cycleTicks=infantry::stepsPerCycle()*human.strideTicks;
+        for(size_t i=0;i<supplies.size();++i) procedures[i].supply=supplies[i];
         for(size_t i=0;i<teams.size();++i) infantry::roster[i].subject=teams[i];
         for(size_t i=0;i<human.treatment.size();++i) procedures[i].ticks=human.treatment[i];
     }
@@ -343,7 +445,7 @@ struct Mission {
     Scene::Layout layout{};
     SessionAssets paths;
     float hour{},rate{},azimuth{},x{},z{},heading{};
-    bool actors{};
+    bool actors{},casualty{};
     std::shared_ptr<const std::vector<World::Order>> timeline;
     decltype(profiles) soils{};
     VehicleSpec chassis;
@@ -355,22 +457,52 @@ struct Mission {
         id=mission.id; name=mission.require("name");
         hour=float(mission.number("hour",0,24));
         rate=float(mission.number("hours_per_second",0,24));
-        std::map<int,bool> schedule;
-        for(auto& [k,cmd]:mission.values) if(k.starts_with("at.")) {
+        // Each timestamp may set both independent switches. Compile once,
+        // then replay advances a cursor without interpreting strings per tick.
+        using Order=World::Order;
+        std::map<std::pair<int,Order::Target>,bool> schedule;
+        for(auto& [k,cmd]:mission.values) if(k.starts_with("at.") && !cmd.empty()) {
             auto t=numeric(k.substr(3),k,0,2147483647);
-            check(int(t)==t && (cmd=="infantry on" || cmd=="infantry off") &&
-                  schedule.emplace(int(t),cmd=="infantry on").second,id+" invalid mission order "+k);
+            check(int(t)==t,id+" fractional tick "+k);
+            std::istringstream words(cmd);
+            for(std::string op;words>>op;) {
+                std::string value;
+                words>>value;
+                bool actorsCommand=op=="infantry" && (value=="on" || value=="off");
+                bool freezeCommand=op=="simulation" && (value=="run" || value=="freeze");
+                auto target=actorsCommand?Order::infantry:Order::simulation;
+                check((actorsCommand || freezeCommand) &&
+                      schedule.emplace(std::make_pair(int(t),target),value=="on" || value=="run").second,
+                      id+" invalid or conflicting mission order "+k);
+            }
         }
         if(!schedule.empty()) {
-            auto sorted=std::make_shared<std::vector<World::Order>>();
-            for(auto [tick,enabled]:schedule) sorted->push_back({tick,enabled});
+            auto sorted=std::make_shared<std::vector<Order>>();
+            for(auto& [key,enabled]:schedule) sorted->push_back({key.second,key.first,enabled});
             timeline=sorted;
         }
         auto& kit=c.link(mission,"loadout","loadout");
-        stock=equipment.compile(c,kit);
-        for(size_t i=0;i<names.size();++i) names[i]=stock->definitions->at(stock->defaults[i]).name;
+        auto& roster=c.link(mission,"roster","roster");
+        int mobile=roster.values.contains("mobile_count")?roster.integer("mobile_count",0,2):2;
+        actors=flag(mission,"actors") && mobile>0;
+        if(!actors) mobile=0;
+        stock=equipment.compile(c,kit,mobile);
+        for(size_t i=0;i<names.size();++i) if(stock->defaults[i]>=0) names[i]=stock->definitions->at(stock->defaults[i]).name;
         auto& w=c.link(mission,"world","world");
         world=w.id;
+        paths.packaged=true;
+        if(!w.get("targets").empty()) paths.targets=structure(c.link(w,"targets","structure"));
+        if(!w.get("obstacles").empty()) paths.obstacles=structure(c.link(w,"obstacles","structure"));
+        auto setting=[](const Record& r,const char* key,float& field,double lo,double hi) {
+            if(r.values.contains(key)) field=float(r.number(key,lo,hi));
+        };
+        setting(w,"road_start_z",paths.roadStart,-480,480);
+        setting(w,"road_bend_m",paths.bend,-7,7);
+        setting(w,"road_secondary_m",paths.secondary,-3,3);
+        setting(w,"road_extension_m",paths.extension,-4,4);
+        setting(w,"ditch_depth_m",paths.ditch,0,1);
+        setting(w,"rut_depth_m",paths.rut,0,.5);
+        setting(w,"stream_width_m",paths.streamWidth,1,50);
         objects(c,w,paths);
         auto& ground=c.link(w,"surfaces","surfaces");
         constexpr const char* materials[]={"concrete","asphalt","gravel","grass","dirt","wet","mud","deep","sand","snow","ice","rock"};
@@ -379,20 +511,36 @@ struct Mission {
             soils[i]={get("depth_m",4),get("moisture",1),get("strength_kpa",100000),get("grip",5),get("drag",5)};
         }
         auto& sky=c.link(mission,"environment","environment");
+        float rain=0;
+        setting(sky,"wetness",rain,0,1);
+        if(rain>0) for(auto& soil:soils) {
+            soil.moisture+=(1-soil.moisture)*rain;
+            soil.grip*=1-.2f*rain;
+        }
         paths.wind={float(sky.number("wind_x",-100,100)),0,float(sky.number("wind_z",-100,100))};
         paths.exposure=float(sky.number("exposure",.01,10));
         azimuth=float(sky.number("azimuth_rad",-6.29,6.29));
         auto& audio=c.link(mission,"audio","audio");
+        setting(audio,"distance_rolloff",paths.rolloff,0,1);
+        setting(audio,"air_absorption",paths.absorption,0,1);
         constexpr const char* cues[]={"shot","release","insert","click","thud","ring","step","blast"};
         for(size_t i=0;i<paths.levels.size();++i) paths.levels[i]=float(audio.number(cues[i],0,4));
         auto& fx=c.link(mission,"effects","effects");
+        setting(fx,"size_scale",paths.sizeScale,.01,10);
+        setting(fx,"opacity_scale",paths.opacityScale,0,1);
         constexpr const char* counts[]={"blast_smoke","blast_dust","blast_debris","impact_count"};
         for(size_t i=0;i<paths.particles.size();++i) paths.particles[i]=fx.integer(counts[i],0,256);
         auto& ui=c.link(mission,"interface","interface");
+        constexpr const char* labels[]={"head","eyes","radio","compass","jacket","carrier","ruck"};
+        for(size_t i=0;i<paths.labels.size();++i) {
+            auto label=ui.get(std::string(labels[i])+"_label",paths.labels[i]);
+            check(!label.empty() && label.size()<=40,ui.id+" invalid slot label");
+            paths.labels[i]=label;
+        }
         constexpr const char* colours[]={"white","dim","accent","edge","base","row","over","focus"};
         for(size_t i=0;i<paths.palette.size();++i) paths.palette[i]=ui.integer(colours[i],0,0xffffff);
         x=float(mission.number("spawn_x",-500,500)); z=float(mission.number("spawn_z",-500,500));
-        heading=float(mission.number("heading_rad",-6.29,6.29)); actors=flag(mission,"actors");
+        heading=float(mission.number("heading_rad",-6.29,6.29));
         static const std::map<std::string,Scene::Layout> layouts{
             {"flat",Scene::Layout::flat},{"grid",Scene::Layout::grid},{"depot",Scene::Layout::depot},{"range",Scene::Layout::range},
             {"finland",Scene::Layout::finland},{"island",Scene::Layout::island}};
@@ -400,7 +548,8 @@ struct Mission {
         check(layouts.contains(key),world+" unsupported layout "+key);
         layout=layouts.at(key);
         // Validate against the live transfer rules without changing the active mission.
-        try { (void)Inventory(stock,key=="grid"); }
+        casualty=mobile==2 && (mission.values.contains("casualty")?flag(mission,"casualty"):key=="grid");
+        try { (void)Inventory(stock,casualty); }
         catch(const std::logic_error& e) { throw std::runtime_error(kit.id+": "+e.what()); }
         paths.seed=w.integer("seed",0,2147483647);
         if(visuals) paths.terrain=resource(c,w,"terrain");
@@ -427,6 +576,11 @@ struct Mission {
                 check(!i || paths.threshold[i]>=paths.threshold[i-1],forest.id+" unordered species thresholds");
             }
             check(paths.threshold[3]==1,forest.id+" incomplete tree distribution");
+            setting(forest,"min_scale",paths.minScale,.1,4);
+            setting(forest,"max_scale",paths.maxScale,.1,4);
+            check(paths.minScale<=paths.maxScale,forest.id+" inverted size range");
+            setting(forest,"young_scale",paths.youngScale,.1,1);
+            if(forest.values.contains("young_every")) paths.youngEvery=forest.integer("young_every",1,10000);
             paths.density=float(forest.number("density",0,1));
             paths.scale=float(forest.number("scale",.25,3));
             if(visuals) paths.trees=resource(c,forest,"trees",true);
@@ -439,6 +593,9 @@ struct Mission {
             vehicleZ=float(w.number("vehicle_z",-100000,100000));
             clearance=v.values.contains("spawn_height_m") ? float(v.number("spawn_height_m",0,10)) :
                       (chassis.walkable?1.033f:.89f);
+            setting(v,"turret_x",paths.turret.x,-10,10);
+            setting(v,"turret_y",paths.turret.y,-10,10);
+            setting(v,"turret_z",paths.turret.z,-20,20);
             paths.walkable=chassis.walkable;
             paths.vehicle=!visuals || v.get("model").empty()?"":resource(c,v,"model");
         }
@@ -456,10 +613,10 @@ struct Mission {
             return Vec{px,y+lift,pz};
         };
         if(hasVehicle) {
-            auto mode=chassis.walkable ? VehicleType::btr80 : VehicleType::utility4x4;
+            auto mode=chassis.walkable ? VehicleType::walk : VehicleType::direct;
             w.initialVehicle=Truck(mode,position(vehicleX,vehicleZ,clearance));
         }
-        w.start=position(x,z,0); w.heading=heading; w.rangeActors=actors;
+        w.start=position(x,z,0); w.heading=heading; w.rangeActors=actors; w.casualty=casualty;
         w.daylight={hour,rate,azimuth}; w.timeline=timeline;
     }
     void install() const {
@@ -468,7 +625,9 @@ struct Mission {
         resources=paths;
         if(hasVehicle) (chassis.walkable?carrier:utility)=chassis;
         stockPlan=stock;
-        for(size_t i=0;i<items.size();++i) items[i]=stock->definitions->at(stock->defaults[i]).data;
+        // Diagnostic role fallbacks are never issued by the public loader.
+        items=std::to_array(fixtureItems);
+        for(size_t i=0;i<items.size();++i) if(stock->defaults[i]>=0) items[i]=stock->definitions->at(stock->defaults[i]).data;
         const auto& rifle=items[int(Item::rifle)];
         cartridgeGrams=rifle.mass; launchSpeed=rifle.speed;
         Rifle::interval=rifle.interval; Rifle::reloadTime=rifle.reload;
@@ -479,6 +638,20 @@ struct Library {
     Catalog catalog;
     std::map<std::string,Mission> missions;
     std::map<std::string,Assembly> assemblies;
+    std::string diagnostic(std::string name) const {
+        if(name.find('.')!=name.npos && missions.contains(name)) return name;
+        if(name.empty()) name="default";
+        std::string selected;
+        for(auto& [ns,p]:catalog.packages) {
+            auto it=p.authoring.find(name);
+            auto candidate=it==p.authoring.end()?ns+"."+name:it->second;
+            if(!missions.contains(candidate)) continue;
+            check(selected.empty(),"Ambiguous mission shortcut "+name+" (use qualified ID)");
+            selected=candidate;
+        }
+        check(!selected.empty(),"Missing mission shortcut "+name);
+        return selected;
+    }
     explicit Library(const fs::path& primary="assets/package.json",const fs::path& extra={},bool visuals=true,
                      const std::set<std::string>& disabled={}) {
         if(fs::is_regular_file(primary)) catalog.load(primary);
@@ -487,12 +660,17 @@ struct Library {
             if(!disabled.contains(file.lexically_relative(extra).generic_string())) catalog.load(file);
         }
         catalog.compile();
+        for(auto& [ns,p]:catalog.packages) for(auto& [name,target]:p.authoring) {
+            catalog.reference(ns,target);
+            check(catalog.records.contains(target),ns+" invalid authoring target "+name);
+        }
         InventoryCompiler equipment(catalog,visuals);
         for(auto& [id,r]:catalog.records) {
             auto kind=r.get("kind");
             if(kind=="mission") missions.try_emplace(id,catalog,r,equipment,visuals);
             else if(kind=="assembly") assemblies.emplace(id,Assembly::compile(r));
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
+            else if(kind=="structure") (void)structure(r);
             else check(kind=="object" || kind=="tree" || kind=="environment" || kind=="surfaces" ||
                        kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
                        kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||

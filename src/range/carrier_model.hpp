@@ -1,25 +1,30 @@
 // vehicle_view.hpp uses this file to attach named rigid meshes to the hull, seats and moving panels.
-// It uses session_assets.hpp to hold the selected visual resources and starting object data.
+// Session assets map named parts to physics anchors. The presentation owns the decoded model.
 #pragma once
 #include "session_assets.hpp"
 #include "rigid_asset.hpp"
 
 namespace top::range {
-inline const RigidAsset& carrierAsset() {
-    static const RigidAsset asset(resources.vehicle);
-    return asset;
-}
 template<class Emit>
-inline void appendCarrier(Emit emit,const Truck& v,bool distant) {
-    const auto& asset=carrierAsset();
-    auto draw=[&](const char* name,infantry::Frame frame) {
-        emit(asset.parts.at(name),frame);
+inline void appendVehicleParts(const RigidAsset& asset,Emit emit,const Truck& v,bool distant,const Mesh& tyre) {
+    auto draw=[&](const std::string& name,infantry::Frame frame) {
+        auto part=asset.parts.find(name);
+        if(part==asset.parts.end()) return false;
+        emit(part->second,frame);
+        return true;
     };
     auto f=v.body.pose;
-    draw(distant ? "distant" : "body",f);
-    draw("turret",f.at({0,1.18f,.78f}).turn(v.turretYaw));
-    for(int i=0;i<v.spec().count;++i) draw(distant ? "rolling" : "wheel",v.wheels[i].pose);
-    for(int i=0;i<int(v.panels.size());++i) draw(resources.panels[i%panelsPerSide].c_str(),v.panel(i));
+    if(!(distant && draw("distant",f)) && !draw("body",f))
+        throw std::runtime_error("Vehicle model requires a body mesh");
+    draw("turret",f.at(resources.turret).turn(v.turretYaw));
+    for(int i=0;i<v.spec().count;++i) {
+        auto pose=v.wheels[i].pose;
+        if(distant && draw("rolling",pose)) continue;
+        if(!resources.wheels[i].empty() && draw(resources.wheels[i],pose)) continue;
+        if(!draw("wheel",pose)) emit(tyre,pose.tilt(infantry::pi*.5f));
+    }
+    if(v.spec().walkable) for(int i=0;i<int(v.panels.size());++i)
+        draw(resources.panels[i%panelsPerSide],v.panel(i));
     if(distant) return;
     draw("cabin",f);
     for(int i=0;i<v.spec().capacity;++i) {

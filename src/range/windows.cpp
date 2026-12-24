@@ -280,7 +280,7 @@ PROC resolve(const char* symbol) {
 
 #endif
 #ifdef TOP_VULKAN
-void benchmark(HWND window,gpu::Device& device) {
+void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
     Performance metricsLog(true);
     std::ofstream results("Benchmark.csv");
     if(!results) throw std::runtime_error("Cannot write Benchmark.csv");
@@ -289,9 +289,12 @@ void benchmark(HWND window,gpu::Device& device) {
     UpdateWindow(window);
     uint64_t frame=0;
     for(int pass=0;pass<3 && running;++pass) {
-        auto layout=pass==0 ? Scene::Layout::grid : Scene::Layout::finland;
+        const auto& mission=library.missions.at(library.diagnostic(pass==0?"default":"benchmark"));
+        mission.install();
+        auto layout=mission.layout;
         bool assisted=pass==1;
         Scene scene(layout);
+        mission.prepare(scene);
         Benchmark run(scene);
         auto& state=run.state;
         auto& v=state.vehicles.truck;
@@ -395,7 +398,7 @@ void benchmark(HWND window,gpu::Device& device) {
                 return p;
             };
             auto drive=[&](int){
-                for(int tick=0;tick<2;++tick) run.drive(assisted,assisted,assisted);
+                for(int tick=0;tick<2;++tick) run.drive(assisted,assisted,assisted,koivu::road);
             };
             phase(assisted ? "departure" : "stock_departure",200,drive,chase);
             phase(assisted ? "track" : "stock_track",3200,drive,chase,true);
@@ -412,7 +415,7 @@ void benchmark(HWND window,gpu::Device& device) {
     std::cout<<"Benchmark complete"<<std::endl;
 }
 #endif
-void play(HWND window,HDC dc,const data::Mission& mission,bool test,const char* signal) {
+void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const data::Mission& mission,bool test,const char* signal) {
 #ifndef TOP_VULKAN
     if(test) throw std::runtime_error("Benchmark requires Vulkan");
 #else
@@ -422,7 +425,7 @@ void play(HWND window,HDC dc,const data::Mission& mission,bool test,const char* 
     if(EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&monitor))
         std::cout<<"Primary display nominal Hz="<<monitor.dmDisplayFrequency<<std::endl;
     gpu::Device device(window);
-    if(test) return benchmark(window,device);
+    if(test) return benchmark(window,device,library);
     auto resolve=&device;
 #endif
     bool stable=shell::player || lightingProbe(resolve);
@@ -503,8 +506,9 @@ void play(HWND window,HDC dc,const data::Mission& mission,bool test,const char* 
             std::this_thread::sleep_until(now+std::chrono::microseconds(8333));
         if (now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
-            const auto& patrol=actors.get(infantry::patrolId);
-            const auto& guard=actors.get(infantry::guardId);
+            const infantry::Soldier absent{};
+            const auto& patrol=actors.size()>0?actors.get(infantry::patrolId):absent;
+            const auto& guard=actors.size()>1?actors.get(infantry::guardId):absent;
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
                      <<" patrolTick="<<patrol.phase<<" guardTick="<<guard.phase
                      <<" infantry="<<actors.active<<" waiting="<<patrol.waiting
@@ -564,9 +568,9 @@ int main(int argc,char** argv) try {
     options.read();
     fullscreen=options.full; pip=options.scope; muted=options.mute; metrics=options.stats;
 #endif
-    data::Library library("assets/package.json",options.mods?"Mods":"",true,options.disabled);
+    data::Library library("assets/package.json",(options.mods || !std::filesystem::is_regular_file("assets/package.json"))?"Mods":"",true,options.disabled);
     bool test=scene=="benchmark";
-    auto id=shell::player ? std::string(argv[2]) : "core."+(test ? std::string("island") : scene.empty() ? std::string("grid") : scene);
+    auto id=shell::player ? std::string(argv[2]) : library.diagnostic(scene);
     auto& mission=library.missions.at(id);
     mission.install();
     WNDCLASSW wc{};
@@ -600,7 +604,7 @@ int main(int argc,char** argv) try {
     context=wglCreateContext(dc);
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
 #endif
-    play(window,dc,mission,test,shell::player ? argv[3] : nullptr);
+    play(window,dc,library,mission,test,shell::player ? argv[3] : nullptr);
 } catch(const std::exception& error) {
     if(top::range::shell::player) MessageBoxW(nullptr,top::range::shell::wide(error.what()).c_str(),L"Unable to play",MB_ICONERROR);
     ClipCursor(nullptr);

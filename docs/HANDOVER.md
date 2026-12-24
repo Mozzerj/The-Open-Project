@@ -1,3 +1,25 @@
+# Two playable missions and public definitions · 24 December 2026
+
+The base Play list is Test range and Koivu. The test launcher now uses
+the same two package missions. Run the new benchmark before comparing
+performance. Existing user mods stay on disk. Migrate references to
+retired worlds and missions explicitly. No compatibility alias silently
+opens a different scene.
+
+See [the ledger](MIGRATION.md) for checks and the remaining fixed roles,
+roster, vehicle, UI and scripting boundaries. See [the package guide](PACKAGES.md)
+for new fields. Start tracing at src/content/catalog.hpp and
+src/range/content.hpp. src/range/structure.hpp feeds geometry to scene.hpp.
+The content and parity tests exercise a three-package chain, custom
+magazine, data-authored gearbox, order replay and an equivalent Koivu drive.
+Creator exports were exercised with Node. Native MSVC, physical GPU
+timings and the offline editor's visual layout still need Windows checks.
+
+A player-only mission with a helmet and no default rifle now runs. Next
+separate actor identity from patrol, guard and casualty behaviour, then
+test multiple actors with the same behaviour. Older entries below
+describe prior builds, including scenes no longer offered to players.
+
 # Shared package migration · 24 December 2026
 
 Start with [stage status](MIGRATION.md) and [field examples](PACKAGES.md).

@@ -88,7 +88,18 @@ struct ItemDefinition {
     Item role;
     ItemInfo data;
 };
+enum class Ammo { empty,ball,tracer };
+struct RoundProfile {
+    std::string key,name;
+    int grams;
+    float speed;
+    Ammo appearance;
+};
 struct StockPlan {
+    int mobileCount=2;
+    Capabilities wearer=loadout;
+    std::vector<RoundProfile> rounds;
+    std::map<std::string,std::vector<unsigned>> feeds;
     struct Entry { int definition; Store destination; };
     std::shared_ptr<const std::vector<ItemDefinition>> definitions;
     std::array<int,int(Item::count)> defaults{};
@@ -109,10 +120,11 @@ struct Transfer {
     bool operator==(const Transfer&) const = default;
 };
 enum class Result { ok,stale,unreachable,full,incompatible,busy,empty,blocked };
-enum class Ammo { empty,ball,tracer };
+// The high half identifies the immutable round definition after a transfer.
+// Zero in that half preserves the original standalone diagnostic fixtures.
 // Immutable range lot manifest. Tokens travel with the cartridge even
 // after a repack. Lot three starts with a tracer and repeats every fifth.
-using Cartridge=std::uint16_t;
+using Cartridge=std::uint32_t;
 constexpr Cartridge boxedBall=256,boxedTracer=316;
 constexpr Ammo ammoType(Cartridge token) {
     if(!token) return Ammo::empty;
@@ -148,9 +160,9 @@ struct Fittings {
 
 struct AmmoStore {
     int id;
-    static constexpr int capacity=60;
+    static constexpr int capacity=4096;
     int count{};
-    std::array<Cartridge,capacity> order{};
+    std::vector<Cartridge> order;
     bool operator==(const AmmoStore&) const = default;
 };
 static_assert([] {
@@ -183,6 +195,9 @@ protected:
     std::vector<Store> location;
     std::vector<Vec> ground;
 public:
+    int actorCount(bool casualty) const {
+        return (plan ? plan->mobileCount : 2)+int(casualty);
+    }
     Store where(int id) const { return location.at(id); }
     Vec placement(int id) const { return ground.at(id); }
     int definition(int id) const { return kinds.at(id); }
@@ -266,10 +281,21 @@ public:
         return {first({Store::optic,id})>=0,first({Store::muzzle,id})>=0,first({Store::rail,id})>=0};
     }
     Fittings fittings() const { return fittings(primary()); }
+    const RoundProfile* profile(Cartridge token) const {
+        return token>>16 ? &plan->rounds.at((token>>16)-1) : nullptr;
+    }
+    Ammo appearance(Cartridge token) const {
+        auto p=profile(token);
+        return p?p->appearance:ammoType(token);
+    }
+    int roundMass(int id,Cartridge token) const {
+        auto p=profile(token);
+        return p?p->grams:info(id).mass[int(ammoType(token))];
+    }
     Ammo nextRound(int id,int offset=0) const {
         if(!holdsAmmo(id) || offset<0) return Ammo::empty;
         auto& m=ammoStore(id);
-        return offset<m.count ? ammoType(m.order[m.count-offset-1]) : Ammo::empty;
+        return offset<m.count ? appearance(m.order[m.count-offset-1]) : Ammo::empty;
     }
     int grams(int id) const {
         if(kind(id)==Item::aid) {
@@ -280,8 +306,8 @@ public:
         int mass=info(id).grams;
         if(holdsAmmo(id)) {
             auto& store=ammoStore(id);
-            for(int i=0;i<store.count;++i) mass+=info(id).mass[int(ammoType(store.order[i]))];
-        } else mass+=info(id).mass[int(ammoType(chamber(id)))];
+            for(int i=0;i<store.count;++i) mass+=roundMass(id,store.order[i]);
+        } else mass+=roundMass(id,chamber(id));
         return mass;
     }
     int load(bool distribution=false,int host=Store::player) const {

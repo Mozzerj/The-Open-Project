@@ -47,8 +47,11 @@ public:
     template<class Resolver>
     Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh)
         : world(level),geometry(sight),primary(resolve,mesh,level.forest) {
+        if(level.vehicles) {
+            modelType=level.initialVehicle.type;
+            vehicleModel.emplace(modelType);
+        }
 #ifdef TOP_VULKAN
-        if(level.initialVehicle.spec().walkable && !resources.vehicle.empty()) (void)carrierAsset();
         if(resolve->surface) secondary=std::make_unique<Renderer>(resolve,mesh,level.forest,&primary);
 #endif
     }

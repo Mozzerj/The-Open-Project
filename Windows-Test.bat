@@ -6,14 +6,10 @@ set "TOP_PUSHED="
 set "TOP_ROOT=%~dp0"
 set "TOP_SCENE="
 if /i "%~1"=="benchmark" set "TOP_SCENE=benchmark"
-if /i "%~1"=="depot" set "TOP_SCENE=depot"
-if /i "%~1"=="dusk" set "TOP_SCENE=dusk"
 if /i "%~1"=="island" set "TOP_SCENE=island"
-if /i "%~1"=="finland" set "TOP_SCENE=finland"
-if /i "%~1"=="ridge" set "TOP_SCENE=ridge"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 33
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 34
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -134,9 +130,8 @@ if /i "%TOP_SCENE%"=="benchmark" echo 1080p pacing and mobility tests. Brief tea
 if not defined TOP_SCENE echo Shoot the yellow X on the right for a blast. The pale plates on the left are steel.
 echo Alt+Enter switches fullscreen. F3 displays local telemetry. The launcher will package results after the checks.
 if /i "%TOP_SCENE%"=="island" echo Koivu - Space to board the BTR. Follow the gravel track south. Stream to the east.
-if /i "%TOP_SCENE%"=="finland" echo Finland - stand clear of the side door. Space to open, lower step and climb. Walk to the front left seat. Space to drive.
-if /i not "%TOP_SCENE%"=="benchmark" if /i not "%TOP_SCENE%"=="finland" if /i not "%TOP_SCENE%"=="island" echo Press 1. Compare shoulder and leg hits. Fire quickly at separate ground positions to check overlapping dust.
-if /i not "%TOP_SCENE%"=="benchmark" if /i not "%TOP_SCENE%"=="finland" if /i not "%TOP_SCENE%"=="island" echo F6 freezes soldiers. F7 removes or restores them and their collision.
+if /i not "%TOP_SCENE%"=="benchmark" if /i not "%TOP_SCENE%"=="island" echo Press 1. Compare shoulder and leg hits. Fire quickly at separate ground positions to check overlapping dust.
+if /i not "%TOP_SCENE%"=="benchmark" if /i not "%TOP_SCENE%"=="island" echo F6 freezes soldiers. F7 removes or restores them and their collision.
 if not defined TOP_SCENE echo F5 wounded guard left of spawn. Scroll at chest, Space drag or carry, X emergency release.
 if not defined TOP_SCENE echo Door and cargo bay is past the stairs to the right. Tap Space or hold and move mouse.
 if /i not "%TOP_SCENE%"=="benchmark" echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB aim, LMB fire, R reload, Space interact, V jump, I inventory, hold T for scores, F9 reset, M mute. Tab releases the cursor. Esc closes inventory or exits.

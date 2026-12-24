@@ -42,25 +42,52 @@ int main() {
     std::ofstream(dir/"copy.json")<<R"({
         "id":"copy","version":"1","requires":{"core":"1"},
         "definitions":{
+            "minimal":{"kind":"loadout","crate_dl":10,"stock.0":"core.helmet head player"},
+            "solo":{"preset":"core.grid","actors":false,"casualty":false,"loadout":"copy.minimal"},
+            "orders":{"preset":"core.grid","at.0":"infantry off simulation freeze","at.1":"infantry on simulation run"},
             "truck":{"preset":"core.carrier"},
-            "world":{"preset":"core.finland_world","vehicle":"copy.truck"},
-            "mission":{"preset":"core.finland","world":"copy.world"},
+            "world":{"preset":"core.island_world","vehicle":"copy.truck"},
+            "mission":{"preset":"core.island","world":"copy.world"},
             "engine":{"preset":"core.carrier","part.tank.litres":90,"part.engine.ambient_c":-10,
                       "part.engine.loaded_lph":45,"part.engine.thermal_seconds":10},
-            "alt":{"preset":"core.finland_world","vehicle":"copy.engine"},
+            "alt":{"preset":"core.island_world","vehicle":"copy.engine"},
             "cold":{"preset":"copy.mission","world":"copy.alt"}
         }})";
     data::Library library("assets/package.json",dir);
-    auto stock=drive(library.missions.at("core.finland"));
+    {
+        auto& m=library.missions.at("copy.orders");
+        m.install();
+        auto scene=std::make_unique<Scene>(m.layout,false);
+        m.prepare(*scene);
+        auto test=std::make_unique<Benchmark>(*scene);
+        test->step();
+        check(!test->state.actors.active && test->state.actors.frozen,"Missing initial orders");
+        test->step();
+        check(test->state.actors.active && !test->state.actors.frozen,"Missing resume orders");
+        test->step({reset});
+        test->step();
+        check(!test->state.actors.active && test->state.actors.frozen,"Reset did not replay orders");
+    }
+    {
+        auto& m=library.missions.at("copy.solo");
+        m.install();
+        auto scene=std::make_unique<Scene>(m.layout,false);
+        m.prepare(*scene);
+        auto test=std::make_unique<Benchmark>(*scene);
+        for(int i=0;i<10;++i) test->step();
+        check(test->state.actors.size()==0 && test->state.inventory.count()==1 &&
+              !test->state.inventory.hasRifle(),"Minimal kit created hidden range fixtures");
+    }
+    auto stock=drive(library.missions.at("core.island"));
     check(stock==drive(library.missions.at("copy.mission")),"Package origin changed trajectory");
     // Optional paired runs alternate order to reduce warm-up bias.
     if(std::getenv("TOP_COMPARE_CONTENT")) for(int pass=0;pass<4;++pass) {
         for(int i=0;i<2;++i) {
-            auto id=(i+pass)%2 ? "core.finland" : "copy.mission";
+            auto id=(i+pass)%2 ? "core.island" : "copy.mission";
             check(stock==drive(library.missions.at(id)),"Repeated run diverged");
         }
     }
     auto modified=drive(library.missions.at("copy.cold"));
     check(std::get<1>(modified)>89 && std::get<2>(modified)!=std::get<2>(stock),"Engine override did not apply");
-    std::cout<<"PASS shared packaged Finland crew, drive, fuel and thermal state\n";
+    std::cout<<"PASS shared packaged Koivu crew, drive, fuel and thermal state\n";
 }

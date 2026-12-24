@@ -93,14 +93,14 @@ inline Ears spatialise(const Player& listener,Vec source,float level) {
     float pan=std::clamp(dotAudio(unit,listener.earAxis()),-1.f,1.f);
     float behind=std::max(0.f,-dotAudio(unit,listener.gaze()));
     float below=std::max(0.f,-dotAudio(unit,listener.viewUp()));
-    float gain=level*(1-.22f*behind)/(1+.035f*distance);
+    float gain=level*(1-.22f*behind)/(1+resources.rolloff*distance);
     Ears result;
     for (int ch=0;ch<2;++ch) {
         float side=ch ? pan : -pan;
         float shadow=std::max(0.f,-side);
         result.gain[ch]=gain*std::sqrt(.5f+.445f*side);
         result.lag[ch]=int(std::round(shadow*.00063f*sampleRate));
-        result.filter[ch]=1/(1+3.8f*shadow+2.4f*behind+.7f*below+.012f*distance);
+        result.filter[ch]=1/(1+3.8f*shadow+2.4f*behind+.7f*below+resources.absorption*distance);
     }
     return result;
 }

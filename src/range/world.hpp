@@ -44,7 +44,11 @@ struct World {
     DayCycle daylight{};
     // A small deterministic mission timeline. Only validated actions cross
     // this boundary. No file, process or native access during simulation.
-    struct Order { int tick; bool infantry; };
+    struct Order {
+        enum Target { infantry,simulation } target;
+        int tick;
+        bool enabled;
+    };
     std::shared_ptr<const std::vector<Order>> timeline;
     EquipmentRules equipment;
     std::optional<Vec> supplyAnchor;

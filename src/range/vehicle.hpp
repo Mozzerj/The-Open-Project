@@ -20,7 +20,8 @@ struct RigidState {
     bool operator==(const RigidState&) const = default;
 };
 struct Module { Vec center,half; int part; };
-enum class VehicleType { utility4x4,btr80 };
+// Compatibility spellings are reserved for diagnostic sources.
+enum class VehicleType { direct,walk,utility4x4=direct,btr80=walk };
 enum class Station { driver,commander,gunner,passenger };
 inline constexpr int maxSeats=10;
 using Loads=std::array<float,maxSeats>;
@@ -31,6 +32,10 @@ struct VehicleSpec {
         {{1.20f,.02f,.21f},1.14f,{.03f,.289f,.4f}},
         {{.50f,1.18f,1.68f},2.12f,{.32f,.04f,.35f}},
         {{.54f,1.18f,2.54f},1.39f,{.47f,.026f,.28f}}}};
+    std::vector<float> gears{2.66f,1.78f,1.3f,1.f,.74f};
+    float reverse=2.9f,downshift=.2f,upshift=.6f;
+    std::array<float,8> steering{},parkingTorque{};
+    std::array<float,4> driveWeights{};
     float capacityAh{},initialAh{},startAh{},chargeA{};
     float suspensionMin=.16f,suspensionMax=.51f,sag=.115f,damping=1.5f,maxSteer=.56f;
     float aisleHalf=.955f,aisleRear=-1.4f,aisleFront=1.65f;
@@ -169,8 +174,8 @@ struct Truck {
     }
     static constexpr int id=20001;
     RigidState body{{{1,.89f,23}}};
-    VehicleType type=VehicleType::utility4x4;
-    const VehicleSpec& spec() const { return type==VehicleType::btr80 ? carrier : utility; }
+    VehicleType type=VehicleType::direct;
+    const VehicleSpec& spec() const { return type==VehicleType::walk ? carrier : utility; }
     std::array<WheelState,8> wheels{};
     std::array<int,maxSeats> occupants{};
     std::array<float,11> condition{1,1,1,1,1,1,1,1,1,1,1};
@@ -194,7 +199,7 @@ struct Truck {
     int reversing{};
     int gear{},direction=1,cargo=-1;
     bool running{},low{},locked{},soft{},park=true,external{};
-    Truck() : Truck(VehicleType::utility4x4,{1,.89f,23}) {}
+    Truck() : Truck(VehicleType::direct,{1,.89f,23}) {}
     Truck(VehicleType model,Vec origin) : type(model) {
         body.pose.o=origin;
         temperatureC=spec().ambientC;

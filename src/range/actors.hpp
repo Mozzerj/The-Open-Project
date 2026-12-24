@@ -160,7 +160,7 @@ public:
     bool active=true,frozen=false,pending=false;
     explicit Actors(Batch* pool=nullptr) : Actors(pool,false,Inventory{}) {}
     Actors(Batch* pool,bool casualty,const Inventory& inventory)
-        : workers(pool),count(casualty ? roster.size() : roster.size()-1) { restart(inventory); }
+        : workers(pool),count(inventory.actorCount(casualty)) { restart(inventory); }
 
     void restart(const Inventory& inventory=Inventory{}) {
         conditions={};
@@ -189,6 +189,7 @@ public:
         }
         publish();
     }
+    std::size_t size() const { return count; }
     PersistentId identity(Handle h) const {
         auto row=store.get(h);
         return row ? row->id : 0;
@@ -222,7 +223,7 @@ public:
         return {};
     }
     void rescueDrill(const World& world,const Player& player) {
-        if(!active || frozen) return;
+        if(count<2 || !active || frozen) return;
         auto h=handle(guardId);
         auto& state=conditions[h.slot];
         if(!state.patient.wounds.empty() || state.attached) return;
@@ -251,7 +252,7 @@ public:
         if(s.motion) return *s.motion;
         CharacterMotion m;
         m.feet=s.feet();
-        m.yaw=s.role==Role::guard ? -.48f : s.phase<800 ? pi : 0.f;
+        m.yaw=s.role==Role::guard ? human.guardYaw : human.patrolYaw+(s.phase<cycleTicks/2 ? pi : 0.f);
         m.physical=conditions[byHost(host)->slot].patient.vitals.capabilities();
         return m;
     }
@@ -278,7 +279,7 @@ public:
     }
     const MedicalRoster& medical() const { return conditions; }
     const Medical& condition(PersistentId id) const { return conditions[handle(id).slot]; }
-    int footPhase() const { return active && !get(patrolId).motion && !condition(patrolId).fall.active() ? get(patrolId).phase : -1; }
+    int footPhase() const { return count && active && !get(patrolId).motion && !condition(patrolId).fall.active() ? get(patrolId).phase : -1; }
     BodyView view() const {
         if(!active) return {};
         return {std::span<const Body>(published).first(count),published.front().handle.world,revision};
@@ -380,7 +381,7 @@ public:
                 auto& m=next.motion.emplace(current.motion.value_or(CharacterMotion{}));
                 if(!current.motion) {
                     m.feet=current.feet();
-                    m.yaw=current.role==Role::guard ? -.48f : current.phase<800 ? pi : 0.f;
+                    m.yaw=current.role==Role::guard ? human.guardYaw : human.patrolYaw+(current.phase<cycleTicks/2 ? pi : 0.f);
                 }
                 m.physical=patient.vitals.capabilities();
                 m.packed=next.kit.bag>=0;

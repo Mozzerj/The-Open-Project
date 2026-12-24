@@ -185,8 +185,10 @@ struct RigidWorld {
         settings.mController=drive;
         drive->mEngine.mMinRPM=spec->idleRpm;
         drive->mEngine.mMaxRPM=spec->maxRpm;
-        drive->mTransmission.mShiftDownRPM=spec->idleRpm+.2f*(spec->maxRpm-spec->idleRpm);
-        drive->mTransmission.mShiftUpRPM=spec->idleRpm+.6f*(spec->maxRpm-spec->idleRpm);
+        drive->mTransmission.mGearRatios.assign(spec->gears.begin(),spec->gears.end());
+        drive->mTransmission.mReverseGearRatios[0]=-spec->reverse;
+        drive->mTransmission.mShiftDownRPM=spec->idleRpm+spec->downshift*(spec->maxRpm-spec->idleRpm);
+        drive->mTransmission.mShiftUpRPM=spec->idleRpm+spec->upshift*(spec->maxRpm-spec->idleRpm);
         drive->mDifferentials.resize(v.spec().count/2);
         settings.mAntiRollBars.resize(v.spec().count/2);
         for(int i=0;i<v.spec().count;++i) {
@@ -202,8 +204,8 @@ struct RigidWorld {
             float stiffness=mass*9.81f/spec->sag;
             wheel->mSuspensionSpring={ESpringMode::StiffnessAndDamping,stiffness,spec->damping*std::sqrt(stiffness*mass)};
             wheel->mInertia=.5f*v.spec().wheelKg*wheel->mRadius*wheel->mRadius;
-            wheel->mMaxSteerAngle=i<2 ? spec->maxSteer : i<4 ? v.spec().secondSteer : 0;
-            wheel->mMaxHandBrakeTorque=i<v.spec().count/2 ? 0 : v.spec().parking;
+            wheel->mMaxSteerAngle=spec->authored ? spec->steering[i] : i<2 ? spec->maxSteer : i<4 ? v.spec().secondSteer : 0;
+            wheel->mMaxHandBrakeTorque=spec->authored ? spec->parkingTorque[i] : i<v.spec().count/2 ? 0 : v.spec().parking;
             wheel->mMaxBrakeTorque=v.spec().brake;
             settings.mWheels.push_back(wheel);
             if(i%2==0) {
@@ -211,7 +213,7 @@ struct RigidWorld {
                 auto& bar=settings.mAntiRollBars[i/2];
                 axle.mLeftWheel=bar.mLeftWheel=i;
                 axle.mRightWheel=bar.mRightWheel=i+1;
-                axle.mEngineTorqueRatio=2.f/v.spec().count;
+                axle.mEngineTorqueRatio=spec->authored ? spec->driveWeights[i/2] : 2.f/v.spec().count;
             }
         }
         suspension=new VehicleConstraint(*chassis,settings);

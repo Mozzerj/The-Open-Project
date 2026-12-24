@@ -183,7 +183,8 @@ struct RangeState {
         else if(scene.timeline) {
             while(nextOrder<scene.timeline->size() && scene.timeline->at(nextOrder).tick<=contacts.tick) {
                 const auto& order=scene.timeline->at(nextOrder++);
-                in.toggleInfantry=actors.active!=order.infantry;
+                if(order.target==World::Order::infantry) in.toggleInfantry=actors.active!=order.enabled;
+                else in.toggleFreeze=actors.frozen==order.enabled;
             }
         }
         if(objects.empty() || (in.keys&reset)) objects=scene.initial;

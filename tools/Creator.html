@@ -28,6 +28,7 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 <nav>
 <section><h2>01 &nbsp; Package</h2>
 <label>Package ID<input id="author" value="north" maxlength="48"></label>
+<label>Load standalone presets<input id="source" type="file" accept=".json"></label>
 <label>Preset<select id="preset"></select></label>
 <label>Display name<input id="title" value="Patrol helmet"></label>
 <button id="reset">Reset to preset</button>
@@ -71,15 +72,26 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 </main>
 <script>
 "use strict";
-const core=/*PRESETS*/{};
+const installed=/*PRESETS*/{};
+let sourcePackage,presets,links,namespace;
+const local=id=>{
+  assert(id.startsWith(namespace),"Missing preset dependency "+id);
+  return id.slice(namespace.length);
+};
 const $=id=>document.getElementById(id);
 const assert=(condition,msg)=>{if(!condition) throw Error(msg)};
 const valid=id=>/^[a-z][a-z0-9_-]{0,47}$/.test(id);
-const resolve=key=>{
-  const definition=core[key];
+const resolve=(key,depth=0)=>{
+  assert(depth<32,"Preset chain too deep or cyclic");
+  const definition=presets[key];
   assert(definition,"Unknown base preset");
   const {preset,...fields}=definition;
-  return {...(preset?resolve(preset.slice(5)):{}),...fields};
+  const result={...(preset?resolve(local(preset),depth+1):{}),...fields};
+  for(const k of Object.keys(fields)) if(k.startsWith("remove.")){
+    for(const part of Object.keys(result)) if(part.startsWith("part."+k.slice(7)+".")) delete result[part];
+    delete result[k];
+  }
+  return result;
 };
 const types={battery:{capacity_ah:65,charge_ah:60,start_ah:.15,charge_a:8},wheel:{input:"drive",x:0,y:0,z:0},tank:{litres:74},engine:{input:"tank",torque_nm:820,idle_rpm:1000,max_rpm:6000,idle_lph:1.152,
  loaded_lph:17.568,ambient_c:15,operating_c:92,thermal_seconds:180},transmission:{input:"engine",ratio:16},
@@ -100,7 +112,7 @@ function render(){
   const assembly=edit.kind==="assembly", world=edit.kind==="world", drive=edit.kind==="vehicle";
   $("tree").hidden=$("geometry").hidden=!(drive||world||assembly);
   $("bench").hidden=!(assembly||drive);
-  $("visual").hidden=!(edit.kind==="item" || drive&&edit.entry==="walk");
+  $("visual").hidden=!(edit.kind==="item" || drive);
   $("kind").replaceChildren();
   for(const type of assembly?Object.keys(types).filter(k=>k!=="wheel"):drive?["box","seat","wheel"]:["box"]) option($("kind"),type);
   $("parts").replaceChildren();
@@ -113,7 +125,7 @@ function render(){
   }
   $("heading").textContent=active||$("preset").value.replaceAll("_"," ");
   $("props").replaceChildren();
-  $("remove").hidden=!active || prefix(active)+"type" in base;
+  $("remove").hidden=!active;
   for(const [k,v] of Object.entries(edit)){
     if(active?!k.startsWith(prefix(active)):k.startsWith("part.")) continue;
     const name=k.slice(prefix(active).length);
@@ -122,12 +134,12 @@ function render(){
     const label=document.createElement("label");
     label.textContent=name.replaceAll("_"," ");
     let input=document.createElement("input");
-    if(name==="starter" || name==="input" || (typeof v==="string" && v.startsWith("core."))){
+    if(name==="starter" || name==="input" || (typeof v==="string" && v.startsWith(namespace) && !v.includes(" "))){
       input=document.createElement("select");
       if(name==="starter" || name==="input"){
         for(const id of ids()) if(field(id,"type")===(name==="starter"?"battery":sources[field(active,"type")])) option(input,id);
       } else {
-        for(const id of Object.keys(core)) if(resolve(id).kind===resolve(v.slice(5)).kind) option(input,"core."+id);
+        for(const id of Object.keys(presets)) if(resolve(id).kind===resolve(local(v)).kind) option(input,namespace+id);
       }
     } else if(typeof v==="boolean"){
       input=document.createElement("select");option(input,"true");option(input,"false");
@@ -186,13 +198,15 @@ function inspect(){
 }
 function build(){
   const ns=$("author").value,key=$("preset").value,name=$("title").value.trim();
-  assert(valid(ns)&&ns!=="core","Choose a lower-case package ID other than core");
+  assert(valid(ns)&&ns!==sourcePackage.id,"Choose a distinct lower-case package ID");
   assert(name&&!/[\x00-\x1f]/.test(name),"Give your creation a single-line name");
-  const entry={preset:"core."+key,name};
+  const entry={preset:namespace+key,name};
   for(const [k,v] of Object.entries(edit)){
     if(typeof v==="number") assert(Number.isFinite(v),"Check "+k);
     if(v!==base[k]) entry[k]=v;
   }
+  for(const k of Object.keys(base)) if(k.startsWith("part.") && !(k in edit))
+    entry["remove."+k.split(".")[1]]=true;
   if(edit.kind==="vehicle") assert(ids().filter(i=>field(i,"type")==="wheel").length%2===0,"Add wheels in pairs");
   const d={asset:entry},ref=ns+".asset";
   if(!$("visual").hidden){
@@ -206,34 +220,35 @@ function build(){
   if(kind!=="assembly"&&kind!=="mission"){
     const grid=!["tree","vegetation","surfaces"].includes(kind) && !(kind==="vehicle"&&edit.entry==="walk") &&
       !(kind==="world"&&["finland","island"].includes(edit.layout));
-    const mission=d.play={preset:grid?"core.grid":"core.island",name};
+    const mission=d.play={preset:grid?links.grid:links.island,name};
     if(kind==="item"||kind==="ammunition"){
-      if(kind==="ammunition") d.weapon={preset:"core.rifle",[key]:ref};
-      d.kit={preset:"core.kit",["item."+(edit.role||"rifle")]:kind==="item"?ref:ns+".weapon"};
+      if(kind==="ammunition") d.weapon={preset:links.rifle,[key]:ref};
+      d.kit={preset:links.kit,["item."+(edit.role||"rifle")]:kind==="item"?ref:ns+".weapon"};
       mission.loadout=ns+".kit";
     } else if(kind==="world") {
       mission.world=ref;
       if(edit.layout==="flat") mission.actors=false;
     } else if(kind==="object") {
-      d.map={preset:"core.sandbox_world","object.case":ref};
-      if(edit.support) d.map["object.base"]="core."+edit.support;
-      if(edit.support) entry.support="base";
+      d.map={preset:links.grid_world,["object."+key]:ref};
       mission.world=ns+".map";mission.actors=false;
+    } else if(kind==="structure"){
+      d.map={preset:links.grid_world,[key]:ref};
+      mission.world=ns+".map";
     } else if(kind==="vehicle"||kind==="vegetation"||kind==="surfaces"||kind==="tree"){
-      d.map={preset:grid?"core.grid_world":"core.island_world"};
+      d.map={preset:grid?links.grid_world:links.island_world};
       if(kind==="tree"){
-        d.stand={preset:"core.spruce",[key]:ref};d.map.forest=ns+".stand";
+        d.stand={preset:links.spruce,[key]:ref};d.map.forest=ns+".stand";
       } else d.map[kind==="vegetation"?"forest":kind]=ref;
       mission.world=ns+".map";
     } else if(["skeleton","medical","animation"].includes(kind)){
       const link={skeleton:"rig",medical:"medicine",animation:"motion"}[kind];
-      d.person={preset:"core.human",[link]:ref};mission.character=ns+".person";
+      d.person={preset:links.human,[link]:ref};mission.character=ns+".person";
     } else if(kind==="faction"){
-      d.team={preset:"core.team",guard_faction:ref};mission.roster=ns+".team";
+      d.team={preset:links.team,guard_faction:ref};mission.roster=ns+".team";
     } else if(kind==="loadout") mission.loadout=ref;
     else mission[kind]=ref;
   }
-  return {id:ns,version:"1",requires:{core:"1"},definitions:d};
+  return {id:ns,version:"1",requires:{[sourcePackage.id]:sourcePackage.version},definitions:d};
 }
 function draw(){
   const ctx=$("plot").getContext("2d");
@@ -288,20 +303,26 @@ $("fit").onclick=guard(()=>{
   render();
 });
 $("remove").onclick=guard(()=>{
-  assert(!ids().some(i=>field(i,"input")===active),"Reconnect dependent parts first");
-  if(edit.kind==="vehicle") assert(field(active,"slot")===ids().filter(i=>field(i,"type")===field(active,"type")).length-1,"Remove the last part of this type first");
+  assert(!ids().some(i=>(field(i,"input")===active || field(i,"starter")===active)),"Reconnect dependent parts first");
+  if(edit.kind==="vehicle" && field(active,"slot")!==undefined) assert(field(active,"slot")===ids().filter(i=>field(i,"type")===field(active,"type")).length-1,"Remove the last part of this type first");
   for(const k of Object.keys(edit)) if(k.startsWith(prefix(active))) delete edit[k];
   active="";render();
 });
 $("reopen").onchange=guard(async()=>{
   const p=JSON.parse(await $("reopen").files[0].text());
   const {preset,name,model,...changes}=p.definitions.asset;
-  const key=preset.slice(5);
+  assert(p.requires?.[sourcePackage.id]===sourcePackage.version,"Load the matching preset package first");
+  const key=local(preset);
   assert([...$("preset").options].some(o=>o.value===key),"Choose a package exported by this creator");
   $("preset").value=key;blank(key);
   $("author").value=p.id;$("title").value=name;
   $("model").value=p.definitions.art?.path||"";$("plain").checked=model==="";
-  edit={...base,...changes};render();
+  edit={...base,...changes};
+  for(const k of Object.keys(changes)) if(k.startsWith("remove.")){
+    for(const part of Object.keys(edit)) if(part.startsWith("part."+k.slice(7)+".")) delete edit[part];
+    delete edit[k];
+  }
+  render();
 });
 $("save").onclick=guard(()=>{
   const data=build();inspect();
@@ -313,11 +334,34 @@ $("add").onclick=guard(add);
 $("reset").onclick=()=>blank();
 $("preset").onchange=()=>blank();
 for(const k of ["author","title","throttle","model","plain"]) $(k).oninput=update;
-for(const k of Object.keys(core)){
-  const r=resolve(k);
-  if(r.kind!=="resource") option($("preset"),k,r.kind+" / "+k);
+// Validate all choices before replacing the open project. This works offline
+// even when the package has a different namespace and version.
+function loadPresets(pack){
+  assert(pack.definitions && pack.authoring && valid(pack.id) && typeof pack.version==="string",
+    "Choose a standalone package with authoring references");
+  const prior=[sourcePackage,presets,links,namespace];
+  let choices=[],first;
+  try{
+    sourcePackage=pack;presets=pack.definitions;links=pack.authoring;namespace=pack.id+".";
+    for(const k of Object.keys(presets)){
+      const r=resolve(k);
+      if(r.kind!=="resource") choices.push([k,r.kind+" / "+k]);
+    }
+    for(const id of Object.values(links)) resolve(local(id));
+    first=links.helmet?local(links.helmet):choices[0]?.[0];
+    assert(first,"No editable presets");
+  }catch(e){[sourcePackage,presets,links,namespace]=prior;throw e}
+  $("preset").replaceChildren();
+  for(const [k,label] of choices) option($("preset"),k,label);
+  $("preset").value=first;
+  blank(first);
 }
-if(core.helmet){$("preset").value="helmet";blank();$("title").value="Patrol helmet";update()}
-else error(Error("Open Creator.html from the built Game folder to use the installed presets."));
+$("source").onchange=guard(async()=>{
+  const file=$("source").files[0];
+  assert(file.size<=4194304,"Manifest exceeds 4 MiB");
+  loadPresets(JSON.parse(await file.text()));
+});
+if(installed.definitions) loadPresets(installed);
+else error(Error("Load a standalone preset package or open Creator from the built Game folder."));
 </script>
 </html>

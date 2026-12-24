@@ -215,36 +215,13 @@ struct Scene : Shapes<SceneOutput> {
             supply.sleeping=true;
             world.initial.push_back(supply);
         } else fixedCase(casePart);
-        constexpr unsigned frame=0x414440;
-        for(int side:{-1,1}) {
-            for(int j=0;j<5;++j) {
-                float x=side*(2.2f+4.4f*j);
-                for(int k=0;k<4;++k) {
-                    box(x,k*.95f,-34.f-k*.24f,4.37f,.94f,1.45f,0x80775a,true);
-                    for(float d:{-1.94f,0.f,1.94f})
-                        box(x+d,k*.95f,-33.26f-k*.24f,.055f,.94f,.06f,frame);
-                }
-            }
-            const float railX=21.f*float(side);
-            for(int j=0;j<8;++j) {
-                float z=9-j*6.f;
-                box(railX,0,z,.13f,1.38f,.13f,frame,true);
-                box(railX,1.18f,z,.14f,.15f,.14f,0xe2b554);
-                if(j<7) box(railX,.83f,z-3,.045f,.045f,6,frame);
-            }
-            for(float z:{-10.f,-25.f}) {
-                Vec c=Score::centre((z<-20 ? 2 : 0)+(side>0));
-                box(c.x,0,c.z,.095f,1.14f,.09f,frame,true);
-                box(c.x,c.y-Score::half,c.z,2*Score::half,2*Score::half,.065f,0xe4dfc6,true,8,Surface::panel);
-            }
+        place(resources.packaged ? resources.targets : diagnosticStructure("targets"));
+    }
+    void place(const Structure& rows) {
+        for(auto& b:rows) {
+            if(b.container) container(b.x,b.y,b.z,b.colour);
+            else box(b.x,b.y,b.z,b.w,b.h,b.d,b.colour,b.solid,float(b.material),Surface(b.surface));
         }
-        for(float x:{-11.f,-8.f,-5.f}) {
-            box(x,0,-6,.11f,1.45f,.14f,frame,true);
-            box(x,.94f,-6,.72f,.89f,.14f,0xced2cd,true,13,Surface::steel);
-            box(x,1.83f,-6,.36f,.29f,.14f,0xced2cd,true,13,Surface::steel);
-        }
-        box(8.5f,0,-6,.12f,1.05f,.14f,frame,true);
-        box(8.5f,.85f,-6,1.44f,1.44f,.135f,0x252622,true,12,Surface::demonstration);
     }
     template<class Part>
     static void fixedCase(Part casePart) {
@@ -318,7 +295,7 @@ struct Scene : Shapes<SceneOutput> {
     }
     void gridBay() {
         world.vehicles=world.externalCamera=true;
-        if(resources.walkable==1) world.initialVehicle=Truck(VehicleType::btr80,{1,1.033f,23});
+        if(resources.walkable==1) world.initialVehicle=Truck(VehicleType::walk,{1,1.033f,23});
         world.injuryDrill=true;
         world.casualty=true;
         // Replace one patch of the grid with the same bank used for support.
@@ -376,45 +353,7 @@ struct Scene : Shapes<SceneOutput> {
         }
         rangeBay();
         handlingBay();
-        constexpr unsigned slate=0x465562,light=0xc3ced0,orange=0xc28b4a,blue=0x668681;
-        // Keep the existing firing lines and actor routes clear.
-        auto block=[&](float x,float z,float w,float h,float d,unsigned tint) {
-            box(x,0,z,w,h,d,slate,true,17);
-            box(x,h-.085f,z,w+.008f,.085f,d+.008f,tint,false,17);
-        };
-        for(int i=0;i<4;++i) {
-            block(-6.f-i*2.7f,10,2,.5f+i*.38f,.48f,blue);
-            block(6.5f+i*2.5f,9-i*2.f,1.4f,1.25f+i*.44f,1.4f,orange);
-        }
-        // Window and a low rail. Detection uses the same solids as
-        // every other object, with no authored traversal markers.
-        for(float x:{-7.25f,-4.75f}) block(x,4,1.1f,2.65f,.34f,light);
-        block(-6,4,1.4f,.86f,.34f,blue);
-        box(-6,2.12f,4,1.4f,.53f,.34f,light,true,17);
-        block(-10,4,2.4f,.81f,.18f,light);
-        // Stairs, landing, and two doorway widths for movement tests.
-        for(int i=0;i<10;++i) block(12,15-i*.42f,2.4f,(i+1)*.2f,.42f,i==9 ? orange : light);
-        block(12,9.65f,2.4f,2,2.72f,orange);
-        for(int side:{-1,1}) {
-            float x=side*16.f;
-            for(int j:{-1,1}) block(x+j*(side<0 ? 1.22f : 1.46f),-2,1.5f,2.25f,.35f,light);
-            box(x,2.25f,-2,side<0 ? 3.94f : 4.42f,.35f,.35f,side<0 ? blue : orange,true,17);
-        }
-        for(int i=0;i<3;++i) {
-            float z=14.f-i*3.f;
-            for(float x:{-11.2f,-8.8f}) block(x,z,.22f,.75f+i*.27f,1.5f,blue);
-            box(-10,.75f+i*.27f,z,2.62f,.16f,1.5f,light,true,17);
-        }
-        // Vehicle circuit north of the supply line. Split bumps exercise each axle.
-        for(int i=0;i<5;++i) block(i%2 ? -1.4f : 1.4f,32.f+i*2.6f,2.65f,.09f,.58f,blue);
-        for(float x:{4.f,12.f,20.f}) for(float z:{43.f,85.f})
-            block(x,z,.17f,.78f,.17f,orange);
-        for(int i=0;i<8;++i) for(float side:{-1.f,1.f})
-            block(side*3.45f,30.f+i*10,.14f,.75f,.14f,i%2 ? light : orange);
-        for(int side:{-1,1}) {
-            container(side*9.f,0,25,side<0 ? 0x486d70 : 0xba7140);
-            block(side*5.f,28,3.5f,1.2f,.55f,light);
-        }
+        place(resources.packaged ? resources.obstacles : diagnosticStructure("obstacles"));
     }
     void winterForest(bool expanded) {
         auto& area=world.soilArea;
@@ -428,7 +367,7 @@ struct Scene : Shapes<SceneOutput> {
         area.classify=expanded ? koivu::material : finland::material;
         Soil ground;
         ground.area=area;
-        world.initialVehicle=Truck(resources.walkable==0?VehicleType::utility4x4:VehicleType::btr80,{0,ground.ground(0,-166)+(resources.walkable==0?.89f:1.033f),-166});
+        world.initialVehicle=Truck(resources.walkable==0?VehicleType::direct:VehicleType::walk,{0,ground.ground(0,-166)+(resources.walkable==0?.89f:1.033f),-166});
         world.start={3.4f,ground.ground(3.4f,-173),-173};
         world.heading=-2.72f;
         auto road=std::make_shared<std::vector<std::array<Vec,3>>>();
@@ -444,7 +383,7 @@ struct Scene : Shapes<SceneOutput> {
         }
         if(expanded && visuals) for(int z=-radius;z<radius;z+=2) {
             float a=koivu::channel(float(z)),b=koivu::channel(float(z+2));
-            Vec p{a,-.92f,float(z)},q{b,-.92f,float(z+2)},side{12,0,0};
+            Vec p{a,-.92f,float(z)},q{b,-.92f,float(z+2)},side{resources.streamWidth*.5f,0,0};
             MeshOutput::tri(p-side,p+side,q+side,rgb(0x446470),39);
             MeshOutput::tri(p-side,q+side,q-side,rgb(0x446470),39);
         }
@@ -457,13 +396,13 @@ struct Scene : Shapes<SceneOutput> {
             if(resources.density==0) return;
             if(expanded && (koivu::bank(x,z)<7 || verge(x,z)<5.9f || surface(x,z)<-.4f)) return;
             if(area.contains(x,z) && verge(x,z)<(z<-158 ? 8.f : 5.6f)) return;
-            float y=surface(x,z),scale=(.68f+.57f*random())*resources.scale,chance=random();
+            float y=surface(x,z),scale=(resources.minScale+(resources.maxScale-resources.minScale)*random())*resources.scale,chance=random();
             int species=0;
             while(species<3 && chance>=resources.threshold[species]) ++species;
             // Preserve the authored stand positions and RNG stream across detail changes.
             unsigned placement=seed>>8;
             int variant=int(placement%unsigned(species==2 ? 3 : species==3 ? 1 : 5));
-            if(species<2 && placement%11==0) scale*=.38f;
+            if(species<2 && placement%resources.youngEvery==0) scale*=resources.youngScale;
             trees->push_back({{x,y,z},scale,random()*6.283f,species,variant});
             float r=resources.radius[species]*scale,h=resources.heights[species]*scale;
             bool draw=visuals;
@@ -567,11 +506,12 @@ struct Scene : Shapes<SceneOutput> {
         visuals=draw;
         for(auto& b:resources.blocks) box(b.x,b.y-b.h/2,b.z,b.w,b.h,b.d,b.colour,true);
         if(layout!=Layout::grid) placeObjects();
+        if(layout!=Layout::grid && layout!=Layout::range) { place(resources.targets); place(resources.obstacles); }
         if(layout==Layout::flat) {
             quad({-120,0,-120},{-120,0,120},{120,0,120},{120,0,-120},rgb(0x83888a),16);
             world.rangeActors=false;
             world.vehicles=world.externalCamera=resources.walkable>=0;
-            if(resources.walkable==1) world.initialVehicle=Truck(VehicleType::btr80,{1,1.033f,23});
+            if(resources.walkable==1) world.initialVehicle=Truck(VehicleType::walk,{1,1.033f,23});
             return;
         }
         if(layout==Layout::finland || layout==Layout::island) {

@@ -20,7 +20,7 @@ struct Workspace {
 }
 int main() {
     data::Library official;
-    check(official.missions.size()==7,"Stock mission count");
+    check(official.missions.size()==2 && official.diagnostic("")=="core.grid" && official.diagnostic("benchmark")=="core.island","Stock mission count");
     auto& grid=official.missions.at("core.grid");
     grid.install();
     for(size_t i=0;i<items.size();++i) {
@@ -51,9 +51,22 @@ int main() {
     std::string text{std::istreambuf_iterator<char>(input),{}};
     for(size_t i=0;(i=text.find("\"core",i))!=text.npos;i+=5) text.replace(i,5,"\"north");
     std::ofstream(folder/"package.json")<<text;
+    // Only the test creates these worlds. A second mod derives through the
+    // first without restating the original dependency or its asset paths.
+    std::ofstream(folder.parent_path()/"fixture.json")<<R"({
+      "id":"fixture","version":"1","requires":{"north":"1"},"definitions":{
+        "flat":{"kind":"world","layout":"flat","seed":417,"terrain":"north.atlas",
+                "surfaces":"north.surfaces","vehicle":"north.six_wheel",
+                "vehicle_x":2,"vehicle_z":19,"object.case":"north.load0"},
+        "workshop":{"preset":"north.grid","world":"fixture.flat","actors":false,"casualty":false},
+        "training":{"preset":"north.grid","loadout":"north.variant_kit"}}})";
+    std::ofstream(folder.parent_path()/"third.json")<<R"({
+      "id":"third","version":"1","requires":{"fixture":"1"},"definitions":{
+        "session":{"preset":"fixture.workshop","hour":8}}})";
     data::Library alternate(temp.path/"absent.json",folder.parent_path());
     check(!alternate.catalog.packages.contains("core"),"Base package was still loaded");
-    auto& workshop=alternate.missions.at("north.sandbox");
+    check(alternate.diagnostic("")=="north.grid" && alternate.diagnostic("benchmark")=="north.island","Namespace-specific shortcut");
+    auto& workshop=alternate.missions.at("third.session");
     workshop.install();
     auto flat=std::make_unique<Scene>(workshop.layout,false);
     workshop.prepare(*flat);
@@ -67,7 +80,7 @@ int main() {
     truckCopy.chargeAh=2;
     truckCopy.startEngine();
     check(truckCopy.running && truckCopy.chargeAh<2 && !flat->world.initialVehicle.running,"Starter isolation");
-    auto& dusk=alternate.missions.at("north.dusk");
+    auto& dusk=alternate.missions.at("fixture.training");
     dusk.install();
     Inventory mixed(true);
     int worn=mixed.first(Store::head),spare=mixed.count()-1;
@@ -97,9 +110,14 @@ int main() {
         "helmet":{"preset":"core.helmet","name":"Patrol helmet","grams":1250},
         "round":{"preset":"core.ball","speed_mps":530,"grams":14},
         "carbine":{"preset":"core.rifle","interval_ticks":15,"ball":"north.round"},
-        "kit":{"preset":"core.kit","item.helmet":"north.helmet","item.rifle":"north.carbine"},
+        "marker":{"preset":"core.tracer","grams":17,"speed_mps":305,"name":"Marker"},
+        "drum":{"preset":"core.mag","rounds":90},
+        "kit":{"preset":"core.kit","item.helmet":"north.helmet","item.rifle":"north.carbine",
+               "item.mag":"north.drum","feed.0":"ball north.marker"},
+
         "truck":{"preset":"core.carrier","model":"","part.engine.max_rpm":5100,"part.tank.litres":99,
-                 "part.gearbox.ratio":9,"part.wheel0.z":2.37,"part.drive.brake_nm":9990,"part.upper.angle_rad":2,"part.seat0.x":0.39},
+                 "part.gearbox.ratio":9,"part.wheel0.z":2.37,"part.drive.brake_nm":9990,"part.gearbox.forward":"4 2 1",
+                 "part.wheel0.drive_weight":0,"part.wheel2.steer_rad":0.1,"part.upper.angle_rad":2,"part.seat0.x":0.39},
         "forest":{"preset":"core.spruce","density":0.32},
         "world":{"preset":"core.island_world","vehicle":"north.truck","forest":"north.forest","seed":15},
         "demo":{"preset":"core.island","loadout":"north.kit","world":"north.world","hour":7},
@@ -113,6 +131,14 @@ int main() {
     Truck truck(VehicleType::btr80,{});
     check(truck.fuel==99 && truck.spec().maxRpm==5100 && truck.spec().finalDrive==9 &&
           truck.spec().mounts[0].z==2.37f && truck.spec().brake==9990 && truck.spec().seats[0].x==.39f && truck.spec().hinges[0].angle==2 && resources.vehicle.empty(),"Vehicle");
+    check(truck.spec().gears.size()==3 && truck.spec().steering[2]==.1f &&
+          truck.spec().driveWeights[0]==0 && truck.spec().driveWeights[1]>.32f,"Drive overrides");
+    Inventory custom;
+    auto marker=custom.profile(custom.chamber());
+    check(custom.loaded()==89 && marker && marker->key=="north.marker" && marker->speed==305 &&
+          marker->grams==17 && marker->appearance==Ammo::tracer && custom.nextRound(0)==Ammo::ball,
+          "Custom magazine or cartridge lost at chambering");
+    check(custom.grams(0)==custom.info(0).grams+45*14+44*17,"Loaded magazine mass");
     UtilityModel fallback(truck.type);
     std::vector<infantry::BodyVertex> output;
     fallback.append(output,truck,false);
@@ -144,6 +170,11 @@ int main() {
     }
     auto bad=mods/"bad.json";
     for(auto text:{
+        R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
+             "test":{"preset":"core.grid","at.20":"infantry on infantry off"}}})",
+        R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
+             "bad":{"preset":"core.utility","part.gearbox.forward":"1 2 3"}}})",
+        R"({"id":"b","version":"1","definitions":{"bad":{"kind":"structure","place.0":"box 1 2"}}})",
         R"({"id":"north","version":"1","definitions":{"a":{"kind":"assembly"}}})",
         R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
              "kit":{"preset":"core.kit","stock.017":"rifle primary 000"},

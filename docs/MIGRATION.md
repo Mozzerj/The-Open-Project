@@ -28,6 +28,43 @@ compiled range fixtures with the public package by tracing each consumer.
   namespace test removes the base manifest entirely. This catches hidden
   base references that a derived preset would inherit unnoticed.
 
+## Scene consolidation and evidence
+
+The official package publishes only Test range and Koivu. The launcher
+uses package shortcuts for both the interactive diagnostic run and the
+benchmark. The two benchmark passes on Koivu replace the old Finland
+fixture. Do not compare those frame times directly with old runs.
+Unlisted regression fixtures still exercise older layouts. A user mod can
+add its own Play entries. Mods derived from the five removed missions or
+their retired world IDs need to select a surviving parent.
+
+The test range previously built cover, stairs, firing targets, obstacles
+and the vehicle circuit with loops in the scene constructor. Replaying
+the same placements from public records produced a byte-identical
+1,087,488-byte sequence of vertices and collision boxes on the Linux host.
+The diagnostic geometry probes read those records too. Component
+programs, procedural mesh generation and physics integration remain C++.
+
+The package compiler now retains the source of each inherited field.
+A third package derived from a replacement package passed without an
+extra direct dependency. That author cannot introduce new links to a
+transitive dependency. The Creator and diagnostic resolver use the
+manifest's namespace, version and authoring references.
+
+The runtime uses a serial and a definition handle for each cartridge.
+It allocates each order vector to its actual capacity. A 90-round test
+used two ammunition definitions with different masses and checked the
+chamber and remaining load. The old numeric lot formula is confined to
+unpackaged test inventories.
+
+Jolt's VehicleTransmission and WheeledVehicleController in the bundled
+5.3.0 source expose forward ratios, a negative reverse ratio and
+differential weights. The compiler checks authored ratios and normalises
+weights before the physics backend creates wheel constraints. A matched
+Koivu run and its derived package each produced 1,631,646 vertices,
+2,968.26 RPM, 73.9886 L and 17.1177 °C on the Linux test host. The test
+compares exact simulation state before formatting those numbers.
+
 ## Stage ledger
 
 The right column records remaining limits. A supported example does not
@@ -35,46 +72,46 @@ imply that every compiled example has been retired.
 
 | Stage | Public path today | Remaining limits |
 |---|---|---|
-| 1 | Standalone package IDs and mission selection | Diagnostic CLI shortcuts still select core examples |
+| 1 | Standalone packages and public diagnostic shortcuts | Qualified IDs disambiguate duplicate names |
 | 2 | Namespaced catalogue and checked definition handles | Handles are local to a load |
 | 3 | Instance state separate from item and assembly definitions | One active set of session defaults |
 | 4 | Reusable named component records | Supported component behaviours are compiled |
 | 5 | Typed tank, starter, engine, transmission and drive links | No general electrical network |
-| 6 | Presets inherit fields and can remove parts | Single parent |
+| 6 | Preset inheritance, link provenance and part removal | One parent per preset |
 | 7 | Link, count, slot and live inventory validation | Some settings checked only when referenced |
 | 8 | Optional models and headless mission loading | Simulation resources still required |
 | 9 | Item definition keys separate from behaviour | Item enum still selects behaviour |
 | 10 | Multiple definitions per role in one inventory | Manifest and runtime resource limits |
-| 11 | Configurable slots, mounts and container volumes | Slot vocabulary and UI positions fixed |
+| 11 | Wearer slot masks, mounts, labels and container volumes | Existing slot vocabulary and screen positions |
 | 12 | Calibre and socket compatibility | No arbitrary compatibility predicates |
 | 13 | Wearable mass, capacity and protection | Worn silhouettes use existing geometry |
 | 14 | Rifle interval, recoil, reload and feeds | Existing weapon action model |
-| 15 | Cartridge mass and velocity, magazine size and mounts | Ball and tracer lots, 60 rounds per store |
-| 16 | Issued kit, supplies, crate and soldier stock | RangeStock retains diagnostic defaults and lot allocation |
+| 15 | Definition-backed mixed loads, custom round mass, speed and appearance | 4,096 rounds per store and 65,535 issued serials per inventory |
+| 16 | Stock, soldier issue, pouch contents and loading patterns | Unpackaged regression inventories keep their original fixture |
 | 17 | Shared character and roster profiles | One active body profile |
 | 18 | Rig dimensions used by poses | Humanoid joint hierarchy fixed |
 | 19 | Named hit regions and trauma tuning | Ten supported regions |
-| 20 | Medical parameters and treatment timing | Treatment procedures remain code |
-| 21 | Procedural gait settings | Pose solver remains code |
-| 22 | Factions, actor placements and loadout overrides | Three range actor slots |
-| 23 | Vehicle record selects entry behaviour | Two internal chassis adapters |
+| 20 | Medical parameters, treatment timing and supply roles | Procedure logic remains compiled |
+| 21 | Stride length, cadence, stance width, scan and sway | Existing pose solver |
+| 22 | Factions, patrol length and facing, spawn positions, optional casualty and kits | Zero to two mobile roles and one optional casualty |
+| 23 | Clean chassis configuration per definition with direct or walk-in entry | One active vehicle, two boarding behaviours |
 | 24 | Four, six and eight wheel configurations | Paired wheel slots and one live truck |
-| 25 | Engine and transmission parameters | One drive chain per ground vehicle |
-| 26 | Wheel mounts, pressure, steering, brakes and suspension | Shared tyre settings |
+| 25 | Forward ratios, reverse gear, automatic thresholds and torque weights | One propulsion chain per ground vehicle |
+| 26 | Wheel anchors, steering, parking brakes, suspension and pressure | Paired axles and shared tyre dimensions |
 | 27 | Starter battery, fuel use and temperature | No electrical bus or overheating failure |
 | 28 | Seat role, facing, doors and aisle dimensions | Seat zero drives, up to ten seats, fixed boarding routes |
 | 29 | Collision boxes, damage factors and leaks | Fixed damage channels |
 | 30 | Solid boxes, hinged panels, portable objects and supports | No general machinery graph |
 | 31 | Public utility and carrier definitions plus a six-wheel variant | Compiled fallback geometry |
-| 32 | Survey, terrain layers and soil profiles | Terrain algorithms and material classes compiled |
-| 33 | Tree mix, density, scale and trunk bounds | Existing four-species renderer |
-| 34 | Time, sun direction, exposure and wind settings | No dynamic weather simulation |
-| 35 | Effect parameters and cue levels | Existing particle and sound algorithms |
-| 36 | Optional meshes, part bindings and colours | Existing material and animation programs |
-| 37 | Flat world, object lists, actor and vehicle spawns | Original range structures and winter routes still built in code |
-| 38 | Mission references and tick-based infantry commands | No general script runtime |
-| 39 | Creator presets, package toggles and palette settings | One edited preset per export, fixed menu layout |
-| 40 | Standalone and equivalent-drive comparisons | Keep remaining fixtures until each replacement passes parity |
+| 32 | Survey, soil, channel and road shape settings | Terrain algorithms and material classes compiled |
+| 33 | Tree scale, mix, sapling frequency and trunk bounds | Four species slots |
+| 34 | Sun direction, time, exposure, wind and initial wetness | No evolving weather simulation |
+| 35 | Particle size, opacity and budgets, sound levels and distance attenuation | Existing effect and sound programs |
+| 36 | Optional rigid art on both entry styles, wheel, panel and seat anchors | Existing shader and worn animation programs |
+| 37 | Test zone structure records, physical object lists and map parameters | Base terrain generators, grid markings and special fixture geometry remain compiled |
+| 38 | Tick-based activation and freeze commands, conflict checks and reset | No general-purpose scripting runtime |
+| 39 | Import standalone presets, remove inherited parts, export derived packages, select profiles | One preset per export and fixed menu layout |
+| 40 | Two shipped missions, geometry comparison, replacement packages and Koivu parity | Regression fixtures and remaining role adapters retained |
 
 ## Reproduction
 
@@ -87,6 +124,12 @@ Peak memory is process-wide. Neither measurement establishes a performance
 guarantee. Run node tests/creator.cjs with an empty output directory to
 export presets. Use the Windows player to check layout and controls.
 
-The next retirement test should replace a compiled range structure with
-public geometry and compare collision, spawn clearance and replay against
-the existing scene. Persistent package compilation remains deferred.
+A separate temporary mission with actors disabled and a one-item loadout
+ran ten simulation ticks. It created one helmet, no weapon and no hidden
+soldiers. A second test applied freeze and activation orders together,
+resumed them and repeated the sequence after reset.
+
+The remaining roster work is to replace the fixed role slots with an
+authored list and test multiple independent characters using the same
+role. The master leaves the scripting runtime and sandbox design open.
+Persistent package compilation remains deferred.

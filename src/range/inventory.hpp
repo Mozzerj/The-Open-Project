@@ -31,6 +31,7 @@ struct Inventory : Equipment {
     Inventory(std::shared_ptr<const StockPlan> selected,bool casualty) : Inventory(loadout,RangeStock::supply) {
         plan=std::move(selected);
         if(plan) {
+            hosts[0]=plan->wearer;
             hosts[1]=plan->crate;
             for(auto entry:plan->entries) append(entry.definition,entry.destination);
         } else {
@@ -45,9 +46,9 @@ struct Inventory : Equipment {
             if(wouldNest(i,slot) || !accepts(kinds[i],slot) || (limit(slot) ? used(slot)>limit(slot) : first(slot)!=i))
                 throw std::logic_error("Invalid range stock");
         }
-        for(int i=0;i<(casualty ? 3 : 2);++i) {
+        for(int i=0;i<actorCount(casualty);++i) {
             if(!plan) { RangeStock::issue(*this,i); continue; }
-            addHost(loadout);
+            addHost(plan->wearer);
             int base=count();
             for(auto entry:plan->soldier[i]) {
                 if(entry.destination.host>=0) entry.destination.host+=base;
@@ -55,15 +56,34 @@ struct Inventory : Equipment {
                     throw std::logic_error("Invalid soldier issue for "+std::to_string(i));
             }
         }
-        RangeStock::fill(*this);
         if(plan) {
-            RangeStock::boxes(*this,plan->ballCount,plan->tracerCount);
+            // Resolve authored lots once at issue. Stack order is bottom to top.
+            unsigned serial=0;
+            auto fill=[&](AmmoStore& m,int amount,const std::string& key) {
+                auto it=plan->feeds.find(key);
+                const auto& pattern=it==plan->feeds.end()?plan->feeds.at("default"):it->second;
+                if(amount>int(m.order.size()) || serial+amount>65535)
+                    throw std::logic_error("Ammunition exceeds store or serial capacity");
+                m.count=amount;
+                for(int i=0;i<amount;++i) m.order[i]=(pattern[i%pattern.size()]<<16)|(++serial);
+            };
+            int lot=0;
+            for(auto& m:ammunition) fill(m,info(m.id).rounds,std::to_string(lot++));
+            auto box=[&](int amount,const char* key) {
+                if(!amount) return;
+                int id=add(Item::ammoBox,Store::crate);
+                if(id<0) throw std::logic_error("No space for ammunition");
+                fill(ammoStore(id),amount,key);
+            };
+            box(plan->ballCount,"box_ball");
+            box(plan->tracerCount,"box_tracer");
             for(int i=0;i<count();++i) if(kind(i)==Item::aid)
                 for(int h:plan->pouch) if(addDefinition(h,contentsOf(i))<0)
                     throw std::logic_error("Invalid medical pouch");
             for(int h:plan->supplies) if(addDefinition(h,Store::crate)<0)
                 throw std::logic_error("Invalid extra crate item");
         } else {
+            RangeStock::fill(*this);
             RangeStock::boxes(*this);
             RangeStock::pouches(*this);
         }
@@ -252,7 +272,7 @@ private:
         kinds.push_back(kind);
         location.push_back(slot);
         ground.emplace_back();
-        if(properties(kind).rounds) ammunition.push_back({id});
+        if(properties(kind).rounds) ammunition.push_back({id,0,std::vector<Cartridge>(properties(kind).rounds)});
         if(properties(kind).sockets & bit(Store::well)) weapons.push_back({id});
         return id;
     }
