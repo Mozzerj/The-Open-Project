@@ -10,12 +10,28 @@ You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
+## Interaction and ammunition boxes
+
+1. Run `.\Windows-Test.bat` from PowerShell. Face empty space and press
+   **Space**. Nothing should open. **V** should jump. **I** opens your kit.
+2. Close with **Esc**. Look down and left at the case and use **Space**
+   when the bag appears. Check that the upper right is clear and that
+   clicking there leaves the menu open. Click **ALL** once to show ammo.
+3. Hold **Shift** and drag the ball magazine onto the 20/60 tracer box.
+   Expect 19/20 in the magazine and 21/60 in the mixed box. Drag the box
+   back onto that magazine. Both original counts and colours should return.
+4. Drag the full box onto the tracer box. Right-click during the transfer.
+   Check both progress lines stop and counts still sum to 80.
+5. Move a box to the backpack header. Close, face the ground and open
+   **I**. Drop the box, close and find it with **Space**. Verify its
+   remaining load. Check **R** never selects a box. Reset with **F9**.
+
 ## Soldier equipment on the grid
 
 1. In PowerShell, run `.\Windows-Test.bat`. Move about a metre right
    and look down at the casualty’s chest. Check the [prompt](range-interaction.jpg)
    disappears when you turn away and returns when you look back.
-2. Press **I**, open the field vest on the left and move its magazine
+2. Press **Space**, open the field vest on the left and move its magazine
    to your backpack. Reserve ammunition should rise from 60 to 80.
    Go back, drag the rifle to your primary slot and check that your
    original rifle appears on the casualty. Remove the helmet and close
@@ -47,7 +63,7 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
 1. Reset with **F9**, look down and left at the supply case and press
    **I**. Click **Open** on the field backpack. Move the canteen into
-   it and check that your carried load drops by 1.1 kg.
+   it and check that the worn pack has 1.2 L more space.
 2. Click **Crate**, open the same backpack and move the canteen back.
    Confirm that the patrol backpack stayed equipped.
 3. Drag the field vest onto your vest column. Open the stored patrol
@@ -66,7 +82,7 @@ OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
    Drag the patrol backpack header to **Ground**. Click **Open** beside
    the backpack. The left column should show the canteen, brake and grip.
    The backpack slot should still be empty.
-2. Move the canteen into the vest. The load should rise by 1.1 kg.
+2. Move the canteen into the vest. Check that it occupies 1.2 L.
    Return the canteen and click **Ground**. The backpack should list
    three items. Drag the backpack back to its header.
 3. Drop the vest and open it. Check for zero reserve rounds. Move the
@@ -151,10 +167,10 @@ For the checks below involving containers, sheds or stairs, launch
 
 1. At the range spawn, look down and left at the green case with the
    yellow label. Press **I**. The crate should contain a tool kit,
-   canteen, first aid kit and the three field garments. The vest should show three full magazines.
+   canteen, first aid kit, three field garments and two ammo boxes. The vest should show three full magazines.
 2. Drag the tool kit into the uniform. Check that the move is rejected.
    Right-click to cancel. Click the tool kit and then the backpack.
-   The load should rise by 2.4 kg. Try moving the helmet to the pack
+   The pack should gain 2.4 L of contents. Try moving the helmet to the pack
    and back to its head slot.
 3. Move all three spare magazines into the backpack one at a time.
    Close with **Esc**, look away and press **I**. The crate should
@@ -175,7 +191,7 @@ For the checks below involving containers, sheds or stairs, launch
 3. Reset, select **1**, fire five shots, reload with **R**, fire seven
    more and reload again. Open **I**. The vest should contain 14, 13
    and 20 rounds in separate magazines.
-4. Click **Repack magazines**. Select the 14-round donor, then the
+4. Drag the 14-round donor onto the
    13-round receiver. Right-click midway. The pair should still total
    27. Resume with the same donor and receiver. Expect 7 and 20,
    with the other full magazine unchanged. Check the seated count
@@ -187,12 +203,12 @@ For the checks below involving containers, sheds or stairs, launch
 1. Press **F9**, then **I**. Check the three vest rows for ball,
    mixed and tracer. Compare the models with the gear in the world.
    Drag the mixed magazine onto the carbine. Wait for the reload.
-   The chamber still shows ball and the first magazine mark is amber.
+   The first magazine mark beneath the carbine should be amber.
 2. Close **I**. Fire at distant terrain. The second and seventh shots
    should show a short tracer. Use **Shift+R**. Look down, open **I**
    and return the dropped 13-round magazine to the vest.
-3. Click **Repack magazines**, select the tracer donor and Shift-click
-   the 13-round magazine. Expect 19 and 14. The receiver's leftmost
+3. Hold **Shift** and drag the tracer magazine onto the
+   13-round magazine. Expect 19 and 14. The receiver's leftmost
    mark should be amber. Check that no more rounds move.
 4. Drag the carbine onto **Ground**. Close **I**, check the ground
    model and try **1** and fire. Look away and open **I** to check
@@ -286,7 +302,7 @@ You should be at normal zoom. Press F9 before trying the movement route.
 3. Hold **Shift** to sprint through the centre gap. Beyond the last pair
    of barriers, turn off the road. Walk up a grassy hill, then look back.
    Your feet should track the slope. Hold **Ctrl** to crouch. Press
-   **Space** to jump while standing.
+   **V** to jump while standing.
 4. Press **Tab** to pause and release the mouse. Click inside to resume.
    Try Alt+Tab while moving, then release the key before coming back.
    Resize the window. Check for stuck input or a distorted picture.

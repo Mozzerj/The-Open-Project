@@ -486,7 +486,7 @@ int main(int argc,char** argv) try {
             return bay.capture(width,h);
         };
         auto kitFrame=inventoryFrame();
-        CHECK(menu.state.nearCrate && menu.state.total(0)==6 && menu.state.item(0,2)==13);
+        CHECK(menu.state.nearCrate && menu.state.total(0)==8 && menu.state.item(0,2)==13);
         if(argc>32) save(argv[32],kitFrame);
         auto exchange=[&](int x,int y,int destX,int destY) {
             menu.point(x,y,w,h);
@@ -506,7 +506,7 @@ int main(int argc,char** argv) try {
         exchange(75,365,710,320);
         CHECK(test.inventory().carried()==20 && test.inventory().where(2)==contentsOf(23));
         exchange(710,320,80,460);
-        CHECK(test.inventory().carried()==0 && test.inventory().magazines==Inventory(true).magazines);
+        CHECK(test.inventory().carried()==0 && test.inventory().ammunition==Inventory(true).ammunition);
         exchange(50,260,50,260);
         CHECK(menu.state.storage(0)==Store::crate && menu.state.item(0,3)==20);
         exchange(80,469,715,260);
@@ -652,12 +652,12 @@ int main(int argc,char** argv) try {
             return bay.capture(w,h);
         };
         auto clothed=withoutPrompt();
-        CHECK(prompt!=clothed);
+        CHECK(menu.canInteract && prompt!=clothed);
         if(argc>42) save(argv[42],prompt);
         menu.open=true;
         auto soldier=inventoryFrame();
         if(argc>43) save(argv[43],soldier);
-        CHECK(menu.state.total(0)==7);
+        CHECK(!menu.canInteract && menu.state.total(0)==7);
         auto rifle=menu.state.item(0,0);
         int vest=menu.state.item(0,2);
         exchange(275,415,275,415);
@@ -665,11 +665,35 @@ int main(int argc,char** argv) try {
         exchange(80,316,1010,505);
         CHECK(test.inventory().carried()==80 && menu.state.total(0)==0);
         exchange(55,260,55,260);
-        CHECK(menu.state.total(0)==7);
+        CHECK(!menu.canInteract && menu.state.total(0)==7);
         exchange(80,519,1040,517);
         CHECK(test.actors().get(infantry::casualtyId).kit.head<0 && withoutPrompt()!=clothed);
         exchange(80,315,620,110);
         CHECK(test.inventory().primary()==rifle && test.inventory().first({Store::primary,source})==17);
+        look={reset};
+        inventoryFrame();
+        menu={};
+        look={0,-436,289};
+        inventoryFrame();
+        CHECK(menu.canInteract);
+        menu.open=true;
+        inventoryFrame();
+        exchange(85,260,85,260);
+        CHECK(menu.state.total(0)==2);
+        auto box=menu.state.item(0,1);
+        CHECK(test.inventory().kind(box)==Item::ammoBox);
+        exchange(715,315,87,365);
+        CHECK(test.inventory().work.active());
+        for(int i=0;i<3;++i) CHECK(test.pump(std::chrono::milliseconds(80),look));
+        auto handling=inventoryFrame();
+        CHECK(test.inventory().rounds(box)==21 && test.inventory().rounds(1)==19);
+        if(argc>44) save(argv[44],handling);
+        look.cancelWork=true;
+        inventoryFrame();
+        exchange(87,365,715,315);
+        for(int i=0;i<3;++i) CHECK(test.pump(std::chrono::milliseconds(80),look));
+        inventoryFrame();
+        CHECK(test.inventory()==Inventory(true));
         CHECK(test.verify());
     }
     {

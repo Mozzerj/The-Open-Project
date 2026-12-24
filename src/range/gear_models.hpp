@@ -34,6 +34,17 @@ inline Mesh looseModel(Item item) {
             m.box({side*.18f,.32f,-.19f},{.08f,.027f,.123f},dark);
         }
         break;
+    case Item::ammoBox:
+        // Folded carton, overhanging lid, paper band and lot marks.
+        m.box({},{.142f,.064f,.087f},0x877453);
+        m.box({0,.026f,0},{.144f,.017f,.089f},0xb69c71);
+        m.box({-.011f,0,.045f},{.096f,.042f,.002f},0xd4c9a8);
+        m.box({-.011f,.035f,0},{.096f,.001f,.086f},0xd4c9a8);
+        for(float y:{.011f,.005f,-.009f}) m.box({-.019f,y,.0465f},{.058f,.003f,.001f},dark);
+        for(int i=0;i<6;++i) m.box({.013f+i*.003f,0,.0465f},{.0015f,.027f,.001f},dark);
+        m.box({.053f,0,.045f},{.009f,.061f,.002f},olive);
+        m.box({.053f,.035f,0},{.009f,.001f,.088f},olive);
+        break;
     case Item::mag: return magazine();
     case Item::brake: return brakeMesh();
     case Item::grip: return gripMesh();

@@ -518,7 +518,7 @@ void checkSoldierAccess() {
     CHECK(kit==initial);
     move(oldRequest,Result::stale);
     move({spare,contentsOf(dead.kit.vest),contentsOf(21)});
-    CHECK(kit.carried()==80 && kit.mag(spare)==initial.mag(spare));
+    CHECK(kit.carried()==80 && kit.ammoStore(spare)==initial.ammoStore(spare));
     move({spare,contentsOf(dead.kit.vest),contentsOf(21)},Result::stale);
     move({dead.kit.bag,{Store::ruck,host},Store::ruck});
     CHECK(kit.first({Store::ruck,host})==21 && kit.where(spare)==contentsOf(21) && kit.carried()==60);
@@ -621,9 +621,9 @@ void checkComponents() {
     CHECK(stock.add(Item::brake,{Store::optic,b})==-1);
     CHECK(stock.add(Item::brake,{Store::muzzle,b})>=0);
     CHECK(stock.add(Item::reflex,{Store::optic,a})>=0);
-    stock.mag(x).order={1,2};
-    stock.mag(y).order={61,62};
-    stock.mag(x).count=stock.mag(y).count=2;
+    stock.ammoStore(x).order={1,2};
+    stock.ammoStore(y).order={61,62};
+    stock.ammoStore(x).count=stock.ammoStore(y).count=2;
     stock.cycle();
     CHECK(stock.chamber(a)==2 && !stock.chamber(b) && stock.loaded(a)==1 && stock.loaded(b)==2);
     CHECK(stock.fittings().reflex && !stock.fittings().brake);
@@ -638,7 +638,7 @@ void checkComponents() {
     access.nearby.add(a);
     CHECK(stock.move({a,Store::ground,Store::primary},false,access)==Result::ok);
     CHECK(stock.chamber()==2 && stock.seated()==x && stock.fittings().reflex && !stock.fittings().brake);
-    CHECK(stock.chamber(b)==62 && stock.seated(b)==y && stock.mag(y).order[0]==61);
+    CHECK(stock.chamber(b)==62 && stock.seated(b)==y && stock.ammoStore(y).order[0]==61);
 
     Scene scene(Scene::Layout::grid,false);
     Player viewer;
@@ -656,6 +656,97 @@ void checkComponents() {
     CHECK(original.move(old,false)==Result::stale);
 }
 
+void checkAmmoBoxes() {
+    Scene level(Scene::Layout::grid,false);
+    Simulation sim(level.world,level.collision);
+    auto step=[&](Input in={},int ticks=1) {
+        while(ticks--) CHECK(sim.pump(10ms,in));
+    };
+    auto move=[&](Transfer t,Result expected=Result::ok) {
+        Input in;
+        in.transfer=t;
+        step(in);
+        CHECK(sim.lastTransfer()==expected);
+    };
+    const auto& kit=sim.inventory();
+    const auto initial=kit;
+    int ball=-1,tracer=-1;
+    for(auto& a:kit.ammunition) if(kit.kind(a.id)==Item::ammoBox) {
+        CHECK(kit.where(a.id)==Store::crate && !kit.magazine(a.id));
+        if(kit.nextRound(a.id)==Ammo::ball) ball=a.id;
+        if(kit.nextRound(a.id)==Ammo::tracer) tracer=a.id;
+    }
+    CHECK(ball>=0 && tracer>=0 && kit.rounds(ball)==60 && kit.rounds(tracer)==20);
+    auto conserved=[&] {
+        std::array<bool,336> seen{};
+        auto add=[&](Cartridge token) {
+            CHECK(token>0 && token<seen.size() && !seen[token]);
+            seen[token]=true;
+        };
+        for(auto& a:kit.ammunition) {
+            CHECK(a.count>=0 && a.count<=kit.info(a.id).rounds);
+            for(int i=0;i<a.count;++i) add(a.order[i]);
+        }
+        for(auto& w:kit.weapons) add(w.chamber);
+        for(int i=1;i<336;++i) CHECK(seen[i]==(i<=200 || i>=256));
+    };
+    conserved();
+    auto vest=contentsOf(20),pack=contentsOf(21);
+    Transfer fill{ball,Store::crate,Store::crate,tracer};
+    move(fill,Result::unreachable);
+    step({0,-436,289});
+    move({tracer,Store::crate,Store::crate,ball},Result::full);
+    move({ball,Store::crate,Store::well,0},Result::incompatible);
+    auto old=kit.request(fill);
+    move(old);
+    step({},25);
+    CHECK(kit.rounds(tracer)==21 && kit.nextRound(tracer)==Ammo::ball);
+    step({0,436,-289});
+    CHECK(!kit.work.active() && sim.lastTransfer()==Result::unreachable);
+    step({0,-436,289});
+    move(old,Result::stale);
+    move(fill);
+    step({},39*25);
+    CHECK(!kit.work.active() && kit.rounds(ball)==20 && kit.rounds(tracer)==60);
+    conserved();
+    move({ball,Store::crate,pack});
+    CHECK(kit.load()==initial.load()+95+20*12 && kit.carried()==60);
+    move({ball,pack,Store::well},Result::incompatible);
+    move({tracer,Store::crate,pack});
+    CHECK(kit.replacement()==1 && kit.carried()==60);
+    move({1,vest,pack,ball});
+    step({},100+20*25);
+    CHECK(kit.rounds(1)==0 && kit.rounds(ball)==40 && kit.carried()==40);
+    move({1,vest,pack,ball},Result::empty);
+    move({tracer,pack,vest,1,true});
+    step({},125);
+    CHECK(!kit.work.active() && kit.rounds(1)==1 && kit.ammoStore(1).order[0]>255);
+    CHECK(kit.chamber()==initial.chamber() && kit.load()==initial.load()+190+80*12);
+    conserved();
+    step({0,436,176});
+    move({tracer,pack,Store::ground});
+    CHECK(sim.nearby().contains(tracer));
+    move({1,vest,Store::ground,tracer,true});
+    step({},25);
+    CHECK(kit.rounds(1)==0 && kit.rounds(tracer)==60);
+    move({tracer,Store::ground,vest,1});
+    step({},25);
+    Input stop;
+    stop.cancelWork=true;
+    step(stop);
+    move({tracer,Store::ground,pack});
+    CHECK(kit.rounds(tracer)==59 && kit.rounds(1)==1);
+    conserved();
+    // A boxed round must retain all its bits through seating and chambering.
+    auto rifle=kit;
+    CHECK(rifle.removeMagazine({}) && rifle.insertMagazine(1));
+    rifle.cycle();
+    CHECK(rifle.chamber()==kit.ammoStore(1).order[0] && rifle.chamber()>255);
+    CHECK(ammoType(rifle.chamber())==Ammo::ball);
+    step({reset});
+    CHECK(kit==initial && sim.verify());
+}
+
 void checkInventory() {
     Inventory bag;
     const auto initial=bag;
@@ -663,20 +754,20 @@ void checkInventory() {
     menu.sync(initial,true,false,Result::ok,false);
     CHECK(menu.state.total(2)==3 && menu.state.quantity(1)==1);
     auto partial=initial;
-    partial.mag(3).order=partial.mag(2).order;
+    partial.ammoStore(3).order=partial.ammoStore(2).order;
     menu.sync(partial,true,false,Result::ok,false);
-    CHECK(menu.state.quantity(2)==2);
-    partial.mag(1).order=partial.mag(2).order;
+    CHECK(menu.state.quantity(2)==1);
+    partial.ammoStore(1).order=partial.ammoStore(2).order;
     menu.sync(partial,true,false,Result::ok,false);
-    CHECK(menu.state.total(2)==1 && menu.state.quantity(1)==3);
-    partial.mag(1).count=9;
+    CHECK(menu.state.total(2)==3 && menu.state.quantity(1)==1);
+    partial.ammoStore(1).count=9;
     menu.sync(partial,true,false,Result::ok,false);
-    CHECK(menu.state.total(2)==2 && menu.state.item(2,1)==2);
+    CHECK(menu.state.total(2)==3 && menu.state.item(2,1)==2);
     Transfer request;
     menu.point(30,269,1280,720);
     menu.down();
     menu.up(request);
-    CHECK(menu.state.filter==1 && menu.state.total(0)==0 && request.id==-1);
+    CHECK(menu.state.filter==1 && menu.state.total(0)==2 && request.id==-1);
     // The same hit regions work after scaling and letterboxing.
     menu.point(350,331,640,720);
     menu.down();
@@ -686,7 +777,8 @@ void checkInventory() {
     menu.down();
     menu.up(request);
     CHECK(request.id==1 && request.from==contentsOf(20) && request.to==contentsOf(21));
-    CHECK(menu.point(1250,14,1280,720));
+    menu.point(1250,14,1280,720);
+    CHECK(menu.state.column==Store::none && menu.state.hover<0);
 
     CHECK(bag.move({-2,contentsOf(20),contentsOf(21)},true)==Result::stale);
     CHECK(bag.move({bag.count(),contentsOf(21),Store::crate},true)==Result::stale);
@@ -773,9 +865,9 @@ void checkEquipmentWork() {
     shoot(5);
     shoot(7);
     const auto& bag=session.inventory();
-    CHECK(bag.mag(0).count==14 && bag.mag(1).count==13 && bag.seated()==2);
+    CHECK(bag.ammoStore(0).count==14 && bag.ammoStore(1).count==13 && bag.seated()==2);
     auto chamber=session.inventory().chamber();
-    auto donor=bag.mag(0).order;
+    auto donor=bag.ammoStore(0).order;
     InventoryMenu menu;
     menu.sync(bag,false,false,Result::ok,false);
     Input pack;
@@ -785,29 +877,29 @@ void checkEquipmentWork() {
         menu.up(pack.transfer);
     };
     click(1090,190);
-    CHECK(menu.state.repack && menu.state.total(2)==3);
+    CHECK(menu.state.selected<0 && menu.state.total(2)==3);
     click(700,312);
     click(700,361);
     CHECK(pack.transfer.id==0 && pack.transfer.target==1);
     pump(25,pack);
-    CHECK(bag.work.active() && bag.mag(0).count==14);
+    CHECK(bag.work.active() && bag.ammoStore(0).count==14);
     pump(26);
-    CHECK(bag.mag(0).count==12 && bag.mag(1).count==15);
+    CHECK(bag.ammoStore(0).count==12 && bag.ammoStore(1).count==15);
     Input cancel;
     cancel.cancelWork=true;
     pump(40,cancel);
-    CHECK(!bag.work.active() && bag.mag(1).count==15 && bag.mag(1).order[14]==donor[12]);
+    CHECK(!bag.work.active() && bag.ammoStore(1).count==15 && bag.ammoStore(1).order[14]==donor[12]);
     pump(1,pack);
     CHECK(session.lastTransfer()==Result::stale && !bag.work.active());
     pack.transfer=bag.request(pack.transfer);
     pump(126,pack);
-    CHECK(bag.mag(1).count==20 && bag.mag(0).count==7 && !bag.work.active());
-    for(int i=0;i<7;++i) CHECK(bag.mag(1).order[13+i]==donor[13-i]);
+    CHECK(bag.ammoStore(1).count==20 && bag.ammoStore(0).count==7 && !bag.work.active());
+    for(int i=0;i<7;++i) CHECK(bag.ammoStore(1).order[13+i]==donor[13-i]);
     CHECK(session.inventory().chamber()==chamber);
     std::array<bool,81> seen{};
     seen[chamber]=true;
-    for(int i=0;i<4;++i) for(int j=0;j<bag.mag(i).count;++j) {
-        auto token=bag.mag(i).order[j];
+    for(int i=0;i<4;++i) for(int j=0;j<bag.ammoStore(i).count;++j) {
+        auto token=bag.ammoStore(i).order[j];
         CHECK(token>0 && token<=80 && !seen[token]);
         seen[token]=true;
     }
@@ -891,13 +983,13 @@ void checkGroundAndLoads() {
     reload.keys=sprint;
     reload.reload=true;
     step(reload,151);
-    CHECK(kit.where(2)==Store::ground && kit.mag(2).count==13 && kit.seated()==1);
+    CHECK(kit.where(2)==Store::ground && kit.ammoStore(2).count==13 && kit.seated()==1);
     CHECK(session.nearby().ids.empty());
     move({2,Store::ground,contentsOf(20)},Result::unreachable);
     step({0,0,465});
     CHECK(session.nearby().ids==std::vector<int>{2});
     move({2,Store::ground,contentsOf(20)});
-    CHECK(kit.mag(2).order[12]==53 && session.nearby().ids.empty());
+    CHECK(kit.ammoStore(2).order[12]==53 && session.nearby().ids.empty());
     menu.sync(kit,false,false,Result::ok,false);
     Transfer single;
     auto click=[&](int x,int y,bool shift=false) {
@@ -905,14 +997,13 @@ void checkGroundAndLoads() {
         menu.down();
         menu.up(single,shift);
     };
-    click(1050,191);
     click(700,410);
     click(700,363,true);
     CHECK(single.id==3 && single.target==2 && single.single);
     move(single);
     step({},25);
-    CHECK(kit.mag(3).count==19 && kit.mag(2).count==14 && !kit.work.active());
-    CHECK(kit.nextRound(2)==Ammo::tracer && kit.mag(2).order[13]==80);
+    CHECK(kit.ammoStore(3).count==19 && kit.ammoStore(2).count==14 && !kit.work.active());
+    CHECK(kit.nextRound(2)==Ammo::tracer && kit.ammoStore(2).order[13]==80);
     auto before=kit;
     move({17,Store::primary,Store::ground});
     CHECK(!kit.hasRifle() && !session.player().armed && kit.load()<before.load());
@@ -1016,9 +1107,9 @@ void checkWearables() {
         if(slot==Store::carrier) {
             CHECK(kit.carried()==0 && kit.replacement()==-1);
             move({2,pocket,Store::well},Result::incompatible);
-            move({2,pocket,pocket,3},Result::incompatible);
+            move({2,pocket,pocket,3},Result::full);
             move({2,pocket,contentsOf(21)});
-            CHECK(kit.carried()==20 && kit.magazines==initial.magazines);
+            CHECK(kit.carried()==20 && kit.ammunition==initial.ammunition);
             move({2,contentsOf(21),pocket});
         }
         move({original,Store::crate,slot});
@@ -1053,7 +1144,7 @@ void checkWearables() {
     step({0,436,176});
     move({20,Store::ground,Store::carrier});
     CHECK(kit.placement(23)==pos && kit.where(23)==Store::ground);
-    CHECK(kit.carried()==60 && kit.magazines==initial.magazines && kit.load()==initial.load());
+    CHECK(kit.carried()==60 && kit.ammunition==initial.ammunition && kit.load()==initial.load());
     move({23,Store::ground,Store::carrier});
     CHECK(kit.used(contentsOf(23))==12 && kit.carried()==0);
     step({reset});
@@ -1068,7 +1159,7 @@ void checkWearables() {
     }
     for(auto slot:{Store::jacket,Store::carrier,Store::ruck})
         move({kit.first(slot),slot,Store::ground});
-    CHECK(kit.carried()==0 && kit.returnSlot()==Store::none && kit.magazines==initial.magazines);
+    CHECK(kit.carried()==0 && kit.returnSlot()==Store::none && kit.ammunition==initial.ammunition);
     CHECK(kit.placement(19)!=kit.placement(20) && kit.placement(21)!=kit.placement(19) && kit.placement(20)!=kit.placement(21));
     step({reset});
     CHECK(kit==initial && s.verify());
@@ -1105,7 +1196,7 @@ void checkGroundPockets() {
             CHECK(!kit.carried() && kit.replacement()==-1);
             move({2,store,Store::well},Result::incompatible);
             move({2,store,contentsOf(21)});
-            CHECK(kit.carried()==20 && kit.replacement()==2 && kit.magazines==initial.magazines);
+            CHECK(kit.carried()==20 && kit.replacement()==2 && kit.ammunition==initial.ammunition);
             move({2,contentsOf(21),store});
             CHECK(kit==before);
         }
@@ -1171,6 +1262,7 @@ int main() {
     checkWearables();
     checkGroundAndLoads();
     checkEquipmentWork();
+    checkAmmoBoxes();
     checkInventory();
     checkComponents();
     checkSoldierAccess();
@@ -1373,7 +1465,7 @@ int main() {
             CHECK(gun.ammo(kit)==1 && kit.carried()==78);
         } else if(gun.loading==Rifle::insertAt) {
             CHECK(cues(previous,gun)==std::vector{Cue::insert});
-            CHECK(kit.seated()==1 && kit.mag(0).count==18);
+            CHECK(kit.seated()==1 && kit.ammoStore(0).count==18);
         } else CHECK(cues(previous,gun).empty());
     }
     CHECK(gun.ammo(kit)==21 && kit.carried()==58 && gun.loading==1);
@@ -1385,7 +1477,7 @@ int main() {
     range.fireStep(world,distant,reload);
     CHECK(!gun.loading && kit==retained);
     kit.weapons.front().chamber=0;
-    for(auto& m:kit.magazines) m.count=m.id==2 ? 3 : 0;
+    for(auto& m:kit.ammunition) m.count=m.id==2 ? 3 : 0;
     Rifle emptyMag=gun;
     range.fireStep(world,distant,trigger);
     CHECK(gun.shots==1 && cues(emptyMag,gun)==std::vector{Cue::click});

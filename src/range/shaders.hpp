@@ -168,7 +168,7 @@ uniform int lightCount;
 uniform vec4 ignition[4];
 uniform vec3 lens; // centre in pixels, radius zero for a full viewport
 bool glyph(vec2 p,int id){
-    const int font[18]=int[18](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000);
+    const int font[22]=int[22](0x699996, 0x262227, 0x69124f, 0xe1611e, 0x99f111, 0xf8e11e, 0x68e996, 0xf11244, 0x696996, 0x699716, 0x699f99, 0xf1248f, 0xe99ea9, 0xf88b97, 0x9ddbb9, 0x000f00, 0x9ff999, 0x4a4000, 0x78e11e, 0xe99e88, 0x788887, 0xf8e88f);
     ivec2 cell=ivec2(floor(p));
     int bit=23-cell.y*4-cell.x;
     return cell.x>=0 && cell.x<4 && cell.y>=0 && cell.y<6 &&
@@ -224,22 +224,25 @@ vec3 surfaceColour(){
 vec4 plume();
 void main(){
     if(mode==12){
-        // Inventory key and satchel, clear of the point of aim.
+        // Space key and satchel, clear of the point of aim.
         float scale=max(1.,min(lens.x/640.,lens.y/360.));
         vec2 p=(gl_FragCoord.xy-lens.xy)/scale+vec2(0.,36.);
-        if(abs(p.x)>26. || abs(p.y)>14.) discard;
-        vec2 key=abs(p+vec2(12.,0.));
-        vec2 bag=abs(p-vec2(11.,-1.5));
-        vec2 grip=abs(p-vec2(11.,6.));
-        float edge=abs(max(key.x,key.y)-8.5);
-        float letter=min(max(key.x-.25,key.y-4.),max(key.x-2.5,abs(key.y-4.)-.18));
+        if(abs(p.x)>37. || abs(p.y)>14.) discard;
+        vec2 key=abs(p+vec2(11.,0.));
+        vec2 bag=abs(p-vec2(22.,-1.5));
+        vec2 grip=abs(p-vec2(22.,6.));
+        float edge=abs(max(key.x-18.5,key.y-8.5));
+        vec2 label=vec2(p.x+23.,3.-p.y);
+        bool lit=glyph(label,18) || glyph(label-vec2(5,0),19) || glyph(label-vec2(10,0),10)
+              || glyph(label-vec2(15,0),20) || glyph(label-vec2(20,0),21);
+        float letter=lit ? 0. : 10.;
         float body=abs(max(bag.x-8.,bag.y-6.));
         float handle=abs(max(grip.x-3.5,grip.y-1.5));
         float seam=max(bag.x-8.,abs(p.y-.5));
         float latch=max(bag.x-1.3,abs(p.y)-1.5);
         float ink=min(min(edge,letter),min(body,min(handle,min(seam,latch))));
         float line=1.-smoothstep(.2,1.25,ink);
-        float shadow=1.-smoothstep(1.,2.6,ink);
+        float shadow=max(float(key.x<18.5 && key.y<8.5)*.68,1.-smoothstep(1.,2.6,ink));
         outputColour=vec4(mix(vec3(.025,.033,.024),vec3(.96,.97,.88),line),.56*shadow+.34*line);
         return;
     }

@@ -70,10 +70,9 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             case WM_LBUTTONUP: {
                 RECT r{};
                 GetClientRect(window,&r);
-                bool close=inventoryMenu.point(short(LOWORD(data)),short(HIWORD(data)),r.right,r.bottom);
+                inventoryMenu.point(short(LOWORD(data)),short(HIWORD(data)),r.right,r.bottom);
                 if(msg==WM_LBUTTONDOWN) {
-                    if(close) closeInventory();
-                    else inventoryMenu.down();
+                    inventoryMenu.down();
                 } else if(msg==WM_LBUTTONUP) inventoryMenu.up(controls.transfer,(key&MK_SHIFT)!=0);
                 return 0;
             }
@@ -130,7 +129,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
         }
         case WM_KEYDOWN:
             if (key==VK_ESCAPE && !(data&(1L<<30))) running=false;
-            if (captured && key=='I' && !(data&(1L<<30))) {
+            if (captured && (key=='I' || (key==VK_SPACE && inventoryMenu.canInteract && !review)) && !(data&(1L<<30))) {
                 review=false;
                 bool cancel=controls.cancelWork;
                 unsigned posture=controls.keys & (prone|crouch|leanLeft|leanRight);
@@ -145,7 +144,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (captured) {
                 controls.keys|=key_for(key);
                 if (!(data&(1L<<30))) {
-                    if (key==VK_SPACE) controls.keys|=jump;
+                    if (key=='V') controls.keys|=jump;
                     if (key=='1' || key=='2') {
                         controls.selectRifle=key=='1';
                         controls.selectOptics=key=='2';
@@ -219,7 +218,7 @@ void play(HWND window,HDC dc,Scene::Layout layout) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  I inventory  /  F6 freeze  /  F7 soldiers  /  T scores  /  M mute  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  Space interact  /  V jump  /  I inventory  /  F6 freeze  /  F7 soldiers  /  T scores  /  M mute  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }

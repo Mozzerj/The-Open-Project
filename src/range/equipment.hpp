@@ -38,18 +38,22 @@ struct Capabilities {
 constexpr Capabilities loadout{bit(Store::head)|bit(Store::eyes)|bit(Store::radio)|bit(Store::compass)|
     bit(Store::primary)|bit(Store::observer)|bit(Store::jacket)|bit(Store::carrier)|bit(Store::ruck)};
 constexpr Capabilities carbineSlots{bit(Store::optic)|bit(Store::muzzle)|bit(Store::rail)|bit(Store::well)};
-enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,count };
+enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,ammoBox,count };
+enum class Calibre { none,rifle };
 struct ItemInfo {
     const char* name;
-    int volume,grams; // tenths of a litre, empty mass for a magazine
+    int volume,grams; // tenths of a litre, empty mass for ammunition stores
     Store socket=Store::none;
     int litres10{},fetchTicks{};
     bool droppable=true;
     bool equipmentOnly=false;
     unsigned sockets{};
+    int rounds{};
+    Calibre calibre{};
 };
 inline constexpr ItemInfo items[]={
-    {"Rifle magazine",5,110},{"Helmet",30,1340,Store::head},{"Goggles",4,130,Store::eyes},
+    {"Rifle magazine",5,110,Store::none,0,0,true,false,0,20,Calibre::rifle},
+    {"Helmet",30,1340,Store::head},{"Goggles",4,130,Store::eyes},
     {"Radio",7,540,Store::radio},{"Compass",2,90,Store::compass},
     {"First aid kit",9,430},{"Canteen",12,1100},{"Dressing",3,80},{"Tool kit",24,2400},
     {"Reflex sight",4,225,Store::optic},{"Muzzle brake",2,95,Store::muzzle},
@@ -60,13 +64,14 @@ inline constexpr ItemInfo items[]={
     {"Patrol backpack",35,800,Store::ruck,80,100},
     {"Field uniform",14,950,Store::jacket,24,25},
     {"Field vest",25,1450,Store::carrier,50,0},
-    {"Field backpack",42,1350,Store::ruck,120,100}
+    {"Field backpack",42,1350,Store::ruck,120,100},
+    {"Ammo box",8,95,Store::none,0,0,true,false,0,60,Calibre::rifle}
 };
 static_assert(std::size(items)==int(Item::count));
 struct Transfer {
     int id=-1;
     Store from=Store::none,to=Store::none;
-    int target=-1; // second magazine for a repack, otherwise a location change
+    int target=-1; // receiving ammunition store for a repack, otherwise a location change
     bool single{};
     std::uint64_t expected{}; // UI snapshot revision, zero for a synchronous local intent
     bool operator==(const Transfer&) const = default;
@@ -75,8 +80,11 @@ enum class Result { ok,stale,unreachable,full,incompatible,busy,empty,blocked };
 enum class Ammo { empty,ball,tracer };
 // Immutable range lot manifest. Tokens travel with the cartridge even
 // after a repack. Lot three starts with a tracer and repeats every fifth.
-constexpr Ammo ammoType(std::uint8_t token) {
+using Cartridge=std::uint16_t;
+constexpr Cartridge boxedBall=256,boxedTracer=316;
+constexpr Ammo ammoType(Cartridge token) {
     if(!token) return Ammo::empty;
+    if(token>=boxedBall) return token<boxedTracer ? Ammo::ball : Ammo::tracer;
     if((token>60 && token<=80) || (token>40 && token%5==0)) return Ammo::tracer;
     return Ammo::ball;
 }
@@ -96,7 +104,7 @@ struct GroundAccess {
 };
 struct InventoryAction {
     Transfer transfer{};
-    int ticks{};
+    int ticks{},duration{};
     bool active() const { return transfer.id>=0; }
     bool operator==(const InventoryAction&) const = default;
 };
@@ -105,20 +113,26 @@ struct Fittings {
     float muzzle() const { return brake ? .795f : .72f; }
 };
 
-struct Magazine {
+struct AmmoStore {
     int id;
-    static constexpr int capacity=20;
+    static constexpr int capacity=60;
     int count{};
-    std::array<std::uint8_t,capacity> order{};
-    bool operator==(const Magazine&) const = default;
+    std::array<Cartridge,capacity> order{};
+    bool operator==(const AmmoStore&) const = default;
 };
+static_assert([] {
+    for(auto& item:items)
+        if(item.rounds<0 || item.rounds>AmmoStore::capacity ||
+           (item.rounds>0)!=(item.calibre!=Calibre::none)) return false;
+    return true;
+}());
 struct WeaponState {
     int id;
-    std::uint8_t chamber{};
+    Cartridge chamber{};
     bool operator==(const WeaponState&) const = default;
 };
 
-// Append-only instance pools. Only actual magazines allocate cartridge stacks.
+// Append-only instance pools. Only ammunition stores allocate cartridge stacks.
 struct Equipment {
 protected:
     std::vector<Capabilities> hosts;
@@ -134,7 +148,7 @@ public:
         return ground==other.ground && ((first(Store::ground)<0 && other.first(Store::ground)<0) ||
                (location==other.location && kinds==other.kinds));
     }
-    std::vector<Magazine> magazines;
+    std::vector<AmmoStore> ammunition;
     std::vector<WeaponState> weapons;
     bool operator==(const Equipment&) const = default;
     int count() const { return int(kinds.size()); }
@@ -151,16 +165,17 @@ public:
     int limit(Store s) const {
         return (s.slot==Store::crate && s.host<0) || owner(s)>=0 ? capabilities(s.host).litres10 : 0;
     }
+    bool holdsAmmo(int id) const { return valid(id) && info(id).rounds>0; }
     bool magazine(int id) const { return valid(id) && kinds[id]==Item::mag; }
-    const Magazine& mag(int id) const {
-        for(auto& m:magazines) if(m.id==id) return m;
-        throw std::logic_error("Missing magazine component");
+    const AmmoStore& ammoStore(int id) const {
+        for(auto& m:ammunition) if(m.id==id) return m;
+        throw std::logic_error("Missing ammunition component");
     }
-    Magazine& mag(int id) {
-        for(auto& m:magazines) if(m.id==id) return m;
-        throw std::logic_error("Missing magazine component");
+    AmmoStore& ammoStore(int id) {
+        for(auto& m:ammunition) if(m.id==id) return m;
+        throw std::logic_error("Missing ammunition component");
     }
-    int rounds(int id) const { return mag(id).count; }
+    int rounds(int id) const { return ammoStore(id).count; }
     int first(Store s) const {
         if(weaponSlot(s) && s.host==Store::player) {
             s.host=first(Store::primary);
@@ -190,28 +205,23 @@ public:
     int seated() const { return seated(primary()); }
     int loaded(int id) const { int m=seated(id); return m<0 ? 0 : rounds(m); }
     int loaded() const { return loaded(primary()); }
-    std::uint8_t chamber(int id) const {
+    Cartridge chamber(int id) const {
         for(auto& w:weapons) if(w.id==id) return w.chamber;
         return 0;
     }
-    std::uint8_t chamber() const { return chamber(primary()); }
+    Cartridge chamber() const { return chamber(primary()); }
     Fittings fittings(int id) const {
         if(id<0) return {false,false,false};
         return {first({Store::optic,id})>=0,first({Store::muzzle,id})>=0,first({Store::rail,id})>=0};
     }
     Fittings fittings() const { return fittings(primary()); }
     Ammo nextRound(int id,int offset=0) const {
-        if(!magazine(id) || offset<0) return Ammo::empty;
-        auto& m=mag(id);
+        if(!holdsAmmo(id) || offset<0) return Ammo::empty;
+        auto& m=ammoStore(id);
         return offset<m.count ? ammoType(m.order[m.count-offset-1]) : Ammo::empty;
     }
-    bool sameLoad(int a,int b) const {
-        if(rounds(a)!=rounds(b)) return false;
-        for(int j=0;j<rounds(a);++j) if(nextRound(a,j)!=nextRound(b,j)) return false;
-        return true;
-    }
     int grams(int id) const {
-        return info(id).grams+12*(magazine(id) ? rounds(id) : int(chamber(id)!=0));
+        return info(id).grams+12*(holdsAmmo(id) ? rounds(id) : int(chamber(id)!=0));
     }
     int load(bool distribution=false) const {
         int total=0;

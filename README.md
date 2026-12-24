@@ -35,8 +35,8 @@ position, incoming direction and speed. The two moving soldiers recover without 
 ## Equipment and inventory
 
 On the grid, take two short steps right from spawn and look down at
-the casualty’s torso. When the [small bag and I prompt](docs/range-interaction.jpg)
-appears, press **I**. Use **Open** on the field vest to take its magazine,
+the casualty’s torso. When the [small bag and Space prompt](docs/range-interaction.jpg)
+appears, press **Space**. Use **Open** on the field vest to take its magazine,
 or drag the rifle onto your primary slot to exchange weapons. The
 [friendly patrol shares only its backpack contents](docs/RIDGE.md#soldier-equipment).
 The hostile guard denies access.
@@ -44,15 +44,14 @@ The hostile guard denies access.
 ![Searching the casualty on the grid](docs/soldier-inventory.jpg)
 
 Press **I** to manage your kit. From the starting position, look down
-and left at the green case with the yellow label before opening the
-inventory to access its contents. The range keeps running.
+and left at the green case with the yellow label and press **Space**. The range keeps running.
 
 ![Range equipment and inventory](docs/ridge-inventory.jpg)
 
 Drag an item or click it and then its destination. Each move takes one
 item from a stack. Right-click to cancel. Click **ALL** to cycle the
-crate filter. Scroll longer lists with the wheel. **I**, **Esc** or
-the top-right close button returns to the game.
+crate filter. Scroll longer lists with the wheel. Press **I** or **Esc**
+to return to the game.
 
 **Rifle attachments**. The reflex sight starts fitted. Move it to a
 container to remove the hood and dot. Drag the muzzle brake and vertical
@@ -60,17 +59,23 @@ grip from the backpack to the muzzle and lower rail. The matching slot
 lights up. Let the change finish before closing. Both reduce recoil.
 The brake also requires more clearance near cover.
 
-**Repacking**. Click **Repack magazines**, select a carried donor and
-then the magazine to fill. Equal magazines appear separately in this
-mode. Each round moves individually until the donor empties or the
-receiver fills. Right-click or close the inventory to stop. Completed
-transfers stay put. The seated magazine and chamber are excluded.
+**Ammunition**. Click **ALL** once to show both boxes in the case.
+One holds 60 ball rounds. The other holds 20 tracers with room for 40 more.
+Drag a magazine onto the tracer box to unload it. Drag the box back onto
+the magazine to refill it. The same gesture works between two magazines
+or two boxes. The item you drag supplies the rounds.
 
-**Mixed ammunition**. Pale olive marks ball and amber marks tracer. Read
-each magazine from left to right. The chamber fires first. Drag a
-carried magazine onto the carbine to load it, even if it has fewer
-rounds. In repack mode, Shift-click the receiver to transfer just
-one round. You can alternate donors to set up your own sequence.
+![Transferring rounds from a magazine into a box](docs/ammo-transfer.jpg)
+
+- Hold **Shift** when dropping to transfer one round.
+- Right-click or close the inventory to interrupt. Completed rounds stay put.
+- Drop on a storage header or empty space to move the whole item.
+- Drop a carried magazine on the carbine to reload. **R** selects a spare
+  magazine automatically. Boxes never count as reloads.
+
+Read the feed from left to right. White marks indicate ball and amber marks
+indicate tracer. The chamber fires first. Repacking leaves both the chamber
+and the seated magazine alone.
 
 **Ground equipment**. Drag gear to **Ground** to drop it. Beside the
 case, use the Ground tab in the Crate header. Look down at an item
@@ -97,8 +102,8 @@ case. Dragging the garment itself still swaps it.
 uniform, vest or backpack within 2.15 m. Press **I** and click **Open**
 on its Ground row. Drag items into or out of the left column without
 wearing the gear. Click **Ground** to return to the list. You can also
-drag an item straight onto **Open** to stow it. Only carried magazines
-supply reloads and repacking.
+drag an item straight onto **Open** to stow it. You can repack accessible magazines in place.
+Only carried magazines supply reloads.
 
 Medical supplies, tools
 and electronics can be carried but have no use actions yet.
@@ -120,7 +125,7 @@ additional tests after the window closes. No asset downloads are needed.
 Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
 left or right. The view tilts and dips while your feet stay planted.
-**Space** jumps, **F9** resets, **Tab** releases the mouse,
+**Space** interacts, **V** jumps, **F9** resets, **Tab** releases the mouse,
 and **Esc** closes the window and checks the replay.
 
 [Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)

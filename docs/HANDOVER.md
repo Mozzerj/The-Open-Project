@@ -1,3 +1,18 @@
+# Ridge · Interaction and ammunition boxes · 24 December 2026
+
+Space uses the bag prompt, V jumps, I manages inventory and R reloads.
+The upper-right panel and repack mode are gone. Targeting an ammunition
+row transfers rounds. Targeting storage moves the item. **AmmoStore**
+holds the ordered cartridges of boxes and magazines. The simulation
+validates both endpoints through timed work and replay. The default case
+contains 60 ball rounds and 20 tracers in two boxes.
+
+[Research, tests and timings](results/ridge-ammunition.md) include the
+4.3% higher outdoor median. Linux, offscreen GL and targeted sanitizers
+passed. [Windows input](WINDOWS.md#interaction-and-ammunition-boxes)
+needs testing. The score cap and medical transitions remain separate
+decisions. Follow the research and approval process before new work.
+
 # Ridge · Soldier equipment · 23 December 2026
 
 The approved range permissions, equipment and interaction hint are in place.

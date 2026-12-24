@@ -45,11 +45,25 @@ struct RangeStock {
         give(Item::aid,contentsOf(bag));
         give(Item::water,contentsOf(bag));
     }
-    static void fill(std::vector<Magazine>& magazines) {
+    template<class Stock>
+    static void boxes(Stock& kit) {
+        // Separate lots leave room for the soldier loadouts on both layouts.
+        for(auto first:{boxedBall,boxedTracer}) {
+            int id=kit.add(Item::ammoBox,Store::crate);
+            if(id<0) throw std::logic_error("No space for range ammunition");
+            auto& box=kit.ammoStore(id);
+            box.count=first==boxedBall ? kit.info(id).rounds : 20;
+            if(box.count>kit.info(id).rounds || (first==boxedBall && first+box.count>boxedTracer))
+                throw std::logic_error("Invalid range ammunition lot");
+            for(int i=0;i<box.count;++i) box.order[i]=Cartridge(first+i);
+        }
+    }
+    static void fill(Equipment& kit) {
         int token=0;
-        for(auto& m:magazines) {
-            for(auto& cartridge:m.order) cartridge=std::uint8_t(++token);
-            m.count=Magazine::capacity;
+        for(auto& m:kit.ammunition) {
+            m.count=kit.info(m.id).rounds;
+            if(token+m.count>=boxedBall) throw std::logic_error("Range magazine lot exhausted");
+            for(int i=0;i<m.count;++i) m.order[i]=Cartridge(++token);
         }
     }
 };

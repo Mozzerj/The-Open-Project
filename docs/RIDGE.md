@@ -56,7 +56,7 @@ third-party assets or additional Windows packages are required.
 
 The simulation owns one set of physical items. [Equipment components](../src/range/equipment.hpp)
 describe what an owner can hold, the slot or storage containing each item,
-magazine contents and each weapon’s chamber. [Range stock](../src/range/range_stock.hpp)
+ordered ammunition stores and each weapon’s chamber. [Range stock](../src/range/range_stock.hpp)
 declares the starting kit. [Inventory](../src/range/inventory.hpp) validates and commits
 changes. Rifle handles the timing of a reload or discharge.
 
@@ -70,15 +70,18 @@ the equipment, revision, pending work and result for each input run.
 See the [design comparison and checks](results/ridge-components.md).
 
 The panel reads snapshots. Inventory and score share a cached texture.
-The four storage lists group magazines only when the full feed sequences match. Moving
-one preserves its identity. The crate filter affects presentation only.
+Each magazine and ammo box has its own row, including identical loads. The crate filter affects presentation only.
 The screen captures local controls while simulation keeps running.
 The initial uniform, vest and backpack weigh 2.6 kg together. Each
 owns a stable pocket and has a separate worn slot. Changing garments
 moves the two garment locations in one validated transfer. Child
 locations stay unchanged, so dropped or stored pockets retain contents.
 Transfers can use worn pockets and gear on the ground or in a reachable case.
-Reserve counts, reload selection and repacking use worn pockets only.
+Reserve counts and reload selection use only magazines in worn pockets.
+Repacking accepts any two accessible compatible ammunition stores except
+seated magazines. The simulation checks both ends every tick. The item
+under the pointer receives rounds. Empty storage space moves the whole item.
+See [ammunition tests](results/ridge-ammunition.md).
 Access costs follow the
 storage type. See [wearable tests](results/ridge-wearables.md). The rifle, mounted
 parts, chamber, seated magazine and rangefinder count only while carried. Pack contents contribute 25% extra
@@ -97,8 +100,10 @@ The reflex sight controls the mesh and dot. The vertical grip changes
 the support hand. Brake and grip scale kick by 0.78 and 0.88 respectively.
 These fixture settings are provisional.
 
-Magazine tokens are ordered from bottom to feed lips. Repacking moves
-the top round to the top of another carried magazine every 25 ticks.
+Ammunition stores hold 16-bit cartridge identifiers in order. Repacking
+moves the top round to the top of the receiver every 25 ticks. Range boxes
+hold 60 cartridges, weigh 95 g empty and take up 0.8 L. Each round adds 12 g.
+The case starts with 60 ball and 20 tracer rounds in separate boxes.
 Storage access is charged once for each endpoint. Reset restores the
 original ordered contents. Replay compares round identity and action
 progress. See [weapon work results](results/ridge-fittings.md).
@@ -130,7 +135,7 @@ and preserves completed transfers. With an empty well, R starts at
 the midpoint and takes 75 ticks plus access time. A chambered round can still fire once
 without a magazine. Reset restores the player’s 80 rounds and 40 per soldier. The first two lots are ball. The third starts
 with a tracer every fifth round and the fourth is all tracer. The token
-selects the lot, so a round keeps its type when repacked. Shift-click
+selects the lot, so a round keeps its type when repacked. Shift-drag
 stops after one transfer. Dragging a carried magazine onto the rifle
 bypasses automatic selection. Both loads use the same trajectory. Only
 a live tracer produces a luminous trail in the main and optic views.
@@ -366,9 +371,9 @@ and the guard is hostile. These assignments stay fixed during the test.
 
 The mission can override these defaults in **World::equipment**. A
 2.15 m camera trace selects the first visible body. Cover blocks selection.
-The small bag and **I** hint also works on the supply case and accessible
+The small bag and **Space** hint also works on the supply case and accessible
 ground items. Aiming, observation, reloading, score review and the open
-inventory suppress the hint. **I** continues to open personal kit anywhere.
+inventory suppress the hint. **Space** uses this prompt. **V** jumps. **I** continues to open personal kit anywhere.
 
 **RangeStock** issues each soldier a host in the same equipment store
 as the player. The left panel exposes the selected host or a single

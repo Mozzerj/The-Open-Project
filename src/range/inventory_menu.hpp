@@ -5,7 +5,7 @@
 namespace top::range {
 struct PanelState {
     Inventory kit;
-    bool nearCrate{},loading{},repack{},ground{};
+    bool nearCrate{},loading{},ground{};
     Nearby nearby{};
     static constexpr Store garments[]{Store::none,Store::jacket,Store::carrier,Store::ruck};
     Store opened=Store::none;
@@ -35,9 +35,8 @@ struct PanelState {
     static constexpr int mountX(int i) { return leftEdge(1)+210*i; }
     bool sameStack(int i,int j) const {
         if(kit.where(i)==Store::ground || kit.info(i).litres10 || kit.info(i).sockets ||
-           (repack && kit.magazine(i))) return i==j;
-        return kit.where(i)==kit.where(j) && kit.kind(i)==kit.kind(j) &&
-               (kit.kind(i)!=Item::mag || kit.sameLoad(i,j));
+           kit.holdsAmmo(i)) return i==j;
+        return kit.where(i)==kit.where(j) && kit.kind(i)==kit.kind(j);
     }
     int quantity(int id) const {
         int n=0;
@@ -53,7 +52,7 @@ struct PanelState {
             if(nearby.sharedPack>=0) return true;
             if(!nearCrate) return false;
             auto kind=kit.kind(id);
-            int group=kind==Item::mag ? 1 : (kind==Item::aid || kind==Item::dressing) ? 2 : 3;
+            int group=kit.holdsAmmo(id) ? 1 : (kind==Item::aid || kind==Item::dressing) ? 2 : 3;
             if(filter && group!=filter) return false;
         }
         for(int i=0;i<id;++i) if(sameStack(i,id)) return false;
@@ -76,9 +75,9 @@ struct PanelState {
 // receives a stable item id, expected source and requested destination.
 struct InventoryMenu {
     PanelState state;
-    bool open{},waiting{};
+    bool open{},waiting{},canInteract{};
     int pressed=-1;
-    bool overFilter{},overRepack{},overTab{},switching{};
+    bool overFilter{},overTab{},switching{};
     Store navigate=Store::none;
     void browse(Store slot) {
         state.opened=pocket(slot) ? slot : Store::none;
@@ -106,7 +105,6 @@ struct InventoryMenu {
            kit.where(state.selected)!=state.kit.where(state.selected) ||
            !stillThere(kit.where(state.selected)) ||
            (kit.where(state.selected)==Store::ground && !nearby.contains(state.selected)))) state.selected=pressed=-1;
-        if(state.kit.work.active() && !kit.work.active()) state.repack=false;
         state.kit=kit;
         // The UI only displays tenths of a second. Avoid uploading a full
         // overlay at simulation frequency while a transfer is pending.
@@ -122,52 +120,47 @@ struct InventoryMenu {
         state.loading=loading;
         for(int c=0;c<4;++c) state.scroll[c]=std::min(state.scroll[c],state.maxScroll(c));
     }
-    void cancel() { state.repack=false; state.selected=pressed=-1; state.result=Result::ok; }
+    void cancel() { state.selected=pressed=-1; state.result=Result::ok; }
     void wheel(int direction) {
         if(state.column==Store::none) return;
         for(int c=0;c<4;++c) if(state.storage(c)==state.column)
             state.scroll[c]=std::clamp(state.scroll[c]+direction,0,state.maxScroll(c));
     }
-    bool point(int px,int py,int w,int h) {
-        overFilter=overRepack=overTab=false;
+    void point(int px,int py,int w,int h) {
+        overFilter=overTab=false;
         navigate=Store::none;
         state.hover=-1;
         state.column=Store::none;
-        if(w<=0 || h<=0) return false;
+        if(w<=0 || h<=0) return;
         double scale=std::min(w/1280.,h/720.);
         int x=int((px-w*.5)/scale+640),y=int((py-h*.5)/scale+360);
-        if(x<0 || y<0 || x>=1280 || y>=720) return false;
-        if(y<50 && x>=1210) return true;
-        if(x>=975 && x<1250 && y>=175 && y<217) {
-            overRepack=true;
-            return false;
-        }
+        if(x<0 || y<0 || x>=1280 || y>=720) return;
         if(y>=60 && y<164 && x>=331 && x<949) state.column=Store::primary;
         if(y>=153 && y<225 && x>=16 && x<318) state.column=Store::observer;
         if(state.column!=Store::none) {
             state.hover=state.kit.first(state.column);
-            return false;
+            return;
         }
         for(int i=0;state.kit.hasRifle() && i<3;++i) {
             int a=state.mountX(i);
             if(y>=172 && y<225 && x>=a && x<a+198) {
                 state.column=state.mounts[i];
                 state.hover=state.kit.first(state.column);
-                return false;
+                return;
             }
         }
         if(state.opened!=Store::none && x>=16 && x<16+state.backWidth && y>=236 && y<287) {
             navigate=state.column=state.ground ? Store(Store::ground) : state.source();
-            return false;
+            return;
         }
         if(state.opened==Store::none && state.external() && x>=222 && x<319 && y>=236 && y<287) {
             overTab=true;
             state.column=state.ground ? state.source() : Store(Store::ground);
-            return false;
+            return;
         }
         if(state.opened==Store::none && !state.ground && state.nearCrate && x>=16 && x<319 && y>=236 && y<287 && state.selected<0) {
             overFilter=true;
-            return false;
+            return;
         }
         for(int c=0;c<4;++c) {
             if(y>=60 && y<148 && x>=16+c*77 && x<87+c*77) {
@@ -179,7 +172,7 @@ struct InventoryMenu {
             if(c && (y<state.top || (state.selected>=0 && wearable(state.kit.info(state.selected).socket)))) {
                 state.column=state.garments[c];
                 state.hover=state.kit.first(state.column);
-                return false;
+                return;
             }
             state.column=state.storage(c);
             if(y>=state.top && y<state.top+state.row*state.rows)
@@ -188,7 +181,6 @@ struct InventoryMenu {
                dx<state.openX+state.openWidth && wearable(state.kit.info(state.hover).socket))
                 navigate=state.column=contentsOf(state.hover);
         }
-        return false;
     }
     void down() {
         if(waiting || state.loading || state.kit.work.active()) return;
@@ -199,24 +191,12 @@ struct InventoryMenu {
             state.scroll[0]=0;
             return;
         }
-        if(overRepack) {
-            bool enable=!state.repack;
-            cancel();
-            state.repack=enable;
-            return;
-        }
         if(overFilter) {
             state.filter=(state.filter+1)%4;
             state.scroll[0]=0;
             return;
         }
         if(state.selected<0) {
-            if(state.repack && (state.hover<0 || state.kit.kind(state.hover)!=Item::mag ||
-               !state.kit.stowed(state.column) || state.kit.rounds(state.hover)==0)) {
-                state.result=state.hover>=0 && state.kit.kind(state.hover)==Item::mag &&
-                             !state.kit.rounds(state.hover) ? Result::empty : Result::incompatible;
-                return;
-            }
             state.selected=state.hover;
             state.result=Result::ok;
             pressed=state.hover;
@@ -233,13 +213,13 @@ struct InventoryMenu {
         }
         pressed=-1;
         if(state.column==Store::none) { cancel(); return; }
-        if(state.repack && state.hover<0) { state.result=Result::incompatible; return; }
-        Transfer t{id,state.kit.where(id),state.column,state.repack ? state.hover : -1};
-        if(!state.repack && wearable(t.to) && !wearable(state.kit.info(id).socket))
+        bool packing=state.kit.holdsAmmo(id) && state.kit.holdsAmmo(state.hover);
+        Transfer t{id,state.kit.where(id),state.column,packing ? state.hover : -1};
+        if(!packing && wearable(t.to) && !wearable(state.kit.info(id).socket))
             t.to=state.kit.contents(t.to);
-        if(state.repack) t.single=single;
+        t.single=packing && single;
         if(state.loading) state.result=Result::busy;
-        else if(!state.repack && t.to==Store::primary && state.kit.stowed(t.from) && state.kit.kind(id)==Item::mag) {
+        else if(!packing && t.to==Store::primary && state.kit.stowed(t.from) && state.kit.magazine(id)) {
             t.to=Store::well;
             state.result=!state.kit.hasRifle() ? Result::incompatible :
                          state.kit.rounds(id) ? Result::ok : Result::empty;

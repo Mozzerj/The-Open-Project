@@ -38,6 +38,7 @@ public:
             crate=simulation.crateInReach();
         }
         hint=hint && !browsing && (crate || nearby.hasSource() || !nearby.ids.empty());
+        if(menu) menu->canInteract=hint;
         presentation.draw(listener,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
                           review,actors.view(),true,contacts,&simulation.inventory(),&simulation.flight(),hint);
         if(menu && menu->open && width>0 && height>0) {

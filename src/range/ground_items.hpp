@@ -81,7 +81,10 @@ struct GroundItems {
         };
         if(t.from==Store::ground) probe(t.id);
         for(auto slot:{t.from,t.to}) if(pocket(slot)) probe(kit.owner(slot));
-        if(t.to==Store::ground) result.placement=place(t.id);
+        if(t.to==Store::ground) {
+            if(t.target>=0) probe(t.target);
+            else result.placement=place(t.id);
+        }
         return result;
     }
 };

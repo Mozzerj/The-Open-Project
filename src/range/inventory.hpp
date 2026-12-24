@@ -3,7 +3,7 @@
 
 namespace top::range {
 struct Inventory : Equipment {
-    static constexpr int capacity=Magazine::capacity,none=-1,roundTicks=25;
+    static constexpr int none=-1,roundTicks=25;
     InventoryAction work{};
     // One local authority serialises changes. A version covers both endpoints,
     // including changes to their ancestors. Replay also compares the version.
@@ -37,7 +37,8 @@ struct Inventory : Equipment {
                 throw std::logic_error("Invalid range stock");
         }
         for(int i=0;i<(casualty ? 3 : 2);++i) RangeStock::issue(*this,i);
-        RangeStock::fill(magazines);
+        RangeStock::fill(*this);
+        RangeStock::boxes(*this);
         for(auto& weapon:weapons) weapon.chamber=pop(seated(weapon.id));
     }
     int add(Item kind,Store destination) {
@@ -82,10 +83,12 @@ struct Inventory : Equipment {
         if(t.from==Store::ground && !nearby.contains(t.id)) return Result::unreachable;
         if(t.target!=none) {
             if(!valid(t.target) || t.id==t.target || location[t.target]!=t.to) return Result::stale;
-            if(!magazine(t.id) || !magazine(t.target) || !stowed(t.from) || !stowed(t.to))
+            if(!holdsAmmo(t.id) || !holdsAmmo(t.target) || weaponSlot(t.from) || weaponSlot(t.to) ||
+               info(t.id).calibre!=info(t.target).calibre)
                 return Result::incompatible;
+            if(t.to==Store::ground && !nearby.contains(t.target)) return Result::unreachable;
             if(!rounds(t.id)) return Result::empty;
-            return rounds(t.target)<capacity ? Result::ok : Result::full;
+            return rounds(t.target)<info(t.target).rounds ? Result::ok : Result::full;
         }
         if(t.from==t.to) return Result::stale;
         if(t.from.slot==Store::well || t.to.slot==Store::well || !accepts(kinds[t.id],t.to))
@@ -104,36 +107,40 @@ struct Inventory : Equipment {
         if(work.active()) return Result::busy;
         auto result=check(t,nearCrate,accessNow.nearby);
         if(result!=Result::ok) return result;
-        if(t.to==Store::ground && !accessNow.placement) return Result::blocked;
+        if(t.target==none && t.to==Store::ground && !accessNow.placement) return Result::blocked;
         if(t.target!=none || mount(t.from) || mount(t.to)) {
             int delay=t.target!=none ? roundTicks : 70;
-            work={request(t),delay+access(t.from)+access(t.to)};
+            int first=delay+access(t.from)+access(t.to);
+            int steps=t.target==none || t.single ? 1 :
+                std::min(rounds(t.id),info(t.target).rounds-rounds(t.target));
+            work={request(t),first,first+(steps-1)*roundTicks};
         } else return commit(t,accessNow);
         return Result::ok;
     }
     Result advance(bool nearCrate,const GroundAccess& accessNow={}) {
         if(!work.active() || --work.ticks>0) return Result::ok;
+        int duration=work.duration;
         auto t=work.transfer;
         work={};
         auto result=check(t,nearCrate,accessNow.nearby);
         if(result!=Result::ok) return result;
         if(t.target==none) return commit(t,accessNow);
-        auto& receiver=mag(t.target);
+        auto& receiver=ammoStore(t.target);
         receiver.order[receiver.count++]=pop(t.id);
         ++revision;
-        if(!t.single && rounds(t.id) && receiver.count<capacity) work={request(t),roundTicks};
+        if(!t.single && rounds(t.id) && receiver.count<info(t.target).rounds) work={request(t),roundTicks,duration};
         return Result::ok;
     }
     int carried() const {
         int total=0;
-        for(auto& m:magazines) if(stowed(location[m.id])) total+=m.count;
+        for(auto& m:ammunition) if(magazine(m.id) && stowed(location[m.id])) total+=m.count;
         return total;
     }
     int replacement() const {
         int best=none,minimum=loaded();
-        for(auto& m:magazines) {
+        for(auto& m:ammunition) {
             auto s=location[m.id];
-            if(!stowed(s) || m.count<=minimum) continue;
+            if(!magazine(m.id) || !stowed(s) || m.count<=minimum) continue;
             if(best==none || m.count>rounds(best) ||
                (m.count==rounds(best) && access(s)<access(location[best]))) best=m.id;
         }
@@ -188,7 +195,7 @@ private:
         kinds.push_back(kind);
         location.push_back(slot);
         ground.emplace_back();
-        if(kind==Item::mag) magazines.push_back({id});
+        if(items[int(kind)].rounds) ammunition.push_back({id});
         if(items[int(kind)].sockets & bit(Store::well)) weapons.push_back({id});
         return id;
     }
@@ -197,7 +204,7 @@ private:
                t.from.slot==t.to.slot);
     }
     Result commit(Transfer t,const GroundAccess& accessNow) {
-        if(t.to==Store::ground && !accessNow.placement) return Result::blocked;
+        if(t.target==none && t.to==Store::ground && !accessNow.placement) return Result::blocked;
         if(exchange(t)) {
             int old=first(t.to);
             if(old!=none) {
@@ -210,8 +217,8 @@ private:
         ++revision;
         return Result::ok;
     }
-    std::uint8_t pop(int id) {
-        auto& m=mag(id);
+    Cartridge pop(int id) {
+        auto& m=ammoStore(id);
         auto& token=m.order[--m.count];
         auto result=token;
         token=0;

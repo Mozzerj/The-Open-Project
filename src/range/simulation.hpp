@@ -89,15 +89,17 @@ struct RangeState {
                 const auto& t=inventory.work.transfer;
                 bool crate=inventory.parent(t.from)==Store::crate || inventory.parent(t.to)==Store::crate;
                 GroundAccess access;
-                bool shared=touchesSoldier(t);
-                bool finishing=inventory.work.ticks==1;
-                if(shared || finishing) access=accessFor(world,geometry,t);
-                // A moving soldier can leave the interaction before the hand-off.
-                if(shared && (!inventory.accessible(t.from,access.nearby) ||
-                              !inventory.accessible(t.to,access.nearby))) {
+                // A moving soldier or a box left behind can become inaccessible
+                // between two rounds. Recheck both endpoints while in use.
+                bool monitor=touchesSoldier(t) || t.target>=0;
+                bool checkNow=monitor || inventory.work.ticks==1;
+                if(checkNow) access=accessFor(world,geometry,t);
+                bool reachable=crate && checkNow && crateInReach(world,geometry);
+                auto status=monitor ? inventory.check(t,reachable,access.nearby) : Result::ok;
+                if(status!=Result::ok) {
+                    lastTransfer=status;
                     inventory.work={};
-                    lastTransfer=Result::unreachable;
-                } else lastTransfer=inventory.advance(crate && finishing && crateInReach(world,geometry),access);
+                } else lastTransfer=inventory.advance(reachable,access);
             }
             if(in.transfer.id!=-1 && !in.cancelWork) {
                 bool busy=weapon.loading || interrupt;
