@@ -10,6 +10,7 @@ struct InteractionAnchor {
 };
 inline InteractionAnchor interactionAnchor(const InteractionFocus& focus,const Player& player,
                                             const Inventory& kit,const Queries& queries,Action action) {
+    if(focus.anchor) return {*focus.anchor,InteractionAnchor::crate};
     auto eye=player.camera();
     auto& hit=focus.hit;
     Vec contact=eye+player.gaze()*hit.distance;

@@ -202,26 +202,14 @@ struct Scene : Shapes<SceneOutput> {
             box(x,y,z,w,h,d,paint,solid,2,Surface::crate);
         };
         world.supplyAnchor=Vec{-1.35f,.74f,17.05f};
-        casePart(-1.35f,0,17.05f,1.05f,.72f,.68f,0x555d3d,true);
-        constexpr unsigned seal=0x272a24,rim=0x65694d,hardware=0x88897b;
-        casePart(-1.35f,.619f,17.05f,1.059f,.024f,.69f,seal);
-        casePart(-1.35f,.643f,17.05f,1.065f,.078f,.695f,rim);
-        casePart(-1.35f,.025f,17.05f,1.06f,.055f,.694f,0x414731);
-        for(int i=-2;i<=2;++i) casePart(-1.35f+.112f*i,.72f,17.05f,.052f,.012f,.56f,0x74775c);
-        for(float x:{-1.7f,-1.f}) {
-            casePart(x,.02f,17.05f,.065f,.715f,.71f,0x30352a);
-            casePart(x,.49f,17.411f,.091f,.185f,.021f,seal);
-            casePart(x,.506f,17.425f,.067f,.136f,.013f,hardware);
-            casePart(x,.531f,17.435f,.046f,.072f,.014f,0x43463c);
-            casePart(x,.612f,17.44f,.08f,.013f,.012f,hardware);
-        }
-        for(float x:{-1.88f,-.82f}) {
-            casePart(x,.322f,17.05f,.022f,.16f,.31f,seal);
-            for(float z:{16.92f,17.18f}) casePart(x,.371f,z,.063f,.064f,.036f,hardware);
-            casePart(x,.355f,17.05f,.071f,.047f,.266f,0x393c31);
-        }
-        casePart(-1.35f,.38f,17.397f,.31f,.13f,.02f,0xc9a862);
-        for(int i=0;i<3;++i) casePart(-1.37f,.403f+i*.031f,17.408f,.22f-i*.043f,.012f,.003f,seal);
+        if(world.injuryDrill) {
+            PhysicalObject supply{{-1.35f,.36f,17.05f},{.525f,.36f,.34f}};
+            supply.flags=movable|droppable|storage|pushable|pullable|portable|twoHands;
+            supply.kg=9;
+            supply.host=Store::supply;
+            supply.sleeping=true;
+            world.initial.push_back(supply);
+        } else fixedCase(casePart);
         constexpr unsigned frame=0x414440;
         for(int side:{-1,1}) {
             for(int j=0;j<5;++j) {
@@ -253,6 +241,59 @@ struct Scene : Shapes<SceneOutput> {
         box(8.5f,0,-6,.12f,1.05f,.14f,frame,true);
         box(8.5f,.85f,-6,1.44f,1.44f,.135f,0x252622,true,12,Surface::demonstration);
     }
+    template<class Part>
+    static void fixedCase(Part casePart) {
+        casePart(-1.35f,0,17.05f,1.05f,.72f,.68f,0x555d3d,true);
+        constexpr unsigned seal=0x272a24,rim=0x65694d,hardware=0x88897b;
+        casePart(-1.35f,.619f,17.05f,1.059f,.024f,.69f,seal);
+        casePart(-1.35f,.643f,17.05f,1.065f,.078f,.695f,rim);
+        casePart(-1.35f,.025f,17.05f,1.06f,.055f,.694f,0x414731);
+        for(int i=-2;i<=2;++i) casePart(-1.35f+.112f*i,.72f,17.05f,.052f,.012f,.56f,0x74775c);
+        for(float x:{-1.7f,-1.f}) {
+            casePart(x,.02f,17.05f,.065f,.715f,.71f,0x30352a);
+            casePart(x,.49f,17.411f,.091f,.185f,.021f,seal);
+            casePart(x,.506f,17.425f,.067f,.136f,.013f,hardware);
+            casePart(x,.531f,17.435f,.046f,.072f,.014f,0x43463c);
+            casePart(x,.612f,17.44f,.08f,.013f,.012f,hardware);
+        }
+        for(float x:{-1.88f,-.82f}) {
+            casePart(x,.322f,17.05f,.022f,.16f,.31f,seal);
+            for(float z:{16.92f,17.18f}) casePart(x,.371f,z,.063f,.064f,.036f,hardware);
+            casePart(x,.355f,17.05f,.071f,.047f,.266f,0x393c31);
+        }
+        casePart(-1.35f,.38f,17.397f,.31f,.13f,.02f,0xc9a862);
+        for(int i=0;i<3;++i) casePart(-1.37f,.403f+i*.031f,17.408f,.22f-i*.043f,.012f,.003f,seal);
+    }
+    void handlingBay() {
+        for(float x:{15.25f,18.25f,21.25f}) {
+            for(float side:{-1.f,1.f}) box(x+side*.97f,0,14,.76f,2.22f,.21f,0x5a6469,true);
+            box(x,2.22f,14,2.70f,.21f,.21f,0x414c53,true);
+            PhysicalObject panel{{x,1.11f,14},{.54f,1.09f,.024f}};
+            panel.pivot=panel.center-Vec{panel.half.x,0,0};
+            panel.flags=hinged;
+            panel.kg=27;
+            panel.high=1.5707963f;
+            panel.locked=x==21.25f;
+            panel.latched=x!=18.25f;
+            if(!panel.latched) panel.rotate(.37f);
+            world.initial.push_back(panel);
+        }
+        auto cargo=[&](Vec center,Vec half,float kg,unsigned flags) {
+            PhysicalObject box{center,half};
+            box.flags=movable|pushable|pullable|flags;
+            box.kg=kg;
+            box.sleeping=true;
+            world.initial.push_back(box);
+        };
+        constexpr unsigned lift=portable|graspable|droppable;
+        cargo({17,.22f,17},{.34f,.22f,.26f},13,lift|twoHands);
+        cargo({17,.55f,17},{.18f,.11f,.105f},2,lift|throwable);
+        world.initial.back().support=int(world.initial.size())-2;
+        cargo({18.4f,.11f,17},{.18f,.11f,.105f},2,lift|throwable);
+        cargo({20,.35f,17},{.49f,.35f,.35f},42,twoHands);
+        cargo({15,.22f,17},{.34f,.22f,.26f},13,lift|twoHands);
+        box(22,0,17,1.7f,.72f,.84f,0x505d63,true);
+    }
     void gridBay() {
         world.injuryDrill=true;
         world.casualty=true;
@@ -268,6 +309,7 @@ struct Scene : Shapes<SceneOutput> {
         for(int z=4;z<20;z+=2) for(int x=-32;x<-20;x+=2)
             quad(node(x,z),node(x+2,z),node(x+2,z+2),node(x,z+2),rgb(0x697681),16);
         rangeBay();
+        handlingBay();
         constexpr unsigned slate=0x465562,light=0xc3ced0,orange=0xc28b4a,blue=0x668681;
         // Keep the existing firing lines and actor routes clear.
         auto block=[&](float x,float z,float w,float h,float d,unsigned tint) {

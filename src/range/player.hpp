@@ -20,9 +20,20 @@ struct Input {
     Use use{};
     int stanceSteps{};
     bool freeLook{},vDown{},vReleased{},traverse{};
+    bool spaceHeld{};
+    int fine{};
     bool operator==(const Input&) const = default;
 };
+struct Grasp {
+    int id=-1,ticks{},hands{};
+    Action action{};
+    float load{},yaw{},side=1;
+    Vec point[2]{};
+    bool operator==(const Grasp&) const = default;
+};
 struct CharacterMotion {
+    Grasp grasp;
+    bool gripping() const { return grasp.id>=0; }
     Vec feet{0,0,18}, velocity{};
     float yaw{}, pitch{-.035f}, eye=1.68f;
     bool grounded=true, observing=false;

@@ -61,6 +61,7 @@ struct Medical {
         if(World::overlaps(player.feet,dest)) return false;
         for(auto& other:view.bodies) if(other.handle!=self && touches(other.hull)) return false;
         for(auto& box:world.solids) if(touches(box)) return false;
+        for(auto& object:world.dynamic) if(object.intersects(dest)) return false;
         auto hip=fall.points[Collapse::hip]+delta;
         delta.y=world.terrain.ground(hip.x,hip.z)-fall.ground;
         if(std::abs(delta.y)>.08f) return false;
@@ -238,8 +239,9 @@ public:
         publish();
         return id;
     }
+    template<class Control=std::nullptr_t>
     bool tick(const World& world,Player& p,Input in,float loadKg=0,const Inventory* resetStock=nullptr,
-              std::span<const MotionOrder> orders={}) {
+              std::span<const MotionOrder> orders={},Control control=nullptr) {
         if(in.keys&~validKeys) return false;
         if(in.keys&reset) {
             if(resetStock) restart(*resetStock);
@@ -280,7 +282,7 @@ public:
             }
             if(!state.canStand() && !state.fall.active()) state.fall.start(body.joints,{});
             if(state.fall.active()) {
-                if(next.motion) next.motion->crossing={};
+                if(next.motion) { next.motion->crossing={}; next.motion->grasp={}; }
                 bool recover=patient.vitals.awake() && state.canStand() &&
                              world.clear(next.feet(),1.86f) && !overlaps(next.hull(),p);
                 bool moved=state.fall.tick(world,recover,next.kit.bag>=0);
@@ -304,7 +306,10 @@ public:
                 m.physical=patient.vitals.capabilities();
                 m.packed=next.kit.bag>=0;
                 m.armed=next.kit.rifle>=0 && m.physical.hands();
+                if constexpr(!std::is_same_v<Control,std::nullptr_t>)
+                    if(!probe) control(m,next.host,intent);
                 m.movementKeys(intent);
+                if(m.gripping()) { intent.keys&=~jump; intent.traverse=false; }
                 intent.keys&=validKeys&~reset;
                 intent.selectOptics=intent.selectRifle=false;
                 auto obstacles=bodies;

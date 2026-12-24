@@ -34,6 +34,13 @@ struct Collapse {
             old=blend(old,p,.32f);
             old.y=p.y;
         }
+        for(auto& o:world.dynamic) {
+            Vec local=o.local(p),h=o.half;
+            Vec nearest=o.frame().point({std::clamp(local.x,-h.x,h.x),std::clamp(local.y,-h.y,h.y),
+                                         std::clamp(local.z,-h.z,h.z)});
+            Vec d=p-nearest;
+            if(dot(d,d)<radius*radius && dot(d,d)>1e-10f) p=nearest+unit(d)*radius;
+        }
         for(auto& b:world.solids) {
             Vec nearest{std::clamp(p.x,b.lo.x,b.hi.x),std::clamp(p.y,b.lo.y,b.hi.y),std::clamp(p.z,b.lo.z,b.hi.z)};
             Vec d=p-nearest;

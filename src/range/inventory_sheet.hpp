@@ -224,7 +224,8 @@ public:
     void prompt(const InteractionPrompt& p) {
         constexpr const char* gear[]{"Equipment","Backpack","Supply case","Ground items"};
         constexpr const char* labels[]{"","Equipment","Examine","Check response","Check pulse",
-            "Check breathing","Dress","Pressure dressing","Tourniquet","Splint","Chest seal"};
+            "Check breathing","Dress","Pressure dressing","Tourniquet","Splint","Chest seal",
+            "Open","Close","Locked","Grab (hold)","Carry","Push / pull (hold)","Place","Drop","Throw","Release"};
         constexpr const char* sites[]{"","head","torso","left arm","right arm","left leg","right leg"};
         constexpr const char* reports[]{"","No visible wound","Bleeding","Possible fracture","Treated",
             "Responsive","Unresponsive","Absent","Weak","Rapid","Steady","Laboured","Regular"};
@@ -238,7 +239,7 @@ public:
             else if(i==2 && p.result!=Finding::none) {
                 title=action==Action::pulse ? "Pulse" : action==Action::breathing ? "Breathing" : sites[int(p.site)];
                 title+="  /  "+std::string(reports[int(p.result)]);
-            } else title+="  /  "+std::string(sites[int(p.site)]);
+            } else if(action<Action::open) title+="  /  "+std::string(sites[int(p.site)]);
             text(8,32*i+21,title,15,white,true);
             int end=0;
             for(int y=32*i;y<32*i+32;++y)

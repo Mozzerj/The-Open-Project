@@ -1,4 +1,5 @@
 #pragma once
+#include "physical_objects.hpp"
 #include "traversal.hpp"
 #include <span>
 #include <vector>
@@ -36,6 +37,8 @@ struct World {
     Terrain terrain;
     explicit World(Terrain surface) : terrain(surface) {}
     std::vector<Box> solids;
+    Objects initial;
+    ObjectView dynamic{}; // Non-owning, bound only during the simulation tick.
     static bool overlaps(Vec p,const Box& b) {
         float dx=p.x-std::clamp(p.x,b.lo.x,b.hi.x);
         float dz=p.z-std::clamp(p.z,b.lo.z,b.hi.z);
@@ -43,6 +46,7 @@ struct World {
     }
     bool clear(Vec p, float height) const {
         if (std::abs(p.x)>terrain.limit || std::abs(p.z)>terrain.limit) return false;
+        for(auto& o:dynamic) if(o.touches(p,height)) return false;
         for (const auto& b : solids)
             if (p.y<b.hi.y && p.y+height>b.lo.y && overlaps(p,b)) return false;
         return true;
@@ -51,6 +55,10 @@ struct World {
         float floor=terrain.ground(p.x,p.z);
         for (const auto& b:solids)
             if (b.hi.y>floor && b.hi.y<=ceiling && overlaps(p,b)) floor=b.hi.y;
+        for(auto& o:dynamic) {
+            float top=o.center.y+o.half.y;
+            if(top>floor && top<=ceiling && o.touches({p.x,o.center.y,p.z},.1f)) floor=top;
+        }
         return floor;
     }
     // Only a horizontal surface under the fore-end can carry the load.
@@ -59,6 +67,7 @@ struct World {
         Vec probe=p.camera()+p.look()*.48f+p.viewRight()*(.16f*p.shoulderSide()*(1-p.aim))
                   -p.viewUp()*(.17f-.10f*p.aim);
         auto fits=[&](float top){ return probe.y>=top+.035f && probe.y<=top+.36f; };
+        for(auto& o:dynamic) if(o.sleeping && fits(o.center.y+o.half.y) && o.touches({probe.x,o.center.y,probe.z},.1f,.01f)) return true;
         if(fits(terrain.ground(probe.x,probe.z))) return true;
         for(const auto& b:solids)
             if(probe.x>=b.lo.x && probe.x<=b.hi.x && probe.z>=b.lo.z && probe.z<=b.hi.z && fits(b.hi.y))
@@ -93,6 +102,10 @@ struct World {
             if (entry>=0) distance=entry;
         };
         for(const auto& b:solids) sweep(b);
+        for(auto& o:dynamic) {
+            float t=o.trace(origin,dir,distance,0,.18f);
+            if(t>=0) distance=t;
+        }
         for(const auto& b:people) sweep(b);
         p.lean=std::copysign(distance,next);
     }
@@ -191,6 +204,7 @@ struct World {
         if ((k&crouch) || p.eye<1.05f) speed=1.8f;
         int bearing=std::cos(6.2831853f*p.stride)>0 ? 1 : 0;
         speed=crawling ? limits.crawlSpeed() : speed*limits.pace(bearing);
+        if(p.gripping()) speed*=1.f/(1.f+.036f*p.grasp.load);
         if(!limits.stand() && p.eye>.46f) speed=0;
         if (f && s) speed*=.70710678f;
         float c=std::cos(p.yaw), t=std::sin(p.yaw);

@@ -1,6 +1,6 @@
 # Ridge follow-up tasks
 
-Open work after [advanced movement](results/ridge-movement.md).
+Open work after [physical interactions](results/ridge-objects.md).
 These tasks record gaps and ideas for discussion. Research and agree each
 change with the owner before implementation.
 
@@ -10,7 +10,11 @@ change with the owner before implementation.
   Ctrl + wheel, free look, grip reach and landing feel.
 - [ ] Refine close-up hand and boot contacts and test additional collision
   shapes and moving anchors when those shapes and vehicles are available.
-- [ ] Research controlled doors and movable objects before stage 7.
+- [ ] Run [doors and cargo](WINDOWS.md#doors-and-cargo) on Windows.
+- [ ] Before extending physics beyond the range, compare supported Jolt
+  builds with angular sweep protection, test piles and measure longer
+  replay sessions. Check moving supports, independent hand contacts and
+  reachable handle selection around tight corners.
 
 - [ ] Run the [Windows drill](WINDOWS.md#physical-consequences). Check ledge
   support, interrupted reloads, both arms, crawling, recovery and replay.

@@ -1,3 +1,12 @@
+# Ridge · Doors and cargo · 24 December 2026
+
+The default grid now has three moving panels and physical cases. Read
+[the backend checks and scope](results/ridge-objects.md). Launcher 19
+runs the new regressions before opening Ridge. Next is the
+[Windows drill](WINDOWS.md#doors-and-cargo). The guard test issues a real
+movement order. The scripted patrol does not plan routes through doors.
+The focused upright solver is provisional. No third-party build step was added.
+
 # Ridge · Advanced movement · 24 December 2026
 
 Stages 1–6 use a shared **CharacterMotion** controller. See the
@@ -5,8 +14,7 @@ Stages 1–6 use a shared **CharacterMotion** controller. See the
 [Windows playtest](WINDOWS.md#advanced-movement). Check the tap/hold
 timing, Ctrl + wheel and the west obstacle lane on hardware. The
 patrol remains scripted. The movement order interface accepts a live
-handle and input. Doors, object handling and casualty transport await
-separate research and owner discussion.
+handle and input. Casualty transport remains separate.
 
 # Ridge · Physical consequences · 24 December 2026
 

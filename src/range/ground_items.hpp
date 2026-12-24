@@ -40,6 +40,7 @@ struct GroundItems {
             return b.hi.y>p.y+.005f && b.lo.y<p.y+.35f &&
                    p.x+r>b.lo.x && p.x-r<b.hi.x && p.z+r>b.lo.z && p.z-r<b.hi.z;
         };
+        for(auto& o:queries.objects) if(o.touches(p,.35f,r)) return false;
         for(const auto& box:world.solids) if(overlaps(box)) return false;
         for(const auto& body:queries.actors.bodies) if(overlaps(body.hull)) return false;
         for(int i=0;i<kit.count();++i) if(kit.where(i)==Store::ground) {
@@ -58,7 +59,7 @@ struct GroundItems {
             Vec p=player.feet+ahead*distance+right*offset;
             Vec start=p+Vec{0,.35f,0};
             auto floor=queries.trace(start,{0,-1,0},.70f);
-            if(floor.distance<0 || floor.body) continue;
+            if(floor.distance<0 || floor.body || floor.object>=0) continue;
             p.y=start.y-floor.distance;
             if(!fits(p,r) || !visible(p,false)) continue;
             bool supported=true;

@@ -1,6 +1,7 @@
 #pragma once
 #include "range_cues.hpp"
 #include "sound.hpp"
+#include "physical_objects.hpp"
 #include "ridge_motion.hpp"
 
 namespace top::range {
@@ -51,7 +52,7 @@ class RangeAudio {
     int patrol{};
 public:
     void update(Mixer& mixer,bool enabled,const Sight& geometry,const Player& listener,
-                const WeaponSounds& weapon,int patrolPhase,ContactView log) {
+                const WeaponSounds& weapon,int patrolPhase,ContactView log,ObjectView objects={}) {
         const bool resetAudio=reader.changed(log);
         auto arrivals=reader.read(log);
         if(resetAudio) {
@@ -61,6 +62,10 @@ public:
         }
         if(enabled) {
             auto play=[&](Cue cue,float gain,Vec source) {
+                Vec path=source-listener.camera();
+                float distance=infantry::length(path);
+                if(distance>.02f && blockedByObject(objects,listener.camera(),path*(1/distance),distance-.02f))
+                    gain*=.36f;
                 mixer.start(cue,gain,source,listener);
                 if(cue==Cue::shot) fireReflections(mixer,listener,geometry);
             };

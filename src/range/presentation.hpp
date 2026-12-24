@@ -4,6 +4,7 @@
 #include "first_person.hpp"
 #include "effects.hpp"
 #include "loose_view.hpp"
+#include "object_view.hpp"
 
 namespace top::range {
 // A single owner prepares all view-independent work before either GL pass.
@@ -17,6 +18,8 @@ class Presentation {
     std::uint64_t revision{};
     std::size_t bodyVertices{},staticVertices{};
     Inventory lastKit;
+    Objects lastObjects;
+    std::vector<Mesh> models;
     DynamicMesh portrait;
     std::uint64_t portraitVersion{};
     std::array<unsigned,7> supports{};
@@ -31,7 +34,7 @@ public:
     void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
               bool showBody=true,ContactView contacts={},
-              const Inventory* kit=nullptr,const Projectiles* flight=nullptr) {
+              const Inventory* kit=nullptr,const Projectiles* flight=nullptr,ObjectView objects={}) {
         if(width<=0 || height<=0) return;
         bool present=!view.bodies.empty();
         bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
@@ -50,20 +53,27 @@ public:
             lastRevision=view.revision;
             bodyVertices=actors.size();
         }
-        if(changed || gearChanged) {
+        bool moved=!std::equal(objects.begin(),objects.end(),lastObjects.begin(),lastObjects.end());
+        if(changed || moved || gearChanged) {
             actors.resize(bodyVertices);
             if(kit) groundModels(actors,*kit);
+            if(models.size()!=objects.size()) {
+                models.clear();
+                for(auto& o:objects) models.push_back(objectModel(o));
+            }
+            for(std::size_t i=0;i<objects.size();++i) infantry::appendSection(actors,models[i],objects[i].frame());
+            if(moved) lastObjects.assign(objects.begin(),objects.end());
             staticVertices=actors.size();
             lastKit=current;
         }
         actors.resize(staticVertices);
         if(flight) tracerModels(actors,*flight);
         bool tracer=actors.size()>staticVertices;
-        if(changed || gearChanged || hadTracer || tracer) ++revision;
+        if(changed || moved || gearChanged || hadTracer || tracer) ++revision;
         hadTracer=tracer;
         float distance=-1;
         if(p.observing)
-            distance=Queries{world,geometry,view}.trace(p.camera(),p.look(),500,.08f).distance;
+            distance=Queries{world,geometry,view,objects}.trace(p.camera(),p.look(),500,.08f).distance;
         local.clear();
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;

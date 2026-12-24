@@ -22,7 +22,7 @@ void require(bool ok,const char* operation) {
 }
 
 void capture(HWND window,bool enabled) {
-    bool cancel=controls.cancelWork || inventoryMenu.open || inventoryMenu.selector.busy;
+    bool cancel=controls.cancelWork || controls.spaceHeld || inventoryMenu.open || inventoryMenu.selector.busy;
     controls={};
     stanceWheel=0;
     controls.cancelWork=cancel;
@@ -117,6 +117,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             else if (!review) controls.fire=true;
             return 0;
         case WM_MOUSEWHEEL:
+            if(captured && controls.spaceHeld) { controls.fine+=short(HIWORD(key)); return 0; }
             if(captured && !review && (LOWORD(key)&MK_CONTROL)) {
                 stanceWheel+=short(HIWORD(key));
                 controls.stanceSteps+=stanceWheel/WHEEL_DELTA;
@@ -157,11 +158,14 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (captured && (key=='I' || (key==VK_SPACE && inventoryMenu.canInteract && !review)) && !(data&(1L<<30))) {
                 auto& choice=inventoryMenu.selector;
                 if(key==VK_SPACE && (choice.busy || choice.action()!=Action::equipment)) {
-                    if(!choice.busy) controls.use=choice.request();
+                    if(!choice.busy) {
+                        controls.use=choice.request();
+                        controls.spaceHeld=choice.action()>=Action::open;
+                    }
                     return 0;
                 }
                 review=false;
-                bool cancel=controls.cancelWork || choice.busy;
+                bool cancel=controls.cancelWork || choice.busy || choice.action()>=Action::open;
                 unsigned posture=controls.keys & (prone|crouch|leanLeft|leanRight);
                 controls={};
                 controls.keys=posture;
@@ -194,6 +198,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             }
             return 0;
         case WM_KEYUP:
+            if(key==VK_SPACE) controls.spaceHeld=false;
             if(key==VK_MENU) controls.freeLook=false;
             if(key=='V' && controls.vDown) { controls.vDown=false; controls.vReleased=true; }
             if(key==VK_CONTROL) stanceWheel=0;

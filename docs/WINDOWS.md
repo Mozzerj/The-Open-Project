@@ -2,13 +2,43 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 18**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 19**. If you see Yard 01,
 check which folder you opened.
 
 The launcher uses the same x64 compiler and SDK discovery as launcher 3.
 You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
+
+## Doors and cargo
+
+In PowerShell, from the repository root, run `git pull --ff-only` and
+`.\Windows-Test.bat`. Check for launcher 19 in Windows-Test.log. Stay on
+the default grid. Turn right, walk past the stairs and look left towards
+three doorways and a row of cases. Use **F9** to restore the starting layout.
+
+1. Aim at the left door from within about a metre. Tap **Space**. Walk
+   through, turn round and close it. Stand in its path and try again.
+   It should stop against you. Step clear before trying again.
+2. Hold **Space** for at least 0.18 seconds. Move the mouse forward or
+   back, or scroll for small changes. Stop moving before letting go to
+   leave a gap. Let go while moving to check momentum. Walk against
+   the partly open middle door. The right door should stay locked.
+3. Aim at a small case. Tap **Space** to carry or hold **Space** on
+   Grab and release to let go. With a case in hand, hold **RMB** and move
+   sideways with the mouse to turn it. Check that firing, reload and
+   climbing are unavailable. Look down and scroll to **Place**, **Drop**
+   or **Throw**, then tap **Space**. Try placing one case on another.
+4. Use the separate medium case for two-handed carrying. The larger case
+   should obscure the lower view. Remove anything stacked on a lid before
+   lifting its base. Select **Push / pull** on the heavy case and hold
+   **Space** while moving with **WASD**. Try blocking a doorway.
+5. At spawn, aim at the supply case lid to open equipment. Use a short
+   end to select handling. Check the same contents after moving it.
+   Use **F8** to check the change in available actions after injury.
+6. Press **Esc** to exit. Send Windows-Test.log if compilation, play or
+   replay fails. For clipping or handling issues, include the case or door,
+   side of approach and control sequence. A short clip helps.
 
 ## Advanced movement
 

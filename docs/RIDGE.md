@@ -7,6 +7,12 @@ can link it, and the same shaders can be tested with EGL on Linux.
 It remains a replaceable backend. No permanent graphics API decision,
 third-party assets or additional Windows packages are required.
 
+## Physical interactions
+
+[Doors and cargo](results/ridge-objects.md) use the same character
+controller for local input and soldier orders. See the
+[Windows drill](WINDOWS.md#doors-and-cargo) for controls and case locations.
+
 ## Ownership
 
 - **math.hpp** provides metre-scale geometry with Y up. **player.hpp**

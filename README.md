@@ -6,6 +6,10 @@ OpenGL renderer.
 
 [Open development tasks](docs/TODO.md)
 
+The [handling bay](docs/WINDOWS.md#doors-and-cargo) is to the right,
+past the stairs. Tap **Space** on a door or hold it and move the mouse
+to control the swing. Scroll over a case to choose a handling action.
+
 ![View from the firing line](docs/range-lane.jpg)
 
 Press **1**, hold **right mouse** to aim and click **left mouse** to fire.

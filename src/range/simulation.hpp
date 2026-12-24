@@ -1,5 +1,6 @@
 #pragma once
 #include "projectiles.hpp"
+#include "object_physics.hpp"
 #include "rifle.hpp"
 #include "ground_items.hpp"
 #include "contacts.hpp"
@@ -10,16 +11,17 @@ namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
 static_assert(Projectiles{}.rounds.size()*Rifle::interval>=Projectiles::lifetime);
 struct RangeState {
+    Objects objects;
     Player player;
     Rifle weapon;
     Inventory inventory;
     Result lastTransfer{};
     Hit interactionHit(const World& world,const Sight& geometry) const {
-        return Queries{world,geometry,actors.view()}.trace(player.camera(),player.gaze(),2.15f);
+        return Queries{world,geometry,actors.view(),objects}.trace(player.camera(),player.gaze(),2.15f);
     }
     bool crateInReach(const World& world,const Sight& geometry) const {
         auto hit=interactionHit(world,geometry);
-        return hit.distance>=0 && hit.surface==Surface::crate;
+        return hit.distance>=0 && hit.surface==Surface::crate && (hit.object<0 || !objects[hit.object].owner);
     }
     void focus(const World& world,const Sight& geometry,Nearby& nearby) const {
         focus(world,interactionHit(world,geometry),nearby);
@@ -44,7 +46,7 @@ struct RangeState {
         return access;
     }
     GroundItems loose(const World& world,const Sight& geometry) const {
-        return {player,inventory,{world,geometry,actors.view()}};
+        return {player,inventory,{world,geometry,actors.view(),objects}};
     }
     Projectiles flight;
     infantry::Actors actors;
@@ -77,7 +79,7 @@ struct RangeState {
     // scenery and other bodies taking precedence at equal or nearer range.
     bool incoming(const World& world,const Sight& geometry,Vec start,Vec velocity,float distance) {
         auto dir=infantry::unit(velocity);
-        auto block=Queries{world,geometry,actors.view()}.trace(start,dir,distance);
+        auto block=Queries{world,geometry,actors.view(),objects}.trace(start,dir,distance);
         return interceptPlayer(world,start,velocity,dir,block.distance<0 ? distance : block.distance);
     }
     bool interceptPlayer(const World& world,Vec start,Vec velocity,Vec dir,float limit) {
@@ -130,16 +132,20 @@ struct RangeState {
     bool operator==(const RangeState&) const = default;
 
     void fireStep(const World& world,const Sight& geometry,Input in) {
-        Queries queries{world,geometry,actors.view()};
+        Queries queries{world,geometry,actors.view(),objects};
         std::optional<Vec> drop;
         if(weapon.discard && weapon.loading==Rifle::removeAt+1)
             drop=loose(world,geometry).place(inventory.seated());
-        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.pulling() || player.crossing.active() || player.stumble))
+        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.gripping() || player.pulling() || player.crossing.active() || player.stumble))
             flight.launch(shot->position,shot->velocity,shot->ammo);
         flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
             if(hit.body) {
                 float cover=geometry.trace(point,dir,2.f);
+                for(auto& o:objects) {
+                    float d=o.trace(point,dir,2.f);
+                    if(d>=0 && (cover<0 || d<cover)) cover=d;
+                }
                 soldierId=actors.record(hit.body,point,velocity,contacts.tick,dir,cover<0 ? 2.f : cover);
                 if(!soldierId) throw std::logic_error("Invalid contact during flight step");
             }
@@ -149,13 +155,21 @@ struct RangeState {
             return interceptPlayer(world,start,velocity,dir,limit);
         });
     }
-    bool tick(const World& world,const Sight& geometry,Input in) {
+    bool tick(const World& scene,const Sight& geometry,Input in,
+              std::span<const infantry::MotionOrder> orders={}) {
+        if(in.keys&~validKeys) return false;
+        if(objects.empty() || (in.keys&reset)) objects=scene.initial;
+        std::optional<World> live;
+        if(!objects.empty()) {
+            live.emplace(scene);
+            live->dynamic=objects;
+        }
+        const World& world=live ? *live : scene;
         if(!inventory.hasRifle()) in.selectRifle=false;
         if(!inventory.hasFinder()) {
             in.selectOptics=false;
             if(!player.armed && !in.selectRifle) in.observing=false;
         }
-        if(in.keys&~validKeys) return false;
         if(in.keys&reset) {
             inventory.resetStock(world.casualty);
             health={};
@@ -187,12 +201,31 @@ struct RangeState {
                 player.armed=false;
             }
         }
+        Queries view{world,geometry,actors.view(),objects};
+        Manipulation handling{objects,inventory,view};
+        if(!(in.keys&reset)) {
+            handling.control(player,Store::player,in,care.active() || weapon.loading || inventory.work.active());
+            ObjectPhysics::leanOn(objects,player,in);
+        }
         player.movementKeys(in);
+        if(player.gripping()) {
+            in.keys&=~jump;
+            in.traverse=false;
+            if(in.transfer.id!=-1) lastTransfer=Result::busy;
+            in.transfer={};
+            in.use={};
+        }
         bool crossing=player.crossing.active();
         if(care.active() || inventory.work.active() || weapon.loading || in.transfer.id!=-1 || in.use.action!=Action::none)
             in.traverse=false;
         float mass=(in.keys&jump) || in.traverse || !player.grounded ? inventory.load(true)*.001f : 0;
-        if(!actors.tick(world,player,in,mass,&inventory)) return false;
+        auto command=[&](CharacterMotion& m,int host,Input& intent) {
+            handling.control(m,host,intent);
+            ObjectPhysics::leanOn(objects,m,intent);
+        };
+        if(!actors.tick(world,player,in,mass,&inventory,orders,command)) return false;
+        if(!(in.keys&reset))
+            ObjectPhysics{objects,world,player,actors.view()}.advance(handling,actors.frozen);
         health.landing(player.impact,player.stride);
         if(crossing || player.crossing.active() || player.stumble) {
             in.fire=in.reload=in.observing=in.selectRifle=in.selectOptics=false;

@@ -8,6 +8,7 @@ struct Hit {
     float distance=-1;
     Surface surface{};
     infantry::Contact body{};
+    int object=-1;
 };
 
 // Non-owning view, valid for the current stage. Scenery wins equal distances.
@@ -15,12 +16,21 @@ struct Queries {
     const World& world;
     const Sight& geometry;
     infantry::BodyView actors{};
+    ObjectView objects{};
 
-    Hit trace(Vec origin,Vec dir,float limit,float minimum=0) const {
+    Hit trace(Vec origin,Vec dir,float limit,float minimum=0,int ignore=0) const {
         Hit result;
         result.distance=geometry.trace(origin,dir,limit,minimum,&result.surface);
+        for(int i=0;i<int(objects.size());++i) {
+            auto& o=objects[i];
+            float d=o.trace(origin,dir,limit,minimum);
+            if(d>=0 && (result.distance<0 || d<result.distance))
+                result={d,o.has(storage) && !o.owner ? Surface::crate : Surface::ordinary,{},i};
+        }
         if(!actors.bodies.empty()) {
-            auto body=actors.trace(origin,dir,limit,minimum);
+            infantry::Contact body;
+            for(auto& candidate:actors.bodies)
+                if(!ignore || candidate.host!=ignore) candidate.trace(origin,dir,minimum,limit,body);
             if(body && (result.distance<0 || body.distance<result.distance))
                 return {body.distance,Surface::ordinary,body};
         }
@@ -37,6 +47,8 @@ struct Queries {
         constexpr Vec pad{.04f,.04f,.04f};
         for (const auto& box:world.solids)
             if (boxEntry({box.lo-pad,box.hi+pad},start,dir,.60f+margin)>=0) return true;
+        if(blockedByObject(objects,eye,offset*(1/length),length+margin) ||
+           blockedByObject(objects,start,dir,.60f+margin,.04f)) return true;
         if(actors.trace(eye,offset*(1/length),length+margin) ||
            actors.trace(start,dir,.60f+margin)) return true;
         return geometry.trace(start,dir,.60f+margin)>=0;

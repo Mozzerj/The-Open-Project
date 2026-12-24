@@ -7,6 +7,8 @@ struct InteractionFocus {
     Hit hit{};
     Nearby nearby;
     Options choices;
+    std::optional<Vec> anchor{};
+    std::uint64_t version{};
     bool crate() const { return hit.distance>=0 && hit.surface==Surface::crate; }
 };
 class Simulation {
@@ -17,7 +19,8 @@ class Simulation {
     ReplayTape tape_;
 public:
     Simulation(const World& world,const Sight& geometry,Batch* workers=nullptr)
-        : world_(world),geometry_(geometry),state_(workers,world.casualty) { clock_.start(); }
+        : world_(world),geometry_(geometry),state_(workers,world.casualty) { state_.objects=world.initial; clock_.start(); }
+    ObjectView objects() const { return state_.objects; }
     const Player& player() const { return state_.player; }
     const infantry::Actors& actors() const { return state_.actors; }
     const Rifle& weapon() const { return state_.weapon; }
@@ -28,7 +31,22 @@ public:
         result.hit=state_.interactionHit(world_,geometry_);
         result.nearby=state_.loose(world_,geometry_).nearby();
         state_.focus(world_,result.hit,result.nearby);
-        if(!browsing) {
+        result.version=state_.inventory.revision;
+        if(!browsing && (result.hit.object>=0 || player().gripping())) {
+            int id=player().gripping() ? player().grasp.id : result.hit.object;
+            auto& o=objects()[id];
+            if(!player().gripping() && o.has(storage) && !o.owner) result.choices.add(Action::equipment);
+            auto actions=objectOptions(objects(),inventory(),player(),id);
+            if(o.has(storage) && !player().gripping()) {
+                Vec contact=player().camera()+player().gaze()*result.hit.distance;
+                if(std::abs(o.local(contact).x)<o.half.x-.01f) actions.size=0;
+            }
+            result.choices.target=actions.target;
+            result.version=o.revision;
+            for(int i=0;i<actions.size;++i) result.choices.add(actions.entries[i]);
+            result.anchor=o.has(hinged) ? o.handle(o.local(player().camera()).z>=0 ? 1.f : -1.f)
+                                        : o.center+Vec{0,o.half.y+.02f,0};
+        } else if(!browsing) {
             result.choices=state_.options(world_,result.hit.body);
             if(result.crate() || result.nearby.hasSource() || !result.nearby.ids.empty())
                 result.choices.add(Action::equipment);
@@ -55,7 +73,7 @@ public:
             input.use={};
             input.testInjury=false;
             input.cancelWork=false;
-            input.mx=input.my=input.stanceSteps=0;
+            input.mx=input.my=input.fine=input.stanceSteps=0;
             input.vReleased=input.traverse=false;
             input.keys &= ~(jump|reset);
             return true;

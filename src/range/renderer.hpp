@@ -443,11 +443,11 @@ public:
             Uniform1i(mode,4);
             DrawArrays(triangles,0,lowerCount);
             // Keep sleeves and weapon together in front of the carrier.
-            if(p.armed && !p.crossing.active() && !p.pulling()) Clear(depth_bit);
+            if(p.armed && !p.gripping() && !p.crossing.active() && !p.pulling()) Clear(depth_bit);
             DrawArrays(triangles,lowerCount,int(local.size())-lowerCount);
             BindVertexArray(vao);
         }
-        if (p.armed && !p.crossing.active() && !p.pulling() && !p.turned()) {
+        if (p.armed && !p.gripping() && !p.crossing.active() && !p.pulling() && !p.turned()) {
             if (gun.flash) particles(7,1);
             Disable(depth_test);
             Uniform1i(mode,5);
