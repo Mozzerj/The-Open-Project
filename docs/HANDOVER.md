@@ -8,6 +8,10 @@ characters during a lift. The drill reuses the guard and his equipment.
 AI transport is available through orders. Autonomous selection of patients
 and evacuation routes remains open.
 
+[Assisted walking](TODO.md#casualty-movement-and-treatment) is deferred.
+The owner excluded two-person carrying and stretchers. Research and
+discuss the next system before implementation.
+
 # Ridge · Doors and cargo · 24 December 2026
 
 The default grid now has three moving panels and physical cases. Read

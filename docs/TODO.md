@@ -25,10 +25,11 @@ change with the owner before implementation.
 - [ ] Run the [Windows transport drill](WINDOWS.md#casualty-transport).
   Check grid brightness, contact shadows, tight doorways, pose alignment,
   interrupted lifts and waking up during movement.
-- [ ] Consider two-person transport and stretchers separately. Revisit
-  one-handed dragging when sidearms are available.
-- [ ] Consider assisted walking separately for conscious casualties with
-  partial leg support. Agree how the helper can disengage.
+- [ ] Deferred — research and discuss assisted walking for a conscious
+  casualty who can bear some weight. Use one helper and the same rules for
+  players and AI in either role. Agree how either character can disengage
+  and what happens if the casualty loses consciousness.
+- [ ] Revisit one-handed dragging when sidearms are available.
 - [ ] Improve crawl direction and hand contact. The patrol can currently
   pull backwards along its fixed route. Verify turns and tight spaces.
 - [ ] Improve fracture bending at the actual wound and first-person

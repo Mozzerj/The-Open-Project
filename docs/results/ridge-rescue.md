@@ -60,8 +60,8 @@ automatic hands and a supported release.
    the final transfer. Losing reach cancels the work.
 9. MotionOrder and the player selector enter the same rescue step. A
    controller can issue both kinds of request and consent. AI planning,
-   evacuation destinations, assisted walking, stretchers and additional
-   carriers remain separate work.
+   evacuation destinations and assisted walking remain separate work.
+   The owner excluded two-person carrying and stretchers.
 10. [Launcher 20](../WINDOWS.md#casualty-transport) reuses the existing
     corpse and adds F5 on the grid for a wounded guard west of spawn.
     F9 restores the scene. The drill does not duplicate the soldier.
