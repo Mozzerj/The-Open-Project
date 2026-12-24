@@ -571,7 +571,7 @@ int main(int argc,char** argv) try {
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
 #endif
     std::string scene=argc>1 ? argv[1] : "";
-    play(window,dc,scene=="finland" ? Scene::Layout::finland : scene=="depot" ? Scene::Layout::depot :
+    play(window,dc,scene=="island" ? Scene::Layout::island : scene=="finland" ? Scene::Layout::finland : scene=="depot" ? Scene::Layout::depot :
                    scene=="ridge" ? Scene::Layout::range : Scene::Layout::grid,scene=="dusk",scene=="benchmark");
 } catch(const std::exception& error) {
     ClipCursor(nullptr);

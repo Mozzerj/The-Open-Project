@@ -1,0 +1,40 @@
+Meridia 1
+# metres east and south of centre. Sectors are 256 m.
+focus 0 -10240
+# Town, harbour, city and village positions are also road junctions.
+city Harrow -6200 -1400
+city Vela 8500 2700
+city Ayuna -4600 8650
+port Skar -7600 -9550
+port Westhaven -11800 -1200
+port Faro 12980 2590
+port Luma -2280 12010
+town Koivu 0 -9000
+town Narva 5000 -8500
+town Glen -8100 -5600
+town Linden -5700 3100
+town Arbor -9000 5100
+town Rivage 5400 -3200
+town Rio -1000 6000
+town Vale 4300 1300
+town Salt 8100 7700
+town Wadi 3200 9900
+town Cairn -2450 -4160
+town Bay 9400 -3800
+airfield North -2350 -7800
+airfield Central -4050 -850
+airfield South 5400 6700
+road Skar Koivu Narva Bay Faro Vela Salt Wadi Luma Ayuna Arbor Linden Harrow Westhaven Glen Skar
+road Koivu Cairn Central Harrow
+road Narva Rivage Vale Vela
+road Bay Rivage Cairn Glen
+road Linden Rio South Salt
+road Rio Vale Rivage
+road Rio Ayuna
+road Koivu North Glen
+river -1700 -2400 -3400 -2850 -6000 -3400 -9400 -2900 -14100 -3300
+river 1600 -1750 3900 -1200 6850 600 8900 1300 14200 800
+river -770 1700 -2360 4510 -3700 5900 -5700 8300 -6900 12500
+lake 3000 -7740 1170 620
+lake -3870 5500 850 500
+lake -1470 -10620 650 380

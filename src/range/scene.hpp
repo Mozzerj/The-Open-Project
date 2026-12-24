@@ -1,6 +1,6 @@
 #pragma once
 #include "score.hpp"
-#include "finland.hpp"
+#include "koivu.hpp"
 #include "world.hpp"
 #include "shapes.hpp"
 #include <array>
@@ -195,7 +195,7 @@ struct Scene : Shapes<SceneOutput> {
     }
     struct Empty {};
     explicit Scene(Empty) {}
-    enum class Layout { depot,range,grid,finland };
+    enum class Layout { depot,range,grid,finland,island };
     // A clear firing line. Only the striped plate has the effects material.
     void rangeBay() {
         // A physical supply case just left of the firing line.
@@ -394,24 +394,37 @@ struct Scene : Shapes<SceneOutput> {
             block(side*5.f,28,3.5f,1.2f,.55f,light);
         }
     }
-    void winterForest() {
+    void winterForest(bool expanded) {
         auto& area=world.soilArea;
-        area={-16,-176,4,44,std::vector<SurfaceType>(176,SurfaceType::snow)};
-        area.height=finland::section;
-        area.classify=finland::material;
+        int length=expanded ? 480 : 176;
+        int radius=expanded ? koivu::radius : 252;
+        auto track=expanded ? koivu::road : finland::track;
+        auto verge=expanded ? koivu::verge : finland::verge;
+        area={-16,-length,4,length/4,std::vector<SurfaceType>(length,SurfaceType::snow)};
+        area.relief=expanded;
+        area.height=expanded ? koivu::bed : finland::section;
+        area.classify=expanded ? koivu::material : finland::material;
         Soil ground;
         ground.area=area;
         world.initialVehicle=Truck(VehicleType::btr80,{0,ground.ground(0,-166)+1.033f,-166});
         world.start={3.4f,ground.ground(3.4f,-173),-173};
         world.heading=-2.72f;
         auto road=std::make_shared<std::vector<std::array<Vec,3>>>();
-        auto point=[](int x,int z){ return Vec{float(x),finland::node(x,z),float(z)}; };
-        for(int z=-252;z<252;z+=2) for(int x=-252;x<252;x+=2) {
-            if(x>=-16 && x<16 && z>=-176 && z<176) continue;
+        auto point=[&](int x,int z){ return Vec{float(x),world.terrain.node(x,z),float(z)}; };
+        mesh.reserve(visuals ? 6*radius*radius : 0);
+        road->reserve(2*radius*radius);
+        for(int z=-radius;z<radius;z+=2) for(int x=-radius;x<radius;x+=2) {
+            if(x>=-16 && x<16 && z>=-length && z<length) continue;
             auto a=point(x,z),b=point(x+2,z),c=point(x+2,z+2),d=point(x,z+2);
-            quad(a,b,c,d,rgb(0xe1e7eb),34);
+            quad(a,b,c,d,rgb(0xe1e7eb),expanded ? 38 : 34);
             road->push_back({a,c,b});
             road->push_back({a,d,c});
+        }
+        if(expanded && visuals) for(int z=-radius;z<radius;z+=2) {
+            float a=koivu::channel(float(z)),b=koivu::channel(float(z+2));
+            Vec p{a,-.92f,float(z)},q{b,-.92f,float(z+2)},side{12,0,0};
+            MeshOutput::tri(p-side,p+side,q+side,rgb(0x446470),39);
+            MeshOutput::tri(p-side,q+side,q-side,rgb(0x446470),39);
         }
         world.landscape=road;
         auto trees=std::make_shared<std::vector<Tree>>();
@@ -419,7 +432,8 @@ struct Scene : Shapes<SceneOutput> {
             return area.contains(x,z) ? ground.ground(x,z) : world.terrain.ground(x,z);
         };
         auto plant=[&](float x,float z) {
-            if(area.contains(x,z) && finland::verge(x,z)<(z<-158 ? 8.f : 5.6f)) return;
+            if(expanded && (koivu::bank(x,z)<7 || verge(x,z)<5.9f || surface(x,z)<-.4f)) return;
+            if(area.contains(x,z) && verge(x,z)<(z<-158 ? 8.f : 5.6f)) return;
             float y=surface(x,z),scale=.68f+.57f*random(),chance=random();
             int species=chance<.48f ? 0 : chance<.85f ? 1 : chance<.97f ? 2 : 3;
             // Preserve the authored stand positions and RNG stream across detail changes.
@@ -433,13 +447,13 @@ struct Scene : Shapes<SceneOutput> {
             box(x,y-.35f,z,2*r,h+.35f,2*r,0,true);
             visuals=draw;
         };
-        for(int z=-248;z<248;z+=8) for(int x=-248;x<248;x+=8)
-            if(random()>.12f) plant(x+random()*6,z+random()*6);
-        for(int z=-174;z<175;z+=3) for(float side:{-1.f,1.f}) {
+        for(int z=4-radius;z<radius-4;z+=8) for(int x=4-radius;x<radius-4;x+=8)
+            if(random()>(expanded ? .28f+.22f*std::sin(.05f*x+.016f*z) : .12f)) plant(x+random()*6,z+random()*6);
+        for(int z=2-length;z<length-1;z+=3) for(float side:{-1.f,1.f}) {
             float at=z+random()*2;
-            float x=finland::track(at)+side*(6.2f+random()*6);
+            float x=track(at)+side*(6.2f+random()*6);
             plant(x,at);
-            float edge=finland::track(at)+side*(3.7f+random()*1.6f);
+            float edge=track(at)+side*(3.7f+random()*1.6f);
             float y=surface(edge,at);
             if(random()<.34f) {
                 float r=.17f+random()*.48f;
@@ -451,16 +465,69 @@ struct Scene : Shapes<SceneOutput> {
                     tri(a,b,c,rgb(0x51565b));
                     tri(c,c+(a-c)*.57f+Vec{0,.018f,0},c+(b-c)*.57f+Vec{0,.018f,0},rgb(0xd6dee1));
                 }
+            } else if(visuals && expanded) {
+                auto onBank=[&](float t) {
+                    float u=edge+.43f*side*t,v=at+.85f*t;
+                    return Vec{u,surface(u,v)+.012f,v};
+                };
+                for(int j=0;j<4;++j) beam(onBank(j*.25f),onBank((j+1)*.25f),.019f,0x564a3d);
             } else if(visuals) {
                 Vec a{edge,y+.055f,at},b{edge+.43f*side,y+.09f,at+.85f};
                 beam(a,b,.055f,0x514539);
                 beam((a+b)*.5f,b+Vec{-.48f,.055f,0},.025f,0x443834);
             }
         }
+        if(expanded) {
+            // Weathered stream boulders. Use a buried base and a smaller,
+            // tilted top so the exposed faces meet the surveyed banks.
+            for(int i=0;i<520;++i) {
+                float z=random()*1000-500,side=random()<.5f ? -1.f : 1.f;
+                float x=koivu::channel(z)+side*(3.4f+random()*8);
+                float y=surface(x,z),r=.25f+.96f*random();
+                if(y<-.92f-r*.48f || y>1.8f) continue;
+                Vec p{x,y,z};
+                world.solids.push_back({p-Vec{.7f*r,r,.6f*r},p+Vec{.7f*r,.58f*r,.6f*r}});
+                Vec cap=p+Vec{.13f*r,.68f*r,0};
+                auto edgePoint=[&](int j) {
+                    float a=j*.7853982f;
+                    return p+Vec{r*std::cos(a),-.55f*r,.8f*r*std::sin(a)};
+                };
+                auto shoulder=[&](Vec v) {
+                    Vec u=cap+(v-cap)*.72f;
+                    u.y=y+.37f*r+.14f*(v.x-x);
+                    return u;
+                };
+                for(int j=0;j<8;++j) {
+                    Vec a=edgePoint(j),b=edgePoint((j+1)%8);
+                    quad(a,b,shoulder(b),shoulder(a),rgb(0x534f49));
+                    tri(shoulder(a),shoulder(b),cap,rgb(y>-.8f ? 0xcdd5dd : 0x65635e));
+                }
+            }
+        }
+        // Stem clumps are cosmetic. Use a separate stream so they cannot
+        // change tree placement, player contacts or simulation random state.
+        if(expanded && visuals) {
+            unsigned state=679;
+            auto unit=[&](){state=state*1664525u+1013904223u;return float(state>>8)/16777216;};
+            for(int i=0;i<2600;++i) {
+                float z=unit()*954-477,sign=unit()<.5f ? -1.f : 1.f;
+                float x=i%3 ? track(z)+sign*(3.3f+unit()*2.4f) :
+                              koivu::channel(z)+sign*(5.f+unit()*6.f);
+                float y=surface(x,z);
+                if(y<-.91f) continue;
+                for(int j=0;j<7;++j) {
+                    Vec p{x+.13f*(unit()-.5f),y-.035f,z+.13f*(unit()-.5f)};
+                    float h=.09f+unit()*.23f;
+                    Vec side{.012f*(unit()-.5f),0,.014f};
+                    MeshOutput::tri(p-side,p+side,p+Vec{(unit()-.5f)*.21f,h,(unit()-.5f)*.2f},
+                                    rgb(j%2 ? 0x8c7850 : 0xb3a078));
+                }
+            }
+        }
         // Fallen timber stays off the wheel path. Short trunk sections
         // follow the bank and share their bounds with the contact solver.
         for(int i=0;i<14;++i) {
-            float z=-160.f+24*i,x=finland::track(z)+(i%2 ? 1 : -1)*8.f;
+            float z=-160.f+24*i,x=track(z)+(i%2 ? 1 : -1)*8.f;
             for(int j=0;j<4;++j) {
                 float t=z+j;
                 float y=surface(x,t);
@@ -472,13 +539,13 @@ struct Scene : Shapes<SceneOutput> {
         world.forest=trees;
     }
     explicit Scene(Layout layout=Layout::depot,bool draw=true)
-        : world(layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
+        : world(layout==Layout::island ? Terrain{koivu::node,510} : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
         visuals=draw;
-        if(layout==Layout::finland) {
+        if(layout==Layout::finland || layout==Layout::island) {
             world.vehicles=world.externalCamera=true;
             world.daylight={16.5f,2.f/900,2.53f};
             world.rangeActors=false;
-            winterForest();
+            winterForest(layout==Layout::island);
             return;
         }
         if(layout==Layout::grid) { gridBay(); return; }

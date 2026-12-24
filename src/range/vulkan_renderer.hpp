@@ -1,5 +1,6 @@
 #pragma once
 #include "vulkan_frame.hpp"
+#include <map>
 
 namespace top::range::gpu {
 class Renderer : public FrameCommands, private SurfaceData {
@@ -108,9 +109,78 @@ class Renderer : public FrameCommands, private SurfaceData {
         }
         return changed;
     }
+    struct DrawRegion {
+        Vec centre;
+        float radius;
+        uint32_t start,count,coarse,lowCount;
+    };
+    std::vector<DrawRegion> regionsToDraw;
+    // Split regular 2 m ground into 64 m draws. Keep incomplete cells (road
+    // cuts) at native resolution. Always retain every outer edge sample.
+    void uploadGround(const Mesh& mesh) {
+        std::map<std::pair<int,int>,Mesh> parts;
+        Mesh packed;
+        packed.reserve(mesh.size()+mesh.size()/3);
+        for(size_t i=0;i<mesh.size();i+=3) {
+            auto& a=mesh[i];
+            if(a.material!=38) {
+                packed.insert(packed.end(),mesh.begin()+i,mesh.begin()+i+3);
+                continue;
+            }
+            auto& part=parts[{int(std::floor(a.pos.x/64)),int(std::floor(a.pos.z/64))}];
+            part.insert(part.end(),mesh.begin()+i,mesh.begin()+i+3);
+        }
+        vertices=uint32_t(packed.size());
+        for(auto& [key,part]:parts) {
+            Vec centre{64.f*key.first+32,0,64.f*key.second+32};
+            float radius=0;
+            for(auto& v:part) {
+                auto d=v.pos-centre;
+                radius=std::max(radius,infantry::dot(d,d));
+            }
+            auto start=uint32_t(packed.size());
+            packed.insert(packed.end(),part.begin(),part.end());
+            auto coarse=uint32_t(packed.size());
+            if(part.size()==32*32*6) {
+                auto at=[&](int i,int j) {
+                    int offset=(std::min(j,31)*32+std::min(i,31))*6;
+                    return part[offset+(j==32 ? (i==32 ? 2 : 5) : (i==32 ? 1 : 0))];
+                };
+                for(int j=0;j<32;j+=2) for(int i=0;i<32;i+=2) {
+                    auto a=at(i,j),b=at(i+2,j),c=at(i+2,j+2),d=at(i,j+2);
+                    if(i && j && i<30 && j<30) {
+                        packed.insert(packed.end(),{a,b,c,a,c,d});
+                        continue;
+                    }
+                    auto mid=at(i+1,j+1);
+                    auto side=[&](Vertex p,Vertex q,bool split,Vertex m) {
+                        if(split) packed.insert(packed.end(),{p,m,mid,m,q,mid});
+                        else packed.insert(packed.end(),{p,q,mid});
+                    };
+                    side(a,b,j==0,at(i+1,j));
+                    side(b,c,i==30,at(i+2,j+1));
+                    side(c,d,j==30,at(i+1,j+2));
+                    side(d,a,i==0,at(i,j+1));
+                }
+            }
+            regionsToDraw.push_back({centre,std::sqrt(radius),start,uint32_t(part.size()),
+                                     coarse,uint32_t(packed.size())-coarse});
+        }
+        immutable(fixed,packed);
+    }
     void world(Pass pass) {
         int mode=pass==Pass::shadow ? 0 : 1;
         drawBatch(pass,mode,&fixed,vertices);
+        bool bindGround=!vertices;
+        for(auto& region:regionsToDraw) {
+            Vec d=region.centre-u.eye;
+            if(pass!=Pass::shadow && !inView(d,u.forwardDir,u.rightDir,u.halfFovTan,u.aspect,region.radius)) continue;
+            float threshold=region.radius+175;
+            bool coarse=pass!=Pass::shadow && region.lowCount && infantry::dot(d,d)>threshold*threshold;
+            drawBatch(pass,mode,&fixed,coarse ? region.lowCount : region.count,
+                      coarse ? region.coarse : region.start,nullptr,1,nullptr,0,bindGround);
+            bindGround=false;
+        }
         if(forest) for(int i=0;i<treeGroups;++i) {
             auto& g=groups[i];
             int cascade=pass==Pass::shadow ? u.layer : -1;
@@ -172,7 +242,7 @@ class Renderer : public FrameCommands, private SurfaceData {
     }
     void textures() {
         auto pixels=rgbaPixels(terrainPixels());
-        terrain.create(host,rgba,128,128,Usage::eTransferSrc,9,8);
+        terrain.create(host,rgba,128,128,Usage::eTransferSrc,terrainLayers,8);
         upload(terrain,pixels.data(),pixels.size());
         if(forest) {
             auto maps=treePixels();
@@ -200,10 +270,13 @@ public:
         vertices=uint32_t(mesh.size());
         grid=std::any_of(mesh.begin(),mesh.end(),[](const Vertex& v){return v.material==16 || v.material==19;});
         if(shared) {
+            vertices=shared->vertices;
+            regionsToDraw=shared->regionsToDraw;
             forest=shared->forest;
             groups=shared->groups;
         } else {
-            immutable(fixed,mesh);
+            if(!mesh.empty() && mesh.front().material==38) uploadGround(mesh);
+            else immutable(fixed,mesh);
             if(plants) immutable(trees,prototypes(plants));
         }
         std::array<float,16> zeros{};

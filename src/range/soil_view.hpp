@@ -28,7 +28,7 @@ struct SoilView {
         mesh.clear();
         const auto& area=soil.area;
         int ox=k%area.columns*80,oz=k/area.columns*80;
-        float material=area.classify ? 35.f : float(20+int(area.surfaces[k]));
+        float material=area.relief ? 13.f : area.classify ? 35.f : float(20+int(area.surfaces[k]));
         auto append=[&](int x,int z) {
             Base temporary;
             auto& sample=section.samples.empty() ? temporary : section.samples[(z-oz)*81+x-ox];
@@ -40,7 +40,7 @@ struct SoilView {
             if(area.classify && !sample.valid) {
                 auto type=area.material(std::min(p.x,float(area.x+8*area.columns)-.001f),
                                         std::min(p.z,float(area.z+8*area.rows)-.001f));
-                blend={float(type==SurfaceType::snow),float(type==SurfaceType::deep),
+                blend={float(type==SurfaceType::snow),area.relief && type==SurfaceType::wet ? .57f : float(type==SurfaceType::deep),
                        float(type==SurfaceType::gravel || type==SurfaceType::dirt)};
             }
             sample.valid=true;

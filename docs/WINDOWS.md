@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 31**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 32**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
@@ -16,6 +16,24 @@ For the OpenGL 3.3 comparison run `.\Windows-Test.bat opengl` or
 `.\Windows-Test.bat dusk opengl`. These skip the Vulkan SDK and need Python
 only for the extra tests. Save each log before the next launch overwrites it.
 Compare the same resolution, camera, scene and time of day.
+
+## Koivu · Meridia island
+
+Run `.\Windows-Test.bat island` from the project root. Keep the whole
+checkout together, including `assets/maps/meridia.map`. This opens the
+[marked northern square](results/meridia.md). The original Finland drive,
+grid and benchmark remain separate.
+
+1. Walk to the muddy track. Press **Z**, look along the gravel and turn
+   slowly. Watch the snow edge and the texture immediately under the camera.
+2. Walk through the trees to the stream east of
+   the truck. Check contact with the bed and boulders. Water is visual.
+3. Return to the BTR. Use **Space** for the door, step, boarding and driver
+   seat. Follow the winding track south with **WASD**. Check the ruts and
+   any stutter, especially when passing the middle of the sector.
+4. Toggle **F3** for timings. Leave with **Esc** and send the timestamped ZIP.
+   The island uses the regular run package. The automated benchmark still
+   measures Finland 01 for historical comparisons.
 
 ## Display and telemetry
 

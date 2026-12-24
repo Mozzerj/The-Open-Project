@@ -16,6 +16,7 @@ using namespace std::chrono_literals;
 #define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while (false)
 #include "../src/range/benchmark.hpp"
 #include "vehicles.hpp"
+#include "island.hpp"
 #include "soil.hpp"
 
 void checkLocomotion() {
@@ -2327,6 +2328,7 @@ int main() {
     checkResponses();
     checkFirstPerson();
     checkVehicles();
+    checkIsland();
     checkFinland();
     checkSoil();
     checkLocomotion();

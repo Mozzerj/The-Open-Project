@@ -130,6 +130,28 @@ int main(int argc,char** argv) try {
         std::cout<<"PASS foliage cutout coverage, distance detail and off-camera casters"<<std::endl;
     }
     {
+        Scene sector(Scene::Layout::island);
+        Simulation sim(sector.world,sector.collision);
+        Presentation demo(backend,sector.world,sector.collision,sector.mesh);
+        auto player=sim.player();
+        auto frame=[&](float yaw) {
+            player.yaw=yaw;
+            demo.draw(player,480,270,false,{}, {},false,{},false,{},nullptr,nullptr,{},
+                      sim.vehicle(),&sim.soil(),{16.5f});
+            return demo.capture(480,270);
+        };
+        player.feet={0,sim.soil().ground(0,-139),-139};
+        player.eye=.28f;
+        player.pitch=-.23f;
+        auto close=frame(3.14f);
+        CHECK(close!=frame(2.8f) && frame(3.14f)==close);
+        player.eye=1.68f;
+        player.feet={koivu::channel(0)-12,0,0};
+        player.feet.y=sector.world.terrain.ground(player.feet.x,0);
+        CHECK(frame(1.57f)!=close);
+        std::cout<<"PASS Koivu close relief, camera return and stream bank"<<std::endl;
+    }
+    {
         Scene s(Scene::Layout::finland);
         Simulation sim(s.world,s.collision);
         Presentation demo(backend,s.world,s.collision,s.mesh);

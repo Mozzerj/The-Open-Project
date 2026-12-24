@@ -42,6 +42,8 @@ if __name__ == "__main__":
                         help="also run the Linux EGL offscreen graphics test")
     parser.add_argument("--vulkan", action="store_true",
                         help="compile SPIR-V and run the same Linux graphics checks on Vulkan 1.3")
+    parser.add_argument("--island", action="store_true",
+                        help="stream survey cells and drive the 622 m Koivu route")
     parser.add_argument("--mobility", action="store_true",
                         help="compare default and assisted Finland drives on fresh soil")
     args = parser.parse_args()
@@ -57,8 +59,13 @@ if __name__ == "__main__":
                 "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-isystem", out/"jolt-5.3.0",
                 "-c", "src/range/vehicle.cpp", "-o", out/"vehicle.o")
         run(build("range_test", "tests/range.cpp"))
-    if args.mobility:
+    if args.island:
+        run(build("island_stream", "tests/island_stream.cpp"))
+    if args.island or args.mobility:
         mobility = build("mobility", "tests/mobility.cpp")
+    if args.island:
+        run(mobility, "0", "island")
+    if args.mobility:
         run(mobility, "0", "ordinary")
         run(mobility, "0")
         run(mobility, "7")

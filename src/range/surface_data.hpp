@@ -160,6 +160,7 @@ struct SurfaceData {
         }
         return maps;
     }
+    static constexpr int terrainLayers=12;
     static std::vector<Byte> terrainPixels() {
         std::ifstream file("assets/terrain.rgb",std::ios::binary);
         if(!file) file.open("../assets/terrain.rgb",std::ios::binary);
@@ -172,8 +173,23 @@ struct SurfaceData {
         constexpr Byte edge[]={255,112,24};
         for(int x=0;x<3;++x) for(int channel=0;channel<3;++channel)
             stripe[x*3+channel]=stripe[(127-x)*3+channel]=edge[x];
-        bytes.reserve(9*stripe.size()*128);
+        bytes.reserve(terrainLayers*stripe.size()*128);
         for(int y=0;y<128;++y) bytes.insert(bytes.end(),stripe.begin(),stripe.end());
+        // Proxy relief from existing CC0 photos. Wrap gradients before mip generation.
+        for(int source:{0,5,4}) {
+            auto sample=[&](int x,int y) {
+                int i=((source*128+(y+128)%128)*128+(x+128)%128)*3;
+                return (bytes[i]+2*bytes[i+1]+bytes[i+2])/4;
+            };
+            for(int y=0;y<128;++y) for(int x=0;x<128;++x) {
+                int h=sample(x,y);
+                int centre=source==0 ? 110 : source==5 ? 72 : 67;
+                int sx=sample(x-1,y)-sample(x+1,y),sz=sample(x,y-1)-sample(x,y+1);
+                bytes.push_back(Byte(std::clamp(128+sx,0,255)));
+                bytes.push_back(Byte(std::clamp(128+sz,0,255)));
+                bytes.push_back(Byte(std::clamp(128+3*(h-centre),0,255)));
+            }
+        }
         return bytes;
     }
 };

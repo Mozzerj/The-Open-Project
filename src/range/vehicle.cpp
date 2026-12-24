@@ -100,15 +100,20 @@ struct RigidWorld {
             patches.push_back({field,b->GetID(),0});
         }
         TriangleList triangles;
-        for(auto& t:w.landscape ? *w.landscape : w.roadMesh) triangles.emplace_back(j(t[0]),j(t[1]),j(t[2]));
+        float borderHeight=5;
+        for(auto& t:w.landscape ? *w.landscape : w.roadMesh) {
+            triangles.emplace_back(j(t[0]),j(t[1]),j(t[2]));
+            for(auto p:t) if(std::max(std::abs(p.x),std::abs(p.z))>=w.terrain.limit)
+                borderHeight=std::max(borderHeight,std::abs(p.y)+4);
+        }
         MeshShapeSettings surface(triangles);
         add(surface.Create().Get(),{},EMotionType::Static);
         auto block=[&](Vec p,Vec h){add(new BoxShape(j(h),0),p,EMotionType::Static);};
         for(auto& b:w.solids) block((b.hi+b.lo)*.5f,(b.hi-b.lo)*.5f);
         float edge=w.terrain.limit+.5f;
         for(float sign:{-1.f,1.f}) {
-            block({edge*sign,0,0},{.5f,5,edge});
-            block({0,0,edge*sign},{edge,5,.5f});
+            block({edge*sign,0,0},{.5f,borderHeight,edge});
+            block({0,0,edge*sign},{edge,borderHeight,.5f});
         }
     }
     void sync(Soil* surface) {

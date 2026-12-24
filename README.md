@@ -5,6 +5,8 @@ on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulati
 
 Run `.\Windows-Test.bat benchmark` for the [automatic 1080p performance check](docs/WINDOWS.md#automatic-benchmark).
 
+Run `.\Windows-Test.bat island` for [Koivu](docs/WINDOWS.md#koivu--meridia-island), the first playable square of [Meridia](docs/results/meridia.md).
+
 [Open development tasks](docs/TODO.md)
 
 Turn around on the grid for the [4×4 driving course](docs/WINDOWS.md#driving-the-44).

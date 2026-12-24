@@ -20,6 +20,7 @@ struct SoilArea {
     std::vector<SurfaceType> surfaces;
     float (*height)(int,int){};
     SurfaceType (*classify)(float,float){};
+    bool relief{};
     float base(int x,int z) const {
         if(!height) return 0;
         int i=this->x+x/10,j=this->z+z/10;

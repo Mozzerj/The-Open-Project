@@ -1,3 +1,22 @@
+# Meridia 01 · Koivu · Launcher 32
+
+The owner approved the island and terrain-detail programme. See the
+[implementation and outstanding work](results/meridia.md) and
+[Windows run](WINDOWS.md#koivu--meridia-island). Run the island from the
+project root. Keep Finland 01 separate for historical comparison.
+
+The playable area is the 1,024 m Koivu square. Its 16 cells are generated
+off-thread and pinned before scene publication. The survey uses bounded
+prefetch in tests. Live travel past the sector boundary needs coordinated
+publication of physics, ray queries, saved soil, vegetation and display
+data. Do not remove the sector limit until all consumers are ready.
+
+The owner wants the first square kilometre to look good before expanding.
+Check prone movement, ground stability, stream banks, tree placement, mud
+and the cost of Vulkan near terrain on Windows. No additional dependency.
+The OpenGL reference uses full resolution ground. Keep the normal range
+and benchmark entry points available.
+
 # Finland 01 · Launcher 31 · 24 December 2026
 
 The owner approved the twenty-stage frame pacing and mobility pass.

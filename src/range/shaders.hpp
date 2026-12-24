@@ -342,9 +342,31 @@ vec3 linearColour(vec3 x){
     x=max(x,vec3(0.));
     return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(.04045,x));
 }
-float woodRoughness=.8;
+// All offsets are in fixed world metres. Limit displacement at grazing
+// angles and keep the footprint of the unshifted surface throughout the search.
+vec3 groundRelief(inout vec2 pos,vec2 dx,vec2 dy,vec3 v,float dist,float layer,float scale,float depth){
+    float strength=1.-smoothstep(5.,15.,dist);
+    if(strength>0.){
+        int steps=int(mix(5.,14.,1.-abs(v.y)));
+        vec2 stride=v.xz*(strength*depth/max(.28,abs(v.y))/float(steps));
+        float previous=1.;
+        for(int i=0;i<=steps;++i){
+            float gap=1.-groundMap(pos,dx,dy,scale,layer).b-float(i)/float(steps);
+            if(gap<=0.){
+                if(i>0) pos+=stride*clamp(-gap/max(previous-gap,.0001),0.,1.);
+                break;
+            }
+            previous=gap;
+            pos-=stride;
+        }
+    }
+    return groundMap(pos,dx,dy,scale,layer);
+}
+float materialRoughness=.8;
 float roughness(){
-    if(kind>=40) return woodRoughness;
+    if(kind>=40) return materialRoughness;
+    if(kind==39) return .12;
+    if(kind==13 || kind==38) return materialRoughness;
     if(kind==35) return mix(.55,.22,surfaceDetail.y);
     if(kind==30) return .29;
     if(kind==36) return .51;
@@ -592,6 +614,45 @@ void main(){
         if(kind==32 || kind==33)
             albedo=mix(albedo,grime*.42,clamp(.44-.80*q.y,0.,.44));
     }
+    if(kind==39){
+        puddle=1.;
+        n=normalize(n+vec3(.034*sin(p.y*11.+p.x),0.,.014*cos(p.x*18.)));
+    }
+    if(kind==13 || kind==38){
+        float snow=kind==38 ? smoothstep(.60,.90,n.y)*smoothstep(-.84,.10,world.y) : surfaceDetail.x;
+        float dry=kind==38 ? 1. : surfaceDetail.z;
+        float wet=kind==38 ? 0. : surfaceDetail.y;
+        float micro=1.-smoothstep(15.,30.,dist);
+        vec3 grain=vec3(.5);
+        if(micro>0.){
+            bool frost=snow>.5;
+            grain=groundRelief(p,dx,dy,normalize(view),dist,frost ? 9. : (dry>.5 ? 11. : 10.),
+                               frost ? .68 : (dry>.5 ? .74 : .88),frost ? .009 : .016);
+            vec2 slope=(grain.rg-.5)*micro*mix(.88,.34,snow);
+            n=normalize(n+vec3(slope.x,0.,slope.y));
+        }
+        vec3 earth=groundMap(p,dx,dy,.74,4.);
+        vec3 stone=groundMap(p,dx,dy,.46,7.);
+        vec3 mud=groundMap(p,dx,dy,.88,5.);
+        vec3 frost=groundMap(p,dx,dy,.68,0.);
+        float cover=smoothstep(.06,.94,snow+.45*(earth.r-.43)+.22*micro*(grain.b-.5));
+        vec3 grit=groundMap(p,dx,dy,1.45,2.);
+        vec3 soil=mix(.96*mud,mix(earth,grit,.53),dry);
+        soil*=.79+.52*grit.r;
+        if(kind==38) soil=mix(stone,earth,.32);
+        vec3 ice=vec3(.79,.84,.89)+.25*(frost-.6)+.085*(stone-.42);
+        puddle=smoothstep(.35,.87,wet+.38*(.48-mud.r))*(1.-cover);
+        materialRoughness=mix(.79,.19,puddle);
+        albedo=mix(soil,ice,cover)*(1.-.30*puddle)*(.91+.18*grain.b);
+        if(dist<5.){
+            // Fine photographed grain survives the low camera angle when prone.
+            float closeWeight=1.-smoothstep(1.,5.,dist);
+            vec3 detail=groundMap(p,dx,dy,3.6,9.);
+            n=normalize(n+vec3(detail.r-.5,0.,detail.g-.5)*.38*closeWeight);
+            albedo*=1.+(detail.b-.5)*.21*closeWeight;
+        }
+        if(kind==13) albedo*=1.-surfaceDetail.w;
+    }
     if(kind==34 || kind==35){
         vec3 frost=groundMap(p,dx,dy,.26,0.);
         vec3 earth=groundMap(p,dx,dy,.32,4.);
@@ -656,7 +717,7 @@ void main(){
         vec2 slope=grain.rg*2.-1.;
         n=normalize(n+inv*(a*slope.x+b*slope.y)*.8);
         albedo=paint.rgb*colour*surfaceDetail.w;
-        woodRoughness=clamp(grain.b,.52,.95);
+        materialRoughness=clamp(grain.b,.52,.95);
         if(kind>=41){
             // The outward top surface receives snow. Its underside stays dark.
             float snow=smoothstep(.40,.76,grain.a)*(kind>=43 ? .36 : smoothstep(.16,.8,n.y));
