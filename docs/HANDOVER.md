@@ -1,3 +1,12 @@
+# Koivu terrain and weather discussion · 24 December 2026
+
+[Koivu](KOIVU.md) records the approved 40 stages, five decisions and prior
+622 m diagnostic. [Weather](WEATHER.md) records new proposals for review.
+Both are linked from [TODO](TODO.md). This update is documentation only.
+Keep the weather ideas separate from the agreed sequence. Begin terrain
+work with the baseline matrix in stage 01. The existing diagnostic covers
+one drive and cannot establish campaign memory requirements.
+
 # Meridia 01 · Koivu · Launcher 32
 
 The owner approved the island and terrain-detail programme. See the

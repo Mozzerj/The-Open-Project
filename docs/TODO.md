@@ -6,6 +6,8 @@ change with the owner before implementation.
 
 ## Terrain and rendering
 
+See the [approved 40-stage Koivu plan](KOIVU.md) and [weather proposals](WEATHER.md).
+
 - [x] Owner confirmed the launcher 25 lighting fix.
 - [ ] Verify Vulkan presentation, resize, ground stability and lighting against OpenGL. Record native CPU and GPU times and memory on target hardware.
 - [x] Owner confirmed Vulkan starts on Windows and approved the first Finland scene.
