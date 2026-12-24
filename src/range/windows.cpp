@@ -21,7 +21,7 @@ void require(bool ok,const char* operation) {
 }
 
 void capture(HWND window,bool enabled) {
-    bool cancel=controls.cancelWork || inventoryMenu.open;
+    bool cancel=controls.cancelWork || inventoryMenu.open || inventoryMenu.selector.busy;
     controls={};
     controls.cancelWork=cancel;
     inventoryMenu={};
@@ -111,7 +111,15 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (!captured) capture(window,true);
             else if (!review) controls.fire=true;
             return 0;
-        case WM_RBUTTONDOWN: controls.observing=captured; return 0;
+        case WM_MOUSEWHEEL:
+            if(captured && !review) inventoryMenu.selector.wheel(short(HIWORD(key)));
+            return 0;
+        case WM_RBUTTONDOWN:
+            if(inventoryMenu.selector.busy || controls.use.action!=Action::none) {
+                controls.use={};
+                controls.cancelWork=true;
+            } else controls.observing=captured;
+            return 0;
         case WM_RBUTTONUP: controls.observing=false; return 0;
         case WM_SETCURSOR:
             if (captured && LOWORD(data)==HTCLIENT) { SetCursor(nullptr); return TRUE; }
@@ -130,8 +138,13 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
         case WM_KEYDOWN:
             if (key==VK_ESCAPE && !(data&(1L<<30))) running=false;
             if (captured && (key=='I' || (key==VK_SPACE && inventoryMenu.canInteract && !review)) && !(data&(1L<<30))) {
+                auto& choice=inventoryMenu.selector;
+                if(key==VK_SPACE && (choice.busy || choice.action()!=Action::equipment)) {
+                    if(!choice.busy) controls.use=choice.request();
+                    return 0;
+                }
                 review=false;
-                bool cancel=controls.cancelWork;
+                bool cancel=controls.cancelWork || choice.busy;
                 unsigned posture=controls.keys & (prone|crouch|leanLeft|leanRight);
                 controls={};
                 controls.keys=posture;
@@ -149,7 +162,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                         controls.selectRifle=key=='1';
                         controls.selectOptics=key=='2';
                     }
-                    if (key=='T') review=true;
+                    if (key=='T') { review=true; controls.cancelWork=inventoryMenu.selector.busy || controls.cancelWork; }
                     if (key=='R') controls.reload=true;
                     if (key=='M') {
                         muted=!muted;

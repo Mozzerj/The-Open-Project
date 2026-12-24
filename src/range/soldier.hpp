@@ -22,6 +22,7 @@ struct Contact {
     explicit operator bool() const { return distance>=0; }
     Region region=Region::none;
     int side{};
+    Part part{};
 };
 
 // The route is still scripted. Each soldier owns its progress, equipment references
@@ -79,6 +80,7 @@ struct Body {
     Box hull;
     int host{};
     Subject subject{};
+    std::array<unsigned,7> applied{};
     template<class Visit>
     void sections(Visit visit) const {
         anatomy(joints,visit);
@@ -93,7 +95,7 @@ struct Body {
         sections([&](Section s) {
             float t=boxEntry(s.bounds(),s.local(origin-s.joint.get().o),s.local(dir),limit,minimum);
             if(t>=0 && (!result || t<limit)) {
-                result={t,handle,s.region,s.side};
+                result={t,handle,s.region,s.side,s.part};
                 limit=t;
             }
         });

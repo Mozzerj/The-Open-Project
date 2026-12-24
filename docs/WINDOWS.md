@@ -124,6 +124,25 @@ For the checks below involving containers, sheds or stairs, launch
 4. Press **Esc** and check the replay verdict in Windows-Test.log.
    Send a screenshot or short clip if you spot an awkward pose.
 
+## Treatment selection
+
+1. On the grid, press **F6** to hold the patrol and guard still. Select
+   **1** and hit the guard's forearm once. Release aim. Approach within
+   two metres and point at the injured arm. The dead soldier by spawn
+   only offers equipment.
+2. Turn the wheel both ways. Look for one action and two small arrows.
+   Move along the same arm and check your choice holds. Point at the
+   other arm and check the side and choices update.
+3. Select **Pressure dressing** if offered. Tap **Space**, then
+   right-click halfway through. The action should stop without aiming.
+   Repeat and look away. Both times the supply should remain available.
+4. Finish the action while looking at that arm. Check for a wrap and
+   updated choices. Try **Check pulse** and wait for a short result.
+   The guard's own pouch supplies the dressing first. Press **I** and
+   open your uniform's pouch to check your supplies are still there.
+5. Press **F6** again for normal movement. **F9** resets the scene.
+   Exit with **Esc** and check Windows-Test.log for the replay verdict.
+
 ## Injury and recovery
 
 1. Run `.\Windows-Test.bat` for the grid. Leave **F6** off. The soldier
@@ -135,8 +154,8 @@ For the checks below involving containers, sheds or stairs, launch
    Reset with **F9** between trials.
 3. Watch a soldier collapse and settle. Check for stretched limbs,
    sinking joints and collisions that prevent you from stepping away.
-   Approach and look down at the torso. If the Space prompt appears,
-   open the inventory and take an item. Check the model changes.
+   Approach and look down at the torso. If permitted, select
+   **Equipment** or use the bag prompt and take an item. Check the model changes.
 4. If the soldier wakes, check that access returns to normal. A conscious
    guard blocks access, even if unable to stand. The friendly patrol
    shares backpack contents. A fallen pose alone cannot tell you

@@ -89,7 +89,7 @@ class Actors {
             const auto& state=conditions[row.handle.slot];
             Pose pose=state.pose(s);
             Box hull=state.fall.active() ? state.fall.hull(pose) : s.hull();
-            body={row.handle,s.role,s.kit,pose,hull,s.host,state.access(s.subject)};
+            body={row.handle,s.role,s.kit,pose,hull,s.host,state.access(s.subject),state.patient.applied};
             return true;
         };
         auto commit=[&](const Store::Row& row,const Body& body) noexcept {
@@ -138,6 +138,23 @@ public:
     }
     Handle handle(PersistentId id) const { return store.resolve(id).value(); }
     const Soldier& get(PersistentId id) const { return store.get(handle(id))->value; }
+    const Patient* patient(int host) const {
+        for(auto& body:view().bodies) if(body.host==host) return &conditions[body.handle.slot].patient;
+        return nullptr;
+    }
+    bool treat(Use use,int wound,Inventory& inventory,int supply,range::Store origin) {
+        for(auto& body:view().bodies) if(body.host==use.target.host) {
+            auto& p=conditions[body.handle.slot].patient;
+            if(wound<0 || p.vitals.life==Life::dead || p.candidate(use.target.site,use.action)!=wound ||
+               !inventory.consume(supply,origin)) return false;
+            p.apply(use.target.site,use.action,wound);
+            Soldier changed=store.get(body.handle)->value;
+            store.set(body.handle,changed);
+            publish();
+            return true;
+        }
+        return false;
+    }
     const MedicalRoster& medical() const { return conditions; }
     const Medical& condition(PersistentId id) const { return conditions[handle(id).slot]; }
     int footPhase() const { return active && !condition(patrolId).fall.active() ? get(patrolId).phase : -1; }

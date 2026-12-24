@@ -80,7 +80,10 @@ struct GroundItems {
                 result.nearby.add(id);
         };
         if(t.from==Store::ground) probe(t.id);
-        for(auto slot:{t.from,t.to}) if(pocket(slot)) probe(kit.owner(slot));
+        for(auto slot:{t.from,t.to}) while(kit.owner(slot)>=0) {
+            probe(slot.host);
+            slot=kit.where(slot.host);
+        }
         if(t.to==Store::ground) {
             if(t.target>=0) probe(t.target);
             else result.placement=place(t.id);

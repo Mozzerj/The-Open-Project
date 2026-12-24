@@ -1,5 +1,6 @@
 #pragma once
 #include "inventory.hpp"
+#include "interaction.hpp"
 #include <algorithm>
 
 namespace top::range {
@@ -52,7 +53,7 @@ struct PanelState {
             if(nearby.sharedPack>=0) return true;
             if(!nearCrate) return false;
             auto kind=kit.kind(id);
-            int group=kit.holdsAmmo(id) ? 1 : (kind==Item::aid || kind==Item::dressing) ? 2 : 3;
+            int group=kit.holdsAmmo(id) ? 1 : (kind==Item::aid || supplyItem(kind)) ? 2 : 3;
             if(filter && group!=filter) return false;
         }
         for(int i=0;i<id;++i) if(sameStack(i,id)) return false;
@@ -75,13 +76,14 @@ struct PanelState {
 // receives a stable item id, expected source and requested destination.
 struct InventoryMenu {
     PanelState state;
+    Selector selector;
     bool open{},waiting{},canInteract{};
     int pressed=-1;
     bool overFilter{},overTab{},switching{};
     Store navigate=Store::none;
     void browse(Store slot) {
         state.opened=pocket(slot) ? slot : Store::none;
-        state.ground=state.kit.parent(slot)==Store::ground;
+        if(!pocket(slot)) state.ground=slot==Store::ground;
         state.scroll[0]=0;
         state.column=slot;
         state.hover=pressed=-1;
@@ -150,7 +152,9 @@ struct InventoryMenu {
             }
         }
         if(state.opened!=Store::none && x>=16 && x<16+state.backWidth && y>=236 && y<287) {
-            navigate=state.column=state.ground ? Store(Store::ground) : state.source();
+            auto parent=state.kit.where(state.opened.host);
+            navigate=state.column=pocket(parent) && !state.kit.stowed(parent) && parent!=state.source()
+                ? parent : state.ground ? Store(Store::ground) : state.source();
             return;
         }
         if(state.opened==Store::none && state.external() && x>=222 && x<319 && y>=236 && y<287) {
@@ -177,8 +181,8 @@ struct InventoryMenu {
             state.column=state.storage(c);
             if(y>=state.top && y<state.top+state.row*state.rows)
                 state.hover=state.item(c,state.scroll[c]+(y-state.top)/state.row);
-            if(!c && state.opened==Store::none && state.hover>=0 && dx>=state.openX &&
-               dx<state.openX+state.openWidth && wearable(state.kit.info(state.hover).socket))
+            if(state.hover>=0 && dx>=state.openX && dx<state.openX+state.openWidth &&
+               state.kit.info(state.hover).litres10 && state.opened!=contentsOf(state.hover))
                 navigate=state.column=contentsOf(state.hover);
         }
     }

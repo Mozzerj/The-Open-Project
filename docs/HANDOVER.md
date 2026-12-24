@@ -1,3 +1,15 @@
+# Ridge · Direct care · 24 December 2026
+
+Wheel selection, timed Space actions, right-click cancellation and medical
+pouches are connected on the range. See [controls](WINDOWS.md#treatment-selection)
+and [design and verification](results/ridge-care.md). Start in
+**interaction.hpp**, **care.hpp** and **simulation.hpp**. Keep selection
+local and validate requests against the posed body in simulation.
+
+Native Windows input still needs a playtest. Player injuries, self-care,
+advanced treatment, visible bleeding and hand animations remain pending.
+Discuss the next scope with the owner before implementation.
+
 # Ridge · Medical range pass · 24 December 2026
 
 The patrol and guard now retain wounds, physically collapse, can wake or
@@ -9,12 +21,6 @@ Start with **anatomy.hpp**, **physiology.hpp**, **collapse.hpp** and
 **actors.hpp**. The simulation supplies swept contacts and replay verifies
 the medical state before reset and at the end. The full Linux suite,
 offscreen GL and targeted sanitizers passed. Native Windows is untested.
-
-Player injuries, treatment and visible bleeding remain pending. The next
-design discussion should resolve how the Space interaction chooses between
-direct care and opening equipment, including hand availability, medication
-permissions and cancellation. Keep the owner-approved direct body interaction.
-Do not create a separate health bar or a mandatory medical screen.
 
 # Ridge · Interaction and ammunition boxes · 24 December 2026
 

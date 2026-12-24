@@ -4,6 +4,26 @@
 
 namespace top::range {
 using DynamicMesh=std::vector<infantry::BodyVertex>;
+// Local cuffs follow the same limb frames through movement and collapse.
+inline Mesh support(bool leg,Action action) {
+    infantry::Model m;
+    float rx=leg ? .091f : .074f,rz=rx+.006f;
+    if(action==Action::tourniquet) {
+        rx+=.018f;
+        rz+=.02f;
+        m.shell({},{{-.256f,rx,rz},{-.205f,rx,rz}},0x292921);
+        m.box({0,-.23f,rz},{.078f,.032f,.017f},0x46453a);
+        m.box({.028f,-.23f,rz+.011f},{.016f,.031f,.005f},0x9f4426);
+    } else if(action==Action::splint) {
+        m.box({0,-.18f,-rz},{.059f,leg ? .35f : .29f,.016f},0x94784f);
+        for(float y:{-.29f,-.09f}) m.shell({},{{y,rx,rz+.012f},{y+.025f,rx,rz+.012f}},0x403d31);
+    } else {
+        m.shell({},{{-.228f,rx-.009f,rz-.009f},{-.216f,rx,rz},{-.114f,rx+.002f,rz+.002f},
+                    {-.105f,rx-.001f,rz-.001f}},0xccc5a7);
+        m.shell({},{{-.186f,rx+.003f,rz+.003f},{-.16f,rx+.004f,rz+.004f}},0xafa98d);
+    }
+    return std::move(m.part.mesh);
+}
 inline void soldierModel(DynamicMesh& out,const infantry::Model& model,const infantry::Body& body,
                          const Inventory& kit,const Mesh& undershirt) {
     const auto& p=body.joints;
@@ -26,6 +46,20 @@ inline void soldierModel(DynamicMesh& out,const infantry::Model& model,const inf
     attach(worn.eyes,p.head);
     attach(worn.radio,p.chest.at({-.165f,.35f,.136f}));
     attach(worn.rifle,p.weapon);
+    for(int i:{0,1}) for(int leg:{0,1}) {
+        Site site=leg ? (i ? Site::leftLeg : Site::rightLeg) : (i ? Site::leftArm : Site::rightArm);
+        auto mask=body.applied[int(site)];
+        if(!mask) continue;
+        static const Mesh cuffs[2][3]{
+            {support(false,Action::dress),support(false,Action::tourniquet),support(false,Action::splint)},
+            {support(true,Action::dress),support(true,Action::tourniquet),support(true,Action::splint)}};
+        auto lower=leg ? p.shin[i] : p.forearm[i];
+        if(mask&(infantry::Patient::mark(Action::dress)|infantry::Patient::mark(Action::pressure)))
+            infantry::appendSection(out,cuffs[leg][0],lower);
+        if(mask&infantry::Patient::mark(Action::tourniquet))
+            infantry::appendSection(out,cuffs[leg][1],leg ? p.thigh[i] : p.sleeve[i]);
+        if(mask&infantry::Patient::mark(Action::splint)) infantry::appendSection(out,cuffs[leg][2],lower);
+    }
 }
 inline void groundModels(DynamicMesh& out,const Inventory& kit) {
     for(int i=0;i<kit.count();++i) {

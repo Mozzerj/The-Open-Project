@@ -37,11 +37,17 @@ position, incoming direction and speed. Injuries now persist after the flinch.
 The patrol and guard can limp, lose the use of an arm, collapse,
 regain consciousness or die. A soldier can be conscious and unable
 to stand. Blood loss continues while you browse inventory. The range
-currently has no treatment, player injuries or visible wound effects.
+has no player injuries or visible bleeding yet.
 
-Approach a fallen soldier and look at the torso. **Space** opens the
-existing kit when the mission permits it. If they regain consciousness,
-their normal access rules return. Use **F9** for a fresh test.
+Look directly at an injured soldier's limb from within 2.15 m. Use the
+**mouse wheel** to choose an action, **Space** once to start and
+**right-click** to cancel. Stay on the same limb until the line fills.
+The [prompt](docs/ridge-care.jpg) shows one action at a time. Open a
+medical pouch in the inventory to see its individual supplies.
+
+Scroll to **Equipment** when access is permitted. A dead soldier still
+uses the bag prompt. If someone wakes, their normal equipment access
+rules return. Use **F9** for a fresh test.
 See the [Windows walkthrough](docs/WINDOWS.md#injury-and-recovery)
 and [simulation notes](docs/results/ridge-medical.md).
 

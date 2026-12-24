@@ -716,6 +716,51 @@ int main(int argc,char** argv) try {
         for(int i=0;i<3;++i) CHECK(test.pump(std::chrono::milliseconds(80),look));
         inventoryFrame();
         CHECK(test.inventory()==Inventory(true));
+        // Fire from spawn, approach the frozen guard and use the real selector.
+        menu={};
+        auto advanceCareTest=[&](Input input,int ticks) {
+            for(int i=0;i<ticks;++i) CHECK(test.pump(std::chrono::milliseconds(10),input));
+        };
+        advanceCareTest({reset},1);
+        Input shot{0,245,34};
+        shot.toggleFreeze=shot.selectRifle=shot.observing=true;
+        advanceCareTest(shot,24);
+        shot={};
+        shot.fire=shot.observing=true;
+        advanceCareTest(shot,4);
+        advanceCareTest({},24);
+        auto faceArm=[&] {
+            auto arm=test.actors().view().bodies[1].joints.forearm[1];
+            auto& player=test.player();
+            Vec d=arm.point({0,-.16f,0})-player.camera();
+            return Input{0,int(std::lround((std::atan2(d.x,-d.z)-player.yaw)/.0022f)),
+                         int(std::lround((player.pitch-std::asin(d.y/infantry::length(d)))/.0022f))};
+        };
+        auto approach=faceArm();
+        approach.keys=forward;
+        advanceCareTest(approach,107);
+        advanceCareTest({},25);
+        look=faceArm();
+        auto firstChoice=inventoryFrame();
+        CHECK(menu.canInteract && menu.selector.options.target.site==Site::leftArm);
+        CHECK(menu.selector.action()==Action::dress);
+        menu.selector.wheel(-120);
+        auto treatmentPrompt=inventoryFrame();
+        CHECK(menu.selector.action()==Action::pressure && treatmentPrompt!=firstChoice);
+        if(argc>47) save(argv[47],treatmentPrompt);
+        look.use=menu.selector.request();
+        inventoryFrame();
+        CHECK(test.care().active() && menu.selector.busy && look.use.action==Action::none);
+        menu.selector.wheel(-120);
+        CHECK(menu.selector.action()==Action::pressure);
+        advanceCareTest({},test.care().remaining/2);
+        auto halfway=inventoryFrame();
+        CHECK(halfway!=treatmentPrompt);
+        if(argc>48) save(argv[48],halfway);
+        advanceCareTest({},test.care().remaining);
+        inventoryFrame();
+        CHECK(!test.care().active() && !menu.selector.busy);
+        CHECK(test.actors().view().bodies[1].applied[int(Site::leftArm)]&infantry::Patient::mark(Action::pressure));
         CHECK(test.verify());
     }
     {

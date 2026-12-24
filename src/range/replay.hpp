@@ -14,6 +14,7 @@ class ReplayTape {
         std::uint64_t version{};
         InventoryAction work{};
         Result transfer{};
+        Care care{};
         Projectiles flight{};
         infantry::ActorSnapshot actors{};
         std::size_t contacts{};
@@ -44,6 +45,7 @@ public:
         run.version=state.inventory.revision;
         run.work=state.inventory.work;
         run.transfer=state.lastTransfer;
+        run.care=state.care;
         run.flight=state.flight;
         run.actors=state.actors.snapshot();
         run.contacts=state.contacts.entries.size();
@@ -69,7 +71,7 @@ public:
                 ++n;
             }
             if(snapshots[r.stock]!=replay.inventory || replay.inventory.revision!=r.version ||
-               replay.inventory.work!=r.work || replay.lastTransfer!=r.transfer ||
+               replay.inventory.work!=r.work || replay.lastTransfer!=r.transfer || replay.care!=r.care ||
                replay.player!=r.end || replay.weapon!=r.weapon || replay.flight!=r.flight ||
                replay.actors.snapshot()!=r.actors || replay.contacts.entries.size()!=r.contacts ||
                replay.score.total!=r.points) return false;

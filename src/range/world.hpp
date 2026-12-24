@@ -24,6 +24,7 @@ struct EquipmentRules {
 };
 struct World {
     EquipmentRules equipment;
+    bool basicCare=true;
     bool casualty{};
     Terrain terrain;
     explicit World(Terrain surface) : terrain(surface) {}

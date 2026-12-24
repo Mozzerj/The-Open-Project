@@ -46,6 +46,7 @@ struct Wound {
     unsigned structures{};
     float severity{},loss{};
     std::int64_t tick{};
+    bool dressed{},compressed{},splinted{},sealed{},constricted{};
     bool operator==(const Wound&) const = default;
     bool has(unsigned mask) const { return (structures&mask)!=0; }
 };

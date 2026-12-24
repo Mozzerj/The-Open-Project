@@ -223,6 +223,12 @@ vec3 surfaceColour(){
 }
 vec4 plume();
 void main(){
+    if(mode==13){
+        vec2 p=(gl_FragCoord.xy-lens.xy)*vec2(1.,-1.)/min(lens.x/640.,lens.y/360.)+vec2(150.,-28.);
+        if(any(lessThan(p,vec2(0.))) || any(greaterThanEqual(p,vec2(300.,44.)))) discard;
+        outputColour=texture(sheet,p/vec2(1280.,44.));
+        return;
+    }
     if(mode==12){
         // Space key and satchel, clear of the point of aim.
         float scale=max(1.,min(lens.x/640.,lens.y/360.));

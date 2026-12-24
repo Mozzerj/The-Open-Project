@@ -38,7 +38,8 @@ struct Capabilities {
 constexpr Capabilities loadout{bit(Store::head)|bit(Store::eyes)|bit(Store::radio)|bit(Store::compass)|
     bit(Store::primary)|bit(Store::observer)|bit(Store::jacket)|bit(Store::carrier)|bit(Store::ruck)};
 constexpr Capabilities carbineSlots{bit(Store::optic)|bit(Store::muzzle)|bit(Store::rail)|bit(Store::well)};
-enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,ammoBox,count };
+enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,ammoBox,pressure,tourniquet,splint,seal,count };
+constexpr bool supplyItem(Item k) { return k==Item::dressing || (k>=Item::pressure && k<Item::count); }
 enum class Calibre { none,rifle };
 struct ItemInfo {
     const char* name;
@@ -55,7 +56,7 @@ inline constexpr ItemInfo items[]={
     {"Rifle magazine",5,110,Store::none,0,0,true,false,0,20,Calibre::rifle},
     {"Helmet",30,1340,Store::head},{"Goggles",4,130,Store::eyes},
     {"Radio",7,540,Store::radio},{"Compass",2,90,Store::compass},
-    {"First aid kit",9,430},{"Canteen",12,1100},{"Dressing",3,80},{"Tool kit",24,2400},
+    {"Medical pouch",9,90,Store::none,9,20},{"Canteen",12,1100},{"Dressing",3,80},{"Tool kit",24,2400},
     {"Reflex sight",4,225,Store::optic},{"Muzzle brake",2,95,Store::muzzle},
     {"Vertical grip",4,145,Store::rail},{"Carbine",0,3200,Store::primary,0,0,true,true,carbineSlots.sockets},
     {"Rangefinder",0,650,Store::observer,0,0,true,true},
@@ -65,7 +66,8 @@ inline constexpr ItemInfo items[]={
     {"Field uniform",14,950,Store::jacket,24,25},
     {"Field vest",25,1450,Store::carrier,50,0},
     {"Field backpack",42,1350,Store::ruck,120,100},
-    {"Ammo box",8,95,Store::none,0,0,true,false,0,60,Calibre::rifle}
+    {"Ammo box",8,95,Store::none,0,0,true,false,0,60,Calibre::rifle},
+    {"Pressure dressing",3,110},{"Tourniquet",2,75},{"Splint",3,125},{"Chest seal",1,30}
 };
 static_assert(std::size(items)==int(Item::count));
 struct Transfer {
@@ -195,7 +197,11 @@ public:
         int id=owner(s);
         return id>=0 && location[id]==info(id).socket;
     }
-    int access(Store s) const { return owner(s)<0 ? 0 : info(s.host).fetchTicks; }
+    int access(Store s) const {
+        int cost=0;
+        while(owner(s)>=0) { cost+=info(s.host).fetchTicks; s=where(s.host); }
+        return cost;
+    }
     int used(Store slot) const {
         int total=0;
         for(int i=0;i<count();++i) if(location[i]==slot) total+=info(i).volume;
@@ -221,13 +227,18 @@ public:
         return offset<m.count ? ammoType(m.order[m.count-offset-1]) : Ammo::empty;
     }
     int grams(int id) const {
+        if(kind(id)==Item::aid) {
+            int mass=info(id).grams;
+            for(int i=0;i<count();++i) if(where(i)==contentsOf(id)) mass+=info(i).grams;
+            return mass;
+        }
         return info(id).grams+12*(holdsAmmo(id) ? rounds(id) : int(chamber(id)!=0));
     }
     int load(bool distribution=false) const {
         int total=0;
         for(int i=0;i<count();++i) {
             auto s=location[i];
-            if(s==Store::ground || (s.host<0 && s.host!=Store::player)) continue;
+            if(s==Store::none || s==Store::ground || (s.host<0 && s.host!=Store::player)) continue;
             if(s.host>=0 && location[s.host]!=info(s.host).socket) continue;
             int mass=grams(i);
             total+=mass;

@@ -64,6 +64,7 @@ class Renderer {
     InventorySheet panel;
     PanelState cachedPanel;
     bool panelValid{};
+    std::optional<InteractionPrompt> cachedPrompt;
     UInt sheet{},actorVao{},actorBuffer{},bodyVao{},bodyBuffer{};
     std::uint64_t uploadedRevision{},skippedLights{};
     void layout(int stride=sizeof(Vertex)) {
@@ -444,6 +445,7 @@ public:
         }
         if (frame.review) {
             if (cachedShots!=gun.shots || cachedScore!=score) {
+                cachedPrompt.reset();
                 panelValid=false;
                 Card card(score,gun.shots);
                 ActiveTexture(0x84C1);
@@ -458,7 +460,26 @@ public:
         }
         check("Scene");
     }
+    void prompt(InteractionPrompt p) {
+        if(cachedPrompt!=p) {
+            panel.prompt(p);
+            ActiveTexture(0x84C1);
+            TexImage2D(texture,0,0x8058,1280,44,0,0x1908,0x1401,panel.pixels.data());
+            ActiveTexture(0x84C0);
+            cachedPrompt=p;
+            panelValid=false;
+            cachedShots=-1;
+        }
+        Disable(depth_test);
+        Enable(0x0BE2);
+        BlendFunc(0x0302,0x0303);
+        Uniform1i(mode,13);
+        DrawArrays(triangles,0,3);
+        Disable(0x0BE2);
+        check("Interaction prompt");
+    }
     void inventory(const PanelState& state) {
+        cachedPrompt.reset();
         // Score and inventory overlays are mutually exclusive on unit 1.
         if(!panelValid || state!=cachedPanel) {
             panel.paint(state);

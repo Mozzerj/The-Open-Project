@@ -1,5 +1,6 @@
 #pragma once
 #include "anatomy.hpp"
+#include "interaction.hpp"
 
 namespace top::range::infantry {
 enum class Life { conscious,unconscious,arrest,dead };
@@ -79,10 +80,77 @@ struct Physiology {
         }
     }
 };
+inline Site siteOf(Region r,int side) {
+    if(r==Region::arm) return side>0 ? Site::leftArm : Site::rightArm;
+    if(r==Region::leg) return side>0 ? Site::leftLeg : Site::rightLeg;
+    if(r==Region::head) return Site::head;
+    if(r==Region::torso) return Site::torso;
+    return Site::none;
+}
+inline Site siteOf(const Wound& w) {
+    if(w.part<=Part::neck) return Site::head;
+    if(w.part<=Part::pelvis) return Site::torso;
+    return siteOf(w.part<=Part::hand ? Region::arm : Region::leg,w.side);
+}
+inline bool limbSite(Site site) { return site>=Site::leftArm; }
 struct Patient {
     std::vector<Wound> wounds;
     Physiology vitals;
-    void add(Wound w) { wounds.push_back(w); vitals.injure(w); }
+    std::array<unsigned,7> applied{};
+    static unsigned mark(Action a) { return 1u<<unsigned(a); }
+    float loss(const Wound& w) const {
+        if(w.constricted) return 0;
+        // Internal injuries persist even when the external wound is covered.
+        float internal=w.has(heart|liver|spleen|kidney|abdomen|leftLung|rightLung) ? .75f : 0.f;
+        float external=w.compressed ? (w.has(vessel) ? .2f : 0.f) :
+                       w.dressed ? (w.has(vessel) ? .65f : 0.f) : 1.f;
+        return w.loss*(internal+(1-internal)*external);
+    }
+    void add(Wound w) {
+        w.constricted=(applied[int(siteOf(w))]&mark(Action::tourniquet))!=0;
+        wounds.push_back(w);
+        vitals.injure(w);
+        if(w.constricted && vitals.life!=Life::dead) vitals.bleeding-=w.loss;
+    }
+    int candidate(Site site,Action a) const {
+        int best=-1;
+        for(int i=0;i<int(wounds.size());++i) {
+            auto& w=wounds[i];
+            if(siteOf(w)!=site) continue;
+            bool fits=false;
+            switch(a) {
+                case Action::dress: fits=!w.dressed && !w.compressed && !w.constricted && w.loss>0; break;
+                case Action::pressure: fits=!w.compressed && !w.constricted && (!w.dressed || w.has(vessel)) && w.loss>0; break;
+                case Action::tourniquet: fits=limbSite(site) && !w.constricted && loss(w)>0; break;
+                case Action::splint: fits=limbSite(site) && w.has(bone) && !w.splinted; break;
+                case Action::seal: fits=w.has(leftLung|rightLung) && !w.sealed; break;
+                default: break;
+            }
+            if(fits && (best<0 || loss(w)>loss(wounds[best]))) best=i;
+        }
+        return best;
+    }
+    void apply(Site site,Action a,int index) {
+        auto& w=wounds.at(index);
+        applied[int(site)]|=mark(a);
+        if(a==Action::dress) w.dressed=true;
+        if(a==Action::pressure) w.compressed=true;
+        if(a==Action::tourniquet || a==Action::splint) {
+            for(auto& injury:wounds) if(siteOf(injury)==site) {
+                if(a==Action::tourniquet) injury.constricted=true;
+                else if(injury.has(bone)) injury.splinted=true;
+            }
+            if(a==Action::splint) vitals.pain=std::max(0.f,vitals.pain-.12f);
+        }
+        if(a==Action::seal) {
+            w.sealed=true;
+            for(int i:{0,1}) if(w.has(i ? rightLung : leftLung))
+                vitals.lung[i]+=std::min(.18f,(1-vitals.lung[i])*.35f);
+        }
+        vitals.bleeding=0;
+        for(auto& injury:wounds) vitals.bleeding+=loss(injury);
+        vitals.assess();
+    }
     bool operator==(const Patient&) const = default;
 };
 } // namespace top::range::infantry

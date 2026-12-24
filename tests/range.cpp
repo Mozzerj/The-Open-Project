@@ -214,6 +214,93 @@ void checkDepot(const World& world,const Sight& ridge) {
     CHECK(sim.pump(10ms,resetAll) && sim.actors()==rig::Actors{} && sim.contacts().entries.empty() && sim.verify());
 }
 
+void checkCare() {
+    namespace rig=top::range::infantry;
+    Scene level(Scene::Layout::grid,false);
+    RangeState state(nullptr,true);
+    auto& cast=state.actors;
+    auto& kit=state.inventory;
+    cast.frozen=true;
+    auto body=cast.view().bodies[1];
+    auto arm=body.joints.forearm[0];
+    auto ray=arm.z*(-1);
+    auto point=arm.point({0,-.16f,.064f});
+    CHECK(cast.record({0,body.handle,rig::Region::arm,-1},point,ray*420,0,ray,.125f)==rig::guardId);
+    auto options=[&] { return state.options(level.world,level.collision); };
+    auto step=[&](Input in={}) { CHECK(state.tick(level.world,level.collision,in)); };
+    auto& player=state.player;
+    for(int i=0;i<32;++i) {
+        player.feet={point.x+std::cos(i*.2f),0,point.z+std::sin(i*.2f)};
+        Vec d=point-player.camera();
+        player.yaw=std::atan2(d.x,-d.z);
+        player.pitch=std::asin(d.y/rig::length(d));
+        if(options().target.site==Site::rightArm) break;
+    }
+    CHECK(options().target.site==Site::rightArm);
+    CHECK(options().index(Action::pressure)>=0 && options().index(Action::tourniquet)>=0);
+    CHECK(options().index(Action::seal)<0);
+    Selector choice;
+    choice.sync(options(),kit.revision);
+    CHECK(choice.action()==Action::dress);
+    choice.wheel(-60);
+    CHECK(choice.action()==Action::dress);
+    choice.wheel(-60);
+    CHECK(choice.action()==Action::pressure);
+    auto reduced=options();
+    reduced.entries[0]=Action::pressure;
+    reduced.size=1;
+    choice.sync(reduced,kit.revision);
+    choice.sync(options(),kit.revision);
+    CHECK(choice.action()==Action::pressure);
+    reduced.target.site=Site::leftArm;
+    choice.sync(reduced,kit.revision);
+    choice.sync(options(),kit.revision);
+    CHECK(choice.action()==Action::dress);
+    choice.wheel(120);
+    CHECK(choice.action()==Action::pulse);
+    Input in;
+    in.use=choice.request();
+    step(in);
+    CHECK(state.care.active());
+    while(state.care.active()) step();
+    CHECK(state.care.result!=Finding::none);
+    choice.wheel(-240);
+    CHECK(choice.action()==Action::pressure);
+    in.use=choice.request();
+    int supply=supplyFor(kit,body.host,Item::pressure);
+    auto origin=kit.where(supply);
+    CHECK(kit.parent(origin).host==body.host && kit.kind(origin.host)==Item::aid);
+    step(in);
+    CHECK(state.care.active() && state.care.supply==supply);
+    Input cancel;
+    cancel.cancelWork=true;
+    step(cancel);
+    CHECK(!state.care.active() && kit.where(supply)==origin);
+    step(in);
+    player.yaw+=3;
+    step();
+    CHECK(!state.care.active() && kit.where(supply)==origin);
+    player.yaw-=3;
+    level.world.basicCare=false;
+    step(in);
+    CHECK(!state.care.active() && !options().size);
+    level.world.basicCare=true;
+    auto& patient=*cast.patient(body.host);
+    auto bleeding=patient.vitals.bleeding;
+    step(in);
+    CHECK(state.care.active());
+    while(state.care.remaining>1) step();
+    CHECK(kit.where(supply)==origin);
+    step();
+    CHECK(kit.where(supply)==Store::none && patient.vitals.bleeding<bleeding);
+    CHECK(cast.view().bodies[1].applied[int(Site::rightArm)]&rig::Patient::mark(Action::pressure));
+    CHECK(kit.parent(kit.where(supplyFor(kit,body.host,Item::pressure))).host==Store::player);
+    step(in);
+    CHECK(!state.care.active());
+    step({reset});
+    CHECK(!state.care.active() && kit.where(supply)==origin);
+}
+
 void checkMedical() {
     namespace rig=top::range::infantry;
     using rig::Life;
@@ -1412,6 +1499,7 @@ int main() {
     checkReplayReset();
     checkHeadless();
     checkMedical();
+    checkCare();
     checkResponses();
     checkFirstPerson();
     checkAnimation();

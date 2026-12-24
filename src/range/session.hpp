@@ -17,6 +17,8 @@ public:
     const Rifle& weapon() const { return state_.weapon; }
     const Inventory& inventory() const { return state_.inventory; }
     const Projectiles& flight() const { return state_.flight; }
+    Options options() const { return state_.options(world_,geometry_); }
+    const Care& care() const { return state_.care; }
     Nearby nearby() const {
         auto result=state_.loose(world_,geometry_).nearby();
         state_.focus(world_,geometry_,result);
@@ -35,6 +37,7 @@ public:
             input.toggleFreeze=input.toggleInfantry=false;
             input.selectRifle=input.selectOptics=input.fire=input.reload=false;
             input.transfer={};
+            input.use={};
             input.cancelWork=false;
             input.mx=input.my=0;
             input.keys &= ~(jump|reset);

@@ -39,6 +39,7 @@ struct Inventory : Equipment {
         for(int i=0;i<(casualty ? 3 : 2);++i) RangeStock::issue(*this,i);
         RangeStock::fill(*this);
         RangeStock::boxes(*this);
+        RangeStock::pouches(*this);
         for(auto& weapon:weapons) weapon.chamber=pop(seated(weapon.id));
     }
     int add(Item kind,Store destination) {
@@ -49,7 +50,8 @@ struct Inventory : Equipment {
         return append(kind,destination);
     }
     Store parent(Store slot) const {
-        return owner(slot)>=0 ? location[slot.host] : slot;
+        while(owner(slot)>=0) slot=location[slot.host];
+        return slot;
     }
     Store resolve(Store s) const {
         if(weaponSlot(s) && s.host==Store::player) s.host=primary();
@@ -57,7 +59,7 @@ struct Inventory : Equipment {
     }
     bool accessible(Store s,const Nearby& nearby,bool nearCrate=false) const {
         if(s==Store::ground) return true;
-        if(pocket(s)) {
+        while(pocket(s)) {
             if(owner(s)<0) return false;
             if(s.host==nearby.sharedPack && location[s.host].slot==Store::ruck &&
                location[s.host].host<Store::supply) return true;
@@ -131,6 +133,12 @@ struct Inventory : Equipment {
         if(!t.single && rounds(t.id) && receiver.count<info(t.target).rounds) work={request(t),roundTicks,duration};
         return Result::ok;
     }
+    bool consume(int id,Store expected) {
+        if(!valid(id) || !supplyItem(kind(id)) || where(id)!=expected || !pocket(expected)) return false;
+        location[id]=Store::none;
+        ++revision;
+        return true;
+    }
     int carried() const {
         int total=0;
         for(auto& m:ammunition) if(magazine(m.id) && stowed(location[m.id])) total+=m.count;
@@ -184,6 +192,7 @@ private:
         if(s==Store::ground) return item.droppable;
         auto profile=capabilities(s.host);
         // Only roots may contain garments. This also prevents ownership cycles.
+        if(owner(s)>=0 && this->kind(s.host)==Item::aid) return supplyItem(kind);
         if(limit(s)>0) return !item.equipmentOnly && (!wearable(item.socket) || (s.host<0 && profile.acceptsGear));
         if(s.slot==Store::crate || s.slot==Store::cargo || s.slot==Store::none) return false;
         if(weaponSlot(s) && s.host<0) return false;

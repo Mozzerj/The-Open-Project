@@ -420,6 +420,22 @@ at a fixed speed so most shots have similar strength. The latest hit on
 each soldier replaces that soldier’s short response. It lasts 450 ms.
 Body contacts never score. Persistent wounds are separate from these responses.
 
+### Treatment selection
+
+The client combines the current body's available care actions with
+permitted equipment access. **interaction.hpp** retains the chosen action
+by host, site and action identity. The wheel stays local. **Space** submits
+one request with the current equipment revision. Aiming at another site
+or losing the target cancels work. The inventory keeps its own scrolling.
+
+**care.hpp** resolves supplies from the patient's worn containers first,
+then the helper's. Pouches use the existing parent chain and transfer
+checks. **simulation.hpp** rechecks the trace and permissions during the
+action. The roster applies the effect and consumes one supply on completion.
+The independent **basicCare** switch grants no looting rights. See
+[design and measurements](results/ridge-care.md) and the
+[Windows check](WINDOWS.md#treatment-selection).
+
 ### Injury and recovery
 
 **anatomy.hpp** defines the joint-relative volumes and wound paths.

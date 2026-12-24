@@ -46,6 +46,12 @@ struct RangeStock {
         give(Item::water,contentsOf(bag));
     }
     template<class Stock>
+    static void pouches(Stock& kit) {
+        for(int i=0;i<kit.count();++i) if(kit.kind(i)==Item::aid)
+            for(auto supply:{Item::pressure,Item::tourniquet,Item::splint,Item::seal})
+                if(kit.add(supply,contentsOf(i))<0) throw std::logic_error("Invalid medical pouch");
+    }
+    template<class Stock>
     static void boxes(Stock& kit) {
         // Separate lots leave room for the soldier loadouts on both layouts.
         for(auto first:{boxedBall,boxedTracer}) {

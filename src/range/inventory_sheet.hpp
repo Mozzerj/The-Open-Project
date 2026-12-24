@@ -1,8 +1,17 @@
 #pragma once
 #include "inventory_menu.hpp"
 #include "kit_art.hpp"
+#include "care.hpp"
 
 namespace top::range {
+struct InteractionPrompt {
+    Action action;
+    Site site;
+    bool cycle;
+    int progress=-1;
+    Finding result{};
+    bool operator==(const InteractionPrompt&) const = default;
+};
 class InventorySheet : public KitArt {
     static constexpr unsigned white=0xf3f4ee,dim=0xced1ca,accent=0xe5e8d9,edge=0xa6aaa6,
         base=0x101518,row=0x121718,over=0x384044,focus=0x49564e;
@@ -112,7 +121,7 @@ class InventorySheet : public KitArt {
             outline(x+6,244,s.backWidth-6,31,edge);
             line(x+14,259,x+19,254,1.5f,accent);
             line(x+14,259,x+19,264,1.5f,accent);
-            text(x+24,264,s.ground ? "Ground" : s.label(),12,accent,true);
+            text(x+24,264,s.kit.kind(dest.host)==Item::aid ? "Back" : s.ground ? "Ground" : s.label(),12,accent,true);
             text(x+92,257,s.kit.info(s.kit.owner(dest)).name,15,white,true);
             text(x+92,274,decimal(volume)+" / "+decimal(limit)+" L",12,dim);
         } else if(worn>=0) {
@@ -156,9 +165,9 @@ class InventorySheet : public KitArt {
             if(ammo) {
                 sequence(s.kit,id,x+65,y+30);
                 text(x+213,y+28,std::to_string(s.kit.rounds(id))+" / "+std::to_string(s.kit.info(id).rounds),14,white);
-            } else if(wearable(s.kit.info(id).socket)) {
+            } else if(s.kit.info(id).litres10) {
                 auto store=contentsOf(id);
-                if(!c && !inside) {
+                if((!c && !inside) || (kind==Item::aid && s.opened!=store)) {
                     if(s.column==store) box(x+s.openX,y+8,s.openWidth,31,focus);
                     line(x+282,y+20,x+286,y+24,1.3f,accent);
                     line(x+286,y+24,x+282,y+28,1.3f,accent);
@@ -218,6 +227,27 @@ class InventorySheet : public KitArt {
         key(1122,43,"Esc");text(1176,693,"Close",14,dim);
     }
 public:
+    void prompt(InteractionPrompt p) {
+        constexpr const char* labels[]{"","Equipment","Examine","Check response","Check pulse",
+            "Check breathing","Dress","Pressure dressing","Tourniquet","Splint","Chest seal"};
+        constexpr const char* sites[]{"","head","torso","left arm","right arm","left leg","right leg"};
+        constexpr const char* reports[]{"","No visible wound","Bleeding","Possible fracture","Treated",
+            "Responsive","Unresponsive","Absent","Weak","Rapid","Steady","Laboured","Regular"};
+        pixels.assign(1280*44,0);
+        box(0,4,300,36,base,205);
+        bool working=p.progress>=0;
+        outline(9,12,51,20,white,164);
+        text(15,26,working ? "RMB" : "SPACE",12,white,true);
+        std::string title=labels[int(p.action)];
+        if(p.result!=Finding::none) {
+            title=p.action==Action::pulse ? "Pulse" : p.action==Action::breathing ? "Breathing" : sites[int(p.site)];
+            title+="  /  "+std::string(reports[int(p.result)]);
+        } else if(p.action!=Action::equipment) title+="  /  "+std::string(sites[int(p.site)]);
+        text(71,27,title,14,white,true);
+        if(working) box(0,38,3*p.progress,2,accent);
+        else if(p.cycle) for(int sign:{-1,1}) for(int side:{-1,1})
+            line(283+side*4,22+sign*4,283,22+sign*8,1.4f,dim);
+    }
     void paint(const PanelState& s) {
         pixels.resize(s.width*s.height);
         box(0,0,1280,720,0x060a0d,85);

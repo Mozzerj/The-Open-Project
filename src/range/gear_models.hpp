@@ -88,6 +88,21 @@ inline Mesh looseModel(Item item) {
         m.box({0,0,.046f},{.062f,.062f,.006f},0xbab39a);
         for(float w:{.016f,.048f}) m.box({0,0,.05f},{w,.064f-w,.004f},0x823f32);
         break;
+    case Item::pressure: case Item::seal:
+        m.box({},{.109f,item==Item::seal ? .09f : .065f,item==Item::seal ? .012f : .042f},item==Item::seal ? metal : olive);
+        m.box({0,0,item==Item::seal ? .007f : .022f},{.084f,.041f,.002f},0xdad4bd);
+        for(float w:{.008f,.027f}) m.box({-.023f,0,item==Item::seal ? .009f : .024f},{w,.035f-w,.001f},0x863933);
+        break;
+    case Item::tourniquet:
+        m.box({},{.04f,.114f,.025f},dark);
+        m.box({0,.026f,.015f},{.044f,.023f,.008f},web);
+        m.box({0,0,.022f},{.012f,.094f,.012f},0x171d1e);
+        m.box({0,-.048f,0},{.04f,.014f,.026f},0xb5452e);
+        break;
+    case Item::splint:
+        for(float x:{-.027f,0.f,.027f}) m.box({x,0,0},{.026f,.16f,.022f},web);
+        for(float y:{-.047f,.047f}) m.box({0,y,0},{.085f,.02f,.025f},dark);
+        break;
     case Item::dressing:
         m.shell({},{{-.055f,0,0},{-.055f,.032f,.032f},{.055f,.032f,.032f},{.055f,0,0}},0xded8bf);
         m.shell({},{{-.028f,.033f,.033f},{.028f,.033f,.033f}},web);

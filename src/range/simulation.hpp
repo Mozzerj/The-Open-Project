@@ -4,7 +4,7 @@
 #include "ground_items.hpp"
 #include "contacts.hpp"
 #include "score.hpp"
-#include "actors.hpp"
+#include "care.hpp"
 
 namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
@@ -43,6 +43,54 @@ struct RangeState {
     }
     Projectiles flight;
     infantry::Actors actors;
+    Care care;
+    Options options(const World& world,const Sight& geometry) const {
+        Options out;
+        if(!world.basicCare || inventory.work.active() || weapon.loading || !player.grounded) return out;
+        auto view=actors.view();
+        auto hit=Queries{world,geometry,view}.trace(player.camera(),player.look(),2.15f).body;
+        if(!hit) return out;
+        auto site=infantry::siteOf(hit.region,hit.side);
+        if(hit.part==infantry::Part::helmet) site=Site::head;
+        if(hit.part==infantry::Part::vest || hit.part==infantry::Part::pack) site=Site::torso;
+        if(site==Site::none) return out;
+        for(auto& body:view.bodies) if(body.handle==hit.target) {
+            auto& p=actors.medical()[body.handle.slot].patient;
+            if(p.wounds.empty() || p.vitals.life==infantry::Life::dead) break;
+            out.target={body.host,site};
+            for(auto proc:procedures)
+                if(p.candidate(site,proc.action)>=0 && supplyFor(inventory,body.host,proc.supply)>=0)
+                    out.add(proc.action);
+            out.add(Action::examine);
+            if(site==Site::head) out.add(Action::response);
+            if(site==Site::head || site==Site::leftArm || site==Site::rightArm) out.add(Action::pulse);
+            if(site==Site::torso) out.add(Action::breathing);
+            break;
+        }
+        return out;
+    }
+    void advanceCare(const World& world,const Sight& geometry,const Input& in,bool interrupt) {
+        if(interrupt || in.cancelWork || in.transfer.id!=-1 || in.observing || (in.keys&(sprint|jump))) {
+            care={};
+            return;
+        }
+        if(care.reportTicks && !--care.reportTicks) care={};
+        if(!care.active() && in.use.action==Action::none) return;
+        Use use=care.active() ? care.current : in.use;
+        auto available=options(world,geometry);
+        auto* patient=actors.patient(use.target.host);
+        if(!patient || use.revision!=inventory.revision || use.target!=available.target ||
+           available.index(use.action)<0) { care={}; return; }
+        if(!care.active()) { care.begin(use,*patient,inventory); return; }
+        if(--care.remaining) return;
+        if(care.supply>=0) {
+            actors.treat(use,care.wound,inventory,care.supply,care.origin);
+            care={};
+        } else {
+            care.result=inspect(*patient,use.target.site,use.action);
+            care.reportTicks=180;
+        }
+    }
     Score score;
     Contacts contacts;
     explicit RangeState(Batch* workers=nullptr,bool casualty=false) : inventory(casualty),actors(workers,casualty,inventory) {}
@@ -53,7 +101,7 @@ struct RangeState {
         std::optional<Vec> drop;
         if(weapon.discard && weapon.loading==Rifle::removeAt+1)
             drop=loose(world,geometry).place(inventory.seated());
-        if(auto shot=weapon.tick(player,in,inventory,queries,drop))
+        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active()))
             flight.launch(shot->position,shot->velocity,shot->ammo);
         flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
@@ -76,6 +124,7 @@ struct RangeState {
         if(in.keys&reset) inventory.resetStock(world.casualty);
         if(!actors.tick(world,player,in,(in.keys&jump) ? inventory.load(true)*.001f : 0,&inventory)) return false;
         if(in.keys&reset) {
+            care={};
             weapon={};
             lastTransfer={};
             flight={};
@@ -83,6 +132,7 @@ struct RangeState {
             contacts.reset();
         } else {
             bool interrupt=in.fire || in.reload || in.selectRifle || in.selectOptics;
+            advanceCare(world,geometry,in,interrupt);
             if(in.cancelWork || interrupt) {
                 inventory.work={};
                 lastTransfer=Result::ok;

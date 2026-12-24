@@ -30,7 +30,7 @@ struct Rifle {
     bool operator==(const Rifle&) const = default;
 
     template<class Clearance>
-    std::optional<Discharge> tick(Player& p,Input input,Inventory& kit,const Clearance& queries,std::optional<Vec> dropPoint={}) {
+    std::optional<Discharge> tick(Player& p,Input input,Inventory& kit,const Clearance& queries,std::optional<Vec> dropPoint={},bool handling=false) {
         if (cooldown) --cooldown;
         if (!p.armed || !kit.hasRifle()) {
             discard=false;
@@ -60,7 +60,7 @@ struct Rifle {
             }
         } else if(input.reload) startReload(kit,kit.replacement(),(input.keys&sprint)!=0);
         bool sprinting=(input.keys&sprint) && length2(p.velocity.x,p.velocity.z)>16;
-        bool ready=p.armed && kit.hasRifle() && !loading && !sprinting;
+        bool ready=!handling && p.armed && kit.hasRifle() && !loading && !sprinting;
         float target=ready && input.observing ? 1.f : 0.f;
         p.aim=p.armed ? std::clamp(p.aim+std::clamp(target-p.aim,-.06f,.06f),0.f,1.f) : 0;
         p.kick*=.89f;
@@ -71,7 +71,7 @@ struct Rifle {
         Vec offset=dir*parts.muzzle()+rightAxis*(.16f*(1-p.aim))-up*(.07f+.10f*(1-p.aim));
         // A little extra clearance on release prevents boundary chatter.
         blocked=p.armed && queries.obstructed(eye,dir,offset,blocked ? .08f : .02f);
-        float low=blocked || sprinting ? 1.f : 0.f;
+        float low=handling || blocked || sprinting ? 1.f : 0.f;
         p.lowered=p.armed ? p.lowered+std::clamp(low-p.lowered,-.07f,.12f) : 0;
         bool trigger=ready && !blocked && p.lowered==0 && input.fire && !cooldown;
         if (trigger && !kit.chamber()) ++emptyClicks;

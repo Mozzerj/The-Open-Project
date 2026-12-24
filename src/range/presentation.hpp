@@ -69,6 +69,7 @@ public:
                        Vertices(actors),local,revision,lower,
                        contacts.stream ? effects.update(contacts,&world.terrain) : empty,interact},width,height);
     }
+    void prompt(InteractionPrompt p) { renderer.prompt(p); }
     void inventory(const PanelState& state) { renderer.inventory(state); }
     auto omittedLightFrames() const { return renderer.omittedLightFrames(); }
     auto capture(int width,int height) { return renderer.capture(width,height); }

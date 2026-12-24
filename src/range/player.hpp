@@ -1,6 +1,7 @@
 #pragma once
 #include "math.hpp"
 #include "inventory.hpp"
+#include "interaction.hpp"
 
 namespace top::range {
 enum Keys : unsigned {
@@ -16,6 +17,7 @@ struct Input {
     bool toggleFreeze{},toggleInfantry{};
     Transfer transfer{};
     bool cancelWork{};
+    Use use{};
     bool operator==(const Input&) const = default;
 };
 struct Player {
