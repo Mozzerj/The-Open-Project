@@ -324,7 +324,7 @@ void main(){
     }
     if(mode==11){
         vec2 uv=(gl_FragCoord.xy-lens.xy)*vec2(1.,-1.)/min(lens.x/800.,lens.y/450.);
-        uv=uv/vec2(1600.,720.)+.5;
+        uv=uv/vec2(1600.,900.)+.5;
         outputColour=any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.))) ?
             vec4(.024,.039,.051,.33) : texture(sheet,uv);
         return;

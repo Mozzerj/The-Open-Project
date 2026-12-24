@@ -510,6 +510,17 @@ int main(int argc,char** argv) try {
         auto kitFrame=inventoryFrame();
         CHECK(menu.state.nearCrate && menu.state.total(0)==8 && menu.state.item(0,2)==13);
         if(argc>32) save(argv[32],kitFrame);
+        // Last visible row and scroll boundaries in a pillarboxed window.
+        menu.pointer(600,793,2000,900);
+        CHECK(menu.state.hover==menu.state.item(0,6));
+        menu.scroll(-1);
+        menu.pointer(600,761,2000,900);
+        CHECK(menu.state.hover==menu.state.item(0,7));
+        menu.scroll(1);
+        menu.pointer(600,794,2000,900);
+        CHECK(menu.state.hover<0 && menu.state.column==Store::crate);
+        menu.pointer(600,820,2000,900);
+        CHECK(menu.state.column==Store::none);
         auto anchorFor=[&](Action action) {
             return interactionAnchor(test.interactionFocus(false),test.player(),test.inventory(),
                 {lane.world,lane.collision,test.actors().view()},action);
@@ -528,7 +539,7 @@ int main(int argc,char** argv) try {
         menu.open=true;
         inventoryFrame();
         auto gearPoint=[&](int x,int y) {
-            menu.pointer(int(std::lround((x+320)*w/1600.)),int(std::lround((y+90)*h/900.)),w,h);
+            menu.pointer(int(std::lround((x+320)*w/1600.)),int(std::lround(y*h/900.)),w,h);
         };
         auto exchange=[&](int x,int y,int destX,int destY) {
             gearPoint(x,y);
@@ -537,33 +548,33 @@ int main(int argc,char** argv) try {
             menu.up(look.transfer);
             return inventoryFrame();
         };
-        auto swapped=exchange(80,519,715,260);
+        auto swapped=exchange(80,629,715,289);
         CHECK(swapped!=kitFrame && test.inventory().stowed(contentsOf(23)));
         CHECK(!test.inventory().carried() && menu.state.total(2)==0);
         if(argc>38) save(argv[38],swapped);
         CHECK(menu.state.item(0,3)==20);
-        auto storedVest=exchange(275,469,275,469);
+        auto storedVest=exchange(275,563,275,563);
         CHECK(menu.state.opened==contentsOf(20) && !menu.state.ground && menu.state.total(0)==3);
         if(argc>41) save(argv[41],storedVest);
-        exchange(75,365,710,320);
+        exchange(75,431,710,365);
         CHECK(test.inventory().carried()==20 && test.inventory().where(2)==contentsOf(23));
-        exchange(710,320,80,460);
+        exchange(710,365,80,563);
         CHECK(test.inventory().carried()==0 && test.inventory().ammunition==Inventory(true).ammunition);
-        exchange(50,260,50,260);
+        exchange(50,289,50,289);
         CHECK(menu.state.storage(0)==Store::crate && menu.state.item(0,3)==20);
-        exchange(80,469,715,260);
+        exchange(80,563,715,289);
         CHECK(test.inventory()==Inventory(true) && menu.state.total(2)==3);
-        exchange(80,565,1060,262);
+        exchange(80,695,1060,289);
         CHECK(test.inventory().stowed(contentsOf(24)));
-        exchange(80,469,1060,262);
+        exchange(80,563,1060,289);
         CHECK(test.inventory()==Inventory(true));
-        exchange(80,469,400,262);
+        exchange(80,563,400,289);
         CHECK(test.inventory().stowed(contentsOf(22)));
-        exchange(80,469,400,262);
+        exchange(80,563,400,289);
         CHECK(test.inventory()==Inventory(true));
-        gearPoint(699,302);
+        gearPoint(699,365);
         menu.down();
-        gearPoint(1025,440);
+        gearPoint(1025,497);
         menu.up(look.transfer);
         CHECK(look.transfer.id==1 && look.transfer.to==contentsOf(21));
         auto moved=inventoryFrame();
@@ -578,7 +589,7 @@ int main(int argc,char** argv) try {
         CHECK(inventoryFrame()==moved);
         // Move the brake from the pack to the physical muzzle slot.
         // Row zero now holds the magazine just transferred from the vest.
-        gearPoint(1030,415);
+        gearPoint(1030,497);
         menu.down();
         gearPoint(410,190);
         menu.up(look.transfer);
@@ -600,7 +611,7 @@ int main(int argc,char** argv) try {
         auto withSight=scoped(test.inventory());
         gearPoint(830,190);
         menu.down();
-        gearPoint(1030,515);
+        gearPoint(1030,629);
         menu.up(look.transfer);
         CHECK(look.transfer.id==14 && look.transfer.to==contentsOf(21));
         CHECK(test.pump(std::chrono::milliseconds(10),look));
@@ -626,27 +637,27 @@ int main(int argc,char** argv) try {
             gearPoint(a,b);
             menu.up(look.transfer);
         };
-        drag(1050,260,100,312);
+        drag(1050,289,100,365);
         inventoryFrame();
         CHECK(menu.state.item(0,0)==21 && menu.state.total(3)==0);
         if(argc>39) save(argv[39],bay.capture(w,h));
-        drag(275,315,275,315);
+        drag(275,365,275,365);
         auto opened=inventoryFrame();
         CHECK(menu.state.opened==contentsOf(21) && menu.state.total(0)==3 && menu.state.total(3)==0);
         if(argc>40) save(argv[40],opened);
-        drag(80,315,710,500);
+        drag(80,365,710,629);
         inventoryFrame();
         CHECK(test.inventory().where(9)==contentsOf(20) && test.inventory().first(Store::ruck)==-1);
-        drag(710,465,100,450);
+        drag(710,563,100,563);
         inventoryFrame();
         CHECK(test.inventory().where(9)==contentsOf(21) && menu.state.total(0)==3);
-        drag(53,260,53,260);
+        drag(53,289,53,289);
         inventoryFrame();
         CHECK(menu.state.item(0,0)==21);
-        drag(100,312,1050,260);
+        drag(100,365,1050,289);
         inventoryFrame();
         CHECK(test.inventory()==Inventory(true) && menu.state.total(3)==3);
-        drag(649,100,100,312);
+        drag(649,100,100,365);
         auto ground=inventoryFrame();
         CHECK(menu.state.item(0,0)==17 && !test.inventory().hasRifle());
         if(argc>36) save(argv[36],ground);
@@ -667,7 +678,7 @@ int main(int argc,char** argv) try {
         auto clearFloor=looseFrame(Inventory(true));
         CHECK(clearFloor!=dropped && looseFrame(test.inventory())==dropped);
         if(argc>37) save(argv[37],dropped);
-        drag(100,312,649,100);
+        drag(100,365,649,100);
         inventoryFrame();
         CHECK(test.inventory()==Inventory(true) && test.player().armed);
         CHECK(looseFrame(test.inventory())==clearFloor);
@@ -711,15 +722,15 @@ int main(int argc,char** argv) try {
         CHECK(!menu.canInteract && menu.state.total(0)==7);
         auto rifle=menu.state.item(0,0);
         int vest=menu.state.item(0,2);
-        exchange(275,415,275,415);
+        exchange(275,497,275,497);
         CHECK(menu.state.opened==contentsOf(vest) && menu.state.total(0)==1);
-        exchange(80,316,1010,505);
+        exchange(80,365,1010,629);
         CHECK(test.inventory().carried()==80 && menu.state.total(0)==0);
-        exchange(55,260,55,260);
+        exchange(55,289,55,289);
         CHECK(!menu.canInteract && menu.state.total(0)==7);
-        exchange(80,519,1040,517);
+        exchange(80,629,1040,629);
         CHECK(test.actors().get(infantry::casualtyId).kit.head<0 && withoutPrompt()!=clothed);
-        exchange(80,315,620,110);
+        exchange(80,365,620,110);
         CHECK(test.inventory().primary()==rifle && test.inventory().first({Store::primary,source})==17);
         look={reset};
         inventoryFrame();
@@ -729,11 +740,11 @@ int main(int argc,char** argv) try {
         CHECK(menu.canInteract);
         menu.open=true;
         inventoryFrame();
-        exchange(85,260,85,260);
+        exchange(85,289,85,289);
         CHECK(menu.state.total(0)==2);
         auto box=menu.state.item(0,1);
         CHECK(test.inventory().kind(box)==Item::ammoBox);
-        exchange(715,315,87,365);
+        exchange(715,365,87,431);
         CHECK(test.inventory().work.active());
         for(int i=0;i<3;++i) CHECK(test.pump(std::chrono::milliseconds(80),look));
         auto handling=inventoryFrame();
@@ -741,7 +752,7 @@ int main(int argc,char** argv) try {
         if(argc>44) save(argv[44],handling);
         look.cancelWork=true;
         inventoryFrame();
-        exchange(87,365,715,315);
+        exchange(87,431,715,365);
         for(int i=0;i<3;++i) CHECK(test.pump(std::chrono::milliseconds(80),look));
         inventoryFrame();
         CHECK(test.inventory()==Inventory(true));

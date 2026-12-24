@@ -23,7 +23,7 @@ inline const infantry::Pose& inspectionPose() {
     return pose;
 }
 struct SelfView {
-    static constexpr float centre=-632.f,scale=296.f;
+    static constexpr float centre=-632.f,scale=330.f;
     float yaw{};
     bool over{},pressed{},dragged{};
     int startX{},startY{};
@@ -38,7 +38,7 @@ struct SelfView {
     infantry::Frame camera() const { return infantry::Frame{{0,.9f,0}}.turn(yaw); }
     // Coordinates are centred on the virtual 1600 x 900 inventory.
     void move(int x,int y) {
-        over=x>=-784 && x<-480 && y>=-300 && y<293;
+        over=x>=-784 && x<-480 && y>=-418 && y<354;
         if(pressed && (dragged || std::abs(x-startX)>4 || std::abs(y-startY)>4)) {
             dragged=true;
             yaw=std::remainder(startYaw-(x-startX)*.013f,2*infantry::pi);

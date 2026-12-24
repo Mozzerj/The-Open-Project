@@ -112,7 +112,7 @@ public:
 };
 
 class PanelCanvas {
-    static constexpr int w=1280,h=720;
+    static constexpr int w=1280,h=900;
     PanelText font;
     static unsigned rgba(unsigned c,unsigned a=255) {
         return (a<<24)|((c&255)<<16)|(c&0xff00)|(c>>16);

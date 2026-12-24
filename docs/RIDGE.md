@@ -59,7 +59,10 @@ pose. The external inventory and ground share the next column. The
 three worn storage columns retain their destinations. The gear sheet
 and character share a 1600 by 900 reference viewport. Inventory icons
 are approximately 75% of their earlier displayed size on a 16:9 screen.
-The original slot and row hit regions remain in gear-sheet coordinates.
+The sheet uses the full reference height. Seven 66-unit rows fit under
+two-line garment headers. Picking and drawing use the same centred
+scale, including when the window has black margins.
+See [inventory layout checks](results/ridge-layout.md).
 See [self-care evidence](results/ridge-self-care.md).
 
 The simulation owns one set of physical items. [Equipment components](../src/range/equipment.hpp)

@@ -10,6 +10,14 @@ You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
+## Inventory layout
+
+Press **I** beside the supply case. Compare the [layout](ridge-inventory.jpg)
+at 1280 × 720 and your usual resolution. Check the names, capacities,
+Open labels and footer for clipping. Scroll the case one step and drag
+the last visible item to a free store. Resize the window narrower and
+wider, then check the same row and the forearm in the drill below.
+
 ## Self-care
 
 1. Start the default grid with `.\Windows-Test.bat`. From a fresh

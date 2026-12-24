@@ -29,7 +29,7 @@ struct PanelState {
     Result result{};
     bool operator==(const PanelState&) const = default;
 
-    static constexpr int width=1600,height=720,top=294,row=50,rows=7;
+    static constexpr int width=1600,height=900,header=256,top=332,row=66,rows=7,bottom=top+rows*row+10;
     static constexpr Store sockets[]{Store::head,Store::eyes,Store::radio,Store::compass};
     static constexpr int leftEdge(int col) { return 16+315*col; }
     static constexpr Store mounts[]{Store::muzzle,Store::rail,Store::optic};
@@ -86,7 +86,7 @@ struct InventoryMenu {
         cursorX=int(std::lround((px-w*.5)/scale));
         cursorY=int(std::lround((py-h*.5)/scale));
         self.move(cursorX,cursorY);
-        point(cursorX+480,cursorY+360,1280,720);
+        point(cursorX+480,cursorY+state.height/2);
     }
     void press() {
         if(self.busy || waiting || state.loading || state.kit.work.active()) return;
@@ -152,51 +152,48 @@ struct InventoryMenu {
         for(int c=0;c<4;++c) if(state.storage(c)==state.column)
             state.scroll[c]=std::clamp(state.scroll[c]+direction,0,state.maxScroll(c));
     }
-    void point(int px,int py,int w,int h) {
+    void point(int x,int y) {
         overFilter=overTab=false;
         navigate=Store::none;
         state.hover=-1;
         state.column=Store::none;
-        if(w<=0 || h<=0) return;
-        double scale=std::min(w/1280.,h/720.);
-        int x=int((px-w*.5)/scale+640),y=int((py-h*.5)/scale+360);
-        if(x<0 || y<0 || x>=1280 || y>=720) return;
-        if(y>=60 && y<164 && x>=331 && x<949) state.column=Store::primary;
-        if(y>=153 && y<225 && x>=16 && x<318) state.column=Store::observer;
+        if(x<0 || y<0 || x>=1280 || y>=state.height) return;
+        if(y>=32 && y<164 && x>=331 && x<949) state.column=Store::primary;
+        if(y>=148 && y<240 && x>=16 && x<318) state.column=Store::observer;
         if(state.column!=Store::none) {
             state.hover=state.kit.first(state.column);
             return;
         }
         for(int i=0;state.kit.hasRifle() && i<3;++i) {
             int a=state.mountX(i);
-            if(y>=172 && y<225 && x>=a && x<a+198) {
+            if(y>=176 && y<240 && x>=a && x<a+198) {
                 state.column=state.mounts[i];
                 state.hover=state.kit.first(state.column);
                 return;
             }
         }
-        if(state.opened!=Store::none && x>=16 && x<16+state.backWidth && y>=236 && y<287) {
+        if(state.opened!=Store::none && x>=16 && x<16+state.backWidth && y>=state.header && y<state.top-10) {
             auto parent=state.kit.where(state.opened.host);
             navigate=state.column=pocket(parent) && !state.kit.stowed(parent) && parent!=state.source()
                 ? parent : state.ground ? Store(Store::ground) : state.source();
             return;
         }
-        if(state.opened==Store::none && state.external() && x>=222 && x<319 && y>=236 && y<287) {
+        if(state.opened==Store::none && state.external() && x>=222 && x<319 && y>=state.header && y<state.top-10) {
             overTab=true;
             state.column=state.ground ? state.source() : Store(Store::ground);
             return;
         }
-        if(state.opened==Store::none && !state.ground && state.nearCrate && x>=16 && x<319 && y>=236 && y<287 && state.selected<0) {
+        if(state.opened==Store::none && !state.ground && state.nearCrate && x>=16 && x<319 && y>=state.header && y<state.top-10 && state.selected<0) {
             overFilter=true;
             return;
         }
         for(int c=0;c<4;++c) {
-            if(y>=60 && y<148 && x>=16+c*77 && x<87+c*77) {
+            if(y>=32 && y<136 && x>=16+c*77 && x<87+c*77) {
                 state.column=PanelState::sockets[c];
                 state.hover=state.kit.first(state.column);
             }
             int dx=x-PanelState::leftEdge(c);
-            if(dx<0 || dx>=303 || y<235 || y>=653) continue;
+            if(dx<0 || dx>=303 || y<state.header || y>=state.bottom) continue;
             if(c && (y<state.top || (state.selected>=0 && wearable(state.kit.info(state.selected).socket)))) {
                 state.column=state.garments[c];
                 state.hover=state.kit.first(state.column);

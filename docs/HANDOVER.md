@@ -1,3 +1,10 @@
+# Ridge · Inventory spacing · 24 December 2026
+
+The approved [layout fix](results/ridge-layout.md) expands the sheet
+and remaps picking. Check [native Windows layout](WINDOWS.md#inventory-layout)
+next. Physical injury consequences are under discussion. The shared
+patient still feeds separate player input and roster pose rules.
+
 # Ridge · Inventory self-care · 24 December 2026
 
 The grid now has an F8 injury drill. I opens the equipped model, the

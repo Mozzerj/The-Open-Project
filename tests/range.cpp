@@ -1131,20 +1131,20 @@ void checkInventory() {
     menu.sync(partial,true,false,Result::ok,false);
     CHECK(menu.state.total(2)==3 && menu.state.item(2,1)==2);
     Transfer request;
-    menu.point(30,269,1280,720);
+    menu.point(30,289);
     menu.down();
     menu.up(request);
     CHECK(menu.state.filter==1 && menu.state.total(0)==2 && request.id==-1);
     // The same hit regions work after scaling and letterboxing.
-    menu.point(350,331,640,720);
+    menu.pointer(408,326,640,720);
     menu.down();
     menu.up(request);
     CHECK(request.id==-1 && menu.state.selected==1);
-    menu.point(508,403,640,720);
+    menu.pointer(534,405,640,720);
     menu.down();
     menu.up(request);
     CHECK(request.id==1 && request.from==contentsOf(20) && request.to==contentsOf(21));
-    menu.point(1250,14,1280,720);
+    menu.point(1250,14);
     CHECK(menu.state.column==Store::none && menu.state.hover<0);
 
     CHECK(bag.move({-2,contentsOf(20),contentsOf(21)},true)==Result::stale);
@@ -1239,14 +1239,14 @@ void checkEquipmentWork() {
     menu.sync(bag,false,false,Result::ok,false);
     Input pack;
     auto click=[&](int x,int y) {
-        menu.point(x,y,1280,720);
+        menu.point(x,y);
         menu.down();
         menu.up(pack.transfer);
     };
     click(1090,190);
     CHECK(menu.state.selected<0 && menu.state.total(2)==3);
-    click(700,312);
-    click(700,361);
+    click(700,365);
+    click(700,431);
     CHECK(pack.transfer.id==0 && pack.transfer.target==1);
     pump(25,pack);
     CHECK(bag.work.active() && bag.ammoStore(0).count==14);
@@ -1330,9 +1330,9 @@ void checkGroundAndLoads() {
     InventoryMenu menu;
     menu.sync(kit,false,false,Result::ok,false);
     Input load;
-    menu.point(700,365,1280,720);
+    menu.point(700,431);
     menu.down();
-    menu.point(600,100,1280,720);
+    menu.point(600,100);
     menu.up(load.transfer);
     CHECK(load.transfer.to==Store::well && load.transfer.id==2);
     step(load,151);
@@ -1360,12 +1360,12 @@ void checkGroundAndLoads() {
     menu.sync(kit,false,false,Result::ok,false);
     Transfer single;
     auto click=[&](int x,int y,bool shift=false) {
-        menu.point(x,y,1280,720);
+        menu.point(x,y);
         menu.down();
         menu.up(single,shift);
     };
-    click(700,410);
-    click(700,363,true);
+    click(700,497);
+    click(700,431,true);
     CHECK(single.id==3 && single.target==2 && single.single);
     move(single);
     step({},25);
@@ -1446,15 +1446,15 @@ void checkWearables() {
         auto sync=[&] { menu.sync(kit,s.crateInReach(),false,s.lastTransfer(),false); };
         auto click=[&](int x,int y) {
             Transfer request;
-            menu.point(x,y,1280,720);
+            menu.point(x,y);
             menu.down();
             menu.up(request);
             CHECK(request.id==-1);
         };
         sync();
-        click(275,465);
+        click(275,563);
         CHECK(menu.state.opened==pocket && menu.state.item(0,0)==child);
-        click(70,315);
+        click(70,365);
         CHECK(menu.state.selected==child);
         step({0,436,-289});
         sync();
@@ -1571,7 +1571,7 @@ void checkGroundPockets() {
         auto sync=[&] { menu.sync(kit,false,false,s.lastTransfer(),false,s.nearby()); };
         Transfer request;
         auto click=[&](int x) {
-            menu.point(x,312,1280,720);
+            menu.point(x,365);
             menu.down();
             menu.up(request);
         };
