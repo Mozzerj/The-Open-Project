@@ -6,6 +6,8 @@ layout(location=1) in vec3 tint;
 layout(location=2) in float material;
 layout(location=3) in vec3 pattern;
 out vec3 cloth;
+layout(location=9) in vec3 faceNormal;
+flat out vec3 surfaceNormal;
 
 uniform bool gridRange;
 uniform vec3 eye;
@@ -103,6 +105,7 @@ void main(){
         cloth=pattern;
         kind=int(material);
         vec3 local=position;
+        surfaceNormal=rightDir*faceNormal.x+up*faceNormal.y+forwardDir*faceNormal.z;
         world=eye+rightDir*local.x+up*local.y+forwardDir*local.z;
         colour=tint;
         gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
@@ -116,6 +119,7 @@ void main(){
         return;
     }
     cloth=pattern;
+    surfaceNormal=faceNormal;
     world=position;
     colour=tint;
     kind=int(material);
@@ -142,6 +146,7 @@ in vec3 colour;
 flat in int kind;
 flat in vec2 particleInfo;
 in vec3 cloth;
+flat in vec3 surfaceNormal;
 
 uniform vec3 eye;
 uniform int mode;
@@ -156,7 +161,7 @@ uniform vec3 sun;
 uniform vec4 maps[2];
 uniform bool gridRange;
 uniform float sceneExposure;
-uniform bool survey;
+
 float hash(vec2 v){
     vec3 p=fract(v.xyx*.1031);
     p+=dot(p,p.yzx+33.33);
@@ -192,9 +197,12 @@ vec3 sky(vec3 r){
 }
 // Broad hemispherical irradiance, including approximate diffuse ground return.
 vec3 indirect(vec3 n){
+    // Open sky illuminates the top hemisphere. Vertical faces also
+    // see bright sky near the horizon, even on the shaded side.
     vec3 upper=.52*horizon()+.48*zenith();
     vec3 lower=(upper+sunlight()*max(0.,sun.y))*vec3(.28,.25,.22);
-    return mix(lower,upper,.5+.5*n.y);
+    vec3 side=.5*lower+.5*horizon();
+    return mix(side,n.y>0. ? upper : lower,abs(n.y));
 }
 vec3 projectSun(vec3 point,int k){
     vec3 sx=normalize(cross(vec3(0,1,0),sun)),sy=cross(sun,sx);
@@ -526,7 +534,7 @@ void main(){
         if(radius>1.) discard;
     } else if(mode==3){outputColour=vec4(optics(world.xy),1.);return;}
     if(mode==2){outputColour=vec4(sky(normalize(world)),1.);return;}
-    vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+    vec3 n=normalize(surfaceNormal);
     vec3 view=eye-world;
     if(dot(n,view)<0.) n=-n;
     float dist=length(view);
@@ -537,13 +545,10 @@ void main(){
     if(kind==16 || kind==19){
         vec3 cement=groundMap(p,dx,dy,.3,0);
         albedo=vec3(.407,.446,.484)+.055*cement;
-        // Integrate the 72 mm survey paint across the pixel footprint on
-        // both sides of the mesh edge. Yellow lane markings are separate.
-        if(survey && dist<50. && max(abs(p.x),abs(p.y))<115.){
-            vec2 span=max(abs(dx)+abs(dy),vec2(.0001));
-            vec2 offset=abs(mod(p+2.5,5.)-2.5);
-            vec2 cover=clamp((.036+.5*span-offset)/span,vec2(0.),min(vec2(1.),.072/span));
-            albedo+=.067*(cover.x+cover.y-cover.x*cover.y)*(1.-smoothstep(14.,50.,dist));
+        if(kind==19){
+            float x=textureGrad(terrainMaps,vec3(p.x*.2,.5,8.),vec2(dx.x*.2,0.),vec2(dy.x*.2,0.)).r;
+            float z=textureGrad(terrainMaps,vec3(p.y*.2,.5,8.),vec2(dx.y*.2,0.),vec2(dy.y*.2,0.)).r;
+            albedo+=.051*max(x,z);
         }
     }
     if(kind>=20 && kind<32) {

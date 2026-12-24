@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 // Small OpenGL 3.3 dispatch table. The host supplies current-context symbols.
 namespace top::range {
@@ -71,19 +72,42 @@ class Renderer {
     std::optional<InteractionPrompt> cachedPrompt;
     UInt promptTexture{},sheet{},actorVao{},actorBuffer{},bodyVao{},bodyBuffer{};
     std::uint64_t uploadedRevision{},skippedLights{};
-    void layout(int stride=sizeof(Vertex)) {
+    // The simulation mesh stays unchanged. Expand flat normals once per
+    // upload, including after a section has been posed or soil has moved.
+    struct LitVertex { infantry::BodyVertex source; Vec normal; };
+    std::vector<LitVertex> staging;
+    template<class V>
+    void uploadSurface(std::span<const V> mesh,UInt usage) {
+        if(mesh.size()%3) throw std::runtime_error("Incomplete surface triangle");
+        staging.resize(mesh.size());
+        for(std::size_t i=0;i<mesh.size();i+=3) {
+            Vec a=mesh[i].pos;
+            Vec n=infantry::cross(mesh[i+1].pos-a,mesh[i+2].pos-a);
+            float squared=infantry::dot(n,n);
+            n=squared>0 ? n*(1.f/std::sqrt(squared)) : Vec{0,1,0};
+            for(auto j=i;j<i+3;++j) {
+                auto& v=mesh[j];
+                if constexpr(std::is_same_v<V,Vertex>)
+                    staging[j]={{v.pos,v.colour,v.material,{}},n};
+                else staging[j]={v,n};
+            }
+        }
+        BufferData(0x8892,staging.size()*sizeof(LitVertex),staging.data(),usage);
+    }
+    void layout(bool lit=true) {
+        using infantry::BodyVertex;
+        int stride=lit ? sizeof(LitVertex) : sizeof(BodyVertex);
         for (UInt i=0;i<3;++i) {
             VertexAttribPointer(i,i==2?1:3,0x1406,0,stride,
                                 reinterpret_cast<void*>(i*3*sizeof(float)));
             EnableVertexAttribArray(i);
         }
-    }
-    void bodyLayout() {
-        using infantry::BodyVertex;
-        layout(sizeof(BodyVertex));
-        VertexAttribPointer(3,3,0x1406,0,sizeof(BodyVertex),
-                            reinterpret_cast<void*>(offsetof(BodyVertex,pattern)));
+        VertexAttribPointer(3,3,0x1406,0,stride,reinterpret_cast<void*>(offsetof(BodyVertex,pattern)));
         EnableVertexAttribArray(3);
+        if(lit) {
+            VertexAttribPointer(9,3,0x1406,0,stride,reinterpret_cast<void*>(offsetof(LitVertex,normal)));
+            EnableVertexAttribArray(9);
+        }
     }
     int hitCount{},hitList{},cachedShots=-1;
     Score cachedScore{};
@@ -184,11 +208,19 @@ class Renderer {
         std::vector<Byte> bytes(128*128*3*8);
         if(!file.read(reinterpret_cast<char*>(bytes.data()),bytes.size()))
             throw std::runtime_error("Missing or incomplete assets/terrain.rgb");
+        // A 128-texel paint mask across a five-metre repeat. Both edges
+        // meet on the line centre. Pad the row to fit the shared atlas.
+        std::array<Byte,128*3> stripe{};
+        constexpr Byte edge[]={255,112,24};
+        for(int x=0;x<3;++x) for(int channel=0;channel<3;++channel)
+            stripe[x*3+channel]=stripe[(127-x)*3+channel]=edge[x];
+        bytes.reserve(9*stripe.size()*128);
+        for(int y=0;y<128;++y) bytes.insert(bytes.end(),stripe.begin(),stripe.end());
         Uniform1i(GetUniformLocation(program,"terrainMaps"),6);
         ActiveTexture(0x84C6);
         GenTextures(1,&terrainMaps);
         BindTexture(arrayTarget,terrainMaps);
-        TexImage3D(arrayTarget,0,0x8051,128,128,8,0,0x1907,0x1401,bytes.data());
+        TexImage3D(arrayTarget,0,0x8051,128,128,9,0,0x1907,0x1401,bytes.data());
         TexParameteri(arrayTarget,0x2801,0x2703);
         TexParameteri(arrayTarget,0x2800,0x2601);
         GenerateMipmap(arrayTarget);
@@ -280,9 +312,7 @@ public:
         }
         UseProgram(program);
         Uniform1i(GetUniformLocation(program,"gridRange"),std::any_of(mesh.begin(),mesh.end(),
-            [](const Vertex& v){ return v.material==16; }));
-        Uniform1i(GetUniformLocation(program,"survey"),std::any_of(mesh.begin(),mesh.end(),
-            [](const Vertex& v){ return v.material==19; }));
+            [](const Vertex& v){ return v.material==16 || v.material==19; }));
         lowReady=GetUniformLocation(program,"lowReady");
         muzzleDepth=GetUniformLocation(program,"muzzleDepth");
         muzzleFlash=GetUniformLocation(program,"muzzleFlash");
@@ -330,24 +360,23 @@ public:
         GenBuffers(1,&buffer);
         BindBuffer(0x8892,buffer);
         vertices=int(mesh.size());
-        BufferData(0x8892,vertices*sizeof(Vertex),mesh.data(),0x88E4);
-        static_assert(sizeof(Vertex)==7*sizeof(float));
+        uploadSurface(std::span<const Vertex>(mesh),0x88E4);
         layout();
         GenVertexArrays(1,&bodyVao);
         BindVertexArray(bodyVao);
         GenBuffers(1,&bodyBuffer);
         BindBuffer(0x8892,bodyBuffer);
-        bodyLayout();
+        layout();
         GenVertexArrays(1,&actorVao);
         BindVertexArray(actorVao);
         GenBuffers(1,&actorBuffer);
         BindBuffer(0x8892,actorBuffer);
-        bodyLayout();
+        layout();
         GenVertexArrays(1,&portraitVao);
         BindVertexArray(portraitVao);
         GenBuffers(1,&portraitBuffer);
         BindBuffer(0x8892,portraitBuffer);
-        bodyLayout();
+        layout(false);
         GenVertexArrays(1,&spriteVao);
         BindVertexArray(spriteVao);
         GenBuffers(1,&spriteBuffer);
@@ -413,7 +442,7 @@ public:
         bool upload=present && uploadedRevision!=frame.actorRevision;
         if(upload) {
             BindBuffer(0x8892,actorBuffer);
-            BufferData(0x8892,animated.size_bytes(),animated.data(),0x88E0);
+            uploadSurface(animated,0x88E0);
             uploadedRevision=frame.actorRevision;
         }
         auto at=p.camera();
@@ -548,7 +577,7 @@ public:
             int lowerCount=frame.lowerCount;
             BindVertexArray(bodyVao);
             BindBuffer(0x8892,bodyBuffer);
-            BufferData(0x8892,local.size()*sizeof(infantry::BodyVertex),local.data(),0x88E0);
+            uploadSurface(local,0x88E0);
             Uniform1i(mode,4);
             DrawArrays(triangles,0,lowerCount);
             // Keep sleeves and weapon together in front of the carrier.

@@ -103,3 +103,54 @@ Recompile the vehicle adapter whenever World changes. Linking a separately
 built test against a stale vehicle.o crashed during validation. The same
 test passed after recompiling the adapter. Both standard launch paths
 already rebuild it. The bundled Jolt library itself is unchanged.
+
+## Launcher 24
+
+The owner still saw moving ground and uneven lighting beside the truck.
+A Linux camera sweep in the same range found that removing the survey
+paint reduced the maximum red-channel swing from 5.90 to 1.00 codes.
+Flattening the concrete texture gave 5.99 and bypassing shadows gave
+5.90. This isolates one contributor on Linux. Windows may have others.
+
+1. **Ground.** Use the existing texture array and mip chain. One fixed
+   stripe profile repeats along each horizontal world axis every five
+   metres. The renderer packs the row into layer eight at load time.
+   Material 19 now marks survey concrete. The extra mesh cuts around each
+   stripe and the distance fade are gone. Yellow lanes retain their geometry.
+   Static grid triangle count fell from 47,500 to 12,902. Collision, ground
+   heights and soil simulation are unchanged.
+2. **Lighting.** Compute flat normals from the three posed vertices when
+   uploading a triangle. The first-person pass transforms the normal with
+   the same camera basis as the mesh. Surfaces facing sideways receive
+   more horizon light. Sun direction, depth maps, fixed exposure and display
+   conversion stay shared. This addresses a possible source of driver
+   differences without assuming the Windows cause has been identified.
+3. **Validation.** Run the same checks on EGL and WGL. At 640 × 360,
+   sample 81 positions across the line about ten metres from the eye.
+   At each position compare the highest and lowest red value over nine
+   yaw angles. Require the largest difference to stay below 2.5 and
+   require visible stripe contrast. A separate armed view samples six
+   5 × 5 patches of the actual range, including the truck and the shadow
+   of a nearby obstacle. The screen position checks depend on that layout.
+
+| Linux llvmpipe test | Launcher 23 | Launcher 24 |
+| --- | ---: | ---: |
+| Turn spread, 640 × 360 | 3.16 | 1.61 |
+| Wider sweep maximum, 1280 × 720 | 5.90 | 3.15 |
+| Truck rear / side | 52 / 93 | 61 / 98 |
+| Wall / sight | 52 / 41 | 57 / 47 |
+| Shadow / open concrete | 75 / 122 | 75 / 122 |
+
+The wider isolated sweep sampled a 1.4 × 1.6 m patch at 10 mm intervals
+around x = −51.3 and z = 30. The two tests have different footprints.
+A passing result allows small variation and does not prove that all
+motion artefacts have disappeared. Send the Windows log even if the
+tests pass when the view still looks wrong.
+
+A temporary moving truck check at 640 × 360 used the armed view,
+four llvmpipe workers, a changing hull position and synchronous readback.
+Two runs per version, each with three warmup frames and 37 measured frames,
+averaged 70.3 and 72.7 ms/frame before, 38.5 and 42.4 after. The smaller
+grid cuts shadow-pass work. Lit vertices now take 52 bytes each and the
+renderer retains CPU staging space for the largest upload. These timings
+include concurrent build activity and cannot predict Windows frame rates.

@@ -1,3 +1,11 @@
+# Ridge · Launcher 24 · 24 December 2026
+
+The range now uses a mipmapped survey mask and flat triangle normals.
+The old review below is historical. Compare [Linux measurements](results/ridge-lighting.md#launcher-24)
+with the [Windows test](WINDOWS.md#lighting-and-motion). Check the log and
+actual motion beside the truck. Linux cannot close the Windows report.
+Keep Finland deferred until the owner confirms the result.
+
 # Ridge · Rendering review
 
 Follow [Simple is best](../AGENTS.md#simple-is-best). The owner still sees ground movement

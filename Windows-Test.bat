@@ -8,7 +8,7 @@ if /i "%~1"=="dusk" set "TOP_SCENE=dusk"
 if /i "%~1"=="ridge" set "TOP_SCENE=ridge"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 23
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 24
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -98,7 +98,7 @@ echo [4/5] WASD to move, Q/E to lean, Z to go prone. 1 rifle, 2 rangefinder. RMB
 >> "%TOP_LOG%" echo [4/5] Opening Ridge 01. Press Esc to return.
 build\Ridge.exe %TOP_SCENE% >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
-findstr /B /C:"Range ticks=" /C:"PASS headless" "%TOP_LOG%"
+findstr /B /C:"Survey turn" /C:"Lighting " /C:"Range ticks=" /C:"PASS headless" "%TOP_LOG%"
 
 set "TOP_STAGE=checking optional Python tools"
 echo [5/5] Checking for Python to run the remaining tests...

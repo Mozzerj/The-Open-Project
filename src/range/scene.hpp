@@ -311,9 +311,7 @@ struct Scene : Shapes<SceneOutput> {
                 std::vector<float> values{a,b};
                 for(float t=a+16;t<b;t+=16) values.push_back(t);
                 for(float t:edges) if(t>a && t<b) values.push_back(t);
-                // Cut the survey grid into the same plane as the paint.
-                for(int i=-110;i<=110;i+=5) for(float t:{i-.036f,i+.036f})
-                    if(t>a && t<b) values.push_back(t);
+                for(float edge:{-115.f,115.f}) if(edge>a && edge<b) values.push_back(edge);
                 std::sort(values.begin(),values.end());
                 values.erase(std::unique(values.begin(),values.end()),values.end());
                 return values;
@@ -325,9 +323,8 @@ struct Scene : Shapes<SceneOutput> {
                 Vec mid=(a+b)*.5f;
                 bool paint=std::abs(mid.x)<2.35f && mid.z>-32 && mid.z<16.05f &&
                            (std::abs(mid.x)>2.25f || mid.z>15.95f);
-                bool line=std::max(std::abs(mid.x),std::abs(mid.z))<115 &&
-                    (std::abs(std::remainder(mid.x,5.f))<.036f || std::abs(std::remainder(mid.z,5.f))<.036f);
-                int material=paint ? 18 : line ? 19 : 16;
+                bool survey=std::max(std::abs(mid.x),std::abs(mid.z))<115;
+                int material=paint ? 18 : survey ? 19 : 16;
                 auto colour=rgb(0x697681);
                 MeshOutput::tri(a,{b.x,0,a.z},b,colour,float(material));
                 MeshOutput::tri(a,b,{a.x,0,b.z},colour,float(material));

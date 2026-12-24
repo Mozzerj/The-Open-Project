@@ -9,13 +9,25 @@ template<class Resolver>
 bool lightingProbe(Resolver resolve) {
     constexpr int w=640,h=360;
     bool stable=true;
+    Player p;
+    auto sample=[&](auto& pixels,Vec point) {
+        Vec d=point-p.camera();
+        float scale=.5f*h/(.62f*infantry::dot(d,p.gaze()));
+        float u=.5f*w-.5f+scale*infantry::dot(d,p.earAxis());
+        float v=.5f*h-.5f+scale*infantry::dot(d,p.gazeUp());
+        int i=int(u),j=int(v);
+        float x=u-i,y=v-j;
+        auto red=[&](int a,int b){return pixels.at(4*(w*b+a));};
+        return (1-y)*((1-x)*red(i,j)+x*red(i+1,j))+y*((1-x)*red(i,j+1)+x*red(i+1,j+1));
+    };
+
     for(int material:{0,16,26,19}) {
         Scene trial(Scene::Empty{});
         Vec tint=material==26 ? Vec{1,1,1} : Vec{.45f,.45f,.45f};
         trial.quad({-40,0,-40},{40,0,-40},{40,0,40},{-40,0,40},tint,float(material));
         trial.box(-.9f,0,12.8f,.7f,1.2f,.55f,0x465562,true,17);
         Presentation draw(resolve,trial.world,trial.collision,trial.mesh);
-        Player p;
+        p=Player{};
         p.pitch=-.42f;
         auto frame=[&](float z,float yaw) {
             p.feet.z=z; p.yaw=yaw;
@@ -29,16 +41,6 @@ bool lightingProbe(Resolver resolve) {
             int k=4*(x+w*y);
             changes+=std::abs(int(start[k])-end[k])>=3;
         }
-        auto sample=[&](auto& pixels,Vec point) {
-            Vec d=point-p.camera();
-            float scale=.5f*h/(.62f*infantry::dot(d,p.gaze()));
-            float u=.5f*w-.5f+scale*infantry::dot(d,p.earAxis());
-            float v=.5f*h-.5f+scale*infantry::dot(d,p.gazeUp());
-            int i=int(u),j=int(v);
-            float x=u-i,y=v-j;
-            auto red=[&](int a,int b){return pixels.at(4*(w*b+a));};
-            return (1-y)*((1-x)*red(i,j)+x*red(i+1,j))+y*((1-x)*red(i,j+1)+x*red(i+1,j+1));
-        };
         auto fixed=frame(17,0);
         float wall=sample(fixed,{-.9f,.6f,13.075f}),floor=sample(fixed,{2,0,12});
         auto rotated=frame(17,.22f);
@@ -51,20 +53,70 @@ bool lightingProbe(Resolver resolve) {
             delta+=std::abs(sample(rotated,q)-before);
         }
         delta/=4096;
+        bool contrast=true;
         if(material==19) {
             for(float yaw:{0.f,.22f}) {
                 p.yaw=yaw;
                 auto& pixels=yaw==0 ? fixed : rotated;
                 float line=sample(pixels,{0,0,12});
                 float beside=sample(pixels,{.15f,0,12});
-                stable&=line>beside+7;
+                contrast&=line>beside+7;
                 std::cout<<"Survey yaw="<<yaw<<" stripe="<<line<<" adjacent="<<beside<<std::endl;
             }
         }
-        bool ok=wall>30 && floor>35 && changes<60 && delta<1.5f;
+        bool ok=contrast && wall>48 && wall<90 && floor>65 && floor<155 && changes<60 && delta<1.5f;
         stable&=ok;
         std::cout<<"Lighting probe material="<<material<<" wall_R="<<wall<<" floor_R="<<floor
                  <<" seam_pixels="<<changes<<" turn_mean="<<delta<<(ok ? " PASS" : " REVIEW")<<std::endl;
+    }
+    // The isolated mean above misses narrow flickering stripes. Track
+    // individual points across the stripe in the actual range as well.
+    {
+        Scene grid(Scene::Layout::grid);
+        Presentation scene(resolve,grid.world,grid.collision,grid.mesh);
+        p=Player{};
+        p.feet={-50.53f,0,19.8f};
+        p.pitch=-.19f;
+        std::array<float,81> low{},high{};
+        low.fill(255);
+        for(int turn=-4;turn<=4;++turn) {
+            p.yaw=3.04f+turn*.09f;
+            scene.draw(p,w,h,false,{}, {},false,{},false);
+            auto pixels=scene.capture(w,h);
+            for(int j=0;j<81;++j) {
+                float red=sample(pixels,{-51,0,30+(j-40)*.01f});
+                low[j]=std::min(low[j],red);
+                high[j]=std::max(high[j],red);
+            }
+        }
+        float spread=0;
+        for(int j=0;j<81;++j) spread=std::max(spread,high[j]-low[j]);
+        bool steady=spread<2.5f && high[40]>low[0]+1;
+        std::cout<<"Survey turn spread="<<spread<<" centre="<<high[40]<<" beside="<<low[0]
+                 <<(steady ? " PASS" : " REVIEW")<<std::endl;
+
+        // Fixed on-foot view matching the owner's report, with the truck,
+        // first-person weapon and a real obstacle casting onto the lane.
+        Truck parked;
+        p.feet={-.53f,0,19.8f};
+        p.yaw=3.04f;
+        p.armed=true;
+        scene.draw(p,w,h,true,{20,60,0,0,0}, {},false,{},true,{},nullptr,nullptr,{},&parked);
+        auto shot=scene.capture(w,h);
+        auto patch=[&](int x,int y){
+            int sum=0;
+            for(int j=-2;j<=2;++j) for(int i=-2;i<=2;++i)
+                sum+=shot[4*((h-1-y+j)*w+x+i)];
+            return sum/25;
+        };
+        int rear=patch(92,165),side=patch(225,163),wall=patch(525,165);
+        int shade=patch(422,190),sun=patch(423,201),sight=patch(442,284);
+        bool lit=rear>45 && side>rear+18 && side<130 && wall>43 && wall<80 &&
+                 sun>shade+23 && shade>55 && sun<148 && sight>20 && sight<95;
+        std::cout<<"Lighting truck rear="<<rear<<" side="<<side<<" wall="<<wall
+                 <<" shadow="<<shade<<" concrete="<<sun<<" sight="<<sight
+                 <<(lit ? " PASS" : " REVIEW")<<std::endl;
+        stable&=lit && steady;
     }
     // Measure a fixed patch of road ahead of the actual truck, excluding
     // the vehicle geometry. The camera looks down the beam towards -Z.
