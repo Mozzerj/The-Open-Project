@@ -1,3 +1,13 @@
+# Finland 01 · Launcher 28 · 24 December 2026
+
+The owner approved the foliage pass with one Norway spruce reviewed first.
+Use `.\Windows-Test.bat finland` with the complete [texture set](../assets/README.md#winter-trees).
+See [tree checks](WINDOWS.md#checking-the-trees) and [results](results/foliage.md).
+The new tree meshes and cutout shadows cost more in software rendering.
+Check close foliage, distant transitions, frame times and shadows in motion
+on Windows before drawing conclusions about GPU performance. The owner
+flagged excessive bogging and the BTR model for separate follow-up.
+
 # Finland 01 · Launcher 27 · 24 December 2026
 
 The owner confirmed Windows Vulkan startup and approved the first winter drive.

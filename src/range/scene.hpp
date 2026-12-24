@@ -421,9 +421,13 @@ struct Scene : Shapes<SceneOutput> {
         auto plant=[&](float x,float z) {
             if(area.contains(x,z) && finland::verge(x,z)<(z<-158 ? 8.f : 5.6f)) return;
             float y=surface(x,z),scale=.68f+.57f*random(),chance=random();
-            int species=chance<.48f ? 0 : chance<.85f ? 1 : 2;
-            trees->push_back({{x,y,z},scale,random()*6.283f,species});
-            float r=.175f*scale,h=(species==0 ? 15 : species==1 ? 18 : 12)*scale;
+            int species=chance<.48f ? 0 : chance<.85f ? 1 : chance<.97f ? 2 : 3;
+            // Preserve the authored stand positions and RNG stream across detail changes.
+            unsigned placement=seed>>8;
+            int variant=int(placement%unsigned(species==2 ? 3 : species==3 ? 1 : 5));
+            if(species<2 && placement%11==0) scale*=.38f;
+            trees->push_back({{x,y,z},scale,random()*6.283f,species,variant});
+            float r=.18f*scale,h=(species==0 ? 15 : species==1 ? 18 : species==2 ? 12 : 8)*scale;
             bool draw=visuals;
             visuals=false;
             box(x,y-.35f,z,2*r,h+.35f,2*r,0,true);
@@ -451,6 +455,18 @@ struct Scene : Shapes<SceneOutput> {
                 Vec a{edge,y+.055f,at},b{edge+.43f*side,y+.09f,at+.85f};
                 beam(a,b,.055f,0x514539);
                 beam((a+b)*.5f,b+Vec{-.48f,.055f,0},.025f,0x443834);
+            }
+        }
+        // Fallen timber stays off the wheel path. Short trunk sections
+        // follow the bank and share their bounds with the contact solver.
+        for(int i=0;i<14;++i) {
+            float z=-160.f+24*i,x=finland::track(z)+(i%2 ? 1 : -1)*8.f;
+            for(int j=0;j<4;++j) {
+                float t=z+j;
+                float y=surface(x,t);
+                box(x,y-.04f,t,.31f,.27f,1.03f,0x4b4036,true);
+                box(x,y+.23f,t,.23f,.035f,1,0xc6d4dc);
+                if(visuals) beam({x,y+.2f,t},{x+.43f,y+.39f,t+.21f},.053f,0x52463b);
             }
         }
         world.forest=trees;

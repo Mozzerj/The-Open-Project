@@ -18,31 +18,97 @@ using Byte = unsigned char;
 
 // Shared mesh, terrain atlas and sun projection for both renderers.
 struct SurfaceData {
+    // Mip-major RGBA array. Colour and detail are paired for each material.
+    static constexpr int treeLayers=14,treeSize=256,treeLevels=9;
+    static std::vector<Byte> treePixels() {
+        std::vector<Byte> result;
+        std::array<std::ifstream,treeLayers> files;
+        int index=0;
+        for(auto name:{"bark","spruce","pine","crown0","crown1","crown2","crown3"}) for(auto type:{".rgba",".nrsm"}) {
+            std::string path=std::string("assets/trees/")+name+type;
+            auto& f=files[index++];
+            f.open(path,std::ios::binary);
+            if(!f) f.open("../"+path,std::ios::binary);
+            if(!f) throw std::runtime_error("Missing "+path);
+        }
+        for(int size=treeSize;size;size/=2) for(auto& f:files) {
+            auto start=result.size();
+            int bytes=size*size*4;
+            result.resize(start+bytes);
+            if(!f.read(reinterpret_cast<char*>(result.data()+start),bytes))
+                throw std::runtime_error("Incomplete tree mip chain");
+        }
+        return result;
+    }
     struct Group {
-        int first{},count{};
+        int first{},count{},visible{};
+        std::array<int,2> casters{};
+        int instances(int layer) const { return layer<0 ? visible : casters[layer]; }
+        int offset(int layer) const { return layer<0 ? 0 : visible; }
         std::vector<ParticleSprite> placements;
     };
     Forest forest;
-    std::array<Group,6> groups;
+    std::array<Group,treeGroups> groups;
     Mesh prototypes(Forest source) {
         forest=std::move(source);
         Mesh all;
-        for(int i=0;i<6;++i) {
-            auto part=treeModel(i%3,i>=3);
+        for(int i=0;i<treeGroups;++i) {
+            int variant=i%variants;
+            int species=i>=3*variants ? i-3*variants : std::min(3,variant/5);
+            auto part=treeModel(species,i/variants,variant%5);
             groups[i].first=int(all.size());
             groups[i].count=int(part.size());
             all.insert(all.end(),part.begin(),part.end());
         }
         return all;
     }
-    void place(Vec eye) {
+    // Draw the visible prefix, then keep a separate, nested pair of
+    // sun-space lists in the same buffer. A turn cannot remove a caster.
+    void place(Vec eye,Vec forward,float aspect,Vec sun) {
+        auto maps=regions(eye,sun);
+        Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         for(auto& g:groups) g.placements.clear();
+        float cone=.62f*std::sqrt(1+aspect*aspect);
+        float margin=std::sqrt(1+cone*cone);
         for(auto& t:*forest) {
             Vec d=t.root-eye;
             float r=length2(d.x,d.z);
-            if(r>195*195) continue;
-            auto& g=groups[t.species+(r>52*52 ? 3 : 0)];
-            g.placements.push_back({t.root,{t.scale,std::cos(t.angle),std::sin(t.angle)},{},{},{}});
+            if(r>400*400) continue;
+            int lod=r<20*20 ? 0 : r<60*60 ? 1 : r<150*150 ? 2 : 3;
+            int variant=t.species==3 ? 13 : t.species*5+t.variant;
+            auto& g=groups[lod*variants+(lod==3 ? t.species : variant)];
+            float angle=t.angle,sector=0;
+            if(lod==3) {
+                float azimuth=std::atan2(d.x,-d.z);
+                sector=float(int(std::round((azimuth-angle)/.78539816f))&3);
+                angle+=sector*.78539816f;
+            }
+            g.placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},{sector,0,0},{},{}});
+        }
+        for(auto& g:groups) {
+            auto visible=[&](const ParticleSprite& p){
+                Vec d=p.point+Vec{0,9*p.variation.x,0}-eye;
+                float depth=infantry::dot(d,forward);
+                float width=depth*cone+11*p.variation.x*margin;
+                return width>0 && infantry::dot(d,d)-depth*depth<=width*width;
+            };
+            auto inside=[&](const ParticleSprite& p,int layer) {
+                auto m=maps[layer];
+                Vec center=p.point+Vec{0,9*p.variation.x,0};
+                return std::abs(infantry::dot(center,sx)-m[0])<=m[2]+4.5f*p.variation.x &&
+                       std::abs(infantry::dot(center,sy)-m[1])<=m[2]+11.f*p.variation.x;
+            };
+            auto& list=g.placements;
+            auto split=std::partition(list.begin(),list.end(),visible);
+            g.visible=int(split-list.begin());
+            // Copy only visible casters. The culled suffix already contains
+            // the other candidates, including occluders behind the viewer.
+            for(int i=0;i<g.visible;++i) if(inside(list[i],1)) list.push_back(list[i]);
+            auto first=list.begin()+g.visible;
+            list.erase(std::remove_if(first,list.end(),[&](auto& p){return !inside(p,1);}),list.end());
+            first=list.begin()+g.visible;
+            auto boundary=std::partition(first,list.end(),[&](auto& p){return inside(p,0);});
+            g.casters={int(boundary-first),int(list.end()-first)};
         }
     }
     struct LitVertex { infantry::BodyVertex source; Vec normal; };

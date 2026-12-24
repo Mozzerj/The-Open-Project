@@ -17,6 +17,12 @@ change with the owner before implementation.
 - [ ] Integrate the soil codec with future mission saves and replication. Review
   water, freeze/thaw and terrain editing separately.
 
+## Finland follow-up
+
+- [ ] Check the launcher 28 tree transitions and shadow stability on Windows.
+- [ ] Review bogging and recovery with the owner. The BTR currently gets stuck too easily.
+- [ ] Review the BTR exterior proportions, detail and cab model before revising them.
+
 ## Ground vehicles
 
 - [ ] Run the [Windows course](WINDOWS.md#driving-the-44), including the

@@ -7,69 +7,159 @@ struct Tree {
     Vec root;
     float scale,angle;
     int species;
+    int variant{};
 };
 using Forest=std::shared_ptr<const std::vector<Tree>>;
 
-// Reusable meshes at unit scale. Tiered whorls for spruce, higher open
-// crowns for pine, and forked bare branches for birch.
-inline Mesh treeModel(int species,bool distant) {
-    MeshBuilder m;
-    bool birch=species==2,pine=species==1;
-    float height=birch ? 12.f : pine ? 18.f : 15.f;
-    auto radial=[](float a,float y,float r){return Vec{r*std::cos(a),y,r*std::sin(a)};};
-    auto bark=rgb(birch ? 0xb7b6af : pine ? 0x704e3c : 0x493f35);
-    int sides=distant ? 4 : 8;
-    for(int i=0;i<sides;++i) {
-        float a=6.283185f*i/sides,b=6.283185f*(i+1)/sides;
-        m.quad(radial(a,-.38f,.19f),radial(b,-.38f,.19f),radial(b,height,.02f),radial(a,height,.02f),bark,40);
+// Tree vertices reuse the tint channels for UV and local brightness.
+struct TreeBuilder {
+    Mesh mesh;
+    unsigned seed=709;
+    float random() { seed=1664525u*seed+1013904223u; return float(seed>>8)/16777216; }
+    static Vec radial(float a) { return {std::cos(a),0,std::sin(a)}; }
+    void quad(Vec a,Vec b,Vec c,Vec d,float start,float end,float light,float kind,float l=0,float r=1) {
+        Vertex v[]={{a,{l,start,light},kind},{b,{r,start,light},kind},
+                    {c,{r,end,light},kind},{d,{l,end,light},kind}};
+        for(int i:{0,1,2,0,2,3}) mesh.push_back(v[i]);
     }
-    if(birch) {
-        for(int i=0;i<(distant ? 8 : 22);++i) {
-            float a=i*2.4f,y=3.f+8.f*i/(distant ? 8 : 22);
-            Vec start{0,y,0},tip=radial(a,y+1.6f,2.5f-.13f*y);
-            m.beam(start,tip,.048f,0x584f49);
-            if(!distant) m.beam((start+tip)*.5f,tip+radial(a+.95f,.82f,.8f),.025f,0x514940);
+    void wood(Vec a,Vec b,float root,float tip,int sides,float offset=0) {
+        auto axis=infantry::unit(b-a);
+        Vec u=infantry::unit(infantry::cross(axis,std::abs(axis.y)>.98f ? Vec{0,0,1}:Vec{0,1,0}));
+        auto v=infantry::cross(axis,u);
+        auto point=[&](float f){return u*std::cos(f*6.283185f)+v*std::sin(f*6.283185f);};
+        for(int j=0;j<sides;++j) {
+            float l=float(j)/sides,r=float(j+1)/sides;
+            Vec x=point(l),y=point(r);
+            quad(a+x*root,a+y*root,b+y*tip,b+x*tip,offset,offset+infantry::length(b-a)*.86f,1,40,l,r);
         }
-    } else {
-        int rings=distant ? 6 : pine ? 12 : 19;
-        for(int i=0;i<rings;++i) {
-            float t=float(i)/rings,y=height*(pine ? .52f+.46f*t : .12f+.86f*t);
-            float r=(pine ? 2.8f : 2.5f)*(1-.86f*t);
-            int count=distant ? 7 : 10;
-            for(int k=0;k<count;++k) {
-                float a=k*6.283185f/count+i*2.4f;
-                auto edge=[&](float angle,float factor) {
-                    return radial(angle,y+.31f*std::sin(angle*3+i),r*factor*(.92f+.14f*std::cos(angle*4-i)));
+    }
+    void spruce(int lod) {
+        Vec prev{0,-.32f,0};
+        float radius=.34f;
+        for(int j=0;j<=15;++j) {
+            float r=j==0 ? .235f : .207f*(1-j/15.f)+.012f;
+            Vec next{.035f*std::sin(j*.6f),float(j),.047f*std::sin(j*.4f)};
+            if(lod<2) wood(prev,next,radius,r,lod ? 6 : 10,prev.y*.86f);
+            prev=next;
+            radius=r;
+        }
+        if(lod==2) wood({0,-.3f,0},{0,15,0},.24f,.02f,4);
+        for(int j=0;j<18;++j) {
+            Vec a{0,.6f+j*.145f,0};
+            Vec b=a+radial(2.4f*j)*(.18f+.52f*random())+Vec{0,-.19f,0};
+            if(!lod) wood(a,b,.043f,.01f,4);
+        }
+        for(int ring=0;ring<22;++ring) {
+            float t=ring/22.f;
+            float y=2.88f+11.98f*t;
+            int count=7-(ring>16);
+            for(int j=0;j<count;++j) {
+                float angle=2.4f*ring+(j+random()*.43f)*6.283185f/count;
+                float length=(.27f+2.73f*std::pow(1-t,.78f))*(.59f+.58f*random());
+                float lean=.56f*t-.51f+random()*.27f;
+                float light=.72f+.24f*t+.19f*random();
+                Vec start{0,y+.57f*random(),0};
+                Vec axis=radial(angle),side=radial(angle+1.5708f);
+                auto spine=[&](float u) {
+                    return start+(axis*u+Vec{0,u*(lean-.12f+.15f*u),0}+side*(.09f*u*u))*length;
                 };
-                Vec tip=edge(a,1),l=edge(a-3.15f/count,.63f),b=edge(a+3.15f/count,.63f);
-                Vec top{0,std::min(height,y+height/rings*1.75f),0};
-                auto green=rgb(pine ? 0x364938 : 0x223b32)*(.84f+.29f*t);
-                if(distant) {
-                    m.tri(top,l,tip,green);
-                    m.tri(top,tip,b,green);
-                    continue;
+                if(!lod) for(int k=0;k<2;++k) wood(spine(k*.38f),spine((k+1)*.38f),
+                    (.015f-.006f*k)*length,(.009f-.006f*k)*length,4);
+                if(lod==1) wood(start,spine(.63f),.014f*length,.004f*length,3);
+                int cuts=lod==0 ? 4 : lod==1 ? 2 : 1;
+                for(int sheet=-1;sheet<=1;++sheet) {
+                    if(lod==1 && sheet==1) continue;
+                    if(lod==2 && (sheet==1 || (sheet==0 && j%2))) continue;
+                    auto edge=[&](float u,float sign) {
+                        float width=length*(.189f+.034f*lod+.071f*std::sin(u*3.14f));
+                        Vec sweep=sheet==0 ? side*sign :
+                            side*(sheet*(.42f+.63f*sign))+Vec{0,-.74f-.96f*sign,0};
+                        float twist=.27f*std::sin(angle*3+u*4+sheet);
+                        return spine(.05f+u)+(sweep+Vec{0,sign*twist,0})*width;
+                    };
+                    for(int k=0;k<cuts;++k) {
+                        float a=float(k)/cuts,b=float(k+1)/cuts;
+                        quad(edge(a,-1),edge(a,1),edge(b,1),edge(b,-1),a,b,light,41);
+                    }
                 }
-                Vec spine=top*.38f+tip*.62f+Vec{0,.23f,0};
-                Vec lateral=radial(a+1.571f,0,r*.18f);
-                m.tri(top,spine+lateral,tip,green);
-                m.tri(top,tip,spine-lateral,green);
-                for(float side:{-1.f,1.f}) {
-                    for(int j=1;j<=3;++j) {
-                        float u=j*.22f;
-                        Vec root=top*(1-u)+tip*u;
-                        Vec end=root+(tip-top)*.23f+lateral*(side*(2.1f-u))+Vec{0,-.22f,0};
-                        Vec fork=root+(tip-top)*.29f;
-                        m.tri(root,end,fork,green*(.83f+j*.08f));
-                        if((k+i+j)%3==0) {
-                            Vec lift{0,.037f,0};
-                            m.tri(root+lift,end*.8f+root*.2f+lift,fork+lift,rgb(0xc6d3df),41);
-                        }
+                // Pendant secondary sprays break the lower silhouette.
+                if(t<.68f) for(float s:{-1.f,1.f}) {
+                    float u=.48f+.4f*random();
+                    Vec a=spine(u),b=a+(axis*.13f+side*(s*.13f)+Vec{0,-.19f-random()*.24f,0})*length;
+                    auto width=axis*(length*.115f);
+                    if(!lod) quad(a-width,a+width,b+width,b-width,0,1,light,41);
+                }
+            }
+        }
+    }
+    // Scots pine carries the crown high. The whorls open out into fans.
+    void pine(int lod) {
+        wood({0,-.38f,0},{0,18,0},.23f,.023f,lod==0 ? 10 : 5);
+        for(int j=0;j<22;++j) {
+            Vec a{0,2+j*.35f,0};
+            auto b=a+radial(j*2.4f)*(.37f+.62f*random())+Vec{0,.3f,0};
+            if(lod<2) wood(a,b,.041f,.008f,3);
+        }
+        for(int i=0;i<54;++i) {
+            float t=i/54.f,a=2.4f*i+random()*.48f;
+            Vec axis=radial(a),side=radial(a+1.57f);
+            Vec root{0,8.2f+t*9,0};
+            float r=(2.5f-1.6f*t*t)*(.63f+.51f*random());
+            Vec elbow=root+axis*(r*.56f)+Vec{0,.33f+random()*.39f,0};
+            if(lod<2) wood(root,elbow,.062f,.033f,4);
+            for(int j=-2;j<=2;++j) {
+                Vec end=elbow+axis*(r*.53f)+side*(j*r*.23f)+Vec{0,.45f+random()*.68f,0};
+                if(lod==2 && j%2) continue;
+                Vec start=lod==2 ? root : elbow;
+                if(!lod) wood(elbow,(elbow+end)*.5f,.028f,.011f,3);
+                Vec width=side*(.52f+.105f*lod);
+                for(int k=0;k<(lod ? 1 : 3);++k) {
+                    Vec w=k==0 ? width : width*.47f+Vec{0,k==1 ? .48f : -.48f,0};
+                    auto mid=(start+end)*.5f-Vec{0,.14f,0};
+                    if(lod) quad(start-w,start+w,end+w,end-w,0,1,.95f,42);
+                    else {
+                        quad(start-w,start+w,mid+w,mid-w,0,.5f,.95f,42);
+                        quad(mid-w,mid+w,end+w,end-w,.5f,1,.95f,42);
                     }
                 }
             }
         }
     }
-    for(auto& v:m.mesh) if(!v.material) v.material=40;
-    return std::move(m.mesh);
+    void bare(int lod,bool snag) {
+        wood({0,-.38f,0},{0,snag ? 8.f : 12.f,0},.19f,snag ? .075f : .017f,lod ? 5 : 9);
+        if(!snag) for(auto& v:mesh) v.colour.z=2.65f;
+        for(int i=0;i<26;++i) {
+            float angle=i*2.4f+random()*.46f;
+            Vec start{0,1.9f+i*(snag ? .22f : .33f),0};
+            Vec dir=radial(angle);
+            float reach=snag ? .24f+random()*.9f : (2.4f-.047f*i)*(.56f+random()*.5f);
+            Vec elbow=start+dir*reach+Vec{0,reach*.58f,0};
+            wood(start,elbow,.043f,.016f,3);
+            if(snag) continue;
+            for(int j=-1;j<=1;++j) {
+                auto d=radial(angle+j*.96f);
+                Vec tip=elbow+d*(.43f+random()*.52f)+Vec{0,.8f+random()*.91f,0};
+                if(lod==2 && j) continue;
+                wood(elbow,tip,.019f,.006f,3);
+                if(!lod) for(int k=0;k<6;++k) {
+                    Vec twig=elbow+(tip-elbow)*(.19f+.14f*k);
+                    wood(twig,twig+radial(angle+k*1.73f)*.44f+Vec{0,.44f,0},.009f,.002f,3);
+                }
+            }
+        }
+    }
+};
+// Five spruce, five pine, three birch and one snag. Distant crowns
+// share a four-view atlas per species.
+inline constexpr int variants=14,treeGroups=variants*3+4;
+inline Mesh treeModel(int species,int lod,int variant=0) {
+    TreeBuilder b;
+    b.seed+=variant*691;
+    if(lod==3) {
+        b.quad({-4,-.5f,0},{4,-.5f,0},{4,19.98f,0},{-4,19.98f,0},0,1,1,43.f+species);
+    } else if(species==0) b.spruce(lod);
+    else if(species==1) b.pine(lod);
+    else b.bare(lod,species==3);
+    return std::move(b.mesh);
 }
 }

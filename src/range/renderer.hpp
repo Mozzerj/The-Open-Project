@@ -48,17 +48,17 @@ class Renderer : private SurfaceData {
     RANGE_FUNCTIONS(DECLARE)
 #undef DECLARE
     UInt portraitVao{},portraitBuffer{};
-    UInt treeVao{},treeMesh{},treeLocations[6]{};
-    void drawTrees() {
+    UInt treeVao{},treeMesh{},treeLocations[treeGroups]{};
+    void drawTrees(int cascade) {
         if(!forest) return;
         BindVertexArray(treeVao);
-        for(int i=0;i<6;++i) {
+        for(int i=0;i<treeGroups;++i) {
             auto& g=groups[i];
-            if(g.placements.empty()) continue;
+            if(!g.instances(cascade)) continue;
             BindBuffer(0x8892,treeLocations[i]);
             for(UInt j=0;j<2;++j)
-                VertexAttribPointer(4+j,3,0x1406,0,sizeof(ParticleSprite),reinterpret_cast<void*>(j*sizeof(Vec)));
-            DrawArraysInstanced(triangles,g.first,g.count,int(g.placements.size()));
+                VertexAttribPointer(4+j,3,0x1406,0,sizeof(ParticleSprite),reinterpret_cast<void*>(g.offset(cascade)*sizeof(ParticleSprite)+j*sizeof(Vec)));
+            DrawArraysInstanced(triangles,g.first,g.count,g.instances(cascade));
         }
         BindVertexArray(vao);
     }
@@ -187,7 +187,22 @@ class Renderer : private SurfaceData {
         CopyTexSubImage2D(texture,0,0,0,0,0,width,height);
         ActiveTexture(0x84C0);
     }
-    UInt terrainMaps{};
+    UInt treeMaps{},terrainMaps{};
+    void loadTrees() {
+        auto pixels=treePixels();
+        constexpr UInt target=0x8C1A;
+        ActiveTexture(0x84C8);
+        GenTextures(1,&treeMaps);
+        BindTexture(target,treeMaps);
+        int offset=0,level=0;
+        for(int size=treeSize;size;size/=2) {
+            TexImage3D(target,level++,0x8058,size,size,treeLayers,0,0x1908,0x1401,pixels.data()+offset);
+            offset+=size*size*4*treeLayers;
+        }
+        TexParameteri(target,0x2801,0x2703);
+        TexParameteri(target,0x2800,0x2601);
+        ActiveTexture(0x84C0);
+    }
     void loadTerrain() {
         constexpr UInt arrayTarget=0x8C1A;
         auto bytes=terrainPixels();
@@ -317,6 +332,8 @@ public:
         Uniform1i(GetUniformLocation(program,"shadowMap"),0);
         Uniform1i(GetUniformLocation(program,"radiance"),7);
         loadTerrain();
+        Uniform1i(GetUniformLocation(program,"treeMaps"),8);
+        if(plants) loadTrees();
         hitCount=GetUniformLocation(program,"hitCount");
         hitList=GetUniformLocation(program,"hits[0]");
         Uniform1i(GetUniformLocation(program,"sheet"),1);
@@ -344,7 +361,7 @@ public:
             BindBuffer(0x8892,treeMesh);
             uploadSurface(std::span<const Vertex>(models),0x88E4);
             layout();
-            GenBuffers(6,treeLocations);
+            GenBuffers(treeGroups,treeLocations);
             for(UInt i:{4u,5u}) { EnableVertexAttribArray(i); VertexAttribDivisor(i,1); }
         }
         GenVertexArrays(1,&bodyVao);
@@ -390,6 +407,7 @@ public:
         DeleteTextures(1,&depthCopy);
         DeleteTextures(1,&promptTexture);
         DeleteTextures(1,&sheet);
+        DeleteTextures(1,&treeMaps);
         DeleteTextures(1,&terrainMaps);
         DeleteTextures(1,&shadow);
         DeleteVertexArrays(1,&portraitVao);
@@ -397,7 +415,7 @@ public:
         if(treeVao) {
             DeleteVertexArrays(1,&treeVao);
             DeleteBuffers(1,&treeMesh);
-            DeleteBuffers(6,treeLocations);
+            DeleteBuffers(treeGroups,treeLocations);
         }
         DeleteVertexArrays(1,&spriteVao);
         DeleteBuffers(1,&spriteBuffer);
@@ -423,6 +441,8 @@ public:
         Disable(0x8DB9); // The resolve performs sRGB encoding.
         ActiveTexture(0x84C6);
         BindTexture(0x8C1A,terrainMaps);
+        ActiveTexture(0x84C8);
+        BindTexture(0x8C1A,treeMaps);
         ActiveTexture(0x84C1);
         BindTexture(texture,sheet);
         ActiveTexture(0x84C0);
@@ -437,8 +457,8 @@ public:
         }
         auto at=p.camera();
         if(forest) {
-            place(at);
-            for(int i=0;i<6;++i) {
+            place(at,p.gaze(),float(width)/height,frame.lighting.sunlight());
+            for(int i=0;i<treeGroups;++i) {
                 auto& list=groups[i].placements;
                 BindBuffer(0x8892,treeLocations[i]);
                 BufferData(0x8892,list.size()*sizeof(ParticleSprite),list.data(),0x88E0);
@@ -468,7 +488,7 @@ public:
                 FramebufferTextureLayer(framebuffer,0x8D00,shadow,0,i);
                 Uniform1i(GetUniformLocation(program,"layer"),i);
                 Clear(depth_bit);
-                DrawArrays(triangles,0,vertices); drawTrees();
+                DrawArrays(triangles,0,vertices); drawTrees(i);
                 if(present) {
                     BindVertexArray(actorVao);
                     DrawArrays(triangles,0,int(animated.size()));
@@ -518,7 +538,7 @@ public:
             DrawArrays(triangles,0,3);
             Enable(depth_test);
             Uniform1i(mode,1);
-            DrawArrays(triangles,0,vertices); drawTrees();
+            DrawArrays(triangles,0,vertices); drawTrees(-1);
             if (present) {
                 BindVertexArray(actorVao);
                 Uniform1i(mode,1);

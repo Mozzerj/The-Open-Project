@@ -73,9 +73,19 @@ struct Image {
         transition(cmd,*handle,range,layout,to);
         layout=to;
     }
-    void upload(vk::CommandBuffer cmd,vk::Buffer data) {
+    void upload(vk::CommandBuffer cmd,vk::Buffer data,bool mipChain=false) {
         change(cmd,dst);
         uint32_t n=range.layerCount;
+        if(mipChain) {
+            vk::DeviceSize offset=0;
+            for(uint32_t i=0;i<range.levelCount;++i) {
+                vk::Extent3D size(extent.width>>i,extent.height>>i,1);
+                cmd.copyBufferToImage(data,*handle,dst,vk::BufferImageCopy(offset,0,0,{Aspect::eColor,i,0,n},{},size));
+                offset+=size.width*size.height*n*4;
+            }
+            change(cmd,read);
+            return;
+        }
         cmd.copyBufferToImage(data,*handle,dst,vk::BufferImageCopy(0,0,0,{Aspect::eColor,0,0,n},{},extent));
         // Downsample every layer of the terrain array together.
         for(uint32_t i=1;i<range.levelCount;++i) {

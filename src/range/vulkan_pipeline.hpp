@@ -3,16 +3,16 @@
 #include <map>
 
 namespace top::range::gpu {
-enum class Pass { shadow, sky, solid, sprites, flash, smoke, resolve, overlay, portrait };
+enum class Pass { shadow,branches, sky, solid, sprites, flash, smoke, resolve, overlay, portrait };
 struct Pipelines {
     Device& host;
     vk::Device d;
     vk::UniqueDescriptorSetLayout bindings;
     vk::UniquePipelineLayout layout;
-    vk::UniqueShaderModule vertex,fragment;
+    vk::UniqueShaderModule vertex,fragment,cutout;
     std::map<Pass,vk::UniquePipeline> states;
     vk::UniqueSampler linear,clamp,nearest,compare;
-    static constexpr uint32_t draws=64;
+    static constexpr uint32_t draws=320;
     vk::UniqueDescriptorPool pool;
     Buffer params;
     uint32_t stride{},index{};
@@ -28,13 +28,14 @@ struct Pipelines {
     explicit Pipelines(Device& h) : host(h),d(h.device) {
         vertex=shader("build/ridge.vert.spv");
         fragment=shader("build/ridge.frag.spv");
+        cutout=shader("build/branches.frag.spv");
         using T=vk::DescriptorType;
-        std::array<vk::DescriptorSetLayoutBinding,9> defs;
+        std::array<vk::DescriptorSetLayoutBinding,10> defs;
         defs[0]={0,T::eUniformBuffer,1,vk::ShaderStageFlagBits::eAllGraphics};
         for(uint32_t i=1;i<defs.size();++i) defs[i]={i,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
         bindings=d.createDescriptorSetLayoutUnique({{},defs});
         layout=d.createPipelineLayoutUnique({{},*bindings});
-        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,8*draws)};
+        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,9*draws)};
         pool=d.createDescriptorPoolUnique({{},draws,sizes});
         auto alignment=h.physical.getProperties().limits.minUniformBufferOffsetAlignment;
         stride=uint32_t((sizeof(Params)+alignment-1)/alignment*alignment);
@@ -42,7 +43,7 @@ struct Pipelines {
         vk::SamplerCreateInfo info;
         info.magFilter=info.minFilter=vk::Filter::eLinear;
         info.mipmapMode=vk::SamplerMipmapMode::eLinear;
-        info.maxLod=7;
+        info.maxLod=8;
         linear=d.createSamplerUnique(info);
         info.addressModeU=info.addressModeV=info.addressModeW=vk::SamplerAddressMode::eClampToEdge;
         info.maxLod=0;
@@ -58,7 +59,7 @@ struct Pipelines {
     vk::Pipeline pipeline(Pass pass) {
         auto& state=states[pass];
         if(state) return *state;
-        bool shadow=pass==Pass::shadow;
+        bool shadow=pass==Pass::shadow || pass==Pass::branches;
         bool test=shadow || pass==Pass::solid || pass==Pass::portrait;
         bool sprite=pass==Pass::sprites;
         bool blend=sprite || pass==Pass::flash || pass==Pass::smoke || pass==Pass::overlay;
@@ -68,7 +69,7 @@ struct Pipelines {
         render.depthAttachmentFormat=depth;
         vk::PipelineShaderStageCreateInfo stages[]={
             {{},vk::ShaderStageFlagBits::eVertex,*vertex,"main"},
-            {{},vk::ShaderStageFlagBits::eFragment,*fragment,"main"}};
+            {{},vk::ShaderStageFlagBits::eFragment,pass==Pass::branches ? *cutout : *fragment,"main"}};
         // Unused inputs read a single zero record with zero stride.
         bool mesh=test;
         std::array<vk::VertexInputBindingDescription,2> inputs={
@@ -93,23 +94,23 @@ struct Pipelines {
         if(!shadow) colour.setAttachments(attachment);
         std::array dynamic={vk::DynamicState::eViewport,vk::DynamicState::eScissor};
         vk::PipelineDynamicStateCreateInfo dyn({},dynamic);
-        vk::GraphicsPipelineCreateInfo ci({},shadow?1:2,stages,&vi,&ia,nullptr,&viewport,&raster,&samples,&ds,&colour,&dyn,*layout);
+        vk::GraphicsPipelineCreateInfo ci({},pass==Pass::shadow?1:2,stages,&vi,&ia,nullptr,&viewport,&raster,&samples,&ds,&colour,&dyn,*layout);
         ci.pNext=&render;
         state=d.createGraphicsPipelineUnique(*host.cache,ci).value;
         return *state;
     }
     void reset() { d.resetDescriptorPool(*pool); index=0; }
-    void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,8>& maps) {
+    void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,9>& maps) {
         if(index>=draws) throw std::runtime_error("Range Vulkan draw capacity exceeded");
         uint32_t offset=index++*stride;
         std::memcpy(static_cast<Byte*>(params.mapped)+offset,&values,sizeof(values));
         auto set=d.allocateDescriptorSets({*pool,*bindings}).front();
         vk::DescriptorBufferInfo block(*params.handle,offset,sizeof(Params));
-        std::array<vk::WriteDescriptorSet,9> writes;
+        std::array<vk::WriteDescriptorSet,10> writes;
         writes[0]={set,0,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&block};
-        std::array<vk::DescriptorImageInfo,8> textures;
-        vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*clamp,*linear,*linear,*nearest};
-        for(uint32_t i=0;i<8;++i) {
+        std::array<vk::DescriptorImageInfo,9> textures;
+        vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*clamp,*linear,*linear,*nearest,*linear};
+        for(uint32_t i=0;i<9;++i) {
             textures[i]={samplers[i],*maps[i]->view,read};
             writes[i+1]={set,i+1,0,1,vk::DescriptorType::eCombinedImageSampler,&textures[i]};
         }

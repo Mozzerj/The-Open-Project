@@ -5,12 +5,12 @@ namespace top::range::gpu {
 class Renderer : public FrameCommands, private SurfaceData {
     Params u;
     Buffer trees;
-    std::array<Buffer,6> locations;
+    std::array<Buffer,treeGroups> locations;
     Buffer fixed,actors,local,sprites,portraitMesh,zero;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
     bool grid{};
-    Image shadow,terrain,blank,noise,density,curl,inventoryImage,cardImage,promptImage;
+    Image foliage,shadow,terrain,blank,noise,density,curl,inventoryImage,cardImage,promptImage;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
     Vec lastSun{};
@@ -30,23 +30,25 @@ class Renderer : public FrameCommands, private SurfaceData {
         upload(image,data,std::size_t(w)*h*4);
     }
     void drawBatch(Pass pass,int mode,Buffer* mesh=nullptr,uint32_t count=3,uint32_t first=0,
-                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr) {
+                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0) {
         if(!count || !instances) return;
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
         pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,&opaque,&noise,&density,&curl,&terrain,
-                                pass==Pass::resolve ? &scene : &blank});
+                                pass==Pass::resolve ? &scene : &blank,forest ? &foliage : &terrain});
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
-        cmd.draw(count,instances,first,0);
+        cmd.draw(count,instances,first,instanceStart);
     }
     void world(Pass pass) {
         int mode=pass==Pass::shadow ? 0 : 1;
         drawBatch(pass,mode,&fixed,vertices);
-        if(forest) for(int i=0;i<6;++i) {
+        if(forest) for(int i=0;i<treeGroups;++i) {
             auto& g=groups[i];
-            drawBatch(pass,mode,&trees,g.count,g.first,nullptr,uint32_t(g.placements.size()),&locations[i]);
+            int cascade=pass==Pass::shadow ? u.layer : -1;
+            drawBatch(pass==Pass::shadow ? Pass::branches : pass,mode,&trees,g.count,g.first,
+                      nullptr,g.instances(cascade),&locations[i],g.offset(cascade));
         }
         drawBatch(pass,mode,&actors,actorCount);
     }
@@ -86,6 +88,11 @@ class Renderer : public FrameCommands, private SurfaceData {
         auto pixels=rgbaPixels(terrainPixels());
         terrain.create(host,rgba,128,128,Usage::eTransferSrc,9,8);
         upload(terrain,pixels.data(),pixels.size());
+        if(forest) {
+            auto maps=treePixels();
+            foliage.create(host,rgba,treeSize,treeSize,{},treeLayers,treeLevels);
+            upload(foliage,maps.data(),maps.size(),true);
+        }
         uint32_t white=~0u;
         paint(blank,1,1,&white);
         auto randomField=[&](Image& image,uint32_t seed,int side,int z,int channels) {
@@ -131,8 +138,8 @@ public:
         u.woodland=forest!=nullptr;
         u.eye=p.camera();
         if(forest) {
-            place(u.eye);
-            for(int i=0;i<6;++i) {
+            place(u.eye,p.gaze(),float(width)/height,f.lighting.sunlight());
+            for(int i=0;i<treeGroups;++i) {
                 auto& list=groups[i].placements;
                 if(!list.empty()) locations[i].upload(host,list.data(),list.size()*sizeof(ParticleSprite));
             }

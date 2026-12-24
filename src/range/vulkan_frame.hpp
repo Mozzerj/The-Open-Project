@@ -56,12 +56,12 @@ protected:
         pending=true;
         recording=false;
     }
-    void upload(Image& image,const void* data,std::size_t bytes) {
+    void upload(Image& image,const void* data,std::size_t bytes,bool mipChain=false) {
         endPass();
         if(transferCount==transfers.size()) transfers.emplace_back();
         auto& b=transfers[transferCount++];
         b.upload(host,data,bytes,vk::BufferUsageFlagBits::eTransferSrc);
-        image.upload(cmd,*b.handle);
+        image.upload(cmd,*b.handle,mipChain);
     }
     void targets(uint32_t w,uint32_t h) {
         if(size==vk::Extent2D(w,h)) return;

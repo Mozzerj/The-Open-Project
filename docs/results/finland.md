@@ -22,7 +22,8 @@ southern Finland. It has no surveyed location or historical scenario.
   and [Finnish forest inventory research](https://jukuri.luke.fi/server/api/core/bitstreams/a21d4ff9-31b2-410d-8e4a-1f6339beceeb/content)
   informed the environment. The scene specifies repeatable placements for
   spruce, pine and birch. Both backends instance the same original meshes.
-  Trees switch detail at 52 m and cull beyond 195 m. Trunk collision stays
+  Launcher 27 switched detail at 52 m and culled beyond 195 m.
+  See [launcher 28 foliage](foliage.md) for the updated distances. Trunk collision stays
   active regardless of the camera. Branches are visual.
 - The scene reuses the [existing textures](../../assets/README.md) for
   gravel, earth, mud and tinted snow. Static snow on branches, shallow

@@ -83,6 +83,37 @@ int main(int argc,char** argv) try {
 #endif
     CHECK(lightingProbe(backend));
     {
+        // A camera turn may cull visible batches but must retain nearby casters.
+        SurfaceData data;
+        auto stand=std::make_shared<std::vector<Tree>>();
+        for(float z:{-10.f,-35.f,-90.f,-185.f,55.f,-410.f})
+            stand->push_back({{0,0,z},1,0,0});
+        data.prototypes(stand);
+        data.place({0,2,0},{0,0,-1},1.8f,Lighting{}.sunlight());
+        int previous=8001;
+        for(int i=0;i<4;++i) {
+            auto& g=data.groups[i*variants];
+            CHECK(g.visible==1 && g.count>0 && g.count/3<previous);
+            previous=g.count/3;
+        }
+        CHECK(data.groups[variants].casters[1]==2);
+        data.place({0,2,0},{0,0,1},1.8f,Lighting{}.sunlight());
+        CHECK(data.groups[variants].visible==1 && data.groups[variants].casters[1]==2);
+        CHECK(data.groups[2*variants].casters[0]==0 && data.groups[2*variants].casters[1]==1);
+        auto maps=SurfaceData::treePixels();
+        for(int layer:{2,4}) {
+            int offset=0;
+            for(int side=256;side>=16;side/=2) {
+                int opaque=0;
+                for(int i=0;i<side*side;++i)
+                    opaque+=maps.at(offset+4*(side*side*layer+i)+3)>=128;
+                CHECK(opaque>side*side*.19f && opaque<side*side*.39f);
+                offset+=side*side*4*SurfaceData::treeLayers;
+            }
+        }
+        std::cout<<"PASS foliage cutout coverage, distance detail and off-camera casters"<<std::endl;
+    }
+    {
         Scene s(Scene::Layout::finland);
         Simulation sim(s.world,s.collision);
         Presentation demo(backend,s.world,s.collision,s.mesh);

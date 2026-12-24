@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 27**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 28**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
@@ -39,7 +39,17 @@ To compare the reference renderer, use `.\Windows-Test.bat finland opengl`.
    long drive. Press **Esc** and let the replay check finish. Save
    Windows-Test.log before running another test.
 
-See [scene details and limits](results/finland.md).
+### Checking the trees
+
+At the start, walk to a low spruce by the track. Look up through the
+branches and walk around its trunk. Look for gaps between needles, snow
+on the upper surfaces, and gaps in the shadow on the ground. Branches
+should stay fixed as you turn. Look through the optic towards the bend,
+then drive past the same trees. Check for flicker, abrupt changes in
+density or missing shadows. If you see an issue, include the camera
+view and approximate distance. Save the log after pressing Esc.
+
+See [scene details](results/finland.md) and [foliage checks](results/foliage.md).
 
 ## Lighting and motion
 
@@ -66,7 +76,7 @@ See [scene details and limits](results/finland.md).
 ## Driving the 4×4
 
 From PowerShell in the repository root run `git pull --ff-only` and
-`.\Windows-Test.bat`. Stay on the default grid. Launcher 27 builds the
+`.\Windows-Test.bat`. Stay on the default grid. Launcher 28 builds the
 bundled Jolt source once with MSVC. Allow several minutes the first time.
 Delete build/jolt-5.3.0 after changing compiler or platform.
 
@@ -113,7 +123,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 27 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 28 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -145,7 +155,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 27 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 28 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

@@ -125,7 +125,10 @@ void main(){
     if(mode==0 && (kind==14 || kind==15)){gl_Position=vec4(2.,2.,2.,1.);return;}
 
     vec3 placed=position;
-    if(kind==40 || kind==41){
+    if(kind>=40){
+        surfaceDetail=vec4(tint.xy,float(kind-40)*2.,tint.z);
+        if(kind>=43) surfaceDetail.x=(.01+.98*tint.x+velocity.x)*.25;
+        colour=vec3(variation.x*.09+.91);
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
         placed.xz=rotation*placed.xz;
         placed=centre+variation.x*placed;
@@ -163,6 +166,7 @@ uniform float muzzleFlash;
 uniform sampler2D radiance;
 uniform sampler2DArrayShadow shadowMap;
 uniform sampler2DArray terrainMaps;
+uniform sampler2DArray treeMaps;
 out vec4 outputColour;
 uniform vec3 sun;
 uniform vec4 maps[2];
@@ -331,7 +335,9 @@ vec3 linearColour(vec3 x){
     x=max(x,vec3(0.));
     return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(.04045,x));
 }
+float woodRoughness=.8;
 float roughness(){
+    if(kind>=40) return woodRoughness;
     if(kind==35) return mix(.55,.22,surfaceDetail.y);
     if(kind==30) return .29;
     if(kind==32 && woodland) return .75;
@@ -455,7 +461,10 @@ void main(){
         return;
     }
     if(mode==10){ outputColour=plume(); return; }
-    if(mode==0) return;
+    if(mode==0) {
+        if(kind>=41 && texture(treeMaps,surfaceDetail.xyz).a<.5) discard;
+        return;
+    }
     if(mode==8){
         vec2 uv=(gl_FragCoord.xy-lens.xy)/min(lens.x*.92,lens.y*1.8);
         uv=uv*vec2(.5,-1.)+.5;
@@ -608,12 +617,35 @@ void main(){
     }
     if(kind==3 && fract((world.x-world.y)*2.3)<.5) albedo=vec3(.13,.14,.12);
     if(kind==6) albedo=mix(colour,vec3(.99,1.,1.),smoothstep(35.,49.,world.y+noise(p*.15)*12.)*smoothstep(.15,.75,n.y));
+    float transmission=0.;
+    if(kind>=40){
+        vec3 uv=surfaceDetail.xyz;
+        vec4 paint=texture(treeMaps,uv);
+        vec4 grain=texture(treeMaps,uv+vec3(0,0,1));
+        // Derive tangent axes from the posed branch, including mirrored cards.
+        vec3 x=dFdx(world),y=dFdy(world);
+        vec2 s=dFdx(uv.xy),t=dFdy(uv.xy);
+        vec3 a=x*t.y-y*s.y,b=y*s.x-x*t.x;
+        float inv=sign(s.x*t.y-s.y*t.x)*inversesqrt(max(1.e-18,max(dot(a,a),dot(b,b))));
+        if(kind>=41 && paint.a<.5) discard;
+        vec2 slope=grain.rg*2.-1.;
+        n=normalize(n+inv*(a*slope.x+b*slope.y)*.8);
+        albedo=paint.rgb*colour*surfaceDetail.w;
+        woodRoughness=clamp(grain.b,.52,.95);
+        if(kind>=41){
+            // The outward top surface receives snow. Its underside stays dark.
+            float snow=smoothstep(.40,.76,grain.a)*(kind>=43 ? .36 : smoothstep(.16,.8,n.y));
+            albedo=mix(albedo,vec3(.80,.87,.91)*surfaceDetail.w,snow);
+            transmission=.27*(1.-snow)*max(0.,-dot(n,sun));
+            albedo*=vec3(.96,1.04,1.02);
+        }
+    }
     float nd=max(0.,dot(n,sun));
     float lit=visibility(world,n,nd);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);
     vec3 base=linearColour(albedo);
-    vec3 c=base*ambient+reflectance(base,n,normalize(view),sun)*sunlight()*lit;
+    vec3 c=base*(ambient+transmission*sunlight()*lit)+reflectance(base,n,normalize(view),sun)*sunlight()*lit;
     if(dot(lampAxis,lampAxis)>.5){
         c+=beam(world,lampLeft,base,n,normalize(view))+beam(world,lampRight,base,n,normalize(view));
         if(kind==32 && dot(n,lampAxis)>.2 && min(distance(world,lampLeft),distance(world,lampRight))<.15)

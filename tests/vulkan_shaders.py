@@ -26,7 +26,7 @@ def sources(name):
 vertex, fragment = sources("shaders.hpp")
 fragment += sources("smoke_shader.hpp")[0]
 varyings = ["surfaceDetail", "surfaceNormal", "particleInfo", "passCoord", "colour", "kind"]
-textures = ["shadowMap", "sheet", "opaqueDepth", "turbulence", "medium", "curlField", "terrainMaps", "radiance"]
+textures = ["shadowMap", "sheet", "opaqueDepth", "turbulence", "medium", "curlField", "terrainMaps", "radiance", "treeMaps"]
 fields = {}
 uniform = re.compile(r'^uniform (\w+) ([^;]+);', re.M)
 
@@ -69,4 +69,11 @@ for stage, src in [("vert", vertex), ("frag", fragment)]:
     path = out / ("ridge." + stage)
     path.write_text(src)
     subprocess.run([compiler, "-V", "--target-env", "vulkan1.3", str(path), "-o", str(path)+".spv"], check=True)
+# The depth-only pass needs the same alpha test without binding the active shadow map as a sampler.
+path = out / "branches.frag"
+path.write_text("#version 450\nlayout(location=0) in vec4 surfaceDetail;\n"
+                "layout(location=5) flat in int kind;\n"
+                "layout(binding=9) uniform sampler2DArray treeMaps;\n"
+                "void main(){if(kind>=41 && texture(treeMaps,surfaceDetail.xyz).a<.5) discard;}\n")
+subprocess.run([compiler, "-V", "--target-env", "vulkan1.3", str(path), "-o", str(path)+".spv"], check=True)
 (out / "ridge_params.hpp").write_text("\n".join(header)+"\n")
