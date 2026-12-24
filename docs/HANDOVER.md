@@ -1,3 +1,13 @@
+# Ridge · Advanced movement · 24 December 2026
+
+Stages 1–6 use a shared **CharacterMotion** controller. See the
+[engineering notes](results/ridge-movement.md) and
+[Windows playtest](WINDOWS.md#advanced-movement). Check the tap/hold
+timing, Ctrl + wheel and the west obstacle lane on hardware. The
+patrol remains scripted. The movement order interface accepts a live
+handle and input. Doors, object handling and casualty transport await
+separate research and owner discussion.
+
 # Ridge · Physical consequences · 24 December 2026
 
 See [open follow-up tasks](TODO.md) for range tests, incomplete systems

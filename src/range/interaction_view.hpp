@@ -12,7 +12,7 @@ inline InteractionAnchor interactionAnchor(const InteractionFocus& focus,const P
                                             const Inventory& kit,const Queries& queries,Action action) {
     auto eye=player.camera();
     auto& hit=focus.hit;
-    Vec contact=eye+player.look()*hit.distance;
+    Vec contact=eye+player.gaze()*hit.distance;
     auto& nearby=focus.nearby;
     if(action==Action::equipment && !nearby.hasSource()) {
         if(focus.crate()) {
@@ -33,7 +33,7 @@ inline InteractionAnchor interactionAnchor(const InteractionFocus& focus,const P
         for(int id:nearby.ids) {
             Vec p=kit.placement(id)+Vec{0,.045f,0};
             Vec delta=p-eye;
-            float alignment=infantry::dot(player.look(),delta)/infantry::length(delta);
+            float alignment=infantry::dot(player.gaze(),delta)/infantry::length(delta);
             if(alignment>best) { best=alignment; point=p; }
         }
         return {point,InteractionAnchor::ground};

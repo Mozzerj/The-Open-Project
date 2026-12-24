@@ -96,7 +96,7 @@ See [ammunition tests](results/ridge-ammunition.md).
 Access costs follow the
 storage type. See [wearable tests](results/ridge-wearables.md). The rifle, mounted
 parts, chamber, seated magazine and rangefinder count only while carried. Pack contents contribute 25% extra
-to effective jump load only. Walking speed remains fixed. Settings are
+to effective jump, traversal and landing load. Walking speed remains fixed. Settings are
 provisional. See [inventory results](results/ridge-inventory.md).
 
 ### Weapon work
@@ -295,6 +295,16 @@ gameplay visibility field and the light does not cast new shadows.
 There is no blast damage, fragmentation simulation or structural response.
 See [particle checks](results/ridge-particles.md) and [volume checks and timing](results/ridge-volume.md).
 
+## Advanced movement
+
+The 100 Hz character controller accepts stance changes, free look,
+jump and traversal intent. **locomotion.hpp** describes the clearance
+volumes and movement path. **traversal.hpp** checks a potential crossing
+against static solids and the current character hulls. **world.hpp**
+advances a validated path, handles slopes and records landing severity.
+**player_pose.hpp** aligns hand and boot contacts for the first-person
+and world rigs. See [design, tests and limits](results/ridge-movement.md).
+
 ## Lean and prone
 
 Q and E move the viewpoint up to 43 cm along the player's local right
@@ -311,8 +321,8 @@ outside collision boxes can still intersect the view.
 Holding Z targets a 42 cm eye height and 0.85 m/s movement speed.
 Prone takes precedence over crouch and limits lean to 16 cm. Releasing
 Z under a low obstruction keeps the player down until crouch height
-fits. The controller still uses a vertical cylinder with the same radius
-in every stance. It does not simulate legs, a backpack or a weapon.
+fits. The walking cylinder has additional clearance checks for the
+pack and prone body. Rifle obstruction is evaluated separately.
 The loading bench at X −12, Z 7 has a 75 cm opening.
 
 ## Sheds and footing
@@ -387,7 +397,7 @@ The mission can override these defaults in **World::equipment**. A
 The bag marker follows the visible body section, the supply case lid
 or the visible loose item nearest the viewing axis. Ground inventory
 still includes all nearby accessible items. Aiming, observation, reloading, score review and the open
-inventory suppress the hint. **Space** uses this prompt. **V** jumps. **I** continues to open personal kit anywhere.
+inventory suppress the hint. **Space** uses this prompt. Tap **V** to jump or hold it for traversal. **I** continues to open personal kit anywhere.
 
 **RangeStock** issues each soldier a host in the same equipment store
 as the player. The source column exposes the selected host or a single

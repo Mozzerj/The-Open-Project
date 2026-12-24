@@ -16,7 +16,12 @@ inline float height_node(int ix, int iz) {
                  + .7f*std::sin(.25f*x)*std::cos(.23f*z)+.14f*std::sin(x*.91f+z*.38f));
 }
 
-inline float levelNode(int,int) { return 0; }
+inline float levelNode(int x,int z) {
+    // Isolated practice bank west of the level fixtures.
+    if(x<=-32 || x>=-20 || z<=4 || z>=20) return 0;
+    float height=z<=6 ? 3.2f : std::min(3.2f,(20-z)*.32f);
+    return height*std::min(1.f,std::min(x+32,-20-x)*.5f);
+}
 constexpr Terrain gridTerrain{levelNode,114.f};
 constexpr Terrain ridgeTerrain{height_node,114.f};
 
@@ -251,9 +256,17 @@ struct Scene : Shapes<SceneOutput> {
     void gridBay() {
         world.injuryDrill=true;
         world.casualty=true;
-        // A single plane for both sight and support. The grid is shaded
-        // in metres, independent of tessellation or graphics settings.
-        quad({-400,0,-400},{400,0,-400},{400,0,400},{-400,0,400},rgb(0x697681),16);
+        // Replace one patch of the grid with the same bank used for support.
+        auto floor=[&](float x,float z,float u,float v) {
+            quad({x,0,z},{u,0,z},{u,0,v},{x,0,v},rgb(0x697681),16);
+        };
+        floor(-400,-400,400,4);
+        floor(-400,20,400,400);
+        floor(-400,4,-32,20);
+        floor(-20,4,400,20);
+        auto node=[this](int x,int z) { return Vec{float(x),world.terrain.node(x,z),float(z)}; };
+        for(int z=4;z<20;z+=2) for(int x=-32;x<-20;x+=2)
+            quad(node(x,z),node(x+2,z),node(x+2,z+2),node(x,z+2),rgb(0x697681),16);
         rangeBay();
         constexpr unsigned slate=0x465562,light=0xc3ced0,orange=0xc28b4a,blue=0x668681;
         // Keep the existing firing lines and actor routes clear.
@@ -265,6 +278,12 @@ struct Scene : Shapes<SceneOutput> {
             block(-6.f-i*2.7f,10,2,.5f+i*.38f,.48f,blue);
             block(6.5f+i*2.5f,9-i*2.f,1.4f,1.25f+i*.44f,1.4f,orange);
         }
+        // Window and a low rail. Detection uses the same solids as
+        // every other object, with no authored traversal markers.
+        for(float x:{-7.25f,-4.75f}) block(x,4,1.1f,2.65f,.34f,light);
+        block(-6,4,1.4f,.86f,.34f,blue);
+        box(-6,2.12f,4,1.4f,.53f,.34f,light,true,17);
+        block(-10,4,2.4f,.81f,.18f,light);
         // Stairs, landing, and two doorway widths for movement tests.
         for(int i=0;i<10;++i) block(12,15-i*.42f,2.4f,(i+1)*.2f,.42f,i==9 ? orange : light);
         block(12,9.65f,2.4f,2,2.72f,orange);

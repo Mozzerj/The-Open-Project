@@ -74,12 +74,27 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     Frame base=bodyBase(p);
     float crawl=ease((1.05f-p.eye)/.63f),bend=ease((1.68f-p.eye)/.63f);
     float phase=2*pi*p.stride,walk=length(p.gait);
+    const auto& action=p.crossing;
+    float progress=action.active() ? float(action.tick)/action.duration : 0;
+    float contact=ease((progress-.06f)/.19f)*(1-ease((progress-.44f)/.17f));
+    float tuck=ease(progress/.32f)*(1-ease((progress-.58f)/.30f));
+    auto local=[&](Vec worldPoint) {
+        Vec v=worldPoint-p.camera();
+        return Vec{dot(v,p.viewRight()),dot(v,p.viewUp()),dot(v,p.look())};
+    };
     float swing=std::sin(phase), lift=std::cos(phase);
     Pose pose;
     pose.pelvis=base.at({0,.91f-.43f*bend-.29f*crawl,-.155f-.09f*bend-.585f*crawl});
+    pose.pelvis.o=pose.pelvis.o+base.y*(std::max(0.f,p.eye-1.68f)-.09f*ease((.42f-p.eye)/.14f));
     float limp=(1-p.physical.leg[lift>0 ? 1 : 0])*std::abs(lift)*walk*(1-crawl);
     pose.pelvis.o=pose.pelvis.o-base.y*(.084f*limp);
     pose.chest=pose.pelvis.at({.31f*p.lean,.085f,-.15f-.025f*bend+.175f*crawl}).pitch(.18f*bend+1.12f*crawl);
+    if(action.active()) {
+        // Move the shoulders towards the supporting palm before the
+        // trailing leg swings through. Leave the view horizon level.
+        pose.chest=pose.chest.pitch(.37f*tuck);
+        pose.chest.o=pose.chest.o+base.z*(.11f*tuck)-base.y*(.10f*tuck);
+    }
     float leanAngle=p.lean*1.1f;
     pose.chest.y=pose.chest.y*std::cos(leanAngle)+base.x*std::sin(leanAngle);
     pose.chest.x=base.x*std::cos(leanAngle)-base.y*std::sin(leanAngle);
@@ -94,13 +109,25 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
                   .125f-s*.056f+p.gait.z*step-1.76f*crawl};
         if(p.grounded && crawl<1) foot.y+=soleOffset(world,p,foot,s*.15f)*(1-crawl);
         pose.boot[i]=base.at(foot).turn(s*.15f).pitch(-.22f*s*swing*up);
+        if(action.active()) {
+            float rise=ease((progress-(i ? .26f : .12f))/.21f);
+            float release=ease((progress-(i ? .62f : .49f))/.18f);
+            Vec plant=action.start+p.lateral()*(s*.14f)+Vec{0,.105f,0};
+            Vec edge=action.edge+p.lateral()*(s*.14f)+action.direction*.085f+Vec{0,.11f,0};
+            Vec ankle=blend(plant,edge,rise);
+            ankle.y+=.12f*std::sin(pi*rise);
+            if(action.kind!=Crossing::descend) {
+                Vec contactFoot=blend(local(ankle),pose.boot[i].o,release);
+                pose.boot[i].o=blend(pose.boot[i].o,contactFoot,ease(progress/.09f));
+            }
+        }
         Vec hip=pose.pelvis.point({s*.104f,0,0});
         // Lower the leading hip on a long stride to keep the foot in reach.
         float reach=length(hip-pose.boot[i].o);
         if(reach>.895f) hip=pose.boot[i].o+(hip-pose.boot[i].o)*(.895f/reach);
         solveLeg(pose,i,hip,base.z+base.x*(s*(.56f-.29f*bend)),base.x);
         Vec shoulder=pose.chest.point({s*.2f,.43f,0});
-        bool holding=p.armed && !p.pulling() && p.physical.grip(1-i);
+        bool holding=p.armed && !action.active() && !p.pulling() && p.physical.grip(1-i);
         if (holding) {
             pose.hand[i]=i ? h.right : h.left;
             // Shoulders follow the weapon when sighting steeply up or down.
@@ -115,15 +142,38 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
                 crawlTarget=base.point({s*.3f,.085f,-.54f});
             pose.hand[i].o=blend(relaxed,crawlTarget,crawl);
         }
+        if(action.hands && p.physical.grip(1-i) && (action.hands==2 || 1-i==p.physical.trigger())) {
+            Vec lip=action.edge+p.lateral()*(s*.21f)+action.direction*.055f+Vec{0,.052f,0};
+            pose.hand[i].o=blend(pose.hand[i].o,local(lip),contact);
+            pose.hand[i]=pose.hand[i].pitch(1.25f*contact);
+        }
         Vec wrist=holding ? pose.hand[i].point({s*.016f,-.027f,-.055f}) : pose.hand[i].o;
         Vec pole=holding ? Vec{s*.5f,-1,.18f} : base.x*(s*.54f)-base.z-base.y*.35f;
         float arm=length(wrist-shoulder);
         if(arm>.687f) shoulder=wrist+(shoulder-wrist)*(.687f/arm);
         solveArm(pose,i,shoulder,wrist,pole,holding ? Vec{1,0,0} : base.x);
     }
-    pose.weapon=p.armed && !p.pulling() ? h.rifle : pose.chest.at({.185f,.31f,-.23f}).pitch(1.52f);
+    pose.weapon=p.armed && !action.active() && !p.pulling() ? h.rifle : pose.chest.at({.185f,.31f,-.23f}).pitch(1.52f);
     fracturePose(pose,p.physical,true);
     return pose;
 }
 
+// Convert the same movement rig to world joints for collision and
+// other observers. Camera X is the opposite anatomical side.
+inline Pose worldPose(const CharacterMotion& p,const World& world,float reload=0,Fittings parts={}) {
+    auto hands=handling(p,reload,parts);
+    auto pose=bodyPose(p,hands,world);
+    pose.head=Frame{};
+    auto vector=[&](Vec v){ return p.viewRight()*v.x+p.viewUp()*v.y+p.look()*v.z; };
+    auto convert=[&](Frame& f){
+        f={p.camera()+vector(f.o),vector(f.x)*(-1),vector(f.y),vector(f.z)};
+    };
+    for(auto* f:{&pose.head,&pose.chest,&pose.pelvis,&pose.weapon}) convert(*f);
+    for(auto* pair:{&pose.thigh,&pose.shin,&pose.boot,&pose.sleeve,&pose.forearm,&pose.hand}) {
+        std::swap((*pair)[0],(*pair)[1]);
+        for(auto& f:*pair) convert(f);
+    }
+    if(p.turned()) pose.head={p.camera(),p.earAxis()*(-1),p.gazeUp(),p.gaze()};
+    return pose;
+}
 } // namespace top::range::infantry

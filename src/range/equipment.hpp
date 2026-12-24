@@ -234,12 +234,12 @@ public:
         }
         return info(id).grams+12*(holdsAmmo(id) ? rounds(id) : int(chamber(id)!=0));
     }
-    int load(bool distribution=false) const {
+    int load(bool distribution=false,int host=Store::player) const {
         int total=0;
         for(int i=0;i<count();++i) {
             auto s=location[i];
-            if(s==Store::none || s==Store::ground || (s.host<0 && s.host!=Store::player)) continue;
-            if(s.host>=0 && location[s.host]!=info(s.host).socket) continue;
+            if(s==Store::none || s==Store::ground || (s.host<0 && s.host!=host)) continue;
+            if(s.host>=0 && (location[s.host].host!=host || location[s.host].slot!=info(s.host).socket.slot)) continue;
             int mass=grams(i);
             total+=mass;
             if(distribution && pocket(s) && info(s.host).socket==Store::ruck) total+=mass/4;

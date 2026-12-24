@@ -1,5 +1,5 @@
 #pragma once
-#include "player.hpp"
+#include "traversal.hpp"
 #include <span>
 #include <vector>
 
@@ -8,6 +8,11 @@ struct Terrain {
     float (&node)(int,int);
     float limit;
     // Match the two triangles emitted per two-metre cell, including negative cells.
+    Vec gradient(Vec p) const {
+        constexpr float d=.08f;
+        return {(ground(p.x+d,p.z)-ground(p.x-d,p.z))/(2*d),0,
+                (ground(p.x,p.z+d)-ground(p.x,p.z-d))/(2*d)};
+    }
     float ground(float x, float z) const {
         int i = int(std::floor(x/2))*2, j = int(std::floor(z/2))*2;
         float a = (x-i)/2, b = (z-j)/2;
@@ -91,33 +96,96 @@ struct World {
         for(const auto& b:people) sweep(b);
         p.lean=std::copysign(distance,next);
     }
-    bool tick(Player& p, Input in,std::span<const Box> people={},float loadKg=0) const {
+    bool tick(CharacterMotion& p, Input in,std::span<const Box> people={},float loadKg=0) const {
         if (in.keys & ~validKeys) return false;
         if (in.keys&reset) { p=Player{}; return true; }
-        if (in.selectRifle) p.armed=true;
-        if (in.selectOptics) p.armed=false;
-        p.observing=in.observing && !p.armed;
+        if(!p.crossing.active()) {
+            if(in.selectRifle) p.armed=true;
+            if(in.selectOptics) p.armed=false;
+        }
+        p.observing=in.observing && !p.armed && !in.freeLook && !p.turned();
         const float sensitivity=.0022f/(p.observing ? Player::zoom : 1+p.sightAlignment()*.55f);
-        p.yaw=std::remainder(p.yaw+in.mx*sensitivity,6.2831853f);
-        p.pitch=std::clamp(p.pitch-in.my*sensitivity,-1.49f,1.49f);
+        if(in.freeLook || p.crossing.active()) {
+            p.headYaw=std::clamp(p.headYaw+in.mx*.0022f,-1.72f,1.72f);
+            p.headPitch=std::clamp(p.headPitch-in.my*.0022f,-.88f,.88f);
+        } else {
+            p.headYaw-=std::clamp(p.headYaw,-.105f,.105f);
+            p.headPitch-=std::clamp(p.headPitch,-.075f,.075f);
+            p.yaw=std::remainder(p.yaw+in.mx*sensitivity,6.2831853f);
+            p.pitch=std::clamp(p.pitch-in.my*sensitivity,-1.49f,1.49f);
+        }
         auto k=in.keys;
         const auto& limits=p.physical;
+        p.impact=0;
+        if(p.stumble) { --p.stumble; k=prone; p.recovering=true; }
+        if(in.traverse && !p.stumble && !p.sliding && !p.crossing.active()) p.crossing=planCrossing(*this,p,loadKg,people);
+        if(p.crossing.active()) {
+            auto& t=p.crossing;
+            auto [at,eye]=t.sample(float(t.tick+1)/t.duration);
+            bool anchored=std::abs(support(t.edge,t.edge.y+.01f)-t.edge.y)<.01f;
+            bool landing=std::abs(support(t.end,t.end.y+.01f)-t.end.y)<.01f;
+            if(anchored && landing && limits.stand() && limits.hands()>=t.hands && passage(*this,p,at,eye,people)) {
+                p.velocity={};
+                p.grounded=false;
+                p.gait={};
+                p.stepOffset=p.lean=0;
+                p.feet=at;
+                p.eye=eye;
+                p.observing=false;
+                if(++t.tick>=t.duration) {
+                    p.feet=t.end;
+                    p.grounded=true;
+                    t={};
+                }
+                return true;
+            }
+            // A new blocker or lost grip releases the last valid pose
+            // to the usual fall solver. Never teleport to the far side.
+            t={};
+            p.grounded=false;
+            k=0;
+        }
         if(!limits.stand()) {
             k|=prone;
             p.recovering=true;
         }
         if(p.recovering && limits.stand()) k&=~(jump|sprint);
         if(!limits.athletic()) k&=~(jump|sprint);
-        float eye=(k&prone) ? .42f : (k&crouch) ? 1.05f : 1.68f;
+        // Ctrl alone is momentary. A wheel adjustment persists on release.
+        if((k&crouch) || in.stanceSteps) {
+            if(in.stanceSteps) p.adjusting=true;
+        } else {
+            if(p.ctrlHeld && !p.adjusting) p.stance=7;
+            p.adjusting=false;
+        }
+        p.ctrlHeld=(k&crouch)!=0;
+        if(in.stanceSteps) p.stance=std::clamp(p.stance+std::clamp(in.stanceSteps,-8,8),0,8);
+        if(in.keys&prone) p.stance=7;
+        int requested=(k&prone) ? 1 : (k&crouch) && !p.adjusting ? 4 : p.stance;
+        if(!limits.athletic()) requested=std::min(requested,7);
+        float eye=p.heights[requested];
+        // Anticipate a low passage over level ground. Never fold the
+        // character just because they are pushing against a wall.
+        if(p.grounded && (k&(forward|back|left|right))) {
+            Vec travel=p.ahead()*float(int(bool(k&forward))-int(bool(k&back)))+
+                       p.lateral()*float(int(bool(k&right))-int(bool(k&left)));
+            Vec probe=p.feet+travel*.45f;
+            for(auto& b:solids) if(overlaps(probe,b) && b.lo.y-p.feet.y>=.56f &&
+                                    b.lo.y-p.feet.y<eye+.14f && support(probe,p.feet.y+.22f)<=p.feet.y+.001f) {
+                while(requested>3 && p.heights[requested]+.14f>b.lo.y-p.feet.y) --requested;
+                eye=p.heights[requested];
+            }
+        }
         // Stay low under an obstruction until the next stance fits.
-        if (p.eye<1.f && eye>.42f && !clear(p.feet,1.19f)) eye=.42f;
+        if (p.eye<.70f && eye>.58f && !clear(p.feet,.96f)) eye=.42f;
         float rise=p.recovering ? .012f : .04f;
         float next_eye=p.eye+std::clamp(eye-p.eye,-.04f,rise);
         if (clear(p.feet,next_eye+.14f)) p.eye=next_eye;
         if(p.eye>=1.68f && limits.stand()) p.recovering=false;
         float f=float(bool(k&forward))-float(bool(k&back));
         float s=float(bool(k&right))-float(bool(k&left));
-        bool crawling=(k&prone) || p.eye<1.f;
+        bool crawling=requested<=2 || p.eye<.7f;
+        if(requested<6) k|=crouch;
         bool running=(k&sprint) && !(k&crouch) && !crawling && p.eye>=1.66f;
         float speed=running ? 6.4f : 3.6f;
         if ((k&crouch) || p.eye<1.05f) speed=1.8f;
@@ -140,6 +208,18 @@ struct World {
             const float fraction=accel/delta;
             v.x+=dx*fraction;
             v.z+=dz*fraction;
+        }
+        Vec slope{};
+        if(p.grounded && p.feet.y<=terrain.ground(p.feet.x,p.feet.z)+.001f)
+            slope=terrain.gradient(p.feet);
+        float grade=std::sqrt(length2(slope.x,slope.z));
+        p.sliding=grade>(p.sliding ? .74f : .94f);
+        if(p.sliding) {
+            float slide=std::min(5.f,1.5f+2.f*(grade-.74f));
+            v.x=-slide*slope.x/grade;
+            v.z=-slide*slope.z/grade;
+            k&=~jump;
+            if(grade>1.35f) p.stumble=45;
         }
         if ((k&jump) && !crawling && !(k&crouch) && p.grounded) { v.y=3.25f/(1.f+.006f*loadKg); p.grounded=false; }
         // A grounded cylinder can step onto a low tread, but must fit
@@ -166,6 +246,14 @@ struct World {
                 return axis ? std::abs(q.z-centre.z)<std::abs(p.feet.z-centre.z)
                             : std::abs(q.x-centre.x)<std::abs(p.feet.x-centre.x);
             });
+            if(q!=p.feet && (p.packed || p.eye<.88f)) {
+                auto before=p.clearance(p.feet,p.eye),after=p.clearance(q,p.eye);
+                auto newlyBlocked=[&](const Box& b) {
+                    return after.intersects(b) && !before.intersects(b);
+                };
+                occupied|=std::any_of(solids.begin(),solids.end(),newlyBlocked) ||
+                          std::any_of(people.begin(),people.end(),newlyBlocked);
+            }
             if (!occupied && clear(q,body) && (q.y<=p.feet.y || clear(raised,body))) p.feet=q;
             else velocity=0;
         }
@@ -178,7 +266,17 @@ struct World {
         if (clear(q,body)) p.feet=q;
         else v.y=0;
         p.grounded=p.feet.y<=floor;
-        if (p.grounded) v.y=0;
+        if(p.grounded) {
+            // Speed just before contact, with a small load and posture
+            // term. Ordinary jumps and stair descent remain harmless.
+            float stress=-v.y*(1+.004f*loadKg)*(crawling ? 1.12f : (k&crouch) ? .92f : 1.f);
+            p.impact=saturate((stress-5.9f)/6.f);
+            if(p.impact>0) {
+                p.stumble=20+int(100*p.impact);
+                p.recovering=true;
+            }
+            v.y=0;
+        }
         // Ease the view across discrete risers without changing collision.
         p.stepOffset=std::clamp(p.stepOffset*.75f,-.18f,.18f);
         if (std::abs(p.stepOffset)<.0001f ||

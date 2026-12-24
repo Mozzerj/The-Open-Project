@@ -1,5 +1,5 @@
 #pragma once
-#include "math.hpp"
+#include "locomotion.hpp"
 #include "inventory.hpp"
 #include "capabilities.hpp"
 
@@ -18,20 +18,55 @@ struct Input {
     Transfer transfer{};
     bool cancelWork{},testInjury{};
     Use use{};
+    int stanceSteps{};
+    bool freeLook{},vDown{},vReleased{},traverse{};
     bool operator==(const Input&) const = default;
 };
-struct Player {
+struct CharacterMotion {
     Vec feet{0,0,18}, velocity{};
     float yaw{}, pitch{-.035f}, eye=1.68f;
     bool grounded=true, observing=false;
-    bool armed{};
+    bool armed{},packed{};
+    static constexpr std::array heights{.28f,.42f,.58f,.82f,1.05f,1.28f,1.48f,1.68f,1.78f};
+    Traversal crossing{};
+    bool sliding{};
+    int stumble{};
+    float impact{};
+    int stance=7,holdTicks{};
+    bool adjusting{},ctrlHeld{};
+    // Edge-trigger a single traversal request at 180 ms. A failed hold
+    // cannot turn into a jump when the key is released.
+    void movementKeys(Input& in) {
+        if(in.vDown && holdTicks<19 && ++holdTicks==18) in.traverse=true;
+        if(in.vReleased && holdTicks<18) in.keys|=jump;
+        if(!in.vDown || in.vReleased) holdTicks=0;
+    }
+    float headYaw{},headPitch{};
+    bool turned() const { return headYaw!=0 || headPitch!=0; }
+    Vec gaze() const {
+        float angle=std::clamp(pitch+kick+headPitch,-1.54f,1.54f);
+        if(!turned()) return look();
+        return {std::sin(yaw+headYaw)*std::cos(angle),std::sin(angle),-std::cos(yaw+headYaw)*std::cos(angle)};
+    }
+    Vec earAxis() const {
+        if(!turned()) return viewRight();
+        Vec r{std::cos(yaw+headYaw),0,std::sin(yaw+headYaw)},d=gaze();
+        Vec up{-r.z*d.y,r.z*d.x-r.x*d.z,r.x*d.y};
+        return r*std::cos(lean*.61f)+up*std::sin(lean*.61f);
+    }
+    Vec gazeUp() const {
+        Vec r=earAxis(),d=gaze();
+        return {r.y*d.z-r.z*d.y,r.z*d.x-r.x*d.z,r.x*d.y-r.y*d.x};
+    }
+    Vec ahead() const { return {std::sin(yaw),0,-std::cos(yaw)}; }
+    BodyClearance clearance(Vec at,float height) const { return {at,ahead(),height,packed}; }
     float aim{},kick{},lowered{};
     bool supported{},recovering{};
     bool pulling() const {
         return !physical.stand() && eye<.46f && length2(velocity.x,velocity.z)>.0001f;
     }
     float shoulderSide() const { return physical.trigger()==1 ? -1.f : 1.f; }
-    float sightAlignment() const { return aim*(1-lowered); }
+    float sightAlignment() const { return turned() ? 0.f : aim*(1-lowered); }
     static constexpr float zoom=4;
     Vec look() const {
         float v=std::cos(pitch+kick);
@@ -60,6 +95,7 @@ struct Player {
         Vec r=viewRight(),d=look();
         return {r.y*d.z-r.z*d.y,r.z*d.x-r.x*d.z,r.x*d.y-r.y*d.x};
     }
-    bool operator==(const Player&) const = default;
+    bool operator==(const CharacterMotion&) const = default;
 };
+using Player=CharacterMotion;
 } // namespace top::range

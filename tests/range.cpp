@@ -7,12 +7,159 @@
 #include "../src/range/smoke.hpp"
 #include "../src/range/inventory_menu.hpp"
 #include <chrono>
+#include <tuple>
 #include <iostream>
 #include <stdexcept>
 
 using namespace top::range;
 using namespace std::chrono_literals;
 #define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while (false)
+
+void checkLocomotion() {
+    namespace rig=top::range::infantry;
+    Scene lane(Scene::Layout::grid,false);
+    auto& level=lane.world;
+    World flat{gridTerrain};
+    auto advance=[](const World& world,CharacterMotion& p,Input in,int n) {
+        while(n--) CHECK(world.tick(p,in));
+    };
+    CharacterMotion p;
+    for(int i=0;i<9;++i) {
+        Input adjust{crouch};
+        adjust.stanceSteps=i ? 1 : -7;
+        advance(flat,p,adjust,1);
+        advance(flat,p,{},40);
+        CHECK(p.eye==p.heights[i]);
+    }
+    Player looking;
+    looking.armed=true;
+    Input side{forward,520,55};
+    side.freeLook=true;
+    auto bore=looking.look();
+    advance(flat,looking,side,1);
+    CHECK(looking.look()==bore && looking.gaze()!=bore && looking.feet.x==0);
+    CHECK(std::abs(rig::dot(looking.gaze(),looking.earAxis()))<.00001f);
+    advance(flat,looking,{},20);
+    CHECK(looking.gaze()==bore);
+    World tunnel=flat;
+    tunnel.solids.push_back({{-2,1.38f,12},{2,2,16}});
+    Player duck;
+    advance(tunnel,duck,{forward},100);
+    CHECK(duck.feet.z<16 && duck.eye<1.25f);
+    for(auto [x,z,kind]:{std::tuple{-6.f,10.f,Crossing::step},{-8.1f,10.f,Crossing::vault},
+                         {-14.1f,10.f,Crossing::vault},{-6.f,4.f,Crossing::window},
+                         {6.5f,9.f,Crossing::mount}}) {
+        Player mover;
+        mover.packed=true;
+        mover.feet={x,0,z+(x>0 ? 1.25f : .86f)};
+        auto t=planCrossing(level,mover,12);
+        if(t.kind!=kind) std::cerr<<"Unexpected crossing "<<int(t.kind)<<" at "<<x<<","<<z<<"\n";
+        CHECK(t.kind==kind);
+        Input climb;
+        climb.traverse=true;
+        advance(level,mover,climb,1);
+        CHECK(mover.crossing.active());
+        for(int i=1;i<t.duration;++i) {
+            advance(level,mover,{},1);
+            CHECK(level.clear(mover.feet,mover.eye+.14f));
+            if(i==t.duration/3 && t.hands) {
+                auto pose=rig::worldPose(mover,level);
+                CHECK(rig::length(pose.hand[0].o-t.edge)<.28f);
+            }
+        }
+        CHECK(mover.feet==t.end && !mover.crossing.active() && mover.grounded);
+        if(kind==Crossing::mount) {
+            mover.yaw=rig::pi;
+            auto descent=planCrossing(level,mover,12);
+            CHECK(descent.kind==Crossing::descend);
+            advance(level,mover,climb,1);
+            advance(level,mover,{},100);
+            CHECK(mover.feet.y==0 && !mover.stumble);
+        }
+    }
+    // Compare clearance with and without a pack, then remove the sill.
+    World aperture=flat;
+    aperture.solids={{{-1,0,17},{1,.86f,17.4f}},{{-1,1.97f,17},{1,3,17.4f}}};
+    Player unloaded;
+    auto opening=planCrossing(aperture,unloaded,0);
+    CHECK(opening.kind==Crossing::window);
+    unloaded.packed=true;
+    CHECK(!planCrossing(aperture,unloaded,12).active());
+    unloaded.packed=false;
+    unloaded.crossing=opening;
+    advance(aperture,unloaded,{},5);
+    aperture.solids.clear();
+    advance(aperture,unloaded,{},1);
+    CHECK(!unloaded.crossing.active() && unloaded.feet.z>17.4f);
+
+    Player at;
+    at.feet={-14.1f,0,10.86f};
+    CHECK(!planCrossing(level,at,80).active());
+    at.physical.arm[0]=0;
+    CHECK(!planCrossing(level,at,0).active());
+    at.physical.arm[0]=1;
+    auto t=planCrossing(level,at,0);
+    Box occupied{t.end-Vec{.3f,0,.3f},t.end+Vec{.3f,1.8f,.3f}};
+    CHECK(!planCrossing(level,at,0,{&occupied,1}).active());
+    at.crossing=t;
+    advance(level,at,{},12);
+    at.physical.arm[0]=0;
+    advance(level,at,{},70);
+    CHECK(!at.crossing.active() && at.grounded && at.feet.z>10);
+    World rail=flat;
+    rail.solids.push_back({{-3,0,8},{-1.7f,.86f,8.25f}});
+    rig::Actors cast;
+    Player observer;
+    bool crossed=false;
+    for(int i=0;i<300;++i) {
+        CHECK(cast.tick(rail,observer,{}));
+        auto& patrol=cast.get(rig::patrolId);
+        crossed|=patrol.motion && patrol.motion->crossing.active();
+    }
+    CHECK(crossed && cast.get(rig::patrolId).feet().z>8.6f);
+    Input stance{crouch};
+    rig::MotionOrder order{cast.handle(rig::guardId),stance};
+    for(int i=0;i<30;++i) CHECK(cast.tick(rail,observer,{},0,nullptr,{&order,1}));
+    CHECK(cast.get(rig::guardId).motion->eye==1.05f);
+    Player hill;
+    hill.feet={-26,1.6f,5};
+    advance(level,hill,{},1);
+    CHECK(hill.sliding && hill.feet.z<5 && hill.stumble);
+    RangeState fall;
+    fall.player.feet.y=4;
+    fall.player.grounded=false;
+    for(int i=0;i<95;++i) CHECK(fall.tick(level,lane.collision,{}));
+    CHECK(fall.player.grounded && fall.player.stumble && !fall.health.wounds.empty());
+    // Batched hold, blocked trigger, release without an extra jump.
+    World testBay=flat;
+    testBay.solids.push_back({{-1,0,17},{1,.8f,17.35f}});
+    Simulation test(testBay,lane.collision);
+    Input vault;
+    vault.vDown=true;
+    vault.selectRifle=true;
+    for(int i=0;i<3;++i) CHECK(test.pump(60ms,vault));
+    CHECK(test.player().crossing.active());
+    vault.fire=true;
+    CHECK(test.pump(50ms,vault) && !test.weapon().shots);
+    vault.fire=false;
+    for(int i=0;i<20;++i) CHECK(test.pump(60ms,vault));
+    vault.vReleased=true;
+    vault.vDown=false;
+    CHECK(test.pump(10ms,vault) && test.player().grounded && test.player().feet.z<17);
+    CHECK(test.verify());
+    Simulation sim(level,lane.collision);
+    Input tap;
+    tap.vReleased=true;
+    CHECK(sim.pump(10ms,tap) && !sim.player().grounded);
+    tap.keys=reset;
+    CHECK(sim.pump(10ms,tap));
+    Input hold;
+    hold.vDown=true;
+    for(int i=0;i<25;++i) CHECK(sim.pump(10ms,hold));
+    hold.vDown=false;
+    hold.vReleased=true;
+    CHECK(sim.pump(10ms,hold) && sim.player().grounded && sim.verify());
+}
 
 void checkAnimation() {
     namespace rig=top::range::infantry;
@@ -1807,6 +1954,7 @@ int main() {
     checkSelfCare();
     checkResponses();
     checkFirstPerson();
+    checkLocomotion();
     checkAnimation();
     std::vector<Clip> bank;
     for(int i=0;i<int(Cue::count);++i) {

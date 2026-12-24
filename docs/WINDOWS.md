@@ -10,6 +10,37 @@ You need Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK and OpenGL 3.3 graphics support. No separate
 OpenGL SDK is needed. Python 3.10+ is optional for additional tests.
 
+## Advanced movement
+
+Start the default grid with `.\Windows-Test.bat`. Use **F9** between
+tests. The starting view looks along the firing lanes.
+
+1. Hold **Ctrl**, scroll down and up in steps and release it. Check the
+   chosen height persists. Press and release **Ctrl** without scrolling
+   to return to standing. Hold **Z** to crawl under a low bench. Release
+   it beneath the bench and check that standing waits for clearance.
+2. Walk straight and hold **Left Alt** while looking sideways. Your
+   shoulders, rifle and travel should stay on course. Release to centre.
+   Check that Alt+Tab and returning to the game leave no key stuck.
+3. Tap **V** in the open to jump. Face the low walls ahead and left,
+   stop about half a metre from the face and hold **V**. Release after
+   movement starts. Check for hand placement and feet passing through
+   the wall. Holding V in the open should not produce a jump on release.
+4. Beyond the walls, try the narrow rail and the window. Face the opening
+   squarely. Try the wide block on the right, turn around near the edge
+   and hold **V** to descend. Try the tallest blocks and a blocked corner.
+   A rejected attempt should leave you on the original side.
+5. Press **F8** once. Compare the waist-high rail with a high two-hand
+   climb. Reset and repeat with both arms. Check that firing, reloading
+   and treatment cannot run during a crossing.
+6. Walk left from spawn about 26 grid squares to the bank, then forward
+   up the gentle incline. Descend the steep far face. Check for sliding,
+   going low and recovering. Compare a normal jump with walking off the
+   high stair landing. Look in inventory for any injury.
+7. Exit with **Esc** and check the replay verdict in Windows-Test.log.
+   Report the obstacle, approach direction, stance, pack and injury state
+   for any snag, camera jump or missed input.
+
 ## Inventory layout
 
 Press **I** beside the supply case. Compare the [layout](ridge-inventory.jpg)

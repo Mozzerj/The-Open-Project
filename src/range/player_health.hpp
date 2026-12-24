@@ -10,19 +10,7 @@ inline infantry::Body playerBody(const Player& p,const World& world,const Invent
     Body body{};
     body.host=Store::player;
     body.kit=Kit::read(kit,Store::player);
-    auto hands=handling(p,reload,kit.fittings());
-    auto& pose=body.joints;
-    pose=bodyPose(p,hands,world);
-    pose.head=Frame{};
-    auto vector=[&](Vec v){ return p.viewRight()*v.x+p.viewUp()*v.y+p.look()*v.z; };
-    auto convert=[&](Frame& f){
-        f={p.camera()+vector(f.o),vector(f.x)*(-1),vector(f.y),vector(f.z)};
-    };
-    for(auto* f:{&pose.head,&pose.chest,&pose.pelvis,&pose.weapon}) convert(*f);
-    for(auto* pair:{&pose.thigh,&pose.shin,&pose.boot,&pose.sleeve,&pose.forearm,&pose.hand}) {
-        std::swap((*pair)[0],(*pair)[1]);
-        for(auto& f:*pair) convert(f);
-    }
+    body.joints=worldPose(p,world,reload,kit.fittings());
     return body;
 }
 inline bool canReach(const infantry::Physiology& v,Site site) {

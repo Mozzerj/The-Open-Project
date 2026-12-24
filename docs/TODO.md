@@ -1,10 +1,16 @@
 # Ridge follow-up tasks
 
-Open work after [physical consequences](results/ridge-capabilities.md).
+Open work after [advanced movement](results/ridge-movement.md).
 These tasks record gaps and ideas for discussion. Research and agree each
 change with the owner before implementation.
 
 ## Verify the current build
+
+- [ ] Check [movement on Windows](WINDOWS.md#advanced-movement), especially
+  Ctrl + wheel, free look, grip reach and landing feel.
+- [ ] Refine close-up hand and boot contacts and test additional collision
+  shapes and moving anchors when those shapes and vehicles are available.
+- [ ] Research controlled doors and movable objects before stage 7.
 
 - [ ] Run the [Windows drill](WINDOWS.md#physical-consequences). Check ledge
   support, interrupted reloads, both arms, crawling, recovery and replay.

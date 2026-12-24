@@ -79,15 +79,24 @@ struct FirstPerson {
             int k=4+i*6;
             append(parts[k+3],pose.sleeve[i]);
             append(parts[k+4],pose.forearm[i]);
-            bool holding=p.armed && !p.pulling() && p.physical.grip(1-i);
+            bool holding=p.armed && !p.crossing.active() && !p.pulling() && p.physical.grip(1-i);
             auto& glove=!i && p.physical.trigger()==1 ? leftTrigger : gloves[i];
             append(holding ? glove : parts[k+5],pose.hand[i]);
         }
-        if(p.armed && !p.pulling()) {
+        if(p.armed && !p.crossing.active() && !p.pulling()) {
             append(fittings.reflex ? rifle : bare,h.rifle);
             if(fittings.brake) append(brake,h.rifle);
             if(fittings.grip) append(grip,h.rifle);
             if(showMagazine) append(mag,h.mag);
+        }
+        if(p.turned()) {
+            Vec right=p.viewRight(),up=p.viewUp(),forward=p.look();
+            Vec x=p.earAxis(),y=p.gazeUp(),z=p.gaze();
+            for(auto& vertex:mesh) {
+                auto a=vertex.pos;
+                auto v=right*a.x+up*a.y+forward*a.z;
+                vertex.pos={dot(v,x),dot(v,y),dot(v,z)};
+            }
         }
         return lowerCount;
     }

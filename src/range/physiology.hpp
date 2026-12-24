@@ -153,6 +153,12 @@ struct Patient {
         vitals.injure(w);
         if(w.constricted && vitals.life!=Life::dead) vitals.bleeding-=w.loss;
     }
+    void landing(float impact,float stride) {
+        if(impact<=0 || vitals.life==Life::dead) return;
+        int side=stride<.5f ? 1 : -1;
+        add({Part::shin,side,{0,-.32f,0},{0,-.24f,0},impact>.53f ? unsigned(bone) : 0u,impact,0});
+        if(impact>.8f) add({Part::pelvis,0,{},{},bone,impact*.45f,0});
+    }
     int candidate(Site site,Action a) const {
         int best=-1;
         for(int i=0;i<int(wounds.size());++i) {

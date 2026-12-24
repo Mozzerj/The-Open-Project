@@ -36,6 +36,7 @@ struct Soldier {
     int contacts{};
     Response reaction{};
     bool waiting{};
+    std::optional<CharacterMotion> motion{};
     bool operator==(const Soldier&) const = default;
     // Stationary range placement, independent of hit reactions and health.
     Pose pose() const {
@@ -55,9 +56,10 @@ struct Soldier {
         }
         return p;
     }
-    Vec feet() const { return anchor(role,phase); }
+    Vec feet() const { return motion ? motion->feet : anchor(role,phase); }
     Box hull() const {
         Vec at=feet();
+        if(motion) return {at-Vec{.32f,0,.32f},at+Vec{.32f,motion->eye+.14f,.32f}};
         if(role==Role::casualty) return {at-Vec{.48f,0,.9f},at+Vec{.48f,.55f,.99f}};
         return {at-Vec{.31f,0,.31f},at+Vec{.31f,1.86f,.31f}};
     }

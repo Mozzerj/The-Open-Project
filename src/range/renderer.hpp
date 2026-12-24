@@ -344,8 +344,8 @@ public:
             uploadedRevision=frame.actorRevision;
         }
         auto at=p.camera();
-        auto axis=p.viewRight();
-        auto look=p.look();
+        auto axis=p.earAxis();
+        auto look=p.gaze();
         Viewport(0,0,width,height);
         Uniform3f(eye,at.x,at.y,at.z);
         Uniform3f(direction,look.x,look.y,look.z);
@@ -443,11 +443,11 @@ public:
             Uniform1i(mode,4);
             DrawArrays(triangles,0,lowerCount);
             // Keep sleeves and weapon together in front of the carrier.
-            if(p.armed && !p.pulling()) Clear(depth_bit);
+            if(p.armed && !p.crossing.active() && !p.pulling()) Clear(depth_bit);
             DrawArrays(triangles,lowerCount,int(local.size())-lowerCount);
             BindVertexArray(vao);
         }
-        if (p.armed && !p.pulling()) {
+        if (p.armed && !p.crossing.active() && !p.pulling() && !p.turned()) {
             if (gun.flash) particles(7,1);
             Disable(depth_test);
             Uniform1i(mode,5);

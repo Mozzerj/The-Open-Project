@@ -24,7 +24,7 @@ struct GroundItems {
         float dist=infantry::length(d);
         if(dist>2.15f || dist<.001f) return false;
         Vec ray=d*(1/dist);
-        if(looking && infantry::dot(player.look(),ray)<.94f) return false;
+        if(looking && infantry::dot(player.gaze(),ray)<.94f) return false;
         return queries.trace(player.camera(),ray,dist-.01f).distance<0;
     }
     Nearby nearby() const {

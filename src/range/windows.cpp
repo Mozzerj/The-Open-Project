@@ -12,6 +12,7 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
+int stanceWheel{};
 InventoryMenu inventoryMenu;
 bool review=false, pip=true, muted=false;
 bool running=true, focused=false, captured=false, restart=true;
@@ -23,6 +24,7 @@ void require(bool ok,const char* operation) {
 void capture(HWND window,bool enabled) {
     bool cancel=controls.cancelWork || inventoryMenu.open || inventoryMenu.selector.busy;
     controls={};
+    stanceWheel=0;
     controls.cancelWork=cancel;
     inventoryMenu={};
     review=false;
@@ -115,7 +117,11 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             else if (!review) controls.fire=true;
             return 0;
         case WM_MOUSEWHEEL:
-            if(captured && !review) inventoryMenu.selector.wheel(short(HIWORD(key)));
+            if(captured && !review && (LOWORD(key)&MK_CONTROL)) {
+                stanceWheel+=short(HIWORD(key));
+                controls.stanceSteps+=stanceWheel/WHEEL_DELTA;
+                stanceWheel%=WHEEL_DELTA;
+            } else if(captured && !review) inventoryMenu.selector.wheel(short(HIWORD(key)));
             return 0;
         case WM_RBUTTONDOWN:
             if(inventoryMenu.selector.busy || controls.use.action!=Action::none) {
@@ -138,6 +144,14 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             }
             break;
         }
+        case WM_SYSKEYDOWN:
+        case WM_SYSKEYUP:
+            if(key==VK_MENU && !(data&(1L<<24))) {
+                controls.freeLook=msg==WM_SYSKEYDOWN && captured && !inventoryMenu.open;
+                return 0;
+            }
+            if(key==VK_F4 || !controls.freeLook) break;
+            return events(window,msg==WM_SYSKEYDOWN ? WM_KEYDOWN : WM_KEYUP,key,data);
         case WM_KEYDOWN:
             if (key==VK_ESCAPE && !(data&(1L<<30))) running=false;
             if (captured && (key=='I' || (key==VK_SPACE && inventoryMenu.canInteract && !review)) && !(data&(1L<<30))) {
@@ -160,7 +174,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (captured) {
                 controls.keys|=key_for(key);
                 if (!(data&(1L<<30))) {
-                    if (key=='V') controls.keys|=jump;
+                    if (key=='V') controls.vDown=true;
                     if (key=='1' || key=='2') {
                         controls.selectRifle=key=='1';
                         controls.selectOptics=key=='2';
@@ -180,6 +194,9 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             }
             return 0;
         case WM_KEYUP:
+            if(key==VK_MENU) controls.freeLook=false;
+            if(key=='V' && controls.vDown) { controls.vDown=false; controls.vReleased=true; }
+            if(key==VK_CONTROL) stanceWheel=0;
             if (key=='T') review=false;
             controls.keys&=~key_for(key);
             return 0;
@@ -235,7 +252,7 @@ void play(HWND window,HDC dc,Scene::Layout layout) {
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  Space interact  /  V jump  /  I inventory  /  F6 freeze  /  F7 soldiers  /  T scores  /  M mute  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  Space interact  /  V tap jump, hold climb  /  I inventory  /  F6 freeze  /  F7 soldiers  /  T scores  /  M mute  /  Tab releases mouse");
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }

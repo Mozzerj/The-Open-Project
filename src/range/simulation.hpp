@@ -15,7 +15,7 @@ struct RangeState {
     Inventory inventory;
     Result lastTransfer{};
     Hit interactionHit(const World& world,const Sight& geometry) const {
-        return Queries{world,geometry,actors.view()}.trace(player.camera(),player.look(),2.15f);
+        return Queries{world,geometry,actors.view()}.trace(player.camera(),player.gaze(),2.15f);
     }
     bool crateInReach(const World& world,const Sight& geometry) const {
         auto hit=interactionHit(world,geometry);
@@ -134,7 +134,7 @@ struct RangeState {
         std::optional<Vec> drop;
         if(weapon.discard && weapon.loading==Rifle::removeAt+1)
             drop=loose(world,geometry).place(inventory.seated());
-        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.pulling()))
+        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.pulling() || player.crossing.active() || player.stumble))
             flight.launch(shot->position,shot->velocity,shot->ammo);
         flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
@@ -169,6 +169,7 @@ struct RangeState {
             }
             const auto& v=health.vitals;
             player.physical=v.capabilities();
+            player.packed=inventory.first(Store::ruck)>=0;
             if(!player.physical.conscious) {
                 bool toggle=in.toggleFreeze;
                 in={};
@@ -186,7 +187,18 @@ struct RangeState {
                 player.armed=false;
             }
         }
-        if(!actors.tick(world,player,in,(in.keys&jump) ? inventory.load(true)*.001f : 0,&inventory)) return false;
+        player.movementKeys(in);
+        bool crossing=player.crossing.active();
+        if(care.active() || inventory.work.active() || weapon.loading || in.transfer.id!=-1 || in.use.action!=Action::none)
+            in.traverse=false;
+        float mass=(in.keys&jump) || in.traverse || !player.grounded ? inventory.load(true)*.001f : 0;
+        if(!actors.tick(world,player,in,mass,&inventory)) return false;
+        health.landing(player.impact,player.stride);
+        if(crossing || player.crossing.active() || player.stumble) {
+            in.fire=in.reload=in.observing=in.selectRifle=in.selectOptics=false;
+            in.cancelWork=true;
+            player.observing=false;
+        }
         if(in.keys&reset) {
             care={};
             weapon={};

@@ -2,6 +2,7 @@
 #include "world.hpp"
 #include "soldier.hpp"
 #include "collapse.hpp"
+#include "player_pose.hpp"
 #include "../changes.hpp"
 
 namespace top::range::infantry {
@@ -22,8 +23,10 @@ struct ActorSnapshot {
     bool operator==(const ActorSnapshot&) const = default;
 };
 
-// Sparse history stays out of the packed, trivially copyable movement rows.
+struct MotionOrder { Handle target; Input intent; };
+// Sparse history and pose cache stay out of the packed movement rows.
 struct Medical {
+    std::optional<Pose> driven{};
     Patient patient;
     Collapse fall;
     float stride{};
@@ -42,7 +45,7 @@ struct Medical {
     // Keep the downed patrol on its existing route. Translate both Verlet
     // samples together so a later collapse inherits no artificial impulse.
     bool pull(Soldier& s,const World& world,Box hull,BodyView view,Handle self,const Player& player) {
-        if(s.role!=Role::patrol || !fall.settled || fall.rising) return false;
+        if(s.motion || s.role!=Role::patrol || !fall.settled || fall.rising) return false;
         float speed=patient.vitals.capabilities().crawlSpeed();
         if(!speed) return false;
         stride+=speed/(.59f*100/strideTicks);
@@ -68,6 +71,7 @@ struct Medical {
         return true;
     }
     Pose pose(const Soldier& s) const {
+        if(driven) return fall.active() ? fall.pose(*driven) : *driven;
         Pose p=s.pose();
         // Contact changes physiology immediately. Motion starts on the next
         // time step, so a second contact at this instant sees the same pose.
@@ -202,7 +206,7 @@ public:
     }
     const MedicalRoster& medical() const { return conditions; }
     const Medical& condition(PersistentId id) const { return conditions[handle(id).slot]; }
-    int footPhase() const { return active && !condition(patrolId).fall.active() ? get(patrolId).phase : -1; }
+    int footPhase() const { return active && !get(patrolId).motion && !condition(patrolId).fall.active() ? get(patrolId).phase : -1; }
     BodyView view() const {
         if(!active) return {};
         return {std::span<const Body>(published).first(count),published.front().handle.world,revision};
@@ -234,7 +238,8 @@ public:
         publish();
         return id;
     }
-    bool tick(const World& world,Player& p,Input in,float loadKg=0,const Inventory* resetStock=nullptr) {
+    bool tick(const World& world,Player& p,Input in,float loadKg=0,const Inventory* resetStock=nullptr,
+              std::span<const MotionOrder> orders={}) {
         if(in.keys&~validKeys) return false;
         if(in.keys&reset) {
             if(resetStock) restart(*resetStock);
@@ -275,6 +280,7 @@ public:
             }
             if(!state.canStand() && !state.fall.active()) state.fall.start(body.joints,{});
             if(state.fall.active()) {
+                if(next.motion) next.motion->crossing={};
                 bool recover=patient.vitals.awake() && state.canStand() &&
                              world.clear(next.feet(),1.86f) && !overlaps(next.hull(),p);
                 bool moved=state.fall.tick(world,recover,next.kit.bag>=0);
@@ -282,6 +288,49 @@ public:
                     moved=state.pull(next,world,body.hull,view(),body.handle,p);
                 if(moved || next!=current || state.access(next.subject)!=body.subject)
                     store.set(body.handle,next);
+                continue;
+            }
+            // A controller can submit the same intent as a local client.
+            // Only the uncommanded range fixture uses the authored route.
+            auto command=std::find_if(orders.begin(),orders.end(),[&](const MotionOrder& o) {
+                return o.target==body.handle;
+            });
+            auto drive=[&](Input intent,bool probe) {
+                auto& m=next.motion.emplace(current.motion.value_or(CharacterMotion{}));
+                if(!current.motion) {
+                    m.feet=current.feet();
+                    m.yaw=current.role==Role::guard ? -.48f : current.phase<800 ? pi : 0.f;
+                }
+                m.physical=patient.vitals.capabilities();
+                m.packed=next.kit.bag>=0;
+                m.armed=next.kit.rifle>=0 && m.physical.hands();
+                m.movementKeys(intent);
+                intent.keys&=validKeys&~reset;
+                intent.selectOptics=intent.selectRifle=false;
+                auto obstacles=bodies;
+                obstacles[body.handle.slot]={p.feet-Vec{.32f,0,.32f},p.feet+Vec{.32f,p.eye+.14f,.32f}};
+                float mass=resetStock ? resetStock->load(true,next.host)*.001f : 0;
+                world.tick(m,intent,std::span<const Box>(obstacles).first(count),mass);
+                if(probe && !m.crossing.active()) { next.motion.reset(); return false; }
+                patient.landing(m.impact,m.stride);
+                state.driven=worldPose(m,world);
+                next.waiting=false;
+                return true;
+            };
+            if(command!=orders.end() || current.motion) {
+                Input intent;
+                if(command!=orders.end()) intent=command->intent;
+                else if(current.role==Role::patrol && !current.motion->crossing.active()) {
+                    auto& m=*current.motion;
+                    if((m.ahead().z>0 && m.feet.z>=13.55f) || (m.ahead().z<0 && m.feet.z<=6.7f))
+                        intent.mx=1428;
+                    else {
+                        intent.keys=forward;
+                        intent.traverse=m.velocity.z==0;
+                    }
+                }
+                drive(intent,false);
+                store.set(body.handle,next);
                 continue;
             }
             auto blocked=[&](int phase) {
@@ -298,6 +347,12 @@ public:
                 next.waiting=blocked(phase);
                 if(!next.waiting && next.phase%strideTicks==0)
                     next.waiting=blocked((next.phase+strideTicks)%cycleTicks);
+            }
+            if(next.waiting && next.role==Role::patrol && next.phase%strideTicks==0 &&
+               !world.clear(anchor(next.role,(next.phase+strideTicks)%cycleTicks),1.86f)) {
+                Input attempt;
+                attempt.traverse=true;
+                if(drive(attempt,true)) { store.set(body.handle,next); continue; }
             }
             if(!next.waiting && (next.role!=Role::patrol || state.advanceStride(current.phase))) next.phase=phase;
             if(next!=current) store.set(body.handle,next);

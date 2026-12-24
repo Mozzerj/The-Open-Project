@@ -87,8 +87,8 @@ inline Ears spatialise(const Player& listener,Vec source,float level) {
     Vec d=source-listener.camera();
     float distance=distanceTo(d);
     Vec unit=d*(1/std::max(distance,.001f));
-    float pan=std::clamp(dotAudio(unit,listener.viewRight()),-1.f,1.f);
-    float behind=std::max(0.f,-dotAudio(unit,listener.look()));
+    float pan=std::clamp(dotAudio(unit,listener.earAxis()),-1.f,1.f);
+    float behind=std::max(0.f,-dotAudio(unit,listener.gaze()));
     float below=std::max(0.f,-dotAudio(unit,listener.viewUp()));
     float gain=level*(1-.22f*behind)/(1+.035f*distance);
     Ears result;

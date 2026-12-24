@@ -55,7 +55,8 @@ public:
             input.use={};
             input.testInjury=false;
             input.cancelWork=false;
-            input.mx=input.my=0;
+            input.mx=input.my=input.stanceSteps=0;
+            input.vReleased=input.traverse=false;
             input.keys &= ~(jump|reset);
             return true;
         });

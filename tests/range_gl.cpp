@@ -496,6 +496,28 @@ int main(int argc,char** argv) try {
         auto clear=show(31);
         bay.draw({},w,h,true,{}, {},false,test.actors().view());
         CHECK(clear==bay.capture(w,h));
+        {
+            Player crossing;
+            crossing.feet={-6,0,4.86f};
+            crossing.pitch=-.48f;
+            crossing.packed=crossing.armed=true;
+            auto drawCrossing=[&] {
+                bay.draw(crossing,w,h,true,weaponView(test.weapon(),test.inventory()));
+                return bay.capture(w,h);
+            };
+            auto before=drawCrossing();
+            Input hold;
+            hold.traverse=true;
+            CHECK(lane.world.tick(crossing,hold));
+            CHECK(crossing.crossing.kind==Crossing::window);
+            for(int i=0;i<24;++i) CHECK(lane.world.tick(crossing,{}));
+            auto during=drawCrossing();
+            CHECK(before!=during && drawCrossing()==during);
+            auto bore=crossing.look();
+            CHECK(lane.world.tick(crossing,{0,460,0}));
+            CHECK(crossing.look()==bore && drawCrossing()!=during);
+            if(argc>56) save(argv[56],during);
+        }
         // Exercise the same inventory, pointer and replay path as Windows.
         idle.keys=reset;
         local.frame(std::chrono::milliseconds(10),idle,silent,false,w,h,true,false);

@@ -174,7 +174,13 @@ additional tests after the window closes. No asset downloads are needed.
 Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
 left or right. The view tilts and dips while your feet stay planted.
-**Space** interacts, **V** jumps, **F8** runs a grid injury trial, **F9** resets, **Tab** releases the mouse,
+Hold **Left Alt** to look around independently of the rifle. Use
+**Ctrl + wheel** to adjust your height through nine positions. Tap
+**V** to jump or hold **V** near an edge to cross it. The window and
+rail are beyond the low walls to the left of spawn. See the
+[movement walkthrough](docs/WINDOWS.md#advanced-movement).
+
+**Space** interacts, **F8** runs a grid injury trial, **F9** resets, **Tab** releases the mouse,
 and **Esc** closes the window and checks the replay.
 
 [Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)
