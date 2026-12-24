@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 29**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 30**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
@@ -30,6 +30,47 @@ replaces Performance.csv in the project directory. Keep it with
 Windows-Test.log. Nothing is transmitted. Frame intervals include presentation
 and the existing 120 Hz ceiling. Vulkan uses FIFO presentation. See the
 [measurement notes](results/crew.md) before comparing logs.
+
+## Automatic benchmark
+
+From PowerShell in the repo root, run `git pull --ff-only` and then
+`.\Windows-Test.bat benchmark`. Use Vulkan. Leave the window foreground
+and let the script drive until the launcher finishes. Esc cancels the run.
+It renders 4,356 frames at 1920×1080. Allow about 73 seconds at 60 FPS
+plus builds, loading, and tests. The script uses two 10 ms simulation
+ticks per frame so a faster monitor cannot change the input sequence.
+FIFO presentation still applies. It skips the normal 120 Hz sleep.
+
+The eight phases cover the grid without infantry, active soldiers, a
+forest turn, magnified optics, boarding, departure, the muddy track and
+a camera pass back over the ruts. The script positions the character
+beside the door, then operates the panels, climbs, walks and takes the
+driver seat through the ordinary interaction and physics code. It selects
+low range, differential lock and reduced tyre pressure for the drive.
+
+Keep these files together before launching again. The logs are local.
+
+- **Windows-Test.log** records the commit, device, tests and phase summaries.
+  Look for **Benchmark complete**.
+- **Benchmark.csv** gives frame ranges, mean, P95, P99, worst time, frames
+  over 33.33 ms and final vehicle z per phase. Timings cover simulation
+  through present. Scene loading between phases is excluded.
+- **Performance.csv** provides the usual per-second summary. During the
+  benchmark the interval is the measured frame workload.
+- **Frames.csv** records CPU scopes in ms, tick count, pending simulation
+  time, mapped upload bytes, section and collision patch counts, Vulkan
+  buffer/image allocations and GPU pass timings. Scopes overlap. Match
+  GPU samples to gpuFrame, usually two submissions earlier. A negative
+  GPU time means unavailable. Normal play reports the preceding frame
+  interval including the limiter. The benchmark reports current frame time.
+- **Traction.csv** samples the last simulated step every fifth frame when
+  the vehicle is active. Each wheel records load, grip, slip, rut depth
+  in mm, packing and churn. Material IDs 5, 6 and 7 mean wet, mud and deep.
+  Rolling and belly are vehicle resistance coefficients repeated per wheel.
+
+For a manual bogging incident, save the benchmark files first. Then run
+`.\Windows-Test.bat finland`, drive as usual and exit after the incident.
+Keep the new logs separately and note roughly when it happened.
 
 ## Finland winter drive
 
@@ -150,7 +191,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 29 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 30 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -182,7 +223,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 29 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 30 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

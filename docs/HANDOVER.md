@@ -1,3 +1,13 @@
+# Finland 01 · Launcher 30 · 24 December 2026
+
+The approved performance pass keeps the 100 Hz simulation and mud tuning.
+See [measurements and rejected experiments](results/finland-performance.md).
+Run [the automatic Windows benchmark](WINDOWS.md#automatic-benchmark) on
+the 3060 Ti before deciding whether more renderer work or traction changes
+are justified. Preserve the benchmark logs before a manual bogging run.
+The Linux drive matched Launcher 29 at tick 6,844 with identical saved soil.
+Windows GPU timing and the original incident remain open.
+
 # Finland 01 · Launcher 29 · 24 December 2026
 
 The owner approved the 17-stage display, telemetry and BTR pass. Use

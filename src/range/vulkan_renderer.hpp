@@ -4,9 +4,10 @@
 namespace top::range::gpu {
 class Renderer : public FrameCommands, private SurfaceData {
     Params u;
-    Buffer trees;
+    Buffer fixedStore,treesStore;
+    Buffer &fixed,&trees;
     std::array<Buffer,treeGroups> locations;
-    Buffer fixed,actors,local,sprites,portraitMesh,zero;
+    Buffer actors,local,sprites,portraitMesh,zero;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
     bool grid{};
@@ -26,22 +27,86 @@ class Renderer : public FrameCommands, private SurfaceData {
         prepare(data);
         b.upload(host,staging.data(),staging.size()*sizeof(LitVertex));
     }
+    void immutable(Buffer& target,const Mesh& data,bool rigid=false) {
+        if(data.empty()) return;
+        prepare(std::span<const Vertex>(data));
+        if(rigid) for(auto& v:staging) v.source.pattern=v.source.pos;
+        using B=vk::BufferUsageFlagBits;
+        auto bytes=staging.size()*sizeof(LitVertex);
+        target.allocate(host,bytes,B::eVertexBuffer|B::eTransferDst,true);
+        if(transferCount==transfers.size()) transfers.emplace_back();
+        auto& source=transfers[transferCount++];
+        source.upload(host,staging.data(),bytes,B::eTransferSrc);
+        cmd.copyBuffer(*source.handle,*target.handle,vk::BufferCopy(0,0,bytes));
+        vk::MemoryBarrier barrier(vk::AccessFlagBits::eTransferWrite,vk::AccessFlagBits::eVertexAttributeRead);
+        cmd.pipelineBarrier(Stage::eTransfer,Stage::eVertexInput,{},barrier,nullptr,nullptr);
+    }
     void paint(Image& image,uint32_t w,uint32_t h,const void* data) {
         if(image.extent.width!=w || image.extent.height!=h) image.create(host,rgba,w,h);
         upload(image,data,std::size_t(w)*h*4);
     }
     void drawBatch(Pass pass,int mode,Buffer* mesh=nullptr,uint32_t count=3,uint32_t first=0,
-                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0) {
+                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true) {
         if(!count || !instances) return;
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
-        pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,&opaque,&noise,&density,&curl,&terrain,
+        if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,&opaque,&noise,&density,&curl,&terrain,
                                 pass==Pass::resolve ? &scene : &blank,forest ? &foliage : &terrain});
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
         counters.batch(count,instances);
         cmd.draw(count,instances,first,instanceStart);
+    }
+    struct Part { Buffer mesh; uint32_t count{}; };
+    struct Tile : Part { uint64_t generation{}; Vec centre{}; };
+    struct GroupDraw { Part* part; uint32_t first,count; };
+    std::vector<Tile> tiles;
+    std::map<const Mesh*,Part> parts;
+    std::vector<GroupDraw> batches;
+    std::vector<ParticleSprite> poses;
+    Buffer transforms;
+    unsigned modelVersion{};
+    void vehicle(const RenderFrame& f) {
+        ScopeTime timer{workStats.rigid};
+        if(modelVersion!=f.modelVersion) {
+            parts.clear();
+            modelVersion=f.modelVersion;
+        }
+        batches.clear();
+        poses.clear();
+        for(auto& draw:f.rigid) {
+            auto& part=parts[draw.mesh];
+            if(!part.count) {
+                immutable(part.mesh,*draw.mesh,true);
+                part.count=uint32_t(draw.mesh->size());
+            }
+            if(batches.empty() || batches.back().part!=&part)
+                batches.push_back({&part,uint32_t(poses.size()),0});
+            ++batches.back().count;
+            auto& p=draw.pose;
+            poses.push_back({p.o,p.x,p.y,p.z,{-1,0,0}});
+        }
+        transforms.upload(host,poses.data(),poses.size()*sizeof(ParticleSprite));
+    }
+    bool ground(const RenderFrame& f) {
+        ScopeTime timer{workStats.terrain};
+        bool changed=tiles.size()!=f.soil.size();
+        tiles.resize(f.soil.size());
+        for(size_t i=0;i<tiles.size();++i) {
+            auto& tile=tiles[i];
+            auto& s=f.soil[i];
+            if(tile.generation==s.generation) continue;
+            geometry(tile.mesh,std::span<const infantry::BodyVertex>(s.mesh));
+            tile.generation=s.generation;
+            tile.count=uint32_t(s.mesh.size());
+            auto p=s.mesh.front().pos;
+            tile.centre={p.x+4,0,p.z+4};
+            ++workStats.sections;
+            workStats.soilBytes+=tile.count*sizeof(LitVertex);
+            changed=true;
+        }
+        return changed;
     }
     void world(Pass pass) {
         int mode=pass==Pass::shadow ? 0 : 1;
@@ -53,6 +118,21 @@ class Renderer : public FrameCommands, private SurfaceData {
                       nullptr,g.instances(cascade),&locations[i],g.offset(cascade));
         }
         drawBatch(pass,mode,&actors,actorCount);
+        for(auto& b:batches)
+            drawBatch(pass,mode,&b.part->mesh,b.part->count,0,nullptr,b.count,&transforms,b.first);
+        Vec sx=infantry::unit(infantry::cross({0,1,0},u.sun)),sy=infantry::cross(u.sun,sx);
+        bool firstTile=true;
+        for(auto& tile:tiles) {
+            // 8 m squares with the full soil displacement envelope.
+            constexpr float radius=6.1f;
+            if(pass==Pass::shadow) {
+                auto m=u.maps[u.layer];
+                if(std::abs(infantry::dot(tile.centre,sx)-m[0])>m[2]+radius ||
+                   std::abs(infantry::dot(tile.centre,sy)-m[1])>m[2]+radius) continue;
+            } else if(!inView(tile.centre-u.eye,u.forwardDir,u.rightDir,u.halfFovTan,u.aspect,radius)) continue;
+            drawBatch(pass,mode,&tile.mesh,tile.count,0,nullptr,1,nullptr,0,firstTile);
+            firstTile=false;
+        }
     }
     void sunlight(const RenderFrame& f) {
         auto maps=regions(u.eye,u.sun);
@@ -61,9 +141,12 @@ class Renderer : public FrameCommands, private SurfaceData {
             actorCount=uint32_t(f.actors.size());
             revision=f.actorRevision;
             geometry(actors,f.actors);
+            vehicle(f);
         }
+        changed|=ground(f);
         for(int i=0;i<2;++i) u.maps[i]=maps[i];
-        if(!changed && maps==lastMaps && lastSun==u.sun) return;
+        mark();
+        if(!changed && maps==lastMaps && lastSun==u.sun) { mark(); mark(); return; }
         lastMaps=maps;
         lastSun=u.sun;
         shadow.change(cmd,depthTarget);
@@ -72,6 +155,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             beginPass({resolution,resolution},*layers[i]);
             world(Pass::shadow);
             endPass();
+            mark();
         }
         shadow.change(cmd,read);
     }
@@ -110,22 +194,33 @@ class Renderer : public FrameCommands, private SurfaceData {
         density.change(cmd,read);
     }
 public:
-    Renderer(Device* h,const Mesh& mesh,Forest plants={}):FrameCommands(*h) {
+    Renderer(Device* h,const Mesh& mesh,Forest plants={},Renderer* shared=nullptr):FrameCommands(*h),
+        fixed(shared ? shared->fixed : fixedStore),trees(shared ? shared->trees : treesStore) {
+        start();
         vertices=uint32_t(mesh.size());
         grid=std::any_of(mesh.begin(),mesh.end(),[](const Vertex& v){return v.material==16 || v.material==19;});
-        geometry(fixed,std::span<const Vertex>(mesh));
-        if(plants) {
-            auto models=prototypes(plants);
-            geometry(trees,std::span<const Vertex>(models));
+        if(shared) {
+            forest=shared->forest;
+            groups=shared->groups;
+        } else {
+            immutable(fixed,mesh);
+            if(plants) immutable(trees,prototypes(plants));
         }
         std::array<float,16> zeros{};
         zero.upload(host,zeros.data(),sizeof(zeros));
         shadow.create(host,depth,resolution,resolution,Usage::eDepthStencilAttachment,2);
         for(uint32_t i=0;i<2;++i)
             layers[i]=d.createImageViewUnique({{},*shadow.handle,vk::ImageViewType::e2D,depth,{},{Aspect::eDepth,0,1,i,1}});
-        start();
         textures();
         submit();
+        for(auto pass:{Pass::shadow,Pass::sky,Pass::solid,Pass::sprites,Pass::resolve,Pass::overlay})
+            pipes.pipeline(pass);
+        if(forest) pipes.pipeline(Pass::branches);
+        // Drop the large one-time transfer sources before play starts.
+        wait();
+        transfers.clear();
+        staging.clear();
+        staging.shrink_to_fit();
     }
     ~Renderer() { if(pending) (void)vkDeviceWaitIdle(d); }
     uint64_t omittedLightFrames() const { return skipped; }
@@ -141,7 +236,8 @@ public:
         u.woodland=forest!=nullptr;
         u.eye=p.camera();
         if(forest) {
-            place(u.eye,p.gaze(),float(width)/height,f.lighting.sunlight());
+            ScopeTime timerScope{workStats.visibility};
+            place(u.eye,p.gaze(),p.earAxis(),float(width)/height,f.lighting.sunlight());
             for(int i=0;i<treeGroups;++i) {
                 auto& list=groups[i].placements;
                 if(!list.empty()) locations[i].upload(host,list.data(),list.size()*sizeof(ParticleSprite));
@@ -197,6 +293,7 @@ public:
             if(f.pip) clearDepth();
             view(Player::zoom,f.pip ? diameter*.40f : 0);
         }
+        mark();
         bool armed=p.armed && !p.occupied() && !p.crossing.active() && !p.pulling();
         if(!f.local.empty()) {
             geometry(local,f.local);
@@ -206,6 +303,7 @@ public:
         }
         if(armed && !p.turned() && gun.flash) drawBatch(Pass::flash,7,nullptr,6);
         endPass();
+        mark();
         scene.change(cmd,read);
         beginPass(size,*z.view,&colour);
         drawBatch(Pass::resolve,16);
@@ -233,6 +331,7 @@ public:
     RenderStats stats(bool memory) const {
         auto result=totals();
         result.gpuMs=lastGpu;
+        result.passes=passTimes;
         if(memory) result.heapMiB=deviceMiB();
         return result;
     }

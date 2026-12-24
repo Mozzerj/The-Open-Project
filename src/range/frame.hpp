@@ -3,6 +3,7 @@
 #include <span>
 #include "mesh.hpp"
 #include "score.hpp"
+#include "soil_view.hpp"
 
 namespace top::range {
 enum class ParticleKind { dust=1, smoke, spray, clod, flash, spark, mark, soil };
@@ -43,6 +44,7 @@ struct Lighting {
     }
 };
 // Borrowed from one presentation instance through the synchronous draw.
+struct RigidDraw { const Mesh* mesh; infantry::Frame pose; };
 struct RenderFrame {
     const Player& player;
     WeaponView gun;
@@ -55,5 +57,8 @@ struct RenderFrame {
     const EffectFrame& fx;
     Lighting lighting{};
     Headlamps lamps{};
+    std::span<const RigidDraw> rigid{};
+    std::span<const SoilView::Section> soil{};
+    unsigned modelVersion{};
 };
 } // namespace top::range

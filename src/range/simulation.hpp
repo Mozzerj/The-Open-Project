@@ -140,6 +140,7 @@ struct RangeState {
         player.yaw=w.heading;
         vehicles.enabled=w.vehicles;
         vehicles.truck=w.initialVehicle;
+        vehicles.prepare(w);
     }
     explicit RangeState(Batch* workers=nullptr,bool casualty=false) : inventory(casualty),actors(workers,casualty,inventory) {}
     bool operator==(const RangeState&) const = default;

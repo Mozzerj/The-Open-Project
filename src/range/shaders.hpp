@@ -125,6 +125,13 @@ void main(){
     if(mode==0 && (kind==14 || kind==15)){gl_Position=vec4(2.,2.,2.,1.);return;}
 
     vec3 placed=position;
+#ifdef VULKAN
+    if((mode==0 || mode==1) && style.x<0.){
+        mat3 basis=mat3(variation,velocity,extent);
+        placed=centre+basis*position;
+        surfaceNormal=sign(determinant(basis))*(basis*faceNormal);
+    }
+#endif
     if(kind>=40){
         surfaceDetail=vec4(tint.xy,float(kind-40)*2.,tint.z);
         if(kind>=43) surfaceDetail.x=(.01+.98*tint.x+velocity.x)*.25;

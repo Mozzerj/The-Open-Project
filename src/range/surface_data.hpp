@@ -20,6 +20,7 @@ using Byte = unsigned char;
 struct RenderStats {
     int calls{},trees{};
     uint64_t triangles{};
+    std::array<double,5> passes{};
     double gpuMs=-1,heapMiB=-1;
     void batch(int count,int instances=1) { ++calls; triangles+=uint64_t(count/3)*instances; }
 };
@@ -76,12 +77,17 @@ struct SurfaceData {
     }
     // Draw the visible prefix, then keep a separate, nested pair of
     // sun-space lists in the same buffer. A turn cannot remove a caster.
-    void place(Vec eye,Vec forward,float aspect,Vec sun) {
+    static bool inView(Vec d,Vec forward,Vec right,float tangent,float aspect,float radius) {
+        float depth=infantry::dot(d,forward);
+        auto inside=[&](Vec axis,float slope) {
+            return std::abs(infantry::dot(d,axis))<=depth*slope+radius*std::sqrt(1+slope*slope);
+        };
+        return depth>=-radius && inside(right,tangent*aspect) && inside(infantry::cross(right,forward),tangent);
+    }
+    void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun) {
         auto maps=regions(eye,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         for(auto& g:groups) g.placements.clear();
-        float cone=.62f*std::sqrt(1+aspect*aspect);
-        float margin=std::sqrt(1+cone*cone);
         for(auto& t:*forest) {
             Vec d=t.root-eye;
             float r=length2(d.x,d.z);
@@ -100,9 +106,7 @@ struct SurfaceData {
         for(auto& g:groups) {
             auto visible=[&](const ParticleSprite& p){
                 Vec d=p.point+Vec{0,9*p.variation.x,0}-eye;
-                float depth=infantry::dot(d,forward);
-                float width=depth*cone+11*p.variation.x*margin;
-                return width>0 && infantry::dot(d,d)-depth*depth<=width*width;
+                return inView(d,forward,right,.62f,aspect,11*p.variation.x);
             };
             auto inside=[&](const ParticleSprite& p,int layer) {
                 auto m=maps[layer];

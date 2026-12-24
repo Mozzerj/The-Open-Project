@@ -14,6 +14,7 @@
 using namespace top::range;
 using namespace std::chrono_literals;
 #define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while (false)
+#include "../src/range/benchmark.hpp"
 #include "vehicles.hpp"
 #include "soil.hpp"
 

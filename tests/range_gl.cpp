@@ -91,7 +91,7 @@ int main(int argc,char** argv) try {
         for(float z:{-10.f,-35.f,-90.f,-185.f,55.f,-410.f})
             stand->push_back({{0,0,z},1,0,0});
         data.prototypes(stand);
-        data.place({0,2,0},{0,0,-1},1.8f,Lighting{}.sunlight());
+        data.place({0,2,0},{0,0,-1},{1,0,0},1.8f,Lighting{}.sunlight());
         int previous=8001;
         for(int i=0;i<4;++i) {
             auto& g=data.groups[i*variants];
@@ -99,7 +99,7 @@ int main(int argc,char** argv) try {
             previous=g.count/3;
         }
         CHECK(data.groups[variants].casters[1]==2);
-        data.place({0,2,0},{0,0,1},1.8f,Lighting{}.sunlight());
+        data.place({0,2,0},{0,0,1},{1,0,0},1.8f,Lighting{}.sunlight());
         CHECK(data.groups[variants].visible==1 && data.groups[variants].casters[1]==2);
         CHECK(data.groups[2*variants].casters[0]==0 && data.groups[2*variants].casters[1]==1);
         auto maps=SurfaceData::treePixels();
@@ -138,7 +138,18 @@ int main(int argc,char** argv) try {
         };
         auto fine=size(contact);
         CHECK(size({0,1,0})<fine && size(contact)==fine && edited.save()==snapshot);
+        auto generation=detail.generation;
+        CHECK(!detail.update(&edited,contact) && detail.generation==generation);
         auto startView=sample(16.5f);
+#ifdef TOP_VULKAN
+        workStats={};
+        CHECK(sample(16.5f)==startView && !workStats.sections && !workStats.soilBytes);
+        demo.draw(sim.player(),640,360,false,{}, {},false,{},false,{},nullptr,nullptr,{},
+                  sim.vehicle(),&edited,{16.5f});
+        (void)demo.capture(640,360);
+        CHECK(workStats.sections==edited.changed.size() && workStats.soilBytes>0);
+        CHECK(sample(16.5f)==startView);
+#endif
         auto stats=demo.stats(true);
         CHECK(stats.calls>0 && stats.triangles>0 && stats.trees>0);
         Meter meter;

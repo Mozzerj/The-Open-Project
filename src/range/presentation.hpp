@@ -26,6 +26,8 @@ class Presentation {
     Inventory lastKit;
     Objects lastObjects;
     SoilView soilView;
+    std::vector<RigidDraw> rigid;
+    unsigned modelVersion{};
     std::optional<Truck> lastVehicle;
     std::optional<UtilityModel> vehicleModel;
     std::vector<Mesh> models;
@@ -35,11 +37,19 @@ class Presentation {
     bool hadTracer{},distant{};
     VehicleType modelType{};
     Effects effects;
-    Renderer renderer;
+    Renderer primary;
+    std::unique_ptr<Renderer> secondary;
+    Renderer* active=&primary;
+    bool rotate{};
 public:
     template<class Resolver>
     Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh)
-        : world(level),geometry(sight),renderer(resolve,mesh,level.forest) {}
+        : world(level),geometry(sight),primary(resolve,mesh,level.forest) {
+#ifdef TOP_VULKAN
+        if(level.initialVehicle.spec().walkable) (void)carrierAsset();
+        if(resolve->surface) secondary=std::make_unique<Renderer>(resolve,mesh,level.forest,&primary);
+#endif
+    }
 
     void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
@@ -47,6 +57,11 @@ public:
               const Inventory* kit=nullptr,const Projectiles* flight=nullptr,ObjectView objects={},const Truck* vehicle=nullptr,const Soil* soil=nullptr,
               Lighting lighting={}) {
         if(width<=0 || height<=0) return;
+        if(rotate) {
+            active=active==&primary ? secondary.get() : &primary;
+            rotate=false;
+        }
+        auto beginPrepare=ProfileClock::now();
         bool present=!view.bodies.empty();
         bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
                                bodyVertices!=0;
@@ -70,8 +85,16 @@ public:
             infantry::length(p.camera()-vehicle->body.pose.o)>(distant ? 48.f : 56.f);
         moved|=vehicleChanged || nextDistant!=distant;
         distant=nextDistant;
-        moved|=soilView.update(soil,p.camera());
+        std::vector<RigidDraw>* draws=nullptr;
+#ifdef TOP_VULKAN
+        draws=&rigid;
+#endif
+        {
+            ScopeTime timer{workStats.soil};
+            if(soilView.update(soil,p.camera()) && !draws) moved=true;
+        }
         if(changed || moved || gearChanged) {
+            rigid.clear();
             actors.resize(bodyVertices);
             if(kit) groundModels(actors,*kit);
             if(models.size()!=objects.size()) {
@@ -83,12 +106,13 @@ public:
                 if(!vehicleModel || modelType!=vehicle->type) {
                     modelType=vehicle->type;
                     vehicleModel.emplace(modelType);
+                    ++modelVersion;
                 }
-                vehicleModel->append(actors,*vehicle,distant);
+                vehicleModel->append(actors,*vehicle,distant,draws);
                 lastVehicle=*vehicle;
             } else lastVehicle.reset();
             if(moved) lastObjects.assign(objects.begin(),objects.end());
-            for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());
+            if(!draws) for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());
             staticVertices=actors.size();
             lastKit=current;
         }
@@ -112,19 +136,21 @@ public:
                    infantry::unit(f.z-f.y*.095f)};
         }
         lighting.azimuth=world.daylight.azimuth;
-        renderer.draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
+        workStats.prepare=millisecondsSince(beginPrepare);
+        ScopeTime timer{workStats.record};
+        active->draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
-                       contacts.stream ? effects.update(contacts,&world.terrain) : empty,lighting,lamps},width,height);
+                       contacts.stream ? effects.update(contacts,&world.terrain) : empty,lighting,lamps,rigid,soilView.sections,modelVersion},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {
         auto anchor=interactionAnchor(focus,player,kit,{world,geometry,actors},selector.action());
         float progress=care.active() ? 1.f-float(care.remaining)/care.duration : focus.progress;
-        renderer.prompt(promptFor(selector,care,anchor.source),anchor.point,selector.slide,progress);
+        active->prompt(promptFor(selector,care,anchor.source),anchor.point,selector.slide,progress);
     }
-    void blackout() { renderer.blackout(); }
+    void blackout() { active->blackout(); }
     void inventory(const PanelState& state,const SelfView& view,const infantry::Patient& patient,const Care& care) {
-        renderer.inventory(state);
+        active->inventory(state);
         auto& pose=inspectionPose();
         bool changed=portrait.empty() || portraitVersion!=state.kit.revision || supports!=patient.applied;
         if(changed) {
@@ -151,18 +177,18 @@ public:
                 marks[index+3]=part.region==infantry::Region::torso ? .25f : .15f;
             }
         });
-        renderer.portrait(portrait,view,marks,changed);
+        active->portrait(portrait,view,marks,changed || secondary);
         if(!view.choice.options.size || state.selected>=0) return;
         float progress=view.busy ? 1.f-float(care.remaining)/care.duration : -1.f;
-        renderer.prompt(promptFor(view.choice,care,InteractionAnchor::soldier),
+        active->prompt(promptFor(view.choice,care,InteractionAnchor::soldier),
                         view.busy ? view.lockedPoint : view.point,view.choice.slide,progress);
     }
 #ifdef TOP_VULKAN
-    void present(int w,int h,int x,int y) { renderer.present(w,h,x,y); }
+    void present(int w,int h,int x,int y) { active->present(w,h,x,y); rotate=bool(secondary); }
 #endif
-    RenderStats stats(bool memory=false) const { return renderer.stats(memory); }
-    void meter(const Meter& m) { renderer.meter(m); }
-    auto omittedLightFrames() const { return renderer.omittedLightFrames(); }
-    auto capture(int width,int height) { return renderer.capture(width,height); }
+    RenderStats stats(bool memory=false) const { return active->stats(memory); }
+    void meter(const Meter& m) { active->meter(m); }
+    auto omittedLightFrames() const { return primary.omittedLightFrames()+(secondary ? secondary->omittedLightFrames() : 0); }
+    auto capture(int width,int height) { return active->capture(width,height); }
 };
 } // namespace top::range

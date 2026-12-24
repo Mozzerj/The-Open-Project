@@ -11,10 +11,17 @@ protected:
     Pipelines pipes;
     vk::UniqueCommandPool pool;
     vk::CommandBuffer cmd;
+    vk::UniqueSemaphore acquired;
     vk::UniqueFence fence;
     vk::UniqueQueryPool timer;
     uint32_t timerBits{};
-    double lastGpu=-1;
+    double lastGpu=-1,period{};
+    uint64_t submittedFrame{};
+    std::array<double,5> passTimes{};
+    uint32_t marks{};
+    void mark() {
+        if(timer && marks<7) cmd.writeTimestamp(Stage::eBottomOfPipe,*timer,marks++);
+    }
     bool budget{};
     double deviceMiB() const {
         if(!budget) return -1;
@@ -39,20 +46,26 @@ protected:
         pool=d.createCommandPoolUnique({{},h.family});
         cmd=d.allocateCommandBuffers({*pool,vk::CommandBufferLevel::ePrimary,1}).front();
         fence=d.createFenceUnique({});
+        period=h.physical.getProperties().limits.timestampPeriod/1e6;
+        if(h.surface) acquired=d.createSemaphoreUnique({});
         timerBits=h.physical.getQueueFamilyProperties()[h.family].timestampValidBits;
-        if(timerBits) timer=d.createQueryPoolUnique({{},vk::QueryType::eTimestamp,2});
+        if(timerBits) timer=d.createQueryPoolUnique({{},vk::QueryType::eTimestamp,7});
         for(auto& ext:h.physical.enumerateDeviceExtensionProperties())
             if(std::string_view(ext.extensionName.data())=="VK_EXT_memory_budget") budget=true;
     }
     void wait() {
         if(pending) {
+            ScopeTime waiting{workStats.wait};
             if(d.waitForFences(*fence,true,UINT64_MAX)!=vk::Result::eSuccess)
                 throw std::runtime_error("Vulkan frame wait failed");
-            if(timer) {
-                uint64_t stamp[2]{};
-                if(d.getQueryPoolResults(*timer,0,2,sizeof(stamp),stamp,sizeof(uint64_t),vk::QueryResultFlagBits::e64)==vk::Result::eSuccess) {
-                    auto ticks=(stamp[1]-stamp[0]) & (UINT64_MAX>>(64-timerBits));
-                    lastGpu=double(ticks)*host.physical.getProperties().limits.timestampPeriod/1e6;
+            if(timer && marks==7) {
+                uint64_t stamp[7]{};
+                if(d.getQueryPoolResults(*timer,0,7,sizeof(stamp),stamp,sizeof(uint64_t),vk::QueryResultFlagBits::e64)==vk::Result::eSuccess) {
+                    auto ticks=(stamp[6]-stamp[0]) & (UINT64_MAX>>(64-timerBits));
+                    lastGpu=double(ticks)*period;
+                    workStats.gpuFrame=submittedFrame;
+                    for(int i=0;i<5;++i) passTimes[i]=double((stamp[i+2]-stamp[i+1]) &
+                        (UINT64_MAX>>(64-timerBits)))*period;
                 }
             }
             d.resetFences(*fence);
@@ -67,7 +80,8 @@ protected:
         transferCount=0;
         cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
         if(timer) {
-            cmd.resetQueryPool(*timer,0,2);
+            marks=1;
+            cmd.resetQueryPool(*timer,0,7);
             cmd.writeTimestamp(Stage::eTopOfPipe,*timer,0);
         }
         recording=true;
@@ -78,12 +92,13 @@ protected:
     }
     void submit(vk::Semaphore signal={}) {
         endPass();
-        if(timer) cmd.writeTimestamp(Stage::eBottomOfPipe,*timer,1);
+        mark();
+        submittedFrame=workStats.frame;
         cmd.end();
         vk::SubmitInfo work;
         work.setCommandBuffers(cmd);
         vk::PipelineStageFlags stage=Stage::eTransfer;
-        if(signal) work.setWaitSemaphores(*host.acquired).setWaitDstStageMask(stage).setSignalSemaphores(signal);
+        if(signal) work.setWaitSemaphores(*acquired).setWaitDstStageMask(stage).setSignalSemaphores(signal);
         host.queue.submit(work,*fence);
         pending=true;
         recording=false;
@@ -161,7 +176,7 @@ public:
         vk::Extent2D requested(width,height);
         if((!host.chain || requested!=host.extent) && !host.resize(requested)) { submit(); return; }
         uint32_t i{};
-        auto r=d.acquireNextImageKHR(*host.chain,UINT64_MAX,*host.acquired,{},&i);
+        auto r=d.acquireNextImageKHR(*host.chain,UINT64_MAX,*acquired,{},&i);
         if(r==vk::Result::eErrorOutOfDateKHR) { host.extent=vk::Extent2D{}; submit(); return; }
         if(r!=vk::Result::eSuccess && r!=vk::Result::eSuboptimalKHR) throw std::runtime_error("Cannot acquire Vulkan window");
         auto window=host.images[i];

@@ -333,5 +333,12 @@ void checkFinland() {
     Soil copy;
     copy.area=w.soilArea;
     CHECK(copy.restore(state.soil.save()) && copy==state.soil);
+    Benchmark benchmark(scene);
+    for(int i=0;i<600;++i) benchmark.step();
+    for(int i=0;i<352;++i) benchmark.board(i);
+    for(int i=0;i<100;++i) benchmark.drive();
+    const auto& vehicle=benchmark.state.vehicles.truck;
+    CHECK(benchmark.state.player.seated && vehicle.soft && vehicle.locked && vehicle.low);
+    CHECK(workStats.wheelCount==8 && vehicle.speed()>0);
     std::cout<<"PASS Finland crew, 8x8 drive and soil persistence"<<std::endl;
 }

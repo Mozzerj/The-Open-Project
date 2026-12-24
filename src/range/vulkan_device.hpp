@@ -4,6 +4,8 @@
 #endif
 #include <vulkan/vulkan.hpp>
 #include <iostream>
+#include <fstream>
+#include <cstring>
 #include <stdexcept>
 
 namespace top::range::gpu {
@@ -19,7 +21,6 @@ struct Device {
     vk::UniqueSwapchainKHR chain;
     vk::Extent2D extent{};
     std::vector<vk::Image> images;
-    vk::UniqueSemaphore acquired;
     std::vector<vk::UniqueSemaphore> ready;
     vk::UniquePipelineCache cache;
 
@@ -86,10 +87,33 @@ struct Device {
         owner=physical.createDeviceUnique(create);
         device=*owner;
         queue=device.getQueue(family,0);
-        cache=device.createPipelineCacheUnique({});
-        if(surface) acquired=device.createSemaphoreUnique({});
+        auto bytes=loadCache();
+        try { cache=device.createPipelineCacheUnique({{},bytes.size(),bytes.data()}); }
+        catch(const vk::SystemError&) { cache=device.createPipelineCacheUnique({}); }
     }
-    ~Device() { if(device) (void)vkDeviceWaitIdle(device); }
+    static constexpr auto cachePath="build/ridge.cache";
+    std::vector<uint8_t> loadCache() const {
+        std::ifstream in(cachePath,std::ios::binary|std::ios::ate);
+        auto size=std::streamoff(in.tellg());
+        VkPipelineCacheHeaderVersionOne header{};
+        if(size<std::streamoff(sizeof(header)) || size>64*1024*1024) return {};
+        std::vector<uint8_t> bytes(static_cast<size_t>(size));
+        if(!in.seekg(0).read(reinterpret_cast<char*>(bytes.data()),size)) return {};
+        std::memcpy(&header,bytes.data(),sizeof(header));
+        auto p=physical.getProperties();
+        if(header.headerSize!=sizeof(header) || header.headerVersion!=VK_PIPELINE_CACHE_HEADER_VERSION_ONE ||
+           header.vendorID!=p.vendorID || header.deviceID!=p.deviceID ||
+           std::memcmp(header.pipelineCacheUUID,p.pipelineCacheUUID.data(),VK_UUID_SIZE)) return {};
+        return bytes;
+    }
+    ~Device() {
+        if(device) (void)vkDeviceWaitIdle(device);
+        try {
+            auto data=device.getPipelineCacheData(*cache);
+            std::ofstream out(cachePath,std::ios::binary);
+            out.write(reinterpret_cast<const char*>(data.data()),std::streamsize(data.size()));
+        } catch(...) { /* The driver cache is optional. */ }
+    }
 
     uint32_t memory(uint32_t mask,vk::MemoryPropertyFlags flags) const {
         auto types=physical.getMemoryProperties();

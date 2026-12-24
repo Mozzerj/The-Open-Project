@@ -469,7 +469,7 @@ public:
         }
         auto at=p.camera();
         if(forest) {
-            place(at,p.gaze(),float(width)/height,frame.lighting.sunlight());
+            place(at,p.gaze(),p.earAxis(),float(width)/height,frame.lighting.sunlight());
             for(int i=0;i<treeGroups;++i) {
                 auto& list=groups[i].placements;
                 BindBuffer(0x8892,treeLocations[i]);

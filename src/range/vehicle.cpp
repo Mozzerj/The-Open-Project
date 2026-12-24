@@ -36,7 +36,8 @@ using namespace JPH;
 struct RigidWorld {
     Layers layers;
     JobSystemSingleThreaded jobs{cMaxPhysicsJobs};
-    TempAllocatorMalloc temp;
+    TempAllocatorImplWithMallocFallback temp{4*1024*1024};
+    std::vector<float> heights;
     PhysicsSystem system;
     RefConst<Shape> shell;
     Body* chassis{};
@@ -100,10 +101,12 @@ struct RigidWorld {
             int x=full ? 0 : b.x0/4*4,z=full ? 0 : b.z0/4*4;
             int width=(full ? 84 : (b.x1/4+1)*4)-x;
             int height=(full ? 84 : (b.z1/4+1)*4)-z;
-            std::vector<float> data(width*height,HeightFieldShapeConstants::cNoCollisionValue);
+            auto& data=heights;
+            data.assign(width*height,HeightFieldShapeConstants::cNoCollisionValue);
             for(int j=0;j<height && j+z<=80;++j) for(int i=0;i<width && i+x<=80;++i)
                 data[j*width+i]=soil->elevation(80*(k%soil->area.columns)+x+i,80*(k/soil->area.columns)+z+j);
             auto com=tile.field->GetCenterOfMass();
+            ++workStats.patches;
             tile.field->SetHeights(x,z,width,height,data.data(),width,temp);
             system.GetBodyInterface().NotifyShapeChanged(tile.id,com,false,EActivation::DontActivate);
             system.GetBodyInterface().ActivateBody(chassis->GetID());
@@ -134,9 +137,12 @@ struct RigidWorld {
         props.mMass=kg;
         chassis->GetMotionProperties()->SetMassProperties(EAllowedDOFs::All,props);
     }
-    RigidWorld(const World& w,const Truck& v) {
+    explicit RigidWorld(const World& w) {
         system.Init(1024+uint(w.solids.size()),0,4096,2048,layers,layers,layers);
         terrain(w);
+    }
+    // The first active tick owns the loaded mass and centre of gravity.
+    void mount(const Truck& v) {
         StaticCompoundShapeSettings compound;
         for(int i=0;i<v.spec().modules;++i) {
             auto m=v.spec().shell[i];
@@ -183,6 +189,7 @@ struct RigidWorld {
         system.OptimizeBroadPhase();
     }
     ~RigidWorld() {
+        if(!suspension) return;
         system.RemoveStepListener(suspension);
         system.RemoveConstraint(suspension);
     }
@@ -238,6 +245,9 @@ struct RigidWorld {
         }
         controller.SetDriverInput(pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
         if(v.running || in.brake || v.speed()>.05f) system.GetBodyInterface().ActivateBody(chassis->GetID());
+        workStats.rolling=resistance;
+        workStats.throttle=pedal;
+        workStats.wheelCount=v.spec().count;
         Vec previous=v.body.velocity;
         Vec planar={previous.x,0,previous.z};
         // Ploughing load on the belly increases as clearance disappears.
@@ -246,6 +256,7 @@ struct RigidWorld {
             if(soil->area.contains(belly.x,belly.z))
                 resistance+=.16f*saturate((soil->ground(belly.x,belly.z)+.09f-belly.y)/.09f);
         }
+        workStats.belly=resistance-workStats.rolling;
         if(infantry::length(planar)>.08f)
             chassis->AddForce(j(infantry::unit(planar)*(-kg*9.81f*resistance)));
         if(system.Update(.01f,4,&temp,&jobs)!=EPhysicsUpdateError::None)
@@ -256,6 +267,15 @@ struct RigidWorld {
         v.gear=gearbox.GetCurrentGear();
         for(int i=0;i<v.spec().count;++i) {
             auto wheel=static_cast<const WheelWV*>(suspension->GetWheel(i));
+            auto& sample=workStats.wheels[i];
+            sample={};
+            if(wheel->HasContact()) {
+                Vec at=read(wheel->GetContactPosition());
+                auto road=Road::sample(at,soft,soil);
+                auto n=soil ? soil->sample(at) : SoilNode{};
+                sample={wheel->GetSuspensionLambda()/.0025f,road.grip*grip[i],road.resistance,
+                        n.depth,n.packing,n.churn,soil ? int(soil->area.material(at.x,at.z)) : 0};
+            }
             if(soil && wheel->HasContact() && wheel->GetContactNormal().GetY()>.55f) {
                 Vec p=read(wheel->GetContactPosition());
                 if(std::abs(p.y-soil->ground(p.x,p.z))<.035f) {
@@ -276,6 +296,12 @@ VehiclePhysics::VehiclePhysics()=default;
 VehiclePhysics::~VehiclePhysics()=default;
 VehiclePhysics::VehiclePhysics(VehiclePhysics&&) noexcept=default;
 VehiclePhysics& VehiclePhysics::operator=(VehiclePhysics&&) noexcept=default;
+
+void VehiclePhysics::prepare(const World& w) {
+    if(!enabled || runtime) return;
+    static Registry registry;
+    runtime=std::make_unique<RigidWorld>(w);
+}
 
 void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> people) {
     auto& v=truck;
@@ -305,12 +331,14 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
     if(in.parking) v.park=!v.park;
     if(in.camera && w.externalCamera) v.external=!v.external;
     if(v.fuel<=0 || v.condition[1]<=0 || v.condition[0]<=0) v.running=false;
-    if(!runtime && v.park && !v.running && v.condition[2]==1) return;
-    static Registry registry;
-    if(!runtime) runtime=std::make_unique<RigidWorld>(w,v);
-    runtime->sync(w.terrain.soil);
+    if(!runtime || !runtime->chassis) {
+        if(v.park && !v.running && v.condition[2]==1) return;
+        prepare(w);
+        runtime->mount(v);
+    }
+    { ScopeTime t{workStats.collision}; runtime->sync(w.terrain.soil); }
     runtime->obstacles(w,v,people);
-    runtime->advance(v,in);
+    { ScopeTime t{workStats.solve}; runtime->advance(v,in); }
     vehicleStepMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
     float burn=v.running ? .00032f+.0038f*saturate(in.throttle)*v.rpm/5000 : 0;
     v.fuel=std::max(0.,v.fuel-.01f*(burn+.04f*(1-v.condition[2])));

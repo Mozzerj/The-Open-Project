@@ -2,6 +2,7 @@
 #include "vulkan_device.hpp"
 #include "surface_data.hpp"
 #include <cstring>
+#include "profile.hpp"
 
 namespace top::range::gpu {
 using Four=std::array<float,4>;
@@ -19,20 +20,24 @@ struct Buffer {
     vk::UniqueBuffer handle;
     vk::DeviceSize capacity{};
     void* mapped{};
-    void allocate(Device& host,vk::DeviceSize bytes,vk::BufferUsageFlags flags) {
+    void allocate(Device& host,vk::DeviceSize bytes,vk::BufferUsageFlags flags,bool local=false) {
         if(capacity>=bytes) return;
+        if(!local) bytes=(bytes+4095)&~vk::DeviceSize(4095);
         handle.reset();
         auto d=host.device;
+        ++workStats.allocations;
         handle=d.createBufferUnique({{},bytes,flags});
         auto req=d.getBufferMemoryRequirements(*handle);
         using M=vk::MemoryPropertyFlagBits;
-        memory=d.allocateMemoryUnique({req.size,host.memory(req.memoryTypeBits,M::eHostVisible|M::eHostCoherent)});
+        memory=d.allocateMemoryUnique({req.size,host.memory(req.memoryTypeBits,local ? vk::MemoryPropertyFlags(M::eDeviceLocal) : M::eHostVisible|M::eHostCoherent)});
         d.bindBufferMemory(*handle,*memory,0);
-        mapped=d.mapMemory(*memory,0,bytes);
+        if(!local) mapped=d.mapMemory(*memory,0,bytes);
         capacity=bytes;
     }
     void upload(Device& host,const void* data,std::size_t bytes,vk::BufferUsageFlags flags=vk::BufferUsageFlagBits::eVertexBuffer) {
         if(!bytes) return;
+        ScopeTime timer{workStats.uploads};
+        workStats.bytes+=bytes;
         allocate(host,bytes,flags);
         std::memcpy(mapped,data,bytes);
     }
@@ -64,6 +69,7 @@ struct Image {
         handle=d.createImageUnique({{},z>1 ? vk::ImageType::e3D : vk::ImageType::e2D,fmt,extent,levels,layers,
             vk::SampleCountFlagBits::e1,vk::ImageTiling::eOptimal,flags|Usage::eTransferDst|Usage::eSampled});
         auto req=d.getImageMemoryRequirements(*handle);
+        ++workStats.allocations;
         memory=d.allocateMemoryUnique({req.size,host.memory(req.memoryTypeBits,vk::MemoryPropertyFlagBits::eDeviceLocal)});
         d.bindImageMemory(*handle,*memory,0);
         auto type=z>1 ? vk::ImageViewType::e3D : layers>1 ? vk::ImageViewType::e2DArray : vk::ImageViewType::e2D;

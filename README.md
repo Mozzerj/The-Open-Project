@@ -3,6 +3,8 @@
 A C++20 military sandbox in early development. The Windows client starts
 on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
 
+Run `.\Windows-Test.bat benchmark` for the [automatic 1080p performance check](docs/WINDOWS.md#automatic-benchmark).
+
 [Open development tasks](docs/TODO.md)
 
 Turn around on the grid for the [4×4 driving course](docs/WINDOWS.md#driving-the-44).

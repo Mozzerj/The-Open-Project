@@ -96,6 +96,7 @@ public:
     ContactView contacts() const { return state_.contacts.view(); }
     const Score& score() const { return state_.score; }
     float solarHour() const { return world_.daylight.sample(ticks()); }
+    double backlogMs() const { return std::chrono::duration<double,std::milli>(clock_.pending()).count(); }
     std::int64_t ticks() const { return clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input,
               std::span<const infantry::MotionOrder> orders={}) {

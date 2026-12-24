@@ -1,6 +1,7 @@
 #pragma once
 #include "physical_objects.hpp"
 #include "soil.hpp"
+#include "profile.hpp"
 #include <memory>
 
 namespace top::range {
@@ -218,6 +219,7 @@ public:
     Truck truck;
     bool enabled{};
     bool operator==(const VehiclePhysics& b) const { return enabled==b.enabled && truck==b.truck; }
+    void prepare(const World&);
     void step(const World&,DriveInput,std::span<const Box> people);
 };
 }

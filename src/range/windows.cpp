@@ -7,6 +7,7 @@
 #include "../peak_memory.hpp"
 #include "audio_windows.hpp"
 #include "performance.hpp"
+#include "benchmark.hpp"
 #include <stdexcept>
 #include <thread>
 
@@ -270,10 +271,107 @@ PROC resolve(const char* symbol) {
 }
 
 #endif
-void play(HWND window,HDC dc,Scene::Layout layout,bool dusk) {
 #ifdef TOP_VULKAN
+void benchmark(HWND window,gpu::Device& device) {
+    Performance metricsLog(true);
+    std::ofstream results("Benchmark.csv");
+    if(!results) throw std::runtime_error("Cannot write Benchmark.csv");
+    results<<"phase,first_frame,frames,mean_ms,p95_ms,p99_ms,max_ms,over_33ms,end_z\n";
+    ShowWindow(window,SW_SHOW);
+    UpdateWindow(window);
+    uint64_t frame=0;
+    for(auto layout:{Scene::Layout::grid,Scene::Layout::finland}) {
+        Scene scene(layout);
+        Benchmark run(scene);
+        auto& state=run.state;
+        auto& v=state.vehicles.truck;
+        Presentation view(&device,scene.world,scene.collision,scene.mesh);
+        auto phase=[&](const char* name,int count,auto advance,auto camera) {
+            std::vector<double> times;
+            times.reserve(count);
+            double elapsed=0;
+            for(int i=0;i<count && running;++i) {
+                MSG event{};
+                while(PeekMessageW(&event,nullptr,0,0,PM_REMOVE)) {
+                    TranslateMessage(&event);
+                    DispatchMessageW(&event);
+                }
+                if(!running) return;
+                RECT rect{};
+                GetClientRect(window,&rect);
+                if(!rect.right || !rect.bottom) throw std::runtime_error("Benchmark window minimised");
+                Viewport port(rect.right,rect.bottom);
+                workStats={};
+                workStats.frame=++frame;
+                vehicleStepMs=0;
+                auto now=Clock::now();
+                advance(i);
+                double sim=millisecondsSince(now);
+                auto p=camera(i);
+                view.draw(p,1920,1080,true,weaponView(state.weapon,state.inventory),state.score,false,
+                          state.actors.view(),!p.seated,{},&state.inventory,&state.flight,state.objects,&v,
+                          &state.soil,{scene.world.daylight.sample(run.ticks)});
+                double client=millisecondsSince(now);
+                auto swap=Clock::now();
+                view.present(rect.right,rect.bottom,port.x,port.y);
+                double present=millisecondsSince(swap);
+                times.push_back(millisecondsSince(now));
+                elapsed+=times.back();
+                metricsLog.record(view,&v,0,state.objects.size(),sim,1920,1080,frame,
+                                  times.back(),client,present);
+            }
+            if(times.empty()) return;
+            double mean=elapsed/count;
+            std::sort(times.begin(),times.end());
+            auto q=[&](double f) { return times[size_t(std::ceil(f*count))-1]; };
+            results<<name<<','<<frame-count+1<<','<<count<<','<<mean<<','<<q(.95)<<','<<q(.99)
+                   <<','<<times.back()<<','<<std::count_if(times.begin(),times.end(),[](double t){return t>1000./30;})
+                   <<','<<v.body.pose.o.z<<std::endl;
+            std::cout<<"Benchmark "<<name<<" mean_ms="<<mean<<" p99_ms="<<q(.99)<<" z="<<v.body.pose.o.z<<std::endl;
+        };
+        auto player=[&](int){return state.player;};
+        auto idle=[&](int){run.step();run.step();};
+        if(layout==Scene::Layout::grid) {
+            auto grid=[&](bool active) {
+                Input in;
+                in.toggleInfantry=state.actors.active!=active;
+                run.step(in);
+                run.step();
+            };
+            phase("empty",120,[&](int){grid(false);},player);
+            phase("infantry",180,[&](int){grid(true);},player);
+        } else {
+            phase("forest",180,idle,[&](int i){auto p=state.player;p.yaw+=i*infantry::pi/90;return p;});
+            phase("optics",120,idle,[&](int){auto p=state.player;p.observing=true;return p;});
+            phase("boarding",176,[&](int i){run.board(i*2);run.board(i*2+1);},player);
+            auto chase=[&](int){
+                auto p=state.player;
+                p.passengerEye=v.body.pose.o+Vec{0,5,-9};
+                p.yaw=infantry::pi;
+                p.pitch=-.42f;
+                return p;
+            };
+            auto drive=[&](int){run.drive();run.drive();};
+            phase("departure",200,drive,chase);
+            phase("track",3200,drive,chase);
+            phase("ruts",180,idle,[&](int i){
+                auto p=chase(i);
+                p.passengerEye={0,5,-155+i*1.6f};
+                return p;
+            });
+        }
+        if(!running) { std::cout<<"Benchmark cancelled"<<std::endl; return; }
+    }
+    std::cout<<"Benchmark complete"<<std::endl;
+}
+#endif
+void play(HWND window,HDC dc,Scene::Layout layout,bool dusk,bool test) {
+#ifndef TOP_VULKAN
+    if(test) throw std::runtime_error("Benchmark requires Vulkan");
+#else
     (void)dc;
     gpu::Device device(window);
+    if(test) return benchmark(window,device);
     auto resolve=&device;
 #endif
     bool stable=lightingProbe(resolve);
@@ -427,7 +525,7 @@ int main(int argc,char** argv) try {
 #endif
     std::string scene=argc>1 ? argv[1] : "";
     play(window,dc,scene=="finland" ? Scene::Layout::finland : scene=="depot" ? Scene::Layout::depot :
-                   scene=="ridge" ? Scene::Layout::range : Scene::Layout::grid,scene=="dusk");
+                   scene=="ridge" ? Scene::Layout::range : Scene::Layout::grid,scene=="dusk",scene=="benchmark");
 } catch(const std::exception& error) {
     ClipCursor(nullptr);
     std::cerr<<"FAIL Ridge 01: "<<error.what()<<std::endl;

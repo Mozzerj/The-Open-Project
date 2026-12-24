@@ -22,10 +22,15 @@ public:
     template<class AudioOutput>
     void frame(std::chrono::nanoseconds elapsed,Input& input,AudioOutput& audio,
                bool muted,int width,int height,bool pip,bool review,InventoryMenu* menu=nullptr) {
+        auto next=workStats.frame+1;
+        workStats={};
+        workStats.frame=next;
+        auto tick=simulation.ticks();
         auto start=std::chrono::steady_clock::now();
         vehicleStepMs=0;
         if(!simulation.pump(elapsed,input))
             throw std::runtime_error("Simulation rejected an input");
+        workStats.ticks=int(simulation.ticks()-tick);
         simulationMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
         const auto& actors=simulation.actors();
         const auto& listener=simulation.player();

@@ -6,6 +6,8 @@
 namespace top::range {
 // Local client only. One row per active second. Never block for GPU samples.
 class Performance {
+    std::ofstream traction{"Traction.csv"};
+    std::ofstream frames{"Frames.csv"};
     std::ofstream file{"Performance.csv"};
     std::vector<double> samples;
     double elapsed{},cpu{},sim{},physics{},present{},gpu{};
@@ -33,19 +35,51 @@ class Performance {
     }
 public:
     Meter overlay;
-    Performance() {
-        if(!file) std::cerr<<"Cannot write Performance.csv\n";
+    Performance(bool benchmarking=false) {
+        traction<<"frame,wheel,x,z,speed_mps,rpm,gear,low,locked,soft,throttle,rolling,belly,contact,load_n,slip,side_slip,grip,drag,material,depth_mm,packing,churn\n";
+        frames<<"frame,ticks,prepare,record,wait,soil,terrain,rigid,visibility,collision,solve,uploads,"
+                "allocations,bytes,soilBytes,sections,patches,gpuFrame,backlog_ms,"
+              <<(benchmarking ? "frame_ms" : "previous_interval_ms")
+              <<",simulation_ms,vehicle_physics_ms,client_ms,present_ms,gpu_ms,near_ms,far_ms,"
+                "world_ms,local_ms,finish_ms,over_33ms\n";
+        if(!file || !frames || !traction) {
+            if(benchmarking) throw std::runtime_error("Cannot open performance logs");
+            std::cerr<<"Some performance logs are unavailable\n";
+        }
         file<<"frame,width,height,fps,low_1pct,mean_ms,p95_ms,p99_ms,cpu_thread_ms,client_ms,simulation_ms,vehicle_physics_ms,present_ms,gpu_ms,ram_mib,local_heap_mib,calls,triangles,trees,objects\n";
     }
     void frame(LocalClient& client,int w,int h,uint64_t frame,double interval,double work,double swap) {
+        record(client.presentation,client.simulation.vehicle(),client.simulation.backlogMs(),
+               client.simulation.objects().size(),client.simulationMs,w,h,frame,interval,work,swap);
+    }
+    void record(Presentation& view,const Truck* truck,double backlog,size_t objects,double simulationMs,
+                int w,int h,uint64_t frame,double interval,double work,double swap) {
         if(interval<=0) { reset(threadTime()); return; }
         samples.push_back(interval);
         elapsed+=interval;
         cpu+=work;
-        sim+=client.simulationMs;
+        sim+=simulationMs;
         physics+=vehicleStepMs;
         present+=swap;
-        auto stats=client.presentation.stats(elapsed>=1000);
+        auto stats=view.stats(elapsed>=1000);
+        const auto& s=workStats;
+        frames<<s.frame<<','<<s.ticks<<','<<s.prepare<<','<<s.record<<','<<s.wait<<','<<s.soil
+              <<','<<s.terrain<<','<<s.rigid<<','<<s.visibility<<','<<s.collision<<','<<s.solve
+              <<','<<s.uploads<<','<<s.allocations<<','<<s.bytes<<','<<s.soilBytes<<','<<s.sections
+              <<','<<s.patches<<','<<s.gpuFrame
+              <<','<<backlog<<','<<interval<<','<<simulationMs<<','<<vehicleStepMs<<','<<work<<','<<swap<<','<<stats.gpuMs;
+        for(double value:stats.passes) frames<<','<<(stats.gpuMs<0 ? -1 : value);
+        frames<<','<<(interval>1000./30)<<'\n';
+        if(truck && frame%5==0) for(int i=0;i<s.wheelCount;++i) {
+            const auto& v=*truck;
+            auto& a=s.wheels[i];
+            auto& wheel=v.wheels[i];
+            traction<<s.frame<<','<<i<<','<<wheel.pose.o.x<<','<<wheel.pose.o.z<<','<<v.speed()
+                    <<','<<v.rpm<<','<<v.gear<<','<<v.low<<','<<v.locked<<','<<v.soft<<','<<s.throttle
+                    <<','<<s.rolling<<','<<s.belly<<','<<wheel.contact<<','<<a.load<<','<<wheel.slip
+                    <<','<<wheel.sideSlip<<','<<a.grip<<','<<a.drag<<','<<a.material<<','<<a.depth
+                    <<','<<a.packing<<','<<a.churn<<'\n';
+        }
         if(stats.gpuMs>=0) { gpu+=stats.gpuMs; ++stamps; }
         if(elapsed<1000) return;
         std::sort(samples.begin(),samples.end());
@@ -57,7 +91,6 @@ public:
         PROCESS_MEMORY_COUNTERS counters{};
         double ram=GetProcessMemoryInfo(GetCurrentProcess(),&counters,sizeof(counters)) ?
             double(counters.WorkingSetSize)/1048576 : -1;
-        auto objects=client.simulation.objects().size();
         auto now=threadTime();
         double threadMs=start && now>=start ? double(now-start)/10000/n : -1;
         file<<frame<<','<<w<<','<<h<<','<<fps<<','<<low<<','<<elapsed/n<<','<<p95<<','<<p99

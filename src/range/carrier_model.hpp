@@ -2,10 +2,15 @@
 #include "rigid_asset.hpp"
 
 namespace top::range {
-inline void appendCarrier(std::vector<infantry::BodyVertex>& out,const Truck& v,bool distant) {
+inline const RigidAsset& carrierAsset() {
     static const RigidAsset asset("assets/vehicles/btr80.mesh");
+    return asset;
+}
+template<class Emit>
+inline void appendCarrier(Emit emit,const Truck& v,bool distant) {
+    const auto& asset=carrierAsset();
     auto draw=[&](const char* name,infantry::Frame frame) {
-        infantry::appendSection(out,asset.parts.at(name),frame);
+        emit(asset.parts.at(name),frame);
     };
     auto f=v.body.pose;
     draw(distant ? "distant" : "body",f);

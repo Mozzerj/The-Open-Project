@@ -1,5 +1,6 @@
 #pragma once
 #include "infantry.hpp"
+#include "frame.hpp"
 #include "vehicle.hpp"
 #include "carrier_model.hpp"
 
@@ -69,21 +70,26 @@ struct UtilityModel {
         m.box({0,.024f,0},{.004f,.055f,.003f},0xdba36a);
         needle.swap(m.part.mesh);
     }
-    void append(std::vector<infantry::BodyVertex>& out,const Truck& v,bool distant=false) const {
+    void append(std::vector<infantry::BodyVertex>& out,const Truck& v,bool distant=false,
+                std::vector<RigidDraw>* draws=nullptr) const {
+        auto emit=[&](const Mesh& mesh,infantry::Frame pose) {
+            if(draws) draws->push_back({&mesh,pose});
+            else infantry::appendSection(out,mesh,pose);
+        };
         auto f=v.body.pose;
         if(v.type==VehicleType::btr80) {
-            appendCarrier(out,v,distant);
+            appendCarrier(emit,v,distant);
             if(distant) return;
-            infantry::appendSection(out,controls,f.at({.48f,.6f,2.24f}).pitch(-1.2f).turn(v.steer*2));
-            infantry::appendSection(out,needle,f.at({.32f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.rpm/6000)));
-            infantry::appendSection(out,needle,f.at({.66f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.speed()/35)));
+            emit(controls,f.at({.48f,.6f,2.24f}).pitch(-1.2f).turn(v.steer*2));
+            emit(needle,f.at({.32f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.rpm/6000)));
+            emit(needle,f.at({.66f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.speed()/35)));
             return;
         }
-        infantry::appendSection(out,hull,f);
-        for(int j=0;j<v.spec().count;++j) infantry::appendSection(out,tyre,v.wheels[j].pose.tilt(infantry::pi*.5f));
-        infantry::appendSection(out,controls,f.at({.44f,.55f,.647f}).pitch(-1.2f).turn(v.steer*2));
-        infantry::appendSection(out,needle,f.at({.35f,.633f,.71f}).tilt(2.25f-4.5f*saturate(v.rpm/6000)));
-        infantry::appendSection(out,needle,f.at({.53f,.633f,.71f}).tilt(2.25f-4.5f*saturate(v.speed()/50)));
+        emit(hull,f);
+        for(int j=0;j<v.spec().count;++j) emit(tyre,v.wheels[j].pose.tilt(infantry::pi*.5f));
+        emit(controls,f.at({.44f,.55f,.647f}).pitch(-1.2f).turn(v.steer*2));
+        emit(needle,f.at({.35f,.633f,.71f}).tilt(2.25f-4.5f*saturate(v.rpm/6000)));
+        emit(needle,f.at({.53f,.633f,.71f}).tilt(2.25f-4.5f*saturate(v.speed()/50)));
         infantry::Model lamps;
         int i=0;
         for(bool on:{v.running,v.park,v.low,v.locked,v.soft,v.direction==0,v.direction<0}) {
