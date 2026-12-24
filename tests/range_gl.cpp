@@ -97,6 +97,28 @@ int main(int argc,char** argv) try {
             Player stationary;
             for(int i=0;i<ticks;++i) CHECK(cast.tick(scene.world,stationary,{}));
         };
+        {
+            infantry::Actors cast;
+            auto head=cast.view().bodies[1].joints.head;
+            Vec origin=head.point({0,.02f,1}),dir=head.z*(-1);
+            auto hit=cast.view().trace(origin,dir,2);
+            CHECK(hit && cast.record(hit,origin+dir*hit.distance,dir*420)==infantry::guardId);
+            Player camera;
+            camera.feet={1.44f,0,14.95f};
+            camera.pitch=-.61f;
+            camera.yaw=.53f;
+            auto capture=[&](int tick,int index) {
+                advanceActors(cast,tick);
+                render.draw(camera,w,h,true,{}, {},false,cast.view(),false);
+                auto image=render.capture(w,h);
+                if(argc>index) save(argv[index],image);
+                return image;
+            };
+            auto falling=capture(35,45);
+            auto down=capture(160,46);
+            CHECK(falling!=down && cast.condition(infantry::guardId).fall.settled);
+            CHECK(cast.view().bodies[1].subject==Subject::dead);
+        }
         auto actors=[&](Player camera,int tick,int index) {
             infantry::Actors soldiers;
             advanceActors(soldiers,tick);

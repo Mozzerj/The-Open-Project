@@ -124,6 +124,27 @@ For the checks below involving containers, sheds or stairs, launch
 4. Press **Esc** and check the replay verdict in Windows-Test.log.
    Send a screenshot or short clip if you spot an awkward pose.
 
+## Injury and recovery
+
+1. Run `.\Windows-Test.bat` for the grid. Leave **F6** off. The soldier
+   lying beside spawn is the original pre-placed casualty. Use the
+   walking patrol and the guard ahead for injury tests.
+2. Select **1**. Compare the response to a leg hit on the patrol with
+   an arm hit on the guard. Watch past the initial flinch. Some hits
+   impair movement or grip. Others clip equipment or pass through a gap.
+   Reset with **F9** between trials.
+3. Watch a soldier collapse and settle. Check for stretched limbs,
+   sinking joints and collisions that prevent you from stepping away.
+   Approach and look down at the torso. If the Space prompt appears,
+   open the inventory and take an item. Check the model changes.
+4. If the soldier wakes, check that access returns to normal. A conscious
+   guard blocks access, even if unable to stand. The friendly patrol
+   shares backpack contents. A fallen pose alone cannot tell you
+   whether a soldier is dead. There is no revive action yet.
+5. **F6** pauses medical progression and motion, including falling.
+   **F7** suspends the roster. **F9** clears injuries and restores kit.
+   Quit with **Esc** and check Windows-Test.log for the replay verdict.
+
 ## Physical infantry check
 
 1. Stand in the left soldier's path by the red container. Listen for
@@ -135,7 +156,7 @@ For the checks below involving containers, sheds or stairs, launch
    road beyond. Press **F6** again to resume.
 3. From several metres away, use **1** and fire a test shot at a soldier.
    Check the response at the contact point. **T** should show a shot but
-   no panel hit. There are no injuries or deaths in this build.
+   no panel hit. Use **F9** to restore both soldiers before the next check.
 4. Press **F7** to remove both soldiers. Stand where the guard was and
    press **F7** again. Both should return once you move clear. Use **F9**
    to reset, then **F7** for an empty range. **Esc** ends the run and

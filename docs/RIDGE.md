@@ -186,7 +186,7 @@ magazine mesh leaves the frame and returns as the replacement. The
 audio cues follow removal and insertion even when the reload is interrupted.
 The armed sleeves and rifle use separate depth from the environment
 and can overlap scenery during lowering. The firing interlock remains
-active. There is no penetration, damage or rigid-body weapon physics. The red dot follows
+active. The range resolves travel inside the first struck soldier. Penetration through scenery and rigid-body weapon physics are pending. The red dot follows
 the view direction. Close impacts can fall below the dot because the
 muzzle is lower. Values are provisional game settings.
 
@@ -360,8 +360,10 @@ poses. Equipment switching is instant.
 ## Soldier equipment
 
 The grid adds a supine casualty to the right of spawn. Its role controls
-the pose. Its assigned condition controls access. The patrol is friendly
-and the guard is hostile. These assignments stay fixed during the test.
+the pose. The patrol remains friendly and the guard hostile throughout.
+The published subject changes with consciousness and death. Waking
+restores the original access policy. Cardiac arrest grants the same
+access as unconsciousness. Loss of mobility alone does not change access.
 
 | Subject | Default access |
 | --- | --- |
@@ -415,10 +417,22 @@ the round and records a reaction in the local chest frame. The contact
 height, side, offset, velocity and region drive separate limb, trunk and
 head motions before the elbow and knee solves. The current rifle fires
 at a fixed speed so most shots have similar strength. The latest hit on
-each soldier replaces that soldier’s response. Recovery takes 450 ms.
-Body contacts never score. Armour protection and medical transitions remain outside this fixture.
+each soldier replaces that soldier’s short response. It lasts 450 ms.
+Body contacts never score. Persistent wounds are separate from these responses.
 
-F6 freezes the scripts and reaction timers while leaving collisions
+### Injury and recovery
+
+**anatomy.hpp** defines the joint-relative volumes and wound paths.
+**soldier.hpp** adds the actual worn coverage and uses the same outer
+sections for interaction and impacts. **physiology.hpp** tracks persistent
+wounds, function and life state. **actors.hpp** owns a medical component
+for each roster slot, validates live handles before applying hits and
+publishes the resulting pose and access together. **collapse.hpp** uses
+gravity and constrained body points during falls. Once settled the body
+stops integrating until recovery. The main view, optic and collision
+queries use the same pose. See [tests and limits](results/ridge-medical.md).
+
+F6 freezes the scripts, medical progression and reaction timers while leaving collisions
 active. F7 suspends all soldiers including their collision and trace
 queries. Restoring waits until the player clears all occupied positions. F9
 restores the initial state. Replay includes all three controls.

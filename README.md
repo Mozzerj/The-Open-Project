@@ -30,7 +30,20 @@ walker wait. Step aside to let the patrol continue.
 **F6** freezes the patrol and guard. **F7** removes or restores all soldiers,
 including the casualty on the grid. **F9** resets the range and all equipment. Behaviour is scripted. Compare shoulder, torso
 and leg hits with the soldiers moving. The pose responds to contact
-position, incoming direction and speed. The two moving soldiers recover without injury.
+position, incoming direction and speed. Injuries now persist after the flinch.
+
+## Medical range test
+
+The patrol and guard can limp, lose the use of an arm, collapse,
+regain consciousness or die. A soldier can be conscious and unable
+to stand. Blood loss continues while you browse inventory. The range
+currently has no treatment, player injuries or visible wound effects.
+
+Approach a fallen soldier and look at the torso. **Space** opens the
+existing kit when the mission permits it. If they regain consciousness,
+their normal access rules return. Use **F9** for a fresh test.
+See the [Windows walkthrough](docs/WINDOWS.md#injury-and-recovery)
+and [simulation notes](docs/results/ridge-medical.md).
 
 ## Equipment and inventory
 

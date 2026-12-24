@@ -70,7 +70,7 @@ All rows are RECOMMENDED for investigation. None selects a permanent dependency.
 | O02, O03 | OPEN. C++20 is in use. Final stack and wider reuse audit require comparative evidence. No external source imported by this review |
 | O04, O05 | OPEN. Validate coordinate range and precision. Retain both terrain sources without committing to procedural settlement scope |
 | O06, O07 | OPEN. Anatomical proportions and native benchmark are working interpretations. Do not add upscaling or decide ordinary resolution settings by implication |
-| O08, O09, O10 | OPEN. Extra organs, drugs, hidden symptoms, non-graphic cues and incapacitated experience require owner decisions |
+| O08, O09, O10 | PARTIAL · 24 December 2026. Owner approved additional abdominal volumes, observation and examination, persistent disability, natural recovery and a black screen during complete unconsciousness or death. No speech while unconscious. Mission controls respawn. Drug choices and detailed non-graphic cues remain open. [Implementation status](../results/ridge-medical.md) |
 | O11, O12, O13, O14 | OPEN. General body properties, ground component separation, cargo volume and aircraft towing remain distinct from confirmed requirements |
 | O15, O16 | OPEN. Heavy handling and spare part consumption must preserve physical stock without compulsory specialist equipment |
 | O17, O18 | OPEN. Choose collapse thresholds, consolidation, propagation, particle and debris limits through tests and explicit retention rules |

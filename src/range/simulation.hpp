@@ -55,10 +55,11 @@ struct RangeState {
             drop=loose(world,geometry).place(inventory.seated());
         if(auto shot=weapon.tick(player,in,inventory,queries,drop))
             flight.launch(shot->position,shot->velocity,shot->ammo);
-        flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity) {
+        flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
             if(hit.body) {
-                soldierId=actors.record(hit.body,point,velocity);
+                float cover=geometry.trace(point,dir,2.f);
+                soldierId=actors.record(hit.body,point,velocity,contacts.tick,dir,cover<0 ? 2.f : cover);
                 if(!soldierId) throw std::logic_error("Invalid contact during flight step");
             }
             if(hit.surface==Surface::panel) score.record(point);

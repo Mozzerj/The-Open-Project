@@ -1,5 +1,6 @@
 #pragma once
 #include "ridge_motion.hpp"
+#include "physiology.hpp"
 #include "world.hpp"
 #include "../entities.hpp"
 
@@ -78,35 +79,30 @@ struct Body {
     Box hull;
     int host{};
     Subject subject{};
-    // Trace in each joint's local frame. A gap between limbs stays open.
-    void trace(Vec origin,Vec dir,float minimum,float& limit,Contact& result) const {
+    template<class Visit>
+    void sections(Visit visit) const {
+        anatomy(joints,visit);
         const auto& p=joints;
-        int side=0;
-        auto test=[&](Region part,const Frame& joint,Vec centre,Vec radius) {
-            auto local=[&](Vec v){ return Vec{dot(v,joint.x),dot(v,joint.y),dot(v,joint.z)}; };
-            float t=boxEntry({centre-radius,centre+radius},local(origin-joint.o),local(dir),limit,minimum);
+        if(kit.head>=0) visit(Section{Part::helmet,Region::gear,0,p.head,{0,.11f,0},{.145f,.075f,.16f},.26f});
+        if(kit.bag>=0) visit(Section{Part::pack,Region::gear,0,p.chest,{0,.28f,-.224f},{.155f,.18f,.078f},.04f});
+        if(kit.vest>=0) visit(Section{Part::vest,Region::gear,0,p.chest,{0,.19f,.19f},{.14f,.09f,.04f},.37f});
+        if(kit.rifle>=0) visit(Section{Part::weapon,Region::gear,0,p.weapon,{0,-.093f,.32f},{.038f,.045f,.30f},.52f});
+        if(kit.seated) visit(Section{Part::weapon,Region::gear,0,p.weapon,{0,-.20f,.35f},{.025f,.068f,.041f},.18f});
+    }
+    void trace(Vec origin,Vec dir,float minimum,float& limit,Contact& result) const {
+        sections([&](Section s) {
+            float t=boxEntry(s.bounds(),s.local(origin-s.joint.get().o),s.local(dir),limit,minimum);
             if(t>=0 && (!result || t<limit)) {
-                result={t,handle,part,side};
+                result={t,handle,s.region,s.side};
                 limit=t;
             }
-        };
-        test(Region::head,p.head,{0,0,.01f},{.12f,.148f,.137f});
-        if(kit.head>=0) test(Region::gear,p.head,{0,.11f,0},{.145f,.075f,.16f});
-        test(Region::torso,p.chest,{0,.22f,0},{.202f,.26f,.158f});
-        test(Region::torso,p.pelvis,{},{.19f,.13f,.132f});
-        if(kit.bag>=0) test(Region::gear,p.chest,{0,.28f,-.224f},{.155f,.18f,.078f});
-        if(kit.vest>=0) test(Region::gear,p.chest,{0,.19f,.19f},{.14f,.09f,.04f});
-        if(kit.rifle>=0) test(Region::gear,p.weapon,{0,-.093f,.32f},{.038f,.045f,.30f});
-        if(kit.seated) test(Region::gear,p.weapon,{0,-.20f,.35f},{.025f,.068f,.041f});
-        for(int i:{0,1}) {
-            side=i ? 1 : -1;
-            test(Region::arm,p.sleeve[i],{0,-.16f,0},{.082f,.19f,.085f});
-            test(Region::arm,p.forearm[i],{0,-.17f,0},{.061f,.18f,.066f});
-            test(Region::arm,p.hand[i],{},{.054f,.057f,.064f});
-            test(Region::leg,p.thigh[i],{0,-.21f,0},{.096f,.24f,.104f});
-            test(Region::leg,p.shin[i],{0,-.21f,0},{.077f,.22f,.083f});
-            test(Region::leg,p.boot[i],{0,-.02f,.04f},{.073f,.085f,.137f});
-        }
+        });
+    }
+    void strike(Patient& patient,Vec point,Vec dir,float speed,std::int64_t tick,float limit) const {
+        WoundPath path(point,dir,limit);
+        sections([&](Section s){path.include(s);});
+        float relative=speed/420.f;
+        path.resolve(relative*relative,tick,[&](Wound w){patient.add(w);});
     }
 };
 

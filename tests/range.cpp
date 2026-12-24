@@ -214,6 +214,146 @@ void checkDepot(const World& world,const Sight& ridge) {
     CHECK(sim.pump(10ms,resetAll) && sim.actors()==rig::Actors{} && sim.contacts().entries.empty() && sim.verify());
 }
 
+void checkMedical() {
+    namespace rig=top::range::infantry;
+    using rig::Life;
+    using rig::Part;
+    using rig::Patient;
+    using rig::Wound;
+    Scene level(Scene::Layout::grid,false);
+    // Sweep both directions over standing, crouching, walking and turning.
+    for(auto role:{rig::Role::guard,rig::Role::patrol}) for(int phase=0;phase<1600;phase+=10) {
+        auto base=rig::animate(role,phase);
+        for(int sign:{-1,1}) {
+            rig::Collapse fall;
+            fall.start(base,base.chest.z*float(sign));
+            for(int tick=0;tick<300 && !fall.settled;++tick) {
+                fall.tick(level.world,false,true);
+                auto pose=fall.pose(base);
+                for(int i:{0,1}) {
+                    CHECK(pose.shin[i].o.y>.06f && pose.forearm[i].o.y>.06f);
+                    CHECK(std::abs(rig::length(pose.thigh[i].o-pose.shin[i].o)-.448f)<.0001f);
+                    CHECK(std::abs(rig::length(pose.forearm[i].o-pose.hand[i].o)-.344f)<.0001f);
+                }
+            }
+            CHECK(fall.settled);
+        }
+    }
+    rig::Actors actors;
+    auto body=actors.view().bodies[1];
+    auto chest=body.joints.chest;
+    auto shot=[&](const rig::Body& target,Vec start,Vec direction,float speed=420.f,float limit=2.f) {
+        Patient patient;
+        target.strike(patient,start,direction,speed,37,limit);
+        return patient;
+    };
+    // Trace the identical local segment through a rotating posed target.
+    auto through=[&](const rig::Body& target,float y,float x) {
+        auto frame=target.joints.chest;
+        return shot(target,frame.point({x,y,-.42f}),frame.z);
+    };
+    auto lung=through(body,.36f,.108f);
+    CHECK(!lung.wounds.empty() && lung.vitals.lung[0]<1 && lung.vitals.lung[1]==1);
+    CHECK(lung.wounds.front().tick==37 && lung.wounds.front().has(rig::leftLung));
+    CHECK(through(body,.36f,-.108f).vitals.lung[1]<1);
+    CHECK(through(body,.16f,-.11f).wounds.front().has(rig::liver));
+    CHECK(through(body,.16f,.132f).wounds.front().has(rig::spleen));
+    CHECK(through(body,.10f,.108f).wounds.front().has(rig::kidney));
+    CHECK(through(body,.045f,.08f).wounds.front().has(rig::abdomen));
+    auto spine=through(body,.31f,0);
+    CHECK(!spine.vitals.leg[0] && !spine.vitals.leg[1]);
+    CHECK(spine.wounds.front().has(rig::heart) && spine.wounds.front().has(rig::vessel));
+    CHECK(spine.vitals.cardiac<1);
+    auto bare=body;
+    bare.kit.vest=bare.kit.bag=bare.kit.rifle=-1;
+    bare.kit.seated=false;
+    auto front=chest.point({.10f,.23f,.24f});
+    auto dir=chest.z*(-1);
+    CHECK(shot(body,front,dir,180).wounds.empty());
+    CHECK(!shot(bare,front,dir,180).wounds.empty());
+    CHECK(shot(body,front,dir,420,.06f).wounds.empty());
+    CHECK(shot(body,chest.point({.12f,.19f,.24f}),chest.x).wounds.empty());
+    for(int i:{0,1}) {
+        auto frame=body.joints.shin[i];
+        auto hit=shot(body,frame.point({0,-.21f,.15f}),frame.z*(-1));
+        CHECK(!hit.wounds.empty() && hit.wounds[0].part==Part::shin && hit.wounds[0].has(rig::bone));
+        CHECK(hit.vitals.leg[i]==0 && hit.vitals.leg[1-i]==1 && hit.vitals.awake());
+    }
+    // Separately exercise gradual collapse, irreversible failure and recovery.
+    Patient gradual;
+    gradual.add(Wound{Part::thigh,1,{},{},rig::vessel,.6f,.012f,0});
+    CHECK(gradual.vitals.awake() && gradual.vitals.blood==1);
+    bool unconscious=false,arrest=false;
+    for(int i=0;i<12000;++i) {
+        gradual.vitals.tick();
+        unconscious|=gradual.vitals.life==Life::unconscious;
+        arrest|=gradual.vitals.life==Life::arrest;
+    }
+    CHECK(unconscious && arrest && gradual.vitals.life==Life::dead && !gradual.vitals.pulse);
+    auto dead=gradual.vitals;
+    gradual.vitals.tick();
+    CHECK(gradual.vitals==dead);
+    Patient faint;
+    for(int i=0;i<2;++i) faint.add(Wound{Part::forearm,1,{},{},rig::bone,.86f,.0005f,i});
+    CHECK(!faint.vitals.awake());
+    for(int i=0;i<1500;++i) faint.vitals.tick();
+    CHECK(faint.vitals.awake() && !faint.vitals.arm[1] && faint.vitals.blood<1);
+
+    // Severe pain can interrupt consciousness without erasing affiliation.
+    Player observer;
+    for(int i=0;i<2;++i) {
+        auto current=actors.view().bodies[1];
+        auto arm=current.joints.forearm[0];
+        auto ray=arm.z*(-1);
+        auto point=arm.point({0,-.16f,.064f});
+        CHECK(actors.record({0,current.handle,rig::Region::arm,-1},point,ray*420,i,ray,.125f)==rig::guardId);
+    }
+    auto& injured=actors.condition(rig::guardId);
+    CHECK(injured.patient.vitals.life==Life::unconscious);
+    CHECK(actors.view().bodies[1].subject==Subject::unconscious);
+    for(int i=0;i<1600;++i) CHECK(actors.tick(level.world,observer,{}));
+    CHECK(injured.patient.vitals.awake() && !injured.fall.active());
+    CHECK(injured.patient.vitals.arm[0]==0 && !injured.patient.wounds.empty());
+    CHECK(actors.view().bodies[1].subject==Subject::hostile);
+    // A body that falls across the player's former position cannot trap them.
+    Box expanded{{-.5f,0,17.3f},{.5f,.4f,18.5f}};
+    Player escape;
+    for(int i=0;i<90;++i) CHECK(level.world.tick(escape,{right},{&expanded,1}));
+    CHECK(!World::overlaps(escape.feet,expanded));
+
+    // Fire through the real flight loop. Keep the same host and all contents.
+    RangeState state(nullptr,true);
+    auto& cast=state.actors;
+    auto& medical=cast.condition(rig::guardId);
+    auto target=cast.view().bodies[1];
+    auto head=target.joints.head;
+    auto start=head.point({0,.02f,1});
+    auto stock=state.inventory;
+    state.flight.launch(start,head.z*(-420));
+    state.fireStep(level.world,level.collision,{});
+    CHECK(medical.patient.vitals.life==Life::dead && medical.patient.wounds.front().has(rig::brain));
+    CHECK(cast.view().bodies[1].subject==Subject::dead && cast.handle(rig::guardId)==target.handle);
+    for(int i=0;i<240;++i) CHECK(state.tick(level.world,level.collision,{}));
+    auto down=cast.view().bodies[1];
+    CHECK(medical.fall.settled && down.hull.hi.y<1 && down.joints.head.o.y<.55f);
+    auto settled=down.joints;
+    for(int i=0;i<20;++i) CHECK(state.tick(level.world,level.collision,{}));
+    CHECK(cast.view().bodies[1].joints==settled);
+    CHECK(state.inventory==stock && down.host==target.host);
+    state.player.feet=down.joints.chest.o+Vec{0,-down.joints.chest.o.y,1};
+    state.player.pitch=-.94f;
+    Nearby nearby;
+    state.focus(level.world,level.collision,nearby);
+    CHECK(nearby.soldier==target.host);
+    int gun=target.kit.rifle;
+    Input take;
+    take.transfer={gun,{Store::primary,target.host},Store::primary};
+    CHECK(state.tick(level.world,level.collision,take));
+    CHECK(state.lastTransfer==Result::ok && state.inventory.primary()==gun);
+    CHECK(state.tick(level.world,level.collision,{reset}));
+    CHECK(medical.patient.wounds.empty() && !medical.fall.active() && state.inventory==stock);
+}
+
 void checkResponses() {
     namespace rig=top::range::infantry;
     using rig::Region;
@@ -465,7 +605,8 @@ void checkPublication(const World& world,const Sight& geometry) {
             auto& x=a.bodies[i];
             auto& y=b.bodies[i];
             CHECK(x.handle!=y.handle && x.role==y.role && x.joints==y.joints);
-            CHECK(x.joints==serial.actors.get(rig::roster[i].id).pose());
+            auto id=rig::roster[i].id;
+            CHECK(x.joints==serial.actors.condition(id).pose(serial.actors.get(id)));
         }
     }
     CHECK(session.verify());
@@ -1270,6 +1411,7 @@ int main() {
     checkBlasts();
     checkReplayReset();
     checkHeadless();
+    checkMedical();
     checkResponses();
     checkFirstPerson();
     checkAnimation();

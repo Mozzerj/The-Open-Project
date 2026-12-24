@@ -29,7 +29,7 @@ public:
     auto ticks() const { return clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input) {
         return clock_.pump(elapsed,[&](auto) {
-            if(input.keys&reset) tape_.beforeReset(state_.contacts);
+            if(input.keys&reset) tape_.beforeReset(state_.contacts,state_.actors);
             if(!state_.tick(world_,geometry_,input)) return false;
             tape_.record(input,state_);
             input.toggleFreeze=input.toggleInfantry=false;

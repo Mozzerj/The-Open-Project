@@ -1,3 +1,21 @@
+# Ridge · Medical range pass · 24 December 2026
+
+The patrol and guard now retain wounds, physically collapse, can wake or
+die and expose their existing equipment under the approved permissions.
+See [implementation, failures and measurements](results/ridge-medical.md)
+and [Windows test](WINDOWS.md#injury-and-recovery).
+
+Start with **anatomy.hpp**, **physiology.hpp**, **collapse.hpp** and
+**actors.hpp**. The simulation supplies swept contacts and replay verifies
+the medical state before reset and at the end. The full Linux suite,
+offscreen GL and targeted sanitizers passed. Native Windows is untested.
+
+Player injuries, treatment and visible bleeding remain pending. The next
+design discussion should resolve how the Space interaction chooses between
+direct care and opening equipment, including hand availability, medication
+permissions and cancellation. Keep the owner-approved direct body interaction.
+Do not create a separate health bar or a mandatory medical screen.
+
 # Ridge · Interaction and ammunition boxes · 24 December 2026
 
 Space uses the bag prompt, V jumps, I manages inventory and R reloads.

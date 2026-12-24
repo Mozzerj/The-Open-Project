@@ -132,7 +132,13 @@ struct World {
             Vec raised{p.feet.x,q.y,p.feet.z};
             // People block horizontal movement but never become stairs.
             bool occupied=std::any_of(people.begin(),people.end(),[&](const Box& b) {
-                return q.y<b.hi.y && q.y+body>b.lo.y && overlaps(q,b);
+                if(q.y>=b.hi.y || q.y+body<=b.lo.y || !overlaps(q,b)) return false;
+                // A falling body can expand over a stationary player. Permit
+                // escape along either axis without allowing deeper penetration.
+                if(!overlaps(p.feet,b)) return true;
+                Vec centre=(b.lo+b.hi)*.5f;
+                return axis ? std::abs(q.z-centre.z)<std::abs(p.feet.z-centre.z)
+                            : std::abs(q.x-centre.x)<std::abs(p.feet.x-centre.x);
             });
             if (!occupied && clear(q,body) && (q.y<=p.feet.y || clear(raised,body))) p.feet=q;
             else velocity=0;

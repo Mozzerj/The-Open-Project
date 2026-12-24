@@ -32,7 +32,7 @@ struct Projectiles {
             Vec dir=delta*(1/distance);
             auto hit=queries.trace(round.position,dir,distance);
             if(hit.distance>=0) {
-                resolve(hit,round.position+dir*hit.distance,round.velocity);
+                resolve(hit,round.position+dir*hit.distance,round.velocity,dir);
                 round.ticks=0;
             } else {
                 round.position=round.position+delta;

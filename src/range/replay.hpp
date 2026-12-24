@@ -24,8 +24,11 @@ class ReplayTape {
     // handling progress stays in each run, even when no item moved.
     std::vector<Equipment> snapshots;
     std::vector<Impact> retired;
+    // A reset must not erase evidence of a divergent wound or fall.
+    std::vector<infantry::MedicalRoster> retiredMedical;
 public:
-    void beforeReset(const Contacts& log) {
+    void beforeReset(const Contacts& log,const infantry::Actors& actors) {
+        retiredMedical.push_back(actors.medical());
         retired.insert(retired.end(),log.entries.begin(),log.entries.end());
     }
     void record(Input input,const RangeState& state) {
@@ -50,10 +53,13 @@ public:
                 std::int64_t ticks) const {
         RangeState replay(nullptr,world.casualty);
         std::span<const Impact> remaining=retired;
+        std::size_t resets=0;
         std::int64_t n=0;
         for(const auto& r:runs) {
             for(int i=0;i<r.ticks;++i) {
                 if(r.input.keys&reset) {
+                    if(resets>=retiredMedical.size() || retiredMedical[resets++]!=replay.actors.medical())
+                        return false;
                     const auto& hits=replay.contacts.entries;
                     if(hits.size()>remaining.size() ||
                        !std::equal(hits.begin(),hits.end(),remaining.begin())) return false;
@@ -68,7 +74,7 @@ public:
                replay.actors.snapshot()!=r.actors || replay.contacts.entries.size()!=r.contacts ||
                replay.score.total!=r.points) return false;
         }
-        return remaining.empty() && n==ticks && replay==finalState;
+        return resets==retiredMedical.size() && remaining.empty() && n==ticks && replay==finalState;
     }
 };
 } // namespace top::range
