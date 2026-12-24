@@ -1,3 +1,11 @@
+# Shared content requirements · 24 December 2026
+
+[Content](CONTENT.md) records the owner requirement for a shared official
+and mod pipeline, data-defined parts, optional models and presets.
+The UI, fallback appearance, file syntax and migration remain proposals.
+First proof after agreement is an official helmet and a model-free
+community variant through the same registry. Documentation only.
+
 # Koivu environment and game startup · 24 December 2026
 
 The [integrated roadmap](KOIVU.md) preserves the original 40 items and

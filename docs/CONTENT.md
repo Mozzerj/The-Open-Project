@@ -2,6 +2,103 @@
 
 Design for discussion · 24 December 2026 · No runtime or format decision yet
 
+## Owner requirements · One path for all content
+
+Apply the same discovery, validation, compilation, cache, loading,
+streaming and runtime systems to official and community content. Include
+maps, missions, vegetation, equipment, characters, vehicles and their parts.
+The official game must use the same public authoring tools and presets.
+Package origin can determine trust and permissions. It must never select
+a faster simulation or rendering path.
+
+A creator can define usable content without modelling it. Gameplay
+properties and functional parts come from data. Rendering is optional.
+An imported mesh can be assigned to a part later. Removing that mesh
+must leave physical behaviour and interactions intact. Supply editable
+presets for ordinary use. Require no C++ or scripts to combine supported
+behaviours. Mission logic remains script-first.
+
+## Proposed workflow · To review
+
+Choose New, select a preset, change the name and properties, then press
+Test. Assign a stable package-local ID once. The editor and hand-edited
+files share one schema with units, defaults, allowed ranges and error
+messages. Show inherited values, changed values and reset controls.
+Export only dependencies actually used. Example source, subject to review:
+
+```json
+{
+  "id": "north.patrol_helmet",
+  "preset": "core.helmet",
+  "name": "Patrol helmet",
+  "massKg": 1.25
+}
+```
+
+The helmet preset supplies the head slot, coverage, protection profile,
+fit and dropped shape. The author can change any of these. The example
+uses no model reference. In the editor show the resolved properties before
+publishing, including inherited protection. A name change never changes ID.
+
+| Preset | Functional data the preset can supply | Optional artwork |
+| --- | --- | --- |
+| Helmet | Wear slot, fit, coverage, mass and protection | Shell and attachments |
+| Rifle | Feed compatibility, timing, grip and muzzle anchors, handling and collision | Body, sights and moving parts |
+| Wheeled vehicle | Hull, suspension, wheels, floor, doors, stations and access routes | Body panels, interior and wheels |
+| Container | Bounds, capacity, permitted items and access | Crate, locker or bag |
+| Tree | Growth placement, trunk collision, cover and break response | Trunk, canopy and seasonal materials |
+| World | Terrain layers, surface rules, stream cells and spawn references | Materials, decoration and preview |
+
+Reuse the existing inventory capabilities. A seat is a named location in
+parent coordinates with facing, occupant clearance, role and reachable
+entry. A door has a hinge, limits, collider and interaction region. A
+creator can place these handles in an empty 3D view or select a model part
+and assign a role. Resolve imported transforms into gameplay data during
+compilation. One part can have several capabilities, such as a hinged
+door with storage. A seat can ride on a moving parent. Validate reachable
+routes and clearance before play. Retain the same physical entry rules for
+players and AI. Do not infer behaviour from mesh names.
+
+Optional art and missing data are different cases. Propose common fitted
+visuals when no artwork is supplied. Derive simple visible shapes from
+physical parts for unusual layouts. Use the resolved appearance for item
+previews. Keep gameplay obstacles legible. Permit invisible logic records.
+Report a broken explicit reference and reject missing required gameplay
+properties with a precise field path. A dedicated server needs no visual
+fallback.
+
+## Proposed runtime and migration
+
+Resolve one base preset plus explicit changes at build or import time.
+Use stable part IDs for edits, never list positions. Reject cycles and
+incompatible components. Pin preset versions with the other package
+dependencies. Flatten definitions into shared, immutable typed data.
+Instances keep only changing state such as contents, occupancy or door
+angle. Resolve names to compact handles once. Avoid parsing text or
+following preset links during simulation. Cache by source, dependencies,
+target and compiler version. Distribute prebuilt data to either origin.
+A first local import may still have a separate compilation cost.
+
+The current item enumeration, rifle constants, vehicle specification,
+cabin coordinates and fixed BTR mesh path are migration points. Use one
+helmet and a variant as the first end-to-end test, then one weapon and a
+vehicle with a movable seat and hinged door, then a Koivu world and two
+missions. Migrate the existing official examples and remove temporary
+layout adapters after matching the controls. Keep the automated fixtures.
+
+For parity, install the same package in official and user roots in
+separate clean profiles. Compare resolved gameplay records, checkpoint
+round trips, physics results, cold and warm loading, peak RAM and VRAM,
+simulation time, draw counts and frame-time distributions. Record any
+one-time verification or import costs separately. Test altered art, no
+art, invalid references and a headless session. Content complexity and
+active scripts still affect cost. Equal work should have equal cost within
+measured run-to-run variation.
+
+References for comparison include [Flecs shared prefab data](https://www.flecs.dev/flecs/PrefabsManual.html)
+and [Unreal data assets](https://dev.epicgames.com/documentation/en-us/unreal-engine/data-assets-in-unreal-engine).
+Neither dependency is required.
+
 ## First five minutes
 
 A player extracts a release and opens The Open Project. No terminal,
@@ -96,7 +193,7 @@ than bundling another copy of an entire dependency.
 
 ### Creator workflow
 
-- **Asset** · Import a model from Blender through glTF. Extend the current
+- **Asset** · Choose a preset. Optionally import a model from Blender through glTF. Extend the current
   limited rigid mesh importer. Validate units, axes, scale, materials, LODs,
   collision and named sockets. Preview, save a definition and build. Test
   vehicles using real entry points and driving controls. Use separate
