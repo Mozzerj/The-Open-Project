@@ -148,7 +148,7 @@ struct World {
         for(const auto& b:people) sweep(b);
         p.lean=std::copysign(distance,next);
     }
-    bool tick(CharacterMotion& p, Input in,std::span<const Box> people={},float loadKg=0) const {
+    bool tick(CharacterMotion& p, Input in,std::span<const Box> people={},float loadKg=0,bool footprints=true) const {
         if (in.keys & ~validKeys) return false;
         if (in.keys&reset) { p=Player{}; p.feet=start; p.yaw=heading; return true; }
         if(p.riding || p.aboard()) return true;
@@ -356,7 +356,7 @@ struct World {
             if(!crawling) cycle*=.65f+.35f*limits.support();
             float last=p.stride;
             p.stride=std::fmod(p.stride+distance/cycle,1.f);
-            if(terrain.soil && int(last*2)!=int(p.stride*2) &&
+            if(footprints && terrain.soil && int(last*2)!=int(p.stride*2) &&
                std::abs(p.feet.y-terrain.ground(p.feet.x,p.feet.z))<.045f) {
                 Vec foot=p.feet+p.lateral()*(p.stride<.5f ? .108f : -.108f);
                 footprint.at=foot;

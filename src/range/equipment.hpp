@@ -182,7 +182,9 @@ struct WeaponState {
 };
 
 // Append-only instance pools. Only ammunition stores allocate cartridge stacks.
+namespace lan { struct Packet; }
 struct Equipment {
+    friend struct lan::Packet;
 protected:
     std::vector<Capabilities> hosts;
     std::shared_ptr<const StockPlan> plan=stockPlan;

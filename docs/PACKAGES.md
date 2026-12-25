@@ -371,12 +371,33 @@ Set `network_slots` to a space-separated string of existing roster IDs,
 for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
-selected script. Use identical asset files as well. A guest sends movement,
-look and vehicle inputs. The server owns simulation and scripts. Guests
-receive poses, vehicle and object transforms, seat occupancy, daylight and
-the objective at 20 Hz. Guest inventory, medical actions, combat, terrain
-changes and contact effects are not synchronised. Do not rely on guest
-inventory or weapon displays. There is no prediction or smoothing yet.
+selected script. Use identical asset files as well. Build hosts and guests from the same revision.
+This protocol is incompatible with the first LAN build.
+
+The server owns shots, impacts, ammunition, equipment, wound state,
+treatments, vehicles, terrain and scripts. Use the usual solo controls.
+An item transfer refers to the current stock revision. If someone changes
+stock while your request is in transit, check the updated inventory and
+retry. The authority checks reach and access. Guests cannot reset the world
+or edit live scripts. Disconnecting releases a slot. Another guest can
+claim the character and its kit. There is no account reservation.
+
+Both official missions demonstrate the optional fields below. Put them
+in any mission definition or inherit them from a preset.
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `snapshot_ticks` | 5 | Send a snapshot every 1–20 simulation ticks. Five ticks gives 20 snapshots per second. |
+| `predict_movement` | true | Apply local on-foot input immediately and replay outstanding movement after acknowledgement. |
+| `smoothing_ticks` | snapshot interval | Blend remote walking and vehicle transforms over 0–25 ticks. Zero disables blending. |
+
+Terrain changes use reliable, packed patches. On joining, existing modified
+tiles arrive in batches. A long-running session can take time to catch up.
+Vehicles use received transforms. Steering and damage wait for the host.
+Avoid public hosting. This test build sends the full roster, medical
+state and shared equipment pool to trusted guests. Inventory permissions
+control transactions and ordinary UI access. They do not conceal data
+from an altered client.
 
 ## Current boundaries
 

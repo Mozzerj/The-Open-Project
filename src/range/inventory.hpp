@@ -5,6 +5,7 @@
 
 namespace top::range {
 struct Inventory : Equipment {
+    friend struct lan::Packet;
     static constexpr int none=-1,roundTicks=25;
     InventoryAction work{};
     // One local authority serialises changes. A version covers both endpoints,
@@ -12,6 +13,15 @@ struct Inventory : Equipment {
     std::uint64_t revision=1;
     bool operator==(const Inventory& other) const {
         return static_cast<const Equipment&>(*this)==other && work==other.work;
+    }
+    // The action API addresses its controlling wearer as Store::player.
+    // Rebase only the two root owners. Nested items retain their instance IDs.
+    void exchangeWearer(int host) {
+        for(auto& s:location) if(s.slot!=Store::none && s.slot!=Store::ground) {
+            if(s.host==host) s.host=Store::player;
+            else if(s.host==Store::player) s.host=host;
+        }
+        std::swap(hosts.at(-host-1),hosts.front());
     }
     Transfer request(Transfer t) const { t.expected=revision; return t; }
     bool current(Transfer t) const { return !t.expected || t.expected==revision; }

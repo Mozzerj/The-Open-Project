@@ -1110,6 +1110,9 @@
       "heading_rad": 0,
       "actors": true,
       "network_slots": "1 2",
+      "snapshot_ticks": 5,
+      "smoothing_ticks": 5,
+      "predict_movement": true,
       "casualty": true,
       "at.0": "simulation run"
     },
@@ -1152,6 +1155,9 @@
       "actors": false,
       "network_roster": "core.expedition",
       "network_slots": "1 2",
+      "snapshot_ticks": 5,
+      "smoothing_ticks": 5,
+      "predict_movement": true,
       "casualty": false
     },
     "light_helmet": {

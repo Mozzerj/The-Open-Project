@@ -294,6 +294,33 @@ public:
         store.set(h,s);
         publish();
     }
+    // During a synchronous controller action the local character occupies
+    // the controller's query slot. No movement or projectile simulation runs here.
+    static Subject relation(Subject viewer,Subject target) {
+        if(viewer!=Subject::hostile) return target;
+        if(target==Subject::friendly) return Subject::hostile;
+        if(target==Subject::hostile) return Subject::friendly;
+        return target;
+    }
+    void exchangeView(Handle h,Body& other,Patient& patient,bool entering) {
+        std::swap(published[h.slot],other);
+        std::swap(conditions[h.slot].patient,patient);
+        if(store.get(h)->value.subject==Subject::hostile) {
+            for(auto& body:published) if(body.handle!=h) {
+                auto original=store.get(body.handle)->value.subject;
+                body.subject=conditions[body.handle.slot].access(entering ? relation(Subject::hostile,original) : original);
+            }
+        }
+    }
+    void replicatePatient(int host,Patient patient,std::optional<Subject> relation={}) {
+        auto h=byHost(host).value();
+        conditions[h.slot].patient=std::move(patient);
+        if(relation && store.get(h)->value.subject!=*relation) {
+            auto soldier=store.get(h)->value;
+            soldier.subject=*relation;
+            store.set(h,soldier);
+        }
+    }
     const MedicalRoster& medical() const { return conditions; }
     const Medical& condition(PersistentId id) const { return conditions[handle(id).slot]; }
     int footPhase(size_t i=0) const {

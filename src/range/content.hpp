@@ -539,6 +539,8 @@ struct Mission {
     std::shared_ptr<const StockPlan> stock;
     std::shared_ptr<const MissionProgram> script;
     std::vector<int> slots;
+    int snapshotTicks=5,smoothingTicks=5;
+    bool prediction=true;
     Mission(const Catalog& c,const Record& mission,const InventoryCompiler& equipment,bool visuals) : people(c,mission) {
         id=mission.id; name=mission.require("name");
         script=readProgram(c,mission);
@@ -570,6 +572,9 @@ struct Mission {
         }
         auto& kit=c.link(mission,"loadout","loadout");
         actors=flag(mission,"actors") && !people.cast.empty();
+        if(mission.values.contains("snapshot_ticks")) snapshotTicks=mission.integer("snapshot_ticks",1,20);
+        smoothingTicks=mission.values.contains("smoothing_ticks") ? mission.integer("smoothing_ticks",0,25) : snapshotTicks;
+        if(mission.values.contains("predict_movement")) prediction=flag(mission,"predict_movement");
         if(mission.values.contains("network_slots") && actors) {
             std::istringstream ids(mission.require("network_slots"));
             for(std::string token;ids>>token;) {

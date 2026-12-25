@@ -1,3 +1,71 @@
+# LAN gameplay and prediction · 25 December 2026
+
+[Package fields and controls](PACKAGES.md#trusted-lan-test) apply equally to
+desktop and dedicated hosts. Rebuild both ends. The new protocol checks the
+mission, compiled record values and selected script sources. The checksum
+does not cover every external asset or establish identity.
+
+1. Participant holds the rifle and projectile pool per claimed roster ID.
+   RangeState handles contacts and scores. Incoming rounds ignore their
+   shooter and trace the primary player. The authority forwards positional
+   shot cues and contact records. The guest does not simulate projectile flight.
+2. A synchronous action reuses the existing wearer-based API. During
+   this call only, exchange the two root owner labels, primary motion,
+   patient and query body. Restore them before sweeping shots or advancing
+   another character. Item IDs, magazines and nested storage stay in one
+   inventory. No movement or parallel work may run inside that exchange.
+   The roster defines relations to the primary character. For a hostile
+   viewer invert the two live factions on both sides of the connection.
+   The dead and unconscious retain their own access rules.
+3. Treat through the existing site, supply and timed-care rules. Rescue
+   commands go to RescueStep using authority host IDs. Downed poses,
+   medical state and care progress travel with snapshots.
+4. Soil dirty rectangles merge across snapshot ticks. Boundary writes
+   invalidate adjacent meshes using Soil::write. Late joins fetch current
+   sparse tiles two per interval. Scratch tiles do not go into mission saves.
+5. Prediction reuses World::tick without stamping footprints. The guest
+   keeps up to 100 inputs. Apply the server acknowledgement before replaying
+   remaining movement. The camera smooths small errors. Remote bodies and
+   vehicles blend towards the latest sample. Keep Jolt on the authority.
+
+Run the two Linux commands below. The networking runner needs the ordinary
+build outputs and the development dependencies in the previous entry.
+
+```sh
+python tests/build.py --render --vulkan
+python tests/build_network.py
+```
+
+The participant regression covers ownership, firing, a stale item transfer,
+reload, self-care, primary-player hits, contact delivery, rescue role mapping,
+soil patches and movement replay. The process test adds 35 ms of transport
+delay each way. It exercises both shipped missions and a derived package
+using different IDs, including a reconnect. The mismatched mission must
+disconnect. A silent peer may occupy a slot for five seconds before timeout.
+
+A Linux diagnostic compared the first slot on the first simulation tick
+with the e017134 writer on identical data. Application bytes include
+the message prefix. Stock is sent separately on change.
+
+| Mission | Earlier snapshot | Current snapshot | Initial stock |
+| --- | ---: | ---: | ---: |
+| Test range | 1,180 | 3,304 | 1,884 |
+| Koivu | 944 | 2,016 | 1,580 |
+
+At 20 samples per second this implies 66,080 and 40,320 bytes per second
+per guest for those sample sizes alone. This excludes other messages,
+headers and resends. Measure live traffic before making a capacity claim.
+
+Outstanding checks include native Windows packaging and two machines,
+cross-platform play, extended inventory contention and a live casualty
+handoff at a moving vehicle. Scale work includes bounded history, interest
+filtering, per-client visibility, bandwidth and congestion tests, clock
+synchronisation and vehicle prediction. The server currently sends complete
+changed inventory revisions and full medical samples. Large missions can
+exceed the message budget. All players share one inventory revision, so an
+unrelated change can invalidate an in-progress transaction or treatment.
+Full-world persistence remains outside the approved script-save scope.
+
 # Mission progress, preview, orders, LAN and lights · 25 December 2026
 
 See [Packages](PACKAGES.md#progress-and-local-preview) for fields, shortcuts,

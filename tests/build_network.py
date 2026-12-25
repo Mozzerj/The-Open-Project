@@ -1,6 +1,7 @@
 # Linux developers run this after tests/build.py. Build the pinned LAN transport
 # and exercise the actual dedicated executable with two separate client processes.
 import os
+import json
 import select
 from pathlib import Path
 import subprocess as sp
@@ -20,7 +21,8 @@ sp.run(["cmake", "-S", source, "-B", out, "-DBUILD_SHARED_LIB=OFF", "-DBUILD_STA
         "-DBUILD_TESTS=ON", "-DCMAKE_BUILD_TYPE=Release"], check=True)
 sp.run(["cmake", "--build", out, "--target", "GameNetworkingSockets_s", "-j3"], check=True)
 server, client = build / "Server", build / "lan_test"
-for target, file in [(server, "src/range/server.cpp"), (client, "tests/lan.cpp")]:
+check = build / "participant_test"
+for target, file in [(check, "tests/participants.cpp"), (server, "src/range/server.cpp"), (client, "tests/lan.cpp")]:
     sp.run([os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-pthread", "-Wall", "-Wextra",
             "-Wpedantic", "-Werror", "-DSTEAMNETWORKINGSOCKETS_STATIC_LINK", "-DTOP_NETWORK",
             "-isystem", source / "include", file, build / "vehicle.o", build / "jolt-5.3.0/libJolt.a",
@@ -28,11 +30,23 @@ for target, file in [(server, "src/range/server.cpp"), (client, "tests/lan.cpp")
             out / "src/libGameNetworkingSockets_s.a", "-lprotobuf", "-lcrypto", "-o", target],
            cwd=root, check=True)
 
+sp.run([check], cwd=root, check=True)
 with tempfile.TemporaryDirectory() as tmp:
     # Keep real profiles, mods and existing player saves out of the test.
     work = Path(tmp)
     (work / "assets").symlink_to(root / "assets", target_is_directory=True)
-    for mission in ["core.grid", "core.island"]:
+    mod = work / "Mods" / "Trial"
+    mod.mkdir(parents=True)
+    (mod / "package.json").write_text(json.dumps({
+        "id": "trial", "version": "1", "requires": {"core": "1"},
+        "definitions": {
+            "team": {"preset": "core.team", "member.00.id": 31, "member.01.id": 45},
+            "session": {"preset": "core.grid", "roster": "trial.team", "network_slots": "31 45",
+                        "snapshot_ticks": 4, "smoothing_ticks": 4}
+        }
+    }))
+    for mission in ["core.grid", "core.island", "trial.session"]:
+        expected = {b"31", b"45"} if mission == "trial.session" else {b"1", b"2"}
         with sp.Popen([server, mission], cwd=work, stdout=sp.PIPE) as host:
             try:
                 if not select.select([host.stdout], [], [], 30)[0] or b"ready" not in host.stdout.readline():
@@ -40,7 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 with sp.Popen([client, mission], cwd=work, stdout=sp.PIPE) as first:
                     other = sp.check_output([client, mission], cwd=work, timeout=30)
                     one = first.communicate(timeout=30)[0]
-                    if first.returncode or {one.split()[2], other.split()[2]} != {b"1", b"2"}:
+                    if first.returncode or {one.split()[2], other.split()[2]} != expected:
                         raise RuntimeError("Expected two different authorised characters")
                     print(one.decode(), other.decode())
                 time.sleep(.4)

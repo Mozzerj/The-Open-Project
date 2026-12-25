@@ -29,14 +29,14 @@ struct Projectiles {
         next=(next+1)%rounds.size();
     }
     template<class Resolve,class Intercept>
-    void tick(const Queries& queries,Resolve resolve,Intercept intercept) {
+    void tick(const Queries& queries,Resolve resolve,Intercept intercept,int shooter=0) {
         for (auto& round:rounds) {
             if (!round.ticks) continue;
             Vec delta=round.velocity*.01f-Vec{0,.0004905f,0};
             round.velocity.y-=.0981f;
             float distance=std::sqrt(length2(delta.x,delta.z)+delta.y*delta.y);
             Vec dir=delta*(1/distance);
-            auto hit=queries.trace(round.position,dir,distance);
+            auto hit=queries.trace(round.position,dir,distance,0,shooter);
             if(round.source==RoundSource::incoming && intercept(round.position,round.velocity,dir,hit.distance<0 ? distance : hit.distance)) {
                 round.ticks=0;
             } else if(hit.distance>=0) {

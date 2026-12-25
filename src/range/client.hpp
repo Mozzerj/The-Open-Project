@@ -39,6 +39,11 @@ public:
         auto contacts=simulation.contacts();
         sounds.update(audio.mixer,!muted && audio.available(),geometry,listener,
                       weaponSounds(simulation.weapon(),simulation.inventory().fittings()),actors.footPhase(),contacts,simulation.objects(),&actors);
+#ifdef TOP_NETWORK
+        if(simulation.network) simulation.network->drainReports([&](Vec source){
+            if(!muted && audio.available()) audio.mixer.start(Cue::shot,.74f,source,listener);
+        });
+#endif
         audio.update(listener);
         bool awake=simulation.health().vitals.awake();
         bool browsing=menu && menu->open && awake;
@@ -51,6 +56,9 @@ public:
             menu->canInteract=focus.choices.size>0;
         }
         Player camera=listener;
+#ifdef TOP_NETWORK
+        if(simulation.network) camera.feet=camera.feet+simulation.network->cameraCorrection();
+#endif
         auto truck=simulation.currentVehicle();
         if(truck && listener.seated && truck->seat(Store::player)==0 && truck->external) {
             float extra=truck->spec().halfLength-utility.halfLength;

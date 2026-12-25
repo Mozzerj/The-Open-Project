@@ -114,3 +114,24 @@ Record conflicts with their exact source and affected interface. Keep unresolved
 - The shared shader consumes three vectors per headlight pair. Bound the
   list at 32 to leave room for other GL uniforms and use the same list in
   Vulkan. Test both contributions independently with fixed scene geometry.
+
+## 25 December 2026 · Multiplayer gameplay
+
+- Combat and care use the existing primary-character action code with
+  scoped owner mapping. Separate guest inventories would allow double
+  consumption. The authorisation point remains the live server query.
+  [Epic's ordering guidance](https://dev.epicgames.com/documentation/unreal-engine/replicated-object-execution-order-in-unreal-engine)
+  informed the choice to validate stock revisions independently of input
+  delivery order. In this trial all participants are trusted with the data.
+- [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets)
+  supplies ordered reliable messages for inputs, stock, effects and terrain.
+  Samples are replaceable when small. The soil renderer already tracks
+  changed rectangles. Use that information for updates and existing modified
+  tiles for joins. Repeated full terrain saves would grow with track history.
+- [Unity prediction](https://docs.unity.cn/Packages/com.unity.netcode@1.0/manual/prediction.html)
+  motivates replaying unacknowledged movement with the same controller.
+  [Snapshot interpolation](https://gafferongames.com/post/snapshot_interpolation/)
+  informed the separation of local prediction and remote visual motion.
+  This first pass blends up to the latest transform. It has no adaptive
+  jitter buffer, vehicle resimulation or lag compensation. Recheck under
+  packet loss and different client frame rates before choosing production rates.

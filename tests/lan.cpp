@@ -1,6 +1,7 @@
 // Run alongside the dedicated host. Verify a guest acquires an authored slot,
 // receives authoritative motion and cannot trigger a global reset.
 #include "../src/range/lan.hpp"
+#include <steam/isteamnetworkingutils.h>
 #include <thread>
 #include <iostream>
 
@@ -15,20 +16,57 @@ int main(int argc,char** argv) try {
     RangeState state(nullptr,scene.world.casualty);
     state.initialise(scene.world);
     lan::Session peer(library,m,"127.0.0.1");
+    SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_FakePacketLag_Send,35);
+    SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_FakePacketLag_Recv,35);
+    int shots=0,loaded=0,age=0;
+    bool predicted=false;
+    int hat=-1;
+    Store destination;
+    bool transferred=false;
     Vec start{};
     bool ready=false;
     for(int i=0;i<600;++i) {
         Input input;
-        input.keys=forward|reset;
+        input.keys=(age<38 ? unsigned(forward) : 0u)|reset;
+        input.fire=ready && age==4;
+        // One lease changes equipment after its shot is acknowledged. A
+        // reconnect sees the same item in the bag and equips it again.
+        auto& kit=state.inventory;
+        if(ready && peer.slot()==m.slots.front() && age>30 && age%20==0 && !transferred && kit.loaded()==loaded-1) {
+            if(hat<0) {
+                hat=kit.first(Store::head);
+                destination=kit.contents(Store::ruck);
+                if(hat<0) {
+                    for(int j=0;j<kit.count();++j)
+                        if(kit.where(j)==destination && kit.info(j).socket==Store::head) hat=j;
+                    destination=Store::head;
+                }
+            }
+            if(hat>=0) input.transfer=kit.request({hat,kit.where(hat),destination});
+        }
+        auto old=state.player.feet;
+        int tick=peer.time();
         peer.step(scene.world,scene.collision,state,input);
         if(peer.slot()) {
-            if(!ready) { start=state.player.feet; ready=true; }
-            if(infantry::length(state.player.feet-start)>.4f) {
-                std::cout<<m.id<<" slot "<<peer.slot()<<" moved at "<<peer.time()<<std::endl;
+            if(!ready) {
+                start=state.player.feet;
+                shots=state.weapon.shots;
+                loaded=state.inventory.loaded();
+                ready=true;
+            } else if(tick==peer.time() && old!=state.player.feet) predicted=true;
+            if(peer.slot()!=m.slots.front() || (hat>=0 && kit.where(hat)==destination)) transferred=true;
+            ++age;
+            if(age>65 && transferred && infantry::length(state.player.feet-start)>.4f && predicted &&
+               state.weapon.shots==shots+1 && state.inventory.loaded()==loaded-1) {
+                // Let the normal close notification leave the process before GNS shutdown.
+                SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_FakePacketLag_Send,0);
+                std::cout<<m.id<<" slot "<<peer.slot()<<" moved and fired at "<<peer.time()<<std::endl;
                 return 0;
             }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
+    std::cerr<<"Guest state "<<peer.slot()<<" "<<age<<" "<<predicted<<" shots "<<shots<<" -> "<<state.weapon.shots
+             <<" ammo "<<loaded<<" -> "<<state.inventory.loaded()<<" distance "<<infantry::length(state.player.feet-start)<<std::endl;
     return 1;
 } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }
