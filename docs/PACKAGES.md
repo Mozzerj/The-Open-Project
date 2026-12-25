@@ -6,10 +6,28 @@ Extract the entire ZIP to a writable folder on Windows x64 with a Vulkan driver.
 Open TheOpenProject.exe. Choose Play, select a mission and press Enter or click.
 Esc closes inventory first. Otherwise Esc offers to return to the menu.
 The menu saves display, scope, mute, performance and content profile options
-in profile.ini next to the player. The base game works offline. Its two missions are Koivu and Test range. Content remembers individually disabled manifest
+in profile.ini next to the player. The base game works offline. Play includes Meridia / Seasons, Koivu and Test range. Content remembers individually disabled manifest
 paths in the profile. Re-enable dependencies before loading their dependants.
 A standalone replacement can supply its own complete package in Mods when
 assets/package.json is absent. Keep all of its referenced resources beside it.
+
+## Bundled packages
+
+Build-Game.bat prepares both build/Game and the portable archive. Put ready
+official packages in assets/Packages/<name>/package.json with their resources.
+For terrain that needs baking use docs/authoring/<name>/ with package.json,
+design.json, focus.txt, shore.png and ground.json instead. The survey resource
+path supplies the output .map filename. The build caches terrain in build/terrain
+by source and tool content. Manifest edits are copied on each build. Missing
+NumPy, SciPy or Pillow wheels require pip and internet access on the build
+machine on first bake. No build tools ship with the player.
+
+The game and server discover bundled packages next to the base manifest in
+Packages using the same loader and validation as Mods. The build replaces
+build/Game/assets/Packages. Keep personal content in Mods and Missions.
+If an older preview in either folder has a bundled package ID, the bundled
+version wins. Give a custom fork its own ID and update its references.
+Rebuild all LAN peers together.
 
 ## Create your first mod
 

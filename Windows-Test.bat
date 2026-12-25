@@ -130,7 +130,8 @@ cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe U
 if not "%errorlevel%"=="0" goto :failed
 
 if /i "%~1"=="portable" (
-    set "TOP_STAGE=packaging player"
+    set "TOP_STAGE=packaging player and core content"
+    echo [4/5] Preparing core maps and packaging game. The first terrain build may download Python wheels and take a few minutes.
     %TOP_PY% tools\package_game.py >> "%TOP_LOG%" 2>&1
     if errorlevel 1 goto :failed
     echo Player ready in build\Game. Open TheOpenProject.exe to play.

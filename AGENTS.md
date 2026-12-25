@@ -13,6 +13,8 @@ Choose the simplest design that meets the master design, correctness and perform
 
 ## Permanent content rules
 
+- Ship all core maps, missions, assets and other official content through the normal game build and its portable archive. Make them available in the base profile through the same public package pipeline as mods. Never require a separate content download, manual copying or enabling mods to play core content. Cache expensive bakes by input and preserve local mods, missions and settings on rebuild.
+
 - Every new engine feature must expose its configurable content through the public content system from its first implementation. Official content must demonstrate how a community creator would use that feature.
 
 - Drive content through data wherever possible, across all engine systems.

@@ -47,7 +47,10 @@ def export(folder, survey, out):
     for code, count in zip(*np.unique(cells, return_counts=True)):
         print(chr(code), rules['columns'][chr(code)][0], count)
     out.mkdir(parents=True, exist_ok=True)
-    with (out/'bothnia.map').open('wb') as target:
+    name = json.loads((folder/'package.json').read_text(encoding='utf8'))['definitions']['survey']['path']
+    if Path(name).name != name or not name.endswith('.map'):
+        raise ValueError('Expected a local .map filename')
+    with (out/name).open('wb') as target:
         with (survey/'survey.map').open('rb') as source:
             shutil.copyfileobj(source, target)
         target.write(b'\n')

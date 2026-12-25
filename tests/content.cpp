@@ -161,6 +161,20 @@ int main() {
                 "part.wall.z":20,"part.wall.hx":1,"part.wall.hy":2,"part.wall.hz":3,"part.wall.colour":675000},
         "practice":{"preset":"core.grid","world":"north.yard"}
       }})";
+    {
+        auto base=temp.path/"base";
+        fs::copy("assets",base,fs::copy_options::recursive);
+        auto bundled=base/"Packages"/"north";
+        fs::create_directories(bundled);
+        fs::copy_file(mod,bundled/"package.json");
+        data::Library stock(base/"package.json");
+        check(stock.missions.contains("north.demo"),"Bundled mission unavailable without mods");
+        std::ofstream(bundled/"package.json")<<R"({"id":"north","version":"2","requires":{"core":"1"},
+            "definitions":{"release":{"preset":"core.grid"}}})";
+        data::Library upgraded(base/"package.json",mods,false);
+        check(upgraded.missions.contains("north.release") && !upgraded.missions.contains("north.demo"),
+              "Old preview displaced bundled release");
+    }
     data::Library loaded("assets/package.json",mods);
     auto& demo=loaded.missions.at("north.demo");
     demo.install();

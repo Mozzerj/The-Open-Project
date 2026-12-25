@@ -1,7 +1,7 @@
 # Meridia · weather and seasons · stages 31–40
 
 Map authors and testers use the [public environment](../PACKAGES.md#seasonal-environments)
-with the Phase C survey. Bothnia v2 replaces the previous review folder.
+with the Phase C survey. The built-in package takes priority over the previous review folder.
 No separate winter map or runtime dependency. Keep V1 and Test range as controls.
 
 ## 31–33 · Calendar, temperature and moving fronts
@@ -53,7 +53,7 @@ tested two clients and reconnect with a small seasonal mod. The ground
 probe checked 4,198,281 survey nodes outside the fine corridor. These
 are Linux tests. Windows hardware performance remains unmeasured.
 
-On Windows rebuild with Build-Game.bat. Put Bothnia directly under
-build/Game/Mods, enable mods and reload packages. Choose Meridia / Seasons.
+On Windows rebuild with Build-Game.bat. Select Play → Meridia / Seasons.
+The commands above are for standalone authoring tests only.
 Start on 24 March at 08:00. One minute of play advances one hour.
 Compare the track after one and seven minutes without pausing.

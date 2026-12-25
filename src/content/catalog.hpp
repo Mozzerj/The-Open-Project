@@ -164,7 +164,7 @@ struct Catalog {
     std::map<std::string,Package> packages;
     std::map<std::string,Record> records;
     std::set<std::string> visiting,done;
-    void load(const fs::path& file) {
+    std::string load(const fs::path& file,const std::set<std::string>& bundled={}) {
         try {
             check(fs::file_size(file)<=4*1024*1024,"Manifest too large");
             std::ifstream input(file,std::ios::binary);
@@ -172,7 +172,10 @@ struct Catalog {
             check(input.is_open() && !input.bad(),"Cannot read file");
             auto p=Package::parse(file,src);
             auto id=p.id;
-            check(packages.emplace(id,std::move(p)).second,"Duplicate package "+id);
+            // A previous preview may still be installed in Mods. Keep its files untouched.
+            if(!bundled.contains(id))
+                check(packages.emplace(id,std::move(p)).second,"Duplicate package "+id);
+            return id;
         } catch(const std::exception& e) {throw std::runtime_error(file.filename().string()+": "+e.what());}
     }
     void order(const std::string& id) {

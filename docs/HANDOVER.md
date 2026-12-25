@@ -1,7 +1,8 @@
 # Bothnian Sea island · seasons
 
-The owner approved [Phase D](results/meridia-phase-d.md). Use one Bothnia
-v2 folder in Mods and matching builds on all peers. Select Meridia / Seasons.
+The owner approved [Phase D](results/meridia-phase-d.md). Build-Game.bat now
+bakes and bundles the island by default. Use matching builds on all peers.
+Select Play → Meridia / Seasons. Older preview folders can stay in Mods.
 See [package settings](PACKAGES.md#seasonal-environments). V1 and Test range
 remain controls. Next for discussion is [stage 41](ISLAND-PLAN.md#e--roads-and-physical-interactions).
 The route sketches need contour-aware grades and smooth transitions.

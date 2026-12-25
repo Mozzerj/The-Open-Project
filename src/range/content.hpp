@@ -848,16 +848,21 @@ struct Library {
     }
     explicit Library(const fs::path& primary="assets/package.json",const fs::path& extra={},bool visuals=true,
                      const std::set<std::string>& disabled={},const std::string& online={}) {
-        if(fs::is_regular_file(primary)) catalog.load(primary);
+        std::set<std::string> bundled;
+        if(fs::is_regular_file(primary)) {
+            catalog.load(primary);
+            for(auto& file:manifests(primary.parent_path()/"Packages"))
+                bundled.insert(catalog.load(file));
+        }
         else check(!extra.empty(),"Missing base package and no active content folder");
         if(!extra.empty()) for(auto& file:manifests(extra)) {
-            if(!disabled.contains(file.lexically_relative(extra).generic_string())) catalog.load(file);
+            if(!disabled.contains(file.lexically_relative(extra).generic_string())) catalog.load(file,bundled);
         }
         if(!extra.empty() && extra.filename()=="Mods") {
             auto root=extra.parent_path()/"Missions";
             for(auto& file:manifests(root)) {
                 auto key="Missions/"+file.lexically_relative(root).generic_string();
-                if(!disabled.contains(key)) catalog.load(file);
+                if(!disabled.contains(key)) catalog.load(file,bundled);
             }
         }
         catalog.compile();

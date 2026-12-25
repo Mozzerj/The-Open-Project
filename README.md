@@ -15,8 +15,10 @@ It builds the player and dedicated server together. Players use the resulting
 archive without installing development tools. For local script preview,
 select a mission in Play, press **P** and use **F10** after editing a script.
 
-The base game has two choices in Play. **Koivu** is the first playable part of
-Meridia. **Test range** is the flat equipment, movement and vehicle test zone.
+Select **Play → Meridia / Seasons** for the current island. The first build
+bakes the terrain and may fetch NumPy, SciPy and Pillow with pip into the local
+build directory. Unchanged terrain is reused. Players need no Python or
+separate map install. **Koivu** is the original benchmark. **Test range** is the flat equipment, movement and vehicle test zone.
 Mods and Missions can add missions to the same list. Copy the [Outpost template](tools/templates/Outpost) into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [the migration status](docs/MIGRATION.md)
 for supported components and remaining limits.
 
