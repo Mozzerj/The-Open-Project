@@ -22,7 +22,8 @@ Input controls;
 int stanceWheel{};
 InventoryMenu inventoryMenu;
 bool review=false, pip=true, muted=false;
-bool reloadPreview=false;
+bool reloadPreview=false,allowFlight=false,scriptPreview=false;
+FreeCamera flight;
 bool running=true, focused=false, captured=false, restart=true;
 
 bool fullscreen=true,metrics=false;
@@ -107,13 +108,39 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
         if(!(data&(1L<<30))) { fullscreen=!fullscreen; display(window); restart=true; }
         return 0;
     }
-    if(shell::preview && (msg==WM_KEYDOWN || msg==WM_SYSKEYDOWN) && key==VK_F10) {
+    if(scriptPreview && (msg==WM_KEYDOWN || msg==WM_SYSKEYDOWN) && key==VK_F10) {
         if(!(data&(1L<<30))) reloadPreview=true;
         return 0;
     }
     if(msg==WM_KEYDOWN && key==VK_F3) {
         if(!(data&(1L<<30))) metrics=!metrics;
         return 0;
+    }
+    if(allowFlight && captured && msg==WM_KEYDOWN && key==VK_F2) {
+        if(!(data&(1L<<30))) {
+            flight.toggle();
+            controls={};
+            inventoryMenu={};
+            stanceWheel=0;
+            review=false;
+            SetCursor(nullptr);
+        }
+        return 0;
+    }
+    if(flight.active && captured) {
+        // Keep focus, cursor capture, raw mouse motion and system shortcuts
+        // on their normal paths. No gameplay actions share these key presses.
+        if(msg==WM_MOUSEWHEEL) {
+            flight.scroll(short(HIWORD(key))/float(WHEEL_DELTA));
+            return 0;
+        }
+        if(msg==WM_RBUTTONDOWN || msg==WM_LBUTTONDOWN) return 0;
+        if((msg==WM_KEYDOWN || msg==WM_KEYUP) && key!=VK_ESCAPE && key!=VK_TAB && key!='M') {
+            unsigned bit=key==VK_SPACE ? unsigned(jump) : key_for(key);
+            if(msg==WM_KEYDOWN) controls.keys|=bit;
+            else controls.keys&=~bit;
+            return 0;
+        }
     }
     if (inventoryMenu.open) {
         switch(msg) {
@@ -233,7 +260,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             }
             if ((data&(1L<<30))==0 && key==VK_TAB) capture(window,!captured);
             if (captured) {
-                controls.keys|=key_for(key);
+                if(!(data&(1L<<30))) controls.keys|=key_for(key);
                 if (!(data&(1L<<30))) {
                     if (key=='G') controls.drive.range=true;
                     if (key=='L') controls.drive.lock=true;
@@ -439,6 +466,8 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     Scene scene(mission.layout);
     mission.prepare(scene);
     scene.world.preview=shell::preview;
+    allowFlight=FreeCamera::allowed(shell::player,shell::preview,!shell::endpoint.empty());
+    scriptPreview=shell::preview && bool(mission.script);
     MissionProgress progress(shell::player && !shell::preview &&
         (shell::endpoint.empty() || shell::endpoint=="host") ? mission.script.get() : nullptr);
     if(!progress.saved().empty()) scene.world.initialProgress=std::make_shared<const std::string>(progress.saved());
@@ -515,7 +544,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         bool pending=simulation.actors().pending;
         Viewport view(client.right,client.bottom);
         local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,
-                    audio,muted,view.w,view.h,pip,review,&inventoryMenu);
+                    audio,muted,view.w,view.h,pip,review,&inventoryMenu,allowFlight ? &flight : nullptr);
         if(metrics && performance.overlay.revision) local.presentation.meter(performance.overlay);
         double interval=std::chrono::duration<double,std::milli>(now-last).count();
         last=now;

@@ -1,3 +1,17 @@
+# Local preview camera · 25 December 2026
+
+Use Play → highlight Koivu → P → F2, or start the island diagnostic
+and press F2. [Controls and scope](PACKAGES.md#free-camera). The Windows
+input handler clears held commands on toggle. LocalClient advances the
+ordinary simulation with neutral input during flight and substitutes
+a detached view only for presentation. Lighting, terrain streaming and
+F3 use the existing path. No network messages or package changes.
+
+For Windows verification, fly through the terrain and across the sector
+boundary, then return with F2. Check a seated view, Tab and focus changes,
+and confirm F2 is inactive in normal play and LAN. Check that P opens
+an unscripted preview while F10 remains specific to scripted missions.
+
 # Streaming terrain · 25 December 2026
 
 The [38-stage review](results/streaming.md) records implemented work,

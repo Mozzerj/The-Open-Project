@@ -2,6 +2,7 @@
 // It uses session.hpp to advance local simulation and expose the state needed by presentation.
 #pragma once
 #include "session.hpp"
+#include "free_camera.hpp"
 #include "presentation.hpp"
 #include "audio_events.hpp"
 #include "weapon_view.hpp"
@@ -23,14 +24,24 @@ public:
 
     template<class AudioOutput>
     void frame(std::chrono::nanoseconds elapsed,Input& input,AudioOutput& audio,
-               bool muted,int width,int height,bool pip,bool review,InventoryMenu* menu=nullptr) {
+               bool muted,int width,int height,bool pip,bool review,InventoryMenu* menu=nullptr,
+               FreeCamera* flight=nullptr) {
+#ifdef TOP_NETWORK
+        if(simulation.network) flight=nullptr;
+#endif
+        bool detached=flight && flight->active;
+        Input neutral;
+        if(detached) {
+            menu=nullptr;
+            review=false;
+        }
         auto next=workStats.frame+1;
         workStats={};
         workStats.frame=next;
         auto tick=simulation.ticks();
         auto start=std::chrono::steady_clock::now();
         vehicleStepMs=0;
-        if(!simulation.pump(elapsed,input))
+        if(!simulation.pump(elapsed,detached ? neutral : input))
             throw std::runtime_error("Simulation rejected an input");
         workStats.ticks=int(simulation.ticks()-tick);
         simulationMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
@@ -47,7 +58,7 @@ public:
         audio.update(listener);
         bool awake=simulation.health().vitals.awake();
         bool browsing=menu && menu->open && awake;
-        bool hint=awake && !review && !listener.observing && listener.aim<.05f && !simulation.weapon().loading;
+        bool hint=!detached && awake && !review && !listener.observing && listener.aim<.05f && !simulation.weapon().loading;
         auto focus=browsing || hint ? simulation.interactionFocus(browsing) : InteractionFocus{};
         auto& care=simulation.care();
         if(menu) {
@@ -82,12 +93,13 @@ public:
                 camera.pitch=std::clamp(listener.pitch,-.43f,.32f);
             }
         }
+        if(detached) camera=flight->advance(camera,input,std::chrono::duration<float>(elapsed).count());
         presentation.draw(camera,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
-                          review,actors.view(),!listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),simulation.vehicle(),&simulation.soil(),
+                          review,actors.view(),!detached && !listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),simulation.vehicle(),&simulation.soil(),
                           Lighting{simulation.solarHour()},simulation.otherVehicles());
         if(menu && menu->canInteract && width>0 && height>0)
             presentation.prompt(camera,actors.view(),simulation.inventory(),focus,menu->selector,care);
-        if(!awake && width>0 && height>0) presentation.blackout();
+        if(!detached && !awake && width>0 && height>0) presentation.blackout();
         if(browsing && width>0 && height>0) {
             menu->sync(simulation.inventory(),focus.crate(),
                        simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1,focus.nearby);

@@ -225,7 +225,9 @@ struct Menu {
             int t=int(m.hour*60);
             label(412,273,848,19,soft,L"Local time    /    "+std::to_wstring(t/60)+L":"+(t%60<10?L"0":L"")+std::to_wstring(t%60));
             if(m.hasVehicle) label(412,309,848,19,soft,std::to_wstring(m.chassis.count)+(m.chassis.walkable?L" wheels     /     Walkable cabin":L" wheels     /     Direct entry"));
-            if(page==play && m.script) label(412,355,848,16,soft,L"P    Local preview     /     F10    Reload scripts");
+            if(page==play) label(412,355,848,16,soft,m.script ?
+                L"P    Local preview    /    F2    Fly    /    F10    Reload scripts" :
+                L"P    Local preview    /    F2    Fly");
 #ifdef TOP_NETWORK
             if(page==play && !library->catalog.lookup(m.id,"mission").get("network_slots").empty())
                 label(412,390,848,16,accent,entering ? L"IPv4    "+address+L"_" : L"H    Host LAN     /     J    Join by IP");
@@ -267,8 +269,7 @@ struct Menu {
                         if(m.page==home) DestroyWindow(w); else m.show(home);
                         return 0;
                     } else if(key==VK_RETURN) { if(!(l&(1L<<30))) m.choose(); return 0; }
-                    else if(key=='P' && m.page==play && m.selected<int(m.ids.size()) &&
-                            m.library->missions.at(m.ids.at(m.selected)).script) { m.start(true); return 0; }
+                    else if(key=='P' && m.page==play && m.selected<int(m.ids.size())) { m.start(true); return 0; }
                     else if(key==VK_DOWN) ++next;
                     else if(key==VK_UP) --next;
                 } else if(msg==WM_MOUSEMOVE || msg==WM_LBUTTONDOWN) {

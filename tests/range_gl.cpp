@@ -1182,7 +1182,34 @@ int main(int argc,char** argv) try {
         menu={};
         inventoryFrame();
         CHECK(test.health().wounds.empty());
-        CHECK(test.verify());
+
+        CHECK(FreeCamera::allowed(false,false,false) && FreeCamera::allowed(true,true,false));
+        CHECK(!FreeCamera::allowed(true,false,false) && !FreeCamera::allowed(true,true,true));
+        FreeCamera fly;
+        fly.toggle();
+        auto before=test.player();
+        auto tick=test.ticks();
+        Input keys{forward|jump|sprint,120,-60};
+        keys.fire=keys.reload=keys.observing=true;
+        local.frame(std::chrono::milliseconds(50),keys,silent,true,w,h,true,true,&menu,&fly);
+        auto air=bay.capture(w,h);
+        CHECK(test.ticks()==tick+5 && test.player().feet==before.feet);
+        CHECK(test.player().yaw==before.yaw && !test.player().observing && !test.weapon().loading);
+        CHECK(!keys.mx && !keys.my && !fly.view.armed && fly.view.camera().y>before.camera().y);
+        CHECK(std::abs(infantry::length(fly.view.camera()-before.camera())-5)<.001f);
+        fly.scroll(100);
+        CHECK(fly.speed==500);
+        keys={crouch|sprint};
+        auto high=fly.view.camera().y;
+        fly.advance(before,keys,.1f);
+        CHECK(std::abs(fly.view.camera().y-high+50)<.001f);
+        fly.scroll(-100);
+        CHECK(fly.speed==1);
+        fly.toggle();
+        keys={};
+        local.frame(std::chrono::milliseconds(10),keys,silent,true,w,h,true,false,&menu,&fly);
+        CHECK(bay.capture(w,h)!=air && test.player().feet==before.feet && test.verify());
+        std::cout<<"PASS detached flight, neutral simulation input and return"<<std::endl;
     }
     {
         Scene wall(Scene::Empty{});

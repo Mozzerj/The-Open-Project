@@ -332,12 +332,29 @@ Only JSON values explicitly stored with `set` and the current objective
 survive. Reading an object returns a copy. Write it back after changing it.
 Scores, timers, global variables, routes, equipment and physical state restart.
 
-In Play, highlight a scripted mission and press **P**. Edit a declared JS
-file externally and press **F10**. A fresh interpreter runs startup with
+In Play, highlight any mission and press **P** to open a local preview.
+For scripted missions, edit a declared JS file externally and press **F10**. A fresh interpreter runs startup with
 the current variables and objective. Syntax errors, rejected imports and
 startup errors leave the current interpreter running. A future callback can
 still fail when its event occurs. Reopen the mission for manifest changes.
 Preview ignores disk progress. Live hosts and guests cannot hot reload.
+
+### Free camera
+
+In a local preview or an interactive Windows diagnostic run, press **F2**
+to fly from the current view. Press **F2** again to return to your
+character. This also works on community maps. Regular sessions, hosted
+games, guests and automated benchmarks do not expose flight.
+
+* Use the mouse to look around. **WASD** flies in the direction you look
+  and strafes. **Space** rises vertically and **Ctrl** descends.
+* Scroll to adjust the speed from 1 to 500 m/s. It starts at 20 m/s.
+  Hold **Shift** for five times the selected speed, capped at 500 m/s.
+* **F3** toggles telemetry. **Tab** releases the mouse.
+
+The camera passes through terrain and structures. Terrain detail follows
+the camera. The character receives neutral controls and remains subject
+to physics, damage and vehicle movement. Sound stays with the character.
 
 ## Character orders
 
