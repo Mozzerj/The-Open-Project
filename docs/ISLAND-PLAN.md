@@ -4,9 +4,9 @@ World authors and engine developers use this sequence to plan and review
 the first production island. The master design and subsequent owner
 decisions govern it. This is a work plan, not a list of shipped features.
 
-25 December 2026. The owner approved [Phase A](results/meridia-phase-a.md) and
-requested [Phase B](results/meridia-phase-b.md). Stop at stage 20 for heightmap
-review before physical materials. Retain [Meridia V1](MERIDIA.md) as a control. Preserve the more
+25 December 2026. The owner approved [Phase A](results/meridia-phase-a.md) and the
+[Phase B heightmap](results/meridia-phase-b.md). [Phase C](results/meridia-phase-c.md)
+covers stages 21–30. Weather remains separate. Retain [Meridia V1](MERIDIA.md) as a control. Preserve the more
 detailed requirements in [Koivu](KOIVU.md) and [Weather](WEATHER.md),
 including the 256 MiB active deformation trial and sparse saved changes.
 The [performance work](MERIDIA.md#retained-24-stage-performance-plan)
@@ -66,7 +66,11 @@ remains separate. Measure identical workloads before and after changes.
 
 ## E · Roads and physical interactions
 
-41. Implement terrain-following road authoring.
+41. Implement terrain-following road authoring. The owner clarified that
+    the Phase B polylines are route sketches only. Choose corridors along
+    contours and through saddles to reduce sustained gradients. Join straights
+    with smooth bends of suitable radius. Keep tight turns where terrain or
+    junctions justify them. Check grades again after fitting the curves.
 42. Implement road foundations and shoulders.
 43. Implement ditches and drainage.
 44. Implement dirt tracks and footpaths.

@@ -363,6 +363,7 @@ struct Scene : Shapes<SceneOutput> {
         auto verge=expanded ? koivu::verge : finland::verge;
         bool detailed=!expanded || resources.forestry;
         if(detailed) area={-16,-length,4,length/4,std::vector<SurfaceType>(length,SurfaceType::snow)};
+        if(expanded && island::activeMap().plan.ground.side) area.map=&island::activeMap().plan.ground;
         area.relief=expanded;
         area.height=expanded ? koivu::bed : finland::section;
         area.classify=expanded ? koivu::material : finland::material;
@@ -378,7 +379,9 @@ struct Scene : Shapes<SceneOutput> {
         for(int z=-radius;z<radius;z+=2) for(int x=-radius;x<radius;x+=2) {
             if(detailed && x>=-16 && x<16 && z>=-length && z<length) continue;
             auto a=point(x,z),b=point(x+2,z),c=point(x+2,z+2),d=point(x,z+2);
-            quad(a,b,c,d,rgb(0xe1e7eb),expanded ? 38 : 34);
+            if(auto column=area.column(x+1.f,z+1.f))
+                quad(a,b,c,d,{column->brightness(),1,1},float(column->finish()));
+            else quad(a,b,c,d,rgb(0xe1e7eb),expanded ? 38 : 34);
             road->push_back({a,c,b});
             road->push_back({a,d,c});
         }

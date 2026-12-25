@@ -1,6 +1,16 @@
 // The range test includes these checks for deformation and replay.
 // It applies known contact loads to real soil tiles and compares the changed state.
 void checkSoil() {
+    SoilColumn shallow{SurfaceType::grass,SurfaceType::dirt,.02f,.03f,0,true};
+    auto dry=shallow.resolve(0,80);
+    CHECK(dry.depth<=.05f && dry.strength>profiles[int(SurfaceType::grass)].strength);
+    shallow.wetness=1;
+    auto soaked=shallow.resolve(0,80);
+    CHECK(soaked.moisture==1 && soaked.strength<dry.strength && soaked.grip<dry.grip && soaked.drag>dry.drag);
+    CHECK(shallow.resolve(.021f,80).grip==shallow.layer(SurfaceType::dirt).grip);
+    SoilNode stop;
+    for(int i=0;i<50;++i) Soil::compress(stop,soaked,1600,.2f,4);
+    CHECK(stop.depth>0 && stop.depth<=50 && stop.packing && stop.churn);
     Scene scene(Scene::Layout::grid,false);
     auto w=scene.world;
     Soil s;

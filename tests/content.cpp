@@ -52,6 +52,7 @@ int main() {
     for(size_t i=0;(i=text.find("\"core",i))!=text.npos;i+=5) text.replace(i,5,"\"north");
     std::ofstream(folder/"package.json")<<text;
     std::ofstream(folder.parent_path()/"plain.map")<<"World 2\nhalf_extent 2048\nsector plain\nfocus 0 0\nheight_grid 2\n1 5\n1 5\n"
+        "soil_column A snow 0.12 dirt 0.3 0.2\nsoil_column B rock 0 rock 0 0\nsoil_grid 2\nAB\nBA\n"
         "landscape 32 8 12 600\ncover 3 23 52 12 2 0\ntown Grove -1024 0\n"
         "district Grove residential 140 40 3\nflight over_grove -1200 0 -850 0 55 100\n";
     // Only the test creates these worlds. A second mod derives through the
@@ -85,6 +86,19 @@ int main() {
             house|=item.form==Form::house;
         });
         check(house,"Mod district not built");
+        Soil ground;
+        ground.area=plain->world.soilArea;
+        check(!ground.area.columns && ground.area.enabled(),"Plain survey has no fine strip");
+        check(ground.area.material(-512,-512)==SurfaceType::snow &&
+              ground.area.material(512,-512)==SurfaceType::rock,"Mod column lookup");
+        auto bad=temp.path/"bad.map";
+        for(auto fragment:{"soil_column A mist 1 rock 0 0","soil_column A dirt 1 rock 0 1.1",
+                           "soil_grid 2049\nAA","soil_grid 2\nAA\nAA",
+                           "soil_column A rock 0 rock 0 0\nsoil_grid 2\nAA\nA"})
+            rejects([&]{
+                std::ofstream(bad)<<"World 2\nhalf_extent 2048\nfocus 0 0\n"<<fragment<<"\n";
+                island::Plan rejected(bad.string());
+            });
         check(!plain->world.forest && !resources.landscapeRange && plain->world.start.y==1 &&
               !plain->world.terrain.contains(2100,0),"Mod grid height, extent or settings");
     }

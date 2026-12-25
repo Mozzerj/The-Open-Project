@@ -533,3 +533,40 @@ grading and placement algorithms live in the engine. Static bounds remain
 resident in a 64 m spatial index. Visual geometry streams with terrain.
 Changing the camera cannot delete a physical trunk or building. Shrubs and
 hedges are visual. Estimate memory on larger surveys before increasing density.
+
+## Layered ground
+
+World 2 optionally accepts named surface combinations and one square
+classification grid. Here is a minimal 3 × 3 example.
+
+```text
+soil_column A grass 0.07 dirt 0.65 0.12
+soil_column B mud 0.19 deep 1.60 0.85
+soil_column C rock 0 rock 0 0
+soil_grid 3
+AAC
+ABC
+BBC
+```
+
+Each row defines an uppercase A–Z code, surface, top thickness in metres,
+underlying material, its thickness in metres and additional saturation
+from 0 to 1. The thicknesses sum to depth to rock (maximum 100 m).
+Zero plus zero means solid ground. Define a code before using it.
+Use concrete, asphalt, gravel, grass, dirt, wet, mud, deep, sand, snow,
+ice or rock. Edit their depth_m, moisture, strength_kpa, grip and drag
+through the world's surfaces preset. The preset depth limits deformation
+within the authored layer. The stored contact depression stops at 910 mm.
+Use a positive strength for deformable ground.
+
+The grid spans the same endpoints as height_grid with 2–2049 characters
+per row, no spaces. North first, west at left. The closest sample owns a
+point. The existing forestry road strip retains its finer classification.
+The cover selects the atlas slot. Wetness darkens soft ground and changes
+bearing strength and traction. The grid has no effect on vegetation placement.
+Older surveys retain their original material paths.
+
+For the complete example see docs/authoring/bothnia/ground.json and
+tools/terrain/materials.py in the source repository. Only the resulting
+map and package.json go in Mods/Bothnia. Run the compiler offline. Playing
+a compiled map requires no Python or GIS installation.

@@ -59,6 +59,8 @@ struct RigidWorld {
         unsigned revision{};
     };
     std::vector<Patch> patches;
+    BodyID sector;
+    const Terrain* terrainSource{};
     Soil* soil{};
     // The detailed sector stays pinned with its mutable soil. Outside it,
     // retain 64 m collision patches under every vehicle, including parked ones.
@@ -139,7 +141,7 @@ struct RigidWorld {
                 borderHeight=std::max(borderHeight,std::abs(p.y)+4);
         }
         MeshShapeSettings surface(triangles);
-        add(surface.Create().Get(),{},EMotionType::Static);
+        sector=add(surface.Create().Get(),{},EMotionType::Static)->GetID();
         auto block=[&](Vec p,Vec h){add(new BoxShape(j(h),0),p,EMotionType::Static);};
         for(auto& b:w.solids) block((b.hi+b.lo)*.5f,(b.hi-b.lo)*.5f);
         float edge=w.terrain.limit+.5f;
@@ -153,6 +155,7 @@ struct RigidWorld {
         soil=surface;
         if(!soil) return;
         for(auto& [k,b]:soil->changed) {
+            if(k>=soil->fineCount()) continue;
             auto& tile=patches.at(k);
             if(tile.revision==b.revision) continue;
             bool full=tile.revision+1!=b.revision;
@@ -220,6 +223,14 @@ struct RigidWorld {
         bool onSoil(const Wheel& wheel) const {
             if(!soil || !wheel.HasContact() || wheel.GetContactNormal().GetY()<=.55f) return false;
             auto p=read(wheel.GetContactPosition());
+            if(soil->area.column(p.x,p.z)) {
+                auto id=wheel.GetContactBodyID();
+                if(id==world.sector) return true;
+                // Streamed cells also contain buildings. Reject their roofs.
+                auto cell=world.groundCells.find({int(std::floor(p.x/64)),int(std::floor(p.z/64))});
+                return cell!=world.groundCells.end() && cell->second==id &&
+                       std::abs(world.terrainSource->ground(p.x,p.z)-p.y)<.08f;
+            }
             if(!soil->area.contains(p.x,p.z)) return false;
             auto& a=soil->area;
             int tile=int((p.z-a.z)/8)*a.columns+int((p.x-a.x)/8);
@@ -486,7 +497,7 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
         }
         runtime->system.OptimizeBroadPhase();
     }
-    { ScopeTime t{workStats.collision}; runtime->follow(w.terrain,*this); runtime->sync(w.terrain.soil); }
+    { ScopeTime t{workStats.collision}; runtime->terrainSource=&w.terrain; runtime->follow(w.terrain,*this); runtime->sync(w.terrain.soil); }
     runtime->obstacles(w,*this,people);
     {
         ScopeTime t{workStats.solve};

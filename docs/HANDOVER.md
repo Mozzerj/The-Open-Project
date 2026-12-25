@@ -1,10 +1,11 @@
-# Bothnian Sea island · heightmap review pending
+# Bothnian Sea island · physical materials
 
-The owner approved Phase A, requested less sinuous roads and additional
-airfields and authorised stages 11–20 of the [60 stages](ISLAND-PLAN.md).
-See [the heightmap, checks and reproduction steps](results/meridia-phase-b.md).
-Review the divide, approaches and route sketch before Phase C. The offline
-survey has no mission binding. Retain the playable V1 comparison unchanged.
+The owner accepted the heightmap and requested [Phase C](results/meridia-phase-c.md).
+The [public columns and grid](PACKAGES.md#layered-ground) are opt-in. The
+Bothnia review package uses core presets and leaves V1 and Test range alone.
+Next is Phase D, subject to agreement. The Phase B road lines are provisional.
+See the [stage 41 correction](ISLAND-PLAN.md#e--roads-and-physical-interactions)
+before laying roads. Follow contours and avoid both uniform waves and jagged turns.
 
 # Meridia benchmark V1 · 25 December 2026
 

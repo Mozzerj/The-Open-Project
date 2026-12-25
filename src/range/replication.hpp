@@ -160,18 +160,16 @@ struct Packet {
         fields(p.pelvis,p.chest,p.head,p.weapon);
         for(int i=0;i<2;++i) fields(p.thigh[i],p.shin[i],p.boot[i],p.sleeve[i],p.forearm[i],p.hand[i]);
     }
-    // Each patch belongs to one 8 m tile. Baselines omit untouched nodes,
+    // Each patch belongs to one 80 × 80 contact tile. Baselines omit untouched nodes,
     // while subsequent patches include cleared nodes inside the dirty bounds.
     void terrain(Soil& soil,int tile=0,Soil::Dirty bounds={},bool initial=false) {
         constexpr int side=Soil::side;
         field(tile);
-        if(tile<0 || tile>=soil.area.columns*soil.area.rows) throw Invalid{};
-        int ox=tile%soil.area.columns*side,oz=tile/soil.area.columns*side;
+        if(tile<0 || tile>=soil.tileCount()) throw Invalid{};
         if(!reading) {
             for(int z=bounds.z0;z<=bounds.z1 && z<side;++z)
                 for(int x=bounds.x0;x<=bounds.x1 && x<side;++x) {
-                    if(!soil.interior(ox+x,oz+z)) continue;
-                    auto n=soil.node(ox+x,oz+z);
+                    auto n=soil.entry(tile,z*side+x);
                     if(initial && n==SoilNode{}) continue;
                     int index=z*side+x;
                     unsigned value=unsigned(n.depth+110)|(unsigned(n.packing)<<10)|(unsigned(n.churn)<<20);
@@ -187,7 +185,7 @@ struct Packet {
             if(index<0 || index>=side*side) throw Invalid{};
             SoilNode node{int(value&1023)-110,int((value>>10)&1023),int(value>>20)};
             if(node.packing>1000 || node.churn>1000 || node.depth>910) throw Invalid{};
-            soil.write(ox+index%side,oz+index/side,node);
+            soil.record(tile,index,node);
         }
         ++soil.revision;
     }

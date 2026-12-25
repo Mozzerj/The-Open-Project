@@ -31,6 +31,7 @@ struct Lattice {
 // Surface IDs reuse the public atlas. Resolve profiles at fine resolution
 // without widening a road to fill an entire distant mountainside.
 inline int finishAt(const Plan& plan,int x,int z,int step) {
+    if(plan.ground.side) return plan.ground.at(float(x),float(z)).finish();
     if(!plan.populated) return 38;
     auto g=survey(plan,float(x),float(z));
     if(g.land.biome==Biome::ocean) return 28;
@@ -72,8 +73,13 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         page->high=std::max(page->high,y);
     }
     page->mesh.reserve((n*n+4*n)*6);
+    auto& map=activeMap();
     auto quad=[&](Vec a,Vec b,Vec c,Vec d,int material){
         Vec tint=material==39 ? Vec{.17f,.33f,.39f} : Vec{.88f,.91f,.92f};
+        if(map.plan.ground.side && material!=39) {
+            auto& column=map.plan.ground.at((a.x+c.x)*.5f+map.plan.origin.x,(a.z+c.z)*.5f+map.plan.origin.z);
+            tint.x=column.brightness();
+        }
         for(auto v:{a,c,b,a,d,c}) page->mesh.push_back({v,tint,float(material)});
     };
     for(int j=0;j<n;++j) for(int i=0;i<n;++i) {
@@ -86,9 +92,8 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
             quad(a+rise,b+rise,c+rise,d+rise,39);
         }
     }
-    auto& map=activeMap();
     float sea=-map.roadLevel;
-    if(map.plan.populated && page->low<sea) {
+    if((map.plan.populated || map.plan.ground.side) && page->low<sea) {
         float x=float(key.x),z=float(key.z),w=float(key.width);
         quad({x,sea,z},{x+w,sea,z},{x+w,sea,z+w},{x,sea,z+w},39);
     }

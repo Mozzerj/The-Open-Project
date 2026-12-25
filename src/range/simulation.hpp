@@ -295,12 +295,12 @@ struct RangeState {
         if(in.keys&reset) { vehicles={}; soil={}; vehicles.truck=scene.initialVehicle;
             if(scene.spawns) vehicles.others=*scene.spawns;
         }
-        if(soil.area.surfaces.empty()) soil.area=scene.soilArea;
+        if(!soil.area.enabled()) soil.area=scene.soilArea;
         vehicles.enabled=scene.vehicles;
-        if(vehicles.enabled || !objects.empty() || !soil.area.surfaces.empty()) {
+        if(vehicles.enabled || !objects.empty() || soil.area.enabled()) {
             live.emplace(scene);
             live->dynamic=objects;
-            if(!soil.area.surfaces.empty()) live->terrain.soil=&soil;
+            if(soil.area.enabled()) live->terrain.soil=&soil;
             if(vehicles.enabled) { live->truck=&vehicles.truck; live->otherVehicles=vehicles.others; }
         }
         const World& world=live ? *live : scene;
@@ -390,7 +390,8 @@ struct RangeState {
         bool crossing=player.crossing.active();
         if(care.active() || inventory.work.active() || weapon.loading || in.transfer.id!=-1 || in.use.action!=Action::none)
             in.traverse=false;
-        float mass=(in.keys&jump) || in.traverse || !player.grounded || soil.area.contains(player.feet.x,player.feet.z) ? inventory.load(true)*.001f : 0;
+        bool onSoil=soil.area.contains(player.feet.x,player.feet.z) || soil.area.column(player.feet.x,player.feet.z);
+        float mass=(in.keys&jump) || in.traverse || !player.grounded || onSoil ? inventory.load(true)*.001f : 0;
         auto command=[&](CharacterMotion& m,int host,Input& intent) {
             if(m.aboard()) { intent={}; return; }
             if(m.rescuing || m.riding) { RescueStep::restrictInput(intent,m); return; }

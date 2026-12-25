@@ -1,0 +1,10 @@
+{
+  "id": "bothnia",
+  "version": "1",
+  "requires": {"core": "1"},
+  "definitions": {
+    "survey": {"kind":"resource", "path":"bothnia.map"},
+    "world": {"preset":"core.island_world", "survey":"bothnia.survey"},
+    "review": {"preset":"core.island", "world":"bothnia.world", "name":"Meridia / Ground review"}
+  }
+}

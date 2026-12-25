@@ -1,0 +1,120 @@
+// World 2 authors bind layered columns to the same presets used by Soil.
+// Simulation and terrain meshes sample this immutable survey in world metres.
+// Only the session loader writes the material table, before workers start.
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <istream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace top::range {
+enum class SurfaceType { concrete,asphalt,gravel,grass,dirt,wet,mud,deep,sand,snow,ice,rock };
+struct SoilProfile {
+    float depth,moisture,strength,grip,drag; // metres, saturation, kPa, friction scale, rolling coefficient
+};
+inline std::array<SoilProfile,12> profiles{{
+    {0,0,0,1,.008f},{0,0,0,.94f,.012f},{.04f,.1f,180,.76f,.035f},
+    {.07f,.3f,120,.8f,.03f},{.09f,.1f,145,.82f,.024f},{.16f,.65f,90,.68f,.05f},
+    {.24f,.8f,60,.55f,.068f},{.91f,.99f,24,.43f,.11f},{.36f,.04f,52,.66f,.08f},
+    {.29f,.4f,35,.51f,.07f},{0,1,0,.22f,.012f},{0,0,0,.97f,.022f}
+}};
+
+inline constexpr std::array<const char*,12> surfaceNames{
+    "concrete","asphalt","gravel","grass","dirt","wet","mud","deep","sand","snow","ice","rock"};
+inline SurfaceType surfaceNamed(const std::string& name) {
+    auto i=std::find(surfaceNames.begin(),surfaceNames.end(),name);
+    if(i==surfaceNames.end()) throw std::runtime_error("Unknown surface "+name);
+    return SurfaceType(i-surfaceNames.begin());
+}
+
+struct SoilColumn {
+    SurfaceType cover{},base{};
+    float thickness{},subsoil{},wetness{};
+    bool defined{};
+    float rockDepth() const { return thickness+subsoil; }
+    // Water fills a fraction of remaining pore space. Preserve the calibrated
+    // preset at zero additional saturation. Rigid materials retain their support.
+    SoilProfile layer(SurfaceType id) const {
+        auto p=profiles[int(id)];
+        float added=(1-p.moisture)*wetness;
+        p.moisture+=added;
+        if(p.depth>0) {
+            p.strength*=1-.75f*added;
+            p.grip*=1-.42f*added;
+            p.drag*=1+1.8f*added;
+        }
+        return p;
+    }
+    int finish() const {return 20+int(cover);}
+    float brightness() const {
+        auto surface=layer(cover);
+        return surface.depth ? 1-.28f*surface.moisture : 1.f;
+    }
+    SoilProfile resolve(float indentation,float pressure) const {
+        auto top=layer(cover);
+        if(thickness==0 && subsoil==0) { top.depth=0; return top; }
+        if(!top.depth) return top;
+        auto below=layer(base);
+        // Increasing pressure samples deeper material. Combine compliance in
+        // series, keeping tyre friction with the exposed surface.
+        float reach=std::max(0.f,thickness-indentation);
+        float weight=std::clamp(pressure*.001f,0.f,subsoil);
+        float mix=weight>0 ? weight/(weight+reach) : float(reach==0 && subsoil>0);
+        if(below.depth && subsoil>0) {
+            top.strength=1/((1-mix)/std::max(.01f,top.strength)+mix/std::max(.01f,below.strength));
+            top.moisture=std::lerp(top.moisture,below.moisture,mix);
+            top.drag=std::lerp(top.drag,below.drag,mix);
+            if(reach==0) top.grip=below.grip;
+        }
+        top.depth=std::min(rockDepth(),std::min(top.depth,thickness)+std::min(below.depth,subsoil));
+        return top;
+    }
+};
+
+struct SoilMap {
+    std::array<SoilColumn,26> columns{};
+    std::vector<unsigned char> cells;
+    int side{},half{},originX{},originZ{};
+    std::uint64_t revision{};
+    void column(std::istream& row) {
+        std::string key,a,b,extra;
+        SoilColumn c;
+        if(!(row>>key>>a>>c.thickness>>b>>c.subsoil>>c.wetness) || row>>extra ||
+           key.size()!=1 || key[0]<'A' || key[0]>'Z' || columns[key[0]-'A'].defined ||
+           !(c.thickness>=0 && c.subsoil>=0 && c.rockDepth()<=100 && c.wetness>=0 && c.wetness<=1))
+            throw std::runtime_error("Invalid ground column");
+        c.cover=surfaceNamed(a);
+        c.base=surfaceNamed(b);
+        c.defined=true;
+        columns[key[0]-'A']=c;
+    }
+    void read(std::istream& row,std::istream& in) {
+        std::string line;
+        if(side || !(row>>side) || side<2 || side>2049 || row>>line)
+            throw std::runtime_error("Invalid soil grid size");
+        cells.reserve(side*side);
+        for(int i=0;i<side;++i) {
+            if(!std::getline(in,line)) throw std::runtime_error("Missing soil row");
+            if(!line.empty() && line.back()=='\r') line.pop_back();
+            if(int(line.size())!=side) throw std::runtime_error("Wrong soil row width");
+            for(char c:line) {
+                if(c<'A' || c>'Z' || !columns[c-'A'].defined) throw std::runtime_error("Unknown soil column");
+                cells.push_back(c-'A');
+            }
+        }
+    }
+    const SoilColumn& at(float x,float z) const {
+        auto index=[&](float v){return int(std::clamp((v+half)*(side-1)/(2.f*half)+.5f,0.f,float(side-1)));};
+        return columns[cells[index(z)*side+index(x)]];
+    }
+    bool contains(float x,float z) const {
+        return std::max(std::abs(x+originX),std::abs(z+originZ))<=half;
+    }
+    // At most 16,384 cells per axis even for larger mod maps.
+    int spacing() const {return std::max(2,half/8192);}
+};
+}

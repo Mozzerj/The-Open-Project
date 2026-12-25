@@ -1,0 +1,24 @@
+{
+  "columns": {
+    "A": ["grass", 0.07, "dirt", 0.65, 0.12],
+    "B": ["dirt", 0.08, "gravel", 0.18, 0.05],
+    "C": ["rock", 0, "rock", 0, 0],
+    "D": ["sand", 0.24, "gravel", 0.41, 0.15],
+    "E": ["wet", 0.12, "dirt", 0.85, 0.60],
+    "F": ["mud", 0.19, "deep", 1.60, 0.85],
+    "G": ["deep", 0.72, "mud", 2.10, 1],
+    "H": ["snow", 0.14, "dirt", 0.26, 0],
+    "I": ["gravel", 0.16, "rock", 0, 0.05]
+  },
+  "default": "A",
+  "rules": [
+    {"use":"B", "min_grade":0.09},
+    {"use":"H", "min_height":95, "max_grade":0.22},
+    {"use":"D", "max_height":2.8, "max_grade":0.08},
+    {"use":"E", "max_bank_m":155, "max_rise_m":4, "max_grade":0.06},
+    {"use":"F", "max_bank_m":72, "max_rise_m":2.5, "max_grade":0.04},
+    {"use":"G", "max_bank_m":34, "max_rise_m":1, "max_grade":0.022},
+    {"use":"C", "min_grade":0.22},
+    {"use":"I", "submerged":true}
+  ]
+}

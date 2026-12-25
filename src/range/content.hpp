@@ -606,16 +606,18 @@ struct Mission {
         setting(w,"stream_width_m",paths.streamWidth,1,50);
         objects(c,w,paths);
         auto& ground=c.link(w,"surfaces","surfaces");
-        constexpr const char* materials[]={"concrete","asphalt","gravel","grass","dirt","wet","mud","deep","sand","snow","ice","rock"};
         for(size_t i=0;i<soils.size();++i) {
-            auto get=[&](std::string k,double hi){return float(ground.number(std::string(materials[i])+"."+k,0,hi));};
+            auto get=[&](std::string k,double hi){return float(ground.number(std::string(surfaceNames[i])+"."+k,0,hi));};
             soils[i]={get("depth_m",4),get("moisture",1),get("strength_kpa",100000),get("grip",5),get("drag",5)};
         }
         auto& sky=c.link(mission,"environment","environment");
         float rain=0;
         setting(sky,"wetness",rain,0,1);
         if(rain>0) for(auto& soil:soils) {
-            soil.moisture+=(1-soil.moisture)*rain;
+            float added=(1-soil.moisture)*rain;
+            soil.moisture+=added;
+            soil.strength*=1-.75f*added;
+            soil.drag*=1+1.8f*added;
             soil.grip*=1-.2f*rain;
         }
         paths.wind={float(sky.number("wind_x",-100,100)),0,float(sky.number("wind_z",-100,100))};

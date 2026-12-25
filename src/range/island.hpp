@@ -2,6 +2,7 @@
 // It uses session_assets.hpp to hold the selected visual resources and starting object data.
 #pragma once
 #include "session_assets.hpp"
+#include "soil_map.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -67,6 +68,7 @@ struct Flight {
     int altitude,frames;
 };
 struct Plan {
+    SoilMap ground;
     unsigned seed{};
     int roadWidth=10, riverWidth=28, stripLength=900;
     bool populated{};
@@ -119,6 +121,8 @@ struct Plan {
                 if(row>>name) throw std::runtime_error("Extra sector data");
                 continue;
             }
+            if(type=="soil_column") {ground.column(row); continue;}
+            if(type=="soil_grid") {ground.read(row,in); continue;}
             if(type=="height_grid") {
                 if(gridSide || !(row>>gridSide) || gridSide<2 || gridSide>2049 || row>>name)
                     throw std::runtime_error("Invalid height grid size");
@@ -203,6 +207,10 @@ struct Plan {
             if(row>>name) throw std::runtime_error("Extra map data: "+line);
         }
         if(!focus || std::max(std::abs(origin.x),std::abs(origin.z))>half-512) throw std::runtime_error("Missing map origin");
+        ground.half=half;
+        ground.originX=origin.x;
+        ground.originZ=origin.z;
+        ground.revision=revision;
         if(populated) gradeRoads();
     }
 };
