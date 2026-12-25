@@ -323,9 +323,12 @@ public:
         u.aspect=float(width)/height;
         u.sun=f.lighting.sunlight();
         u.sceneExposure=f.lighting.exposure;
-        u.lampAxis=f.lamps.direction;
-        u.lampLeft=f.lamps.left;
-        u.lampRight=f.lamps.right;
+        static_assert(sizeof(u.lampData)/sizeof(u.lampData[0])==Headlamps::capacity*3);
+        u.lampCount=f.lamps.count;
+        for(int i=0;i<3*u.lampCount;++i) {
+            auto v=f.lamps.vectors[i];
+            u.lampData[i]={v.x,v.y,v.z,0};
+        }
         u.hitCount=f.score.count;
         for(int i=0;i<u.hitCount;++i) {
             auto v=f.score.hits[i];

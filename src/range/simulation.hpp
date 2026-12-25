@@ -9,12 +9,31 @@
 #include "score.hpp"
 #include "rescue.hpp"
 #include "crew.hpp"
+#include "mission_orders.hpp"
 
 namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
 static_assert(Projectiles{}.rounds.size()*Rifle::minimumInterval>=Projectiles::lifetime);
 struct RangeState {
     MissionScript script;
+    bool scriptReady=false;
+    MissionInput scriptInput() const {
+        auto p=player.feet;
+        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0};
+    }
+    // Local preview stages a complete replacement VM before publishing a new generation.
+    void reloadPreview(World& scene,std::shared_ptr<const MissionProgram> replacement) {
+        if(!scene.preview || !replacement || !scene.script ||
+           scene.script->name!=replacement->name || scene.script->version!=replacement->version)
+            throw std::runtime_error("Preview requires a compatible local mission");
+        MissionScript candidate;
+        candidate.snapshot=script.snapshot;
+        candidate.advance(*replacement,scriptInput());
+        validateRoutes(candidate,actors,scene);
+        script=std::move(candidate);
+        scene.script=std::move(replacement);
+        scriptReady=true;
+    }
     Soil soil;
     VehiclePhysics vehicles;
     Rescues rescues;
@@ -137,6 +156,7 @@ struct RangeState {
     Contacts contacts;
     size_t nextOrder{};
     void initialise(const World& w) {
+        if(w.initialProgress) script.snapshot=*w.initialProgress;
         objects=w.initial;
         soil.area=w.soilArea;
         actors.active=w.rangeActors;
@@ -183,10 +203,10 @@ struct RangeState {
     bool tick(const World& scene,const Sight& geometry,Input in,
               std::span<const infantry::MotionOrder> orders={}) {
         if(in.keys&~validKeys) return false;
-        if(in.keys&reset) { nextOrder=0; script={}; }
+        if(in.keys&reset) { nextOrder=0; script={}; scriptReady=false; }
         else if(scene.script) {
-            auto p=player.feet;
-            script.advance(*scene.script,{double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0});
+            if(!scriptReady) script.advance(*scene.script,scriptInput());
+            scriptReady=false;
             int flags=script.commands;
             if(flags&3) in.toggleInfantry=actors.active!=bool(flags&2);
             if(flags&12) in.toggleFreeze=actors.frozen!=bool(flags&8);
@@ -252,6 +272,13 @@ struct RangeState {
         }
         if(in.rescueDrill && world.injuryDrill && rescues.pairs.empty() && !(in.keys&reset))
             actors.rescueDrill(world,player);
+        std::vector<infantry::MotionOrder> merged;
+        if(!script.routes.empty()) {
+            if(script.changedRoutes) validateRoutes(script,actors,world);
+            merged.assign(orders.begin(),orders.end());
+            steer(script,actors,merged);
+            orders=merged;
+        }
         RescueStep rescue{rescues,player,health,actors,inventory,world,geometry,orders,in};
         bool paused=actors.frozen!=in.toggleFreeze;
         if(!(in.keys&reset)) {

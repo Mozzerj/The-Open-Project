@@ -141,18 +141,16 @@ public:
         using Vertices=std::span<const infantry::BodyVertex>;
         const EffectFrame empty;
         Headlamps lamps;
-        // The current light pass has one pair of beams. Prefer the occupied
-        // vehicle, otherwise the closest running chassis in the scene.
-        const Truck* source=vehicle && vehicle->running ? vehicle : nullptr;
-        auto distanceToEye=[&](const Truck& v){return infantry::length(v.body.pose.o-p.camera());};
-        for(auto& v:extras) if(v.running && (!source || v.host==p.vehicleHost ||
-           (source->host!=p.vehicleHost && distanceToEye(v)<distanceToEye(*source)))) source=&v;
-        if(source) {
-            const auto& f=source->body.pose;
-            auto l=source->spec().lamp;
-            lamps={f.point({-l.x,l.y,l.z}),f.point(l),
-                   infantry::unit(f.z-f.y*.095f)};
+        std::array<const Truck*,64> sources{};
+        size_t count=0;
+        if(vehicle && vehicle->running) sources[count++]=vehicle;
+        for(auto& v:extras) if(v.running && count<sources.size()) sources[count++]=&v;
+        if(count>Headlamps::capacity) {
+            auto distanceToEye=[&](auto v){return infantry::length(v->body.pose.o-p.camera());};
+            std::partial_sort(sources.begin(),sources.begin()+Headlamps::capacity,sources.begin()+count,
+                [&](auto a,auto b){return distanceToEye(a)<distanceToEye(b);});
         }
+        for(size_t i=0;i<count;++i) lamps.add(*sources[i]);
         lighting.azimuth=world.daylight.azimuth;
         lighting.exposure*=resources.exposure;
         workStats.prepare=millisecondsSince(beginPrepare);

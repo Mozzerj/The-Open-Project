@@ -3,6 +3,7 @@
 #include "mission_script.hpp"
 #include <quickjs.h>
 #include <chrono>
+#include <cmath>
 #include <stdexcept>
 #include <string_view>
 
@@ -11,13 +12,19 @@ namespace {
 // Keep scheduling on the simulation clock. Startup handlers can register more
 // timers without mutating the set being dispatched during the current tick.
 constexpr char bootstrap[]=R"JS(
-(() => {
+((saved,initialTick) => {
   "use strict";
   for (const key of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"])
     delete globalThis[key];
   delete Math.random;
   const events = [], timers = [];
-  let tick=0, flags=0, objective="", changed=false, lastVehicle=0, lastScore=0;
+  const parse=JSON.parse, stringify=JSON.stringify;
+  const data=saved?parse(saved):{values:{},objective:""};
+  if (!data || !data.values || typeof data.values!=="object" || Array.isArray(data.values) ||
+      typeof data.objective!=="string" || data.objective.length>64)
+    throw Error("Invalid mission progress");
+  const values=Object.assign(Object.create(null),data.values);
+  let first=true, tick=initialTick, flags=0, objective=data.objective, changed=true, lastVehicle=0, lastScore=0;
   function add(list, event) {
     if (typeof event.fn !== "function" || events.length + timers.length >= 1024)
       throw Error("Expected a callback within the 1024 handler limit");
@@ -33,7 +40,40 @@ constexpr char bootstrap[]=R"JS(
     if (typeof value !== "boolean") throw TypeError("Expected true or false");
     flags = (flags & ~(3 << bit)) | ((value?2:1) << bit);
   }
+  let routes=[];
+  function order(group,points,loop){
+    if (!Array.isArray(group)) group=[group];
+    if (!Array.isArray(points) || points.length>64 || (loop && points.length<2) ||
+        !group.length || routes.length+group.length>256) throw RangeError("Invalid route or group");
+    const coords=[];
+    for(const point of points){
+      if(!Array.isArray(point) || point.length!==2 || !point.every(Number.isFinite))
+        throw TypeError("Expected [x,z] waypoints");
+      coords.push(point[0],point[1]);
+    }
+    for(const id of group) {
+      if(!Number.isInteger(id) || id<1 || id>2147483647) throw RangeError("Expected a roster ID");
+      routes.push([id,Number(loop),...coords]);
+    }
+  }
   const api = Object.freeze({
+    move(group,points) { order(group,points,false); },
+    patrol(group,points) { order(group,points,true); },
+    hold(group) { order(group,[],false); },
+    restored:!!saved,
+    get(key,fallback=null) {
+      return Object.hasOwn(values,key) ? parse(stringify(values[key])) : fallback;
+    },
+    set(key,value) {
+      if(typeof key!=="string" || !key.length || key.length>96) throw Error("Invalid mission variable");
+      const copy=stringify(value,(_,v)=>{
+        if(typeof v==="function" || typeof v==="symbol" || v===undefined ||
+           (typeof v==="number" && !Number.isFinite(v))) throw Error("Expected a JSON value");
+        return v;
+      });
+      values[key]=parse(copy);
+      changed=true;
+    },
     onStart(fn) { add(events,{type:"start",fn}); },
     onScore(fn) { add(events,{type:"score",fn}); },
     onVehicleChange(fn) { add(events,{type:"vehicle",fn}); },
@@ -61,9 +101,10 @@ constexpr char bootstrap[]=R"JS(
         const inside=(x-e.x)**2+(z-e.z)**2 <= e.radius**2;
         if(inside && !e.inside) e.fn(state);
         e.inside=inside;
-      } else if((e.type==="start" && !now) || (e.type==="score" && score!==lastScore) ||
+      } else if((e.type==="start" && first) || (e.type==="score" && score!==lastScore) ||
                 (e.type==="vehicle" && vehicle!==lastVehicle)) e.fn(state);
     }
+    first=false;
     lastScore=score;
     lastVehicle=vehicle;
     for(let i=0,n=timers.length;i<n;i++) {
@@ -73,11 +114,12 @@ constexpr char bootstrap[]=R"JS(
       else { timers.splice(i--,1); n--; }
       timer.fn(state);
     }
-    const result=[flags,changed?objective:null];
+    const result=[flags,changed?objective:null,changed?stringify({values,objective}):null,routes];
+    routes=[];
     flags=0; changed=false;
     return result;
   };
-})()
+})
 )JS";
 using Clock=std::chrono::steady_clock;
 struct Value {
@@ -116,7 +158,7 @@ struct MissionScript::Engine {
         } else message+="mission script failed";
         throw std::runtime_error(message);
     }
-    void start(const MissionProgram& program) {
+    void start(const MissionProgram& program,const std::string& saved,double tick) {
         if(!rt) throw std::bad_alloc{};
         JS_SetMemoryLimit(rt,16*1024*1024);
         JS_SetMaxStackSize(rt,256*1024);
@@ -130,7 +172,12 @@ struct MissionScript::Engine {
         },this);
         ctx=JS_NewContext(rt);
         if(!ctx) throw std::bad_alloc{};
-        dispatch=JS_Eval(ctx,bootstrap,sizeof(bootstrap)-1,"mission-api.js",JS_EVAL_TYPE_GLOBAL);
+        Value factory{ctx,JS_Eval(ctx,bootstrap,sizeof(bootstrap)-1,"mission-api.js",JS_EVAL_TYPE_GLOBAL)};
+        if(JS_IsException(factory.v)) fail(program);
+        Value data{ctx,JS_NewStringLen(ctx,saved.data(),saved.size())};
+        if(JS_IsException(data.v)) fail(program);
+        JSValue args[]={data.v,JS_NewFloat64(ctx,tick)};
+        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,2,args);
         if(JS_IsException(dispatch)) fail(program);
         Value module{ctx,JS_Eval(ctx,program.source.c_str(),program.source.size(),"main.js",JS_EVAL_TYPE_MODULE)};
         if(JS_IsException(module.v)) fail(program);
@@ -149,7 +196,7 @@ MissionScript& MissionScript::operator=(MissionScript&&) noexcept=default;
 void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     if(!engine) {
         engine=std::make_unique<Engine>();
-        engine->start(program);
+        engine->start(program,snapshot,in.tick);
     }
     auto& vm=*engine;
     auto ctx=vm.ctx;
@@ -169,6 +216,39 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
         if(!text) vm.fail(program);
         objective.assign(text,len);
         JS_FreeCString(ctx,text);
+    }
+    Value data{ctx,JS_GetPropertyUint32(ctx,result.v,2)};
+    if(JS_IsString(data.v)) {
+        size_t len{};
+        auto text=JS_ToCStringLen(ctx,&len,data.v);
+        if(!text) vm.fail(program);
+        if(len<=maxProgressBytes) snapshot.assign(text,len);
+        JS_FreeCString(ctx,text);
+        if(len>maxProgressBytes) throw std::runtime_error(program.name+" - mission progress exceeds 256 KiB");
+    } else if(!JS_IsNull(data.v)) vm.fail(program);
+    Value batches{ctx,JS_GetPropertyUint32(ctx,result.v,3)};
+    int64_t count{};
+    if(!JS_IsArray(batches.v) || JS_GetLength(ctx,batches.v,&count)<0 || count<0 || count>256)
+        throw std::runtime_error("Invalid mission orders");
+    changedRoutes=count>0;
+    for(int64_t i=0;i<count;++i) {
+        Value row{ctx,JS_GetPropertyUint32(ctx,batches.v,uint32_t(i))};
+        int64_t n{};
+        if(!JS_IsArray(row.v) || JS_GetLength(ctx,row.v,&n)<0 || n<2 || n>130 || n%2)
+            throw std::runtime_error("Invalid waypoint row");
+        auto number=[&](uint32_t index) {
+            Value value{ctx,JS_GetPropertyUint32(ctx,row.v,index)};
+            double x{};
+            if(!JS_IsNumber(value.v) || JS_ToFloat64(ctx,&x,value.v)<0 || !std::isfinite(x) || std::abs(x)>2147483647)
+                throw std::runtime_error("Invalid waypoint value");
+            return x;
+        };
+        double id=number(0);
+        if(id<=0 || std::floor(id)!=id) throw std::runtime_error("Invalid roster ID");
+        Route route;
+        route.loop=number(1)!=0;
+        for(uint32_t j=2;j<n;j+=2) route.points.emplace_back(float(number(j)),float(number(j+1)));
+        routes[uint32_t(id)]=std::move(route);
     }
     commands=flags;
 }

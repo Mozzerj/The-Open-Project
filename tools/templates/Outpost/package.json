@@ -18,6 +18,8 @@
       "name": "Outpost",
       "world": "outpost.yard",
       "loadout": "outpost.kit",
+      "progress_version": 1,
+      "save_seconds": 30,
       "script": "outpost.entry",
       "module.rules": "outpost.rules"
     }

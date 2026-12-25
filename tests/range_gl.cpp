@@ -101,6 +101,38 @@ int main(int argc,char** argv) try {
 #endif
     CHECK(lightingProbe(backend));
     {
+        // Isolate the two beams from moving meshes and sun shadows.
+        Scene floor(Scene::Empty{});
+        floor.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.55f,.55f,.55f});
+        Renderer lights(backend,floor.mesh);
+        Player observer;
+        observer.pitch=-.3f;
+        Score score;
+        EffectFrame fx;
+        Truck a,b;
+        a.body.pose.o={-4,.7f,22};
+        b.body.pose.o={4,.7f,22};
+        a.body.pose=a.body.pose.turn(infantry::pi);
+        b.body.pose=b.body.pose.turn(infantry::pi);
+        auto sample=[&](bool one,bool two) {
+            a.running=one;
+            b.running=two;
+            RenderFrame view{observer,{},score,false,false,0,-1,{},{},1,0,fx,{0}};
+            view.lamps.add(a);
+            view.lamps.add(b);
+            lights.draw(view,640,360);
+            return lights.capture(640,360);
+        };
+        auto off=sample(false,false),first=sample(true,false),second=sample(false,true),both=sample(true,true);
+        int leftGain=0,rightGain=0;
+        for(size_t i=0;i<off.size();i+=4) {
+            if(both[i]>second[i]+10 && first[i]>off[i]+10) ++leftGain;
+            if(both[i]>first[i]+10 && second[i]>off[i]+10) ++rightGain;
+        }
+        CHECK(leftGain>100 && rightGain>100);
+        std::cout<<"PASS two independent headlight pairs "<<leftGain<<" / "<<rightGain<<std::endl;
+    }
+    {
         // A camera turn may cull visible batches but must retain nearby casters.
         SurfaceData data;
         auto stand=std::make_shared<std::vector<Tree>>();

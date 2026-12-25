@@ -2,30 +2,42 @@
 // Only snapshots and bounded commands cross the simulation boundary.
 #pragma once
 #include <map>
+#include <vector>
+#include <cstdint>
 #include <memory>
 #include <string>
 
 namespace top::range {
+inline constexpr size_t maxProgressBytes=256*1024;
 struct MissionProgram {
     std::string name,source;
     std::map<std::string,std::string,std::less<>> modules;
+    int version{},saveSeconds=30;
 };
 struct MissionInput {
     double tick,x,y,z;
     int score,vehicle;
 };
 struct MissionScript {
+    struct Route {
+        std::vector<std::pair<float,float>> points;
+        bool loop{};
+        size_t next{};
+        bool operator==(const Route&) const = default;
+    };
+    std::map<std::uint32_t,Route> routes;
+    bool changedRoutes=false;
     struct Engine;
     std::unique_ptr<Engine> engine;
     int commands{};
-    std::string objective;
+    std::string objective,snapshot;
     MissionScript();
     ~MissionScript();
     MissionScript(MissionScript&&) noexcept;
     MissionScript& operator=(MissionScript&&) noexcept;
     void advance(const MissionProgram&,MissionInput);
     bool operator==(const MissionScript& other) const {
-        return commands==other.commands && objective==other.objective;
+        return routes==other.routes && commands==other.commands && objective==other.objective && snapshot==other.snapshot;
     }
 };
 }

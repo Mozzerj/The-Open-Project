@@ -2,6 +2,7 @@
 # It copies compiled assets and embeds the preset manifest before writing a clean archive.
 """Assemble a clean portable archive. Never include the player's local mods or settings."""
 import json
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -19,6 +20,15 @@ def package(root):
         shutil.copytree(root / "tools/templates", folder / "Templates")
         shutil.copyfile(root / "third_party/quickjs-LICENSE.txt", folder / "quickjs-LICENSE.txt")
         shutil.copyfile(build / "Ridge.exe", folder / "TheOpenProject.exe")
+        if os.getenv("TOP_LAN_ROOT"):
+            deps = Path(os.environ["TOP_LAN_ROOT"])
+            shutil.copyfile(build / "Server.exe", folder / "Server.exe")
+            for dll in (deps / "bin").glob("*.dll"):
+                shutil.copyfile(dll, folder / dll.name)
+            for license_file in (deps / "share").glob("*/copyright"):
+                dest = folder / "Licenses" / license_file.parent.name
+                dest.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(license_file, dest / "copyright")
         for shader in ("ridge.vert.spv", "ridge.frag.spv", "branches.frag.spv"):
             shutil.copyfile(build / shader, folder / "build" / shader)
         shutil.copytree(root / "assets", folder / "assets")

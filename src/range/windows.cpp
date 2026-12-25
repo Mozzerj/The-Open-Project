@@ -11,6 +11,7 @@
 #include "performance.hpp"
 #include "benchmark.hpp"
 #include "shell.hpp"
+#include "mission_progress.hpp"
 #include <stdexcept>
 #include <thread>
 
@@ -21,6 +22,7 @@ Input controls;
 int stanceWheel{};
 InventoryMenu inventoryMenu;
 bool review=false, pip=true, muted=false;
+bool reloadPreview=false;
 bool running=true, focused=false, captured=false, restart=true;
 
 bool fullscreen=true,metrics=false;
@@ -103,6 +105,10 @@ void closeInventory() {
 LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
     if(msg==WM_SYSKEYDOWN && key==VK_RETURN && (data&(1L<<29))) {
         if(!(data&(1L<<30))) { fullscreen=!fullscreen; display(window); restart=true; }
+        return 0;
+    }
+    if(shell::preview && (msg==WM_KEYDOWN || msg==WM_SYSKEYDOWN) && key==VK_F10) {
+        if(!(data&(1L<<30))) reloadPreview=true;
         return 0;
     }
     if(msg==WM_KEYDOWN && key==VK_F3) {
@@ -432,8 +438,15 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     std::cout<<"Lighting comparison "<<(stable ? "PASS" : "REVIEW")<<std::endl;
     Scene scene(mission.layout);
     mission.prepare(scene);
+    scene.world.preview=shell::preview;
+    MissionProgress progress(shell::player && !shell::preview &&
+        (shell::endpoint.empty() || shell::endpoint=="host") ? mission.script.get() : nullptr);
+    if(!progress.saved().empty()) scene.world.initialProgress=std::make_shared<const std::string>(progress.saved());
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh);
     auto& simulation=local.simulation;
+#ifdef TOP_NETWORK
+    if(!shell::endpoint.empty()) simulation.network=std::make_unique<lan::Session>(library,mission,shell::endpoint);
+#endif
     scene.mesh.clear();
     scene.mesh.shrink_to_fit();
     Audio audio;
@@ -467,7 +480,15 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         audio.mute(muted || !captured || !focused);
         if (!captured || !focused || IsIconic(window) || !client.right || !client.bottom) {
             SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Click to resume");
-            WaitMessage();
+            if(shell::endpoint.empty()) WaitMessage();
+            else {
+                Input idle;
+                auto now=Clock::now();
+                require(simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),idle),"LAN tick");
+                last=now;
+                progress.publish(simulation.progress(),simulation.ticks()*.01);
+                Sleep(5);
+            }
             continue;
         }
         auto now=Clock::now();
@@ -478,6 +499,19 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         } else {
             intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
         }
+        if(shell::preview && reloadPreview) {
+            reloadPreview=false;
+            try {
+                // Re-read only declared sources. Layout and stock remain pinned.
+                simulation.reloadPreview(scene.world,data::readProgram(library.catalog,library.catalog.lookup(mission.id,"mission")));
+                MessageBoxW(window,L"Scripts reloaded",L"Local preview",MB_OK);
+            } catch(const std::exception& error) {
+                MessageBoxW(window,shell::wide(error.what()).c_str(),L"Previous script retained",MB_ICONWARNING);
+            }
+            last=report=Clock::now();
+            continue;
+        }
+        progress.publish(simulation.progress(),simulation.ticks()*.01);
         bool pending=simulation.actors().pending;
         Viewport view(client.right,client.bottom);
         local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,
@@ -521,7 +555,10 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     capture(window,false);
     std::cout<<"Range score shots="<<simulation.weapon().shots<<" hits="<<simulation.score().count
              <<" points="<<simulation.score().total<<std::endl;
-    if(shell::player) return;
+    if(shell::player) {
+        progress.publish(simulation.progress(),simulation.ticks()*.01,true);
+        return;
+    }
     require(simulation.verify(),"Headless replay");
     std::sort(intervals.begin(),intervals.end());
     auto percentile=[&](double q) {
@@ -564,11 +601,15 @@ int main(int argc,char** argv) try {
     shell::player=true;
     std::filesystem::current_path(std::filesystem::path(shell::executable()).parent_path());
     if(argc==1) return shell::Menu{}.run();
-    if(scene!="--session" || argc!=4) throw std::runtime_error("Start from the main menu");
+    shell::preview=scene=="--preview";
+#ifdef TOP_NETWORK
+    if(scene=="--session" && argc==5) shell::endpoint=argv[4];
+#endif
+    if((scene!="--session" && !shell::preview) || argc!=(shell::endpoint.empty()?4:5)) throw std::runtime_error("Start from the main menu");
     options.read();
     fullscreen=options.full; pip=options.scope; muted=options.mute; metrics=options.stats;
 #endif
-    data::Library library("assets/package.json",(options.mods || !std::filesystem::is_regular_file("assets/package.json"))?"Mods":"",true,options.disabled);
+    data::Library library("assets/package.json",(options.mods || !std::filesystem::is_regular_file("assets/package.json"))?"Mods":"",true,options.disabled,shell::endpoint.empty()?"":argv[2]);
     bool test=scene=="benchmark";
     auto id=shell::player ? std::string(argv[2]) : library.diagnostic(scene);
     auto& mission=library.missions.at(id);

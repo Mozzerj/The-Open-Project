@@ -101,7 +101,7 @@ set "TOP_SUBSYSTEM="
 if /i "%~1"=="portable" (
     set "TOP_SUBSYSTEM=/link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
     set "TOP_FLAGS=%TOP_FLAGS% /DTOP_PLAYER"
-    goto :desktop
+    goto :network
 )
 set "TOP_STAGE=building the 3D test"
 echo [2/5] Building and running the movement test...
@@ -112,6 +112,15 @@ set "TOP_STAGE=running the 3D test"
 >> "%TOP_LOG%" echo Running the terrain, collision and replay test
 build\range_test.exe >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
+
+:network
+if /i not "%~1"=="portable" goto :desktop
+if not defined TOP_LAN_ROOT goto :desktop
+set "TOP_STAGE=building the dedicated LAN server"
+if not exist "%TOP_LAN_ROOT%\lib\GameNetworkingSockets.lib" goto :failed
+set TOP_FLAGS=%TOP_FLAGS% /DTOP_NETWORK /I"%TOP_LAN_ROOT%\include\GameNetworkingSockets" /I"%TOP_LAN_ROOT%\include" "%TOP_LAN_ROOT%\lib\GameNetworkingSockets.lib"
+cl.exe %TOP_FLAGS% src\range\server.cpp /Fobuild\Server.obj /Febuild\Server.exe >> "%TOP_LOG%" 2>&1
+if errorlevel 1 goto :failed
 
 :desktop
 set "TOP_STAGE=building the desktop window"

@@ -1,3 +1,25 @@
+# Mission progress, preview, orders, LAN and lights · 25 December 2026
+
+See [Packages](PACKAGES.md#progress-and-local-preview) for fields, shortcuts,
+guest capabilities and outstanding replication work. Keep the five stages
+in that order. The owner limited persistence to explicit variables and
+objectives. Full checkpoints and live multiplayer editing are out of scope.
+
+Run `python tests/build.py --render --vulkan` on Linux. Both renderers test
+two independently contributing light pairs. Content parity tests restore
+an objective with a fresh score, reject a broken preview replacement and
+exercise group orders. Export presets with tests/creator.cjs.
+
+Run `python tests/build_network.py` after the ordinary native build. It
+uses Git, CMake, OpenSSL development files, Protobuf development files and
+protoc. The Linux transport pin is GameNetworkingSockets v1.4.1. Its
+upstream quick and netloopback_throughput tests passed before integration.
+The game test runs separate processes on loopback and needs UDP 27020 free.
+Use Build-LAN.bat to package on Windows. It uses the developer's vcpkg port
+and an isolated install tree. Check Windows packaging and two-machine play
+on native hardware. The ordinary Build-Game.bat remains usable offline
+after the normal build prerequisites are present.
+
 # Shared vehicles, equipment capabilities and JavaScript missions · 24 December 2026
 
 Use [Packages](PACKAGES.md) and tools/templates/Outpost. The portable
@@ -32,9 +54,7 @@ covers collision transfer, two drivers, reset, data-only supplies, a custom
 attachment, score changes, script modules, profile exclusions, timers,
 invalid imports and runaway callbacks. The Windows player still needs
 native MSVC and hands-on testing. Verify both steering positions, the
-inventory objective after scoring, and F9 reset. Script state is local to
-the live run. Persistent mission recovery, extended scripting/debugging
-and multiplayer integration are outstanding.
+inventory objective after scoring, and F9 reset. See the newer progress and LAN entry above.
 
 # Authored character rosters · 24 December 2026
 

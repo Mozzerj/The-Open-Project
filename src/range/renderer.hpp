@@ -481,12 +481,9 @@ public:
         Vec sun=frame.lighting.sunlight();
         Uniform1f(GetUniformLocation(program,"sceneExposure"),frame.lighting.exposure);
         Uniform3f(GetUniformLocation(program,"sun"),sun.x,sun.y,sun.z);
-        auto vectorUniform=[&](const char* name,Vec v) {
-            Uniform3f(GetUniformLocation(program,name),v.x,v.y,v.z);
-        };
-        vectorUniform("lampLeft",frame.lamps.left);
-        vectorUniform("lampRight",frame.lamps.right);
-        vectorUniform("lampAxis",frame.lamps.direction);
+        Uniform1i(GetUniformLocation(program,"lampCount"),frame.lamps.count);
+        if(frame.lamps.count) Uniform3fv(GetUniformLocation(program,"lampData[0]"),
+                                       frame.lamps.count*3,&frame.lamps.vectors.front().x);
         Regions maps=regions(at,sun);
         if(upload || present!=movingShadow || cachedMaps!=maps || cachedSun!=sun) {
             movingShadow=present;

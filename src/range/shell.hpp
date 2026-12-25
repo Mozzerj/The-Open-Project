@@ -29,7 +29,8 @@ struct Options {
         if(!file.flush()) throw std::runtime_error("Cannot write profile.ini. Extract to a writable folder.");
     }
 };
-inline bool player=false;
+inline bool player=false,preview=false;
+inline std::string endpoint;
 inline std::wstring executable() {
     std::wstring file(32768,0);
     auto n=GetModuleFileNameW(nullptr,file.data(),DWORD(file.size()));
@@ -38,6 +39,8 @@ inline std::wstring executable() {
     return file;
 }
 struct Menu {
+    bool entering=false;
+    std::wstring address;
     enum Page {home,play,settings,contentPage,loading};
     Page page=home;
     Options options;
@@ -90,14 +93,34 @@ struct Menu {
            INT_PTR(ShellExecuteW(window,L"open",path.c_str(),nullptr,nullptr,SW_SHOW))<=32)
             throw std::runtime_error("Cannot open "+path.string());
     }
-    void start() {
+    static bool enteringInput(Menu& menu,UINT msg,WPARAM key) {
+        if(menu.entering) {
+            if(msg==WM_CHAR) {
+                if(key==8 && !menu.address.empty()) menu.address.pop_back();
+                else if(((key>='0' && key<='9') || key=='.') && menu.address.size()<15)
+                    menu.address+=wchar_t(key);
+            } else if(msg==WM_KEYDOWN && key==VK_ESCAPE) menu.entering=false;
+            else if(msg==WM_KEYDOWN && key==VK_RETURN && !menu.address.empty()) menu.start(false,menu.address);
+            else if(msg!=WM_KEYDOWN && msg!=WM_MOUSEMOVE && msg!=WM_LBUTTONDOWN && msg!=WM_MOUSEWHEEL) return false;
+        } else if(msg==WM_KEYDOWN && menu.page==play && menu.selected<int(menu.ids.size()) &&
+                  !menu.library->catalog.lookup(menu.ids.at(menu.selected),"mission").get("network_slots").empty()) {
+            if(key=='H') menu.start(false,L"host");
+            else if(key=='J') { menu.entering=true; menu.address.clear(); }
+            else return false;
+        } else return false;
+        InvalidateRect(menu.window,nullptr,FALSE);
+        return true;
+    }
+    void start(bool editing=false,std::wstring target={}) {
         options.save();
         cancelling=false;
         auto eventName=L"Local\\OpenProjectReady"+std::to_wstring(GetCurrentProcessId());
         ready=CreateEventW(nullptr,TRUE,FALSE,eventName.c_str());
         if(!ready) throw std::runtime_error("Cannot create loading notification");
         auto file=executable();
-        auto command=L"\""+file+L"\" --session "+wide(ids.at(selected))+L" "+eventName;
+        auto command=L"\""+file+(editing?L"\" --preview ":L"\" --session ")+wide(ids.at(selected))+L" "+eventName;
+        if(!target.empty()) command+=L" "+target;
+        entering=false;
         STARTUPINFOW startup{}; startup.cb=sizeof(startup);
         PROCESS_INFORMATION pi{};
         if(!CreateProcessW(file.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&pi)) {
@@ -191,6 +214,11 @@ struct Menu {
             int t=int(m.hour*60);
             label(412,273,848,19,soft,L"Local time    /    "+std::to_wstring(t/60)+L":"+(t%60<10?L"0":L"")+std::to_wstring(t%60));
             if(m.hasVehicle) label(412,309,848,19,soft,std::to_wstring(m.chassis.count)+(m.chassis.walkable?L" wheels     /     Walkable cabin":L" wheels     /     Direct entry"));
+            if(page==play && m.script) label(412,355,848,16,soft,L"P    Local preview     /     F10    Reload scripts");
+#ifdef TOP_NETWORK
+            if(page==play && !library->catalog.lookup(m.id,"mission").get("network_slots").empty())
+                label(412,390,848,16,accent,entering ? L"IPv4    "+address+L"_" : L"H    Host LAN     /     J    Join by IP");
+#endif
             if(page==loading) {
                 label(412,413,848,18,accent,cancelling?L"Returning to menu":L"Preparing session"+std::wstring(1+GetTickCount64()/350%3,L'.'));
                 if(!cancelling) label(36,507,360,15,soft,L"Esc    Cancel loading");
@@ -218,6 +246,9 @@ struct Menu {
                 m.cancel(); return 0;
             }
             if(!m.process) {
+#ifdef TOP_NETWORK
+                if(enteringInput(m,msg,key)) return 0;
+#endif
                 int next=m.selected;
                 if(msg==WM_KEYDOWN || msg==WM_MOUSEWHEEL) {
                     if(msg==WM_MOUSEWHEEL) next+=GET_WHEEL_DELTA_WPARAM(key)>0?-1:1;
@@ -225,6 +256,8 @@ struct Menu {
                         if(m.page==home) DestroyWindow(w); else m.show(home);
                         return 0;
                     } else if(key==VK_RETURN) { if(!(l&(1L<<30))) m.choose(); return 0; }
+                    else if(key=='P' && m.page==play && m.selected<int(m.ids.size()) &&
+                            m.library->missions.at(m.ids.at(m.selected)).script) { m.start(true); return 0; }
                     else if(key==VK_DOWN) ++next;
                     else if(key==VK_UP) --next;
                 } else if(msg==WM_MOUSEMOVE || msg==WM_LBUTTONDOWN) {

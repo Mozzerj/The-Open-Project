@@ -390,8 +390,9 @@ vec3 reflectance(vec3 base,vec3 n,vec3 v,vec3 l){
     float f=.04+.96*pow(clamp(1.-dot(v,h),0.,1.),5.);
     return nl*((1.-f)*base+f*mask*a2/(d*d));
 }
-uniform vec3 lampLeft,lampRight,lampAxis;
-vec3 beam(vec3 world,vec3 point,vec3 base,vec3 n,vec3 v){
+uniform int lampCount;
+uniform vec3 lampData[96];
+vec3 beam(vec3 lampAxis,vec3 world,vec3 point,vec3 base,vec3 n,vec3 v){
     vec3 d=point-world;
     float r2=max(.0001,dot(d,d));
     vec3 l=d*inversesqrt(r2);
@@ -734,8 +735,11 @@ void main(){
     vec3 ambient=indirect(n);
     vec3 base=linearColour(albedo);
     vec3 c=base*(ambient+transmission*sunlight()*lit)+reflectance(base,n,normalize(view),sun)*sunlight()*lit;
-    if(dot(lampAxis,lampAxis)>.5){
-        c+=beam(world,lampLeft,base,n,normalize(view))+beam(world,lampRight,base,n,normalize(view));
+    for(int i=0;i<lampCount;++i){
+        vec3 lampLeft=lampData[i*3],lampRight=lampData[i*3+1],lampAxis=lampData[i*3+2];
+        vec3 delta=world-(lampLeft+lampRight)*.5;
+        if(dot(delta,delta)>2916.) continue;
+        c+=beam(lampAxis,world,lampLeft,base,n,normalize(view))+beam(lampAxis,world,lampRight,base,n,normalize(view));
         if(kind==32 && dot(n,lampAxis)>.2 && min(distance(world,lampLeft),distance(world,lampRight))<.15)
             c+=vec3(5.,4.,3.);
     }

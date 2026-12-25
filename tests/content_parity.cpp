@@ -3,6 +3,7 @@
 #include "../src/range/benchmark.hpp"
 #include "../src/range/content.hpp"
 #include "../src/peak_memory.hpp"
+#include "../src/range/mission_progress.hpp"
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
@@ -84,6 +85,39 @@ int main() {
         test->state.score.total=22;
         test->step();
         check(test->state.script.objective=="Training complete","Score callback");
+        MissionProgress save(m.script.get(),root/"saves");
+        save.publish(test->state.script.snapshot,1);
+        MissionProgress loaded(m.script.get(),root/"saves");
+        scene->world.initialProgress=std::make_shared<const std::string>(loaded.saved());
+        auto resumed=std::make_unique<Benchmark>(*scene);
+        resumed->step();
+        check(resumed->state.score.total==0 && resumed->state.script.objective=="Training complete" &&
+              resumed->state.script.snapshot.find("22")!=std::string::npos,"Progress must exclude physical state");
+        auto reload=[&](std::string code) {
+            auto candidate=std::make_shared<MissionProgram>(*m.script);
+            candidate->source=code;
+            resumed->state.reloadPreview(scene->world,candidate);
+        };
+        bool locked=false;
+        try { reload(""); } catch(const std::runtime_error&) { locked=true; }
+        check(locked,"Live script editing outside preview");
+        scene->world.preview=true;
+        bool rejected=false;
+        try { reload("bad syntax ;"); } catch(const std::runtime_error&) { rejected=true; }
+        check(rejected && scene->world.script==m.script,"Failed preview replaced live code");
+        reload("mission.onStart(()=>mission.objective(String(mission.get('best'))))");
+        resumed->step();
+        check(resumed->state.script.objective=="22","Replacement lost state");
+        reload("mission.onStart(()=>{mission.hold([1,2]);mission.move(2,[[2.35,11.55]])})");
+        auto before=resumed->state.actors.get(2).feet();
+        for(int i=0;i<140;++i) resumed->step();
+        auto after=resumed->state.actors.get(2).feet();
+        check(after.z<before.z-1 && resumed->state.script.routes.at(2).next==1,"Script waypoint");
+        reload("mission.onStart(()=>mission.hold([1,2]))");
+        for(int i=0;i<20;++i) resumed->step();
+        check(resumed->state.script.routes.size()==2,"Script group order");
+        scene->world.script=m.script;
+        scene->world.preview=false;
         test->step({reset});
         test->step();
         check(test->state.script.objective=="Score 20 points","Script reset");

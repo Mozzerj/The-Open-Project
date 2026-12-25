@@ -3,8 +3,12 @@
 // Inventory displays the current objective whenever no item action needs the footer.
 import { target } from "rules";
 
-mission.onStart(() => mission.objective("Score " + target + " points"));
+mission.onStart(() => {
+    mission.patrol(2, [[2.35, 13.55], [2.35, 11.5]]);
+    if (!mission.restored) mission.objective("Score " + target + " points");
+});
 mission.onScore(({score}) => {
-    if (score >= target) mission.objective("Training complete");
+    mission.set("best", Math.max(mission.get("best", 0), score));
+    if (mission.get("best") >= target) mission.objective("Training complete");
     else mission.objective((target - score) + " points remaining");
 });

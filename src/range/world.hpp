@@ -43,7 +43,9 @@ struct DayCycle {
 };
 struct World {
     DayCycle daylight{};
+    bool preview{};
     std::shared_ptr<const MissionProgram> script;
+    std::shared_ptr<const std::string> initialProgress;
     // A small deterministic mission timeline. Only validated actions cross
     // this boundary. No file, process or native access during simulation.
     struct Order {

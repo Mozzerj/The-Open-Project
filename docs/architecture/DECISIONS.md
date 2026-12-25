@@ -95,3 +95,22 @@ All rows are RECOMMENDED for investigation. None selects a permanent dependency.
 | Creator and package | Definition capabilities, assets and script behaviour within declared permissions | Validate on load. A package cannot grant itself operator or native privileges |
 
 Record conflicts with their exact source and affected interface. Keep unresolved decisions reversible. Revisit this register when requirements, measured limits or implementation evidence change.
+
+## 25 December 2026 · Mission runtime and LAN trial
+
+- Store only explicitly written JSON variables and objective text by
+  qualified mission ID and schema version. Full session checkpoints stay
+  deferred. Local preview owns an isolated replacement interpreter. A
+  network session pins the sources and only the authority executes them.
+- Resolve script routes and human control against the same authored roster
+  on the authority. Characters continue through the standard movement and
+  vehicle systems. Package identity never selects a controller.
+- [GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets/tree/v1.4.1)
+  passed a Linux build and UDP loopback trial. Use direct IP for trusted
+  testing. The existing simulation drives both host types. Inputs use
+  reliable delivery. Full pose samples normally use replaceable datagrams.
+  Large samples use reliable delivery. O25 still needs loss, scale,
+  authentication, stale input handling under congestion and prediction tests.
+- The shared shader consumes three vectors per headlight pair. Bound the
+  list at 32 to leave room for other GL uniforms and use the same list in
+  Vulkan. Test both contributions independently with fixed scene geometry.

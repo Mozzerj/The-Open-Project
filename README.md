@@ -9,6 +9,12 @@ and Settings. Distribute **build/TheOpenProject.zip** for offline play.
 See [Creating and installing packages](docs/PACKAGES.md) for a model-free
 helmet example, the helicopter powertrain bench and current limits.
 
+For the optional [LAN test](docs/PACKAGES.md#trusted-lan-test), install standalone
+vcpkg on the Windows build machine, set VCPKG_ROOT and run **Build-LAN.bat**.
+It builds the player and dedicated server together. Players use the resulting
+archive without installing development tools. For local script preview,
+select a mission in Play, press **P** and use **F10** after editing a script.
+
 The base game has two choices in Play. **Koivu** is the first playable part of
 Meridia. **Test range** is the flat equipment, movement and vehicle test zone.
 Mods and Missions can add missions to the same list. Copy the [Outpost template](tools/templates/Outpost) into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [the migration status](docs/MIGRATION.md)
@@ -335,6 +341,5 @@ checks slot reuse, duplicate writes, stale references, rejected batches,
 failure recovery and equivalent results with one and four worker threads.
 See the [results and limitations](docs/ENTITIES.md).
 
-The original probe’s 264 slots are synthetic counters and positions. No players, AI, physics
-or multiplayer are implemented yet. See the [foundation review](docs/FOUNDATION.md)
+The original probe’s 264 slots are synthetic counters and positions. The probe runs independently of live gameplay. See the [foundation review](docs/FOUNDATION.md)
 and [handover](docs/HANDOVER.md) for the evidence and outstanding tests.

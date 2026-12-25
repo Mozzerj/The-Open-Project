@@ -310,13 +310,77 @@ to the supply case with `supply.custom`. The template demonstrates this.
 - `attachment_recoil` multiplies recoil for an optic, rail or muzzle item.
   The rail modifier requires a second usable hand.
 
+## Progress and local preview
+
+Set `progress_version` on a mission to a positive integer to enable saves.
+Omit it on a new mission or set it to 0 to disable saves inherited from a preset.
+The game writes changed data to `Saves/mission-<id>-v<version>.json` every
+`save_seconds` (default 30, range 1–3600) and on normal exit. Increment the
+version to start a separate set of variables after a schema change.
+The 256 KiB limit includes the inventory objective. The host owns the file.
+Run only one writer per mission and folder. F9 starts fresh in solo play.
+Back up a damaged file and move it out of Saves before restarting.
+
+```js
+mission.onStart(() => {
+    if (!mission.restored) mission.objective("Reach the gate");
+    mission.set("visits", mission.get("visits", 0) + 1);
+});
+```
+
+Only JSON values explicitly stored with `set` and the current objective
+survive. Reading an object returns a copy. Write it back after changing it.
+Scores, timers, global variables, routes, equipment and physical state restart.
+
+In Play, highlight a scripted mission and press **P**. Edit a declared JS
+file externally and press **F10**. A fresh interpreter runs startup with
+the current variables and objective. Syntax errors, rejected imports and
+startup errors leave the current interpreter running. A future callback can
+still fail when its event occurs. Reopen the mission for manifest changes.
+Preview ignores disk progress. Live hosts and guests cannot hot reload.
+
+## Character orders
+
+```js
+mission.onStart(() => {
+    mission.move(1, [[-2, 10], [-2, 12]]);
+    mission.patrol(2, [[2, 13], [2, 11]]);
+    mission.after(60, () => mission.hold([1, 2]));
+});
+```
+
+Use positive roster IDs or arrays of IDs. Coordinates are metres in X and Z.
+Patrol loops over at least two points. Move holds at the end. Each route
+accepts up to 64 points and each tick accepts 256 individual orders.
+Commands use the existing movement and injury rules. Supply clear routes
+around obstacles. There is no automatic detour or formation planner.
+A controlling human takes precedence over the route.
+
+## Trusted LAN test
+
+Use the networked build. Enable the same packages on all machines.
+Highlight the same mission in Play. Press **H** to host or **J** to enter
+the host's IPv4 address and press Enter. Use 127.0.0.1 for a local server.
+The dedicated command from the game folder is `./Server.exe core.grid`
+or `./Server.exe core.island`. Stop with Ctrl+C. The dedicated process
+loads all packages under Mods and Missions. It keeps the primary character
+idle. Both host types use UDP 27020. Use a trusted private LAN only.
+There is no account authentication, public listing or content transfer.
+
+Set `network_slots` to a space-separated string of existing roster IDs,
+for example `"1 2"`. The authority grants one unclaimed ID per connection.
+Use `network_roster` for a separate roster used only during multiplayer.
+Koivu demonstrates this. The connection checks authored records and the
+selected script. Use identical asset files as well. A guest sends movement,
+look and vehicle inputs. The server owns simulation and scripts. Guests
+receive poses, vehicle and object transforms, seat occupancy, daylight and
+the objective at 20 Hz. Guest inventory, medical actions, combat, terrain
+changes and contact effects are not synchronised. Do not rely on guest
+inventory or weapon displays. There is no prediction or smoothing yet.
+
 ## Current boundaries
 
-The engine compiles definitions in memory per process. A new mission gets
-a fresh session. The JavaScript API covers the events and actions above.
-Persistent script saves, in-game source editing, general AI orders, network
-distribution and new native simulation primitives are separate work.
-The renderer currently lights one pair of headlamps, prioritising the
-occupied running vehicle and then the closest running vehicle. Wheel
-diagnostics sample the first placement. The placement cap is a validation
-limit. Measure performance on the target machine with your actual content.
+Package definitions compile in memory per process. Simulation algorithms
+and new component types require engine work. Both renderers use up to 32
+nearby running vehicles for headlight pairs. Wheel diagnostics sample the
+first placement. Measure performance with your actual content.

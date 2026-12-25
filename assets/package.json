@@ -1092,6 +1092,8 @@
     "grid": {
       "kind": "mission",
       "name": "Test range",
+      "progress_version": 1,
+      "save_seconds": 30,
       "script": "core.range_script",
       "world": "core.grid_world",
       "loadout": "core.kit",
@@ -1107,6 +1109,7 @@
       "spawn_z": 18,
       "heading_rad": 0,
       "actors": true,
+      "network_slots": "1 2",
       "casualty": true,
       "at.0": "simulation run"
     },
@@ -1147,6 +1150,8 @@
       "spawn_z": -173,
       "heading_rad": -2.72,
       "actors": false,
+      "network_roster": "core.expedition",
+      "network_slots": "1 2",
       "casualty": false
     },
     "light_helmet": {
@@ -1260,6 +1265,23 @@
       "stride_ticks": 50,
       "stance_width_m": 0.23,
       "scan_scale": 1
+    },
+    "expedition": {
+      "kind": "roster",
+      "member.00.id": 1,
+      "member.00.behaviour": "guard",
+      "member.00.x": 4.6,
+      "member.00.z": -173,
+      "member.00.yaw": -2.72,
+      "member.00.issue": 0,
+      "member.00.faction": "core.friendly",
+      "member.01.id": 2,
+      "member.01.behaviour": "guard",
+      "member.01.x": 5.8,
+      "member.01.z": -173,
+      "member.01.yaw": -2.72,
+      "member.01.issue": 1,
+      "member.01.faction": "core.friendly"
     },
     "team": {
       "kind": "roster",

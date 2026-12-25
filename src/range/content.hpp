@@ -7,6 +7,7 @@
 #include "vehicle.hpp"
 #include "care.hpp"
 #include <sstream>
+#include <charconv>
 
 namespace top::range::data {
 using namespace top::content;
@@ -486,6 +487,38 @@ inline void objects(const Catalog& c,const Record& world,SessionAssets& paths) {
         paths.objects.push_back(o);
     }
 }
+inline std::shared_ptr<const MissionProgram> readProgram(const Catalog& c,const Record& mission) {
+    auto& id=mission.id;
+    if(!mission.get("script").empty()) {
+        auto program=std::make_shared<MissionProgram>();
+        program->name=id;
+        if(mission.values.contains("progress_version"))
+            program->version=mission.integer("progress_version",0,1000000);
+        if(mission.values.contains("save_seconds"))
+            program->saveSeconds=mission.integer("save_seconds",1,3600);
+        std::uintmax_t remaining=1024*1024;
+        auto read=[&](const std::string& field) {
+            fs::path file=resource(c,mission,field);
+            auto bytes=fs::file_size(file);
+            check(file.extension()==".js" && bytes<=remaining,id+" expected .js sources within 1 MiB");
+            remaining-=bytes;
+            std::ifstream input(file,std::ios::binary);
+            std::string text(size_t(bytes),'\0');
+            check(bool(input.read(text.data(),std::streamsize(bytes))) && text.find('\0')==text.npos,
+                  id+" invalid script "+field);
+            return text;
+        };
+        program->source=read("script");
+        for(auto& [field,value]:mission.values) if(field.starts_with("module.")) {
+            auto key=field.substr(7);
+            check(!key.empty() && key!="main.js" && key.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")==key.npos &&
+                  program->modules.size()<64,id+" invalid module "+key);
+            program->modules.emplace(key,read(field));
+        }
+        return program;
+    }
+    return {};
+}
 struct Mission {
     CharacterProfile people;
     std::string id,name,world;
@@ -505,32 +538,10 @@ struct Mission {
     std::array<std::string,std::size(roles)> names;
     std::shared_ptr<const StockPlan> stock;
     std::shared_ptr<const MissionProgram> script;
+    std::vector<int> slots;
     Mission(const Catalog& c,const Record& mission,const InventoryCompiler& equipment,bool visuals) : people(c,mission) {
         id=mission.id; name=mission.require("name");
-        if(!mission.get("script").empty()) {
-            auto program=std::make_shared<MissionProgram>();
-            program->name=id;
-            std::uintmax_t remaining=1024*1024;
-            auto read=[&](const std::string& field) {
-                fs::path file=resource(c,mission,field);
-                auto bytes=fs::file_size(file);
-                check(file.extension()==".js" && bytes<=remaining,id+" expected .js sources within 1 MiB");
-                remaining-=bytes;
-                std::ifstream input(file,std::ios::binary);
-                std::string text(size_t(bytes),'\0');
-                check(bool(input.read(text.data(),std::streamsize(bytes))) && text.find('\0')==text.npos,
-                      id+" invalid script "+field);
-                return text;
-            };
-            program->source=read("script");
-            for(auto& [field,value]:mission.values) if(field.starts_with("module.")) {
-                auto key=field.substr(7);
-                check(!key.empty() && key!="main.js" && key.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")==key.npos &&
-                      program->modules.size()<64,id+" invalid module "+key);
-                program->modules.emplace(key,read(field));
-            }
-            script=program;
-        }
+        script=readProgram(c,mission);
         hour=float(mission.number("hour",0,24));
         rate=float(mission.number("hours_per_second",0,24));
         // Each timestamp may set both independent switches. Compile once,
@@ -559,6 +570,18 @@ struct Mission {
         }
         auto& kit=c.link(mission,"loadout","loadout");
         actors=flag(mission,"actors") && !people.cast.empty();
+        if(mission.values.contains("network_slots") && actors) {
+            std::istringstream ids(mission.require("network_slots"));
+            for(std::string token;ids>>token;) {
+                int id{};
+                auto [end,error]=std::from_chars(token.data(),token.data()+token.size(),id);
+                check(error==std::errc{} && end==token.data()+token.size() && id>0 &&
+                      std::find(slots.begin(),slots.end(),id)==slots.end() &&
+                      std::any_of(people.cast.begin(),people.cast.end(),[&](auto& p){return int(p.id)==id;}),
+                      mission.id+" invalid network slot "+token);
+                slots.push_back(id);
+            }
+        }
         stock=equipment.compile(c,kit,people.cast);
         for(size_t i=0;i<names.size();++i) if(stock->defaults[i]>=0) names[i]=stock->definitions->at(stock->defaults[i]).name;
         auto& w=c.link(mission,"world","world");
@@ -746,7 +769,7 @@ struct Library {
         return selected;
     }
     explicit Library(const fs::path& primary="assets/package.json",const fs::path& extra={},bool visuals=true,
-                     const std::set<std::string>& disabled={}) {
+                     const std::set<std::string>& disabled={},const std::string& online={}) {
         if(fs::is_regular_file(primary)) catalog.load(primary);
         else check(!extra.empty(),"Missing base package and no active content folder");
         if(!extra.empty()) for(auto& file:manifests(extra)) {
@@ -767,7 +790,15 @@ struct Library {
         InventoryCompiler equipment(catalog,visuals);
         for(auto& [id,r]:catalog.records) {
             auto kind=r.get("kind");
-            if(kind=="mission") missions.try_emplace(id,catalog,r,equipment,visuals);
+            if(kind=="mission") {
+                auto config=r;
+                if(id==online && !r.get("network_roster").empty()) {
+                    config.values["roster"]=r.require("network_roster");
+                    config.origins["roster"]=r.source("network_roster");
+                    config.values["actors"]="true";
+                }
+                missions.try_emplace(id,catalog,config,equipment,visuals);
+            }
             else if(kind=="assembly") assemblies.emplace(id,Assembly::compile(r));
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
             else if(kind=="structure") (void)structure(r);

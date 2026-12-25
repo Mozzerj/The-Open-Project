@@ -109,7 +109,7 @@ imply that every compiled example has been retired.
 | 35 | Particle size, opacity and budgets, sound levels and distance attenuation | Existing effect and sound programs |
 | 36 | Optional rigid art on both entry styles, wheel, panel and seat anchors | Existing shader and worn animation programs |
 | 37 | Test zone structure records, physical object lists and map parameters | Base terrain generators, grid markings and special fixture geometry remain compiled |
-| 38 | Tick-based activation and freeze commands, conflict checks and reset | Embedded JavaScript with bounded synchronous events |
+| 38 | Script callbacks, preview, progress, roster orders and LAN slots | Synchronous handlers, direct routes and partial guest replication |
 | 39 | Import standalone presets, remove inherited parts, export derived packages, select profiles | One preset per export and fixed menu layout |
 | 40 | Two shipped missions, geometry comparison, replacement packages and Koivu parity | Regression fixtures and remaining role adapters retained |
 

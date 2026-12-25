@@ -2,6 +2,9 @@
 // It uses replay.hpp to verify recorded commands against an independent simulation.
 #pragma once
 #include "replay.hpp"
+#ifdef TOP_NETWORK
+#include "lan.hpp"
+#endif
 #include "../fixed_step.hpp"
 
 namespace top::range {
@@ -21,6 +24,9 @@ class Simulation {
     FixedStep clock_{std::chrono::milliseconds(10),8};
     ReplayTape tape_;
 public:
+#ifdef TOP_NETWORK
+    std::unique_ptr<lan::Session> network;
+#endif
     Simulation(const World& world,const Sight& geometry,Batch* workers=nullptr)
         : world_(world),geometry_(geometry),state_(workers,world.casualty) { state_.initialise(world); clock_.start(); }
     const Soil& soil() const { return state_.soil; }
@@ -102,17 +108,34 @@ public:
     Result lastTransfer() const { return state_.lastTransfer; }
     bool crateInReach() const { return state_.crateInReach(world_,geometry_); }
     ContactView contacts() const { return state_.contacts.view(); }
+    void reloadPreview(World& world,std::shared_ptr<const MissionProgram> replacement) {
+        if(&world!=&world_) throw std::logic_error("Preview world mismatch");
+        state_.reloadPreview(world,std::move(replacement));
+    }
+    const std::string& progress() const { return state_.script.snapshot; }
     const std::string& objective() const { return state_.script.objective; }
     const Score& score() const { return state_.score; }
-    float solarHour() const { return world_.daylight.sample(ticks()); }
+    float solarHour() const {
+#ifdef TOP_NETWORK
+        if(network) return world_.daylight.sample(network->time());
+#endif
+        return world_.daylight.sample(ticks());
+    }
     double backlogMs() const { return std::chrono::duration<double,std::milli>(clock_.pending()).count(); }
     std::int64_t ticks() const { return clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input,
               std::span<const infantry::MotionOrder> orders={}) {
         return clock_.pump(elapsed,[&](auto) {
-            if(input.keys&reset) tape_.beforeReset(state_.contacts,state_.actors,state_.health);
-            if(!state_.tick(world_,geometry_,input,orders)) return false;
-            tape_.record(input,state_,orders);
+#ifdef TOP_NETWORK
+            if(network) {
+                if(!network->step(world_,geometry_,state_,input)) return false;
+            } else
+#endif
+            {
+                if(!world_.preview && (input.keys&reset)) tape_.beforeReset(state_.contacts,state_.actors,state_.health);
+                if(!state_.tick(world_,geometry_,input,orders)) return false;
+                if(!world_.preview) tape_.record(input,state_,orders);
+            }
             orders={};
             input.toggleFreeze=input.toggleInfantry=false;
             input.selectRifle=input.selectOptics=input.fire=input.reload=false;
@@ -129,6 +152,9 @@ public:
         });
     }
     bool verify() {
+#ifdef TOP_NETWORK
+        if(network) return clock_.stop();
+#endif
         return clock_.stop() && tape_.verify(world_,geometry_,state_,ticks());
     }
 };

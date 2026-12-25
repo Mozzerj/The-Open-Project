@@ -10,6 +10,13 @@ interface MissionSnapshot {
 }
 type MissionHandler = (state: MissionSnapshot) => void;
 declare const mission: {
+    readonly restored: boolean;
+    get<T>(key: string, fallback: T): T;
+    get(key: string): unknown;
+    set(key: string, value: unknown): void;
+    move(group: number | number[], points: [number, number][]): void;
+    patrol(group: number | number[], points: [number, number][]): void;
+    hold(group: number | number[]): void;
     onStart(fn: MissionHandler): void;
     onScore(fn: MissionHandler): void;
     onVehicleChange(fn: MissionHandler): void;

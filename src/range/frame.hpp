@@ -16,7 +16,22 @@ struct ParticleSprite {
     Vec style;  // material, age in seconds, soft depth flag
     bool operator==(const ParticleSprite&) const = default;
 };
-struct Headlamps { Vec left{},right{},direction{}; };
+// Keep fragment uniforms within the GL 3.3 minimum alongside target hits.
+// Reserve three vectors per pair in the same order in both graphics backends.
+struct Headlamps {
+    static constexpr int capacity=32;
+    std::array<Vec,3*capacity> vectors{};
+    int count{};
+    void add(const Truck& vehicle) {
+        if(!vehicle.running || count==capacity) return;
+        const auto& f=vehicle.body.pose;
+        auto l=vehicle.spec().lamp;
+        vectors[3*count]=f.point({-l.x,l.y,l.z});
+        vectors[3*count+1]=f.point(l);
+        vectors[3*count+2]=infantry::unit(f.z-f.y*.095f);
+        ++count;
+    }
+};
 struct Light { Vec point; float intensity; };
 struct EffectFrame {
     std::vector<ParticleSprite> particles;
