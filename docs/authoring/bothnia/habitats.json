@@ -1,5 +1,12 @@
 {
-  "soil":{"A":"A","B":"A","C":"B","D":"C","E":"D","F":"D","G":"D","H":"B","I":"F"},
+  "environment":{"drain_grade":0.14,"rise_m":3.2,"reach_m":155,"fetch_m":[128,640],
+    "shores":[
+      {"soil":"D","width_m":65,"height_m":2.6,"min_open":0.54,"max_grade":0.058},
+      {"soil":"N","width_m":44,"height_m":4,"min_open":0.42,"min_grade":0.058},
+      {"soil":"O","width_m":68,"height_m":8,"min_open":0.76,"min_grade":0.074},
+      {"soil":"P","width_m":46,"height_m":1.7,"max_open":0.54,"max_grade":0.06}
+    ]},
+  "soil":{"A":"A","B":"A","C":"B","D":"C","E":"D","F":"D","G":"D","H":"B","I":"F","N":"G","O":"H","P":"I"},
   "runway":"F", "strip_km":0.16, "overrun_km":0.24,
   "plots":[
     [18.4,20.1,1.2,0.46,-9,"E"],[18.3,20.62,1.02,0.48,-9,"E"],

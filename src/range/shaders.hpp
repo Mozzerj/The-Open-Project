@@ -125,11 +125,12 @@ void main(){
     surfaceNormal=faceNormal;
     colour=tint;
     kind=int(material);
+    if(kind==39) surfaceDetail.xyz=tint;
     if(kind>=20 && kind<32 && tint.g<0.)
         surfaceDetail.xyz=vec3(tint.z,fract(-tint.g)*10.,floor(-tint.g));
     if(kind>=20 && kind<32 && tint.g>=2.)
         surfaceDetail.xy=vec2((fract(tint.g)-.125)*2.,tint.b);
-    if(mode==0 && (kind==14 || kind==15)){gl_Position=vec4(2.,2.,2.,1.);return;}
+    if(mode==0 && (kind==14 || kind==15 || kind==39)){gl_Position=vec4(2.,2.,2.,1.);return;}
 
     vec3 placed=position;
 #ifdef VULKAN
@@ -190,6 +191,7 @@ uniform bool woodland;
 uniform float airDensity;
 uniform float sceneExposure;
 uniform vec3 weatherMap;
+uniform vec3 waves;
 uniform vec3 seasonData[24];
 vec4 seasonSample(ivec2 cell) {
     int i=cell.y*12+cell.x;
@@ -646,8 +648,33 @@ void main(){
             albedo=mix(albedo,grime*.42,clamp(.44-.80*q.y,0.,.44));
     }
     if(kind==39){
-        puddle=1.;
-        n=normalize(n+vec3(.034*sin(p.y*11.+p.x),0.,.014*cos(p.x*18.)));
+        float depth=max(0.,surfaceDetail.x),fetch=surfaceDetail.y;
+        bool pool=surfaceDetail.z<0.;
+        vec4 wet=weatherMap.z>0. ? surfaceWeather(p) : vec4(0.);
+        if(pool){
+            depth-=.18*(1.-clamp(fetch*(wet.x+wet.z+wet.w),0.,1.));
+            if(depth<=0. || wet.y>.52) discard;
+            fetch=0.;
+        }
+        float t=waves.x;
+        // De-correlate wave fronts. Filter small ripples as their pixel footprint grows.
+        vec2 flow=vec2(cos(t),sin(t));
+        float phase=6.*noise(p*.35+flow*.27);
+        float chop=noise(p*2.4+flow*.65);
+        vec2 ripple=vec2(sin(dot(p,vec2(.8,3.1))+phase+t)+chop-.5,
+                         cos(dot(p,vec2(2.6,-.8))-phase-t)+.5-chop);
+        ripple*=1.-smoothstep(.08,.52,max(length(dx),length(dy)));
+        n=normalize(n+vec3(ripple.x,0.,ripple.y)*(.012+.034*fetch)*(1.-smoothstep(30.,240.,dist)));
+        vec3 bed=groundMap(p,dx,dy,.39,fetch>.55 ? 6. : 5.)*.62;
+        if(!pool) bed=mix(bed,groundMap(p,dx,dy,.39,7.)*.72,1.-smoothstep(0.,.4,abs(surfaceDetail.z-11.)));
+        vec3 lake=mix(vec3(.18,.25,.19),vec3(.11,.24,.29),fetch);
+        float transmission=exp(-depth*waves.y);
+        albedo=mix(lake,bed,transmission);
+        float foam=(1.-smoothstep(.01,.34,depth))*smoothstep(.58,.94,fetch)
+                  *smoothstep(.05,1.1,ripple.x+ripple.y)*waves.z;
+        albedo=mix(albedo,vec3(.79,.83,.78),foam);
+        if(pool) albedo=mix(albedo,vec3(.58,.66,.68),wet.w);
+        puddle=1.-foam;
     }
     bool seasonal=weatherMap.z>0.;
     if(kind==13 || kind==38){
@@ -715,22 +742,26 @@ void main(){
         const vec3 tint[12]=vec3[12](vec3(.7),vec3(.42),vec3(.84),vec3(.65,.86,.54),
             vec3(1.),vec3(.72),vec3(.9),vec3(.57),vec3(.97,.87,.7),vec3(1.),vec3(.7,.85,.99),vec3(.9));
         const float grain[12]=float[12](.88,.88,.88,.88,.88,.88,.69,.46,.88,.88,.29,.88);
+        // Reuse the grass atlas for moss around moist, exposed peat.
+        const float moss[12]=float[12](0.,0.,0.,0.,0.,1.,.76,.46,0.,0.,0.,0.);
         int k=kind-20;
+        float cover=colour.g<0. ? 0. : moss[k];
         materialRoughness=grain[k];
         albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
         if(colour.g>=2.) {
             int ids=int(colour.g)-2;
             vec2 uv=smoothstep(vec2(.08),vec2(.92),surfaceDetail.xy);
             vec3 paint[4];
-            vec4 finish;
+            vec4 finish,plant;
             for(int i=0;i<4;i++){
                 int id=ids%16;
-                finish[i]=grain[id];
+                finish[i]=grain[id]; plant[i]=moss[id];
                 paint[i]=groundMap(p,dx,dy,.39,float(layers[id]))*tint[id];
                 if(id==9) paint[i]=mix(paint[i],vec3(.9,.94,.99),.72);
                 if(id==10) paint[i]=mix(paint[i],vec3(.54,.65,.72),.43);
                 ids/=16;
             }
+            cover=mix(mix(plant.x,plant.y,uv.x),mix(plant.z,plant.w,uv.x),uv.y);
             materialRoughness=mix(mix(finish.x,finish.y,uv.x),mix(finish.z,finish.w,uv.x),uv.y);
             albedo=mix(mix(paint[0],paint[1],uv.x),mix(paint[2],paint[3],uv.x),uv.y);
         } else if(colour.g<0.) {
@@ -746,6 +777,11 @@ void main(){
         }
         if(colour.g<2. && k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
         if(colour.g<2. && k==10) albedo=mix(albedo,vec3(.54,.65,.72),.43);
+        if(cover>0.){
+            float group=.58*noise(p*.26)+.27*noise(p*1.1)+.15*noise(p*3.2);
+            vec3 mossColour=groundMap(p,dx,dy,.62,3.)*vec3(.89,.93,.52);
+            albedo=mix(albedo,mossColour,cover*smoothstep(.22,.62,group));
+        }
         albedo*=1.-surfaceDetail.w;
     }
     if(kind==1){
@@ -844,7 +880,7 @@ void main(){
     if(kind==7) c=vec3(1.,.99,.91);
     if(puddle>0.){
         vec3 v=normalize(view);
-        vec3 water=normalize(mix(n,vec3(0,1,0),.94));
+        vec3 water=normalize(mix(n,vec3(0,1,0),kind==39 ? .12 : .94));
         float fresnel=.045+.78*pow(1.-clamp(dot(v,water),0.,1.),5.);
         c=mix(c,sky(reflect(-v,water)),puddle*fresnel);
     }

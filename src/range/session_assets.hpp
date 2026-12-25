@@ -20,10 +20,13 @@ struct SessionAssets {
     // Habitat keys index the survey mask. All distances use world metres.
     struct Habitat {
         float trees=1,scale=1,cover=1,rocks=1,wood=1,relief=.12f;
+        bool exclusion=false;
+        float stones=1,shrubs=0,saplings=0,litter=0,reeds=0,hummock=0,spacing=6,cluster=0;
         std::array<float,4> mix{};
     };
     std::array<Habitat,26> habitats{};
     bool regional=false;
+    float waterAbsorption=1,foam=0,ripple=1;
     float clearing=2,coverRange=115,rockRange=300;
     float canopyRange=400,canopyGroup=16;
     float density=.72f,scale=1,channel=68;

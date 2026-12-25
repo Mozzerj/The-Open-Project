@@ -31,7 +31,7 @@ def bake_maps(root, destination):
         design = manifest.parent
         if not (design / "design.json").is_file():
             continue
-        inputs = [design / name for name in ("design.json", "shore.png", "focus.txt", "ground.json")]
+        inputs = [design / name for name in ("design.json", "shore.png", "ground.json")]
         inputs.extend(tools / name for name in ("author.py", "grid.py", "materials.py"))
         if (design / "habitats.json").is_file():
             inputs.append(design / "habitats.json")

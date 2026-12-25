@@ -513,6 +513,8 @@ public:
         }
         Vec sun=frame.lighting.sunlight();
         Uniform1f(GetUniformLocation(program,"sceneExposure"),frame.lighting.exposure);
+        auto waves=frame.lighting.waves;
+        Uniform3f(GetUniformLocation(program,"waves"),waves.x,waves.y,waves.z);
         auto region=frame.lighting.weatherMap;
         Uniform3f(GetUniformLocation(program,"weatherMap"),region.x,region.y,region.z);
         if(region.z>0) Uniform3fv(GetUniformLocation(program,"seasonData[0]"),24,&frame.lighting.seasons[0].x);

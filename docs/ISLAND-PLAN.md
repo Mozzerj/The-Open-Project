@@ -1,4 +1,4 @@
-# First island · 60 stages
+# First island · 100 stages
 
 World authors and engine developers use this sequence to plan and review
 the first production island. The master design and subsequent owner
@@ -96,6 +96,51 @@ remains separate. Measure identical workloads before and after changes.
 58. Verify continuity across tile boundaries.
 59. Benchmark representative environments and weather.
 60. Review the complete island in noclip.
+
+## G · Environmental integration and detail
+
+[Implementation and test results](results/meridia-phase-g.md)
+
+61. Record Koivu appearance and resource use.
+62. Audit fixed terrain and vegetation allocations.
+63. Bake the starting region from the island survey.
+64. Use surveyed routes and waterways at spawn.
+65. Replace fixed rock, timber and vegetation lists with stand placements.
+66. Remove the pinned square and transition zone from regional maps.
+67. Give streamable terrain one visual residency policy.
+68. Keep physical activity independent of the camera.
+69. Verify sparse edit persistence across unloading.
+70. Repeat outbound and return flights.
+71. Blend habitat influences.
+72. Calculate bank distance and water depth.
+73. Calculate drainage and moisture suitability.
+74. Calculate exposure to open water.
+75. Expose editable environment presets.
+76. Compile the layers with the public terrain tools.
+77. Shape coastal terrain.
+78. Place exposed rock.
+79. Separate sand and shingle.
+80. Identify sheltered bays.
+81. Blend the shallow bed with deeper water.
+82. Distribute shoreline plants and debris.
+83. Render ripples, foam and wet surfaces.
+84. Generate clustered vegetation.
+85. Vary forest edges and openings.
+86. Place saplings near parent stands.
+87. Add shrubs and understory.
+88. Add habitat-dependent litter.
+89. Vary boulders and fallen wood.
+90. Stagger changes in vegetation detail.
+91. Shape physical hummocks and hollows.
+92. Bind peat and saturated ground profiles.
+93. Cut drainage channels and fill hollows.
+94. Populate reeds and sedge clumps.
+95. Apply weather and seasonal ground conditions.
+96. Test walking and vehicle movement.
+97. Check terrain, water and collision continuity.
+98. Compare bundled and mod package results.
+99. Measure CPU, rendering, memory and streaming.
+100. Review island coverage and representative views.
 
 ## Rules across phases
 

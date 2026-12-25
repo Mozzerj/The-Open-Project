@@ -14,15 +14,32 @@ int main(int argc,char** argv) {
     data::Library library("assets/package.json",argv[1],false);
     auto& mission=library.missions.at(argv[2]);
     mission.install();
-    Scene scene(mission.layout,false);
+    Scene scene(mission.layout);
     mission.prepare(scene);
     auto& terrain=scene.world.terrain;
     auto& plan=activeMap().plan;
     auto& m=plan.ground;
-    check(resources.regional && m.side && terrain.landmarks->stream,"Missing streamed habitats");
+    check(m.environment.size()==m.cells.size() && resources.regional && m.side && terrain.landmarks->stream,"Missing streamed habitats");
     Soil soil;
     soil.start(scene.world.soilArea);
     terrain.soil=&soil;
+    // Return trips must leave neither a fixed foreground nor a hole at spawn.
+    auto& world=scene.world;
+    check(scene.mesh.empty() && !world.landscape && world.forest && world.forest->empty() &&
+          !soil.fineCount(),"Pinned scenery on regional map");
+    check(ray({0,terrain.ground(0,0)+3,0},{0,-1,0},10,0)>0,"Missing spawn ground");
+    {
+        Landscape pages;
+        for(int pass=0;pass<6;++pass) {
+            Vec eye{0,120,pass%2 ? 14000.f : -170.f};
+            auto& visible=pages.update(eye,{0,0,-1},{1,0,0},1.78f,870,10000,3);
+            int near=0;
+            for(auto& [k,page]:visible)
+                if(k.layer && std::abs(k.x)<512 && std::abs(k.z)<512) ++near;
+            std::cout<<"Camera "<<eye.z<<" origin detail "<<near<<" visible "<<visible.size()<<std::endl;
+            check((near>0)==(pass%2==0),"Origin detail residency");
+        }
+    }
     using clock=std::chrono::steady_clock;
     auto start=clock::now();
     int cells=0,trees=0,rocks=0,logs=0;
@@ -75,6 +92,29 @@ int main(int argc,char** argv) {
                  <<" cover vertices "<<vertices<<" us/cell "
                  <<std::chrono::duration<double,std::micro>(clock::now()-stamp).count()/49<<std::endl;
     }
+    // Inspect the water geometry itself, including shared edges and pools.
+    // One kilometre samples supplement the survey-wide stand ownership pass.
+    int waterPoints=0,pondPoints=0;
+    std::map<std::pair<int,int>,float> lines;
+    for(int k=0;k<26;++k) if(counts[k]) {
+        auto p=sites[k];
+        for(int j=-3;j<=3;++j) for(int i=-3;i<=3;++i) {
+            PatchKey key{int(p.x)+i*32,int(p.z)+j*32,32};
+            auto patch=compilePatch(key,samplePatch(key));
+            for(auto& v:patch->mesh) if(v.material==39) {
+                check(std::isfinite(v.pos.y) && std::isfinite(v.colour.x),"Bad water sample");
+                if(v.colour.z<0) {++pondPoints;continue;}
+                ++waterPoints;
+                auto x=int(v.pos.x),z=int(v.pos.z);
+                check(std::abs(v.pos.y+activeMap().roadLevel-m.level(x+m.originX,z+m.originZ))<.001f,
+                      "Water level mismatch");
+                auto [it,added]=lines.emplace(std::pair{x,z},v.pos.y);
+                check(added || it->second==v.pos.y,"Water edge discontinuity");
+            }
+        }
+    }
+    check(waterPoints>0 && pondPoints>0,"Missing water samples");
+    std::cout<<"Water vertices "<<waterPoints<<" pool vertices "<<pondPoints<<std::endl;
     int seams=0;
     for(int z=-m.half-m.originZ;z<m.half-m.originZ-64;z+=1024)
         for(int x=-m.half-m.originX;x<m.half-m.originX-64;x+=1024) {
@@ -129,9 +169,24 @@ int main(int argc,char** argv) {
     }
     auto saved=soil.save();
     auto a=soil.address(p);
-    check(a.first>670000 && soil.tiles.size()>=4 && terrain.ground(p.x,p.z)<base,"No cross-cell depression");
+    check(a.first>65535 && soil.tiles.size()>=4 && terrain.ground(p.x,p.z)<base,"No cross-cell depression");
+    // Drop every visual page, including traffic overlays. On return both
+    // adjoining patches must recover the rut from the simulation alone.
+    auto verifyRut=[&](const Soil& state){
+        for(int z:{-32,0}) for(int x:{-32,0}) {
+            PatchKey k{int(p.x)+x,int(p.z)+z,32};
+            auto page=wornPatch(k,compilePatch(k,samplePatch(k)),state);
+            bool found=false;
+            for(auto& v:page->mesh)
+                if(v.pos.x==p.x && v.pos.z==p.z && std::abs(v.pos.y-terrain.ground(p.x,p.z))<.001f)
+                    found=true;
+            check(found,"Missing corner rut after rebuild");
+        }
+    };
+    verifyRut(soil);
     Soil copy; copy.start(soil.area);
     check(copy.restore(saved) && copy==soil && copy.save()==saved,"Sparse address lost");
+    verifyRut(copy);
     std::cout<<"PASS "<<seams<<" edge pairs, "<<soil.tiles.size()<<" edited tiles, "
              <<saved.size()-before<<" edit bytes, peak MiB "<<top::peak_resident_bytes()/1048576<<std::endl;
 }

@@ -726,13 +726,16 @@ struct Mission {
         }
         if(key=="island") {
             paths.survey=resource(c,w,"survey");
+            setting(w,"water_absorption",paths.waterAbsorption,.05,10);
+            setting(w,"foam",paths.foam,0,1);
+            setting(w,"ripple_rate",paths.ripple,0,5);
             setting(w,"view_m",paths.landscapeRange,0,1000000);
             setting(w,"terrain_error_px",paths.landscapePixels,.5,32);
             setting(w,"visibility_m",paths.visibilityMetres,10,1000000);
             if(w.values.contains("terrain_cache_mib")) paths.landscapeBudget=w.integer("terrain_cache_mib",32,512);
             island::Plan plan(paths.survey);
-            paths.forestry=plan.forestry;
             paths.regional=!plan.ground.habitats.empty();
+            paths.forestry=plan.forestry && !paths.regional;
             paths.surveyRevision=plan.revision;
             if(paths.forestry) paths.channel=float(w.number("channel_x",-450,450));
         }
@@ -772,6 +775,15 @@ struct Mission {
                     setting(rec,"rocks",h.rocks,0,8);
                     setting(rec,"wood",h.wood,0,4);
                     setting(rec,"relief_m",h.relief,0,.6);
+                    h.exclusion=h.trees==0 && h.cover==0 && h.rocks==0 && h.wood==0;
+                    setting(rec,"stone_scale",h.stones,.1,3);
+                    setting(rec,"shrubs",h.shrubs,0,1);
+                    setting(rec,"saplings",h.saplings,0,1);
+                    setting(rec,"litter",h.litter,0,1);
+                    setting(rec,"reeds",h.reeds,0,1);
+                    setting(rec,"hummock_m",h.hummock,0,.6);
+                    setting(rec,"spacing_m",h.spacing,3,30);
+                    setting(rec,"cluster",h.cluster,0,1);
                     if(rec.values.contains("spruce")) {
                         float sum=0;
                         for(int k=0;k<4;++k) {

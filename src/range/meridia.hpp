@@ -1,5 +1,5 @@
 // Scene loading, terrain workers and the survey sample the same immutable world lattice.
-// It uses koivu.hpp to combine survey relief, erosion and road detail into playable terrain.
+// Regional maps use the survey and habitat layers. koivu.hpp supplies legacy fixture heights only.
 #pragma once
 #include "koivu.hpp"
 #include "population.hpp"
@@ -13,23 +13,42 @@ struct Meridia {
     float roadLevel=survey(plan,float(plan.origin.x),float(plan.origin.z)).land.metres;
     Landmarks landmarks=populate(*this);
     Meridia() { if(resources.regional) landmarks.stream=regionalSolids; }
+    // Negative offsets describe peat hollows. Surface water can occupy
+    // these without modifying the permanent bed or any saved tyre marks.
+    float peat(int x,int z,SoilMap::Blend w,float wet) const {
+        auto& mask=plan.ground.habitats;
+        float depth=w.sample([&](int k){return resources.habitats[mask[k]].hummock;});
+        if(depth<=0 || wet<=0) return 0;
+        float spacing=w.sample([&](int k){return resources.habitats[mask[k]].spacing;});
+        float u=x/spacing,v=z/spacing;
+        float ridge=std::sin(4.8f*u+std::sin(v*2.4f)+std::cos(u*.6f));
+        float hollow=std::cos(3.1f*v+.82f*std::sin(u*2));
+        float drain=std::max(0.f,1-3*std::abs(std::sin(.8f*u+.28f*v+.63f*hollow)));
+        return depth*wet*(.57f*ridge+.43f*hollow-.68f*drain);
+    }
     float terrainNode(int x,int z) const {
         float h=survey(plan,float(x),float(z)).land.metres;
         auto& ground=plan.ground;
-        if(!resources.regional || !ground.side || h<=ground.level(x,z)) return h;
-        auto& rule=resources.habitats[ground.habitat(x,z)];
-        float exposure=(1-ground.routes.at(x,z).weight)*saturate((h-ground.level(x,z))*.5f);
+        if(!resources.regional || !ground.side) return h;
+        auto site=ground.site(x,z);
+        float water=ground.level(x,z);
+        if(h<water-1.8f) return h;
+        auto weights=ground.blend(x,z);
+        auto relief=weights.sample([&](int i){return resources.habitats[ground.habitats[i]].relief;});
+        float exposure=(1-ground.routes.at(x,z).weight)*saturate((h-water+1.8f)/1.8f);
         // Fixed world-space taps keep local undulations identical on both
         // sides of every streaming edge. Never disturb surveyed road grades.
         auto tap=[&](int i,int j){return float(scatter(unsigned(i)^scatter(unsigned(j)^resources.seed))>>8)/8388608.f-1;};
         int i=int(std::floor(x/8.f)),j=int(std::floor(z/8.f));
         float a=(x-8*i)/8.f,b=(z-8*j)/8.f;
         float broad=std::lerp(std::lerp(tap(i,j),tap(i+1,j),a),std::lerp(tap(i,j+1),tap(i+1,j+1),a),b);
-        return h+rule.relief*exposure*(broad+.22f*tap(x,z));
+        // Vary the actual bank silhouette, including the shallow bed.
+        float beach=saturate(1-site.bank/30)*saturate(1-std::abs(h-water)/2);
+        return h+exposure*(relief*(broad*(1+beach)+.22f*tap(x,z))+peat(x,z,weights,site.wet));
     }
     float elevation(int x,int z) const {
         int u=x-plan.origin.x,v=z-plan.origin.z;
-        if(!plan.forestry) return terrainNode(x,z);
+        if(resources.regional || !plan.forestry) return terrainNode(x,z);
         int outside=std::max(std::abs(u),std::abs(v))-koivu::radius;
         if(outside<=0) return roadLevel+koivu::node(u,v);
         float base=terrainNode(x,z);
@@ -51,7 +70,7 @@ inline const Meridia& activeMap() {
 }
 inline float localNode(int x,int z) {
     auto& map=activeMap();
-    if(map.plan.forestry && std::max(std::abs(x),std::abs(z))<=koivu::radius) return koivu::node(x,z);
+    if(!resources.regional && map.plan.forestry && std::max(std::abs(x),std::abs(z))<=koivu::radius) return koivu::node(x,z);
     return map.elevation(x+map.plan.origin.x,z+map.plan.origin.z)-map.roadLevel;
 }
 inline Terrain surface() {
@@ -73,11 +92,11 @@ inline Player flightView(const Flight& route,int frame) {
     p.pitch=-.37f;
     return p;
 }
-// Beyond the pinned triangles, cross each 2 m grid line and diagonal.
+// Traverse every regional page, or the area beyond a legacy fixture.
 // Height is linear between crossings, so solve the first intersection exactly.
 inline float ray(Vec eye,Vec dir,float limit,float start) {
     auto terrain=surface();
-    auto local=[](Vec p){return std::max(std::abs(p.x),std::abs(p.z))<=koivu::radius;};
+    auto local=[](Vec p){return !resources.regional && std::max(std::abs(p.x),std::abs(p.z))<=koivu::radius;};
     if(!resources.regional && local(eye) && local(eye+dir*limit)) return -1;
     // Bound each broad-phase query even on very long oblique sight lines.
     float hit=-1;

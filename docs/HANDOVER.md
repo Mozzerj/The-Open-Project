@@ -1,3 +1,13 @@
+# Meridia · environmental integration
+
+[Phase G results](results/meridia-phase-g.md) and the [100-stage plan](ISLAND-PLAN.md)
+describe the current Bothnia 5 package. Run Build-Game.bat and select
+Play → Meridia / Free Roam. Start fresh and upgrade all peers. The
+island uses its own fitted track and waterways. The old Koivu square
+survives only in source fixtures. Review 1080p frame times and fast
+flight on Windows before claiming hardware or visual sign-off.
+Earlier handovers below describe historical builds.
+
 # Meridia · regional detail
 
 [Phase F](results/meridia-phase-f.md) covers the island streaming work.

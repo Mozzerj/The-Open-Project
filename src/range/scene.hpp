@@ -376,8 +376,6 @@ struct Scene : Shapes<SceneOutput> {
         auto point=[&](int x,int z){ return Vec{float(x),world.terrain.node(x,z),float(z)}; };
         mesh.reserve(visuals ? 6*radius*radius : 0);
         road->reserve(2*radius*radius);
-        bool drawTerrain=visuals;
-        if(resources.regional) visuals=false; // Landscape also owns the authored kilometre.
         for(int z=-radius;z<radius;z+=2) for(int x=-radius;x<radius;x+=2) {
             if(detailed && x>=-16 && x<16 && z>=-length && z<length) continue;
             auto a=point(x,z),b=point(x+2,z),c=point(x+2,z+2),d=point(x,z+2);
@@ -387,10 +385,8 @@ struct Scene : Shapes<SceneOutput> {
             road->push_back({a,c,b});
             road->push_back({a,d,c});
         }
-        visuals=drawTerrain;
         if(expanded && !resources.forestry) {
             world.landscape=road;
-            if(resources.regional) world.forest=std::make_shared<std::vector<Tree>>();
             return;
         }
         if(expanded && visuals) for(int z=-radius;z<radius;z+=2) {
@@ -422,7 +418,7 @@ struct Scene : Shapes<SceneOutput> {
             box(x,y-.35f,z,2*r,h+.35f,2*r,0,true);
             visuals=draw;
         };
-        if(!resources.regional) for(int z=4-radius;z<radius-4;z+=8) for(int x=4-radius;x<radius-4;x+=8)
+        for(int z=4-radius;z<radius-4;z+=8) for(int x=4-radius;x<radius-4;x+=8)
             if(random()>(expanded ? (1-resources.density)+.22f*std::sin(.05f*x+.016f*z) : .84f-resources.density)) plant(x+random()*6,z+random()*6);
         for(int z=2-length;z<length-1;z+=3) for(float side:{-1.f,1.f}) {
             float at=z+random()*2;
@@ -533,6 +529,13 @@ struct Scene : Shapes<SceneOutput> {
             world.daylight={16.5f,2.f/900,2.53f};
             world.rangeActors=false;
             if(world.terrain.streamed) collision.outerGround=island::ray;
+            // Survey maps have no pinned scene mesh. Renderers stream the
+            // vegetation prototypes and Jolt requests ground at active bodies.
+            if(world.terrain.streamed && resources.regional) {
+                world.soilArea.map=&island::activeMap().plan.ground;
+                world.forest=std::make_shared<std::vector<Tree>>();
+                return;
+            }
             winterForest(layout==Layout::island);
             return;
         }

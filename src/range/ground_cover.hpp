@@ -36,8 +36,58 @@ inline Mesh floorDetail(int i,int j,bool grass) {
             float x=i*64+64*rng.next(),z=j*64+64*rng.next();
             auto h=habitat(x,z,.1f);
             if(!h) continue;
+            // Keep the same plant groups on either side of a page seam.
+            float patch=grove(x,z,5);
+            if(h->reeds>0 && patch>.34f && rng.next()<h->reeds) {
+                auto& map=activeMap();
+                auto& m=map.plan.ground;
+                Vec p{x,standHeight(x,z)-.02f,z};
+                float rise=p.y+map.roadLevel-m.level(x+m.originX,z+m.originZ);
+                auto wet=m.site(x+m.originX,z+m.originZ).wet;
+                if(rise>-.34f && wet>.18f) {
+                    float height=(.46f+.96f*wet)*(.68f+.44f*rng.next());
+                    // A broken reed bed with interleaved short sedge leaves.
+                    // Keep this cosmetic scatter independent of the solid stand.
+                    int stems=patch>.58f ? 34 : 15;
+                    for(int k=0;k<stems;++k) {
+                        float angle=k*2.4f;
+                        Vec d{std::cos(angle),0,std::sin(angle)},side{d.z*.024f,0,-d.x*.024f};
+                        float spread=.13f+.76f*rng.next();
+                        auto base=p+d*spread;
+                        base.y-=.045f;
+                        side=side*(k%2 ? 1.7f : 1.12f);
+                        auto tip=base+Vec{.08f,height*(.45f+.67f*rng.next())*(k%2 ? .57f:1.f),0}+d*(k%2 ? .42f:.09f);
+                        out.tri(base-side,base+side,tip,rgb(k%2 ? 0x747739:0x938045));
+                        if(k%4==0) out.tri(tip-side,tip+side,tip+Vec{.04f,.17f,0},rgb(0xb79968));
+                    }
+                    continue;
+                }
+            }
             bool twig=n<48;
-            if(rng.next()>(twig ? h->wood*.54f : h->cover*.39f)) continue;
+            if(n>=48 && n<184 && patch>.44f && rng.next()<h->shrubs) {
+                Vec p{x,standHeight(x,z)-.03f,z};
+                if(!dry(p)) continue;
+                float extent=.27f+.58f*patch;
+                for(int k=0;k<8;++k) {
+                    float a=2.4f*k;
+                    Vec d{std::cos(a),0,std::sin(a)},side{d.z*.12f,0,-d.x*.12f};
+                    Vec tip=p+d*(.55f*extent)+Vec{0,extent*(.35f+.55f*rng.next()),0};
+                    auto mid=(p+tip)*.5f;
+                    out.tri(p,mid-side,tip,rgb(0x434d26));
+                    out.tri(p,tip,mid+side,rgb(0x59632e));
+                }
+                continue;
+            }
+            if(n>=184 && n<288 && rng.next()<h->litter) {
+                Vec p{x,standHeight(x,z)+.017f,z};
+                if(dry(p)) for(int k=0;k<5;++k) {
+                    float a=k*2.4f;
+                    Vec d{std::cos(a)*.17f,0,std::sin(a)*.17f};
+                    out.tri(p+d,p+d*.34f,p+Vec{d.z,.015f,-d.x}*.38f,rgb(k%2 ? 0x746249:0x534737));
+                }
+                continue;
+            }
+            if(rng.next()>(twig ? h->wood*.54f : h->cover*patch*.86f)) continue;
             Vec p{x,standHeight(x,z)-.024f,z};
             if(!dry(p)) continue;
             float angle=rng.next()*6.283185f;

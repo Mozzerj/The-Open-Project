@@ -125,7 +125,9 @@ struct SurfaceData {
                 Vec d=t.root-eye;
                 float r=length2(d.x,d.z);
                 if(r>individual*individual) return;
-                r/=zoom*zoom;
+                // Stagger silhouette changes so an entire row never flips together.
+                float jitter=resources.regional ? .88f+.24f*std::abs(std::sin(t.angle*3)) : 1.f;
+                r/=zoom*zoom*jitter*jitter;
                 int lod=r<20*20 ? 0 : r<60*60 ? 1 : r<150*150 ? 2 : 3;
                 int variant=t.species==3 ? 13 : t.species*5+t.variant;
                 auto& g=groups[lod*variants+(lod==3 ? t.species : variant)];
@@ -162,14 +164,22 @@ struct SurfaceData {
                 if(!plan.ground.contains(x,z)) continue;
                 float range=std::hypot(x-eye.x,z-eye.z);
                 if(range>limit+363 || !inView({x-eye.x,-eye.y,z-eye.z},forward,right,.62f,aspect,600)) continue;
-                int stride=range<1700 ? 16 : range<4000 ? 32 : 64;
-                for(auto& t:island::crowns(i,j,stride)) {
+                // Split only blocks that straddle a distance band.
+                for(int stride:{16,32,64}) {
+                  float low=stride==16 ? 0.f : stride==32 ? 1550.f : 3700.f;
+                  float high=stride==16 ? 1850.f : stride==32 ? 4300.f : limit;
+                  if(range+363<low || range-363>high) continue;
+                  for(auto& t:island::crowns(i,j,stride)) {
                     Vec d=t.root-eye;
                     float r=length2(d.x,d.z);
                     if(r<=individual*individual || r>limit*limit || !inView(d,forward,right,.62f,aspect,52)) continue;
+                    float distance=std::sqrt(r);
+                    float phase=island::grove(t.root.x,t.root.z,60);
+                    if(stride!=(distance<1550+300*phase ? 16 : distance<3700+600*phase ? 32 : 64)) continue;
                     float angle=std::atan2(d.x,-d.z);
                     groups[3*variants+t.species].placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},
                         {0,stride/6.f,0},{},{}});
+                  }
                 }
             }
         }

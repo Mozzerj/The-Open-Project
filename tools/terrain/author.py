@@ -188,7 +188,17 @@ def bake(folder, out):
     saddle = nd.gaussian_filter(h, 19)
     saddle -= np.maximum(0, saddle-72)*.38
     h += (saddle-h)*(1-ease(near/.68))*ease(dist/.45)*.93
-    h = np.maximum(h, .25)
+    # Shore-forming rock ribs follow the same glacial strike as the hills.
+    # Taper into sheltered tidal flats before drainage and road fitting.
+    if 'headlands' in d:
+        r = d['headlands']
+        width = r['width_m']/1000
+        shield = np.clip(nd.uniform_filter((mask == 0).astype('f'), 39)*2, 0, 1)
+        ribs = .63*noise(.23, grain, along*.32)+.37*noise(.059, grain, along*.47)
+        lift = np.clip(ribs+r['bias'], 0, 1)*r['height_m']*shield*(1-ease(coast/width))
+        h += lift*ease(dist/.038)
+        h -= (1-shield)*.31*(1-ease(coast/.07))
+    h = np.maximum(h, .12)
     h[mask == 0] = seabed[mask == 0]
     for i in range(2, mask.max()+1):
         lake = mask == i
@@ -197,19 +207,6 @@ def bake(folder, out):
     for p in paths:
         h[tuple(p.T)] = water[tuple(p.T)]-1.2
 
-    # Retain the supplied reference patch and blend outward, never rescale it.
-    patch = np.loadtxt(folder/'focus.txt')+d['datum']
-    cy, cx = (np.array(d['focus'][::-1])+d['half_extent'])//step
-    lo = len(patch)//2
-    iy, ix = np.ogrid[:n, :n]
-    a, b = iy-cy, ix-cx
-    edge = ease((np.maximum(abs(a), abs(b))-lo)*step/380)
-    fixed = edge == 0
-    pad = patch[a.clip(-lo, lo)+lo, b.clip(-lo, lo)+lo]
-    pad += ease(edge*3)*(nd.gaussian_filter(pad, 6)-pad)
-    h = h*edge + (1-edge)*pad
-    channels = (mask == 1) & np.isfinite(water) & ~fixed
-    h[channels] = water[channels]-1.2
     for name, u, v, length, degrees in d['airports']:
         angle = np.radians(degrees)
         s, c = np.sin(angle), np.cos(angle)
@@ -219,7 +216,6 @@ def bake(folder, out):
         level = np.median(h[radius == 0])
         h += (level-h)*(1-ease(radius/.23))*ease(dist/.07)
 
-    h[cy, cx] = d['datum']  # Runtime adds the local relief to this datum.
     h = np.round(h, 2)
     water = np.round(water, 2)
     wet = np.isfinite(water)
@@ -235,13 +231,9 @@ def bake(folder, out):
     if np.any(drained[wet] > surface[wet]):
         raise ValueError("Blocked drainage")
     print('Flood depth', (drained-surface).max(), 'water rise', (drained-surface)[wet].max())
-    h[~wet & ~fixed] = drained[~wet & ~fixed]
+    h[~wet] = drained[~wet]
     print("pond area", np.count_nonzero(drained-surface>1)*km**2)
     print('Range', h.min(), h.max(), 'dry km²', (~wet).sum()*km**2)
-    patch[lo, lo] = d['datum']
-    if not np.allclose(patch, h[cy-lo:cy+lo+1, cx-lo:cx+lo+1], atol=.00501):
-        raise ValueError("Lost the reference terrain")
-    print('Stream cover', (water-h)[wet & (mask == 1)].min(), 'patch change', abs(h[cy-lo:cy+lo+1,cx-lo:cx+lo+1]-patch).max())
     for p in paths:
         assert np.all(np.diff(water[tuple(p.T)]) <= 0)
     for name, u, v, length, degrees in d['airports']:
@@ -277,7 +269,7 @@ def bake(folder, out):
         print(kind, len(crossings), 'crossings, peak grade over 100 m', round(maximum, 2), '%')
     out.mkdir(parents=True, exist_ok=True)
     Image.fromarray(basin).save(out/'Receivers.png')
-    grid.write(out/'survey.map', h, d['half_extent'], d['focus'], 'forestry')
+    grid.write(out/'survey.map', h, d['half_extent'], d['focus'], 'plain')
     for key, values in [('Bed', h), ('Water', water)]:
         codes = np.where(np.isfinite(values), np.rint((values+200)*100), 0)
         assert codes.min() >= 0 and codes.max() < 65536

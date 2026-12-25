@@ -33,7 +33,22 @@ def classify(rules, bed, water, spacing):
     return cells
 
 
-def habitats(target, folder, cells, water, half):
+def environment(bed, water, spacing, settings):
+    """Distance, moisture potential and open water fraction at two scales."""
+    wet = water > -200
+    bank, nearest = ndimage.distance_transform_edt(~wet, return_indices=True)
+    bank *= spacing
+    rise = np.maximum(0, bed-water[tuple(nearest)])
+    grade = np.hypot(*np.gradient(bed, spacing))
+    drainage = np.clip(grade/settings['drain_grade'], 0, 1)
+    moisture = np.exp(-rise/settings['rise_m']-bank/settings['reach_m'])*(1-drainage)
+    sea = (water == 0).astype('f')
+    exposure = sum(ndimage.uniform_filter(sea, 2*round(m/spacing)+1) for m in settings['fetch_m'])
+    exposure = np.clip(exposure*2/len(settings['fetch_m']), 0, 1)
+    return bank, moisture, exposure, grade
+
+
+def habitats(target, folder, cells, fields, water, half):
     """Bake regional labels from soil, authored clearings and runway footprints."""
     rules = json.loads((folder/'habitats.json').read_text(encoding='utf8'))
     design = json.loads((folder/'design.json').read_text(encoding='utf8'))
@@ -51,6 +66,12 @@ def habitats(target, folder, cells, water, half):
     target.write(f'habitat_grid {len(labels)}\n'.encode('ascii'))
     for row in labels:
         target.write(row.tobytes()+b'\n')
+    if 'environment' in rules:
+        bank, moisture, exposure, grade = fields
+        fields = np.stack([bank/2, moisture*90, exposure*90], axis=-1)
+        target.write(f'environment_grid {len(labels)}\n'.encode('ascii'))
+        for row in np.rint(fields.clip(0, 90)).astype('uint8')+33:
+            target.write(row.tobytes()+b'\n')
     for z, row in enumerate(np.rint(np.maximum(0, water)*100).astype(int)):
         cuts = np.r_[0, np.flatnonzero(np.diff(row))+1, len(row)]
         for start,end in zip(cuts,cuts[1:]):
@@ -69,6 +90,18 @@ def export(folder, survey, out):
     if bed.shape != water.shape or bed.shape != (len(bed), len(bed)) or not 2 <= len(bed) <= 2049:
         raise ValueError('Expected matching square bed and water rasters')
     cells = classify(rules, bed, water, 2*half/(len(bed)-1))
+    # Apply the author's coastal rules before mapping soil to vegetation.
+    fields = None
+    if (folder/'habitats.json').is_file():
+        settings = json.loads((folder/'habitats.json').read_text(encoding='utf8')).get('environment')
+        if settings:
+            fields = environment(bed, water, 2*half/(len(bed)-1), settings)
+            bank, moisture, exposure, grade = fields
+            for rule in settings.get('shores', []):
+                region = (water <= -200) & (bank <= rule['width_m']) & (bed <= rule['height_m'])
+                region &= (exposure >= rule.get('min_open', 0)) & (exposure <= rule.get('max_open', 1))
+                region &= (grade >= rule.get('min_grade', 0)) & (grade <= rule.get('max_grade', 100))
+                cells[region] = ord(rule['soil'])
     for code, count in zip(*np.unique(cells, return_counts=True)):
         print(chr(code), rules['columns'][chr(code)][0], count)
     out.mkdir(parents=True, exist_ok=True)
@@ -85,7 +118,7 @@ def export(folder, survey, out):
         for row in cells:
             target.write(row.tobytes()+b'\n')
         if (folder/'habitats.json').is_file():
-            habitats(target, folder, cells, water, half)
+            habitats(target, folder, cells, fields, water, half)
         if (folder/'routes.json').is_file():
             import roads
             roads.write(target, folder, bed, water, 2*half/(len(bed)-1))

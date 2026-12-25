@@ -52,8 +52,8 @@ int main(int argc,char** argv) {
         ++checked;
     }
     check(soil.tiles.empty(),"Read allocated state");
-    std::cout<<"Checked "<<checked<<" survey nodes outside the fine corridor\n";
-    // Koivu origin is offset. Find soft ground away from the pinned kilometre.
+    std::cout<<"Checked "<<checked<<" survey nodes\n";
+    // Find a firm comparison site away from spawn.
     Vec at{};
     bool found=false;
     for(int z=0;z<3000 && !found;z+=64) for(int x=800;x<5000;x+=64) {
@@ -115,5 +115,56 @@ int main(int argc,char** argv) {
     check(peer.restore(bytes) && peer==soil,"Remote save");
     bytes[4]^=1;
     check(!peer.restore(bytes) && peer==soil,"Wrong survey revision accepted");
+    if(!m.environment.empty()) {
+        // Use the same input on an open reach of peat and on firm forest soil.
+        // Do not assume that mud always stops the vehicle.
+        auto run=[&](Vec start) {
+            soil=Soil{};
+            soil.start(scene.world.soilArea);
+            Player person;
+            person.feet=start;
+            for(int i=0;i<120;++i) {
+                scene.world.tick(person,{forward});
+                soil.commit();
+            }
+            auto foot=infantry::length(person.feet-start);
+            check(foot>0 && !soil.tiles.empty(),"Missing foot movement");
+            soil=Soil{};
+            soil.start(scene.world.soilArea);
+            VehiclePhysics rig;
+            rig.enabled=true;
+            rig.truck=Truck(VehicleType::direct,start+Vec{0,1,0});
+            rig.truck.park=false;
+            rig.truck.running=true;
+            for(int i=0;i<420;++i) {
+                rig.step(scene.world,{i<120 ? 0.f : 1.f},{});
+                soil.commit();
+            }
+            int rut=0;
+            for(auto& [key,tile]:soil.tiles)
+                for(auto& [offset,node]:tile.nodes) rut=std::max(rut,node.depth);
+            auto distance=infantry::length(rig.truck.body.pose.o-start);
+            check(std::isfinite(distance) && !soil.tiles.empty(),"Missing wheel contact");
+            std::cout<<"At "<<start.x<<" "<<start.z<<" walk m "<<foot<<" truck displacement m "
+                     <<distance<<" rut mm "<<rut<<std::endl;
+            return Road::sample(start,&soil,80);
+        };
+        Vec peat{};
+        bool selected=false;
+        for(int i=0;i<int(m.cells.size()) && !selected;++i) {
+            if(m.columns[m.cells[i]].cover!=SurfaceType::deep) continue;
+            float x=(i%m.side)*2.f*m.half/(m.side-1)-m.half-m.originX;
+            float z=(i/m.side)*2.f*m.half/(m.side-1)-m.half-m.originZ;
+            if(soil.area.material(x,z)!=SurfaceType::deep || !scene.world.terrain.contains(x,z,16)) continue;
+            float y=scene.world.terrain.ground(x,z);
+            if(y+island::activeMap().roadLevel<=m.level(x+m.originX,z+m.originZ)+.1f) continue;
+            bool clear=true;
+            scene.world.terrain.landmarks->visit(x-3,z-10,x+3,z+4,[&](const Landmark&){clear=false;});
+            if(clear) {peat={x,y,z};selected=true;}
+        }
+        check(selected,"Missing peat trial");
+        auto firm=run(at),wet=run(peat);
+        check(wet.resistance>firm.resistance,"Wet ground has no consequence");
+    }
     std::cout<<"PASS remote footsteps, suspension, terrain mesh, late join and restore\n";
 }

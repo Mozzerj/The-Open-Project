@@ -355,6 +355,7 @@ public:
         u.aspect=float(width)/height;
         u.sun=f.lighting.sunlight();
         u.sceneExposure=f.lighting.exposure;
+        u.waves=f.lighting.waves;
         u.weatherMap=f.lighting.weatherMap;
         for(size_t i=0;i<f.lighting.seasons.size();++i) {
             auto sample=f.lighting.seasons[i];

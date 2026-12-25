@@ -81,6 +81,49 @@ struct SoilMap {
     std::array<SoilColumn,26> columns{};
     std::vector<unsigned char> cells,habitats;
     std::vector<short> water;
+    // The same four survey weights feed relief, habitat sampling and wetness.
+    struct Blend {
+        int a,b,c,d;
+        float u,v;
+        template<class F> float sample(F get) const {
+            return std::lerp(std::lerp(get(a),get(b),u),std::lerp(get(c),get(d),u),v);
+        }
+        int pick(float x,float z) const {return z<v ? (x<u ? d:c) : (x<u ? b:a);}
+    };
+    Blend blend(float x,float z) const {
+        auto axis=[&](float p){return std::clamp((p+half)*(side-1)/(2.f*half),0.f,float(side-1));};
+        float i=axis(x),j=axis(z);
+        int l=std::min(int(i),side-2),t=std::min(int(j),side-2),k=t*side+l;
+        return {k,k+1,k+side,k+side+1,i-l,j-t};
+    }
+    struct Environment {unsigned char bank,wet,open;};
+    std::vector<Environment> environment;
+    struct Site {float bank=200,wet=0,open=0;};
+    Site site(float x,float z) const {
+        if(environment.empty()) return {};
+        auto w=blend(x,z);
+        return {w.sample([&](int k){return environment[k].bank*2.f;}),
+                w.sample([&](int k){return environment[k].wet/90.f;}),
+                w.sample([&](int k){return environment[k].open/90.f;})};
+    }
+    void climateGrid(std::istream& row,std::istream& in) {
+        int n;
+        std::string line;
+        if(habitats.empty() || !environment.empty() || !(row>>n) || n!=side || row>>line)
+            throw std::runtime_error("Invalid environment grid");
+        environment.reserve(n*n);
+        for(int i=0;i<n;++i) {
+            if(!std::getline(in,line)) throw std::runtime_error("Missing environment row");
+            if(!line.empty() && line.back()=='\r') line.pop_back();
+            if(int(line.size())!=3*n)
+                throw std::runtime_error("Invalid environment width");
+            auto value=[](char c)->unsigned char {
+                if(c<33 || c>123) throw std::runtime_error("Invalid environment sample");
+                return c-33;
+            };
+            for(int j=0;j<3*n;j+=3) environment.push_back({value(line[j]),value(line[j+1]),value(line[j+2])});
+        }
+    }
     int slot(float x,float z) const {
         auto axis=[&](float v){return int(std::clamp((v+half)*(side-1)/(2.f*half)+.5f,0.f,float(side-1)));};
         return axis(z)*side+axis(x);
@@ -90,7 +133,11 @@ struct SoilMap {
         return habitats.empty() ? cells[i] : habitats[i];
     }
     float level(float x,float z) const {
-        return water.empty() ? 0.f : .01f*water[slot(x,z)];
+        if(water.empty()) return 0;
+        if(environment.empty()) return .01f*water[slot(x,z)];
+        auto w=blend(x,z);
+        float weight=w.sample([&](int k){return float(water[k]>0);});
+        return weight>0 ? w.sample([&](int k){return .01f*water[k];})/weight : 0;
     }
     void regions(std::istream& row,std::istream& in) {
         int n;

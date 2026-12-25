@@ -209,7 +209,12 @@ struct Soil {
         auto& m=*weather.layout;
         auto& w=weather.at(p.x,p.z);
         float drainage=c ? area.map->routes.at(p.x+area.map->originX,p.z+area.map->originZ).drain : 0;
-        float sat=saturate(w.soil/m.capacity*(1-drainage));
+        // Local drainage only redistributes the response to weather. The
+        // regional reservoir remains the sole owner of stored precipitation.
+        float retention=0;
+        if(c && regional() && drainage<=0)
+            retention=area.map->site(p.x+area.map->originX,p.z+area.map->originZ).wet;
+        float sat=saturate(w.soil/m.capacity*(1-drainage+.55f*retention));
         float water=saturate((w.pond*(1-drainage)+.4f*std::max(0,sample(p).depth)*sat)/30);
         if(result.depth) {
             float wet=saturate(sat+water*.35f);

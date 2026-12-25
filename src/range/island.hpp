@@ -125,6 +125,7 @@ struct Plan {
             if(type=="route_span") {ground.routes.span(row,half); continue;}
             if(type=="soil_column") {ground.column(row); continue;}
             if(type=="habitat_grid") {ground.regions(row,in); continue;}
+            if(type=="environment_grid") {ground.climateGrid(row,in); continue;}
             if(type=="water_span") {ground.lake(row); continue;}
             if(type=="soil_grid") {ground.read(row,in); continue;}
             if(type=="height_grid") {

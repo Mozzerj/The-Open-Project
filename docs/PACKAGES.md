@@ -16,7 +16,7 @@ assets/package.json is absent. Keep all of its referenced resources beside it.
 Build-Game.bat prepares both build/Game and the portable archive. Put ready
 official packages in assets/Packages/<name>/package.json with their resources.
 For terrain that needs baking use docs/authoring/<name>/ with package.json,
-design.json, focus.txt, shore.png and ground.json instead. The survey resource
+design.json, shore.png and ground.json instead. The survey resource
 path supplies the output .map filename. The build caches terrain in build/terrain
 by source and tool content. Manifest edits are copied on each build. Missing
 NumPy, SciPy or Pillow wheels require pip and internet access on the build
@@ -486,9 +486,9 @@ height_grid 3
   has been exercised at island scale.
 * The focus uses 256 m boundaries at least 512 m inside the map. Mission
   positions are relative to this point and its sampled elevation. North
-  is negative Z. The detail sector stays resident.
+  is negative Z. Regional surveys stream detail around each view.
 * `sector plain` uses the supplied terrain throughout. `sector forestry`
-  embeds the winter road, mutable soil and configured forest at the focus.
+  embeds the legacy winter fixture only on maps without habitat_grid.
   The existing `Meridia 1` header remains supported for old packages.
 * `height_grid N` accepts 2 through 2,049 samples per side and exactly N²
   heights from −10,000 to 10,000 metres. Bilinear interpolation supplies
@@ -581,9 +581,9 @@ Use a positive strength for deformable ground.
 
 The grid spans the same endpoints as height_grid with 2–2049 characters
 per row, no spaces. North first, west at left. The closest sample owns a
-point. The existing forestry road strip retains its finer classification.
+point. Regional contacts use sparse 10 cm edits throughout.
 The cover selects the atlas slot. Wetness darkens soft ground and changes
-bearing strength and traction. The grid has no effect on vegetation placement.
+bearing strength and traction. The habitat bake can use soil codes as its starting labels.
 Older surveys retain their original material paths.
 
 For the complete example see docs/authoring/bothnia/ground.json and
@@ -681,3 +681,45 @@ clearance_m controls road setback, ground_cover_m controls grass and
 twig distance and rocks_m controls boulders and timber distance.
 The shipped example uses 2.4, 115 and 300 metres respectively.
 Collision and saved ground edits are independent of draw distance.
+
+## Shore and wetland settings
+
+The [island example](authoring/bothnia/design.json) uses optional headlands
+with width_m, height_m and bias to control rock relief along the coast.
+The focus is the coordinate origin. It no longer requires a height patch.
+The public terrain compiler also accepts these optional habitat settings.
+
+* In habitats.json, environment.fetch_m lists open-water measurement radii.
+  Keep radii positive and supply at least one. drain_grade, rise_m and
+  reach_m control how quickly moisture falls with grade, elevation above
+  the nearest water and bank distance. Use positive values.
+* The shores list runs in order. Each rule assigns a soil column on land
+  within width_m of water and below height_m elevation. Restrict exposure
+  with min_open and max_open in [0,1], or slope with min_grade and max_grade
+  as rise over run. Later matching entries win. Map the resulting soil
+  codes to habitat letters as usual. Plots and runway exclusions follow.
+* In package.json habitat definitions, cluster, saplings, shrubs, litter
+  and reeds are fractions in [0,1]. stone_scale runs from 0.1 to 3.
+  hummock_m controls physical relief up to 0.6 m with spacing_m from
+  3 to 30 m. Set all four of stocking, grass, rocks and wood to zero to
+  keep incoming neighbouring vegetation out of a clearing.
+* On a world, water_absorption controls optical attenuation per metre
+  (0.05–10), foam sets the maximum amount (0–1) and ripple_rate sets
+  animation speed (0–5). The shader estimates the visible bed from the
+  terrain atlas. This is independent of vehicle and infantry contacts.
+
+For a standalone export from the repository root, use a fresh output
+directory outside the game installation to avoid an ID collision.
+
+```powershell
+python tools/terrain/author.py docs/authoring/bothnia out/survey
+python tools/terrain/materials.py docs/authoring/bothnia out/survey out/Mods/Bothnia
+```
+
+The optional World 2 environment_grid follows habitat_grid and has the same
+side length. Each sample consists of three printable ASCII characters.
+Subtract 33 from each byte to get bank distance in 2 m increments,
+moisture potential in ninetieths and exposure in ninetieths. Each encoded
+value ranges from 0 to 90. The renderer and simulation interpolate the
+same four neighbours. A deterministic weighted choice gives each plant
+one species and location. This layer stores no mutable weather or tracks.

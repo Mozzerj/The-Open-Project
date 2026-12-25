@@ -20,8 +20,6 @@ struct Scatter {
 inline const SessionAssets::Habitat* habitat(float x,float z,float margin) {
     auto& m=activeMap().plan.ground;
     if(!m.side || !m.contains(x,z)) return nullptr;
-    if(activeMap().plan.forestry && std::max(std::abs(x),std::abs(z))<=koivu::radius &&
-       (koivu::verge(x,z)<5+margin || koivu::bank(x,z)<4+margin)) return nullptr;
     x+=m.originX; z+=m.originZ;
     auto route=m.routes.at(x,z);
     if(route.column>=0) return nullptr;
@@ -30,7 +28,14 @@ inline const SessionAssets::Habitat* habitat(float x,float z,float margin) {
         float u=std::min(1.f,margin/section.blend);
         if(route.weight>1-u*u*(3-2*u)) return nullptr;
     }
-    return &resources.habitats[m.habitat(x,z)];
+    // Blueprints for clear strips are hard exclusions. Elsewhere select
+    // one parent with bilinear probability, stable for each candidate.
+    auto& primary=resources.habitats[m.habitat(x,z)];
+    if(m.environment.empty() || primary.exclusion) return &primary;
+    Scatter select(int(std::floor(x*8)),int(std::floor(z*8)),802);
+    float u=select.next(),v=select.next();
+    auto& selected=resources.habitats[m.habitats[m.blend(x,z).pick(u,v)]];
+    return selected.exclusion ? &primary : &selected;
 }
 inline float standHeight(float x,float z) {
     int i=int(std::floor(x/2))*2,j=int(std::floor(z/2))*2;
@@ -43,13 +48,23 @@ inline bool dry(Vec p) {
     auto& m=activeMap().plan.ground;
     return p.y+activeMap().roadLevel>m.level(p.x+m.originX,p.z+m.originZ)+.05f;
 }
+// Continuous patchiness with no stand boundary. Candidate and species
+// choices use independent streams so renderer quality cannot move trunks.
+inline float grove(float x,float z,float metres) {
+    x/=metres; z/=metres;
+    int i=int(std::floor(x)),j=int(std::floor(z));
+    auto tap=[](int u,int v){return Scatter(u,v,4343).next();};
+    return std::lerp(std::lerp(tap(i,j),tap(i+1,j),x-i),
+                     std::lerp(tap(i,j+1),tap(i+1,j+1),x-i),z-j);
+}
 inline bool stem(int x,int z,Tree& t) {
     Scatter random(x,z,127);
     float a=x+1+random.next()*6,b=z+1+random.next()*6;
     auto rule=habitat(a,b,resources.clearing);
     if(!rule || !rule->trees) return false;
     float density=resources.density*rule->trees;
-    float stand=.76f+.48f*float(scatter(unsigned(x/40)^scatter(unsigned(z/40)))>>8)/16777216;
+    float canopy=grove(a,b,43)*.7f+grove(a,b,15)*.3f;
+    float stand=std::lerp(1.f,saturate((canopy-.24f)*3.1f)*1.35f,rule->cluster);
     if(random.next()>=density*stand) return false;
     Vec p{a,standHeight(a,b),b};
     if(!dry(p)) return false;
@@ -87,9 +102,23 @@ inline StandCell grow(int i,int j) {
     for(int z=j*64;z<(j+1)*64;z+=8) for(int x=i*64;x<(i+1)*64;x+=8) {
         Tree t;
         if(!stem(x,z,t)) continue;
-        out.trees.push_back(t);
-        float r=resources.radius[t.species]*t.scale,h=resources.heights[t.species]*t.scale;
-        out.solids.push_back({{t.root-Vec{r,.35f,r},t.root+Vec{r,h,r}},Form::pine,0});
+        auto plant=[&](Tree tree){
+            out.trees.push_back(tree);
+            float r=resources.radius[tree.species]*tree.scale,h=resources.heights[tree.species]*tree.scale;
+            out.solids.push_back({{tree.root-Vec{r,.35f,r},tree.root+Vec{r,h,r}},Form::pine,0});
+        };
+        plant(t);
+        Scatter young(x,z,182);
+        auto h=habitat(t.root.x,t.root.z,0);
+        if(t.species>=3 || !h || young.next()>=h->saplings) continue;
+        float u=t.root.x+young.next()*7-3.5f,v=t.root.z+young.next()*7-3.5f;
+        auto rule=habitat(u,v,resources.clearing);
+        if(!rule || !rule->saplings || Landmarks::index(u)!=i || Landmarks::index(v)!=j ||
+           std::hypot(u-t.root.x,v-t.root.z)<1.4f) continue;
+        t.root={u,standHeight(u,v),v};
+        t.scale*=.18f+.21f*young.next();
+        t.angle+=2.f;
+        if(dry(t.root)) plant(t);
     }
     // Independent streams keep undergrowth edits from moving solid trunks.
     Scatter random(i,j,731);
@@ -100,8 +129,11 @@ inline StandCell grow(int i,int j) {
         bool log=n>=32;
         if(random.next()>=(log ? .16f*rule->wood : .19f*rule->rocks)) continue;
         Vec p{x,standHeight(x,z),z};
-        if(!dry(p)) continue;
-        float r=.17f+random.next()*.83f;
+        if(!log && rule->cluster>0 && random.next()>grove(x,z,18)+.36f) continue;
+        float r=(.17f+random.next()*.83f)*(log ? 1.f : rule->stones);
+        auto& map=activeMap();
+        auto& m=map.plan.ground;
+        if(!dry(p) && (log || p.y+map.roadLevel+.45f*r<m.level(x+m.originX,z+m.originZ))) continue;
         Vec half=log ? Vec{.14f,.14f,.63f+r} : Vec{r*.79f,r*.59f,r*.7f};
         if(log && random.next()<.5f) std::swap(half.x,half.z);
         out.solids.push_back({{p-half,p+half},log ? Form::timber : Form::rock,log ? 0x534637u : 0x676961u});

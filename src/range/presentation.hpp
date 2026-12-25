@@ -160,6 +160,7 @@ public:
             flow={air.windX,0,air.windZ};
             lighting.exposure*=1-.2f*air.cloud;
         }
+        lighting.waves={float(std::fmod(contacts.tick*.01*resources.ripple,2*std::numbers::pi)),resources.waterAbsorption,resources.foam};
         lighting.azimuth=world.daylight.azimuth;
         lighting.exposure*=resources.exposure;
         const island::Pages* scenery=nullptr;

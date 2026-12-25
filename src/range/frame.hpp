@@ -56,7 +56,7 @@ struct Lighting {
     float azimuth{};
     // Two 12-bit samples per exact integer float keep the shared fragment
     // uniform block small. These are presentation samples, never contacts.
-    Vec weatherMap{};
+    Vec weatherMap{},waves{0,1,0};
     std::array<Vec,24> seasons{};
     void conditions(const Weather& weather) {
         if(!weather.layout) return;

@@ -80,7 +80,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     page->mesh.reserve((n*n+4*n)*6);
     auto& map=activeMap();
     auto quad=[&](Vec a,Vec b,Vec c,Vec d,int material){
-        Vec tint=material==39 ? Vec{.17f,.33f,.39f} : Vec{.88f,.91f,.92f};
+        Vec tint=material==39 ? Vec{10.f,1.f,2.f} : Vec{.88f,.91f,.92f};
         if(map.plan.ground.side && material!=39) {
             const auto& ground=map.plan.ground;
             float x=(a.x+c.x)*.5f+map.plan.origin.x,z=(a.z+c.z)*.5f+map.plan.origin.z;
@@ -143,10 +143,36 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         Vec a=points[j][i],c=points[j+1][i+1];
         int material=grid.finish[j][i];
         Vec b=points[j][i+1],d=points[j+1][i];
-        if(resources.regional && map.plan.forestry && a.x>=-16 && c.x<=16 && a.z>=-480 && c.z<=480)
-            continue; // the mutable lane fills this opening
         quad(a,b,c,d,material==39 ? 27 : material);
-        if(!map.plan.ground.water.empty()) {
+        if(!map.plan.ground.environment.empty() && step<=64) {
+            // Water shares the terrain diagonal. Signed depth is interpolated
+            // across it so the visible margin follows the actual bank.
+            auto& m=map.plan.ground;
+            auto waterPoint=[&](Vec p) {
+                float x=p.x+m.originX,z=p.z+m.originZ;
+                float level=m.level(x,z)-map.roadLevel;
+                float depth=level-p.y;
+                p.y=level;
+                auto bank=m.site(x,z);
+                return Vertex{p,{depth,bank.open,float(m.baseAt(x,z).cover)},39};
+            };
+            auto u=waterPoint(a),v=waterPoint(b),w=waterPoint(c),t=waterPoint(d);
+            if(std::max({u.colour.x,v.colour.x,w.colour.x,t.colour.x})>0) {
+                page->high=std::max({page->high,u.pos.y,v.pos.y,w.pos.y,t.pos.y});
+                page->mesh.insert(page->mesh.end(),{u,w,v,u,t,w});
+            } else if(step<=4 && m.site(a.x+m.originX,a.z+m.originZ).wet>.22f) {
+                auto pool=[&](Vec p){
+                    int x=int(p.x)+m.originX,z=int(p.z)+m.originZ;
+                    auto site=m.site(x,z);
+                    float depth=-map.peat(x,z,m.blend(x,z),site.wet)*(1-m.routes.at(x,z).weight)-.055f;
+                    p.y+=depth;
+                    return Vertex{p,{depth,site.wet,-1},39};
+                };
+                u=pool(a); v=pool(b); w=pool(c); t=pool(d);
+                if(std::max({u.colour.x,v.colour.x,w.colour.x,t.colour.x})>0)
+                    page->mesh.insert(page->mesh.end(),{u,w,v,u,t,w});
+            }
+        } else if(!map.plan.ground.water.empty()) {
             auto& m=map.plan.ground;
             float water=m.level(a.x+step*.5f+m.originX,a.z+step*.5f+m.originZ);
             if(water>0 && step<=32) {
@@ -160,7 +186,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         }
     }
     float sea=-map.roadLevel;
-    if((map.plan.populated || map.plan.ground.side) && page->low<sea) {
+    if((map.plan.ground.environment.empty() || step>64) && (map.plan.populated || map.plan.ground.side) && page->low<sea) {
         float x=float(key.x),z=float(key.z),w=float(key.width);
         quad({x,sea,z},{x+w,sea,z},{x+w,sea,z+w},{x,sea,z+w},39);
     }
@@ -318,8 +344,8 @@ class Landscape {
         int endX=p.x+p.width,endZ=p.z+p.width;
         constexpr int r=koivu::radius;
         if(resources.regional) {
-            // Split down to 2 m vertices along the authored 32 m wide lane.
-            if(activeMap().plan.forestry && p.width>32 && p.x<16 && endX>-16 && p.z<480 && endZ>-480)
+            // Even coarse fallback across the map. Keep the root budget bounded.
+            if(p.width>std::max(2048,activeMap().plan.half/8))
                 for(auto child:children(p)) seed(child);
             else roots.push_back(p);
             return;
@@ -334,11 +360,12 @@ class Landscape {
     void warm(const Plan& plan) {
         // One disposable, versioned coarse cache per installation. The input
         // includes every world setting used by the forestry height generator.
-        std::uint64_t version=plan.revision^0x54504c0000000004ull;
+        std::uint64_t version=plan.revision^0x54504c0000000005ull;
         if(resources.regional) {
             version^=resources.seed+1u;
             for(auto& rule:resources.habitats)
-                version=(version^std::bit_cast<std::uint32_t>(rule.relief))*1099511628211ull;
+                for(float v:{rule.relief,rule.hummock,rule.spacing})
+                    version=(version^std::bit_cast<std::uint32_t>(v))*1099511628211ull;
         }
         for(float v:{resources.channel,resources.streamWidth,resources.roadStart,resources.bend,
                      resources.secondary,resources.extension,resources.ditch,resources.rut})

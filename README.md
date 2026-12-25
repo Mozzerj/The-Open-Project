@@ -15,7 +15,7 @@ It builds the player and dedicated server together. Players use the resulting
 archive without installing development tools. For local script preview,
 select a mission in Play, press **P** and use **F10** after editing a script.
 
-Select **Play → Meridia / Free Roam** for the [current island](docs/results/meridia-phase-f.md). The first build
+Select **Play → Meridia / Free Roam** for the [current island](docs/results/meridia-phase-g.md). The first build
 bakes the terrain and may fetch NumPy, SciPy and Pillow with pip into the local
 build directory. Unchanged terrain is reused. Players need no Python or
 separate map install. F2 toggles the free camera in this local mission.
