@@ -117,6 +117,28 @@ class Renderer : public FrameCommands, private SurfaceData {
         uint32_t start,count,coarse,lowCount;
     };
     std::vector<DrawRegion> regionsToDraw;
+    // Each in-flight renderer owns its buffers. start() waits on that
+    // renderer's fence before retiring pages or writing any replacement.
+    struct PageBuffer { Buffer mesh; uint32_t count{}; };
+    std::map<island::PatchKey,PageBuffer> scenery;
+    bool sceneryChanged{};
+    void stream(const RenderFrame& f) {
+        if(!f.scenery) return;
+        counters.pendingTiles=f.pending;
+        sceneryChanged=scenery.size()!=f.scenery->size();
+        std::erase_if(scenery,[&](auto& item){return !f.scenery->contains(item.first);});
+        for(auto& [key,page]:*f.scenery) {
+            auto [it,added]=scenery.try_emplace(key);
+            if(added) {
+                sceneryChanged=true;
+                it->second.count=uint32_t(page->mesh.size());
+                geometry(it->second.mesh,std::span<const Vertex>(page->mesh));
+                counters.landscapeUpload+=page->mesh.size()*sizeof(LitVertex);
+            }
+            ++counters.landscapeTiles;
+            counters.landscapeBytes+=it->second.mesh.capacity;
+        }
+    }
     // Split regular 2 m ground into 64 m draws. Keep incomplete cells (road
     // cuts) at native resolution. Always retain every outer edge sample.
     void uploadGround(const Mesh& mesh) {
@@ -183,6 +205,11 @@ class Renderer : public FrameCommands, private SurfaceData {
                       coarse ? region.coarse : region.start,nullptr,1,nullptr,0,bindGround);
             bindGround=false;
         }
+        for(auto& [key,buffer]:scenery) {
+            if(pass==Pass::shadow && !casts(key,u.eye,u.layer)) continue;
+            drawBatch(pass,mode,&buffer.mesh,buffer.count,0,nullptr,1,nullptr,0,bindGround);
+            bindGround=false;
+        }
         if(forest) for(int i=0;i<treeGroups;++i) {
             auto& g=groups[i];
             int cascade=pass==Pass::shadow ? u.layer : -1;
@@ -218,7 +245,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         changed|=ground(f);
         for(int i=0;i<2;++i) u.maps[i]=maps[i];
         mark();
-        if(!changed && maps==lastMaps && lastSun==u.sun) { mark(); mark(); return; }
+        if(!changed && !sceneryChanged && maps==lastMaps && lastSun==u.sun) { mark(); mark(); return; }
         lastMaps=maps;
         lastSun=u.sun;
         shadow.change(cmd,depthTarget);
@@ -275,6 +302,8 @@ public:
             vertices=shared->vertices;
             regionsToDraw=shared->regionsToDraw;
             forest=shared->forest;
+            clusters=shared->clusters;
+            canopy=shared->canopy;
             groups=shared->groups;
         } else {
             if(!mesh.empty() && mesh.front().material==38) uploadGround(mesh);
@@ -309,10 +338,12 @@ public:
         u=Params{};
         u.gridRange=grid;
         u.woodland=forest!=nullptr;
+        u.airDensity=f.scenery ? 3.912f/resources.visibilityMetres : 0;
+        stream(f);
         u.eye=p.camera();
         if(forest) {
             ScopeTime timerScope{workStats.visibility};
-            place(u.eye,p.gaze(),p.earAxis(),float(width)/height,f.lighting.sunlight());
+            place(u.eye,p.gaze(),p.earAxis(),float(width)/height,f.lighting.sunlight(),p.observing ? Player::zoom : 1.f);
             for(int i=0;i<treeGroups;++i) {
                 auto& list=groups[i].placements;
                 if(!list.empty()) locations[i].upload(host,list.data(),list.size()*sizeof(ParticleSprite));
@@ -453,7 +484,7 @@ public:
         u.anchor={f.x.x,f.z.x,0};
         u.scroll={view.centre,view.scale,0};
         std::memcpy(u.injuries,marks.data(),sizeof(marks));
-        clearDepth();
+        clearDepth(1);
         drawBatch(Pass::portrait,14,&portraitMesh,uint32_t(mesh.size()));
     }
 };

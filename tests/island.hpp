@@ -8,7 +8,7 @@ void checkIsland() {
     CHECK(plan.sites.size()==22 && plan.links.size()>=30 && plan.lakes.size()==3);
     for(auto& entry:plan.sites) {
         auto p=entry.second.p;
-        CHECK(sample(float(p.x),float(p.z)).metres>0);
+        CHECK(sample(plan,float(p.x),float(p.z)).metres>0);
     }
     CHECK(survey(plan,3070,-7740).submerged());
     CHECK(survey(plan,0,-9000).roadDistance==0);
@@ -25,10 +25,36 @@ void checkIsland() {
     for(auto h:hill) sum+=h;
     CHECK(std::abs(sum-1)<.0001f && hill[40]<1);
     Scene s(Scene::Layout::island,false);
-    CHECK(s.world.terrain.limit==510 && s.world.forest->size()>9000);
+    CHECK(s.world.terrain.contains(0,20000) && !s.world.terrain.contains(0,-6200) && s.world.forest->size()>9000);
     for(int z=-480;z<=480;z+=2)
         for(int x:{-16,16}) CHECK(koivu::node(x,z)==koivu::bed(x,z));
     CHECK(koivu::node(70,0)<-.92f);
+    for(int x:{-1200,-514,514,2100}) {
+        float height=s.world.terrain.ground(float(x),0);
+        CHECK(std::abs(s.collision.trace({float(x),height+10,0},{0,-1,0},11)-10)<.001f);
+    }
+    Player walker;
+    walker.feet={511,s.world.terrain.ground(511,0),0};
+    walker.yaw=1.570796f;
+    for(int i=0;i<200;++i) CHECK(s.world.tick(walker,{forward}));
+    CHECK(walker.feet.x>516 && std::abs(walker.feet.y-s.world.terrain.ground(walker.feet.x,walker.feet.z))<.1f);
+    // Two disconnected collision regions must work without a renderer.
+    VehiclePhysics fleet;
+    fleet.enabled=true;
+    auto spawn=[&](float x){
+        return Truck(VehicleType::direct,{x,s.world.terrain.ground(x,0)+1,0});
+    };
+    fleet.truck=Truck(VehicleType::direct,{2048,s.world.terrain.ground(2048,62)+1,62});
+    fleet.truck.park=false;
+    fleet.others.push_back(spawn(-2048));
+    fleet.truck.running=true;
+    for(int i=0;i<600;++i) fleet.step(s.world,{.8f},{});
+    CHECK(fleet.truck.body.pose.o.z>100);
+    for(size_t i=0;i<fleet.size();++i) {
+        auto p=fleet.at(i).body.pose.o;
+        float clearance=p.y-s.world.terrain.ground(p.x,p.z);
+        CHECK(clearance>.3f && clearance<1.5f);
+    }
     Benchmark drive(s);
     for(int i=0;i<352;++i) drive.board(i);
     for(int i=0;i<240;++i) drive.drive(false,false,false);

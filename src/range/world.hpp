@@ -13,6 +13,11 @@ struct Terrain {
     float (&node)(int,int);
     float limit;
     Soil* soil{};
+    int originX{},originZ{};
+    bool streamed{};
+    bool contains(float x,float z,float margin=0) const {
+        return std::max(std::abs(x+originX),std::abs(z+originZ))+margin<=limit;
+    }
     // Match the two triangles emitted per two-metre cell, including negative cells.
     Vec gradient(Vec p) const {
         constexpr float d=.08f;
@@ -84,7 +89,7 @@ struct World {
     bool clear(Vec p, float height) const {
         if(truck && truck->touches(p,height)) return false;
         for(auto& v:otherVehicles) if(v.touches(p,height)) return false;
-        if (std::abs(p.x)>terrain.limit || std::abs(p.z)>terrain.limit) return false;
+        if (!terrain.contains(p.x,p.z)) return false;
         for(auto& o:dynamic) if(o.touches(p,height)) return false;
         for (const auto& b : solids)
             if (p.y<b.hi.y && p.y+height>b.lo.y && overlaps(p,b)) return false;

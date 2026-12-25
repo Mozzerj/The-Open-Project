@@ -1,6 +1,8 @@
 // VehiclePhysics callers use this file to advance the grounded chassis and return wheel contacts.
 // It uses Jolt for suspension and collision and Soil for terrain reaction.
 #include "world.hpp"
+#include <map>
+#include <set>
 #include <chrono>
 #include <Jolt/Jolt.h>
 #include <Jolt/RegisterTypes.h>
@@ -58,6 +60,45 @@ struct RigidWorld {
     };
     std::vector<Patch> patches;
     Soil* soil{};
+    // The detailed sector stays pinned with its mutable soil. Outside it,
+    // retain 64 m collision patches under every vehicle, including parked ones.
+    using Cell=std::pair<int,int>;
+    std::map<Cell,BodyID> groundCells;
+    void follow(const Terrain& surface,VehiclePhysics& fleet) {
+        if(!surface.streamed) return;
+        std::set<Cell> required;
+        for(size_t i=0;i<fleet.size();++i) {
+            Vec p=fleet.at(i).body.pose.o;
+            if(std::max(std::abs(p.x),std::abs(p.z))<480) continue;
+            for(int z=int(std::floor((p.z-32)/64));z<=int(std::floor((p.z+32)/64));++z)
+                for(int x=int(std::floor((p.x-32)/64));x<=int(std::floor((p.x+32)/64));++x) {
+                    if(x>=-8 && x<8 && z>=-8 && z<8) continue;
+                    if(surface.contains(x*64+32,z*64+32)) required.emplace(x,z);
+                }
+        }
+        auto& api=system.GetBodyInterface();
+        for(auto it=groundCells.begin();it!=groundCells.end();) {
+            if(required.contains(it->first)) { ++it; continue; }
+            api.RemoveBody(it->second);
+            api.DestroyBody(it->second);
+            it=groundCells.erase(it);
+        }
+        for(auto cell:required) {
+            if(groundCells.contains(cell)) continue;
+            Vec base{float(cell.first*64),0,float(cell.second*64)};
+            Vec3 nodes[33][33];
+            for(int z=0;z<=32;++z) for(int x=0;x<=32;++x)
+                nodes[z][x]=Vec3(float(x*2),surface.node(int(base.x)+x*2,int(base.z)+z*2),float(z*2));
+            TriangleList mesh;
+            for(int z=0;z<32;++z) for(int x=0;x<32;++x) {
+                mesh.emplace_back(nodes[z][x],nodes[z+1][x+1],nodes[z][x+1]);
+                mesh.emplace_back(nodes[z][x],nodes[z+1][x],nodes[z+1][x+1]);
+            }
+            auto shape=MeshShapeSettings(mesh).Create();
+            if(shape.HasError()) throw std::runtime_error("Invalid terrain collision");
+            groundCells.emplace(cell,add(shape.Get(),base,EMotionType::Static)->GetID());
+        }
+    }
     void terrain(const World& w) {
         // Samples 0..80 include the neighbour edge. Padding is non-colliding.
         constexpr int n=Soil::side+4;
@@ -87,8 +128,9 @@ struct RigidWorld {
         for(auto& b:w.solids) block((b.hi+b.lo)*.5f,(b.hi-b.lo)*.5f);
         float edge=w.terrain.limit+.5f;
         for(float sign:{-1.f,1.f}) {
-            block({edge*sign,0,0},{.5f,borderHeight,edge});
-            block({0,0,edge*sign},{edge,borderHeight,.5f});
+            if(w.terrain.streamed) borderHeight=22000;
+            block({edge*sign-w.terrain.originX,0,float(-w.terrain.originZ)},{.5f,borderHeight,edge});
+            block({float(-w.terrain.originX),0,edge*sign-w.terrain.originZ},{edge,borderHeight,.5f});
         }
     }
     void sync(Soil* surface) {
@@ -114,7 +156,7 @@ struct RigidWorld {
         }
     }
     explicit RigidWorld(const World& w) {
-        system.Init(1024+uint(w.solids.size()),0,4096,2048,layers,layers,layers);
+        system.Init((w.terrain.streamed ? 1536 : 1024)+uint(w.solids.size()),0,4096,2048,layers,layers,layers);
         terrain(w);
     }
     // The pedestrian and handling solvers own these bodies. Mirror their
@@ -428,7 +470,7 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
         }
         runtime->system.OptimizeBroadPhase();
     }
-    { ScopeTime t{workStats.collision}; runtime->sync(w.terrain.soil); }
+    { ScopeTime t{workStats.collision}; runtime->follow(w.terrain,*this); runtime->sync(w.terrain.soil); }
     runtime->obstacles(w,*this,people);
     {
         ScopeTime t{workStats.solve};

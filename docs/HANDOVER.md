@@ -1,3 +1,19 @@
+# Streaming terrain · 25 December 2026
+
+The [38-stage review](results/streaming.md) records implemented work,
+measurements and outstanding checks. The [map format](PACKAGES.md#streaming-worlds)
+includes a tested community package example. Start at Koivu through Play.
+Map default is 10 km. Rebuild the player and server together. The LAN
+compatibility check now includes the selected survey text and the new
+stock records. Earlier saves still contain mission variables and objectives.
+
+The old fixed boundary has moved to the survey edge. Keep the original
+forestry sector as the detailed control. Most of the island still has
+base elevation only. Finish the outstanding streaming checks before
+claiming large-world performance or extending the population. Keep
+[deferred multiplayer work](TODO.md#deferred-multiplayer-work--resume-after-map-priorities)
+parked. The [Koivu terrain and weather plan](KOIVU.md) remains open.
+
 # Priority update · 25 December 2026
 
 Focus next on the map, visuals and performance. The [multiplayer backlog](TODO.md#deferred-multiplayer-work--resume-after-map-priorities)

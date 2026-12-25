@@ -614,6 +614,7 @@ int main(int argc,char** argv) try {
     auto id=shell::player ? std::string(argv[2]) : library.diagnostic(scene);
     auto& mission=library.missions.at(id);
     mission.install();
+    if(options.landscape) resources.landscapeRange=float(shell::Options::distances[options.landscape]);
     WNDCLASSW wc{};
     wc.style=CS_OWNDC;
     wc.hInstance=GetModuleHandleW(nullptr);

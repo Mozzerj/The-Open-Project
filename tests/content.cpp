@@ -51,10 +51,14 @@ int main() {
     std::string text{std::istreambuf_iterator<char>(input),{}};
     for(size_t i=0;(i=text.find("\"core",i))!=text.npos;i+=5) text.replace(i,5,"\"north");
     std::ofstream(folder/"package.json")<<text;
+    std::ofstream(folder.parent_path()/"plain.map")<<"World 2\nhalf_extent 2048\nsector plain\nfocus 0 0\nheight_grid 2\n1 5\n1 5\n";
     // Only the test creates these worlds. A second mod derives through the
     // first without restating the original dependency or its asset paths.
     std::ofstream(folder.parent_path()/"fixture.json")<<R"({
       "id":"fixture","version":"1","requires":{"north":"1"},"definitions":{
+        "heights":{"kind":"resource","path":"plain.map"},
+        "plain":{"preset":"north.island_world","survey":"fixture.heights","view_m":0},
+        "flight":{"preset":"north.island","world":"fixture.plain","spawn_x":1024},
         "flat":{"kind":"world","layout":"flat","seed":417,"terrain":"north.atlas",
                 "surfaces":"north.surfaces","vehicle":"north.six_wheel",
                 "vehicle_x":2,"vehicle_z":19,"object.case":"north.load0"},
@@ -66,6 +70,14 @@ int main() {
     data::Library alternate(temp.path/"absent.json",folder.parent_path());
     check(!alternate.catalog.packages.contains("core"),"Base package was still loaded");
     check(alternate.diagnostic("")=="north.grid" && alternate.diagnostic("benchmark")=="north.island","Namespace-specific shortcut");
+    auto& flight=alternate.missions.at("fixture.flight");
+    flight.install();
+    {
+        auto plain=std::make_unique<Scene>(flight.layout,false);
+        flight.prepare(*plain);
+        check(!plain->world.forest && !resources.landscapeRange && plain->world.start.y==1 &&
+              !plain->world.terrain.contains(2100,0),"Mod grid height, extent or settings");
+    }
     auto& workshop=alternate.missions.at("third.session");
     workshop.install();
     auto flat=std::make_unique<Scene>(workshop.layout,false);

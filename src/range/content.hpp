@@ -640,7 +640,7 @@ struct Mission {
         }
         constexpr const char* colours[]={"white","dim","accent","edge","base","row","over","focus"};
         for(size_t i=0;i<paths.palette.size();++i) paths.palette[i]=ui.integer(colours[i],0,0xffffff);
-        x=float(mission.number("spawn_x",-500,500)); z=float(mission.number("spawn_z",-500,500));
+        x=float(mission.number("spawn_x",-100000,100000)); z=float(mission.number("spawn_z",-100000,100000));
         heading=float(mission.number("heading_rad",-6.29,6.29));
         static const std::map<std::string,Scene::Layout> layouts{
             {"flat",Scene::Layout::flat},{"grid",Scene::Layout::grid},{"depot",Scene::Layout::depot},{"range",Scene::Layout::range},
@@ -659,14 +659,21 @@ struct Mission {
             auto k=field.substr(0,field.size()-4);
             check(value=="box" && paths.blocks.size()<256,w.id+" unsupported world part");
             auto n=[&](const char* f,double low,double high){return float(w.number(k+f,low,high));};
-            paths.blocks.push_back({n("x",-500,500),n("y",-100,500),n("z",-500,500),
+            paths.blocks.push_back({n("x",-100000,100000),n("y",-10000,10000),n("z",-100000,100000),
                 n("hx",.02,100)*2,n("hy",.02,100)*2,n("hz",.02,100)*2,unsigned(w.integer(k+"colour",0,0xffffff))});
         }
         if(key=="island") {
             paths.survey=resource(c,w,"survey");
-            paths.channel=float(w.number("channel_x",-450,450));
+            setting(w,"view_m",paths.landscapeRange,0,1000000);
+            setting(w,"terrain_error_px",paths.landscapePixels,.5,32);
+            setting(w,"visibility_m",paths.visibilityMetres,10,1000000);
+            if(w.values.contains("terrain_cache_mib")) paths.landscapeBudget=w.integer("terrain_cache_mib",32,512);
+            island::Plan plan(paths.survey);
+            paths.forestry=plan.forestry;
+            paths.surveyRevision=plan.revision;
+            if(paths.forestry) paths.channel=float(w.number("channel_x",-450,450));
         }
-        bool winter=key=="island" || key=="finland";
+        bool winter=(key=="island" && paths.forestry) || key=="finland";
         if(winter) {
             auto& forest=c.link(w,"forest","vegetation");
             constexpr const char* species[]={"spruce_tree","pine_tree","birch_tree","snag"};
@@ -683,6 +690,8 @@ struct Mission {
             check(paths.minScale<=paths.maxScale,forest.id+" inverted size range");
             setting(forest,"young_scale",paths.youngScale,.1,1);
             if(forest.values.contains("young_every")) paths.youngEvery=forest.integer("young_every",1,10000);
+            setting(forest,"canopy_m",paths.canopyRange,400,100000);
+            setting(forest,"cluster_m",paths.canopyGroup,4,64);
             paths.density=float(forest.number("density",0,1));
             paths.scale=float(forest.number("scale",.25,3));
             if(visuals) paths.trees=resource(c,forest,"trees",true);
@@ -719,7 +728,7 @@ struct Mission {
     void prepare(Scene& scene) const {
         auto& w=scene.world;
         auto position=[&](float px,float pz,float lift) {
-            check(std::abs(px)<w.terrain.limit && std::abs(pz)<w.terrain.limit,id+" spawn outside terrain");
+            check(w.terrain.contains(px,pz,.001f),id+" spawn outside terrain");
             float y=w.terrain.ground(px,pz);
             if(w.soilArea.contains(px,pz)) {
                 Soil soil; soil.area=w.soilArea; y=soil.ground(px,pz);

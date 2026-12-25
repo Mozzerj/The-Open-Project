@@ -88,7 +88,7 @@ struct Pipelines {
         vk::PipelineRasterizationStateCreateInfo raster;
         raster.lineWidth=1;
         vk::PipelineMultisampleStateCreateInfo samples;
-        vk::PipelineDepthStencilStateCreateInfo ds({},test||sprite||pass==Pass::flash,test,vk::CompareOp::eLess);
+        vk::PipelineDepthStencilStateCreateInfo ds({},test||sprite||pass==Pass::flash,test,shadow || pass==Pass::portrait ? vk::CompareOp::eLess : vk::CompareOp::eGreater);
         using B=vk::BlendFactor;
         vk::PipelineColorBlendAttachmentState attachment(blend,pass==Pass::smoke ? B::eOne:B::eSrcAlpha,
             B::eOneMinusSrcAlpha,vk::BlendOp::eAdd,B::eOne,B::eOneMinusSrcAlpha,vk::BlendOp::eAdd,vk::ColorComponentFlags(15));

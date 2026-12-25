@@ -2,6 +2,7 @@
 // It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
 #include <string>
+#include <cstdint>
 #include "structure.hpp"
 #include "physical_objects.hpp"
 #include <array>
@@ -14,6 +15,9 @@ struct SessionAssets {
     std::vector<SessionAssets> fleet;
     std::string terrain="assets/terrain.rgb",trees="assets/trees/",survey="assets/maps/meridia.map";
     std::string vehicle="assets/vehicles/btr80.mesh";
+    float landscapeRange=10000,landscapePixels=3,visibilityMetres=10000;
+    int landscapeBudget=128;
+    float canopyRange=400,canopyGroup=16;
     float density=.72f,scale=1,channel=68;
     int walkable=-1;
     unsigned seed=417;
@@ -28,7 +32,8 @@ struct SessionAssets {
     float roadStart=-166,bend=5.6f,secondary=2.1f,extension=3,ditch=.41f,rut=.085f,streamWidth=24;
     float minScale=.68f,maxScale=1.25f,youngScale=.38f;
     unsigned youngEvery=11;
-    bool packaged=false;
+    bool packaged=false,forestry=true;
+    std::uint64_t surveyRevision{};
     Structure targets,obstacles;
     std::array<std::string,4> panels{"upper","step","hatch","visor"};
     std::array<std::string,10> seats{};

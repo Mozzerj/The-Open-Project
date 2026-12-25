@@ -2,7 +2,7 @@
 // World stores simulation geometry. Koivu and the range builders supply layout-specific data.
 #pragma once
 #include "score.hpp"
-#include "koivu.hpp"
+#include "meridia.hpp"
 #include "world.hpp"
 #include "shapes.hpp"
 #include <array>
@@ -361,26 +361,28 @@ struct Scene : Shapes<SceneOutput> {
         int radius=expanded ? koivu::radius : 252;
         auto track=expanded ? koivu::road : finland::track;
         auto verge=expanded ? koivu::verge : finland::verge;
-        area={-16,-length,4,length/4,std::vector<SurfaceType>(length,SurfaceType::snow)};
+        bool detailed=!expanded || resources.forestry;
+        if(detailed) area={-16,-length,4,length/4,std::vector<SurfaceType>(length,SurfaceType::snow)};
         area.relief=expanded;
         area.height=expanded ? koivu::bed : finland::section;
         area.classify=expanded ? koivu::material : finland::material;
         Soil ground;
         ground.area=area;
-        world.initialVehicle=Truck(resources.walkable==0?VehicleType::direct:VehicleType::walk,{0,ground.ground(0,-166)+(resources.walkable==0?.89f:1.033f),-166});
-        world.start={3.4f,ground.ground(3.4f,-173),-173};
+        if(detailed) world.initialVehicle=Truck(resources.walkable==0?VehicleType::direct:VehicleType::walk,{0,ground.ground(0,-166)+(resources.walkable==0?.89f:1.033f),-166});
+        if(detailed) world.start={3.4f,ground.ground(3.4f,-173),-173};
         world.heading=-2.72f;
         auto road=std::make_shared<std::vector<std::array<Vec,3>>>();
         auto point=[&](int x,int z){ return Vec{float(x),world.terrain.node(x,z),float(z)}; };
         mesh.reserve(visuals ? 6*radius*radius : 0);
         road->reserve(2*radius*radius);
         for(int z=-radius;z<radius;z+=2) for(int x=-radius;x<radius;x+=2) {
-            if(x>=-16 && x<16 && z>=-length && z<length) continue;
+            if(detailed && x>=-16 && x<16 && z>=-length && z<length) continue;
             auto a=point(x,z),b=point(x+2,z),c=point(x+2,z+2),d=point(x,z+2);
             quad(a,b,c,d,rgb(0xe1e7eb),expanded ? 38 : 34);
             road->push_back({a,c,b});
             road->push_back({a,d,c});
         }
+        if(expanded && !resources.forestry) { world.landscape=road; return; }
         if(expanded && visuals) for(int z=-radius;z<radius;z+=2) {
             float a=koivu::channel(float(z)),b=koivu::channel(float(z+2));
             Vec p{a,-.92f,float(z)},q{b,-.92f,float(z+2)},side{resources.streamWidth*.5f,0,0};
@@ -502,9 +504,11 @@ struct Scene : Shapes<SceneOutput> {
         world.forest=trees;
     }
     explicit Scene(Layout layout=Layout::depot,bool draw=true)
-        : world(layout==Layout::flat ? flatTerrain : layout==Layout::island ? Terrain{koivu::node,510} : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
+        : world(layout==Layout::flat ? flatTerrain : layout==Layout::island ? island::surface() : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
         visuals=draw;
+        if(world.terrain.streamed) visuals=false; // Landscape batches the same boxes for rendering.
         for(auto& b:resources.blocks) box(b.x,b.y-b.h/2,b.z,b.w,b.h,b.d,b.colour,true);
+        visuals=draw;
         if(layout!=Layout::grid) placeObjects();
         if(layout!=Layout::grid && layout!=Layout::range) { place(resources.targets); place(resources.obstacles); }
         if(layout==Layout::flat) {
@@ -518,6 +522,7 @@ struct Scene : Shapes<SceneOutput> {
             world.vehicles=world.externalCamera=true;
             world.daylight={16.5f,2.f/900,2.53f};
             world.rangeActors=false;
+            if(world.terrain.streamed) collision.outerGround=island::ray;
             winterForest(layout==Layout::island);
             return;
         }

@@ -10,6 +10,18 @@ int main() {
     for(int u=-512;u<=512;u+=2)
         if(std::abs(map.elevation(p.x+u,p.z)-map.roadLevel-top::range::koivu::node(u,0))>.00002f)
             throw std::runtime_error("Sector datum mismatch");
+    // Replay identical paths at 10 Hz. The three speeds exercise camera demand,
+    // independent of the vehicle solver and of host frame time.
+    for(double speed:{1.5,15.,250.}) {
+        int crossings=0;
+        double checksum=0;
+        for(int i=0;i<=1200;++i) {
+            double x=(i-600)*speed*.1;
+            if(i && std::floor(x/edge)!=std::floor((x-speed*.1)/edge)) ++crossings;
+            checksum+=map.elevation(int(x),p.z);
+        }
+        std::cout<<"route_mps="<<speed<<" crossings="<<crossings<<" height_sum="<<checksum<<'\n';
+    }
     Stream stream;
     int edges=0,late=0;
     auto start=std::chrono::steady_clock::now();

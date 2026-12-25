@@ -4,6 +4,7 @@
 #include "player.hpp"
 #include <span>
 #include "mesh.hpp"
+#include "landscape.hpp"
 #include "score.hpp"
 #include "soil_view.hpp"
 
@@ -77,5 +78,7 @@ struct RenderFrame {
     std::span<const RigidDraw> rigid{};
     std::span<const SoilView::Section> soil{};
     unsigned modelVersion{};
+    const island::Pages* scenery{};
+    unsigned pending{};
 };
 } // namespace top::range

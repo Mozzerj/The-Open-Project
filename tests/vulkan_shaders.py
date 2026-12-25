@@ -67,7 +67,7 @@ for stage, src in [("vert", vertex), ("frag", fragment)]:
     if stage == "vert":
         src = src.replace("gl_VertexID", "gl_VertexIndex").replace("void main()", "void project()")
         # Offscreen row zero is the lower edge. Flip only when presenting.
-        src += "\nvoid main(){project(); gl_Position.z=.5*(gl_Position.z+gl_Position.w);}\n"
+        src += "\nvoid main(){project(); gl_Position.z=(mode==1||mode==4||mode==6||mode==7) ? .08 : .5*(gl_Position.z+gl_Position.w);}\n"
     path = out / ("ridge." + stage)
     path.write_text(src)
     subprocess.run([compiler, "-V", "--target-env", "vulkan1.3", str(path), "-o", str(path)+".spv"], check=True)

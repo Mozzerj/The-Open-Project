@@ -405,3 +405,71 @@ Package definitions compile in memory per process. Simulation algorithms
 and new component types require engine work. Both renderers use up to 32
 nearby running vehicles for headlight pairs. Wheel diagnostics sample the
 first placement. Measure performance with your actual content.
+
+## Streaming worlds
+
+Use an island world preset in the normal package registry. The stock
+`assets/package.json` and `assets/maps/meridia.map` are working examples.
+A mod may replace the whole relief without compiling C++ or supplying a
+model. For example, save this as `Mods/North/package.json`.
+
+```json
+{
+  "id": "north",
+  "version": "1",
+  "requires": {"core":"1"},
+  "definitions": {
+    "heights": {"kind":"resource", "path":"north.map"},
+    "world": {"preset":"core.island_world", "survey":"north.heights",
+              "view_m":10000, "terrain_error_px":3, "terrain_cache_mib":128,
+              "visibility_m":15000},
+    "trial": {"preset":"core.island", "world":"north.world",
+              "name":"North ridge", "spawn_x":1024, "spawn_z":0}
+  }
+}
+```
+
+Place `north.map` beside that manifest. This example is a gently sloping
+4.096 km square with a low ridge. Heights are metres, ordered west to east
+in rows running north to south.
+
+```text
+World 2
+half_extent 2048
+sector plain
+focus 0 0
+height_grid 3
+10 20 10
+12 23 12
+10 20 10
+```
+
+* `half_extent` must precede the other records. Use a power of two from
+  1,024 to 131,072 metres. These are accepted input sizes. Only Meridia
+  has been exercised at island scale.
+* The focus uses 256 m boundaries at least 512 m inside the map. Mission
+  positions are relative to this point and its sampled elevation. North
+  is negative Z. The detail sector stays resident.
+* `sector plain` uses the supplied terrain throughout. `sector forestry`
+  embeds the winter road, mutable soil and configured forest at the focus.
+  The existing `Meridia 1` header remains supported for old packages.
+* `height_grid N` accepts 2 through 2,049 samples per side and exactly N²
+  heights from −10,000 to 10,000 metres. Bilinear interpolation supplies
+  the base lattice. Omit it to use the generated terrain preset. For that
+  preset, `relief` sets coast radius and peak amplitude in metres and
+  `islet` supplies an outlying centre. Both sources accept roads and water
+  profiles. A profile cuts relief and does not furnish a town or a lake.
+* `view_m` sets the default terrain request range. Zero allows the whole
+  authored extent. The local Landscape setting can override this. Atmospheric
+  attenuation uses `visibility_m` independently. `terrain_error_px` controls
+  visual refinement, with smaller values requesting more detail.
+* `terrain_cache_mib` sets the extra CPU mesh allowance from 32 to 512 MiB.
+  A safety ceiling of 1,200 cached patches applies. Pinned terrain, worker
+  scratch, GPU resources, physics and soil use separate memory.
+* Vegetation records support `canopy_m` and `cluster_m`. Beyond the individual
+  range the tallest member represents its group. The actual trunks remain
+  in simulation. Authored static box parts are grouped by 256 m cell.
+* The renderer can regenerate `build/landscape.cache`. It contains coarse
+  visual heights only. Session changes require a reload. Use the same build
+  and survey files on all LAN peers. The compatibility check now includes
+  survey contents.

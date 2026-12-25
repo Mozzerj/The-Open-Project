@@ -21,7 +21,7 @@ int main() {
           "<g transform='scale(4)'>\n";
     std::string contours;
     for(int j=0;j<n;++j) for(int i=0;i<n;) {
-        auto region=[&](int u){return int(sample(u*spacing-extent+64,j*spacing-extent+64).biome);};
+        auto region=[&](int u){return int(sample(plan,u*spacing-extent+64,j*spacing-extent+64).biome);};
         int type=region(i),begin=i;
         do {
             int k=j*n+i;

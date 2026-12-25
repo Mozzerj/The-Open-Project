@@ -1,4 +1,18 @@
-Meridia 1
+World 2
+half_extent 16384
+sector forestry
+# Coast radius and central relief in metres, followed by outlying islands
+relief 13053 1760
+islet -14300 -5500
+islet -10900 -10900
+islet -12300 -8850
+islet -3900 -14700
+islet 9300 -11700
+islet 14600 2800
+islet 14200 3650
+islet 11100 10300
+islet -7500 12800
+islet -8600 13100
 # metres east and south of centre. Sectors are 256 m.
 focus 0 -10240
 # Town, harbour, city and village positions are also road junctions.

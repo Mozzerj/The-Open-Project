@@ -270,7 +270,7 @@ struct RescueStep {
     }
     bool fits(const Rescue& r,const infantry::Pose& pose) const {
         auto free=[&](Vec p,float pad) {
-            if(!std::isfinite(p.x+p.y+p.z) || std::max(std::abs(p.x),std::abs(p.z))>world.terrain.limit ||
+            if(!std::isfinite(p.x+p.y+p.z) || !world.terrain.contains(p.x,p.z) ||
                p.y<world.terrain.ground(p.x,p.z)-.015f) return false;
             auto touches=[&](Box box) {
                 return p.x+pad>box.lo.x && p.x-pad<box.hi.x && p.z+pad>box.lo.z && p.z-pad<box.hi.z &&

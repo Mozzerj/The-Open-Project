@@ -22,6 +22,8 @@ using Byte = unsigned char;
 // Shared mesh, terrain atlas and sun projection for both renderers.
 struct RenderStats {
     int calls{},trees{};
+    unsigned landscapeTiles{},pendingTiles{};
+    uint64_t landscapeBytes{},landscapeUpload{};
     uint64_t triangles{};
     std::array<double,5> passes{};
     double gpuMs=-1,heapMiB=-1;
@@ -65,8 +67,34 @@ struct SurfaceData {
     };
     Forest forest;
     std::array<Group,treeGroups> groups;
+    using Stand=std::map<std::pair<int,int>,std::vector<unsigned>>;
+    std::shared_ptr<const Stand> clusters;
+    Forest canopy;
     Mesh prototypes(Forest source) {
         forest=std::move(source);
+        auto index=std::make_shared<Stand>();
+        for(unsigned i=0;i<forest->size();++i) {
+            auto p=(*forest)[i].root;
+            (*index)[{int(std::floor(p.x/64)),int(std::floor(p.z/64))}].push_back(i);
+        }
+        clusters=index;
+        // Keep one actual crown per occupied group, preserving gaps and
+        // species. The terrain and the physical trees are never merged.
+        auto crowns=std::make_shared<std::vector<Tree>>();
+        if(resources.canopyRange>400) {
+            std::map<std::pair<int,int>,unsigned> tallest;
+            for(unsigned i=0;i<forest->size();++i) {
+                auto& t=(*forest)[i];
+                auto key=std::pair{int(std::floor(t.root.x/resources.canopyGroup)),
+                                   int(std::floor(t.root.z/resources.canopyGroup))};
+                auto [it,added]=tallest.emplace(key,i);
+                auto& prev=(*forest)[it->second];
+                if(!added && t.scale*resources.heights[t.species]>prev.scale*resources.heights[prev.species])
+                    it->second=i;
+            }
+            for(auto& [key,id]:tallest) crowns->push_back((*forest)[id]);
+        }
+        canopy=crowns;
         Mesh all;
         for(int i=0;i<treeGroups;++i) {
             int variant=i%variants;
@@ -87,24 +115,40 @@ struct SurfaceData {
         };
         return depth>=-radius && inside(right,tangent*aspect) && inside(infantry::cross(right,forward),tangent);
     }
-    void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun) {
+    void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun,float zoom=1) {
         auto maps=regions(eye,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         for(auto& g:groups) g.placements.clear();
-        for(auto& t:*forest) {
+        float individual=std::min(resources.canopyRange,400.f*zoom);
+        for(auto& [cell,indices]:*clusters) {
+            float x=cell.first*64+32-eye.x,z=cell.second*64+32-eye.z;
+            if(x*x+z*z>(individual+46)*(individual+46)) continue;
+            for(auto index:indices) {
+                auto& t=(*forest)[index];
+                Vec d=t.root-eye;
+                float r=length2(d.x,d.z);
+                if(r>individual*individual) continue;
+                r/=zoom*zoom;
+                int lod=r<20*20 ? 0 : r<60*60 ? 1 : r<150*150 ? 2 : 3;
+                int variant=t.species==3 ? 13 : t.species*5+t.variant;
+                auto& g=groups[lod*variants+(lod==3 ? t.species : variant)];
+                float angle=t.angle,sector=0;
+                if(lod==3) {
+                    float azimuth=std::atan2(d.x,-d.z);
+                    sector=float(int(std::round((azimuth-angle)/.78539816f))&3);
+                    angle+=sector*.78539816f;
+                }
+                g.placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},{sector,0,0},{},{}});
+            }
+        }
+        for(auto& t:*canopy) {
             Vec d=t.root-eye;
             float r=length2(d.x,d.z);
-            if(r>400*400) continue;
-            int lod=r<20*20 ? 0 : r<60*60 ? 1 : r<150*150 ? 2 : 3;
-            int variant=t.species==3 ? 13 : t.species*5+t.variant;
-            auto& g=groups[lod*variants+(lod==3 ? t.species : variant)];
-            float angle=t.angle,sector=0;
-            if(lod==3) {
-                float azimuth=std::atan2(d.x,-d.z);
-                sector=float(int(std::round((azimuth-angle)/.78539816f))&3);
-                angle+=sector*.78539816f;
-            }
-            g.placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},{sector,0,0},{},{}});
+            if(r<=individual*individual || r>resources.canopyRange*resources.canopyRange) continue;
+            auto& group=groups[3*variants+t.species];
+            float angle=std::atan2(d.x,-d.z);
+            group.placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},
+                                        {0,resources.canopyGroup/8.f,0},{},{}});
         }
         for(auto& g:groups) {
             auto visible=[&](const ParticleSprite& p){
@@ -149,17 +193,22 @@ struct SurfaceData {
             }
         }
     }
+    static bool casts(island::PatchKey key,Vec at,int layer) {
+        float size=key.width ? float(key.width) : float(island::edge);
+        float range=(layer ? 256.f : 64.f)+size;
+        return std::max(std::abs(key.x+size*.5f-at.x),std::abs(key.z+size*.5f-at.z))<=range;
+    }
     static constexpr int resolution=1536;
     using Regions=std::array<std::array<float,4>,2>;
     static Regions regions(Vec at,Vec sun) {
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
-        // Fixed extents and depth origin. Camera motion shifts each map by
+        // Quantise the depth origin as well for distant regions. Camera motion shifts each map by
         // integral light-space texels only, independent of yaw and FOV.
         Regions maps{};
         for(int i=0;i<2;++i) {
             float radius=i ? 160.f : 24.f, step=2*radius/resolution;
             auto snap=[&](Vec axis){return step*std::round(infantry::dot(at,axis)/step);};
-            maps[i]={snap(sx),snap(sy),radius,0};
+            maps[i]={snap(sx),snap(sy),radius,256*std::round(infantry::dot(at,sun)/256)};
         }
         return maps;
     }

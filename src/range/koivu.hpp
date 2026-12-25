@@ -54,7 +54,7 @@ struct Sector {
     Sector() {
         island::Plan plan;
         auto origin=plan.origin;
-        island::Stream stream;
+        island::Stream stream(plan.half);
         for(int j=-2;j<2;++j) {
             auto key=[&](int i){return island::Key{origin.x/256+i,origin.z/256+j};};
             for(int i=-2;i<2;++i) stream.request(key(i),[origin](int x,int z){

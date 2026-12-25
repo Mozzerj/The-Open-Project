@@ -20,7 +20,7 @@ vec4 plume(){
     vec3 a=(volumeMin-eye)*inv,b=(volumeMin+volumeSize-eye)*inv;
     vec3 nearSide=min(a,b),farSide=max(a,b);
     float start=max(.08*rayLength,max(max(nearSide.x,nearSide.y),nearSide.z));
-    float stop=min(.080013*rayLength/(1.00016-depth),min(min(farSide.x,farSide.y),farSide.z));
+    float stop=min(linearDepth(depth)*rayLength,min(min(farSide.x,farSide.y),farSide.z));
     if(stop<=start) discard;
 
     float ds=max(.125,(stop-start)/40.);

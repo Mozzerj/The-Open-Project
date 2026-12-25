@@ -37,7 +37,7 @@ struct GroundItems {
     }
     bool fits(Vec p,float r) const {
         const auto& world=queries.world;
-        if(std::abs(p.x)+r>world.terrain.limit || std::abs(p.z)+r>world.terrain.limit) return false;
+        if(!world.terrain.contains(p.x,p.z,r)) return false;
         auto overlaps=[&](const Box& b) {
             return b.hi.y>p.y+.005f && b.lo.y<p.y+.35f &&
                    p.x+r>b.lo.x && p.x-r<b.hi.x && p.z+r>b.lo.z && p.z-r<b.hi.z;

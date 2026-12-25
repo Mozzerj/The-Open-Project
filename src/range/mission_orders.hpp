@@ -11,7 +11,7 @@ inline void validateRoutes(const MissionScript& script,const infantry::Actors& a
         while(i<actors.size() && actors.placement(i).id!=id) ++i;
         if(i==actors.size()) throw std::runtime_error("Unknown roster ID "+std::to_string(id));
         for(auto [x,z]:route.points)
-            if(std::abs(x)>=world.terrain.limit || std::abs(z)>=world.terrain.limit)
+            if(!world.terrain.contains(x,z,.001f))
                 throw std::runtime_error("Waypoint outside terrain");
     }
 }

@@ -17,6 +17,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
     };
     add("top-lan-2");
     add(mission.id);
+    if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
     for(auto& [id,r]:library.catalog.records) {
         add(id);
         for(auto& [k,v]:r.values) {add(k); add(v);}

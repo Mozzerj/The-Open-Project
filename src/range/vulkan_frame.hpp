@@ -131,7 +131,7 @@ protected:
         vk::RenderingAttachmentInfo ds(depthView,depthTarget),out;
         ds.loadOp=clear ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad;
         ds.storeOp=vk::AttachmentStoreOp::eStore;
-        ds.clearValue.depthStencil=vk::ClearDepthStencilValue(1,0);
+        ds.clearValue.depthStencil=vk::ClearDepthStencilValue(target ? 0.f : 1.f,0);
         vk::Rect2D rect({},area);
         vk::RenderingInfo info({},rect,1);
         info.pDepthAttachment=&ds;
@@ -149,8 +149,8 @@ protected:
         cmd.setScissor(0,rect);
         rendering=true;
     }
-    void clearDepth() {
-        cmd.clearAttachments(vk::ClearAttachment(Aspect::eDepth,0,vk::ClearDepthStencilValue(1,0)),
+    void clearDepth(float value=0) {
+        cmd.clearAttachments(vk::ClearAttachment(Aspect::eDepth,0,vk::ClearDepthStencilValue(value,0)),
                              vk::ClearRect({{},size},0,1));
     }
     void copyDepth() {

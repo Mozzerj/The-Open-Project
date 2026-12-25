@@ -44,7 +44,7 @@ public:
                 "allocations,bytes,soilBytes,sections,patches,gpuFrame,backlog_ms,"
               <<(benchmarking ? "frame_ms" : "previous_interval_ms")
               <<",simulation_ms,vehicle_physics_ms,client_ms,present_ms,gpu_ms,near_ms,far_ms,"
-                "world_ms,local_ms,finish_ms,over_33ms,mode,acquire_ms,submit_ms,queue_present_ms,submitted,present_queued\n";
+                "world_ms,local_ms,finish_ms,over_33ms,mode,acquire_ms,submit_ms,queue_present_ms,submitted,present_queued,landscape_tiles,pending_tiles,landscape_buffer_bytes,landscape_upload_bytes\n";
         if(!file || !frames || !traction) {
             if(benchmarking) throw std::runtime_error("Cannot open performance logs");
             std::cerr<<"Some performance logs are unavailable\n";
@@ -73,7 +73,8 @@ public:
               <<','<<backlog<<','<<interval<<','<<simulationMs<<','<<vehicleStepMs<<','<<work<<','<<swap<<','<<stats.gpuMs;
         for(double value:stats.passes) frames<<','<<(stats.gpuMs<0 ? -1 : value);
         frames<<','<<(interval>1000./30)<<','<<s.mode<<','<<s.acquire<<','<<s.submit
-              <<','<<s.present<<','<<s.submitted<<','<<s.presented<<'\n';
+              <<','<<s.present<<','<<s.submitted<<','<<s.presented
+              <<','<<stats.landscapeTiles<<','<<stats.pendingTiles<<','<<stats.landscapeBytes<<','<<stats.landscapeUpload<<'\n';
         if(truck && frame%5==0) for(int i=0;i<s.wheelCount;++i) {
             const auto& v=*truck;
             auto& a=s.wheels[i];

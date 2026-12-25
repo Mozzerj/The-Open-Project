@@ -25,7 +25,7 @@ struct ObjectPhysics {
     }
     bool blocked(const PhysicalObject& next,const PhysicalObject& self) const {
         Vec c=next.center;
-        if(std::max(std::abs(c.x),std::abs(c.z))+std::max(next.half.x,next.half.z)>world.terrain.limit ||
+        if(!world.terrain.contains(c.x,c.z,std::max(next.half.x,next.half.z)) ||
            c.y-next.half.y<world.terrain.ground(c.x,c.z)-.00001f) return true;
         if(next.touches(player.feet,player.eye+.14f) ||
            next.touches(player.camera()-Vec{0,.12f,0},.26f,.15f)) return true;

@@ -25,6 +25,7 @@ class Sight {
         return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
     }
 public:
+    float (*outerGround)(Vec,Vec,float,float){};
     void reserve(std::size_t vertices) {
         points.reserve(vertices);
         surfaces.reserve(vertices/3);
@@ -71,6 +72,13 @@ public:
                     found=true;
                     if (surface) *surface=surfaces[i/3];
                 }
+            }
+        }
+        if(outerGround) {
+            float t=outerGround(eye,dir,best,minimum);
+            if(t>=0 && (!found || t<best)) {
+                if(surface) *surface=Surface::ordinary;
+                return t;
             }
         }
         return found ? best : -1;

@@ -14,17 +14,24 @@ inline std::wstring wide(const std::string& text) {
 }
 struct Options {
     bool mods=false,full=true,scope=true,mute=false,stats=false;
+    static constexpr std::array<int,6> distances{-1,5000,10000,15000,25000,0};
+    unsigned landscape{};
     std::set<std::string> disabled;
     void read() {
         Options value;
         std::ifstream file("profile.ini");
         if(!(file>>value.mods>>value.full>>value.scope>>value.mute>>value.stats)) return;
+        // Older profiles ended the first line immediately after the stats flag.
+        std::string tail;
+        std::getline(file,tail);
+        std::istringstream extra(tail);
+        if(!(extra>>value.landscape) || value.landscape>=distances.size()) value.landscape=0;
         for(std::string line;std::getline(file,line);) if(!line.empty()) value.disabled.insert(line);
         *this=value;
     }
     void save() const {
         std::ofstream file("profile.ini");
-        file<<mods<<' '<<full<<' '<<scope<<' '<<mute<<' '<<stats<<'\n';
+        file<<mods<<' '<<full<<' '<<scope<<' '<<mute<<' '<<stats<<' '<<landscape<<'\n';
         for(auto& path:disabled) file<<path<<'\n';
         if(!file.flush()) throw std::runtime_error("Cannot write profile.ini. Extract to a writable folder.");
     }
@@ -71,7 +78,10 @@ struct Menu {
             rows={std::wstring(L"Fullscreen     /     ")+state(options.full),
                   std::wstring(L"Scope view     /     ")+state(options.scope),
                   std::wstring(L"Mute audio     /     ")+state(options.mute),
-                  std::wstring(L"Performance     /     ")+state(options.stats),L"Back"}; break;
+                  std::wstring(L"Performance     /     ")+state(options.stats),
+                  std::wstring(L"Landscape     /     ")+(options.landscape==0 ? L"Map default" :
+                    Options::distances[options.landscape]==0 ? L"Unlimited" :
+                    std::to_wstring(Options::distances[options.landscape]/1000)+L" km"),L"Back"}; break;
         case contentPage:
             rows={options.mods?L"Profile     /     With mods":L"Profile     /     Base game",
                   L"Open Mods folder",L"Open Missions folder",L"Reload packages"};
@@ -162,7 +172,8 @@ struct Menu {
         else if(page==play) start();
         else if(page==settings) {
             bool* fields[]{&options.full,&options.scope,&options.mute,&options.stats};
-            *fields[selected]=!*fields[selected];
+            if(selected==4) options.landscape=(options.landscape+1)%Options::distances.size();
+            else *fields[selected]=!*fields[selected];
             options.save(); show(page,selected);
         } else if(selected==1) open(L"Mods");
         else if(selected==2) open(L"Missions");

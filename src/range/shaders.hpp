@@ -15,6 +15,7 @@ flat out vec3 surfaceNormal;
 
 uniform bool gridRange;
 uniform bool woodland;
+uniform float airDensity;
 uniform vec3 eye;
 layout(location=4) in vec3 centre;
 layout(location=5) in vec3 variation;
@@ -103,7 +104,7 @@ void main(){
             local.xy+=uv*.129;
         }
         gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
-                         1.00032*local.z-.160026,local.z);
+                         local.z-.16,local.z);
         return;
     }
     if(mode==4){
@@ -112,7 +113,7 @@ void main(){
         surfaceNormal=rightDir*faceNormal.x+up*faceNormal.y+forwardDir*faceNormal.z;
         colour=tint;
         gl_Position=vec4(local.x/(halfFovTan*aspect),local.y/halfFovTan,
-                         1.00032*local.z-.160026,local.z);
+                         local.z-.16,local.z);
         return;
     }
     if(mode>=2){
@@ -139,6 +140,7 @@ void main(){
         if(kind>=43) surfaceDetail.x=(.01+.98*tint.x+velocity.x)*.25;
         colour=vec3(variation.x*.09+.91);
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
+        if(kind>=43) placed.x*=max(1.,velocity.y);
         placed.xz=rotation*placed.xz;
         placed=centre+variation.x*placed;
         surfaceNormal.xz=rotation*surfaceNormal.xz;
@@ -147,13 +149,13 @@ void main(){
     vec3 sy=cross(sun,sx);
     if(mode==0){
         vec2 uv=vec2(dot(placed,sx),dot(placed,sy));
-        gl_Position=vec4((uv-maps[layer].xy)/maps[layer].z,-dot(placed,sun)/600.,1.);
+        gl_Position=vec4((uv-maps[layer].xy)/maps[layer].z,(maps[layer].w-dot(placed,sun))/600.,1.);
         return;
     }
     vec3 d=placed-eye;
     float depth=dot(d,forwardDir);
     gl_Position=vec4(dot(d,rightDir)/(halfFovTan*aspect),dot(d,up)/halfFovTan,
-                     1.00032*depth-.160026,depth);
+                     depth-.16,depth);
 }
 )GLSL";
 
@@ -181,6 +183,7 @@ uniform vec3 sun;
 uniform vec4 maps[2];
 uniform bool gridRange;
 uniform bool woodland;
+uniform float airDensity;
 uniform float sceneExposure;
 
 float hash(vec2 v){
@@ -228,7 +231,7 @@ vec3 indirect(vec3 n){
 vec3 projectSun(vec3 point,int k){
     vec3 sx=normalize(cross(vec3(0,1,0),sun)),sy=cross(sun,sx);
     vec2 uv=vec2(dot(point,sx),dot(point,sy));
-    return .5+.5*vec3((uv-maps[k].xy)/maps[k].z,-dot(point,sun)/600.);
+    return .5+.5*vec3((uv-maps[k].xy)/maps[k].z,(maps[k].w-dot(point,sun))/600.);
 }
 float border(vec3 uv){
     return smoothstep(.41,.496,max(abs(uv.x-.5),abs(uv.y-.5)));
@@ -261,7 +264,7 @@ vec3 aerial(vec3 world,vec3 colourIn,float dist){
     vec3 ray=(world-eye)/max(.001,dist);
     float dy=clamp((world.y-eye.y)/55.,-8.,8.);
     float density=exp(-eye.y/55.)*(abs(dy)<.001 ? 1. : (1.-exp(-dy))/dy);
-    float transmission=exp(-(woodland ? .010 : .0026)*dist*density);
+    float transmission=exp(-(airDensity>0. ? airDensity : (woodland ? .010 : .0026))*dist*density);
     float scatter=.026*phase(clamp(dot(ray,sun),-1.,1.));
     vec3 air=horizon()+sunlight()*scatter;
     if(sun.y>0. && sun.y<.35 && dist>1.){
@@ -284,6 +287,13 @@ uniform int hitCount;
 uniform vec3 hits[80];
 uniform sampler2D sheet;
 uniform sampler2D opaqueDepth;
+float linearDepth(float depth){
+#ifdef VULKAN
+    return .08/max(depth,1.e-9);
+#else
+    return .08/max(1.-depth,1.e-9);
+#endif
+}
 uniform sampler2D turbulence;
 vec2 eddy(vec2 p){
     vec2 f=fract(p);
@@ -527,7 +537,7 @@ void main(){
             // Reconstruct the separation in metres from the projection
             // used for this view. Fade through cover edges and terrain.
             float depth=texelFetch(opaqueDepth,ivec2(gl_FragCoord.xy),0).r;
-            float gap=.080013/(1.00016-depth)-1./gl_FragCoord.w;
+            float gap=linearDepth(depth)-1./gl_FragCoord.w;
             float fade=smoothstep(0.,.18,gap);
             vec2 q=uv*1.85+colour.xy*58.-vec2(.17,.47)*age;
             vec2 curl=eddy(q*1.7+age*.24);

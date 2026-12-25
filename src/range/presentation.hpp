@@ -41,6 +41,7 @@ class Presentation {
     bool hadTracer{},distant{};
     VehicleType modelType{};
     Effects effects;
+    std::unique_ptr<island::Landscape> landscape;
     Renderer primary;
     std::unique_ptr<Renderer> secondary;
     Renderer* active=&primary;
@@ -49,6 +50,7 @@ public:
     template<class Resolver>
     Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh)
         : world(level),geometry(sight),primary(resolve,mesh,level.forest) {
+        if(level.terrain.streamed) landscape=std::make_unique<island::Landscape>();
         if(level.vehicles) {
             modelType=level.initialVehicle.type;
             vehicleModel.emplace(modelType,resources,&level.initialVehicle.spec());
@@ -153,11 +155,17 @@ public:
         for(size_t i=0;i<count;++i) lamps.add(*sources[i]);
         lighting.azimuth=world.daylight.azimuth;
         lighting.exposure*=resources.exposure;
+        const island::Pages* scenery=nullptr;
+        if(landscape) {
+            float zoom=p.observing ? Player::zoom : 1+p.sightAlignment()*.55f;
+            scenery=&landscape->update(p.camera(),p.gaze(),p.earAxis(),float(width)/height,
+                                      height/1.24f,resources.landscapeRange,resources.landscapePixels,zoom);
+        }
         workStats.prepare=millisecondsSince(beginPrepare);
         ScopeTime timer{workStats.record};
         active->draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
-                       contacts.stream ? effects.update(contacts,&world.terrain,resources.wind) : empty,lighting,lamps,rigid,soilView.sections,modelVersion},width,height);
+                       contacts.stream ? effects.update(contacts,&world.terrain,resources.wind) : empty,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {

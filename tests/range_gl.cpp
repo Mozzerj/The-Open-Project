@@ -164,6 +164,8 @@ int main(int argc,char** argv) try {
         std::cout<<"PASS foliage cutout coverage, distance detail and off-camera casters"<<std::endl;
     }
     {
+        auto previousRange=resources.canopyRange;
+        resources.canopyRange=10000;
         Scene sector(Scene::Layout::island);
         Simulation sim(sector.world,sector.collision);
         Presentation demo(backend,sector.world,sector.collision,sector.mesh);
@@ -177,13 +179,27 @@ int main(int argc,char** argv) try {
         player.feet={0,sim.soil().ground(0,-139),-139};
         player.eye=.28f;
         player.pitch=-.23f;
-        auto close=frame(3.14f);
-        CHECK(close!=frame(2.8f) && frame(3.14f)==close);
+        // Compare the same residency state. A cold parent patch is allowed
+        // to refine between captures independently of camera movement.
+        auto settled=[&](float yaw){
+            auto image=frame(yaw);
+            for(int i=0;i<24 && demo.stats().pendingTiles;++i) image=frame(yaw);
+            CHECK(demo.stats().landscapeTiles>0 && !demo.stats().pendingTiles);
+            return image;
+        };
+        auto close=settled(3.14f);
+        CHECK(close!=frame(2.8f) && settled(3.14f)==close);
         player.eye=1.68f;
         player.feet={koivu::channel(0)-12,0,0};
         player.feet.y=sector.world.terrain.ground(player.feet.x,0);
         CHECK(frame(1.57f)!=close);
-        std::cout<<"PASS Koivu close relief, camera return and stream bank"<<std::endl;
+        player.feet={0,850,0};
+        player.pitch=-.3f;
+        auto far=settled(3.14159f);
+        CHECK(far!=close && demo.stats().landscapeBytes>0);
+        CHECK(frame(3.14159f)==far && demo.stats().landscapeUpload==0);
+        resources.canopyRange=previousRange;
+        std::cout<<"PASS Koivu close relief, camera return, stream bank and resident horizon"<<std::endl;
     }
     {
         Scene s(Scene::Layout::finland);
