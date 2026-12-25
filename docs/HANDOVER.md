@@ -1,3 +1,9 @@
+# Map priority · 25 December 2026
+
+The owner wants a complete island. See the [Meridia roadmap](MERIDIA.md)
+for survey checks, proposed milestones and the retained 24 performance stages.
+Map implementation and performance changes await agreement.
+
 # Local preview camera · 25 December 2026
 
 Use Play → highlight Koivu → P → F2, or start the island diagnostic

@@ -21,7 +21,10 @@ Use one coordinate frame for every occupant and vehicle in the sector.
 
 ![Topographic survey](meridia.svg)
 
-## What runs
+## Original sector test
+
+This section records the original test. The [streaming update](streaming.md)
+removed the 510 m travel limit. See the [current roadmap](../MERIDIA.md).
 
 Launch with `./Windows-Test.bat island` in PowerShell. The 1,024 m square
 has a 510 m movement limit on either side of the local origin. This is a

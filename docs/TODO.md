@@ -7,11 +7,9 @@ change with the owner before implementation.
 ## Current priority · Meridia, visuals and performance
 
 25 December 2026. The owner has put the multiplayer backlog on hold.
-Start with the [Koivu plan](KOIVU.md) and the [Meridia survey](results/meridia.md).
-Measure the same route before and after changes to terrain, vegetation,
-lighting and rendering. Keep the play area bounded until a moving window
-can maintain graphics, collision and terrain edits across cell boundaries.
-The survey represents the full island layout. The live scene covers 16 cells.
+Prioritise [finishing Meridia and retaining the 24 performance stages](MERIDIA.md).
+The island streams beyond the 16 detailed cells. Full water, roads, vegetation
+and settlements remain open. Compare identical routes as content is added.
 
 ## Terrain and rendering
 
