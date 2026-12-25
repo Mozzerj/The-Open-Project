@@ -4,6 +4,15 @@ Open work after the [lighting trial](results/ridge-lighting.md).
 These tasks record gaps and ideas for discussion. Research and agree each
 change with the owner before implementation.
 
+## Current priority · Meridia, visuals and performance
+
+25 December 2026. The owner has put the multiplayer backlog on hold.
+Start with the [Koivu plan](KOIVU.md) and the [Meridia survey](results/meridia.md).
+Measure the same route before and after changes to terrain, vegetation,
+lighting and rendering. Keep the play area bounded until a moving window
+can maintain graphics, collision and terrain edits across cell boundaries.
+The survey represents the full island layout. The live scene covers 16 cells.
+
 ## Terrain and rendering
 
 See the [integrated 58-stage Koivu plan](KOIVU.md), [weather design](WEATHER.md) and [menu and content proposal](CONTENT.md).
@@ -16,7 +25,7 @@ See the [integrated 58-stage Koivu plan](KOIVU.md), [weather design](WEATHER.md)
   Profile edited soil uploads and check tree detail transitions over the full drive.
 - [ ] Tune soil response against reference loads and cross-slope tests. Measure repeated
   tile edits and long sessions before extending the trial to streamed maps.
-- [ ] Integrate the soil codec with future mission saves and replication. Review
+- [ ] Integrate soil with future world saves and verify replicated edits across streamed cells. Review
   water, freeze/thaw and terrain editing separately.
 
 ## Finland follow-up
@@ -26,7 +35,7 @@ See the [integrated 58-stage Koivu plan](KOIVU.md), [weather design](WEATHER.md)
 - [x] Replace the placeholder BTR and add physical access and ten stations.
 - [ ] Review the new proportions, interior clearance, climbing poses and port views on Windows.
 - [ ] Collect native 1080p performance logs on the minimum and reference systems.
-- [ ] Validate independent network clients and disconnect recovery when sessions are available.
+- [x] Validate two independent clients and reconnect on Linux loopback. Native two-machine tests remain open.
 - [ ] Review detailed instruments, intercom, mounted weapons, damage and casualty extraction separately.
 
 ## Ground vehicles
@@ -97,3 +106,20 @@ See the [integrated 58-stage Koivu plan](KOIVU.md), [weather design](WEATHER.md)
   work. Keep the particle approach and compare against real reference footage.
 - [ ] Add visible wound and bleeding feedback with independent graphic
   detail settings. Confirm identical outcomes with effects disabled.
+
+
+## Deferred multiplayer work · resume after map priorities
+
+Keep the [LAN handover](HANDOVER.md#lan-gameplay-and-prediction--25-december-2026)
+as the implementation baseline. Rebuild both ends for native Windows tests.
+The following order preserves the outstanding work for later review.
+
+1. [ ] Reduce bandwidth with relevance filtering, visibility rules and delta updates. Test packet loss, jitter, congestion, time synchronisation and bounded history.
+2. [ ] Isolate inventory revisions so unrelated changes cannot interrupt transfers or treatment. Verify contested items and casualty handoffs.
+3. [ ] Predict vehicle controls and reconcile with authoritative physics.
+4. [ ] Evaluate and implement server-side lag compensation for combat.
+5. [ ] Add identity, permissions and reconnect reservations.
+6. [ ] Add session management, server browser, lobby, roles and configuration.
+7. [ ] Resolve mod dependencies and distribute compatible packages with explicit consent.
+8. [ ] Test native Windows, cross-platform and large sessions with up to 64 players and 100–200 AI.
+9. [ ] Revisit full-world persistence separately. Current save approval covers only script variables and objectives.

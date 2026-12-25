@@ -1,3 +1,11 @@
+# Priority update · 25 December 2026
+
+Focus next on the map, visuals and performance. The [multiplayer backlog](TODO.md#deferred-multiplayer-work--resume-after-map-priorities)
+is deferred. Use the [Koivu sequence](KOIVU.md) and [Meridia survey](results/meridia.md)
+to distinguish playable coverage from the planned island. The offline
+streaming test passed 256 cell reads and 32,766 edge comparisons. It
+traverses two rows and does not exercise a moving gameplay window.
+
 # LAN gameplay and prediction · 25 December 2026
 
 [Package fields and controls](PACKAGES.md#trusted-lan-test) apply equally to
