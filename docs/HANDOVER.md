@@ -1,9 +1,10 @@
-# Bothnian Sea island · review pending
+# Bothnian Sea island · heightmap review pending
 
-See the [60 stages](ISLAND-PLAN.md) and [Phase A map](results/meridia-phase-a.md).
-The owner chose a fictional island off Finland with seasons on one persistent
-map. Stages 1–9 are design work. Stage 10 awaits review. Keep V1 unchanged
-and do not start terrain generation before agreement.
+The owner approved Phase A, requested less sinuous roads and additional
+airfields and authorised stages 11–20 of the [60 stages](ISLAND-PLAN.md).
+See [the heightmap, checks and reproduction steps](results/meridia-phase-b.md).
+Review the divide, approaches and route sketch before Phase C. The offline
+survey has no mission binding. Retain the playable V1 comparison unchanged.
 
 # Meridia benchmark V1 · 25 December 2026
 

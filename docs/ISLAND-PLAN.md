@@ -4,9 +4,9 @@ World authors and engine developers use this sequence to plan and review
 the first production island. The master design and subsequent owner
 decisions govern it. This is a work plan, not a list of shipped features.
 
-25 December 2026. The owner approved the direction and requested Phase A
-only. Stop at stage 10 for map review. Stage 20 is a separate heightmap
-review. Retain [Meridia V1](MERIDIA.md) as a control. Preserve the more
+25 December 2026. The owner approved [Phase A](results/meridia-phase-a.md) and
+requested [Phase B](results/meridia-phase-b.md). Stop at stage 20 for heightmap
+review before physical materials. Retain [Meridia V1](MERIDIA.md) as a control. Preserve the more
 detailed requirements in [Koivu](KOIVU.md) and [Weather](WEATHER.md),
 including the 256 MiB active deformation trial and sparse saved changes.
 The [performance work](MERIDIA.md#retained-24-stage-performance-plan)
