@@ -1,7 +1,9 @@
 // Presentation requests visible patches here for both backends and both lenses.
-// The session's immutable survey supplies heights. Mutable soil remains in SoilView.
+// The immutable survey supplies heights. Near pages derive wear from Soil
+// without writing traffic history to the reusable terrain cache.
 #pragma once
 #include "meridia.hpp"
+#include "soil.hpp"
 #include "mesh.hpp"
 #include "landmark_mesh.hpp"
 #include <bit>
@@ -31,7 +33,8 @@ struct Lattice {
 // Surface IDs reuse the public atlas. Resolve profiles at fine resolution
 // without widening a road to fill an entire distant mountainside.
 inline int finishAt(const Plan& plan,int x,int z,int step) {
-    if(plan.ground.side) return plan.ground.at(float(x),float(z)).finish();
+    if(plan.ground.side) return (step>16 ? plan.ground.baseAt(float(x),float(z)) :
+                                plan.ground.at(float(x),float(z))).finish();
     if(!plan.populated) return 38;
     auto g=survey(plan,float(x),float(z));
     if(g.land.biome==Biome::ocean) return 28;
@@ -77,8 +80,36 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     auto quad=[&](Vec a,Vec b,Vec c,Vec d,int material){
         Vec tint=material==39 ? Vec{.17f,.33f,.39f} : Vec{.88f,.91f,.92f};
         if(map.plan.ground.side && material!=39) {
-            auto& column=map.plan.ground.at((a.x+c.x)*.5f+map.plan.origin.x,(a.z+c.z)*.5f+map.plan.origin.z);
-            tint.x=column.brightness();
+            const auto& ground=map.plan.ground;
+            float x=(a.x+c.x)*.5f+map.plan.origin.x,z=(a.z+c.z)*.5f+map.plan.origin.z;
+            const auto& base=ground.baseAt(x,z);
+            tint.x=base.brightness();
+            // Interpolate signed distance across triangles so diagonal road
+            // edges do not snap to the 2 m collision grid. No extra draw.
+            auto route=ground.routes.at(x,z);
+            if(step<=16 && route.span>=0) {
+                auto& line=ground.routes.spans[route.span];
+                auto& section=ground.routes.sections[line.section];
+                float scale=std::sqrt(line.inv);
+                float offset=((x-line.x)*line.dz-(z-line.z)*line.dx)*scale;
+                float half=section.width*.5f;
+                if(std::abs(offset)<=half+section.shoulder+4+step && step<=std::max(2.f,section.width)) {
+                    auto& surface=ground.columns[section.centre];
+                    auto& shoulder=ground.columns[section.edge];
+                    // Negative green tags the road and shoulder atlas entries.
+                    tint.y=-float(1+int(surface.cover)+16*int(shoulder.cover))-std::min(.99f,section.shoulder/half*.1f);
+                    for(auto v:{a,c,b,a,d,c}) {
+                        float distance=offset+((v.x-(a.x+c.x)*.5f)*line.dz-(v.z-(a.z+c.z)*.5f)*line.dx)*scale;
+                        float bank=std::abs(distance)-half-section.shoulder;
+                        float ditch=section.ditch>0 ? std::max(0.f,1-std::abs(bank-2)*.5f) : 0;
+                        tint.x=std::lerp(base.brightness(),ground.columns[section.bank].brightness(),ditch);
+                        tint.z=distance/half;
+                        page->mesh.push_back({v,tint,float(base.finish())});
+                    }
+                    return;
+                }
+                material=base.finish();
+            }
         }
         for(auto v:{a,c,b,a,d,c}) page->mesh.push_back({v,tint,float(material)});
     };
@@ -137,10 +168,28 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     return page;
 }
 
+inline std::shared_ptr<const Patch> wornPatch(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil) {
+    std::shared_ptr<Patch> copy;
+    for(int j=0;j<16;++j) for(int i=0;i<16;++i) {
+        Vec at{float(key.x+2*i+1),0,float(key.z+2*j+1)};
+        if(!soil.area.column(at.x,at.z)) continue;
+        float wear=soil.sample(at).wear();
+        if(wear==0) continue;
+        if(!copy) copy=std::make_shared<Patch>(*base);
+        for(int k=0;k<6;++k) {
+            auto& vertex=copy->mesh[(16*j+i)*6+k];
+            if(vertex.material==23 && wear>.5f) vertex.material=24;
+            vertex.colour.x*=1-.32f*wear;
+        }
+    }
+    return copy ? copy : base;
+}
 class Landscape {
     using Job=std::shared_future<std::shared_ptr<const Patch>>;
     struct Entry { Job job; unsigned used; bool refined=false; };
     std::map<PatchKey,Entry> cache;
+    struct Wear { unsigned revision; std::shared_ptr<const Patch> page; };
+    std::map<PatchKey,Wear> traffic;
     std::vector<PatchKey> roots;
     Pages visible,structures;
     Vec previous{};
@@ -216,7 +265,7 @@ public:
         capacity=std::min<size_t>(1200,roots.size()+size_t(resources.landscapeBudget)*1024*1024/(patchVertices*sizeof(Vertex)));
     }
     unsigned waiting() const { return pending; }
-    const Pages& update(Vec eye,Vec forward,Vec right,float aspect,float focal,float distance,float pixels,float zoom=1.f) {
+    const Pages& update(Vec eye,Vec forward,Vec right,float aspect,float focal,float distance,float pixels,float zoom=1.f,const Soil* soil=nullptr) {
         visible.clear();
         ++tick;
         pending=0;
@@ -274,9 +323,20 @@ public:
                 }
             }
             item.refined=false;
+            if(p.width==32 && soil && soil->area.map && soil->area.map->spacing()==2) {
+                auto [tile,index]=soil->address({float(p.x+1),0,float(p.z+1)});
+                // 32 m pages divide the aligned 160 m survey tiles.
+                if(auto change=soil->changed.find(tile);tile>=soil->fineCount() && change!=soil->changed.end()) {
+                    auto& edit=traffic[p];
+                    if(!edit.page || edit.revision!=change->second.revision)
+                        edit={change->second.revision,wornPatch(p,patch,*soil)};
+                    patch=edit.page;
+                }
+            }
             visible.emplace(p,patch);
         };
         for(auto p:roots) visit(visit,p);
+        std::erase_if(traffic,[&](const auto& pair){return !visible.contains(pair.first);});
         std::sort(wanted.begin(),wanted.end());
         if(cache.size()+16>capacity) {
             for(auto i=cache.begin();i!=cache.end();) {

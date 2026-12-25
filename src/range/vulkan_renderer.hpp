@@ -119,7 +119,7 @@ class Renderer : public FrameCommands, private SurfaceData {
     std::vector<DrawRegion> regionsToDraw;
     // Each in-flight renderer owns its buffers. start() waits on that
     // renderer's fence before retiring pages or writing any replacement.
-    struct PageBuffer { Buffer mesh; uint32_t count{}; };
+    struct PageBuffer { Buffer mesh; uint32_t count{}; std::weak_ptr<const island::Patch> source; };
     std::map<island::PatchKey,PageBuffer> scenery;
     bool sceneryChanged{};
     void stream(const RenderFrame& f) {
@@ -129,7 +129,8 @@ class Renderer : public FrameCommands, private SurfaceData {
         std::erase_if(scenery,[&](auto& item){return !f.scenery->contains(item.first);});
         for(auto& [key,page]:*f.scenery) {
             auto [it,added]=scenery.try_emplace(key);
-            if(added) {
+            if(added || it->second.source.lock()!=page) {
+                it->second.source=page;
                 sceneryChanged=true;
                 it->second.count=uint32_t(page->mesh.size());
                 geometry(it->second.mesh,std::span<const Vertex>(page->mesh));

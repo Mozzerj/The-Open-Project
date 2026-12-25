@@ -1203,6 +1203,12 @@ int main(int argc,char** argv) try {
         auto high=fly.view.camera().y;
         fly.advance(before,keys,.1f);
         CHECK(std::abs(fly.view.camera().y-high+50)<.001f);
+        CHECK(FreeCamera::allowed(true,false,false,true) && !FreeCamera::allowed(true,true,true,true));
+        fly.maximum=5000*FreeCamera::normal;
+        fly.scroll(100);
+        high=fly.view.camera().y;
+        fly.advance(before,keys,.1f);
+        CHECK(fly.speed==100000 && std::abs(fly.view.camera().y-high+10000)<.01f);
         fly.scroll(-100);
         CHECK(fly.speed==1);
         fly.toggle();

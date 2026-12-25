@@ -475,7 +475,8 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     Scene scene(mission.layout);
     mission.prepare(scene);
     scene.world.preview=shell::preview;
-    allowFlight=FreeCamera::allowed(shell::player,shell::preview,!shell::endpoint.empty());
+    allowFlight=FreeCamera::allowed(shell::player,shell::preview,!shell::endpoint.empty(),mission.noclip);
+    flight.maximum=FreeCamera::normal*mission.flightMultiplier;
     scriptPreview=shell::preview && bool(mission.script);
     MissionProgress progress(shell::player && !shell::preview &&
         (shell::endpoint.empty() || shell::endpoint=="host") ? mission.script.get() : nullptr);

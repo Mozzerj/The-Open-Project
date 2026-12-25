@@ -1,6 +1,6 @@
 {
   "id": "bothnia",
-  "version": "2",
+  "version": "3",
   "requires": {"core": "1"},
   "definitions": {
     "survey": {"kind":"resource", "path":"bothnia.map"},
@@ -24,7 +24,8 @@
       "front.south.vx":2.1, "front.south.vz":-0.6, "front.south.radius_m":17000,
       "front.south.mm_h":9, "front.south.cooling_c":-6, "front.south.start_h":3, "front.south.repeat_h":53
     },
-    "review": {"preset":"core.island", "world":"bothnia.world", "name":"Meridia / Seasons",
+    "explore": {"preset":"core.island", "world":"bothnia.world", "name":"Meridia / Free Roam",
+               "noclip":true, "noclip_max_multiplier":5000,
                "environment":"bothnia.maritime", "hour":8, "hours_per_second":0.016666667}
   }
 }

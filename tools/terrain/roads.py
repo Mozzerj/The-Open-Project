@@ -1,0 +1,128 @@
+"""Materials export fits survey corridors before writing World 2 centre lines.
+NumPy searches lateral options with slope costs. SciPy smooths bends and
+samples the same bed and water rasters the ground classifier uses.
+"""
+from collections import Counter
+import json
+from PIL import Image
+import numpy as np
+from scipy.ndimage import gaussian_filter1d, map_coordinates
+
+
+def chain(points):
+    return np.r_[0., np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
+
+
+def resample(points, step):
+    s = chain(points)
+    t = np.linspace(0, s[-1], max(2, int(np.ceil(s[-1]/step))+1))
+    return np.stack([np.interp(t, s, col) for col in points.T], axis=1)
+
+
+def corridor(line, radius, grade, heights, forbidden):
+    # Dynamic programming across successive cross sections. Straight travel
+    # wins on level ground. Backtrack once instead of steering at each hill.
+    base = resample(line, 44)
+    if len(base) < 4:
+        return base
+    tangent = np.gradient(gaussian_filter1d(base, 2, axis=0), axis=0)
+    normal = tangent[:, ::-1]*[-1, 1]/np.maximum(.001, np.linalg.norm(tangent, axis=1)[:, None])
+    offsets = np.arange(-(radius//16), radius//16+1)*16
+    mid = len(offsets)//2
+    pts = base[:, None]+normal[:, None]*offsets[None, :, None]
+    h = heights(pts)
+    penalty = 5000*forbidden(pts) + .18*(offsets/max(radius, 1))**2
+    score = np.full(len(offsets), np.inf)
+    score[mid] = 0
+    parents = []
+    for i in range(1, len(base)):
+        length = np.linalg.norm(pts[i-1,:,None]-pts[i], axis=-1)
+        slope = abs(h[i-1,:,None]-h[i])/np.maximum(1, length)
+        cost = (length/44 + ((offsets[:,None]-offsets)/42)**2 +
+                .22*(slope/grade)**2 + 25*np.maximum(0, slope/grade-1)**2)
+        total = score[:,None]+cost
+        parents.append(total.argmin(axis=0))
+        score = total.min(axis=0)+penalty[i]
+    path = [mid]
+    for parent in parents[::-1]:
+        path.append(parent[path[-1]])
+    return pts[np.arange(len(base)), path[::-1]]
+
+
+def fit(source, config, bed, water, step):
+    def sample(grid, xy):
+        return map_coordinates(grid, np.moveaxis(xy[..., ::-1], -1, 0)/step, order=1, mode='nearest')
+    surface = np.maximum(bed, water)
+    def height(xy):
+        return sample(surface, xy)
+    wet = (water > -200).astype(float)
+    def obstacle(xy):
+        return sample(wet, xy)
+    lines = [(kind, line) for kind in config for line in source[kind]]
+    counts = Counter(tuple(p) for _, line in lines for p in line)
+    for kind, style in config.items():
+        peak = length = 0
+        for name, line in lines:
+            if name != kind:
+                continue
+            knots = [0]+[i for i,p in enumerate(line[1:-1],1) if counts[tuple(p)]>1]+[len(line)-1]
+            for start, end in zip(knots, knots[1:]):
+                guide = np.array(line[start:end+1])*1000
+                if min(np.diff(chain(guide))) <= 0 or not 0 < style['grade'] <= 1:
+                    raise ValueError('Expected distinct route points and positive grade')
+                grade = style['grade']
+                route = corridor(guide, style['search_m'], grade, height, obstacle)
+                # Smooth horizontal curvature independently of the vertical grade.
+                # Keep common junctions pinned and reject shortcuts across water.
+                for path in (route, guide):
+                    points = resample(path, 8)
+                    smooth = gaussian_filter1d(points, style['bend_m']/8, axis=0, mode='nearest')
+                    s = chain(points)
+                    blend = np.minimum(1, np.minimum(s,s[-1]-s)/style['bend_m'])
+                    curve = points+(smooth-points)*blend[:,None]
+                    # Keep through-road tangents continuous at shared junctions.
+                    # The branch still terminates at the exact authored point.
+                    reach = min(.45*s[-1], 2.5*style['bend_m'])
+                    for k, distance, sign in ((start,s,1), (end,s[-1]-s,-1)):
+                        if k==0 or k==len(line)-1:
+                            continue
+                        v = np.diff(np.array(line[k-1:k+2]), axis=0)
+                        direction = (v/np.linalg.norm(v,axis=1)[:,None]).sum(axis=0)
+                        tangent = direction/max(.001,np.linalg.norm(direction))
+                        u = np.minimum(1,distance/reach)
+                        target = np.array(line[k])*1000+sign*distance[:,None]*tangent
+                        curve += (target-curve)*((1-u)**2*(1+2*u))[:,None]
+                    xy = resample(curve, 12)
+                    if obstacle(xy).sum() <= obstacle(resample(guide,12)).sum()+.05:
+                        break
+                s = chain(xy)
+                h = height(xy)
+                y = gaussian_filter1d(h, style['vertical_m']/12, mode='nearest')
+                y[0], y[-1] = h[0], h[-1]
+                limit = max(grade, abs(h[-1]-h[0])/s[-1]+1e-6)
+                for i in range(1,len(s)-1):
+                    delta, rem = limit*(s[i]-s[i-1]), limit*(s[-1]-s[i])
+                    y[i] = np.clip(y[i], max(y[i-1]-delta,y[-1]-rem), min(y[i-1]+delta,y[-1]+rem))
+                peak = max(peak, np.max(abs(np.diff(y)/np.diff(s))))
+                length += s[-1]
+                yield kind, np.column_stack((xy-(len(bed)-1)*step/2, y))
+        print(kind, round(length/1000,2), 'km, peak fitted grade %', round(100*peak,2))
+
+
+def write(target, folder, bed, water, step):
+    load = lambda name: json.loads((folder/name).read_text(encoding='utf8'))
+    source, config = load('design.json'), load('routes.json')
+    for style in config.values():
+        fields = [style[k] for k in ('width_m','shoulder_m','crossfall','blend_m','ditch_m','drain','surface','edge','bank')]
+        target.write(('route_section '+' '.join(map(str, fields))+'\n').encode('ascii'))
+    shore = np.asarray(Image.open(folder/'shore.png'))
+    for kind, points in fit(source, config, bed, water, step):
+        # Reject shortcuts over sea or lake. Small stream crossings are raised
+        # on the water datum by the same vertical profile as the approaches.
+        nodes = np.rint(points[:, :2]/step+(len(bed)-1)/2).astype(int)
+        if np.any(nodes<0) or np.any(nodes>=len(bed)) or np.any(shore[nodes[:,1],nodes[:,0]] != 1):
+            raise ValueError(f'{kind} enters a lake or sea')
+        index = list(config).index(kind)
+        for a,b in zip(points, points[1:]):
+            values = ' '.join(f'{v:.3f}' for v in (*a,*b))
+            target.write(f'route_span {index} {values}\n'.encode('ascii'))

@@ -271,8 +271,8 @@ struct World {
         if (f && s) speed*=.70710678f;
         float c=std::cos(p.yaw), t=std::sin(p.yaw);
         float accel=p.grounded ? .29f : .035f;
-        float supportedKg=79+loadKg+p.grasp.load+(p.rescuing ? (p.lowCarry ? 34.f : 85.f) : 0.f);
-        ContactPatch footprint{p.feet,p.ahead(),crawling ? .45f : .275f,crawling ? .32f : .12f,
+        float supportedKg=infantry::human.massKg+loadKg+p.grasp.load+(p.rescuing ? (p.lowCarry ? 34.f : 85.f) : 0.f);
+        ContactPatch footprint{p.feet,p.ahead(),crawling ? .45f : infantry::human.bootLength,crawling ? .32f : infantry::human.bootWidth,
                                supportedKg*9.81f*(running ? 1.43f : 1.f),0,.20f};
         if(terrain.soil && p.grounded && std::abs(p.feet.y-terrain.ground(p.feet.x,p.feet.z))<.055f) {
             auto soil=terrain.soil->profile(p.feet);

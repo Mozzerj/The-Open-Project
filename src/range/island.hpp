@@ -121,6 +121,8 @@ struct Plan {
                 if(row>>name) throw std::runtime_error("Extra sector data");
                 continue;
             }
+            if(type=="route_section") {ground.routes.section(row,ground.columns); continue;}
+            if(type=="route_span") {ground.routes.span(row,half); continue;}
             if(type=="soil_column") {ground.column(row); continue;}
             if(type=="soil_grid") {ground.read(row,in); continue;}
             if(type=="height_grid") {
@@ -263,6 +265,8 @@ inline Ground survey(const Plan& plan,float x,float z) {
         int i=std::min(int(u),n-2),j=std::min(int(v),n-2);
         auto row=[&](int k){return std::lerp(plan.grid[k*n+i],plan.grid[k*n+i+1],u-i);};
         float h=std::lerp(row(j),row(j+1),v-j);
+        auto route=plan.ground.routes.at(x,z);
+        h=std::lerp(h,route.height,route.weight);
         g.land={h,h<=0 ? Biome::ocean : Biome::boreal};
     } else g.land=sample(plan,x,z);
     if(g.land.biome==Biome::ocean) return g;

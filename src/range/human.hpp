@@ -24,6 +24,7 @@ struct Human {
     float bloodLoss=1,fracturePain=.67f,tissuePain=.32f,collapse=.55f,recover=.68f,debtLimit=8;
     int recoveryTicks=100;
     std::array<int,5> treatment{250,350,300,500,300};
+    float massKg=79,bootLength=.275f,bootWidth=.12f;
     float patrolYaw{},guardYaw=-.48f,stanceWidth=.23f,scanScale=1;
     int strideTicks=50,steps=12;
     Vec patrol{-2.35f,0,6.6f},guard{2.35f,0,13.55f},casualty{1.94f,0,17.53f};

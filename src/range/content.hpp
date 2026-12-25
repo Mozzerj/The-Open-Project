@@ -75,6 +75,7 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             auto value=[&](const char* field,double lo,double hi){return float(r.number(key+field,lo,hi));};
             s.radius=value("radius_m",.1,1.5);
             s.width=value("width_m",.05,1.5);
+            if(r.values.contains(key+"track_pitch_m")) s.trackPitch=value("track_pitch_m",0,3);
             s.wheelKg=value("wheel_kg",1,1000);
             s.pressure=value("pressure_kpa",10,2000);
             s.reduced=value("reduced_kpa",10,s.pressure);
@@ -374,6 +375,9 @@ struct CharacterProfile {
     CharacterProfile(const Catalog& c,const Record& mission) {
         const auto& character=c.link(mission,"character","character");
         const auto& rig=c.link(character,"rig","skeleton");
+        if(character.values.contains("body_kg")) human.massKg=float(character.number("body_kg",20,300));
+        if(character.values.contains("boot_length_m")) human.bootLength=float(character.number("boot_length_m",.1,.6));
+        if(character.values.contains("boot_width_m")) human.bootWidth=float(character.number("boot_width_m",.04,.3));
         human.arm=float(rig.number("arm_m",.15,.8));
         human.leg=float(rig.number("leg_m",.15,.9));
         constexpr const char* names[]={"head","neck","chest","pelvis","upperarm","forearm","hand","thigh","shin","foot"};
@@ -526,7 +530,8 @@ struct Mission {
     SessionAssets paths;
     float hour{},rate{},azimuth{},x{},z{},heading{};
     Climate climate;
-    bool actors{},casualty{};
+    bool actors{},casualty{},noclip{};
+    float flightMultiplier=25;
     std::shared_ptr<const std::vector<World::Order>> timeline;
     decltype(profiles) soils{};
     VehicleSpec chassis;
@@ -544,6 +549,11 @@ struct Mission {
     bool prediction=true;
     Mission(const Catalog& c,const Record& mission,const InventoryCompiler& equipment,bool visuals) : people(c,mission) {
         id=mission.id; name=mission.require("name");
+        auto flight=mission.get("noclip","false");
+        check(flight=="true" || flight=="false",id+" invalid noclip flag");
+        noclip=flight=="true";
+        if(mission.values.contains("noclip_max_multiplier"))
+            flightMultiplier=float(mission.number("noclip_max_multiplier",1,5000));
         script=readProgram(c,mission);
         hour=float(mission.number("hour",0,24));
         rate=float(mission.number("hours_per_second",0,24));
@@ -874,6 +884,7 @@ struct Library {
         for(auto& [id,r]:catalog.records) {
             auto kind=r.get("kind");
             if(kind=="mission") {
+                if(r.get("preset_only")=="true" && r.source("preset_only")==id) continue;
                 auto config=r;
                 if(id==online && !r.get("network_roster").empty()) {
                     config.values["roster"]=r.require("network_roster");

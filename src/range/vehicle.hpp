@@ -60,7 +60,10 @@ struct VehicleSpec {
     // Nominal tyre parameters for the simulation, in kilograms and kPa.
     float wheelKg=28,pressure=215,reduced=125;
     float bellyHeight=-.23f,bellyLength=1.4f;
+    // Each suspension station supports a strip of belt between neighbouring rollers.
+    float trackPitch{};
     float patchLength(float load,bool soft) const {
+        if(trackPitch>0) return trackPitch;
         float reference=dryKg*9.81f/count;
         float area=std::sqrt(reference*std::max(0.f,load))/(1000*(soft ? reduced : pressure));
         return std::clamp(area/width,.18f*radius,.95f*radius);

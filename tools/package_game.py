@@ -33,6 +33,8 @@ def bake_maps(root, destination):
             continue
         inputs = [design / name for name in ("design.json", "shore.png", "focus.txt", "ground.json")]
         inputs.extend(tools / name for name in ("author.py", "grid.py", "materials.py"))
+        if (design / "routes.json").is_file():
+            inputs.extend([design / "routes.json", tools / "roads.py"])
         key = hashlib.sha256(b"".join(hashlib.sha256(p.read_bytes()).digest() for p in inputs)).hexdigest()
         cache = root / "build/terrain" / design.name
         cache.mkdir(parents=True, exist_ok=True)
@@ -90,6 +92,24 @@ def package(root):
         shutil.copyfile(build / "jolt-5.3.0/LICENSE", folder / "Jolt-LICENSE.txt")
         template = (root / "tools/Creator.html").read_text(encoding="utf-8")
         base = json.loads((folder / "assets/package.json").read_text(encoding="utf-8"))
+        # The diagnostic launcher keeps its fixtures. Ship reusable presets
+        # for creators while only instantiating playable release missions.
+        release = json.loads((root / "tools/portable.json").read_text(encoding="utf-8"))
+        definitions = base["definitions"]
+        for name in release["mission_presets"]:
+            definitions[name]["preset_only"] = True
+        for name, path in release["resources"].items():
+            if not (folder / "assets" / path).is_file():
+                raise FileNotFoundError(path)
+            definitions[name]["path"] = path
+        for name, fields in release["remove_fields"].items():
+            for field in fields:
+                definitions[name].pop(field)
+        for name in release["remove_definitions"]:
+            definitions.pop(name)
+        for path in release["exclude"]:
+            (folder / "assets" / path).unlink()
+        (folder / "assets/package.json").write_text(json.dumps(base, indent=2), encoding="utf-8")
         presets = json.dumps(base).replace("<", r"\u003c")
         (folder / "Creator.html").write_text(template.replace("/*PRESETS*/{}", presets), encoding="utf-8")
         shutil.copyfile(root / "docs/PACKAGES.md", folder / "README.md")
@@ -99,6 +119,11 @@ def package(root):
         if previous.exists():
             shutil.rmtree(previous)
         shutil.copytree(folder, build / "Game", dirs_exist_ok=True)
+        # Retire old stock files only if they still match the original fixtures.
+        for path in release["exclude"]:
+            old = build / "Game/assets" / path
+            if old.is_file() and old.read_bytes() == (root / "assets" / path).read_bytes():
+                old.unlink()
 
 
 if __name__ == "__main__":

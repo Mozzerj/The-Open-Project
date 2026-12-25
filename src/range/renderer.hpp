@@ -111,11 +111,11 @@ class Renderer : private SurfaceData {
     Score cachedScore{};
     int deviation{},pose{},status{},lowReady{},ignition{};
     int injuries{},anchor{},scroll{},scale{},instrument{},lens{},muzzleFlash{},muzzleDepth{};
-    struct TerrainDraw { UInt array{},data{}; int count{}; };
+    struct TerrainDraw { UInt array{},data{}; int count{}; std::weak_ptr<const island::Patch> source; };
     std::map<island::PatchKey,TerrainDraw> scenery;
     void stream(const island::Pages* pages) {
         std::erase_if(scenery,[&](auto& item){
-            if(pages && pages->contains(item.first)) return false;
+            if(pages && pages->contains(item.first) && item.second.source.lock()==pages->at(item.first)) return false;
             DeleteVertexArrays(1,&item.second.array);
             DeleteBuffers(1,&item.second.data);
             return true;
@@ -125,6 +125,7 @@ class Renderer : private SurfaceData {
             auto [it,added]=scenery.try_emplace(key);
             if(added) {
                 auto& target=it->second;
+                target.source=page;
                 target.count=int(page->mesh.size());
                 GenVertexArrays(1,&target.array);
                 BindVertexArray(target.array);

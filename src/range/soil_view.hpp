@@ -48,6 +48,7 @@ struct SoilView {
             sample.valid=true;
             auto detail=blend;
             if(soil.weather.layout && area.classify) detail.x=n.snow/90.f;
+            if(area.classify) detail.z=std::max(detail.z,n.wear());
             mesh.push_back({p,{1-.00018f*n.packing-.00022f*n.churn,1,1},material,detail});
         };
         auto quad=[&](int x,int z,int step) {

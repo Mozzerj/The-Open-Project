@@ -59,6 +59,9 @@ def export(folder, survey, out):
         target.write(f'soil_grid {len(bed)}\n'.encode('ascii'))
         for row in cells:
             target.write(row.tobytes()+b'\n')
+        if (folder/'routes.json').is_file():
+            import roads
+            roads.write(target, folder, bed, water, 2*half/(len(bed)-1))
     shutil.copyfile(folder/'package.json', out/'package.json')
 
 

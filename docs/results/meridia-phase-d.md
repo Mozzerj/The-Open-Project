@@ -42,7 +42,7 @@ After building the normal test dependencies, from the repository root run
 python tools/terrain/author.py docs/authoring/bothnia out/bothnia
 python tools/terrain/materials.py docs/authoring/bothnia out/bothnia out/Mods/Bothnia
 g++ -std=c++20 -O2 -pthread tests/weather.cpp build/mission_script.o build/quickjs-ng-0.19.0/libqjs.a build/vehicle.o build/jolt-5.3.0/libJolt.a -o build/weather
-build/weather out/Mods bothnia.review
+build/weather out/Mods bothnia.explore
 ```
 
 The 366-day probe returned relative water balance error 1.235e-7 and
@@ -53,7 +53,7 @@ tested two clients and reconnect with a small seasonal mod. The ground
 probe checked 4,198,281 survey nodes outside the fine corridor. These
 are Linux tests. Windows hardware performance remains unmeasured.
 
-On Windows rebuild with Build-Game.bat. Select Play → Meridia / Seasons.
+On Windows rebuild with Build-Game.bat. Select Play → Meridia / Free Roam.
 The commands above are for standalone authoring tests only.
 Start on 24 March at 08:00. One minute of play advances one hour.
 Compare the track after one and seven minutes without pausing.

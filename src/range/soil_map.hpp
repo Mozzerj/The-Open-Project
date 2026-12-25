@@ -2,6 +2,7 @@
 // Simulation and terrain meshes sample this immutable survey in world metres.
 // Only the session loader writes the material table, before workers start.
 #pragma once
+#include "road_network.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -76,6 +77,7 @@ struct SoilColumn {
 };
 
 struct SoilMap {
+    RoadNetwork routes;
     std::array<SoilColumn,26> columns{};
     std::vector<unsigned char> cells;
     int side{},half{},originX{},originZ{};
@@ -108,6 +110,11 @@ struct SoilMap {
         }
     }
     const SoilColumn& at(float x,float z) const {
+        int road=routes.at(x,z).column;
+        if(road>=0) return columns[road];
+        return baseAt(x,z);
+    }
+    const SoilColumn& baseAt(float x,float z) const {
         auto index=[&](float v){return int(std::clamp((v+half)*(side-1)/(2.f*half)+.5f,0.f,float(side-1)));};
         return columns[cells[index(z)*side+index(x)]];
     }

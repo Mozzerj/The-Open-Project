@@ -1,0 +1,7 @@
+{
+  "mission_presets": ["grid", "island"],
+  "resources": {"survey": "Packages/bothnia/bothnia.map"},
+  "exclude": ["maps/meridia.map", "scripts/range.js"],
+  "remove_fields": {"grid": ["script"]},
+  "remove_definitions": ["range_script"]
+}

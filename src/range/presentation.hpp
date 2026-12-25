@@ -166,7 +166,7 @@ public:
         if(landscape) {
             float zoom=p.observing ? Player::zoom : 1+p.sightAlignment()*.55f;
             scenery=&landscape->update(p.camera(),p.gaze(),p.earAxis(),float(width)/height,
-                                      height/1.24f,resources.landscapeRange,resources.landscapePixels,zoom);
+                                      height/1.24f,resources.landscapeRange,resources.landscapePixels,zoom,soil);
         }
         workStats.prepare=millisecondsSince(beginPrepare);
         ScopeTime timer{workStats.record};

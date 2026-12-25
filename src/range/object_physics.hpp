@@ -151,7 +151,7 @@ struct ObjectPhysics {
                     if(soil && soil->profile(o.center).depth && supportOf(o)==-1) {
                         ContactPatch patch{o.center,o.frame().z,2*o.half.z,2*o.half.x,
                                            9.81f*objectMass(o,control.kit),speed,.01f};
-                        auto road=Road::sample(o.center,soil,patch.pressure());
+                        auto road=Road::footprint(patch,soil);
                         friction=friction*road.grip+road.resistance;
                         if(speed>.01f) soil->submit(patch);
                     }

@@ -8,7 +8,11 @@
     "F": ["mud", 0.19, "deep", 1.60, 0.85],
     "G": ["deep", 0.72, "mud", 2.10, 1],
     "H": ["dirt", 0.14, "gravel", 0.26, 0.08],
-    "I": ["gravel", 0.16, "rock", 0, 0.05]
+    "I": ["gravel", 0.16, "rock", 0, 0.05],
+    "J": ["asphalt", 0.12, "gravel", 0.43, 0],
+    "K": ["gravel", 0.15, "rock", 0, 0.04],
+    "L": ["dirt", 0.10, "gravel", 0.15, 0.14],
+    "M": ["dirt", 0.06, "grass", 0.25, 0.20]
   },
   "default": "A",
   "rules": [

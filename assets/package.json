@@ -1178,6 +1178,7 @@
     },
     "human": {
       "kind": "character",
+      "body_kg": 79, "boot_length_m": 0.275, "boot_width_m": 0.12,
       "name": "Infantry",
       "rig": "core.human_rig",
       "medicine": "core.trauma",

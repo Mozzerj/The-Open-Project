@@ -11,9 +11,23 @@ import numpy as np
 
 import author
 import grid
+import roads
 
 
 class TerrainTests(unittest.TestCase):
+    def test_contour(self):
+        # A route across a convex hill should bend around its crest.
+        line = np.array([[200., 500.], [1800., 500.]])
+        def hill(xy):
+            return 90*np.exp(-np.sum((xy-[1000,510])**2, axis=-1)/140**2)
+        def clear(xy):
+            return np.zeros(xy.shape[:-1])
+        straight = roads.corridor(line, 240, .06, clear, clear)
+        bent = roads.corridor(line, 240, .06, hill, clear)
+        np.testing.assert_allclose(straight[:,1], 500)
+        np.testing.assert_allclose(bent[[0,-1]], line)
+        self.assertLess(hill(bent).max(), .4*hill(straight).max())
+
     def test_spill(self):
         h = np.zeros((7, 7))
         h[1:-1, 1:-1] = 9

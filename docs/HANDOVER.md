@@ -1,11 +1,12 @@
-# Bothnian Sea island · seasons
+# Meridia · roads and contact
 
-The owner approved [Phase D](results/meridia-phase-d.md). Build-Game.bat now
-bakes and bundles the island by default. Use matching builds on all peers.
-Select Play → Meridia / Seasons. Older preview folders can stay in Mods.
-See [package settings](PACKAGES.md#seasonal-environments). V1 and Test range
-remain controls. Next for discussion is [stage 41](ISLAND-PLAN.md#e--roads-and-physical-interactions).
-The route sketches need contour-aware grades and smooth transitions.
+The owner approved [Phase E](results/meridia-phase-e.md). Build-Game.bat
+ships one mission, Meridia / Free Roam (bothnia.explore), with [local
+F2 flight](PACKAGES.md#free-camera). Use the same build on all peers.
+The developer test launcher retains the original fixtures. A previous
+Bothnia folder in Mods cannot override the built-in package. Discuss
+[Phase F](ISLAND-PLAN.md#f--koivu-quality-streaming) before widening the
+detailed terrain sector. The road survey does not populate the island.
 
 # Meridia benchmark V1 · 25 December 2026
 

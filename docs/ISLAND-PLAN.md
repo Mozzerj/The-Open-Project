@@ -6,7 +6,8 @@ decisions govern it. This is a work plan, not a list of shipped features.
 
 25 December 2026. The owner approved [Phase A](results/meridia-phase-a.md) and the
 [Phase B heightmap](results/meridia-phase-b.md). [Phase C](results/meridia-phase-c.md)
-covers stages 21–30. [Phase D](results/meridia-phase-d.md) covers stages 31–40 on the same island. Retain [Meridia V1](MERIDIA.md) as a control. Preserve the more
+covers stages 21–30. [Phase D](results/meridia-phase-d.md) covers stages 31–40 on the same island. [Phase E](results/meridia-phase-e.md) covers stages 41–50.
+Keep [Meridia V1](MERIDIA.md) as a developer-only control. Preserve the more
 detailed requirements in [Koivu](KOIVU.md) and [Weather](WEATHER.md),
 including the 256 MiB active deformation trial and sparse saved changes.
 The [performance work](MERIDIA.md#retained-24-stage-performance-plan)

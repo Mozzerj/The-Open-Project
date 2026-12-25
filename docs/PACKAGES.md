@@ -6,7 +6,7 @@ Extract the entire ZIP to a writable folder on Windows x64 with a Vulkan driver.
 Open TheOpenProject.exe. Choose Play, select a mission and press Enter or click.
 Esc closes inventory first. Otherwise Esc offers to return to the menu.
 The menu saves display, scope, mute, performance and content profile options
-in profile.ini next to the player. The base game works offline. Play includes Meridia / Seasons, Koivu and Test range. Content remembers individually disabled manifest
+in profile.ini next to the player. The base game works offline. Select Play → Meridia / Free Roam. Content remembers individually disabled manifest
 paths in the profile. Re-enable dependencies before loading their dependants.
 A standalone replacement can supply its own complete package in Mods when
 assets/package.json is absent. Keep all of its referenced resources beside it.
@@ -359,15 +359,17 @@ Preview ignores disk progress. Live hosts and guests cannot hot reload.
 
 ### Free camera
 
-In a local preview or an interactive Windows diagnostic run, press **F2**
+In Meridia / Free Roam, a local preview or an interactive Windows diagnostic run, press **F2**
 to fly from the current view. Press **F2** again to return to your
-character. This also works on community maps. Regular sessions, hosted
-games, guests and automated benchmarks do not expose flight.
+character. This also works on community maps. Use `"noclip":true` to opt a mission into local flight.
+Hosted games, guests and automated benchmarks do not expose flight.
 
 * Use the mouse to look around. **WASD** flies in the direction you look
   and strafes. **Space** rises vertically and **Ctrl** descends.
-* Scroll to adjust the speed from 1 to 500 m/s. It starts at 20 m/s.
-  Hold **Shift** for five times the selected speed, capped at 500 m/s.
+* Scroll to change camera speed. Normal speed is 20 m/s. Hold **Shift**
+  for five times the selected speed up to the mission limit. Set
+  `noclip_max_multiplier` from 1 to 5000 (default 25). Meridia uses
+  5000, or 100 km/s. Streaming may lag behind the camera at that speed.
 * **F3** toggles telemetry. **Tab** releases the mouse.
 
 The camera passes through terrain and structures. Terrain detail follows
@@ -612,3 +614,35 @@ missions can reuse the environment without copying the survey.
   for compression, drift controls wind transport, thaw_surface names exposed
   ground. freeze_c sets the threshold. freeze_mm_c_h and melt_mm_c_h
   are millimetres of water equivalent per degree-hour.
+
+## Road and contact authoring
+
+The portable player uses the same package fields as mods. A mission with
+`preset_only` set to true can be inherited without getting its own Play entry.
+That flag applies only to its declaring definition. [tools/portable.json](../tools/portable.json)
+selects which developer missions are templates in release builds and which
+diagnostic resources to remove or replace. Keep the game closed during a build.
+
+For editable roads use [routes.json](authoring/bothnia/routes.json) with the
+matching kilometre polylines in design.json. Share exact coordinates at
+junctions. Search offsets use 16 m increments. Grade and crossfall are
+rise/run. Width means full running surface. Shoulder, blending, ditch
+depth, horizontal bend smoothing and vertical smoothing use metres.
+Drain is the fraction of surface wetness diverted from the crown at contact.
+Surface, edge and bank select soil column letters. Run the same survey and
+materials exporters as for [Phase D](results/meridia-phase-d.md).
+
+World 2 accepts the following records after soil columns and grid.
+
+```text
+route_section 8 2 0.025 20 0.45 0.85 J K E
+route_span 0 100 200 34 112 200 34.4
+```
+
+A section gives width, shoulder, crossfall, blend distance, ditch depth,
+drain and three columns. A span gives zero-based section and two x,z,height
+triples in absolute survey metres. Use segments up to 128 m. Maps support
+64 sections and 150,000 spans. Setting axle `part.drive.track_pitch_m`
+to a positive roller spacing selects belt contact using the existing width.
+Omit it or use zero for pneumatic tyres. Character fields `body_kg`,
+`boot_length_m` and `boot_width_m` control unladen weight and contact area.

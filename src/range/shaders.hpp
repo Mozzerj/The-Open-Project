@@ -125,6 +125,8 @@ void main(){
     surfaceNormal=faceNormal;
     colour=tint;
     kind=int(material);
+    if(kind>=20 && kind<32 && tint.g<0.)
+        surfaceDetail.xyz=vec3(tint.z,fract(-tint.g)*10.,floor(-tint.g));
     if(mode==0 && (kind==14 || kind==15)){gl_Position=vec4(2.,2.,2.,1.);return;}
 
     vec3 placed=position;
@@ -713,6 +715,17 @@ void main(){
             vec3(1.),vec3(.72),vec3(.9),vec3(.57),vec3(.97,.87,.7),vec3(1.),vec3(.7,.85,.99),vec3(.9));
         int k=kind-20;
         albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
+        if(colour.g<0.) {
+            int pairId=int(surfaceDetail.z+.5)-1;
+            int centre=pairId%16, shoulder=pairId/16;
+            float d=abs(surfaceDetail.x);
+            float feather=max(.018,.55*fwidth(surfaceDetail.x));
+            vec3 road=groundMap(p,dx,dy,.39,float(layers[centre]))*tint[centre];
+            vec3 edge=groundMap(p,dx,dy,.39,float(layers[shoulder]))*tint[shoulder];
+            float width=1.+surfaceDetail.y;
+            albedo=mix(albedo,edge,1.-smoothstep(width-feather,width+feather,d));
+            albedo=mix(albedo,road,1.-smoothstep(1.-feather,1.+feather,d));
+        }
         if(k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
         if(k==10) albedo=mix(albedo,vec3(.54,.65,.72),.43);
         albedo*=1.-surfaceDetail.w;

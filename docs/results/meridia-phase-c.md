@@ -69,7 +69,7 @@ After a Linux build with tests/build.py, run the full survey probe.
 
 ```sh
 g++ -std=c++20 -O2 -pthread tests/ground.cpp build/mission_script.o build/quickjs-ng-0.19.0/libqjs.a build/vehicle.o build/jolt-5.3.0/libJolt.a -o build/ground
-build/ground out/Mods bothnia.review
+build/ground out/Mods bothnia.explore
 ```
 
 * Verified all 4,198,281 survey nodes outside the strip against contact

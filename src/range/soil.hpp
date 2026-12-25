@@ -44,6 +44,8 @@ struct SoilNode {
     // Millimetres and thousandths. Only changed nodes are persisted.
     int depth{},packing{},churn{};
     int snow{}; // Temporary reduction in loose depth (mm). Negative at displaced banks.
+    // Reuse persistent compaction and shear instead of a second trail map.
+    float wear() const {return saturate((packing+.5f*churn-100)/680.f);}
     float support(SoilProfile m) const {
         // Packing strengthens the bed. Remoulding mainly weakens wet soil.
         return m.strength*(1+.0015f*packing*(1-.9f*m.moisture)-.00042f*churn*m.moisture);
@@ -176,11 +178,17 @@ struct Soil {
         if(weather.layout && id==SurfaceType::snow) id=weather.layout->thaw;
         auto result=c && (!weather.layout || c->cover!=SurfaceType::snow) ?
             c->resolve(.001f*sample(p).depth,pressure) : profiles[int(id)];
+        if(c && c->cover==SurfaceType::grass) {
+            float wear=sample(p).wear();
+            result.grip=std::lerp(result.grip,profiles[int(SurfaceType::dirt)].grip,wear);
+            result.drag=std::lerp(result.drag,profiles[int(SurfaceType::dirt)].drag,wear);
+        }
         if(!weather.layout) return result;
         auto& m=*weather.layout;
         auto& w=weather.at(p.x,p.z);
-        float sat=w.soil/m.capacity;
-        float water=saturate((w.pond+.4f*std::max(0,sample(p).depth)*sat)/30);
+        float drainage=c ? area.map->routes.at(p.x+area.map->originX,p.z+area.map->originZ).drain : 0;
+        float sat=saturate(w.soil/m.capacity*(1-drainage));
+        float water=saturate((w.pond*(1-drainage)+.4f*std::max(0,sample(p).depth)*sat)/30);
         if(result.depth) {
             float wet=saturate(sat+water*.35f);
             result.moisture=std::lerp(result.moisture,1.f,wet);
@@ -201,6 +209,19 @@ struct Soil {
         return result;
     }
     void submit(ContactPatch p) {
+        if(!(p.length>0 && p.width>0 && p.seconds>0 && p.newtons>0)) return;
+        if(area.map && area.column(p.at.x,p.at.z) && std::max(p.length,p.width)>area.map->spacing()) {
+            // Large loads can span multiple remote samples. Divide both force
+            // and area so each contact retains its original pressure.
+            int rows=int(std::ceil(p.length/area.map->spacing()));
+            int cols=int(std::ceil(p.width/area.map->spacing()));
+            Vec f=infantry::unit({p.forward.x,0,p.forward.z}),r={f.z,0,-f.x};
+            for(int i=0;i<rows;++i) for(int j=0;j<cols;++j) {
+                Vec at=p.at+f*(p.length*((i+.5f)/rows-.5f))+r*(p.width*((j+.5f)/cols-.5f));
+                pending.push_back({at,f,p.length/rows,p.width/cols,p.newtons/(rows*cols),p.sliding,p.seconds});
+            }
+            return;
+        }
         if(p.newtons>0 && (profile(p.at).depth>0 || (weather.layout && weather.at(p.at.x,p.at.z).snow>0)))
             pending.push_back(p);
     }
@@ -395,6 +416,18 @@ struct Soil {
 };
 struct Road {
     float grip,resistance;
+    static Road footprint(const ContactPatch& p,const Soil* soil) {
+        float pressure=p.pressure();
+        auto road=sample(p.at,soil,pressure);
+        if(!soil || !soil->area.map) return road;
+        Vec f=infantry::unit({p.forward.x,0,p.forward.z}),r={f.z,0,-f.x};
+        for(auto axis:{f*(.4f*p.length),r*(.4f*p.width)}) for(float side:{-1.f,1.f}) {
+            auto edge=sample(p.at+axis*side,soil,pressure);
+            road.grip+=edge.grip;
+            road.resistance+=edge.resistance;
+        }
+        return {road.grip*.2f,road.resistance*.2f};
+    }
     static Road sample(Vec p,const Soil* soil=nullptr,float pressure=0) {
         auto material=soil ? soil->profile(p,pressure) : profiles[0];
         if(!soil || !material.depth) return {material.grip,material.drag};

@@ -70,7 +70,7 @@ struct Assembly {
             else check(p.type=="door" || p.type=="seat" || p.type=="box",n.id+" unsupported component "+p.type);
             static const std::map<std::string,std::set<std::string>> fields{
                 {"tank",{"litres"}},{"battery",{"capacity_ah","charge_ah","start_ah","charge_a"}},{"engine",{"starter","idle_rpm","max_rpm","torque_nm","idle_lph","loaded_lph","ambient_c","operating_c","thermal_seconds"}},
-                {"axle",{"radius_m","width_m","wheel_kg","pressure_kpa","reduced_kpa","brake_nm","parking_nm","second_steer_rad","low_ratio"}},
+                {"axle",{"radius_m","width_m","track_pitch_m","wheel_kg","pressure_kpa","reduced_kpa","brake_nm","parking_nm","second_steer_rad","low_ratio"}},
                 {"wheel",{"steer_rad","parking","drive_weight"}},
                 {"transmission",{"ratio","forward","reverse","downshift","upshift"}},{"seat",{"role","facing_rad"}},{"door",{"angle_rad"}},{"box",{"damage","colour"}}};
             static const std::set<std::string> common{"type","input","slot","mesh","x","y","z","hx","hy","hz"};

@@ -1,0 +1,62 @@
+{
+  "roads": {
+    "search_m": 192,
+    "bend_m": 68,
+    "vertical_m": 76,
+    "grade": 0.055,
+    "width_m": 8,
+    "shoulder_m": 2,
+    "crossfall": 0.025,
+    "blend_m": 20,
+    "ditch_m": 0.45,
+    "drain": 0.85,
+    "surface": "J",
+    "edge": "K",
+    "bank": "E"
+  },
+  "local": {
+    "search_m": 128,
+    "bend_m": 42,
+    "vertical_m": 48,
+    "grade": 0.075,
+    "width_m": 6,
+    "shoulder_m": 1.5,
+    "crossfall": 0.035,
+    "blend_m": 16,
+    "ditch_m": 0.34,
+    "drain": 0.65,
+    "surface": "K",
+    "edge": "K",
+    "bank": "E"
+  },
+  "tracks": {
+    "search_m": 64,
+    "bend_m": 24,
+    "vertical_m": 24,
+    "grade": 0.115,
+    "width_m": 4,
+    "shoulder_m": 0.6,
+    "crossfall": 0.02,
+    "blend_m": 9,
+    "ditch_m": 0.18,
+    "drain": 0.25,
+    "surface": "L",
+    "edge": "B",
+    "bank": "E"
+  },
+  "paths": {
+    "search_m": 48,
+    "bend_m": 14,
+    "vertical_m": 12,
+    "grade": 0.18,
+    "width_m": 1.8,
+    "shoulder_m": 0,
+    "crossfall": 0,
+    "blend_m": 3,
+    "ditch_m": 0,
+    "drain": 0,
+    "surface": "M",
+    "edge": "M",
+    "bank": "E"
+  }
+}

@@ -240,8 +240,8 @@ struct RigidWorld {
         Road road(const Wheel& wheel) const {
             if(!onSoil(wheel)) return Road::sample({},nullptr);
             float force=load(wheel);
-            float pressure=.001f*force/(spec->width*spec->patchLength(force,soft));
-            return Road::sample(read(wheel.GetContactPosition()),soil,pressure);
+            return Road::footprint({read(wheel.GetContactPosition()),read(wheel.GetContactLongitudinal()),
+                                    spec->patchLength(force,soft),spec->width,force,0,.01f},soil);
         }
         float load(const Wheel& wheel) const {
             return std::clamp(wheel.GetSuspensionLambda()/.0025f,0.f,kg*9.81f);
