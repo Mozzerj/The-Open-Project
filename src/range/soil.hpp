@@ -78,6 +78,13 @@ struct Soil {
     struct Dirty {
         int x0=side,z0=side,x1=0,z1=0;
         unsigned revision{};
+        void include(int x,int z,unsigned next) {
+            if(revision!=next) *this={x,z,x,z,next};
+            else {
+                x0=std::min(x0,x); x1=std::max(x1,x);
+                z0=std::min(z0,z); z1=std::max(z1,z);
+            }
+        }
         bool operator==(const Dirty&) const = default;
     };
     SoilArea area;
@@ -89,6 +96,18 @@ struct Soil {
     }
     std::map<int,Tile> tiles;
     std::map<int,Dirty> changed;
+    // Collision consumes only bed depth. Keep visual and network revisions intact.
+    // Remember the previous edit so a reader missing an update can resample safely.
+    struct BedEdit : Dirty {
+        unsigned previous{};
+    };
+    std::map<int,BedEdit> bedEdits;
+    unsigned restoreEpoch{};
+    void markBed(int tile,int x,int z) {
+        auto& b=bedEdits[tile];
+        if(b.revision!=revision+1) b.previous=b.revision;
+        b.include(x,z,revision+1);
+    }
     std::vector<ContactPatch> pending;
     unsigned revision{};
     bool operator==(const Soil& other) const {
@@ -176,16 +195,26 @@ struct Soil {
             write(tile%area.columns*side+offset%side,tile/area.columns*side+offset/side,n);
             return;
         }
-        if(n==entry(tile,offset)) return;
+        auto old=entry(tile,offset);
+        if(n==old) return;
         if(n.snow) prints.insert(std::uint64_t(tile)*side*side+offset);
         tiles[tile].set(offset,n);
         if(tiles.at(tile).nodes.empty()) tiles.erase(tile);
-        auto& b=changed[tile];
-        if(b.revision!=revision+1) b={};
         int x=offset%side,z=offset/side;
-        b.x0=std::min(b.x0,x); b.x1=std::max(b.x1,x);
-        b.z0=std::min(b.z0,z); b.z1=std::max(b.z1,z);
-        b.revision=revision+1;
+        if(old.depth!=n.depth && regional()) {
+            // The positive tile owns each seam. Mirror only the shared samples
+            // into neighbouring collision bounds, including the diagonal corner.
+            int w=surveyWidth(),col=(tile-fineCount())%w,row=(tile-fineCount())/w;
+            for(int dz=0;dz<=(z==0 && row>0);++dz)
+                for(int dx=0;dx<=(x==0 && col>0);++dx) {
+                    int k=tile-dx-dz*w;
+                    markBed(k,x+dx*side,z+dz*side);
+                    // address() clamps the outermost map edge to its last sample.
+                    if((x==side-1 && col==w-1) || (z==side-1 && row==w-1))
+                        markBed(k,x+dx*side+(col==w-1 && x==side-1),z+dz*side+(row==w-1 && z==side-1));
+                }
+        }
+        changed[tile].include(x,z,revision+1);
     }
     SoilNode sample(Vec p) const {
         if(area.column(p.x,p.z)) {
@@ -253,19 +282,18 @@ struct Soil {
             pending.push_back(p);
     }
     void write(int x,int z,SoilNode value) {
-        if(!interior(x,z) || value==node(x,z)) return;
+        if(!interior(x,z)) return;
+        auto old=node(x,z);
+        if(value==old) return;
         if(value.snow) prints.insert(key(x,z)*side*side+index(x,z));
         int owner=key(x,z);
         tiles[owner].set(index(x,z),value);
         if(tiles.at(owner).nodes.empty()) tiles.erase(owner);
         for(int dz=0;dz<=(z%side==0);++dz) for(int dx=0;dx<=(x%side==0);++dx) {
             int k=key(x-dx,z-dz);
-            auto& b=changed[k];
-            if(b.revision!=revision+1) b={};
             int i=x%side+dx*side,j=z%side+dz*side;
-            b.x0=std::min(i,b.x0); b.x1=std::max(i,b.x1);
-            b.z0=std::min(j,b.z0); b.z1=std::max(j,b.z1);
-            b.revision=revision+1;
+            if(value.depth!=old.depth) markBed(k,i,j);
+            changed[k].include(i,j,revision+1);
         }
     }
     static int compress(SoilNode& n,SoilProfile soil,float pressure,float step,float sliding) {
@@ -442,6 +470,7 @@ struct Soil {
             if(id==0xffffffffu) {
                 if(pos!=bytes.size()) return false;
                 next.revision=version;
+                next.restoreEpoch=restoreEpoch+1;
                 *this=std::move(next);
                 return true;
             }

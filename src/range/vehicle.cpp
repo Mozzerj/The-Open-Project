@@ -26,18 +26,18 @@ struct Registry {
     Registry() { RegisterDefaultAllocator(); Factory::sInstance=new Factory; RegisterTypes(); }
     ~Registry() { UnregisterTypes(); delete Factory::sInstance; Factory::sInstance=nullptr; }
 };
-struct Layers final : BroadPhaseLayerInterface,ObjectVsBroadPhaseLayerFilter,ObjectLayerPairFilter {
-    uint GetNumBroadPhaseLayers() const override { return 2; }
-    BroadPhaseLayer GetBroadPhaseLayer(ObjectLayer i) const override { return BroadPhaseLayer(uint8(i)); }
-    bool ShouldCollide(ObjectLayer a,BroadPhaseLayer b) const override { return a || b==BroadPhaseLayer(1); }
-    bool ShouldCollide(ObjectLayer a,ObjectLayer b) const override { return a || b; }
-};
 Vec3 j(Vec v) { return {v.x,v.y,v.z}; }
 Vec read(Vec3 v) { return {v.GetX(),v.GetY(),v.GetZ()}; }
 infantry::Frame frame(Mat44 t) { return {read(t.GetTranslation()),read(t.GetAxisX()),read(t.GetAxisY()),read(t.GetAxisZ())}; }
 }
 using namespace JPH;
 struct RigidWorld {
+    struct Layers final : BroadPhaseLayerInterface,ObjectVsBroadPhaseLayerFilter,ObjectLayerPairFilter {
+        uint GetNumBroadPhaseLayers() const override { return 2; }
+        BroadPhaseLayer GetBroadPhaseLayer(ObjectLayer i) const override { return BroadPhaseLayer(uint8(i)); }
+        bool ShouldCollide(ObjectLayer a,BroadPhaseLayer b) const override { return a || b==BroadPhaseLayer(1); }
+        bool ShouldCollide(ObjectLayer a,ObjectLayer b) const override { return a || b; }
+    };
     Layers layers;
     JobSystemSingleThreaded jobs{cMaxPhysicsJobs};
     TempAllocatorImplWithMallocFallback temp{4*1024*1024};
@@ -56,8 +56,60 @@ struct RigidWorld {
     struct Patch {
         Ref<HeightFieldShape> field;
         BodyID id;
-        unsigned revision{};
+        unsigned revision{},epoch{};
+        float base[5][5]{};
+        float bed(int i,int j) const {
+            int u=std::min(i/20,3),v=std::min(j/20,3);
+            float a=(i-20*u)*.05f,b=(j-20*v)*.05f;
+            return base[v][u]*(1-std::max(a,b))+base[v+1][u+1]*std::min(a,b)+
+                   (a>b ? base[v][u+1]*(a-b) : base[v+1][u]*(b-a));
+        }
     };
+    void upload(Patch& patch,int x,int z,int width,int height) {
+        auto com=patch.field->GetCenterOfMass();
+        {
+            ScopeTime timer{workStats.heightUpload};
+            patch.field->SetHeights(x,z,width,height,heights.data(),width,temp);
+        }
+        ScopeTime timer{workStats.shapeNotify};
+        system.GetBodyInterface().NotifyShapeChanged(patch.id,com,false,EActivation::DontActivate);
+        ++workStats.patches;
+    }
+    // One union of all contacts per field. A newly resident field, missed
+    // edits or a replaced save require an authoritative full sample.
+    static constexpr int size=Soil::side+4;
+    template<class Sample>
+    bool refresh(Patch& patch,const Soil& ground,int key,Sample sample) {
+        auto it=ground.bedEdits.find(key);
+        const Soil::BedEdit empty{};
+        const auto& edit=it==ground.bedEdits.end() ? empty : it->second;
+        bool reset=!patch.field || patch.epoch!=ground.restoreEpoch;
+        if(!reset && patch.revision==edit.revision) return false;
+        int x=0,z=0,width=size,height=size;
+        // Establish the same quantisation across a pristine field on its
+        // first deformation. Jolt creation and SetHeights round differently.
+        if(!reset && patch.revision && edit.revision && patch.revision==edit.previous) {
+            int block=int(patch.field->GetBlockSize());
+            // Jolt recompresses neighbouring samples. Supply an exact border
+            // so repeated rut edits don't accumulate error at the contact.
+            x=std::max(0,edit.x0/block-1)*block;
+            z=std::max(0,edit.z0/block-1)*block;
+            width=std::min(size,(edit.x1/block+2)*block)-x;
+            height=std::min(size,(edit.z1/block+2)*block)-z;
+        }
+        {
+            ScopeTime timer{workStats.heightSampling};
+            heights.assign(width*height,HeightFieldShapeConstants::cNoCollisionValue);
+            int nx=std::min(width,Soil::side+1-x),nz=std::min(height,Soil::side+1-z);
+            for(int j=0;j<nz;++j) for(int i=0;i<nx;++i)
+                heights[j*width+i]=sample(x+i,z+j);
+            workStats.heightSamples+=nx*nz;
+        }
+        if(patch.field) upload(patch,x,z,width,height);
+        patch.revision=edit.revision;
+        patch.epoch=ground.restoreEpoch;
+        return true;
+    }
     std::vector<Patch> patches;
     BodyID sector;
     const Terrain* terrainSource{};
@@ -91,23 +143,21 @@ struct RigidWorld {
             auto [it,added]=rolling.try_emplace(cell);
             auto& patch=it->second;
             int x=cell.first*8,z=cell.second*8;
-            unsigned version=soil.versionFor(x,z,8);
-            if(!added && version==patch.revision) continue;
-            constexpr int size=84;
-            heights.assign(size*size,HeightFieldShapeConstants::cNoCollisionValue);
-            float base[5][5];
-            for(int j=0;j<5;++j) for(int i=0;i<5;++i) base[j][i]=terrain.node(x+i*2,z+j*2);
-            float low=base[0][0],high=low;
-            for(int j=0;j<=80;++j) for(int i=0;i<=80;++i) {
-                int u=std::min(i/20,3),v=std::min(j/20,3);
-                float a=(i-20*u)*.05f,b=(j-20*v)*.05f;
-                float h=base[v][u]*(1-std::max(a,b))+base[v+1][u+1]*std::min(a,b)+
-                        (a>b ? base[v][u+1]*(a-b) : base[v+1][u]*(b-a));
-                if(version) h-=.001f*soil.sample({x+.1f*i,0,z+.1f*j}).depth;
-                heights[j*size+i]=h;
-                low=std::min(low,h); high=std::max(high,h);
-            }
             if(added) {
+                ScopeTime timer{workStats.heightSampling};
+                for(int j=0;j<5;++j) for(int i=0;i<5;++i)
+                    patch.base[j][i]=terrain.node(x+i*2,z+j*2);
+            }
+            int key=soil.address({float(x),0,float(z)}).first;
+            refresh(patch,soil,key,[&](int i,int j){
+                auto [tile,offset]=soil.address({x+.1f*i,0,z+.1f*j});
+                return patch.bed(i,j)-.001f*soil.entry(tile,offset).depth;
+            });
+            if(added) {
+                float low=patch.base[0][0],high=low;
+                for(auto& row:patch.base) for(float h:row) {
+                    low=std::min(low,h); high=std::max(high,h);
+                }
                 HeightFieldShapeSettings config(heights.data(),Vec3::sZero(),Vec3(.1f,1,.1f),size);
                 config.mMinHeightValue=low-1; config.mMaxHeightValue=high+1;
                 config.mBitsPerSample=8;
@@ -115,13 +165,7 @@ struct RigidWorld {
                 if(result.HasError()) throw std::runtime_error("Invalid activity heightfield");
                 patch.field=static_cast<HeightFieldShape*>(result.Get().GetPtr());
                 patch.id=add(patch.field,{float(x),0,float(z)},EMotionType::Static)->GetID();
-            } else {
-                auto com=patch.field->GetCenterOfMass();
-                patch.field->SetHeights(0,0,size,size,heights.data(),size,temp);
-                api.NotifyShapeChanged(patch.id,com,false,EActivation::DontActivate);
-                ++workStats.patches;
             }
-            patch.revision=version;
         }
     }
     void follow(const Terrain& surface,VehiclePhysics& fleet) {
@@ -219,25 +263,14 @@ struct RigidWorld {
     void sync(Soil* surface) {
         soil=surface;
         if(!soil) return;
-        for(auto& [k,b]:soil->changed) {
-            if(k>=soil->fineCount()) continue;
-            auto& tile=patches.at(k);
-            if(tile.revision==b.revision) continue;
-            bool full=tile.revision+1!=b.revision;
-            int x=full ? 0 : b.x0/4*4,z=full ? 0 : b.z0/4*4;
-            int width=(full ? 84 : (b.x1/4+1)*4)-x;
-            int height=(full ? 84 : (b.z1/4+1)*4)-z;
-            auto& data=heights;
-            data.assign(width*height,HeightFieldShapeConstants::cNoCollisionValue);
-            for(int j=0;j<height && j+z<=80;++j) for(int i=0;i<width && i+x<=80;++i)
-                data[j*width+i]=soil->elevation(80*(k%soil->area.columns)+x+i,80*(k/soil->area.columns)+z+j);
-            auto com=tile.field->GetCenterOfMass();
-            ++workStats.patches;
-            tile.field->SetHeights(x,z,width,height,data.data(),width,temp);
-            system.GetBodyInterface().NotifyShapeChanged(tile.id,com,false,EActivation::DontActivate);
-            for(auto& rig:rigs) system.GetBodyInterface().ActivateBody(rig->chassis->GetID());
-            tile.revision=b.revision;
+        bool edited=false;
+        for(int k=0;k<soil->fineCount();++k) {
+            if(refresh(patches.at(k),*soil,k,[&](int i,int j){
+                return soil->elevation(Soil::side*(k%soil->area.columns)+i,
+                                       Soil::side*(k/soil->area.columns)+j);
+            })) edited=true;
         }
+        if(edited) for(auto& rig:rigs) system.GetBodyInterface().ActivateBody(rig->chassis->GetID());
     }
     explicit RigidWorld(const World& w) {
         system.Init((w.terrain.streamed ? 8192 : 1024)+uint(w.solids.size()),0,4096,2048,layers,layers,layers);

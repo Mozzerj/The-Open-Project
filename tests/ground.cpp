@@ -118,7 +118,7 @@ int main(int argc,char** argv) {
     if(!m.environment.empty()) {
         // Use the same input on an open reach of peat and on firm forest soil.
         // Do not assume that mud always stops the vehicle.
-        auto run=[&](Vec start) {
+        auto run=[&](Vec start,const Truck* spawn=nullptr) {
             soil=Soil{};
             soil.start(scene.world.soilArea);
             Player person;
@@ -133,13 +133,23 @@ int main(int argc,char** argv) {
             soil.start(scene.world.soilArea);
             VehiclePhysics rig;
             rig.enabled=true;
-            rig.truck=Truck(VehicleType::direct,start+Vec{0,1,0});
+            rig.truck=spawn ? *spawn : Truck(VehicleType::direct,start+Vec{0,1,0});
             rig.truck.park=false;
             rig.truck.running=true;
+            workStats={};
+            auto report=[](const char* phase,int ticks){
+                const auto& w=workStats;
+                std::cout<<phase<<" ticks "<<ticks<<" updates "<<w.patches<<" samples "<<w.heightSamples
+                         <<" ms/tick collision "<<w.collision/ticks<<" sampling "<<w.heightSampling/ticks
+                         <<" upload "<<w.heightUpload/ticks<<" notify "<<w.shapeNotify/ticks<<" solve "<<w.solve/ticks<<std::endl;
+                workStats={};
+            };
             for(int i=0;i<420;++i) {
                 rig.step(scene.world,{i<120 ? 0.f : 1.f},{});
                 soil.commit();
+                if(i==119) report("settle",120);
             }
+            report("drive",300);
             int rut=0;
             for(auto& [key,tile]:soil.tiles)
                 for(auto& [offset,node]:tile.nodes) rut=std::max(rut,node.depth);
@@ -147,6 +157,17 @@ int main(int argc,char** argv) {
             check(std::isfinite(distance) && !soil.tiles.empty(),"Missing wheel contact");
             std::cout<<"At "<<start.x<<" "<<start.z<<" walk m "<<foot<<" truck displacement m "
                      <<distance<<" rut mm "<<rut<<std::endl;
+            if(spawn) {
+                for(int i=0;i<1200;++i) {
+                    rig.step(scene.world,{1.f},{});
+                    soil.commit();
+                }
+                report("extended",1200);
+                auto end=rig.truck.body.pose.o;
+                check(std::isfinite(end.x+end.y+end.z),"Invalid final position");
+                std::cout<<"Mission drive after 15 s "<<end.x<<" "<<end.y<<" "<<end.z
+                         <<" speed "<<rig.truck.speed()<<std::endl;
+            }
             return Road::sample(start,&soil,80);
         };
         Vec peat{};
@@ -165,6 +186,13 @@ int main(int argc,char** argv) {
         check(selected,"Missing peat trial");
         auto firm=run(at),wet=run(peat);
         check(wet.resistance>firm.resistance,"Wet ground has no consequence");
+        if(scene.world.vehicles) {
+            const auto& vehicle=scene.world.initialVehicle;
+            auto origin=vehicle.body.pose.o;
+            origin.y=scene.world.terrain.ground(origin.x,origin.z);
+            std::cout<<"Mission spawn with "<<vehicle.spec().count<<" wheels"<<std::endl;
+            run(origin,&vehicle);
+        }
     }
     std::cout<<"PASS remote footsteps, suspension, terrain mesh, late join and restore\n";
 }

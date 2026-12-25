@@ -23,6 +23,8 @@ struct FrameWork {
     bool submitted{},presented{};
     double soil{},prepare{},record{},wait{},uploads{},collision{},solve{},terrain{},rigid{},visibility{};
     uint64_t bytes{},soilBytes{},allocations{},sections{},patches{},gpuFrame{},frame{};
+    double heightSampling{},heightUpload{},shapeNotify{};
+    uint64_t heightSamples{};
     int ticks{};
 };
 inline thread_local FrameWork workStats;

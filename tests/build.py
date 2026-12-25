@@ -62,6 +62,11 @@ if __name__ == "__main__":
             run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-DNDEBUG", "-pthread",
                 "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-isystem", out/"jolt-5.3.0",
                 "-c", "src/range/vehicle.cpp", "-o", out/"vehicle.o")
+        # This probe inspects the Jolt adapter directly and links it only once.
+        jolt = out / "jolt-5.3.0"
+        flags = ("/DNDEBUG", f"/I{jolt}", jolt/"Jolt.lib") if windows else (
+            "-DNDEBUG", "-isystem", jolt, jolt/"libJolt.a")
+        run(build("heightfield", "tests/heightfield.cpp", *flags))
         run(build("range_test", "tests/range.cpp"))
         run(build("content_parity", "tests/content_parity.cpp"))
     run(build("content", "tests/content.cpp"))

@@ -1,3 +1,13 @@
+# Terrain collision performance
+
+[Results and Windows follow-up](results/terrain-collision.md) cover the
+shared Soil and Jolt changes, Frames.csv counters and terrain probes.
+Depth changes now reach fixed and streamed fields via bounded uploads.
+The active map and mod formats, physics frequency and save format are
+unchanged. Rebuild clients and hosts together. The 15-second BTR
+trajectory still differs from the full-upload baseline. Compare the
+same Meridia drive at 1080p on Windows before accepting handling or FPS.
+
 # Meridia · environmental integration
 
 [Phase G results](results/meridia-phase-g.md) and the [100-stage plan](ISLAND-PLAN.md)
