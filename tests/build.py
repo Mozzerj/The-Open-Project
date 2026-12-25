@@ -24,9 +24,9 @@ def build(name, source, *libraries):
     target = out / (name + (".exe" if windows else ""))
     if name in ("range_test", "content_parity", "mobility", "range_gl", "range_vk", "Ridge"):
         if windows:
-            libraries += (out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
+            libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
-            libraries += (out/"vehicle.o", out/"jolt-5.3.0/libJolt.a")
+            libraries += (out/"mission_script.o", out/"quickjs-ng-0.19.0/libqjs.a", out/"vehicle.o", out/"jolt-5.3.0/libJolt.a")
     if windows:
         run("cl", "/nologo", "/std:c++20", "/EHsc", "/O2", "/W4", source,
             f"/Fo{out / name}.obj", f"/Fe{target}", "Psapi.lib", *libraries)
@@ -54,8 +54,10 @@ if __name__ == "__main__":
     regressions_only = args.regressions_only
     if not regressions_only:
         if windows:
+            run("cmd", "/c", r"tests\build-quickjs.bat")
             subprocess.run(["cmd", "/c", "tests\\build-jolt.bat"], cwd=root, check=True)
         else:
+            run(sys.executable, "tests/build_quickjs.py")
             subprocess.run([sys.executable, "tests/build_jolt.py"], cwd=root, check=True)
             run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-DNDEBUG", "-pthread",
                 "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-isystem", out/"jolt-5.3.0",

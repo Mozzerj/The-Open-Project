@@ -11,7 +11,11 @@ struct UtilityModel {
     std::optional<RigidAsset> model;
     Mesh hull,tyre,controls,needle,seat;
     std::array<Mesh,panelsPerSide> panels;
-    UtilityModel(VehicleType type=VehicleType::direct) {
+    const SessionAssets* art;
+    UtilityModel(VehicleType type=VehicleType::direct,const SessionAssets& resources=top::range::resources,
+                 const VehicleSpec* config=nullptr) : art(&resources) {
+        const auto& utility=config?*config:top::range::utility;
+        const auto& carrier=config?*config:top::range::carrier;
         if(!resources.vehicle.empty() && (type==VehicleType::walk || resources.walkable==0))
             model.emplace(resources.vehicle);
         constexpr unsigned green=0x585e46,trim=0x303530,rubber=0x202223,steel=0x858779;
@@ -102,7 +106,7 @@ struct UtilityModel {
         };
         auto f=v.body.pose;
         if(model) {
-            appendVehicleParts(*model,emit,v,distant,tyre);
+            appendVehicleParts(*model,emit,v,distant,tyre,*art);
             if(distant || !v.spec().walkable) return;
             emit(controls,f.at({.48f,.6f,2.24f}).pitch(-1.2f).turn(v.steer*2));
             emit(needle,f.at({.32f,.64f,2.391f}).tilt(2.25f-4.5f*saturate(v.rpm/v.spec().maxRpm)));

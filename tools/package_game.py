@@ -15,6 +15,9 @@ def package(root):
         folder = Path(staging)
         (folder / "build").mkdir()
         (folder / "Mods").mkdir()
+        (folder / "Missions").mkdir()
+        shutil.copytree(root / "tools/templates", folder / "Templates")
+        shutil.copyfile(root / "third_party/quickjs-LICENSE.txt", folder / "quickjs-LICENSE.txt")
         shutil.copyfile(build / "Ridge.exe", folder / "TheOpenProject.exe")
         for shader in ("ridge.vert.spv", "ridge.frag.spv", "branches.frag.spv"):
             shutil.copyfile(build / shader, folder / "build" / shader)

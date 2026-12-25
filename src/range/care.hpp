@@ -16,7 +16,7 @@ inline int supplyFor(const Inventory& kit,int host,Item kind,int helper=Store::p
     for(int owner:{host,helper}) {
         int best=-1;
         for(int i=0;i<kit.count();++i) {
-            if(kit.kind(i)!=kind || !pocket(kit.where(i))) continue;
+            if(!(kit.treatments(i) & (1u<<unsigned(kind))) || !pocket(kit.where(i))) continue;
             Store root=kit.parent(kit.where(i));
             if(root.host!=owner || !wearable(root)) continue;
             if(best<0 || kit.access(kit.where(i))<kit.access(kit.where(best))) best=i;

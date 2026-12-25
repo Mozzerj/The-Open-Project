@@ -30,7 +30,7 @@ inline bool floorSpace(Vec p,const VehicleSpec& spec) {
 }
 inline Options cabinOptions(const Truck& v,const CharacterMotion& m,const Hit& hit,Vec* anchor) {
     Options o;
-    o.target.host=Truck::id;
+    o.target.host=v.host;
     if(!m.physical.conscious || m.boarding.portal>=0) return o;
     if(m.seated) {
         if(m.physical.stand() && (m.deck!=v.spec().seats[0] || v.speed()<.6f)) o.add(Action::standUp);

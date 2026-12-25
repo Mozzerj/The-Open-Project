@@ -41,34 +41,7 @@ struct RigidWorld {
     TempAllocatorImplWithMallocFallback temp{4*1024*1024};
     std::vector<float> heights;
     PhysicsSystem system;
-    RefConst<Shape> shell;
-    Body* chassis{};
-    Ref<VehicleConstraint> suspension;
-    float kg{};
-    Vec centre{};
     std::vector<BodyID> proxies;
-    std::array<float,8> grip{};
-    bool soft{};
-    int stalled{};
-    // Match road forces and deformation to the same physical contact.
-    bool onSoil(const Wheel& wheel) const {
-        if(!soil || !wheel.HasContact() || wheel.GetContactNormal().GetY()<=.55f) return false;
-        auto p=read(wheel.GetContactPosition());
-        if(!soil->area.contains(p.x,p.z)) return false;
-        auto& a=soil->area;
-        int tile=int((p.z-a.z)/8)*a.columns+int((p.x-a.x)/8);
-        return patches[tile].id==wheel.GetContactBodyID();
-    }
-    VehicleSpec const* spec{};
-    Road road(const Wheel& wheel) const {
-        if(!onSoil(wheel)) return Road::sample({},nullptr);
-        float force=load(wheel);
-        float pressure=.001f*force/(spec->width*spec->patchLength(force,soft));
-        return Road::sample(read(wheel.GetContactPosition()),soil,pressure);
-    }
-    float load(const Wheel& wheel) const {
-        return std::clamp(wheel.GetSuspensionLambda()/.0025f,0.f,kg*9.81f);
-    }
     Body* add(const Shape* shape,Vec p,EMotionType type,Quat q=Quat::sIdentity()) {
         BodyCreationSettings s(shape,j(p),q,type,type==EMotionType::Dynamic ? 1 : 0);
         if(type==EMotionType::Dynamic) s.mMotionQuality=EMotionQuality::LinearCast;
@@ -136,106 +109,17 @@ struct RigidWorld {
             ++workStats.patches;
             tile.field->SetHeights(x,z,width,height,data.data(),width,temp);
             system.GetBodyInterface().NotifyShapeChanged(tile.id,com,false,EActivation::DontActivate);
-            system.GetBodyInterface().ActivateBody(chassis->GetID());
+            for(auto& rig:rigs) system.GetBodyInterface().ActivateBody(rig->chassis->GetID());
             tile.revision=b.revision;
         }
-    }
-    void weigh(const Truck& v) {
-        if(std::abs(v.mass-kg)<.1f && infantry::length(v.centre-centre)<.0001f) return;
-        centre=v.centre;
-        kg=v.mass;
-        RefConst<Shape> shifted=new OffsetCenterOfMassShape(shell,j(centre)-shell->GetCenterOfMass());
-        system.GetBodyInterface().SetShape(chassis->GetID(),shifted,true,EActivation::Activate);
-        // Dry shell plus payload point masses about the loaded centre.
-        auto props=shell->GetMassProperties();
-        props.ScaleToMass(v.spec().dryKg);
-        props.Translate(-j(centre));
-        auto load=[&](float mass,Vec p) {
-            MassProperties point;
-            point.mMass=mass;
-            point.Translate(j(p-centre));
-            props.mInertia+=point.mInertia;
-        };
-        load(float(v.fuel)*.83f,{0,0,-1});
-        if(v.walkingKg) load(v.walkingKg,v.walkingCentre);
-        load(v.freightKg,{0,.55f,-1.55f});
-        for(int i=0;i<v.spec().capacity;++i) load(v.loads[i],v.spec().seats[i]-Vec{0,.46f,0});
-        props.mInertia(3,3)=1;
-        props.mMass=kg;
-        chassis->GetMotionProperties()->SetMassProperties(EAllowedDOFs::All,props);
     }
     explicit RigidWorld(const World& w) {
         system.Init(1024+uint(w.solids.size()),0,4096,2048,layers,layers,layers);
         terrain(w);
     }
-    // The first active tick owns the loaded mass and centre of gravity.
-    void mount(const Truck& v) {
-        spec=&v.spec();
-        StaticCompoundShapeSettings compound;
-        for(int i=0;i<v.spec().modules;++i) {
-            auto m=v.spec().shell[i];
-            compound.AddShape(j(m.center),Quat::sIdentity(),new BoxShape(j(m.half),.02f));
-        }
-        shell=compound.Create().Get();
-        chassis=add(shell,v.body.pose.o,EMotionType::Dynamic);
-        weigh(v);
-        VehicleConstraintSettings settings;
-        settings.mMaxPitchRollAngle=JPH_PI;
-        auto* drive=new WheeledVehicleControllerSettings;
-        settings.mController=drive;
-        drive->mEngine.mMinRPM=spec->idleRpm;
-        drive->mEngine.mMaxRPM=spec->maxRpm;
-        drive->mTransmission.mGearRatios.assign(spec->gears.begin(),spec->gears.end());
-        drive->mTransmission.mReverseGearRatios[0]=-spec->reverse;
-        drive->mTransmission.mShiftDownRPM=spec->idleRpm+spec->downshift*(spec->maxRpm-spec->idleRpm);
-        drive->mTransmission.mShiftUpRPM=spec->idleRpm+spec->upshift*(spec->maxRpm-spec->idleRpm);
-        drive->mDifferentials.resize(v.spec().count/2);
-        settings.mAntiRollBars.resize(v.spec().count/2);
-        for(int i=0;i<v.spec().count;++i) {
-            auto* wheel=new WheelSettingsWV;
-            wheel->mPosition=j(v.spec().mounts[i]);
-            wheel->mRadius=v.spec().radius;
-            wheel->mWidth=v.spec().width;
-            wheel->mSuspensionMinLength=spec->suspensionMin;
-            wheel->mSuspensionMaxLength=spec->suspensionMax;
-            // Size each spring for 115 mm static sag at dry weight.
-            // Payload and COM changes then compress individual corners.
-            float mass=v.spec().dryKg/v.spec().count;
-            float stiffness=mass*9.81f/spec->sag;
-            wheel->mSuspensionSpring={ESpringMode::StiffnessAndDamping,stiffness,spec->damping*std::sqrt(stiffness*mass)};
-            wheel->mInertia=.5f*v.spec().wheelKg*wheel->mRadius*wheel->mRadius;
-            wheel->mMaxSteerAngle=spec->authored ? spec->steering[i] : i<2 ? spec->maxSteer : i<4 ? v.spec().secondSteer : 0;
-            wheel->mMaxHandBrakeTorque=spec->authored ? spec->parkingTorque[i] : i<v.spec().count/2 ? 0 : v.spec().parking;
-            wheel->mMaxBrakeTorque=v.spec().brake;
-            settings.mWheels.push_back(wheel);
-            if(i%2==0) {
-                auto& axle=drive->mDifferentials[i/2];
-                auto& bar=settings.mAntiRollBars[i/2];
-                axle.mLeftWheel=bar.mLeftWheel=i;
-                axle.mRightWheel=bar.mRightWheel=i+1;
-                axle.mEngineTorqueRatio=spec->authored ? spec->driveWeights[i/2] : 2.f/v.spec().count;
-            }
-        }
-        suspension=new VehicleConstraint(*chassis,settings);
-        suspension->SetVehicleCollisionTester(new VehicleCollisionTesterCastCylinder(1));
-        suspension->SetCombineFriction([this](uint i,float& x,float& y,const Body&,const SubShapeID&) {
-            auto wheel=suspension->GetWheel(i);
-            float scale=grip[i]*road(*wheel).grip;
-            x*=scale;
-            y*=scale;
-        });
-        system.AddConstraint(suspension);
-        system.AddStepListener(suspension);
-        system.OptimizeBroadPhase();
-    }
-    ~RigidWorld() {
-        if(!suspension) return;
-        system.RemoveStepListener(suspension);
-        system.RemoveConstraint(suspension);
-    }
     // The pedestrian and handling solvers own these bodies. Mirror their
     // current solid bounds, excluding occupants and secured freight.
-    void obstacles(const World& w,const Truck& v,std::span<const Box> people) {
+    void obstacles(const World& w,const VehiclePhysics& fleet,std::span<const Box> people) {
         auto& api=system.GetBodyInterface();
         std::size_t n=0;
         auto proxy=[&](Vec p,Vec h,float yaw) {
@@ -247,7 +131,8 @@ struct RigidWorld {
                 api.SetShape(id,new BoxShape(j(h),0),false,EActivation::DontActivate);
             api.SetPositionAndRotationWhenChanged(id,j(p),q,EActivation::DontActivate);
         };
-        for(int i=0;i<int(w.dynamic.size());++i) if(i!=v.cargo) {
+        for(int i=0;i<int(w.dynamic.size());++i) if(i!=fleet.truck.cargo && std::none_of(fleet.others.begin(),fleet.others.end(),
+            [i](const Truck& other){return i==other.cargo;})) {
             auto& o=w.dynamic[i];
             proxy(o.center,o.half,o.yaw);
         }
@@ -258,89 +143,218 @@ struct RigidWorld {
             proxies.pop_back();
         }
     }
-    void advance(Truck& v,DriveInput in) {
-        weigh(v);
-        auto& controller=*static_cast<WheeledVehicleController*>(suspension->GetController());
-        auto& engine=controller.GetEngine();
-        auto& gearbox=controller.GetTransmission();
-        // Bias towards the slower wheels progressively, avoiding a near
-        // binary torque switch on small speed differences in corners.
-        float bias=v.locked ? 1.30f : 2.5f;
-        controller.SetDifferentialLimitedSlipRatio(bias);
-        for(auto& diff:controller.GetDifferentials()) {
-            diff.mDifferentialRatio=v.spec().finalDrive*(v.low ? v.spec().reduction : 1);
-            diff.mLimitedSlipRatio=bias;
+    // A stable constraint owner per chassis, all sharing the same terrain and solver.
+    struct Rig {
+        RigidWorld& world;
+        PhysicsSystem& system;
+        Soil*& soil;
+        explicit Rig(RigidWorld& w) : world(w),system(w.system),soil(w.soil) {}
+        RefConst<Shape> shell;
+        Body* chassis{};
+        Ref<VehicleConstraint> suspension;
+        float kg{};
+        Vec centre{};
+
+        std::array<float,8> grip{};
+        bool soft{};
+        int stalled{};
+        // Match road forces and deformation to the same physical contact.
+        bool onSoil(const Wheel& wheel) const {
+            if(!soil || !wheel.HasContact() || wheel.GetContactNormal().GetY()<=.55f) return false;
+            auto p=read(wheel.GetContactPosition());
+            if(!soil->area.contains(p.x,p.z)) return false;
+            auto& a=soil->area;
+            int tile=int((p.z-a.z)/8)*a.columns+int((p.x-a.x)/8);
+            return world.patches[tile].id==wheel.GetContactBodyID();
         }
-        engine.mMaxTorque=v.running ? v.spec().torque*v.condition[1] : 0;
-        bool engaged=v.running && v.direction;
-        gearbox.mMode=engaged && v.direction>0 ? ETransmissionMode::Auto : ETransmissionMode::Manual;
-        if(!engaged || v.direction<0) gearbox.Set(engaged ? -1 : 0,engaged ? 1.f : 0.f);
-        else if(gearbox.GetCurrentGear()<0) gearbox.Set(1,1);
-        float pedal=engaged ? saturate(in.throttle)*v.direction : 0;
-        // Under sustained wheelspin, RPM can stay above the normal
-        // downshift threshold even when the chassis has stopped.
-        int spinning=0;
-        for(int i=0;i<v.spec().count;++i)
-            spinning+=v.wheels[i].contact && v.wheels[i].slip>.5f;
-        bool recover=pedal>.5f && !v.park && !in.handbrake && !in.brake && v.speed()<.7f &&
-                     spinning>=2 && gearbox.GetCurrentGear()>1 && gearbox.GetClutchFriction()>.95f;
-        stalled=recover ? stalled+1 : 0;
-        if(stalled>=45) {
-            gearbox.Set(gearbox.GetCurrentGear()-1,1.f);
-            stalled=0;
+        VehicleSpec const* spec{};
+        Road road(const Wheel& wheel) const {
+            if(!onSoil(wheel)) return Road::sample({},nullptr);
+            float force=load(wheel);
+            float pressure=.001f*force/(spec->width*spec->patchLength(force,soft));
+            return Road::sample(read(wheel.GetContactPosition()),soil,pressure);
         }
-        float assist=v.spec().speedAssist ? 1/(1+.055f*v.speed()) : 1;
-        v.steer+=std::clamp(std::clamp(in.steer,-1.f,1.f)*assist-v.steer,-.032f,.032f);
-        soft=v.soft;
-        float resistance=0;
-        for(int i=0;i<v.spec().count;++i) {
-            grip[i]=.18f+.82f*v.condition[3+i];
-            auto& wheel=*suspension->GetWheel(i);
-            if(wheel.HasContact()) resistance+=road(wheel).resistance*load(wheel)/(kg*9.81f);
+        float load(const Wheel& wheel) const {
+            return std::clamp(wheel.GetSuspensionLambda()/.0025f,0.f,kg*9.81f);
         }
-        controller.SetDriverInput(pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
-        if(v.running || in.brake || v.speed()>.05f) system.GetBodyInterface().ActivateBody(chassis->GetID());
-        workStats.rolling=resistance;
-        workStats.throttle=pedal;
-        workStats.wheelCount=v.spec().count;
-        Vec previous=v.body.velocity;
-        Vec planar={previous.x,0,previous.z};
-        // Ploughing load on the belly increases as clearance disappears.
-        if(soil) for(float z:{-spec->bellyLength,0.f,spec->bellyLength}) {
-            Vec belly=v.body.pose.point({0,spec->bellyHeight,z});
-            if(soil->area.contains(belly.x,belly.z))
-                resistance+=.16f*saturate((soil->ground(belly.x,belly.z)+.025f-belly.y)/.025f);
+        void weigh(const Truck& v) {
+            if(std::abs(v.mass-kg)<.1f && infantry::length(v.centre-centre)<.0001f) return;
+            centre=v.centre;
+            kg=v.mass;
+            RefConst<Shape> shifted=new OffsetCenterOfMassShape(shell,j(centre)-shell->GetCenterOfMass());
+            system.GetBodyInterface().SetShape(chassis->GetID(),shifted,true,EActivation::Activate);
+            // Dry shell plus payload point masses about the loaded centre.
+            auto props=shell->GetMassProperties();
+            props.ScaleToMass(v.spec().dryKg);
+            props.Translate(-j(centre));
+            auto load=[&](float mass,Vec p) {
+                MassProperties point;
+                point.mMass=mass;
+                point.Translate(j(p-centre));
+                props.mInertia+=point.mInertia;
+            };
+            load(float(v.fuel)*.83f,{0,0,-1});
+            if(v.walkingKg) load(v.walkingKg,v.walkingCentre);
+            load(v.freightKg,{0,.55f,-1.55f});
+            for(int i=0;i<v.spec().capacity;++i) load(v.loads[i],v.spec().seats[i]-Vec{0,.46f,0});
+            props.mInertia(3,3)=1;
+            props.mMass=kg;
+            chassis->GetMotionProperties()->SetMassProperties(EAllowedDOFs::All,props);
         }
-        workStats.belly=resistance-workStats.rolling;
-        if(infantry::length(planar)>.08f)
-            chassis->AddForce(j(infantry::unit(planar)*(-kg*9.81f*resistance)));
-        if(system.Update(.01f,4,&temp,&jobs)!=EPhysicsUpdateError::None)
-            throw std::runtime_error("Rigid world contact capacity");
-        v.body={frame(chassis->GetWorldTransform()),read(chassis->GetLinearVelocity()),read(chassis->GetAngularVelocity())};
-        v.shock=infantry::length(previous-v.body.velocity);
-        v.rpm=v.running ? engine.GetCurrentRPM() : 0;
-        v.gear=gearbox.GetCurrentGear();
-        for(int i=0;i<v.spec().count;++i) {
-            auto wheel=static_cast<const WheelWV*>(suspension->GetWheel(i));
-            auto& sample=workStats.wheels[i];
-            sample={};
-            if(wheel->HasContact()) {
-                Vec at=read(wheel->GetContactPosition());
-                auto surface=road(*wheel);
-                bool ground=onSoil(*wheel);
-                auto n=ground ? soil->sample(at) : SoilNode{};
-                float force=load(*wheel);
-                float patch=spec->patchLength(force,soft);
-                auto relative=chassis->GetPointVelocity(wheel->GetContactPosition())-wheel->GetContactPointVelocity();
-                float slip=std::abs(wheel->GetAngularVelocity()*spec->radius-relative.Dot(wheel->GetContactLongitudinal()));
-                sample={force,surface.grip*grip[i],surface.resistance,.001f*force/(patch*spec->width),
-                        patch,slip,at.x,at.z,n.depth,n.packing,n.churn,ground ? int(soil->area.material(at.x,at.z)) : 0};
-                if(ground) soil->submit({at,read(wheel->GetContactLongitudinal()),patch,spec->width,force,slip,.01f});
+        // The first active tick owns the loaded mass and centre of gravity.
+        void mount(const Truck& v) {
+            spec=&v.spec();
+            StaticCompoundShapeSettings compound;
+            for(int i=0;i<v.spec().modules;++i) {
+                auto m=v.spec().shell[i];
+                compound.AddShape(j(m.center),Quat::sIdentity(),new BoxShape(j(m.half),.02f));
             }
-            v.wheels[i]={frame(suspension->GetWheelWorldTransform(i,Vec3::sAxisX(),Vec3::sAxisY())),
-                wheel->GetSuspensionLength(),wheel->mLongitudinalSlip,wheel->mLateralSlip,wheel->HasContact()};
+            shell=compound.Create().Get();
+            chassis=world.add(shell,v.body.pose.o,EMotionType::Dynamic,Quat::sRotation(Vec3::sAxisY(),std::atan2(v.body.pose.z.x,v.body.pose.z.z)));
+            weigh(v);
+            VehicleConstraintSettings settings;
+            settings.mMaxPitchRollAngle=JPH_PI;
+            auto* drive=new WheeledVehicleControllerSettings;
+            settings.mController=drive;
+            drive->mEngine.mMinRPM=spec->idleRpm;
+            drive->mEngine.mMaxRPM=spec->maxRpm;
+            drive->mTransmission.mGearRatios.assign(spec->gears.begin(),spec->gears.end());
+            drive->mTransmission.mReverseGearRatios[0]=-spec->reverse;
+            drive->mTransmission.mShiftDownRPM=spec->idleRpm+spec->downshift*(spec->maxRpm-spec->idleRpm);
+            drive->mTransmission.mShiftUpRPM=spec->idleRpm+spec->upshift*(spec->maxRpm-spec->idleRpm);
+            drive->mDifferentials.resize(v.spec().count/2);
+            settings.mAntiRollBars.resize(v.spec().count/2);
+            for(int i=0;i<v.spec().count;++i) {
+                auto* wheel=new WheelSettingsWV;
+                wheel->mPosition=j(v.spec().mounts[i]);
+                wheel->mRadius=v.spec().radius;
+                wheel->mWidth=v.spec().width;
+                wheel->mSuspensionMinLength=spec->suspensionMin;
+                wheel->mSuspensionMaxLength=spec->suspensionMax;
+                // Size each spring for 115 mm static sag at dry weight.
+                // Payload and COM changes then compress individual corners.
+                float mass=v.spec().dryKg/v.spec().count;
+                float stiffness=mass*9.81f/spec->sag;
+                wheel->mSuspensionSpring={ESpringMode::StiffnessAndDamping,stiffness,spec->damping*std::sqrt(stiffness*mass)};
+                wheel->mInertia=.5f*v.spec().wheelKg*wheel->mRadius*wheel->mRadius;
+                wheel->mMaxSteerAngle=spec->authored ? spec->steering[i] : i<2 ? spec->maxSteer : i<4 ? v.spec().secondSteer : 0;
+                wheel->mMaxHandBrakeTorque=spec->authored ? spec->parkingTorque[i] : i<v.spec().count/2 ? 0 : v.spec().parking;
+                wheel->mMaxBrakeTorque=v.spec().brake;
+                settings.mWheels.push_back(wheel);
+                if(i%2==0) {
+                    auto& axle=drive->mDifferentials[i/2];
+                    auto& bar=settings.mAntiRollBars[i/2];
+                    axle.mLeftWheel=bar.mLeftWheel=i;
+                    axle.mRightWheel=bar.mRightWheel=i+1;
+                    axle.mEngineTorqueRatio=spec->authored ? spec->driveWeights[i/2] : 2.f/v.spec().count;
+                }
+            }
+            suspension=new VehicleConstraint(*chassis,settings);
+            suspension->SetVehicleCollisionTester(new VehicleCollisionTesterCastCylinder(1));
+            suspension->SetCombineFriction([this](uint i,float& x,float& y,const Body&,const SubShapeID&) {
+                auto wheel=suspension->GetWheel(i);
+                float scale=grip[i]*road(*wheel).grip;
+                x*=scale;
+                y*=scale;
+            });
+            system.AddConstraint(suspension);
+            system.AddStepListener(suspension);
+
         }
-    }
+        ~Rig() {
+            if(!suspension) return;
+            system.RemoveStepListener(suspension);
+            system.RemoveConstraint(suspension);
+        }
+        void input(Truck& v,DriveInput in) {
+            weigh(v);
+            auto& controller=*static_cast<WheeledVehicleController*>(suspension->GetController());
+            auto& engine=controller.GetEngine();
+            auto& gearbox=controller.GetTransmission();
+            // Bias towards the slower wheels progressively, avoiding a near
+            // binary torque switch on small speed differences in corners.
+            float bias=v.locked ? 1.30f : 2.5f;
+            controller.SetDifferentialLimitedSlipRatio(bias);
+            for(auto& diff:controller.GetDifferentials()) {
+                diff.mDifferentialRatio=v.spec().finalDrive*(v.low ? v.spec().reduction : 1);
+                diff.mLimitedSlipRatio=bias;
+            }
+            engine.mMaxTorque=v.running ? v.spec().torque*v.condition[1] : 0;
+            bool engaged=v.running && v.direction;
+            gearbox.mMode=engaged && v.direction>0 ? ETransmissionMode::Auto : ETransmissionMode::Manual;
+            if(!engaged || v.direction<0) gearbox.Set(engaged ? -1 : 0,engaged ? 1.f : 0.f);
+            else if(gearbox.GetCurrentGear()<0) gearbox.Set(1,1);
+            float pedal=engaged ? saturate(in.throttle)*v.direction : 0;
+            // Under sustained wheelspin, RPM can stay above the normal
+            // downshift threshold even when the chassis has stopped.
+            int spinning=0;
+            for(int i=0;i<v.spec().count;++i)
+                spinning+=v.wheels[i].contact && v.wheels[i].slip>.5f;
+            bool recover=pedal>.5f && !v.park && !in.handbrake && !in.brake && v.speed()<.7f &&
+                         spinning>=2 && gearbox.GetCurrentGear()>1 && gearbox.GetClutchFriction()>.95f;
+            stalled=recover ? stalled+1 : 0;
+            if(stalled>=45) {
+                gearbox.Set(gearbox.GetCurrentGear()-1,1.f);
+                stalled=0;
+            }
+            float assist=v.spec().speedAssist ? 1/(1+.055f*v.speed()) : 1;
+            v.steer+=std::clamp(std::clamp(in.steer,-1.f,1.f)*assist-v.steer,-.032f,.032f);
+            soft=v.soft;
+            float resistance=0;
+            for(int i=0;i<v.spec().count;++i) {
+                grip[i]=.18f+.82f*v.condition[3+i];
+                auto& wheel=*suspension->GetWheel(i);
+                if(wheel.HasContact()) resistance+=road(wheel).resistance*load(wheel)/(kg*9.81f);
+            }
+            controller.SetDriverInput(pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
+            if(v.running || in.brake || v.speed()>.05f) system.GetBodyInterface().ActivateBody(chassis->GetID());
+            workStats.rolling=resistance;
+            workStats.throttle=pedal;
+            workStats.wheelCount=v.spec().count;
+            Vec previous=v.body.velocity;
+            Vec planar={previous.x,0,previous.z};
+            // Ploughing load on the belly increases as clearance disappears.
+            if(soil) for(float z:{-spec->bellyLength,0.f,spec->bellyLength}) {
+                Vec belly=v.body.pose.point({0,spec->bellyHeight,z});
+                if(soil->area.contains(belly.x,belly.z))
+                    resistance+=.16f*saturate((soil->ground(belly.x,belly.z)+.025f-belly.y)/.025f);
+            }
+            workStats.belly=resistance-workStats.rolling;
+            if(infantry::length(planar)>.08f)
+                chassis->AddForce(j(infantry::unit(planar)*(-kg*9.81f*resistance)));
+        }
+        void readback(Truck& v) {
+            auto& controller=*static_cast<WheeledVehicleController*>(suspension->GetController());
+            auto& engine=controller.GetEngine();
+            auto& gearbox=controller.GetTransmission();
+            auto previous=v.body.velocity;
+            v.body={frame(chassis->GetWorldTransform()),read(chassis->GetLinearVelocity()),read(chassis->GetAngularVelocity())};
+            v.shock=infantry::length(previous-v.body.velocity);
+            v.rpm=v.running ? engine.GetCurrentRPM() : 0;
+            v.gear=gearbox.GetCurrentGear();
+            for(int i=0;i<v.spec().count;++i) {
+                auto wheel=static_cast<const WheelWV*>(suspension->GetWheel(i));
+                auto& sample=workStats.wheels[i];
+                sample={};
+                if(wheel->HasContact()) {
+                    Vec at=read(wheel->GetContactPosition());
+                    auto surface=road(*wheel);
+                    bool ground=onSoil(*wheel);
+                    auto n=ground ? soil->sample(at) : SoilNode{};
+                    float force=load(*wheel);
+                    float patch=spec->patchLength(force,soft);
+                    auto relative=chassis->GetPointVelocity(wheel->GetContactPosition())-wheel->GetContactPointVelocity();
+                    float slip=std::abs(wheel->GetAngularVelocity()*spec->radius-relative.Dot(wheel->GetContactLongitudinal()));
+                    sample={force,surface.grip*grip[i],surface.resistance,.001f*force/(patch*spec->width),
+                            patch,slip,at.x,at.z,n.depth,n.packing,n.churn,ground ? int(soil->area.material(at.x,at.z)) : 0};
+                    if(ground) soil->submit({at,read(wheel->GetContactLongitudinal()),patch,spec->width,force,slip,.01f});
+                }
+                v.wheels[i]={frame(suspension->GetWheelWorldTransform(i,Vec3::sAxisX(),Vec3::sAxisY())),
+                    wheel->GetSuspensionLength(),wheel->mLongitudinalSlip,wheel->mLateralSlip,wheel->HasContact()};
+            }
+        }
+    };
+    std::vector<std::unique_ptr<Rig>> rigs;
 };
 VehiclePhysics::VehiclePhysics()=default;
 VehiclePhysics::~VehiclePhysics()=default;
@@ -354,9 +368,13 @@ void VehiclePhysics::prepare(const World& w) {
 }
 
 void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> people) {
-    auto& v=truck;
     if(!enabled) return;
-    auto started=std::chrono::steady_clock::now();
+    if(others.empty()) return advance(w,{&in,1},people);
+    std::vector<DriveInput> controls(size());
+    controls.front()=in;
+    advance(w,controls,people);
+}
+static void controls(const World& w,Truck& v,DriveInput& in) {
     // A sustained opposite pedal first stops the vehicle, then changes direction.
     if(in.reverse || in.throttle>0) {
         int requested=in.reverse ? -1 : 1;
@@ -381,15 +399,8 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
     if(in.parking) v.park=!v.park;
     if(in.camera && w.externalCamera) v.external=!v.external;
     if(v.fuel<=0 || v.condition[1]<=0 || v.condition[0]<=0) v.running=false;
-    if(!runtime || !runtime->chassis) {
-        if(v.park && !v.running && v.condition[2]==1) return;
-        prepare(w);
-        runtime->mount(v);
-    }
-    { ScopeTime t{workStats.collision}; runtime->sync(w.terrain.soil); }
-    runtime->obstacles(w,v,people);
-    { ScopeTime t{workStats.solve}; runtime->advance(v,in); }
-    vehicleStepMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
+}
+static void consume(Truck& v,const DriveInput& in) {
     const auto& engine=v.spec();
     if(v.running) v.chargeAh=std::min(engine.capacityAh,v.chargeAh+engine.chargeA*.01f/3600);
     float target=v.running ? engine.operatingC : engine.ambientC;
@@ -397,5 +408,38 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
     float burn=v.running ? (engine.idleLph+(engine.loadedLph-engine.idleLph)*
         saturate(in.throttle)*saturate(v.rpm/engine.maxRpm))/3600.f : 0;
     v.fuel=std::max(0.,v.fuel-.01f*(burn+engine.leak*(1-v.condition[2])));
+}
+void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::span<const Box> people) {
+    if(!enabled || inputs.size()!=size()) throw std::logic_error("Vehicle input count");
+    auto started=std::chrono::steady_clock::now();
+    bool awake=runtime && !runtime->rigs.empty();
+    for(size_t i=0;i<size();++i) {
+        auto& v=at(i);
+        controls(w,v,inputs[i]);
+        awake|=!v.park || v.running || v.condition[2]!=1;
+    }
+    if(!awake) return;
+    prepare(w);
+    if(runtime->rigs.empty()) {
+        for(size_t i=0;i<size();++i) {
+            auto rig=std::make_unique<RigidWorld::Rig>(*runtime);
+            rig->mount(at(i));
+            runtime->rigs.push_back(std::move(rig));
+        }
+        runtime->system.OptimizeBroadPhase();
+    }
+    { ScopeTime t{workStats.collision}; runtime->sync(w.terrain.soil); }
+    runtime->obstacles(w,*this,people);
+    {
+        ScopeTime t{workStats.solve};
+        for(size_t i=size();i--;) runtime->rigs[i]->input(at(i),inputs[i]);
+        if(runtime->system.Update(.01f,4,&runtime->temp,&runtime->jobs)!=EPhysicsUpdateError::None)
+            throw std::runtime_error("Rigid world contact capacity");
+        for(size_t i=size();i--;) {
+            runtime->rigs[i]->readback(at(i));
+            consume(at(i),inputs[i]);
+        }
+    }
+    vehicleStepMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
 }
 }

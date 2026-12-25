@@ -8,6 +8,7 @@
 namespace top::range {
 struct PanelState {
     Inventory kit;
+    std::string objective{};
     bool nearCrate{},loading{},ground{};
     Nearby nearby{};
     static constexpr Store garments[]{Store::none,Store::jacket,Store::carrier,Store::ruck};
@@ -54,8 +55,7 @@ struct PanelState {
             if(ground) return nearby.contains(id);
             if(nearby.sharedPack>=0) return true;
             if(!nearCrate) return false;
-            auto kind=kit.kind(id);
-            int group=kit.holdsAmmo(id) ? 1 : (kind==Item::aid || supplyItem(kind)) ? 2 : 3;
+            int group=kit.holdsAmmo(id) ? 1 : (kit.pouch(id) || kit.treatments(id)) ? 2 : 3;
             if(filter && group!=filter) return false;
         }
         for(int i=0;i<id;++i) if(sameStack(i,id)) return false;

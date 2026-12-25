@@ -10,7 +10,7 @@ struct Hit {
     float distance=-1;
     Surface surface{};
     infantry::Contact body{};
-    int object=-1,vehiclePart=-1;
+    int object=-1,vehiclePart=-1,vehicleHost=0;
 };
 
 // Non-owning view, valid for the current stage. Scenery wins equal distances.
@@ -22,6 +22,7 @@ struct Queries {
     const Truck* vehicle{};
 
     const Soil* surface{};
+    std::span<const Truck> extra{};
     float scenery(Vec eye,Vec direction,float limit,float minimum=0,Surface* type=nullptr) const {
         float d=geometry.trace(eye,direction,limit,minimum,type);
         if(auto soil=surface ? surface : world.terrain.soil) {
@@ -39,12 +40,14 @@ struct Queries {
             if(d>=0 && (result.distance<0 || d<result.distance))
                 result={d,o.has(storage) && !o.owner ? Surface::crate : Surface::ordinary,{},i};
         }
-        if(auto truck=vehicle ? vehicle : world.truck) {
+        auto test=[&](const Truck* truck) {
             int part=-1;
             float d=truck->trace(origin,dir,limit,minimum,part);
             if(d>=0 && (result.distance<0 || d<result.distance))
-                result={d,Surface::ordinary,{},-1,part};
-        }
+                result={d,Surface::ordinary,{},-1,part,truck->host};
+        };
+        if(auto truck=vehicle ? vehicle : world.truck) test(truck);
+        for(auto& other:extra.empty()?world.otherVehicles:extra) test(&other);
         if(!actors.bodies.empty()) {
             infantry::Contact body;
             for(auto& candidate:actors.bodies)
@@ -62,6 +65,10 @@ struct Queries {
         if(auto truck=vehicle ? vehicle : world.truck) {
             int part;
             if(truck->trace(eye,offset*(1/length),length+margin,0,part)>=0) return true;
+        }
+        for(auto& other:extra.empty()?world.otherVehicles:extra) {
+            int part;
+            if(other.trace(eye,offset*(1/length),length+margin,0,part)>=0) return true;
         }
         // The receiver and barrel run parallel to the view, offset from
         // the eye. Give this segment width, including at the edge of cover.

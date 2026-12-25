@@ -44,8 +44,8 @@ constexpr Capabilities loadout{bit(Store::head)|bit(Store::eyes)|bit(Store::radi
     bit(Store::primary)|bit(Store::observer)|bit(Store::jacket)|bit(Store::carrier)|bit(Store::ruck)};
 constexpr Capabilities carbineSlots{bit(Store::optic)|bit(Store::muzzle)|bit(Store::rail)|bit(Store::well)};
 // Behaviour and fallback art roles only. Multiple definitions may share a role.
-enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,ammoBox,pressure,tourniquet,splint,seal,count };
-constexpr bool supplyItem(Item k) { return k==Item::dressing || (k>=Item::pressure && k<Item::count); }
+enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,ammoBox,pressure,tourniquet,splint,seal,generic,count };
+constexpr bool supplyItem(Item k) { return k==Item::dressing || (k>=Item::pressure && k<Item::generic); }
 enum class Calibre { none,rifle };
 struct ItemInfo {
     const char* name;
@@ -61,6 +61,9 @@ struct ItemInfo {
     int interval=12,reload=150;
     std::array<float,3> speed{0,420,420};
     std::array<int,3> mass{0,12,12};
+    unsigned treatments{};
+    bool medicalOnly{},fitsWell{};
+    float attachmentRecoil=1;
 };
 inline constexpr ItemInfo fixtureItems[]={
     {"Rifle magazine",5,110,Store::none,0,0,true,false,0,20,Calibre::rifle},
@@ -77,7 +80,7 @@ inline constexpr ItemInfo fixtureItems[]={
     {"Field vest",25,1450,Store::carrier,50,0},
     {"Field backpack",42,1350,Store::ruck,120,100},
     {"Ammo box",8,95,Store::none,0,0,true,false,0,60,Calibre::rifle},
-    {"Pressure dressing",3,110},{"Tourniquet",2,75},{"Splint",3,125},{"Chest seal",1,30}
+    {"Pressure dressing",3,110},{"Tourniquet",2,75},{"Splint",3,125},{"Chest seal",1,30},{"Item",1,1}
 };
 static_assert(std::size(fixtureItems)==int(Item::count));
 inline auto items=std::to_array(fixtureItems);
@@ -230,7 +233,21 @@ public:
         return (s.slot==Store::crate && s.host<0) || owner(s)>=0 ? capabilities(s.host).litres10 : 0;
     }
     bool holdsAmmo(int id) const { return valid(id) && info(id).rounds>0; }
-    bool magazine(int id) const { return valid(id) && kind(id)==Item::mag; }
+    bool magazine(int id) const { return valid(id) && (plan ? info(id).fitsWell : kind(id)==Item::mag); }
+    bool pouch(int id) const { return valid(id) && (plan ? info(id).medicalOnly : kind(id)==Item::aid); }
+    unsigned treatments(int id) const {
+        if(!valid(id)) return 0;
+        return plan ? info(id).treatments : supplyItem(kind(id)) ? 1u<<unsigned(kind(id)) : 0;
+    }
+    float recoil(int weapon,bool supported) const {
+        float scale=1;
+        for(auto mount:{Store::optic,Store::muzzle,Store::rail}) {
+            int id=first({mount,weapon});
+            if(id<0 || (mount==Store::rail && !supported)) continue;
+            scale*=plan ? info(id).attachmentRecoil : mount==Store::muzzle ? .78f : mount==Store::rail ? .88f : 1.f;
+        }
+        return scale;
+    }
     const AmmoStore& ammoStore(int id) const {
         for(auto& m:ammunition) if(m.id==id) return m;
         throw std::logic_error("Missing ammunition component");
@@ -300,7 +317,7 @@ public:
         return offset<m.count ? appearance(m.order[m.count-offset-1]) : Ammo::empty;
     }
     int grams(int id) const {
-        if(kind(id)==Item::aid) {
+        if(pouch(id)) {
             int mass=info(id).grams;
             for(int i=0;i<count();++i) if(where(i)==contentsOf(id)) mass+=info(i).grams;
             return mass;

@@ -11,7 +11,7 @@ helmet example, the helicopter powertrain bench and current limits.
 
 The base game has two choices in Play. **Koivu** is the first playable part of
 Meridia. **Test range** is the flat equipment, movement and vehicle test zone.
-Mods can add missions to the same list. See [the migration status](docs/MIGRATION.md)
+Mods and Missions can add missions to the same list. Copy the [Outpost template](tools/templates/Outpost) into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [the migration status](docs/MIGRATION.md)
 for supported components and remaining limits.
 
 Run `.\Windows-Test.bat benchmark` for the [automatic 1080p performance check](docs/WINDOWS.md#automatic-benchmark).

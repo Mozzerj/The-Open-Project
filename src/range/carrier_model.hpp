@@ -6,7 +6,7 @@
 
 namespace top::range {
 template<class Emit>
-inline void appendVehicleParts(const RigidAsset& asset,Emit emit,const Truck& v,bool distant,const Mesh& tyre) {
+inline void appendVehicleParts(const RigidAsset& asset,Emit emit,const Truck& v,bool distant,const Mesh& tyre,const SessionAssets& resources=top::range::resources) {
     auto draw=[&](const std::string& name,infantry::Frame frame) {
         auto part=asset.parts.find(name);
         if(part==asset.parts.end()) return false;

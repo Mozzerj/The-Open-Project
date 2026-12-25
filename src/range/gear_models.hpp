@@ -119,6 +119,7 @@ inline Mesh looseModel(Item item) {
             m.oval({x,0,.081f},{.024f,.024f,.011f},glass);
         }
         break;
+    case Item::generic: m.box({},{.08f,.05f,.10f},olive); break;
     case Item::rifle: case Item::count: break;
     }
     return std::move(m.part.mesh);

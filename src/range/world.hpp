@@ -2,6 +2,7 @@
 // It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
 #include "physical_objects.hpp"
+#include "mission_script.hpp"
 #include "traversal.hpp"
 #include "forest.hpp"
 #include <span>
@@ -42,6 +43,7 @@ struct DayCycle {
 };
 struct World {
     DayCycle daylight{};
+    std::shared_ptr<const MissionProgram> script;
     // A small deterministic mission timeline. Only validated actions cross
     // this boundary. No file, process or native access during simulation.
     struct Order {
@@ -57,6 +59,8 @@ struct World {
     Vec start{0,0,18};
     float heading{};
     Truck initialVehicle{};
+    std::shared_ptr<const std::vector<Truck>> spawns;
+    std::span<const Truck> otherVehicles{};
     const Truck* truck{};
     bool injuryDrill{};
     bool basicCare=true;
@@ -77,6 +81,7 @@ struct World {
     }
     bool clear(Vec p, float height) const {
         if(truck && truck->touches(p,height)) return false;
+        for(auto& v:otherVehicles) if(v.touches(p,height)) return false;
         if (std::abs(p.x)>terrain.limit || std::abs(p.z)>terrain.limit) return false;
         for(auto& o:dynamic) if(o.touches(p,height)) return false;
         for (const auto& b : solids)

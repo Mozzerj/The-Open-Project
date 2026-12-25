@@ -14,6 +14,7 @@ namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
 static_assert(Projectiles{}.rounds.size()*Rifle::minimumInterval>=Projectiles::lifetime);
 struct RangeState {
+    MissionScript script;
     Soil soil;
     VehiclePhysics vehicles;
     Rescues rescues;
@@ -23,7 +24,7 @@ struct RangeState {
     Inventory inventory;
     Result lastTransfer{};
     Hit interactionHit(const World& world,const Sight& geometry) const {
-        return Queries{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil}.trace(player.camera(),player.gaze(),2.15f);
+        return Queries{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil,vehicles.others}.trace(player.camera(),player.gaze(),2.15f);
     }
     bool crateInReach(const World& world,const Sight& geometry) const {
         auto hit=interactionHit(world,geometry);
@@ -52,7 +53,7 @@ struct RangeState {
         return access;
     }
     GroundItems loose(const World& world,const Sight& geometry) const {
-        return {player,inventory,{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil}};
+        return {player,inventory,{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil,vehicles.others}};
     }
     Projectiles flight;
     infantry::Actors actors;
@@ -143,6 +144,7 @@ struct RangeState {
         player.yaw=w.heading;
         vehicles.enabled=w.vehicles;
         vehicles.truck=w.initialVehicle;
+        if(w.spawns) vehicles.others=*w.spawns;
         vehicles.prepare(w);
     }
     explicit RangeState(Batch* workers=nullptr,bool casualty=false) : inventory(casualty),actors(workers,casualty,inventory) {}
@@ -158,8 +160,10 @@ struct RangeState {
         flight.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
             if(hit.vehiclePart>=0) {
-                auto& part=vehicles.truck.condition.at(hit.vehiclePart);
-                part=saturate(part-infantry::length(velocity)*(hit.vehiclePart==0 ? vehicles.truck.spec().hullDamage : vehicles.truck.spec().moduleDamage));
+                auto& target=hit.vehicleHost==vehicles.truck.host ? vehicles.truck :
+                    vehicles.others.at(std::size_t(hit.vehicleHost-Truck::id-1));
+                auto& part=target.condition.at(hit.vehiclePart);
+                part=saturate(part-infantry::length(velocity)*(hit.vehiclePart==0 ? target.spec().hullDamage : target.spec().moduleDamage));
             }
             if(hit.body) {
                 float cover=geometry.trace(point,dir,2.f);
@@ -179,8 +183,16 @@ struct RangeState {
     bool tick(const World& scene,const Sight& geometry,Input in,
               std::span<const infantry::MotionOrder> orders={}) {
         if(in.keys&~validKeys) return false;
-        if(in.keys&reset) nextOrder=0;
-        else if(scene.timeline) {
+        if(in.keys&reset) { nextOrder=0; script={}; }
+        else if(scene.script) {
+            auto p=player.feet;
+            script.advance(*scene.script,{double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0});
+            int flags=script.commands;
+            if(flags&3) in.toggleInfantry=actors.active!=bool(flags&2);
+            if(flags&12) in.toggleFreeze=actors.frozen!=bool(flags&8);
+        }
+        // Explicit timeline overrides win over a preset's start callback.
+        if(!(in.keys&reset) && scene.timeline) {
             while(nextOrder<scene.timeline->size() && scene.timeline->at(nextOrder).tick<=contacts.tick) {
                 const auto& order=scene.timeline->at(nextOrder++);
                 if(order.target==World::Order::infantry) in.toggleInfantry=actors.active!=order.enabled;
@@ -189,14 +201,16 @@ struct RangeState {
         }
         if(objects.empty() || (in.keys&reset)) objects=scene.initial;
         std::optional<World> live;
-        if(in.keys&reset) { vehicles={}; soil={}; vehicles.truck=scene.initialVehicle; }
+        if(in.keys&reset) { vehicles={}; soil={}; vehicles.truck=scene.initialVehicle;
+            if(scene.spawns) vehicles.others=*scene.spawns;
+        }
         if(soil.area.surfaces.empty()) soil.area=scene.soilArea;
         vehicles.enabled=scene.vehicles;
         if(vehicles.enabled || !objects.empty() || !soil.area.surfaces.empty()) {
             live.emplace(scene);
             live->dynamic=objects;
             if(!soil.area.surfaces.empty()) live->terrain.soil=&soil;
-            if(vehicles.enabled) live->truck=&vehicles.truck;
+            if(vehicles.enabled) { live->truck=&vehicles.truck; live->otherVehicles=vehicles.others; }
         }
         const World& world=live ? *live : scene;
         if(!inventory.hasRifle()) in.selectRifle=false;

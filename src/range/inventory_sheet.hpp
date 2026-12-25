@@ -119,7 +119,7 @@ class InventorySheet : public KitArt {
             outline(x+6,268,s.backWidth-6,42,edge);
             line(x+14,289,x+19,284,1.5f,accent);
             line(x+14,289,x+19,294,1.5f,accent);
-            text(x+24,294,s.kit.kind(dest.host)==Item::aid ? "Back" : s.ground ? "Ground" : s.label(),12,accent,true);
+            text(x+24,294,s.kit.pouch(dest.host) ? "Back" : s.ground ? "Ground" : s.label(),12,accent,true);
             text(x+92,282,s.kit.info(s.kit.owner(dest)).name,18,white,true);
             text(x+92,306,decimal(volume)+" / "+decimal(limit)+" L",15,dim);
         } else if(worn>=0) {
@@ -166,7 +166,7 @@ class InventorySheet : public KitArt {
                 text(x+213,y+44,std::to_string(s.kit.rounds(id))+" / "+std::to_string(s.kit.info(id).rounds),15,white);
             } else if(s.kit.info(id).litres10) {
                 auto store=contentsOf(id);
-                if((!c && !inside) || (kind==Item::aid && s.opened!=store)) {
+                if((!c && !inside) || (s.kit.pouch(id) && s.opened!=store)) {
                     if(s.column==store) box(x+s.openX,y+14,s.openWidth,37,focus);
                     line(x+282,y+28,x+286,y+32,1.3f,accent);
                     line(x+286,y+32,x+282,y+36,1.3f,accent);
@@ -220,6 +220,7 @@ class InventorySheet : public KitArt {
         else if(s.hover>=0 && s.kit.kind(s.hover)==Item::brake) message="Muzzle brake    /    Less recoil, longer barrel clearance";
         else if(s.hover>=0 && s.kit.kind(s.hover)==Item::grip) message="Vertical grip    /    Reduced recoil from the support hand";
         else if(s.hover>=0 && s.kit.kind(s.hover)==Item::reflex) message="Reflex sight    /    Unmagnified red dot";
+        else if(!s.objective.empty()) message=s.objective;
         else { message="Drag a header to move gear with its contents. Drag a magazine to the carbine to load."; colour=dim; }
         text(32,853,message,17,colour);
         key(976,47,"RMB");text(1034,853,"Cancel",16,dim);

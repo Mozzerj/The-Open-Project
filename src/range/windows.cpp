@@ -325,7 +325,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
                 auto p=camera(i);
                 view.draw(p,1920,1080,true,weaponView(state.weapon,state.inventory),state.score,false,
                           state.actors.view(),!p.seated,{},&state.inventory,&state.flight,state.objects,&v,
-                          &state.soil,{scene.world.daylight.sample(run.ticks)});
+                          &state.soil,{scene.world.daylight.sample(run.ticks)},state.vehicles.others);
                 double client=millisecondsSince(now);
                 auto swap=Clock::now();
                 view.present(rect.right,rect.bottom,port.x,port.y);

@@ -7,9 +7,10 @@
 
 namespace top::range {
 inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterMotion& m,const Hit& hit,Vec* anchor=nullptr) {
+    if(!m.aboard() && hit.vehicleHost && hit.vehicleHost!=v.host) return {};
     if(v.spec().walkable) return cabinOptions(v,m,hit,anchor);
     Options options;
-    options.target.host=Truck::id;
+    options.target.host=v.host;
     if(v.speed()>.6f || !m.physical.conscious) return options;
     if(m.seated) { options.add(Action::leave); return options; }
     if(m.occupied() || !m.grounded || m.crossing.active() || m.stumble || !m.physical.hands()) return options;
@@ -19,7 +20,7 @@ inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterM
     float side=infantry::dot(d,f.x),along=infantry::dot(d,f.z);
     if(along<-1.25f && v.type==VehicleType::direct) {
         if(v.cargo>=0) options.add(Action::unloadCase);
-        else for(auto& o:objects) if(o.has(storage) && !o.owner && o.sleeping &&
+        else for(auto& o:objects) if(o.has(storage) && !o.secured && !o.owner && o.sleeping &&
             infantry::length(o.center-f.point({0,-.48f,-3}))<1.65f) {
             options.add(Action::loadCase);
             break;
@@ -53,7 +54,7 @@ struct CrewStep {
         if(a==Action::loadCase) {
             for(int i=0;i<int(objects.size());++i) {
                 auto& o=objects[i];
-                if(!o.has(storage) || o.owner || !o.sleeping || infantry::length(o.center-f.point({0,-.48f,-3}))>=1.65f) continue;
+                if(!o.has(storage) || o.secured || o.owner || !o.sleeping || infantry::length(o.center-f.point({0,-.48f,-3}))>=1.65f) continue;
                 o.secured=true;
                 ++o.revision;
                 v.cargo=i;
@@ -80,7 +81,7 @@ struct CrewStep {
     bool room(Vec p,int host) const {
         if(!floorSpace(p,v.spec())) return false;
         auto blocks=[&](const CharacterMotion& other) {
-            if(!other.cabin) return false;
+            if(!other.cabin || other.vehicleHost!=v.host) return false;
             auto q=other.boarding.portal<0 ? other.deck : other.boarding.inside;
             return length2(p.x-q.x,p.z-q.z)<.40f*.40f;
         };
@@ -214,10 +215,15 @@ struct CrewStep {
         }
     }
     void command(CharacterMotion& m,int host,const Input& input,bool busy) {
+        if(m.aboard() ? (m.vehicleHost ? m.vehicleHost!=v.host : v.host!=Truck::id) : input.use.target.host!=v.host) return;
+        apply(m,host,input,busy);
+        m.vehicleHost=m.aboard() ? v.host : 0;
+    }
+    void apply(CharacterMotion& m,int host,const Input& input,bool busy) {
         auto f=v.body.pose;
         auto use=input.use;
         int seat=v.seat(host);
-        if(!busy && use.target.host==Truck::id && use.revision==kit.revision) {
+        if(!busy && use.target.host==v.host && use.revision==kit.revision) {
             auto hit=Queries{world,sight,actors.view(),objects}.trace(m.camera(),m.gaze(),2.15f,0,host);
             auto available=vehicleOptions(v,objects,m,hit);
             if(available.target==use.target && available.index(use.action)>=0) {
@@ -318,6 +324,20 @@ struct CrewStep {
         m.grounded=true;
     }
     void tick(Input& in,std::span<const infantry::MotionOrder> orders,bool busy) {
+        std::vector<DriveInput> controls(physics.size());
+        auto crew=[&](size_t i) { return CrewStep{physics,world,sight,player,health,actors,kit,objects,{},physics.at(i)}; };
+        for(size_t i=0;i<controls.size();++i) {
+            auto one=crew(i);
+            one.prepare(in,orders,busy);
+            controls[i]=one.pedals;
+        }
+        std::vector<Box> obstacles;
+        if(!player.aboard()) obstacles.push_back({player.feet-Vec{.31f,0,.31f},player.feet+Vec{.31f,player.eye+.12f,.31f}});
+        for(auto& b:actors.view().bodies) if(!actors.motion(b.host).aboard()) obstacles.push_back(b.hull);
+        physics.advance(world,controls,obstacles);
+        for(size_t i=0;i<controls.size();++i) crew(i).finish();
+    }
+    void prepare(Input& in,std::span<const infantry::MotionOrder> orders,bool busy) {
         // Test moving edges against scenery, loose objects and nearby people.
         for(int i=0;i<int(v.panels.size());++i) {
             auto& p=v.panels[i];
@@ -338,8 +358,8 @@ struct CrewStep {
             if(!blocked) p.amount=next;
         }
         command(player,Store::player,in,busy);
-        if(in.use.target.host==Truck::id) in.use={};
-        if(player.aboard()) {
+        if(in.use.target.host==v.host) in.use={};
+        if(player.aboard() && player.vehicleHost==v.host) {
             in.keys=0;
             in.traverse=in.vDown=in.vReleased=in.fire=in.reload=in.observing=in.selectRifle=in.selectOptics=false;
             in.transfer={};
@@ -360,7 +380,7 @@ struct CrewStep {
         float walking=0;
         Vec moment{};
         auto weighWalker=[&](const CharacterMotion& m,int id) {
-            if(!m.cabin) return;
+            if(!m.cabin || m.vehicleHost!=v.host) return;
             float kg=79+kit.load(false,id)*.001f;
             walking+=kg;
             moment=moment+(m.deck+Vec{0,.44f,0})*kg;
@@ -368,25 +388,23 @@ struct CrewStep {
         weighWalker(player,Store::player);
         for(auto& b:actors.view().bodies) weighWalker(actors.motion(b.host),b.host);
         v.weigh(riders,v.cargo<0 ? 0 : objectMass(objects[v.cargo],kit),walking,moment);
-        std::vector<Box> obstacles;
-        if(!player.aboard()) obstacles.push_back({player.feet-Vec{.31f,0,.31f},player.feet+Vec{.31f,player.eye+.12f,.31f}});
-        for(auto& b:actors.view().bodies) if(!actors.motion(b.host).aboard()) obstacles.push_back(b.hull);
         if(std::any_of(v.climbing.begin(),v.climbing.end(),[](int h){return h!=0;})) {
             pedals.throttle=0;
             pedals.reverse=false;
             pedals.brake=1;
         }
-        physics.step(world,pedals,obstacles);
+    }
+    void finish() {
         if(v.cargo>=0) {
             auto& o=objects[v.cargo];
             o.center=v.body.pose.point({0,.525f+o.half.y,-1.55f});
             o.yaw=std::atan2(v.body.pose.z.x,v.body.pose.z.z);
         }
         float severity=saturate((v.shock-4)*.09f);
-        if(player.cabin) { attach(player,-1); health.landing(severity,0); }
+        if(player.cabin && player.vehicleHost==v.host) { attach(player,-1); health.landing(severity,0); }
         for(auto& b:actors.view().bodies) {
             auto m=actors.motion(b.host);
-            if(!m.cabin) continue;
+            if(!m.cabin || m.vehicleHost!=v.host) continue;
             attach(m,-1);
             auto pose=infantry::worldPose(m,world);
             actors.relocate(b.host,m,world,&pose);

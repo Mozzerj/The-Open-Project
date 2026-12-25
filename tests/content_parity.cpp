@@ -46,6 +46,16 @@ int main() {
                     "member.03.x":8,"member.03.z":12,"member.03.yaw":0,
                     "member.03.faction":"core.friendly","member.03.issue":1},
             "group":{"preset":"core.grid","roster":"copy.team"},
+            "convoy":{"preset":"core.grid_world","vehicle.02.definition":"core.utility",
+                      "vehicle.02.x":1,"vehicle.02.z":32},
+            "fleet":{"preset":"core.grid","world":"copy.convoy"},
+            "wrap":{"kind":"item","name":"Trauma wrap","grams":80,"volume_dl":1,
+                    "treatments":"dressing pressure"},
+            "part":{"kind":"item","name":"Barrel adapter","socket":"muzzle","grams":20,
+                    "volume_dl":1,"attachment_recoil":0.65},
+            "adapter":{"preset":"core.kit","stock.015":"copy.part muzzle 017",
+                       "stock.500":"copy.wrap cargo 019"},
+            "gear":{"preset":"core.grid","loadout":"copy.adapter"},
             "minimal":{"kind":"loadout","crate_dl":10,"stock.0":"core.helmet head player"},
             "solo":{"preset":"core.grid","actors":false,"casualty":false,"loadout":"copy.minimal"},
             "orders":{"preset":"core.grid","at.0":"infantry off simulation freeze","at.1":"infantry on simulation run"},
@@ -57,7 +67,103 @@ int main() {
             "alt":{"preset":"core.island_world","vehicle":"copy.engine"},
             "cold":{"preset":"copy.mission","world":"copy.alt"}
         }})";
+    {
+        // Same folder, same runtime, no external interpreter on the search path.
+        auto root=dir/"profile";
+        auto sample=root/"Missions/Outpost";
+        fs::create_directories(sample.parent_path());
+        fs::copy("tools/templates/Outpost",sample,fs::copy_options::recursive);
+        data::Library library("assets/package.json",root/"Mods");
+        auto& m=library.missions.at("outpost.exercise");
+        m.install();
+        auto scene=std::make_unique<Scene>(m.layout,false);
+        m.prepare(*scene);
+        auto test=std::make_unique<Benchmark>(*scene);
+        test->step();
+        check(test->state.script.objective=="Score 20 points","Mission module load");
+        test->state.score.total=22;
+        test->step();
+        check(test->state.script.objective=="Training complete","Score callback");
+        test->step({reset});
+        test->step();
+        check(test->state.script.objective=="Score 20 points","Script reset");
+        data::Library disabled("assets/package.json",root/"Mods",true,{"Missions/Outpost/package.json"});
+        check(disabled.missions.size()==2,"Mission profile exclusion");
+        MissionProgram p{"timer",R"(
+            if(typeof process!=="undefined" || typeof require!=="undefined" || typeof Date!=="undefined") throw Error();
+            mission.onEnter(0,0,1,()=>mission.setFrozen(true));
+            mission.after(.02,()=>mission.setInfantry(false));
+        )",{}};
+        MissionScript a,b;
+        a.advance(p,{});
+        check(a.commands==8,"Zone callback");
+        a.advance(p,{2,0,0,0,0,0});
+        b.advance(p,{});
+        check(a.commands==1 && b.commands==8,"Timer and VM isolation");
+        for(auto source:{"import 'os'","import '../missing.js'","const broken ;","mission.onStart(()=>{while(true){}})"}) {
+            bool rejected=false;
+            try { MissionScript bad; bad.advance({"invalid",source,{}},{}); }
+            catch(const std::runtime_error&) { rejected=true; }
+            check(rejected,"Invalid or unbounded mission accepted");
+        }
+    }
     data::Library library("assets/package.json",dir);
+    {
+        auto& m=library.missions.at("copy.fleet");
+        m.install();
+        auto scene=std::make_unique<Scene>(m.layout,false);
+        m.prepare(*scene);
+        auto test=std::make_unique<Benchmark>(*scene);
+        auto& cars=test->state.vehicles;
+        check(cars.size()==2 && cars.at(1).host!=cars.truck.host,"Vehicle identity");
+        auto& rear=cars.truck;
+        auto& front=cars.at(1);
+        auto ray=Queries{scene->world,scene->collision,{}, {},&rear,nullptr,cars.others};
+        auto hit=ray.trace({1,1,36},{0,0,-1},8);
+        check(hit.vehicleHost==front.host,"Second vehicle query");
+        rear.startEngine();
+        rear.park=false;
+        std::array<DriveInput,2> input{};
+        input[0].throttle=1;
+        for(int i=0;i<500;++i) cars.advance(scene->world,input,{});
+        check(front.body.pose.o.z>32.05f && rear.body.pose.o.z<front.body.pose.o.z &&
+              rear.fuel<front.fuel && !front.running,"Shared collision and independent engines");
+        test->step({reset});
+        check(cars.size()==2 && cars.at(1).body.pose.o.z==32,"Fleet reset");
+        auto& state=test->state;
+        auto approach=[](CharacterMotion& m,float z) {
+            m.feet={2.8f,0,z+.45f};
+            m.yaw=-infantry::pi*.5f;
+            m.pitch=-.54f;
+        };
+        auto guard=state.actors.get(2).host;
+        auto m2=state.actors.motion(guard);
+        approach(m2,23);
+        state.actors.relocate(guard,m2,scene->world);
+        approach(state.player,32);
+        Input enter,ai;
+        enter.use={{cars.at(1).host},Action::drive,state.inventory.revision};
+        ai.use={{cars.at(0).host},Action::drive,state.inventory.revision};
+        infantry::MotionOrder order{state.actors.handle(2),ai};
+        check(state.tick(scene->world,scene->collision,enter,{&order,1}),"Crew tick");
+        check(cars.at(1).occupants[0]==Store::player && cars.at(0).occupants[0]==guard &&
+              state.player.vehicleHost==cars.at(1).host && state.actors.motion(guard).vehicleHost==cars.at(0).host,
+              "Independent player and AI boarding");
+        Input low;
+        low.drive.range=true;
+        test->step(low);
+        check(cars.at(1).low && !cars.at(0).low,"Cross-vehicle control leak");
+    }
+    {
+        auto& gear=library.missions.at("copy.gear");
+        gear.install();
+        Inventory kit(gear.casualty);
+        int wrap=kit.first(contentsOf(kit.first(Store::jacket)));
+        for(int i=0;i<kit.count();++i) if(kit.kind(i)==Item::generic && kit.treatments(i)) wrap=i;
+        check(kit.treatments(wrap)==((1u<<unsigned(Item::dressing))|(1u<<unsigned(Item::pressure))) &&
+              kit.consume(wrap,kit.where(wrap)),"Data-only medical item");
+        check(kit.recoil(kit.primary(),false)==.65f,"Data-only muzzle attachment");
+    }
     {
         auto& m=library.missions.at("copy.group");
         m.install();

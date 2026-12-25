@@ -81,7 +81,7 @@ imply that every compiled example has been retired.
 | 7 | Link, count, slot and live inventory validation | Some settings checked only when referenced |
 | 8 | Optional models and headless mission loading | Simulation resources still required |
 | 9 | Item definition keys separate from behaviour | Item enum still selects behaviour |
-| 10 | Multiple definitions per role in one inventory | Manifest and runtime resource limits |
+| 10 | Role-optional items, treatment sets, attachment effects and ammunition compatibility | Manifest and runtime resource limits |
 | 11 | Wearer slot masks, mounts, labels and container volumes | Existing slot vocabulary and screen positions |
 | 12 | Calibre and socket compatibility | No arbitrary compatibility predicates |
 | 13 | Wearable mass, capacity and protection | Worn silhouettes use existing geometry |
@@ -94,8 +94,8 @@ imply that every compiled example has been retired.
 | 20 | Medical parameters, treatment timing and supply roles | Procedure logic remains compiled |
 | 21 | Stride length, cadence, stance width, scan and sway | Existing pose solver |
 | 22 | Factions, patrol length and facing, spawn positions, optional casualty and kits | Up to 256 authored members using three behaviours |
-| 23 | Clean chassis configuration per definition with direct or walk-in entry | One active vehicle, two boarding behaviours |
-| 24 | Four, six and eight wheel configurations | Paired wheel slots and one live truck |
+| 23 | Clean chassis configuration per definition with direct or walk-in entry | Shared Jolt world, two boarding behaviours |
+| 24 | Four, six and eight wheel configurations | Paired wheel slots and up to 64 placements |
 | 25 | Forward ratios, reverse gear, automatic thresholds and torque weights | One propulsion chain per ground vehicle |
 | 26 | Wheel anchors, steering, parking brakes, suspension and pressure | Paired axles and shared tyre dimensions |
 | 27 | Starter battery, fuel use and temperature | No electrical bus or overheating failure |
@@ -109,7 +109,7 @@ imply that every compiled example has been retired.
 | 35 | Particle size, opacity and budgets, sound levels and distance attenuation | Existing effect and sound programs |
 | 36 | Optional rigid art on both entry styles, wheel, panel and seat anchors | Existing shader and worn animation programs |
 | 37 | Test zone structure records, physical object lists and map parameters | Base terrain generators, grid markings and special fixture geometry remain compiled |
-| 38 | Tick-based activation and freeze commands, conflict checks and reset | No general-purpose scripting runtime |
+| 38 | Tick-based activation and freeze commands, conflict checks and reset | Embedded JavaScript with bounded synchronous events |
 | 39 | Import standalone presets, remove inherited parts, export derived packages, select profiles | One preset per export and fixed menu layout |
 | 40 | Two shipped missions, geometry comparison, replacement packages and Koivu parity | Regression fixtures and remaining role adapters retained |
 
@@ -131,6 +131,5 @@ resumed them and repeated the sequence after reset.
 
 A temporary package adds a fourth member and repeats a guard issue.
 The regression checks position and separate inventory after reset.
-Behaviour implementations remain compiled. The master leaves the
-scripting runtime and sandbox design open. Persistent package
+Behaviour implementations remain compiled. QuickJS-NG now runs scripts from declared package resources. Persistent package
 compilation remains deferred.

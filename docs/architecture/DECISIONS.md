@@ -76,7 +76,7 @@ All rows are RECOMMENDED for investigation. None selects a permanent dependency.
 | O17, O18 | OPEN. Choose collapse thresholds, consolidation, propagation, particle and debris limits through tests and explicit retention rules |
 | O19, O21 | OPEN. Compare AI algorithms and costs. Extra personality, decay, scavenging and explanation tools are unapproved |
 | O20 | RESOLVED inclusion of reconnaissance and attack drones. Detailed behaviour and roster remain open |
-| O22, O23, O24 | OPEN. Script runtime, exact API and live logic editing. Required preview and placement tools do not imply a node editor |
+| O22, O23, O24 | JavaScript via embedded QuickJS-NG. The extended API and live logic editing remain open. Required preview and placement tools do not imply a node editor |
 | O25 | OPEN technical selection. Server authority and prediction direction stand. Validate transport, identity, compensation and rates |
 | O26 | RESOLVED exclusion of after-action replay, statistics recording and debriefing. Retain diagnostic checks only |
 | O27 | OPEN. Full mission recovery required. No implicit transfer of state between distinct missions |

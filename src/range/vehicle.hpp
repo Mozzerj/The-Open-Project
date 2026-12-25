@@ -173,9 +173,11 @@ struct Truck {
         }
     }
     static constexpr int id=20001;
+    int host=id;
+    std::shared_ptr<const VehicleSpec> definition;
     RigidState body{{{1,.89f,23}}};
     VehicleType type=VehicleType::direct;
-    const VehicleSpec& spec() const { return type==VehicleType::walk ? carrier : utility; }
+    const VehicleSpec& spec() const { return definition ? *definition : type==VehicleType::walk ? carrier : utility; }
     std::array<WheelState,8> wheels{};
     std::array<int,maxSeats> occupants{};
     std::array<float,11> condition{1,1,1,1,1,1,1,1,1,1,1};
@@ -200,7 +202,8 @@ struct Truck {
     int gear{},direction=1,cargo=-1;
     bool running{},low{},locked{},soft{},park=true,external{};
     Truck() : Truck(VehicleType::direct,{1,.89f,23}) {}
-    Truck(VehicleType model,Vec origin) : type(model) {
+    Truck(VehicleType model,Vec origin,std::shared_ptr<const VehicleSpec> config={},float yaw=0) : definition(std::move(config)),type(model) {
+        body.pose=body.pose.turn(yaw);
         body.pose.o=origin;
         temperatureC=spec().ambientC;
         fuel=spec().fuelLitres;
@@ -272,8 +275,18 @@ public:
     VehiclePhysics(VehiclePhysics&&) noexcept;
     VehiclePhysics& operator=(VehiclePhysics&&) noexcept;
     Truck truck;
+    std::vector<Truck> others;
+    std::size_t size() const { return enabled ? 1+others.size() : 0; }
+    Truck& at(std::size_t i) { return i ? others.at(i-1) : truck; }
+    const Truck* find(int host) const {
+        if(!enabled) return nullptr;
+        if(truck.host==host) return &truck;
+        for(auto& other:others) if(other.host==host) return &other;
+        return nullptr;
+    }
+    void advance(const World&,std::span<DriveInput>,std::span<const Box>);
     bool enabled{};
-    bool operator==(const VehiclePhysics& b) const { return enabled==b.enabled && truck==b.truck; }
+    bool operator==(const VehiclePhysics& b) const { return enabled==b.enabled && truck==b.truck && others==b.others; }
     void prepare(const World&);
     void step(const World&,DriveInput,std::span<const Box> people);
 };

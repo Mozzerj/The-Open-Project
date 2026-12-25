@@ -9,7 +9,7 @@ inline float objectMass(const PhysicalObject& o,const Inventory& kit) {
     float mass=o.kg;
     if(o.has(storage)) for(int i=0;i<kit.count();++i) {
         auto s=kit.where(i);
-        if(kit.parent(s).host==o.host && !(kit.owner(s)>=0 && kit.kind(s.host)==Item::aid))
+        if(kit.parent(s).host==o.host && !(kit.owner(s)>=0 && kit.pouch(s.host)))
             mass+=kit.grams(i)*.001f;
     }
     return mass;

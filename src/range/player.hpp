@@ -38,6 +38,7 @@ struct Grasp {
 struct CharacterMotion {
     Grasp grasp;
     bool seated{},cabin{};
+    int vehicleHost{};
     bool aboard() const { return seated || cabin; }
     Vec deck{},aisle{};
     struct Boarding {

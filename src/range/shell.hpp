@@ -71,10 +71,11 @@ struct Menu {
                   std::wstring(L"Performance     /     ")+state(options.stats),L"Back"}; break;
         case contentPage:
             rows={options.mods?L"Profile     /     With mods":L"Profile     /     Base game",
-                  L"Open Mods folder",L"Reload packages"};
+                  L"Open Mods folder",L"Open Missions folder",L"Reload packages"};
             files.clear();
-            for(auto& file:top::content::manifests("Mods")) {
-                auto path=file.lexically_relative("Mods").generic_string();
+            for(std::string root:{"Mods","Missions"}) for(auto& file:top::content::manifests(root)) {
+                auto path=file.lexically_relative(root).generic_string();
+                if(root=="Missions") path=root+"/"+path;
                 files.push_back(path);
                 rows.push_back((options.disabled.contains(path)?L"[ ]  ":L"[+]  ")+wide(path));
             }
@@ -141,11 +142,12 @@ struct Menu {
             *fields[selected]=!*fields[selected];
             options.save(); show(page,selected);
         } else if(selected==1) open(L"Mods");
+        else if(selected==2) open(L"Missions");
         else {
             auto old=options;
             if(!selected) options.mods=!options.mods;
-            if(selected>=3) {
-                auto& key=files.at(selected-3);
+            if(selected>=4) {
+                auto& key=files.at(selected-4);
                 if(!options.disabled.erase(key)) options.disabled.insert(key);
             }
             try { refresh(); } catch(...) {options=old; throw;}
@@ -197,7 +199,7 @@ struct Menu {
             label(412,140,848,16,accent,options.mods?L"LOCAL   /   WITH MODS":L"LOCAL   /   BASE GAME");
             label(410,180,848,32,white,std::to_wstring(ids.size())+L" missions");
             label(412,245,848,18,soft,std::to_wstring(library->catalog.packages.size())+L" packages loaded");
-            label(412,294,848,17,soft,L"Save creator files in Mods, then enable mods");
+            label(412,294,848,17,soft,L"Use the Mods or Missions folder, then enable mods");
             label(412,320,848,17,soft,L"or reload the active profile.");
         }
         if(page!=loading) label(38,507,840,15,soft,std::to_wstring(selected+1)+L" / "+std::to_wstring(rows.size())+L"      Arrows   Select       Enter   Confirm       Esc   Back");
@@ -245,6 +247,7 @@ struct Menu {
     }
     int run() {
         std::filesystem::create_directories("Mods");
+        std::filesystem::create_directories("Missions");
         options.read();
         if(!std::filesystem::is_regular_file("assets/package.json")) options.mods=true;
         try {refresh();} catch(const std::exception& e) {

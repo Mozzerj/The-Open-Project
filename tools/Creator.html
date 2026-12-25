@@ -223,7 +223,8 @@ function build(){
     const mission=d.play={preset:grid?links.grid:links.island,name};
     if(kind==="item"||kind==="ammunition"){
       if(kind==="ammunition") d.weapon={preset:links.rifle,[key]:ref};
-      d.kit={preset:links.kit,["item."+(edit.role||"rifle")]:kind==="item"?ref:ns+".weapon"};
+      const binding=kind==="ammunition"?"item.rifle":edit.role?"item."+edit.role:"supply.custom";
+      d.kit={preset:links.kit,[binding]:kind==="item"?ref:ns+".weapon"};
       mission.loadout=ns+".kit";
     } else if(kind==="world") {
       mission.world=ref;

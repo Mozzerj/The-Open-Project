@@ -1,3 +1,41 @@
+# Shared vehicles, equipment capabilities and JavaScript missions · 24 December 2026
+
+Use [Packages](PACKAGES.md) and tools/templates/Outpost. The portable
+build copies the example to Templates. The default play list stays at two
+entries. With mods enabled, both discovery roots feed the same catalog,
+dependency checks, definition compiler and mission selection. Scripts are
+loaded from declared package resources. A script never opens a module path.
+
+- VehiclePhysics owns a single Jolt PhysicsSystem. The Jolt 5.3.0
+  PhysicsSystem and VehicleConstraint APIs permit multiple listeners
+  around one update. Independent worlds would duplicate collision terrain
+  and prevent chassis contact. CrewStep collects controls before the shared
+  solve and attaches all occupants afterwards. The first placement retains
+  the legacy truck handle. Additional placements use the same spec compiler.
+  Do not persist runtime indices across reordered package definitions.
+- InventoryCompiler reuses the definition table, sockets, transfer rules
+  and treatment procedures. Optional roles supply old defaults. Medical
+  masks, magazine fit and attachment modifiers live on the item definition.
+  New simulation functions still require engine support.
+- MissionScript embeds [QuickJS-NG v0.19.0](https://github.com/quickjs-ng/quickjs/tree/1be9d97be830a174ac53ff64fa3d819d264c62df).
+  The archive contains the upstream headers, four core C translation units
+  and MIT licence. The separate libc host module is omitted. Compare
+  upstream CMakeLists.txt and quickjs.h when updating. A private VM gives
+  each live or replay session separate globals. Rebuilding a session
+  recompiles its source. Raw native extensions and downloaded bytecode
+  are unnecessary for these callbacks. No browser, JDK or Node installation
+  is required. Do not assume that an embedded interpreter provides an OS
+  security boundary. Only use trusted packages.
+
+Run tests/build.py with --render --vulkan on Linux. tests/content_parity.cpp
+covers collision transfer, two drivers, reset, data-only supplies, a custom
+attachment, score changes, script modules, profile exclusions, timers,
+invalid imports and runaway callbacks. The Windows player still needs
+native MSVC and hands-on testing. Verify both steering positions, the
+inventory objective after scoring, and F9 reset. Script state is local to
+the live run. Persistent mission recovery, extended scripting/debugging
+and multiplayer integration are outstanding.
+
 # Authored character rosters · 24 December 2026
 
 Start with core.team and the example in [Packages](PACKAGES.md).
@@ -7,11 +45,6 @@ for identity, movement, poses and patient state. Pose batches exceeding
 worker capacity run inline. The legacy fixture stays available to the
 standalone simulation tests. The accepted member limit is a validation
 bound, with no performance guarantee for large groups.
-
-The next constraint is vehicle ownership. RigidWorld currently owns
-both a Jolt world and a single chassis. Share terrain and the solver
-before adding more chassis. Then address equipment behaviours. Mission
-scripting is under discussion. No execution runtime has been added.
 
 # Two playable missions and public definitions · 24 December 2026
 

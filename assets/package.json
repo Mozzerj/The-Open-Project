@@ -18,9 +18,18 @@
     "obstacles": "core.obstacles"
   },
   "definitions": {
+    "plain_item": {
+      "kind": "item",
+      "name": "Notebook",
+      "grams": 120,
+      "volume_dl": 2,
+      "droppable": true,
+      "equipment_only": false
+    },
     "mag": {
       "kind": "item",
       "role": "mag",
+      "fits_well": true,
       "name": "Rifle magazine",
       "grams": 110,
       "volume_dl": 5,
@@ -74,6 +83,7 @@
     "aid": {
       "kind": "item",
       "role": "aid",
+      "medical_only": true,
       "name": "Medical pouch",
       "grams": 90,
       "volume_dl": 9,
@@ -96,6 +106,7 @@
     "dressing": {
       "kind": "item",
       "role": "dressing",
+      "treatments": "dressing",
       "name": "Dressing",
       "grams": 80,
       "volume_dl": 3,
@@ -126,6 +137,7 @@
     "brake": {
       "kind": "item",
       "role": "brake",
+      "attachment_recoil": 0.78,
       "name": "Muzzle brake",
       "grams": 95,
       "volume_dl": 2,
@@ -136,6 +148,7 @@
     "grip": {
       "kind": "item",
       "role": "grip",
+      "attachment_recoil": 0.88,
       "name": "Vertical grip",
       "grams": 145,
       "volume_dl": 4,
@@ -262,6 +275,7 @@
     "pressure": {
       "kind": "item",
       "role": "pressure",
+      "treatments": "pressure",
       "name": "Pressure dressing",
       "grams": 110,
       "volume_dl": 3,
@@ -272,6 +286,7 @@
     "tourniquet": {
       "kind": "item",
       "role": "tourniquet",
+      "treatments": "tourniquet",
       "name": "Tourniquet",
       "grams": 75,
       "volume_dl": 2,
@@ -282,6 +297,7 @@
     "splint": {
       "kind": "item",
       "role": "splint",
+      "treatments": "splint",
       "name": "Splint",
       "grams": 125,
       "volume_dl": 3,
@@ -292,6 +308,7 @@
     "seal": {
       "kind": "item",
       "role": "seal",
+      "treatments": "seal",
       "name": "Chest seal",
       "grams": 30,
       "volume_dl": 1,
@@ -1071,9 +1088,11 @@
       "targets": "core.targets",
       "obstacles": "core.obstacles"
     },
+    "range_script": {"kind":"resource","path":"scripts/range.js"},
     "grid": {
       "kind": "mission",
       "name": "Test range",
+      "script": "core.range_script",
       "world": "core.grid_world",
       "loadout": "core.kit",
       "hour": 12,

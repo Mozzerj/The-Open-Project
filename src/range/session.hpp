@@ -25,6 +25,12 @@ public:
         : world_(world),geometry_(geometry),state_(workers,world.casualty) { state_.initialise(world); clock_.start(); }
     const Soil& soil() const { return state_.soil; }
     const Truck* vehicle() const { return state_.vehicles.enabled ? &state_.vehicles.truck : nullptr; }
+    std::span<const Truck> otherVehicles() const { return state_.vehicles.others; }
+    const Truck* currentVehicle(int hit=0,int object=-1) const {
+        if(auto v=state_.vehicles.find(player().aboard()?player().vehicleHost:hit)) return v;
+        if(object>=0) for(auto& other:otherVehicles()) if(other.cargo==object) return &other;
+        return vehicle();
+    }
     ObjectView objects() const { return state_.objects; }
     const Player& player() const { return state_.player; }
     const infantry::Actors& actors() const { return state_.actors; }
@@ -39,7 +45,7 @@ public:
         result.version=state_.inventory.revision;
         if(vehicle() && !browsing && !care().active() && !inventory().work.active() && !actors().frozen) {
             Vec anchor=player().camera()+player().gaze()*result.hit.distance;
-            result.choices=vehicleOptions(*vehicle(),objects(),player(),result.hit,&anchor);
+            result.choices=vehicleOptions(*currentVehicle(result.hit.vehicleHost,result.hit.object),objects(),player(),result.hit,&anchor);
             if(result.choices.size || player().aboard()) {
                 result.anchor=player().seated ? player().camera()+player().gaze()-player().gazeUp()*.38f
                     : anchor;
@@ -96,6 +102,7 @@ public:
     Result lastTransfer() const { return state_.lastTransfer; }
     bool crateInReach() const { return state_.crateInReach(world_,geometry_); }
     ContactView contacts() const { return state_.contacts.view(); }
+    const std::string& objective() const { return state_.script.objective; }
     const Score& score() const { return state_.score; }
     float solarHour() const { return world_.daylight.sample(ticks()); }
     double backlogMs() const { return std::chrono::duration<double,std::milli>(clock_.pending()).count(); }

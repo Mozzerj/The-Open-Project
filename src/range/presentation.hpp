@@ -32,6 +32,8 @@ class Presentation {
     unsigned modelVersion{};
     std::optional<Truck> lastVehicle;
     std::optional<UtilityModel> vehicleModel;
+    std::vector<UtilityModel> extraModels;
+    std::vector<Truck> previousExtras;
     std::vector<Mesh> models;
     DynamicMesh portrait;
     std::uint64_t portraitVersion{};
@@ -49,7 +51,9 @@ public:
         : world(level),geometry(sight),primary(resolve,mesh,level.forest) {
         if(level.vehicles) {
             modelType=level.initialVehicle.type;
-            vehicleModel.emplace(modelType);
+            vehicleModel.emplace(modelType,resources,&level.initialVehicle.spec());
+            if(level.spawns) for(auto& v:*level.spawns)
+                extraModels.emplace_back(v.type,resources.fleet.at(extraModels.size()),&v.spec());
         }
 #ifdef TOP_VULKAN
         if(resolve->surface) secondary=std::make_unique<Renderer>(resolve,mesh,level.forest,&primary);
@@ -60,7 +64,7 @@ public:
               const Score& score={},bool review=false,infantry::BodyView view={},
               bool showBody=true,ContactView contacts={},
               const Inventory* kit=nullptr,const Projectiles* flight=nullptr,ObjectView objects={},const Truck* vehicle=nullptr,const Soil* soil=nullptr,
-              Lighting lighting={}) {
+              Lighting lighting={},std::span<const Truck> extras={}) {
         if(width<=0 || height<=0) return;
         if(rotate) {
             active=active==&primary ? secondary.get() : &primary;
@@ -88,6 +92,7 @@ public:
         bool vehicleChanged=vehicle ? !lastVehicle || *vehicle!=*lastVehicle : lastVehicle.has_value();
         bool nextDistant=vehicle && vehicle->spec().walkable && !p.observing && p.aim<.1f &&
             infantry::length(p.camera()-vehicle->body.pose.o)>(distant ? 48.f : 56.f);
+        moved|=!std::equal(extras.begin(),extras.end(),previousExtras.begin(),previousExtras.end());
         moved|=vehicleChanged || nextDistant!=distant;
         distant=nextDistant;
         std::vector<RigidDraw>* draws=nullptr;
@@ -116,6 +121,8 @@ public:
                 vehicleModel->append(actors,*vehicle,distant,draws);
                 lastVehicle=*vehicle;
             } else lastVehicle.reset();
+            for(size_t i=0;i<extras.size();++i) extraModels.at(i).append(actors,extras[i],false,draws);
+            previousExtras.assign(extras.begin(),extras.end());
             if(moved) lastObjects.assign(objects.begin(),objects.end());
             if(!draws) for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());
             staticVertices=actors.size();
@@ -128,15 +135,21 @@ public:
         hadTracer=tracer;
         float distance=-1;
         if(p.observing)
-            distance=Queries{world,geometry,view,objects,vehicle,soil}.trace(p.camera(),p.look(),500,.08f).distance;
+            distance=Queries{world,geometry,view,objects,vehicle,soil,extras}.trace(p.camera(),p.look(),500,.08f).distance;
         local.clear();
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;
         const EffectFrame empty;
         Headlamps lamps;
-        if(vehicle && vehicle->running) {
-            const auto& f=vehicle->body.pose;
-            auto l=vehicle->spec().lamp;
+        // The current light pass has one pair of beams. Prefer the occupied
+        // vehicle, otherwise the closest running chassis in the scene.
+        const Truck* source=vehicle && vehicle->running ? vehicle : nullptr;
+        auto distanceToEye=[&](const Truck& v){return infantry::length(v.body.pose.o-p.camera());};
+        for(auto& v:extras) if(v.running && (!source || v.host==p.vehicleHost ||
+           (source->host!=p.vehicleHost && distanceToEye(v)<distanceToEye(*source)))) source=&v;
+        if(source) {
+            const auto& f=source->body.pose;
+            auto l=source->spec().lamp;
             lamps={f.point({-l.x,l.y,l.z}),f.point(l),
                    infantry::unit(f.z-f.y*.095f)};
         }

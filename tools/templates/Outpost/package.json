@@ -1,0 +1,25 @@
+{
+  "id": "outpost",
+  "version": "1",
+  "requires": {"core": "1"},
+  "definitions": {
+    "entry": {"kind": "resource", "path": "scripts/main.js"},
+    "rules": {"kind": "resource", "path": "scripts/rules.js"},
+    "yard": {
+      "preset": "core.grid_world",
+      "vehicle.02.definition": "core.utility",
+      "vehicle.02.x": 1,
+      "vehicle.02.z": 32
+    },
+    "wrap": {"kind": "item", "name": "Field wrap", "grams": 80, "volume_dl": 1, "treatments": "dressing pressure"},
+    "kit": {"preset": "core.kit", "supply.wrap": "outpost.wrap"},
+    "exercise": {
+      "preset": "core.grid",
+      "name": "Outpost",
+      "world": "outpost.yard",
+      "loadout": "outpost.kit",
+      "script": "outpost.entry",
+      "module.rules": "outpost.rules"
+    }
+  }
+}

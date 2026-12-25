@@ -26,9 +26,11 @@ class ReplayTape {
         infantry::ActorSnapshot actors{};
         std::size_t contacts{};
         int points{};
+        std::string objective{};
         Objects objects{};
         Rescues rescues{};
         Truck truck{};
+        std::vector<Truck> others{};
         unsigned soilRevision{};
         std::vector<RecordedOrder> orders{};
     };
@@ -73,7 +75,9 @@ public:
         run.points=state.score.total;
         run.objects=state.objects;
         run.rescues=state.rescues;
+        run.objective=state.script.objective;
         run.truck=state.vehicles.truck;
+        run.others=state.vehicles.others;
         run.soilRevision=state.soil.revision;
     }
     bool verify(const World& world,const Sight& geometry,const RangeState& finalState,
@@ -102,7 +106,7 @@ public:
                replay.inventory.work!=r.work || replay.lastTransfer!=r.transfer || replay.care!=r.care ||
                replay.player!=r.end || replay.weapon!=r.weapon || replay.flight!=r.flight ||
                replay.actors.snapshot()!=r.actors || replay.contacts.entries.size()!=r.contacts ||
-               replay.soil.revision!=r.soilRevision || replay.vehicles.truck!=r.truck || replay.rescues!=r.rescues || replay.objects!=r.objects || replay.score.total!=r.points) return false;
+               replay.script.objective!=r.objective || replay.soil.revision!=r.soilRevision || replay.vehicles.truck!=r.truck || replay.vehicles.others!=r.others || replay.rescues!=r.rescues || replay.objects!=r.objects || replay.score.total!=r.points) return false;
         }
         return resets==retiredMedical.size() && remaining.empty() && n==ticks && replay==finalState;
     }

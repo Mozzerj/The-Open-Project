@@ -158,7 +158,7 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
           (!walkable || doors.size()==4),r.id+" incomplete running gear, seat, panel or hull slots");
     return s;
 }
-inline constexpr const char* roles[]={"mag","helmet","goggles","radio","compass","aid","water","dressing","tools","reflex","brake","grip","rifle","finder","uniform","vest","pack","fielduniform","fieldvest","fieldpack","ammobox","pressure","tourniquet","splint","seal"};
+inline constexpr const char* roles[]={"mag","helmet","goggles","radio","compass","aid","water","dressing","tools","reflex","brake","grip","rifle","finder","uniform","vest","pack","fielduniform","fieldvest","fieldpack","ammobox","pressure","tourniquet","splint","seal","generic"};
 static_assert(std::size(roles)==std::size(fixtureItems));
 inline Store::Slot slot(const std::string& key) {
     static constexpr const char* slots[]={"none","ground","crate","cargo","head","eyes","radio","compass",
@@ -176,25 +176,47 @@ struct InventoryCompiler {
     explicit InventoryCompiler(const Catalog& c,bool visuals) {
         std::map<std::string,int> feeds;
         for(auto& [id,r]:c.records) if(r.get("kind")=="item") {
-            auto role=behaviour(r.require("role"));
+            auto role=behaviour(r.get("role","generic"));
             auto flag=[&](const char* field) {
                 auto v=r.require(field);
                 check(v=="true" || v=="false",id+" invalid flag "+field);
                 return v=="true";
             };
             ItemInfo prop{};
-            prop.socket=slot(r.require("socket"));
+            prop.socket=slot(r.get("socket","none"));
             prop.grams=r.integer("grams",0,100000);
             prop.volume=r.integer("volume_dl",0,10000);
             if(r.values.contains("resistance")) prop.resistance=float(r.number("resistance",0,100));
-            prop.equipmentOnly=flag("equipment_only");
-            prop.droppable=flag("droppable");
+            prop.equipmentOnly=r.values.contains("equipment_only") && flag("equipment_only");
+            prop.droppable=!r.values.contains("droppable") || flag("droppable");
             if(r.values.contains("capacity_dl")) {
                 prop.litres10=r.integer("capacity_dl",1,10000);
                 prop.fetchTicks=r.integer("access_ticks",0,6000);
             }
             if(r.values.contains("rounds")) prop.rounds=r.integer("rounds",1,AmmoStore::capacity);
-            if(role==Item::mag || role==Item::ammoBox) check(prop.rounds>0,id+" missing capacity");
+            // Legacy roles supply defaults. Explicit components also work on plain items.
+            prop.fitsWell=r.values.contains("fits_well") ? flag("fits_well") : role==Item::mag;
+            prop.medicalOnly=r.values.contains("medical_only") ? flag("medical_only") : role==Item::aid;
+            check(!prop.medicalOnly || prop.litres10>0,id+" medical container needs capacity");
+            if(prop.fitsWell || role==Item::ammoBox) check(prop.rounds>0,id+" missing capacity");
+            if(r.values.contains("treatments")) {
+                std::istringstream list(r.require("treatments"));
+                for(std::string key;list>>key;) {
+                    auto action=behaviour(key);
+                    check(supplyItem(action),id+" unknown medical function "+key);
+                    prop.treatments|=1u<<unsigned(action);
+                }
+            } else if(supplyItem(role)) prop.treatments=1u<<unsigned(role);
+            check(!prop.treatments || (!prop.litres10 && !prop.rounds && prop.socket==Store::none),
+                  id+" consumable supplies must be loose items");
+            prop.attachmentRecoil=role==Item::brake?.78f:role==Item::grip?.88f:1.f;
+            if(r.values.contains("attachment_recoil")) {
+                check(mount(prop.socket),id+" attachment requires a mount");
+                prop.attachmentRecoil=float(r.number("attachment_recoil",0,4));
+            }
+            if(prop.socket==Store::primary) role=Item::rifle;
+            if(prop.socket==Store::observer) role=Item::finder;
+            check(role!=Item::rifle || prop.socket==Store::primary,id+" invalid weapon socket");
             if(role==Item::rifle || prop.rounds) {
                 auto key=r.require("calibre");
                 prop.calibre=Calibre(feeds.try_emplace(key,int(feeds.size())+1).first->second);
@@ -475,11 +497,40 @@ struct Mission {
     decltype(profiles) soils{};
     VehicleSpec chassis;
     bool hasVehicle=false;
-    float vehicleX{},vehicleZ{},clearance{};
+    struct Placement {
+        std::shared_ptr<const VehicleSpec> config;
+        float x,z,lift,yaw;
+    };
+    std::vector<Placement> fleet;
     std::array<std::string,std::size(roles)> names;
     std::shared_ptr<const StockPlan> stock;
+    std::shared_ptr<const MissionProgram> script;
     Mission(const Catalog& c,const Record& mission,const InventoryCompiler& equipment,bool visuals) : people(c,mission) {
         id=mission.id; name=mission.require("name");
+        if(!mission.get("script").empty()) {
+            auto program=std::make_shared<MissionProgram>();
+            program->name=id;
+            std::uintmax_t remaining=1024*1024;
+            auto read=[&](const std::string& field) {
+                fs::path file=resource(c,mission,field);
+                auto bytes=fs::file_size(file);
+                check(file.extension()==".js" && bytes<=remaining,id+" expected .js sources within 1 MiB");
+                remaining-=bytes;
+                std::ifstream input(file,std::ios::binary);
+                std::string text(size_t(bytes),'\0');
+                check(bool(input.read(text.data(),std::streamsize(bytes))) && text.find('\0')==text.npos,
+                      id+" invalid script "+field);
+                return text;
+            };
+            program->source=read("script");
+            for(auto& [field,value]:mission.values) if(field.starts_with("module.")) {
+                auto key=field.substr(7);
+                check(!key.empty() && key!="main.js" && key.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")==key.npos &&
+                      program->modules.size()<64,id+" invalid module "+key);
+                program->modules.emplace(key,read(field));
+            }
+            script=program;
+        }
         hour=float(mission.number("hour",0,24));
         rate=float(mission.number("hours_per_second",0,24));
         // Each timestamp may set both independent switches. Compile once,
@@ -515,7 +566,7 @@ struct Mission {
         paths.packaged=true;
         if(!w.get("targets").empty()) paths.targets=structure(c.link(w,"targets","structure"));
         if(!w.get("obstacles").empty()) paths.obstacles=structure(c.link(w,"obstacles","structure"));
-        auto setting=[](const Record& r,const char* key,float& field,double lo,double hi) {
+        auto setting=[](const Record& r,const std::string& key,float& field,double lo,double hi) {
             if(r.values.contains(key)) field=float(r.number(key,lo,hi));
         };
         setting(w,"road_start_z",paths.roadStart,-480,480);
@@ -608,19 +659,31 @@ struct Mission {
             paths.scale=float(forest.number("scale",.25,3));
             if(visuals) paths.trees=resource(c,forest,"trees",true);
         }
-        if(winter || key=="grid" || (key=="flat" && !w.get("vehicle").empty())) {
-            hasVehicle=true;
-            auto& v=c.link(w,"vehicle","vehicle");
-            chassis=vehicle(v,v.get("entry")=="walk",&paths);
-            vehicleX=float(w.number("vehicle_x",-100000,100000));
-            vehicleZ=float(w.number("vehicle_z",-100000,100000));
-            clearance=v.values.contains("spawn_height_m") ? float(v.number("spawn_height_m",0,10)) :
-                      (chassis.walkable?1.033f:.89f);
-            setting(v,"turret_x",paths.turret.x,-10,10);
-            setting(v,"turret_y",paths.turret.y,-10,10);
-            setting(v,"turret_z",paths.turret.z,-20,20);
-            paths.walkable=chassis.walkable;
-            paths.vehicle=!visuals || v.get("model").empty()?"":resource(c,v,"model");
+        // The legacy single spawn and repeatable entries use the same compiler.
+        auto place=[&](std::string field,std::string prefix) {
+            check(fleet.size()<64,w.id+" too many vehicles");
+            auto& v=c.link(w,field,"vehicle");
+            auto& art=fleet.empty()?paths:paths.fleet.emplace_back();
+            auto spec=std::make_shared<VehicleSpec>(vehicle(v,v.get("entry")=="walk",&art));
+            float lift=v.values.contains("spawn_height_m") ? float(v.number("spawn_height_m",0,10)) :
+                       (spec->walkable?1.033f:.89f);
+            setting(v,"turret_x",art.turret.x,-10,10);
+            setting(v,"turret_y",art.turret.y,-10,10);
+            setting(v,"turret_z",art.turret.z,-20,20);
+            art.walkable=spec->walkable;
+            art.vehicle=!visuals || v.get("model").empty()?"":resource(c,v,"model");
+            float angle=0;
+            setting(w,prefix+"yaw",angle,-6.29f,6.29f);
+            fleet.push_back({spec,float(w.number(prefix+"x",-100000,100000)),
+                float(w.number(prefix+"z",-100000,100000)),lift,angle});
+        };
+        if(!w.get("vehicle").empty()) place("vehicle","vehicle_");
+        for(auto& [field,value]:w.values)
+            if(field.starts_with("vehicle.") && field.ends_with(".definition"))
+                place(field,field.substr(0,field.size()-10));
+        hasVehicle=!fleet.empty();
+        if(hasVehicle) {
+            chassis=*fleet.front().config;
         }
     }
     // Bind gameplay placement only after the terrain exists. Both the
@@ -635,12 +698,19 @@ struct Mission {
             }
             return Vec{px,y+lift,pz};
         };
-        if(hasVehicle) {
-            auto mode=chassis.walkable ? VehicleType::walk : VehicleType::direct;
-            w.initialVehicle=Truck(mode,position(vehicleX,vehicleZ,clearance));
+        w.vehicles=hasVehicle;
+        auto extra=std::make_shared<std::vector<Truck>>();
+        for(size_t i=0;i<fleet.size();++i) {
+            auto& spawn=fleet[i];
+            auto mode=spawn.config->walkable ? VehicleType::walk : VehicleType::direct;
+            Truck v(mode,position(spawn.x,spawn.z,spawn.lift),spawn.config,spawn.yaw);
+            v.host=Truck::id+int(i);
+            if(i) extra->push_back(v);
+            else w.initialVehicle=v;
         }
+        w.spawns=extra;
         w.start=position(x,z,0); w.heading=heading; w.rangeActors=actors; w.casualty=casualty;
-        w.daylight={hour,rate,azimuth}; w.timeline=timeline;
+        w.daylight={hour,rate,azimuth}; w.timeline=timeline; w.script=script;
     }
     void install() const {
         people.install();
@@ -681,6 +751,13 @@ struct Library {
         else check(!extra.empty(),"Missing base package and no active content folder");
         if(!extra.empty()) for(auto& file:manifests(extra)) {
             if(!disabled.contains(file.lexically_relative(extra).generic_string())) catalog.load(file);
+        }
+        if(!extra.empty() && extra.filename()=="Mods") {
+            auto root=extra.parent_path()/"Missions";
+            for(auto& file:manifests(root)) {
+                auto key="Missions/"+file.lexically_relative(root).generic_string();
+                if(!disabled.contains(key)) catalog.load(file);
+            }
         }
         catalog.compile();
         for(auto& [ns,p]:catalog.packages) for(auto& [name,target]:p.authoring) {

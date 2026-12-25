@@ -77,7 +77,7 @@ struct Inventory : Equipment {
             };
             box(plan->ballCount,"box_ball");
             box(plan->tracerCount,"box_tracer");
-            for(int i=0;i<count();++i) if(kind(i)==Item::aid)
+            for(int i=0;i<count();++i) if(pouch(i))
                 for(int h:plan->pouch) if(addDefinition(h,contentsOf(i))<0)
                     throw std::logic_error("Invalid medical pouch");
             for(int h:plan->supplies) if(addDefinition(h,Store::crate)<0)
@@ -188,7 +188,7 @@ struct Inventory : Equipment {
         return Result::ok;
     }
     bool consume(int id,Store expected) {
-        if(!valid(id) || !supplyItem(kind(id)) || where(id)!=expected || !pocket(expected)) return false;
+        if(!valid(id) || !treatments(id) || where(id)!=expected || !pocket(expected)) return false;
         location[id]=Store::none;
         ++revision;
         return true;
@@ -260,12 +260,12 @@ private:
         if(s==Store::ground) return item.droppable;
         auto profile=capabilities(s.host);
         // Only roots may contain garments. This also prevents ownership cycles.
-        if(owner(s)>=0 && this->kind(s.host)==Item::aid) return supplyItem(kind);
+        if(owner(s)>=0 && pouch(s.host)) return plan ? item.treatments!=0 : supplyItem(kind);
         if(limit(s)>0) return !item.equipmentOnly && (!wearable(item.socket) || (s.host<0 && profile.acceptsGear));
         if(s.slot==Store::crate || s.slot==Store::cargo || s.slot==Store::none) return false;
         if(weaponSlot(s) && s.host<0) return false;
         if(!profile.accepts(s.slot)) return false;
-        return s.slot==Store::well ? kind==Item::mag && (info(s.host).calibre==Calibre::none || info(s.host).calibre==item.calibre) : item.socket.slot==s.slot;
+        return s.slot==Store::well ? (plan ? item.fitsWell : kind==Item::mag) && (info(s.host).calibre==Calibre::none || info(s.host).calibre==item.calibre) : item.socket.slot==s.slot;
     }
     int append(int kind,Store slot) {
         int id=count();

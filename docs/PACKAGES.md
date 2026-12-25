@@ -54,12 +54,12 @@ exact dependency version and one preset parent per definition.
 
 Use assets/package.json as the reference. A mission selects a world, a kit,
 an initial hour and a time rate in game hours per real second. Worlds choose
-an existing layout, resources, seed, vegetation and a compatible vehicle.
+an existing layout, resources, seed, vegetation and compatible vehicles.
 Box parts add visible solid geometry in metres with centre x, y, z, half
 extents hx, hy, hz and a decimal RGB colour. Test your spawn clearance.
 
 Equipment mass is in grams and volume in tenths of a litre. One tick is
-10 milliseconds. A role selects behaviour. Multiple definitions with that
+10 milliseconds. A role supplies defaults and fallback art. Multiple definitions with that
 role can coexist and each physical item keeps its definition when moved.
 Use the variant_kit preset on the test zone to compare the 980 g Light
 helmet in the supply case with the heavier issued helmet. Each instance
@@ -216,10 +216,107 @@ A derived preset may inherit another package's references without declaring
 all of its dependencies. Any field you override must reference your own
 package or a direct dependency.
 
-## Current boundaries## Current boundaries
+## Create a mission
 
-The compiled definitions are cached in memory per process. Switching missions
-creates a fresh session. Edited source files take effect on reload. No persistent
-binary cache, scripting runtime, save migration, network distribution, or
-arbitrary new simulation behaviours ship in this version. Larger models and
-worlds still cost more at runtime. Test new content in a separate folder.
+The portable build includes the JavaScript interpreter. You only need a
+text editor. You can use a package entirely without scripts.
+
+1. Copy the whole `Templates/Outpost` folder to `Missions/Outpost`.
+   In a source checkout the template lives in `tools/templates/Outpost`.
+2. Open Content. Select the profile with mods enabled and reload packages.
+   Select Play and then Outpost. Only enable packages from sources you trust.
+3. Open inventory to see the objective in the footer. Score 20 points on
+   the range targets and check that the objective changes. Two trucks share
+   the road and the supply case has a field wrap.
+4. Return to the menu. Edit `scripts/rules.js` to change the target.
+   Reload packages and start the mission again. F9 resets the running
+   session with its existing sources. A reset clears script variables.
+5. To make another mission, change the package ID, all references to that
+   ID and the mission display name. Keep shared dependencies in requires.
+
+Mods and Missions are two locations for the same package format.
+A package can contain missions, worlds, items, models and scripts.
+Keep the manifest named package.json one directory below the root.
+Use a unique ID across both folders. The base profile ignores both.
+Data-only changes to existing missions can inherit the existing script.
+Set script to an empty string to remove an inherited entry point.
+
+### JavaScript
+
+The mission's `script` field references a resource record for its entry
+file. Each `module.NAME` references another resource. Use `import { x }
+from "NAME"` to load it. Paths are relative to the declaring resource's
+package. See the Outpost template for a complete manifest. JavaScript
+modules run once per mission instance. The engine never loads arbitrary
+paths, external bytecode, npm packages or native libraries through import.
+
+```js
+// The mission calls the standard engine API on the fixed simulation clock.
+mission.onStart(() => mission.objective("Reach the supply case"));
+mission.onEnter(3, 18, 2, () => {
+    mission.objective("Hold this position");
+    mission.after(10, () => mission.objective("Move out"));
+});
+```
+
+Callbacks receive a read-only snapshot with seconds, x, y, z, score and
+vehicle. The last field is a runtime vehicle handle or zero on foot.
+Coordinates are the local player's position in metres. Handlers run
+synchronously before simulation inputs for the next tick.
+
+| Call | Effect |
+| --- | --- |
+| onStart(fn) | Once on the first tick |
+| onScore(fn) | When the target score changes |
+| onVehicleChange(fn) | When the player boards or leaves |
+| onEnter(x, z, radius, fn) | On entering a circle, including an initial spawn inside |
+| after(seconds, fn) | Once after the delay |
+| every(seconds, fn) | Repeatedly at the interval |
+| setInfantry(boolean) | Request the roster activation state |
+| setFrozen(boolean) | Request the simulation freeze state |
+| objective(text) | Set up to 64 characters of inventory footer text. An empty string clears it |
+
+Prefix each call with `mission.`. Timers use 10 ms steps. The last request
+for each switch wins within a callback sequence. Explicit at.tick data
+takes precedence over script requests on the same tick. Normal gameplay
+constraints still apply. Script errors stop the session with a diagnostic.
+
+The synchronous API has no file, process, network or wall-clock functions.
+The interpreter limits source to 1 MiB across the entry and up to 64 modules,
+with a 16 MiB VM heap budget and 1,024 handlers including scheduled timers.
+An interrupt checks a 250 ms startup budget and a 10 ms callback budget per
+tick. These checks are cooperative. They do not provide process isolation.
+
+### Vehicles and equipment
+
+A world may use up to 64 vehicles. Each additional placement has a unique
+key such as `vehicle.02.definition` with a qualified vehicle ID and matching
+`vehicle.02.x`, `vehicle.02.z` and optional `vehicle.02.yaw` in radians.
+Legacy vehicle, vehicle_x, vehicle_z and optional vehicle_yaw compile first.
+Remaining keys sort lexically. Use zero padding and check spawn clearance.
+All chassis share collisions and terrain. Each owns fuel, seats and damage.
+
+Start from plain_item in Creator or define an item using kind, name, grams
+and volume_dl. The role, model and socket can be omitted for loose items.
+Reference the item by its qualified ID in a stock or issue line, or add it
+to the supply case with `supply.custom`. The template demonstrates this.
+
+- `treatments` accepts space-separated dressing, pressure, tourniquet,
+  splint and seal capabilities. A treatment consumes one item.
+- `medical_only` limits a container to medical supplies. Give it capacity_dl
+  and access_ticks. Its initial contents use the loadout pouch list.
+- `fits_well` allows a compatible ammunition store into a weapon's magazine
+  well. Set rounds and calibre, and provide the loadout's feed data.
+- `attachment_recoil` multiplies recoil for an optic, rail or muzzle item.
+  The rail modifier requires a second usable hand.
+
+## Current boundaries
+
+The engine compiles definitions in memory per process. A new mission gets
+a fresh session. The JavaScript API covers the events and actions above.
+Persistent script saves, in-game source editing, general AI orders, network
+distribution and new native simulation primitives are separate work.
+The renderer currently lights one pair of headlamps, prioritising the
+occupied running vehicle and then the closest running vehicle. Wheel
+diagnostics sample the first placement. The placement cap is a validation
+limit. Measure performance on the target machine with your actual content.

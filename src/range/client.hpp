@@ -51,7 +51,7 @@ public:
             menu->canInteract=focus.choices.size>0;
         }
         Player camera=listener;
-        auto truck=simulation.vehicle();
+        auto truck=simulation.currentVehicle();
         if(truck && listener.seated && truck->seat(Store::player)==0 && truck->external) {
             float extra=truck->spec().halfLength-utility.halfLength;
             Vec delta=listener.gaze()*(-6-3*extra)+Vec{0,2,0};
@@ -75,8 +75,8 @@ public:
             }
         }
         presentation.draw(camera,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
-                          review,actors.view(),!listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),truck,&simulation.soil(),
-                          Lighting{simulation.solarHour()});
+                          review,actors.view(),!listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),simulation.vehicle(),&simulation.soil(),
+                          Lighting{simulation.solarHour()},simulation.otherVehicles());
         if(menu && menu->canInteract && width>0 && height>0)
             presentation.prompt(camera,actors.view(),simulation.inventory(),focus,menu->selector,care);
         if(!awake && width>0 && height>0) presentation.blackout();
@@ -84,6 +84,7 @@ public:
             menu->sync(simulation.inventory(),focus.crate(),
                        simulation.weapon().loading!=0,simulation.lastTransfer(),input.transfer.id!=-1,focus.nearby);
             menu->self.sync(simulation,std::chrono::duration<float>(elapsed).count());
+            menu->state.objective=simulation.objective();
             presentation.inventory(menu->state,menu->self,simulation.health(),care);
         }
     }
