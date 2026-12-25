@@ -153,6 +153,13 @@ public:
                 [&](auto a,auto b){return distanceToEye(a)<distanceToEye(b);});
         }
         for(size_t i=0;i<count;++i) lamps.add(*sources[i]);
+        Vec flow=resources.wind;
+        if(soil && soil->weather.layout) {
+            lighting.conditions(soil->weather);
+            auto air=soil->weather.air(p.camera().x,p.camera().z);
+            flow={air.windX,0,air.windZ};
+            lighting.exposure*=1-.2f*air.cloud;
+        }
         lighting.azimuth=world.daylight.azimuth;
         lighting.exposure*=resources.exposure;
         const island::Pages* scenery=nullptr;
@@ -165,7 +172,7 @@ public:
         ScopeTime timer{workStats.record};
         active->draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
-                       contacts.stream ? effects.update(contacts,&world.terrain,resources.wind) : empty,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0},width,height);
+                       contacts.stream ? effects.update(contacts,&world.terrain,flow) : empty,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {

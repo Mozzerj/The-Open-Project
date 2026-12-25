@@ -570,3 +570,27 @@ For the complete example see docs/authoring/bothnia/ground.json and
 tools/terrain/materials.py in the source repository. Only the resulting
 map and package.json go in Mods/Bothnia. Run the compiler offline. Playing
 a compiled map requires no Python or GIS installation.
+
+## Seasonal environments
+
+Mission authors can inherit an environment and add a Gregorian start date.
+See the [working example](authoring/bothnia/package.json). Its survey and
+ground come from [the material bake](results/meridia-phase-d.md). Other
+missions can reuse the environment without copying the survey.
+
+- Set `calendar_year` (1900–9900), `calendar_month`, `calendar_day`. The
+  mission supplies `hour` and `hours_per_second`. Omit the year for legacy lighting.
+- `weather_side` sets 4–32 cells per axis. Temperatures use Celsius.
+  `mean_c`, `annual_c`, `warmest_day` (1-based), `diurnal_c`, `south_c`,
+  `lapse_c_m` and `daylight_swing_h` set seasonal and local variation.
+- Add up to 16 groups like `front.west.*`. Supply x, z, radius_m in metres,
+  vx, vz in m/s, mm_h of precipitation, cooling_c (negative warms),
+  start_h and repeat_h in elapsed mission hours. Zero repeat means one pass.
+- Initialise with initial_saturation (0–1), initial_pond_mm and initial_snow_mm
+  (loose depth). Set canopy_mm, storage_mm and pond_mm for capacities,
+  intake_mm_h, drain_mm_h and evap_mm_h for rates. Per-surface canopy.grass
+  and intake.sand illustrate cover fractions and intake multipliers.
+- snow_ratio converts water equivalent to loose depth. pack_kpa sets pressure
+  for compression, drift controls wind transport, thaw_surface names exposed
+  ground. freeze_c sets the threshold. freeze_mm_c_h and melt_mm_c_h
+  are millimetres of water equivalent per degree-hour.

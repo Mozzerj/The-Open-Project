@@ -15,7 +15,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-2");
+    add("top-lan-3");
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
     for(auto& [id,r]:library.catalog.records) {
@@ -41,6 +41,7 @@ class Session {
         std::deque<std::pair<int,Input>> queue{};
         int acknowledged{};
         uint64_t revision{};
+        std::int64_t climateStep=-1;
         size_t events{};
         std::deque<int> baseline{};
         std::map<int,Soil::Dirty> patches{};
@@ -169,6 +170,8 @@ public:
                         Vec point{};
                         p.field(point);
                         if(reports.size()<256) reports.push_back(point);
+                    } else if(type==5) {
+                        p.conditions(state.soil.weather);
                     } else if(type==1) {
                         p.stock(state.inventory,host);
                         state.actors.refresh(state.inventory);
@@ -306,6 +309,12 @@ public:
                 packet.fields(compatibility,tick,peer.slot,type);
                 return packet;
             };
+            auto& weather=state.soil.weather;
+            if(weather.layout && peer.climateStep!=weather.step) {
+                auto packet=message(5);
+                packet.conditions(weather);
+                if(send(h,packet,true)) peer.climateStep=weather.step;
+            }
             if(peer.revision!=state.inventory.revision) {
                 auto update=message(1);
                 update.stock(state.inventory,state.actors.get(peer.slot).host);

@@ -116,6 +116,7 @@ public:
     const std::string& objective() const { return state_.script.objective; }
     const Score& score() const { return state_.score; }
     float solarHour() const {
+        if(state_.soil.weather.layout) return world_.daylight.sample(state_.contacts.tick);
 #ifdef TOP_NETWORK
         if(network) return world_.daylight.sample(network->time());
 #endif

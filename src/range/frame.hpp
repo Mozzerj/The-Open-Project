@@ -54,6 +54,32 @@ struct Lighting {
     float hour=12;
     float exposure=1;
     float azimuth{};
+    // Two 12-bit samples per exact integer float keep the shared fragment
+    // uniform block small. These are presentation samples, never contacts.
+    Vec weatherMap{};
+    std::array<Vec,24> seasons{};
+    void conditions(const Weather& weather) {
+        if(!weather.layout) return;
+        auto& m=*weather.layout;
+        double t=double(weather.step)/Weather::perHour;
+        float span=12+m.daySwing*float(m.clock.season(t,m.peakDay));
+        float offset=hour-12;
+        float duration=std::abs(offset)<=span*.5f ? 12*std::abs(offset)/span :
+            6+12*(std::abs(offset)-span*.5f)/(24-span);
+        hour=12+std::copysign(duration,offset);
+        weatherMap={m.originX,m.originZ,6/m.half};
+        auto code=[&](int i) {
+            int x=(2*(i%12)+1)*m.side/24,z=(2*(i/12)+1)*m.side/24;
+            auto& w=weather.cells[z*m.side+x];
+            auto nibble=[](float v){return int(saturate(v)*15+.5f);};
+            int wet=nibble(w.soil/m.capacity);
+            int cover=nibble(w.snow*m.snowRatio/90);
+            int pool=int(saturate(std::max(w.pond,w.ice)/12)*7+.5f)+(w.ice>w.pond ? 8 : 0);
+            return wet+16*cover+256*pool;
+        };
+        auto pair=[&](int i){return float(code(i)+4096*code(i+1));};
+        for(int i=0;i<24;++i) seasons[i]={pair(6*i),pair(6*i+2),pair(6*i+4)};
+    }
     Vec sunlight() const {
         float a=(hour-12)*infantry::pi/12;
         Vec s=infantry::unit(Vec{-.74f,.68f,.38f}*std::cos(a)+Vec{-.38f,0,-.74f}*std::sin(a));

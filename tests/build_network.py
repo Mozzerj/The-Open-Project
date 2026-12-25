@@ -41,8 +41,10 @@ with tempfile.TemporaryDirectory() as tmp:
         "id": "trial", "version": "1", "requires": {"core": "1"},
         "definitions": {
             "team": {"preset": "core.team", "member.00.id": 31, "member.01.id": 45},
+            "weather": {"preset":"core.winter", "calendar_year":2028, "calendar_month":2, "calendar_day":29,
+                        "weather_side":4, "initial_snow_mm":25},
             "session": {"preset": "core.grid", "roster": "trial.team", "network_slots": "31 45",
-                        "snapshot_ticks": 4, "smoothing_ticks": 4}
+                        "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1}
         }
     }))
     for mission in ["core.grid", "core.island", "trial.session"]:

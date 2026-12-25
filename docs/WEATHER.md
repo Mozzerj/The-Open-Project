@@ -2,9 +2,9 @@
 
 Approved direction · 24 December 2026 · [Approved terrain plan](KOIVU.md)
 
-Launcher 32 has a lighting clock, a preparation-time erosion pass and
-shaded wet patches. Those do not yet supply a calendar, weather-driven
-moisture, stored water depth or snow history. The decisions below guide the integrated sequence. The forestry delivery is an illustrative test, not a required game mode.
+[Phase D](results/meridia-phase-d.md) implements the calendar and regional
+water and snow cycle for opt-in missions. This document also includes future
+goals. The forestry delivery is illustrative.
 
 ## Agreed direction
 
@@ -47,10 +47,8 @@ Give missions a start date, local clock, time scale and a choice of fixed,
 scripted or evolving weather. Default to advancing only during simulated
 time. Allow accelerated dates independently of the physical timestep.
 Use one sun and clock across the island. Regional climate profiles govern
-rain, temperature and snow tendency. Koivu can have a thaw while the
-tropical region has a wet season and the desert is dusty. Use gradual
-changes across boundaries. Exact high-latitude daylight and equatorial
-daylight cannot both fit a small island with a shared sky.
+rain, temperature and snow tendency. On the Bothnian Sea island coastal rain can coincide with
+snow on colder high ground. Use gradual changes across boundaries.
 
 | Koivu season | Distinct change |
 | --- | --- |

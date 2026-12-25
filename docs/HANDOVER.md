@@ -1,11 +1,10 @@
-# Bothnian Sea island · physical materials
+# Bothnian Sea island · seasons
 
-The owner accepted the heightmap and requested [Phase C](results/meridia-phase-c.md).
-The [public columns and grid](PACKAGES.md#layered-ground) are opt-in. The
-Bothnia review package uses core presets and leaves V1 and Test range alone.
-Next is Phase D, subject to agreement. The Phase B road lines are provisional.
-See the [stage 41 correction](ISLAND-PLAN.md#e--roads-and-physical-interactions)
-before laying roads. Follow contours and avoid both uniform waves and jagged turns.
+The owner approved [Phase D](results/meridia-phase-d.md). Use one Bothnia
+v2 folder in Mods and matching builds on all peers. Select Meridia / Seasons.
+See [package settings](PACKAGES.md#seasonal-environments). V1 and Test range
+remain controls. Next for discussion is [stage 41](ISLAND-PLAN.md#e--roads-and-physical-interactions).
+The route sketches need contour-aware grades and smooth transitions.
 
 # Meridia benchmark V1 · 25 December 2026
 

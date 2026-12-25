@@ -185,6 +185,21 @@ uniform bool gridRange;
 uniform bool woodland;
 uniform float airDensity;
 uniform float sceneExposure;
+uniform vec3 weatherMap;
+uniform vec3 seasonData[24];
+vec4 seasonSample(ivec2 cell) {
+    int i=cell.y*12+cell.x;
+    int v=(int(seasonData[i/6][(i/2)%3])>>(12*(i%2)))&4095;
+    float pool=float((v>>8)&7)/7.;
+    return vec4(float(v&15)/15.,float((v>>4)&15)/15.,v>=2048?0.:pool,v>=2048?pool:0.);
+}
+vec4 surfaceWeather(vec2 worldXZ) {
+    vec2 p=clamp((worldXZ+weatherMap.xy)*weatherMap.z+5.5,vec2(0.),vec2(10.9999));
+    ivec2 c=ivec2(p);
+    vec2 f=fract(p);
+    return mix(mix(seasonSample(c),seasonSample(c+ivec2(1,0)),f.x),
+               mix(seasonSample(c+ivec2(0,1)),seasonSample(c+ivec2(1,1)),f.x),f.y);
+}
 
 float hash(vec2 v){
     vec3 p=fract(v.xyx*.1031);
@@ -631,8 +646,10 @@ void main(){
         puddle=1.;
         n=normalize(n+vec3(.034*sin(p.y*11.+p.x),0.,.014*cos(p.x*18.)));
     }
+    bool seasonal=weatherMap.z>0.;
     if(kind==13 || kind==38){
         float snow=kind==38 ? smoothstep(.60,.90,n.y)*smoothstep(-.84,.10,world.y) : surfaceDetail.x;
+        if(seasonal) snow=0.;
         float dry=kind==38 ? 1. : surfaceDetail.z;
         float wet=kind==38 ? 0. : surfaceDetail.y;
         float micro=1.-smoothstep(15.,30.,dist);
@@ -654,7 +671,7 @@ void main(){
         soil*=.79+.52*grit.r;
         if(kind==38) soil=mix(stone,earth,.32);
         vec3 ice=vec3(.79,.84,.89)+.25*(frost-.6)+.085*(stone-.42);
-        puddle=smoothstep(.35,.87,wet+.38*(.48-mud.r))*(1.-cover);
+        puddle=seasonal ? 0. : smoothstep(.35,.87,wet+.38*(.48-mud.r))*(1.-cover);
         materialRoughness=mix(.79,.19,puddle);
         albedo=mix(soil,ice,cover)*(1.-.30*puddle)*(.91+.18*grain.b);
         if(dist<5.){
@@ -672,11 +689,12 @@ void main(){
         vec3 mud=groundMap(p,dx,dy,.51,5.);
         vec3 snow=vec3(.78,.84,.90)+.14*(frost-.5);
         float cover=kind==34 ? smoothstep(.48,.77,n.y) : surfaceDetail.x;
+        if(seasonal) cover=0.;
         cover=smoothstep(.13,.88,cover+(earth.r-.44)*.7);
         vec3 gravel=groundMap(p,dx,dy,.42,2.);
         vec3 path=mix(.76*mud,mix(earth,gravel,.26),surfaceDetail.z);
         albedo=mix(path,snow,cover)*(1.-surfaceDetail.w);
-        puddle=smoothstep(.29,.76,surfaceDetail.y+.42*(.45-mud.r))*(1.-cover);
+        puddle=seasonal ? 0. : smoothstep(.29,.76,surfaceDetail.y+.42*(.45-mud.r))*(1.-cover);
         albedo*=1.-.48*puddle;
     }
     if(kind==18) albedo=vec3(.74,.59,.32);
@@ -714,6 +732,23 @@ void main(){
         albedo*=.9+.12*noise(vec2(world.x+world.z,world.y)*vec2(8,1.1));
         albedo*=.77+.23*smoothstep(0.,.5,world.y);
     }
+    if(seasonal && (kind==13 || (kind>=20 && kind<32) || kind==34 || kind==35 || kind==38)){
+        vec4 w=surfaceWeather(world.xz);
+        float level=smoothstep(.92,.999,n.y);
+        // Water highlights low, level patches. A dry regional budget cannot
+        // reveal the old fixed wet-road mask after a summer dry spell.
+        float basin=(kind==13 || kind==35) ? surfaceDetail.y : 0.;
+        float relief=groundMap(p,dx,dy,.27,4.).r;
+        float pooled=level*w.z*smoothstep(.26,.68,.67-relief+basin*.57);
+        float printDepth=(kind==13 || kind==35) ? surfaceDetail.x : 0.;
+        float snow=smoothstep(.02,.86,w.y-printDepth+.42*(.45-relief))*smoothstep(.42,.9,n.y);
+        snow*=smoothstep(0.,.14,w.y);
+        albedo*=1.-.22*w.x-.22*pooled;
+        albedo=mix(albedo,vec3(.50,.62,.72),level*w.w*.72);
+        albedo=mix(albedo,vec3(.83,.89,.94)*(.88+.19*albedo.r),snow);
+        puddle=max(puddle,pooled)*(1.-snow);
+        materialRoughness=mix(materialRoughness,.16,max(pooled,w.w)*(1.-snow));
+    }
     if(kind==3 && fract((world.x-world.y)*2.3)<.5) albedo=vec3(.13,.14,.12);
     if(kind==6) albedo=mix(colour,vec3(.99,1.,1.),smoothstep(35.,49.,world.y+noise(p*.15)*12.)*smoothstep(.15,.75,n.y));
     float transmission=0.;
@@ -734,6 +769,7 @@ void main(){
         if(kind>=41){
             // The outward top surface receives snow. Its underside stays dark.
             float snow=smoothstep(.40,.76,grain.a)*(kind>=43 ? .36 : smoothstep(.16,.8,n.y));
+            if(seasonal) snow*=surfaceWeather(world.xz).y;
             albedo=mix(albedo,vec3(.80,.87,.91)*surfaceDetail.w,snow);
             transmission=.27*(1.-snow)*max(0.,-dot(n,sun));
             albedo*=vec3(.96,1.04,1.02);

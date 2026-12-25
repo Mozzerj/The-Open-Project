@@ -160,6 +160,16 @@ struct Packet {
         fields(p.pelvis,p.chest,p.head,p.weapon);
         for(int i=0;i<2;++i) fields(p.thigh[i],p.shin[i],p.boot[i],p.sleeve[i],p.forearm[i],p.hand[i]);
     }
+    void conditions(Weather& weather) {
+        if(!weather.layout) throw Invalid{};
+        if(reading) {
+            if(!weather.restore(std::span(words).subspan(cursor))) throw Invalid{};
+            cursor=words.size();
+        } else {
+            auto packet=weather.snapshot();
+            words.insert(words.end(),packet.begin(),packet.end());
+        }
+    }
     // Each patch belongs to one 80 × 80 contact tile. Baselines omit untouched nodes,
     // while subsequent patches include cleared nodes inside the dirty bounds.
     void terrain(Soil& soil,int tile=0,Soil::Dirty bounds={},bool initial=false) {
@@ -174,16 +184,20 @@ struct Packet {
                     int index=z*side+x;
                     unsigned value=unsigned(n.depth+110)|(unsigned(n.packing)<<10)|(unsigned(n.churn)<<20);
                     fields(index,value);
+                    if(soil.weather.layout) field(n.snow);
                 }
             return;
         }
-        if((words.size()-cursor)%2 || words.size()-cursor>2*side*side) throw Invalid{};
+        unsigned stride=soil.weather.layout ? 3 : 2;
+        if((words.size()-cursor)%stride || words.size()-cursor>stride*side*side) throw Invalid{};
         while(cursor<words.size()) {
             int index{};
             unsigned value{};
             fields(index,value);
             if(index<0 || index>=side*side) throw Invalid{};
             SoilNode node{int(value&1023)-110,int((value>>10)&1023),int(value>>20)};
+            if(soil.weather.layout) field(node.snow);
+            if(node.snow< -4000 || node.snow>4000) throw Invalid{};
             if(node.packing>1000 || node.churn>1000 || node.depth>910) throw Invalid{};
             soil.record(tile,index,node);
         }

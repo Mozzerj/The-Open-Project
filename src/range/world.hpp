@@ -278,7 +278,7 @@ struct World {
             auto soil=terrain.soil->profile(p.feet);
             auto contact=Road::sample(p.feet,terrain.soil,footprint.pressure());
             float resistance=contact.resistance;
-            if(soil.depth>0) speed/=1+resistance*(3.3f+.025f*loadKg+(p.rescuing ? 2.f : 0.f));
+            if(soil.depth>0 || terrain.soil->weather.layout) speed/=1+resistance*(3.3f+.025f*loadKg+(p.rescuing ? 2.f : 0.f));
             accel*=std::clamp(contact.grip,.18f,1.f);
         }
         auto& v=p.velocity;

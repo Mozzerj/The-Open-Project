@@ -525,6 +525,7 @@ struct Mission {
     Scene::Layout layout{};
     SessionAssets paths;
     float hour{},rate{},azimuth{},x{},z{},heading{};
+    Climate climate;
     bool actors{},casualty{};
     std::shared_ptr<const std::vector<World::Order>> timeline;
     decltype(profiles) soils{};
@@ -621,6 +622,55 @@ struct Mission {
             soil.grip*=1-.2f*rain;
         }
         paths.wind={float(sky.number("wind_x",-100,100)),0,float(sky.number("wind_z",-100,100))};
+        if(sky.values.contains("calendar_year")) {
+            auto& m=climate;
+            m.clock={sky.integer("calendar_year",1900,9900),sky.integer("calendar_month",1,12),
+                     sky.integer("calendar_day",1,31),hour,rate};
+            check(m.clock.start().ok(),id+" invalid calendar date");
+            m.breezeX=paths.wind.x;
+            m.breezeZ=paths.wind.z;
+            if(sky.values.contains("weather_side")) m.side=sky.integer("weather_side",4,32);
+            if(sky.values.contains("warmest_day")) m.peakDay=sky.integer("warmest_day",1,366);
+            if(sky.values.contains("thaw_surface")) m.thaw=surfaceNamed(sky.require("thaw_surface"));
+            setting(sky,"mean_c",m.mean,-80,80);
+            setting(sky,"annual_c",m.annual,0,60);
+            setting(sky,"diurnal_c",m.daily,0,40);
+            setting(sky,"lapse_c_m",m.lapse,0,.05);
+            setting(sky,"south_c",m.gradient,-40,40);
+            setting(sky,"daylight_swing_h",m.daySwing,-10,10);
+            setting(sky,"canopy_mm",m.interception,0,50);
+            setting(sky,"storage_mm",m.capacity,1,2000);
+            setting(sky,"intake_mm_h",m.infiltration,0,500);
+            setting(sky,"drain_mm_h",m.drain,0,500);
+            setting(sky,"evap_mm_h",m.evaporation,0,50);
+            setting(sky,"pond_mm",m.pool,0,500);
+            setting(sky,"snow_ratio",m.snowRatio,1,40);
+            setting(sky,"melt_mm_c_h",m.melt,0,20);
+            setting(sky,"freeze_mm_c_h",m.freeze,0,20);
+            setting(sky,"freeze_c",m.freezingPoint,-20,10);
+            setting(sky,"drift",m.drift,0,1);
+            setting(sky,"initial_snow_mm",m.initialSnow,0,5000);
+            setting(sky,"initial_pond_mm",m.initialWater,0,500);
+            setting(sky,"initial_saturation",m.initialMoisture,0,1);
+            setting(sky,"pack_kpa",m.packPressure,1,5000);
+            for(size_t i=0;i<surfaceNames.size();++i) {
+                m.permeability[i]=soils[i].depth>0 ? 1.f : 0.f;
+                setting(sky,std::string("canopy.")+surfaceNames[i],m.canopy[i],0,1);
+                setting(sky,std::string("intake.")+surfaceNames[i],m.permeability[i],0,5);
+            }
+            for(auto& [key,value]:sky.values) if(key.starts_with("front.") && key.ends_with(".radius_m")) {
+                auto k=key.substr(0,key.size()-8);
+                check(m.fronts.size()<16,id+" too many fronts");
+                auto read=[&](const char* field,float lo,float hi){return float(sky.number(k+field,lo,hi));};
+                m.fronts.push_back({read("x",-1e6,1e6),read("z",-1e6,1e6),read("vx",-100,100),read("vz",-100,100),
+                    read("radius_m",1,1e6),read("mm_h",0,500),read("cooling_c",-80,80),
+                    read("repeat_h",0,100000),read("start_h",0,100000)});
+            }
+            std::ostringstream source;
+            for(auto r:{&sky,&ground,&mission}) for(auto& [key,value]:r->values) source<<key<<'='<<value<<'\n';
+            std::istringstream bytes(source.str());
+            m.revision=island::revisionOf(bytes);
+        }
         paths.exposure=float(sky.number("exposure",.01,10));
         azimuth=float(sky.number("azimuth_rad",-6.29,6.29));
         auto& audio=c.link(mission,"audio","audio");
@@ -749,6 +799,18 @@ struct Mission {
         }
         w.spawns=extra;
         w.start=position(x,z,0); w.heading=heading; w.rangeActors=actors; w.casualty=casualty;
+        if(climate.clock.year) {
+            auto layout=std::make_shared<WeatherLayout>();
+            static_cast<Climate&>(*layout)=climate;
+            float datum=w.terrain.streamed ? island::activeMap().roadLevel : 0;
+            layout->build(w.soilArea.map ? w.soilArea.map->half : w.terrain.limit,w.terrain.originX,w.terrain.originZ,
+                [&](float x,float z){return datum+w.terrain.ground(x,z);},
+                [&](float x,float z){
+                    auto i=int(w.soilArea.material(x,z));
+                    return std::pair{climate.canopy[i],climate.permeability[i]};
+                });
+            w.soilArea.climate=layout;
+        }
         w.daylight={hour,rate,azimuth}; w.timeline=timeline; w.script=script;
     }
     void install() const {

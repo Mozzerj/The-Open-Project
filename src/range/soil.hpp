@@ -2,8 +2,10 @@
 // Material profiles set ground response. Sparse tiles allocate samples only where the ground changes.
 #pragma once
 #include "animation.hpp"
-#include "soil_map.hpp"
+#include "weather.hpp"
 #include <map>
+#include <set>
+#include <bit>
 #include <vector>
 #include <span>
 
@@ -15,7 +17,8 @@ struct SoilArea {
     SurfaceType (*classify)(float,float){};
     bool relief{};
     const SoilMap* map{}; // Owned by the immutable active Plan.
-    bool enabled() const {return map || !surfaces.empty();}
+    std::shared_ptr<const WeatherLayout> climate{};
+    bool enabled() const {return climate || map || !surfaces.empty();}
     const SoilColumn* column(float a,float b) const {
         if(!map || contains(a,b) || !map->contains(a,b)) return nullptr;
         return &map->at(a+map->originX,b+map->originZ);
@@ -40,6 +43,7 @@ struct SoilArea {
 struct SoilNode {
     // Millimetres and thousandths. Only changed nodes are persisted.
     int depth{},packing{},churn{};
+    int snow{}; // Temporary reduction in loose depth (mm). Negative at displaced banks.
     float support(SoilProfile m) const {
         // Packing strengthens the bed. Remoulding mainly weakens wet soil.
         return m.strength*(1+.0015f*packing*(1-.9f*m.moisture)-.00042f*churn*m.moisture);
@@ -63,12 +67,18 @@ struct Soil {
         bool operator==(const Dirty&) const = default;
     };
     SoilArea area;
+    Weather weather;
+    std::set<int> prints;
+    void start(const SoilArea& source) {
+        area=source;
+        weather.begin(area.climate);
+    }
     std::map<int,Tile> tiles;
     std::map<int,Dirty> changed;
     std::vector<ContactPatch> pending;
     unsigned revision{};
     bool operator==(const Soil& other) const {
-        return area==other.area && tiles==other.tiles && revision==other.revision;
+        return area==other.area && weather==other.weather && tiles==other.tiles && revision==other.revision;
     }
     int key(int x,int z) const { return x/side+(z/side)*area.columns; }
     int index(int x,int z) const { return x%side+side*(z%side); }
@@ -144,6 +154,7 @@ struct Soil {
             return;
         }
         if(n==entry(tile,offset)) return;
+        if(n.snow) prints.insert(tile*side*side+offset);
         tiles[tile].nodes[offset]=n;
         auto& b=changed[tile];
         if(b.revision!=revision+1) b={};
@@ -160,14 +171,42 @@ struct Soil {
         return node(int(std::round((p.x-area.x)*10)),int(std::round((p.z-area.z)*10)));
     }
     SoilProfile profile(Vec p,float pressure=0) const {
-        if(auto c=area.column(p.x,p.z)) return c->resolve(.001f*sample(p).depth,pressure);
-        return profiles[int(area.material(p.x,p.z))];
+        auto c=area.column(p.x,p.z);
+        auto id=area.material(p.x,p.z);
+        if(weather.layout && id==SurfaceType::snow) id=weather.layout->thaw;
+        auto result=c && (!weather.layout || c->cover!=SurfaceType::snow) ?
+            c->resolve(.001f*sample(p).depth,pressure) : profiles[int(id)];
+        if(!weather.layout) return result;
+        auto& m=*weather.layout;
+        auto& w=weather.at(p.x,p.z);
+        float sat=w.soil/m.capacity;
+        float water=saturate((w.pond+.4f*std::max(0,sample(p).depth)*sat)/30);
+        if(result.depth) {
+            float wet=saturate(sat+water*.35f);
+            result.moisture=std::lerp(result.moisture,1.f,wet);
+            result.strength*=std::lerp(1-.68f*wet,5.f,w.frost);
+            result.depth*=1-.95f*w.frost;
+            result.grip*=1-.32f*wet*(1-w.frost);
+            result.drag*=1+1.6f*wet*(1-w.frost);
+        }
+        result.drag+=water*.045f;
+        result.grip=std::lerp(result.grip,profiles[int(SurfaceType::ice)].grip,saturate(w.ice/5));
+        float snow=std::max(0.f,w.snow*m.snowRatio-sample(p).snow);
+        if(snow>0) {
+            auto cover=profiles[int(SurfaceType::snow)];
+            float fraction=saturate(snow/60);
+            result.grip=std::lerp(result.grip,cover.grip,fraction);
+            result.drag+=cover.drag*saturate(snow/300);
+        }
+        return result;
     }
     void submit(ContactPatch p) {
-        if(p.newtons>0 && profile(p.at).depth>0) pending.push_back(p);
+        if(p.newtons>0 && (profile(p.at).depth>0 || (weather.layout && weather.at(p.at.x,p.at.z).snow>0)))
+            pending.push_back(p);
     }
     void write(int x,int z,SoilNode value) {
         if(!interior(x,z) || value==node(x,z)) return;
+        if(value.snow) prints.insert(key(x,z)*side*side+index(x,z));
         tiles[key(x,z)].nodes[index(x,z)]=value;
         for(int dz=0;dz<=(z%side==0);++dz) for(int dx=0;dx<=(x%side==0);++dx) {
             int k=key(x-dx,z-dz);
@@ -191,11 +230,24 @@ struct Soil {
         n.depth+=cut;
         return cut;
     }
+    // Keep seasonal compression separate from the permanent mineral rut.
+    float pack(Vec at,SoilNode& n,float pressure,float seconds,float slip) const {
+        if(!weather.layout) return pressure;
+        auto& m=*weather.layout;
+        float depth=weather.at(at.x,at.z).snow*m.snowRatio;
+        if(depth<1) return pressure;
+        float fraction=pressure/(pressure+m.packPressure);
+        float target=std::min(4000.f,depth*(.45f+.35f*fraction));
+        n.snow+=int(std::round(std::max(0.f,target-n.snow)*saturate(seconds*(5+std::abs(slip))*fraction)));
+        return pressure/(1+std::max(0.f,depth-n.snow)/100);
+    }
     void press(const ContactPatch& p) {
-        if(auto c=area.column(p.at.x,p.at.z)) {
+        if(area.column(p.at.x,p.at.z)) {
             auto [k,i]=address(p.at);
             auto n=entry(k,i);
-            compress(n,c->resolve(.001f*n.depth,p.pressure()),p.pressure(),p.seconds,p.sliding);
+            float pressure=pack(p.at,n,p.pressure(),p.seconds,p.sliding);
+            auto layer=profile(p.at,pressure);
+            if(layer.depth) compress(n,layer,pressure,p.seconds,p.sliding);
             record(k,i,n);
             return;
         }
@@ -207,23 +259,58 @@ struct Soil {
             if(!interior(x,z)) continue;
             Vec at={area.x+x*.1f,0,area.z+z*.1f};
             auto soil=profile(at);
-            if(!soil.depth) continue;
+            if(!soil.depth && !weather.layout) continue;
             Vec d=at-p.at;
             float u=infantry::dot(d,r),v=infantry::dot(d,f);
             float coverage=saturate((.5f*p.width+.055f-std::abs(u))*10)*
                            saturate((.5f*p.length+.055f-std::abs(v))*10);
             if(!coverage) continue;
             auto n=node(x,z);
-            int cut=compress(n,soil,pressure,coverage*p.seconds,p.sliding);
+            int previous=n.snow;
+            float transmitted=pack(at,n,pressure,coverage*p.seconds,p.sliding);
+            int displacement=(n.snow-previous)/3;
+            int cut=soil.depth ? compress(n,soil,transmitted,coverage*p.seconds,p.sliding) : 0;
             write(x,z,n);
             // Part of the displaced volume forms a shoulder. The rest compacts.
-            if(cut>=3) {
+            if(cut>=3 || displacement) {
                 float offset=(u<0 ? -1.f : 1.f)*(.5f*p.width+.11f)-u;
                 int i=x+int(std::round(r.x*offset*10)),j=z+int(std::round(r.z*offset*10));
-                if(!profile({area.x+.1f*i,0,area.z+.1f*j}).depth) continue;
+                if(!interior(i,j)) continue;
                 auto ridge=node(i,j);
-                ridge.depth=std::max(-110,ridge.depth-cut/3);
+                if(displacement) ridge.snow=std::max(-4000,ridge.snow-displacement);
+                if(cut>=3 && profile({area.x+.1f*i,0,area.z+.1f*j}).depth)
+                    ridge.depth=std::max(-110,ridge.depth-cut/3);
                 write(i,j,ridge);
+            }
+        }
+    }
+    Vec position(int tile,int index) const {
+        if(tile<fineCount()) return {area.x+.1f*(tile%area.columns*side+index%side),0,
+                                     area.z+.1f*(tile/area.columns*side+index/side)};
+        auto& m=*area.map;
+        int k=tile-fineCount(),w=surveyWidth();
+        return {float((k%w*side+index%side)*m.spacing()-m.half-m.originX),0,
+                float((k/w*side+index/side)*m.spacing()-m.half-m.originZ)};
+    }
+    void advanceWeather(std::int64_t tick) {
+        if(!weather.layout) return;
+        auto& m=*weather.layout;
+        auto target=std::int64_t(m.clock.elapsed(tick)*Weather::perHour);
+        while(weather.step<target) {
+            auto old=weather.cells;
+            weather.advance();
+            for(auto it=prints.begin();it!=prints.end();) {
+                int k=*it/(side*side),i=*it%(side*side);
+                auto at=position(k,i);
+                int region=m.index(at.x,at.z);
+                auto n=entry(k,i);
+                auto& w=weather.cells[region];
+                float delta=(w.snow-old[region].snow)*m.snowRatio;
+                int remaining=w.snow<.01f ? 0 : std::max(0,std::abs(n.snow)-int(std::round(std::abs(delta))));
+                n.snow=n.snow<0 ? -remaining : remaining;
+                record(k,i,n);
+                if(!remaining) it=prints.erase(it);
+                else ++it;
             }
         }
     }
@@ -231,6 +318,10 @@ struct Soil {
     std::vector<std::uint8_t> save() const {
         std::vector<std::uint8_t> bytes;
         auto put=[&](unsigned v) { for(unsigned i=0;i<4;++i) bytes.push_back(std::uint8_t(v>>(8*i))); };
+        if(weather.layout) {
+            put(0x334c4f53);
+            for(auto word:weather.snapshot()) put(word);
+        }
         put(area.map ? 0x324c4f53 : 0x314c4f53);
         if(area.map) {put(unsigned(area.map->revision)); put(unsigned(area.map->revision>>32));}
         put(area.x); put(area.z); put(area.columns); put(area.rows);
@@ -240,6 +331,7 @@ struct Soil {
             auto n=t.nodes[i];
             if(n==SoilNode{}) continue;
             put(k*side*side+i);
+            if(weather.layout) put(unsigned(n.snow+4000));
             put(unsigned(n.depth+110) | (unsigned(n.packing)<<10) | (unsigned(n.churn)<<20));
         }
         put(0xffffffffu);
@@ -252,14 +344,20 @@ struct Soil {
             for(unsigned i=0;i<4;++i) v|=unsigned(bytes[pos++])<<(8*i);
             return v;
         };
-        if(bytes.size()<(area.map ? 36 : 28)+area.surfaces.size()*4 ||
+        Soil next;
+        next.start(area);
+        if(area.climate) {
+            std::vector<std::uint32_t> words(next.weather.wordCount());
+            if(bytes.size()<4+4*words.size() || get()!=0x334c4f53) return false;
+            for(auto& v:words) v=get();
+            if(!next.weather.restore(words)) return false;
+        }
+        if(bytes.size()-pos<(area.map ? 36 : 28)+area.surfaces.size()*4 ||
            get()!=(area.map ? 0x324c4f53u : 0x314c4f53u) ||
            (area.map && (get()!=unsigned(area.map->revision) || get()!=unsigned(area.map->revision>>32))) ||
            get()!=unsigned(area.x) || get()!=unsigned(area.z) || get()!=unsigned(area.columns) ||
            get()!=unsigned(area.rows)) return false;
         for(auto type:area.surfaces) if(get()!=unsigned(type)) return false;
-        Soil next;
-        next.area=area;
         unsigned version=get();
         if(version) next.revision=version-1;
         while(pos+4<=bytes.size()) {
@@ -272,8 +370,15 @@ struct Soil {
             }
             if(!version || pos+4>bytes.size() || id/(side*side)>=unsigned(tileCount())) return false;
             int k=int(id/(side*side)),i=int(id%(side*side));
+            int snow=0;
+            if(area.climate) {
+                if(pos+8>bytes.size()) return false;
+                unsigned v=get();
+                if(v>8000) return false;
+                snow=int(v)-4000;
+            }
             unsigned raw=get();
-            SoilNode n{int(raw&1023)-110,int((raw>>10)&1023),int(raw>>20)};
+            SoilNode n{int(raw&1023)-110,int((raw>>10)&1023),int(raw>>20),snow};
             if(k<fineCount() && !interior(k%area.columns*side+i%side,k/area.columns*side+i/side)) return false;
             if(next.entry(k,i)!=SoilNode{} || n==SoilNode{} ||
                n.packing>1000 || n.churn>1000 || n.depth>910) return false;
@@ -282,7 +387,7 @@ struct Soil {
         return false;
     }
     void commit() {
-        if(pending.empty()) return;
+        if(pending.empty() && !weather.layout) return;
         for(auto& p:pending) press(p);
         pending.clear();
         for(auto& [k,b]:changed) if(b.revision>revision) { ++revision; break; }

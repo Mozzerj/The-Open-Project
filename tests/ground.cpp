@@ -17,7 +17,7 @@ int main(int argc,char** argv) {
     auto& plan=island::activeMap().plan;
     auto& m=plan.ground;
     Soil soil;
-    soil.area=scene.world.soilArea;
+    soil.start(scene.world.soilArea);
     scene.world.terrain.soil=&soil;
     check(m.side && soil.area.map==&m,"Missing material survey");
     int checked=0;
@@ -59,7 +59,7 @@ int main(int argc,char** argv) {
         soil.commit();
     }
     check(!soil.tiles.empty(),"Foot contact");
-    soil.tiles.clear(); soil.changed.clear();
+    soil=Soil{}; soil.start(scene.world.soilArea);
     VehiclePhysics fleet;
     fleet.enabled=true;
     fleet.truck=Truck(VehicleType::direct,{at.x,at.y+1,at.z});
@@ -70,7 +70,7 @@ int main(int argc,char** argv) {
     }
     check(!soil.tiles.empty(),"Remote suspension contact");
     Soil peer;
-    peer.area=soil.area;
+    peer.start(soil.area);
     for(auto& [tile,bounds]:soil.changed) {
         lan::Packet packet;
         packet.terrain(soil,tile,{0,0,79,79},true);

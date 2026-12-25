@@ -56,7 +56,7 @@ int main(int argc,char** argv) try {
             } else if(tick==peer.time() && old!=state.player.feet) predicted=true;
             if(peer.slot()!=m.slots.front() || (hat>=0 && kit.where(hat)==destination)) transferred=true;
             ++age;
-            if(age>65 && transferred && infantry::length(state.player.feet-start)>.4f && predicted &&
+            if(age>65 && (!state.soil.weather.layout || state.soil.weather.step>0) && transferred && infantry::length(state.player.feet-start)>.4f && predicted &&
                state.weapon.shots==shots+1 && state.inventory.loaded()==loaded-1) {
                 // Let the normal close notification leave the process before GNS shutdown.
                 SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_FakePacketLag_Send,0);

@@ -46,7 +46,9 @@ struct SoilView {
                        float(type==SurfaceType::gravel || type==SurfaceType::dirt)};
             }
             sample.valid=true;
-            mesh.push_back({p,{1-.00018f*n.packing-.00022f*n.churn,1,1},material,blend});
+            auto detail=blend;
+            if(soil.weather.layout && area.classify) detail.x=n.snow/90.f;
+            mesh.push_back({p,{1-.00018f*n.packing-.00022f*n.churn,1,1},material,detail});
         };
         auto quad=[&](int x,int z,int step) {
             append(x,z); append(x+step,z+step); append(x+step,z);

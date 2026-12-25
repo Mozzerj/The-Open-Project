@@ -354,6 +354,11 @@ public:
         u.aspect=float(width)/height;
         u.sun=f.lighting.sunlight();
         u.sceneExposure=f.lighting.exposure;
+        u.weatherMap=f.lighting.weatherMap;
+        for(size_t i=0;i<f.lighting.seasons.size();++i) {
+            auto sample=f.lighting.seasons[i];
+            u.seasonData[i]={sample.x,sample.y,sample.z,0};
+        }
         static_assert(sizeof(u.lampData)/sizeof(u.lampData[0])==Headlamps::capacity*3);
         u.lampCount=f.lamps.count;
         for(int i=0;i<3*u.lampCount;++i) {

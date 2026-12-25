@@ -1,0 +1,97 @@
+// The weather regression loads an actual mission through the public registry.
+// Soil checkpoints, LAN baselines and renderer samples share one authority.
+#include "../src/range/replication.hpp"
+#include "../src/range/content.hpp"
+#include "../src/range/frame.hpp"
+#include <iostream>
+using namespace top::range;
+using top::content::check;
+
+static double mass(const Weather& w) {
+    double sum=0;
+    for(auto& cell:w.cells) sum+=cell.total();
+    return sum;
+}
+int main(int argc,char** argv) {
+    check(argc==3,"Expected Mods folder and qualified mission ID");
+    data::Library library("assets/package.json",argv[1]);
+    auto& mission=library.missions.at(argv[2]);
+    mission.install();
+    Scene scene(mission.layout,false);
+    mission.prepare(scene);
+    RangeState state;
+    state.initialise(scene.world);
+    auto& ground=state.soil;
+    auto& climate=ground.weather;
+    check(climate.layout && climate.layout->fronts.size()>=2,"Missing climate");
+    auto& m=*climate.layout;
+    Calendar leap{2028,2,28,23,1};
+    check(unsigned(leap.date(1).day())==29 && unsigned(leap.date(25).month())==3,"Leap day");
+    Calendar year{2027,12,31,23,1};
+    check(int(year.date(1).year())==2028,"New year");
+    auto a=climate.air(0,0),b=climate.air(9500,18000);
+    check(a.temperature!=b.temperature && a.precip!=b.precip,"No regional difference");
+    auto clock=[&](int steps){return std::int64_t(std::ceil(steps*100./(Weather::perHour*m.clock.rate)));};
+    auto step=[&](Soil& s,int steps){s.advanceWeather(clock(steps)); s.commit();};
+    Vec p={0,0,-166};
+    auto press=[&]{
+        ground.submit({p,{0,0,1},.25f,.26f,5000,3,.16f});
+        ground.commit();
+    };
+    press();
+    auto n=ground.sample(p);
+    check(n.snow>0 && !ground.prints.empty(),"No compacted snow");
+    check(ground.sample({.2f,0,p.z}).snow<0 || ground.sample({.3f,0,p.z}).snow<0,"No displaced snow");
+    auto save=ground.save();
+    Soil replay;
+    replay.start(ground.area);
+    check(replay.restore(save) && replay==ground,"Snow checkpoint");
+    save.pop_back();
+    check(!replay.restore(save) && replay==ground,"Truncation");
+    step(ground,8);
+    check(climate.air(0,0).precip!=a.precip,"Front did not move");
+    auto w=climate.at(0,0);
+    check(w.snow>m.initialSnow/m.snowRatio && w.frost>0,"No snowfall or ground freeze");
+    Lighting light;
+    light.conditions(climate);
+    check(light.weatherMap.z>0 && light.seasons[0].x>0,"Missing visual field");
+    Soil peer;
+    peer.start(ground.area);
+    lan::Packet baseline;
+    baseline.conditions(climate);
+    lan::Packet read(baseline.words.data(),int(baseline.words.size()*4));
+    read.conditions(peer.weather);
+    read.finish();
+    check(peer.weather==climate,"Weather baseline");
+    auto before=ground.save();
+    Soil resumed;
+    resumed.start(ground.area);
+    check(resumed.restore(before),"Mid-storm restore");
+    step(ground,120);
+    step(replay,120);
+    step(resumed,120);
+    check(ground==replay && ground==resumed,"Catch-up mismatch");
+    check(!ground.sample(p).snow && ground.sample(p).depth==n.depth,"Thaw changed permanent ruts");
+    auto wet=climate.at(0,0);
+    check(wet.soil>w.soil && wet.snow<w.snow,"Warm rain and melt");
+    Weather trial=climate;
+    double start=mass(trial),in=0,out=0;
+    bool ice=false,intercepted=false,summer=false,winter=false;
+    for(int i=0;i<366*24*Weather::perHour;++i) {
+        auto change=trial.advance();
+        in+=change.input; out+=change.output;
+        auto& region=trial.at(0,0);
+        ice|=region.ice>0;
+        intercepted|=region.canopy>0;
+        summer|=region.snow==0 && region.frost==0 && trial.air(0,0).temperature>12;
+        winter|=region.snow>5 && region.frost>.75f;
+    }
+    double error=std::abs(start+in-out-mass(trial));
+    std::cout<<"Cells "<<trial.cells.size()<<" water balance relative error "<<error/in
+             <<" baseline bytes "<<baseline.words.size()*4<<std::endl;
+    check(error<in*.00001 && ice && intercepted && summer && winter,"Annual water cycle");
+    state.contacts.tick=clock(121)-1;
+    check(state.tick(scene.world,scene.collision,{}) && climate.step==121,"Live clock");
+    check(state.tick(scene.world,scene.collision,{reset}) && climate.step==0 && ground.prints.empty(),"Reset");
+    std::cout<<"PASS moving fronts, canopy, frost, prints, thaw, checkpoints, LAN and seasons\n";
+}

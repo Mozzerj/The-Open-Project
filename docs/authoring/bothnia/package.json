@@ -1,10 +1,30 @@
 {
   "id": "bothnia",
-  "version": "1",
+  "version": "2",
   "requires": {"core": "1"},
   "definitions": {
     "survey": {"kind":"resource", "path":"bothnia.map"},
     "world": {"preset":"core.island_world", "survey":"bothnia.survey"},
-    "review": {"preset":"core.island", "world":"bothnia.world", "name":"Meridia / Ground review"}
+    "maritime": {
+      "preset":"core.winter",
+      "calendar_year":2028, "calendar_month":3, "calendar_day":24,
+      "weather_side":12, "warmest_day":202, "daylight_swing_h":6.5,
+      "mean_c":5, "annual_c":12, "diurnal_c":4.5, "south_c":1.8, "lapse_c_m":0.0065,
+      "wind_x":3.2, "wind_z":0.9,
+      "initial_snow_mm":35, "initial_saturation":0.62, "initial_pond_mm":1,
+      "canopy_mm":1.4, "canopy.grass":0.65, "canopy.dirt":0.3, "canopy.wet":0.4,
+      "storage_mm":46, "intake_mm_h":5, "intake.sand":2.4, "intake.mud":0.3,
+      "intake.deep":0.15, "drain_mm_h":0.9, "evap_mm_h":0.24, "pond_mm":18,
+      "snow_ratio":10, "pack_kpa":60, "drift":0.008, "thaw_surface":"grass",
+      "freeze_c":0, "freeze_mm_c_h":0.45, "melt_mm_c_h":0.38,
+      "front.west.x":-10500, "front.west.z":-8000,
+      "front.west.vx":2.5, "front.west.vz":0.3, "front.west.radius_m":14500,
+      "front.west.mm_h":5, "front.west.cooling_c":4, "front.west.start_h":0, "front.west.repeat_h":31,
+      "front.south.x":-16500, "front.south.z":-4000,
+      "front.south.vx":2.1, "front.south.vz":-0.6, "front.south.radius_m":17000,
+      "front.south.mm_h":9, "front.south.cooling_c":-6, "front.south.start_h":3, "front.south.repeat_h":53
+    },
+    "review": {"preset":"core.island", "world":"bothnia.world", "name":"Meridia / Seasons",
+               "environment":"bothnia.maritime", "hour":8, "hours_per_second":0.016666667}
   }
 }

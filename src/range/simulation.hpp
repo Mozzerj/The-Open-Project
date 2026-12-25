@@ -159,7 +159,7 @@ struct RangeState {
     void initialise(const World& w) {
         if(w.initialProgress) script.snapshot=*w.initialProgress;
         objects=w.initial;
-        soil.area=w.soilArea;
+        soil.start(w.soilArea);
         actors.active=w.rangeActors;
         player.feet=w.start;
         player.yaw=w.heading;
@@ -295,7 +295,7 @@ struct RangeState {
         if(in.keys&reset) { vehicles={}; soil={}; vehicles.truck=scene.initialVehicle;
             if(scene.spawns) vehicles.others=*scene.spawns;
         }
-        if(!soil.area.enabled()) soil.area=scene.soilArea;
+        if(!soil.area.enabled()) soil.start(scene.soilArea);
         vehicles.enabled=scene.vehicles;
         if(vehicles.enabled || !objects.empty() || soil.area.enabled()) {
             live.emplace(scene);
@@ -422,6 +422,7 @@ struct RangeState {
             handleEquipment(world,geometry,in);
             ++contacts.tick;
             fireStep(world,geometry,in);
+            soil.advanceWeather(contacts.tick);
             soil.commit();
         }
         return true;
