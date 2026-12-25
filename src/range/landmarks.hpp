@@ -1,0 +1,44 @@
+// World and Jolt query this immutable cell index for solid scenery.
+// Landscape reads the same placements through Meridia, independently of camera LOD.
+// math.hpp supplies the shared metric bounds and ray tests.
+#pragma once
+#include "math.hpp"
+#include <map>
+#include <vector>
+
+namespace top::range {
+enum class Form { pine, broad, shrub, rock, house, shed, hangar, tower, container, barracks, hedge };
+struct Landmark {
+    Box bounds;
+    Form form;
+    unsigned colour;
+    Vec centre() const { return (bounds.lo+bounds.hi)*.5f; }
+    bool solid() const { return form!=Form::shrub && form!=Form::hedge; }
+};
+struct Landmarks {
+    using Cell=std::pair<int,int>;
+    std::map<Cell,std::vector<Landmark>> cells;
+    static int index(float x) {return int(std::floor(x/64));}
+    void add(Landmark item) {
+        auto p=item.centre();
+        cells[{index(p.x),index(p.z)}].push_back(item);
+    }
+    template<class F> void visit(float x,float z,float right,float end,F emit) const {
+        for(int i=index(x);i<=index(right);++i)
+            for(int j=index(z);j<=index(end);++j) {
+                auto it=cells.find({i,j});
+                if(it==cells.end()) continue;
+                for(auto& item:it->second) {
+                    auto p=item.centre();
+                    if(p.x>=x && p.z>=z && p.x<right && p.z<end) emit(item);
+                }
+            }
+    }
+    template<class F> void nearby(Vec p,F emit) const {
+        // Every solid footprint is narrower than 48 m.
+        visit(p.x-26,p.z-26,p.x+26,p.z+26,[&](const Landmark& item){
+            if(item.solid()) emit(item.bounds);
+        });
+    }
+};
+}

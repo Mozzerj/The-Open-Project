@@ -52,11 +52,33 @@ inline std::uint64_t revisionOf(std::istream& in) {
     for(char c;in.get(c);) if(c!='\r') revision=(revision^static_cast<unsigned char>(c))*1099511628211ull;
     return revision;
 }
+struct Cover {
+    int material=38, density{}, height{}, crown{};
+    bool field{};
+};
+struct District {
+    Point centre;
+    int radius, spacing, floors;
+    std::string style;
+};
+struct Flight {
+    std::string name;
+    Point from,to;
+    int altitude,frames;
+};
 struct Plan {
+    unsigned seed{};
+    int roadWidth=10, riverWidth=28, stripLength=900;
+    bool populated{};
+    std::array<Cover,14> cover{};
+    std::vector<District> districts;
+    std::vector<Flight> flights;
     std::uint64_t revision{};
     Point origin{};
     std::map<std::string,Site> sites;
     std::vector<Line> links;
+    std::vector<std::vector<float>> grades;
+    void gradeRoads();
     std::vector<Lake> lakes;
     int half=extent,gridSide{};
     float coastRadius=13053,peak=1760;
@@ -114,7 +136,40 @@ struct Plan {
                     throw std::runtime_error("Point outside map");
                 return p;
             };
-            if(type=="relief") {
+            if(type=="landscape") {
+                if(populated || !(row>>seed>>roadWidth>>riverWidth>>stripLength) ||
+                   roadWidth<4 || roadWidth>40 || riverWidth<4 || riverWidth>256 ||
+                   stripLength<200 || stripLength>4000)
+                    throw std::runtime_error("Invalid landscape dimensions");
+                populated=true;
+            } else if(type=="cover") {
+                int id;
+                Cover c;
+                if(!(row>>id>>c.material>>c.density>>c.height>>c.crown>>c.field) ||
+                   id<0 || id>=14 || c.material<20 || c.material>31 ||
+                   c.density<0 || c.density>100 || c.height<1 || c.height>40 ||
+                   c.crown<0 || c.crown>2) throw std::runtime_error("Invalid regional cover");
+                cover[id]=c;
+            } else if(type=="district") {
+                District d{};
+                if(!(row>>name>>d.style>>d.radius>>d.spacing>>d.floors) ||
+                   (d.style!="residential" && d.style!="industrial" && d.style!="base" &&
+                    d.style!="port" && d.style!="airfield") || d.radius<40 || d.radius>1200 ||
+                   d.spacing<28 || d.spacing>160 || d.floors<1 || d.floors>30 || districts.size()>=256)
+                    throw std::runtime_error("Invalid district");
+                d.centre=sites.at(name).p;
+                districts.push_back(d);
+            } else if(type=="flight") {
+                Flight f;
+                if(!(row>>f.name) || f.name.empty() || f.name.size()>32 ||
+                   f.name.find_first_not_of("abcdefghijklmnopqrstuvwxyz_0123456789")!=std::string::npos)
+                    throw std::runtime_error("Invalid route label");
+                f.from=point(); f.to=point();
+                if(!(row>>f.altitude>>f.frames) || f.altitude<5 || f.altitude>5000 ||
+                   f.frames<2 || f.frames>5000 || flights.size()>=32)
+                    throw std::runtime_error("Invalid flight");
+                flights.push_back(f);
+            } else if(type=="relief") {
                 if(!(row>>coastRadius>>peak) || !(coastRadius>0 && coastRadius<=half && peak>=0 && peak<=9000))
                     throw std::runtime_error("Invalid coastline or relief");
             } else if(type=="islet") {
@@ -141,13 +196,14 @@ struct Plan {
                 if(l.radius.x<=0 || l.radius.z<=0) throw std::runtime_error("Invalid lake");
                 lakes.push_back(l);
             } else {
-                if((type!="city" && type!="town" && type!="port" && type!="airfield") ||
+                if((type!="city" && type!="town" && type!="port" && type!="airfield" && type!="junction") ||
                     !(row>>name) || !sites.emplace(name,Site{point(),type}).second)
                     throw std::runtime_error("Invalid map site: "+line);
             }
             if(row>>name) throw std::runtime_error("Extra map data: "+line);
         }
         if(!focus || std::max(std::abs(origin.x),std::abs(origin.z))>half-512) throw std::runtime_error("Missing map origin");
+        if(populated) gradeRoads();
     }
 };
 enum class Biome { ocean, tundra, fjord, boreal, heath, alpine, farmland, steppe,
@@ -187,6 +243,7 @@ inline Sample sample(const Plan& plan,float x,float z) {
 struct Ground {
     Sample land;
     float roadDistance=1e6f,waterDistance=1e6f;
+    bool street{},strip{},deck{};
     bool submerged() const {return land.biome==Biome::ocean || waterDistance<0;}
 };
 inline Ground survey(const Plan& plan,float x,float z) {
@@ -201,16 +258,53 @@ inline Ground survey(const Plan& plan,float x,float z) {
         g.land={h,h<=0 ? Biome::ocean : Biome::boreal};
     } else g.land=sample(plan,x,z);
     if(g.land.biome==Biome::ocean) return g;
-    for(auto [a,b,river]:plan.links) {
+    float grade=g.land.metres;
+    for(size_t k=0;k<plan.links.size();++k) {
+        auto [a,b,river]=plan.links[k];
         float u=x-a.x,v=z-a.z,dx=float(b.x-a.x),dz=float(b.z-a.z);
         float t=saturate01((u*dx+v*dz)/std::max(1.f,dx*dx+dz*dz));
-        float d=std::hypot(u-t*dx,v-t*dz);
-        if(river) g.waterDistance=std::min(g.waterDistance,d-14);
-        else g.roadDistance=std::min(g.roadDistance,d);
+        float d=std::sqrt(length2(u-t*dx,v-t*dz));
+        if(river) g.waterDistance=std::min(g.waterDistance,d-plan.riverWidth*.5f);
+        else if(d<g.roadDistance) {
+            g.roadDistance=d;
+            if(!plan.grades.empty() && d<96) {
+                auto& profile=plan.grades[k];
+                float index=t*(profile.size()-1);
+                size_t j=std::min(size_t(index),profile.size()-2);
+                grade=std::lerp(profile[j],profile[j+1],index-j);
+            }
+        }
     }
     for(auto [c,r]:plan.lakes) {
         float t=std::hypot((x-c.x)/r.x,(z-c.z)/r.z);
         g.waterDistance=std::min(g.waterDistance,(t-1)*std::min(r.x,r.z));
+    }
+    if(plan.populated) {
+        for(const auto& d:plan.districts) {
+            float u=x-d.centre.x,v=z-d.centre.z;
+            if(d.style=="airfield") {
+                float outside=std::max(std::abs(u)-plan.stripLength*.5f,std::abs(v)-24);
+                if(outside<180) {
+                    float level=plan.gridSide ? g.land.metres : sample(plan,float(d.centre.x),float(d.centre.z)).metres;
+                    g.land.metres=std::lerp(level,g.land.metres,saturate01(outside/180));
+                    g.strip=outside<=0;
+                }
+            }
+            if(std::max(std::abs(u),std::abs(v))<d.radius)
+                g.street|=std::min(std::abs(std::remainder(u,float(d.spacing))),
+                                   std::abs(std::remainder(v,float(d.spacing))))<3.5f;
+        }
+        if(!plan.grades.empty()) {
+            float blend=saturate01((g.roadDistance-plan.roadWidth*.5f-2)/72);
+            g.land.metres=std::lerp(grade,g.land.metres,blend*blend*(3-2*blend));
+        }
+        g.deck=g.waterDistance<7 && g.roadDistance<=plan.roadWidth*.5f+1;
+        // Solid causeways keep the same deck height for wheels and walking.
+        float bank=saturate01((g.roadDistance-plan.roadWidth*.5f-1)/5);
+        g.land.metres-=3*saturate01((7-g.waterDistance)/12)*bank;
+        if(!g.strip && !g.street && g.waterDistance>7)
+            g.land.metres-=.23f*std::max(0.f,1-std::abs(g.roadDistance-plan.roadWidth*.5f-2)*.6f);
+        return g;
     }
     g.land.metres-=3*saturate01((7-g.waterDistance)/12);
     if(!g.submerged()) {
@@ -218,6 +312,32 @@ inline Ground survey(const Plan& plan,float x,float z) {
         g.land.metres+=.20f*saturate01((5-g.roadDistance)/2)-.32f*ditch;
     }
     return g;
+}
+// Build shared road elevations before any workers start. Constrain both
+// directions to avoid a cliff on approach to a fixed junction. Keep the
+// initial survey ungraded until every link has been evaluated.
+inline void Plan::gradeRoads() {
+    std::vector<std::vector<float>> profiles(links.size());
+    for(size_t k=0;k<links.size();++k) {
+        auto [a,b,river]=links[k];
+        if(river) continue;
+        float length=std::hypot(float(b.x-a.x),float(b.z-a.z));
+        int steps=std::max(1,int(std::ceil(length/32)));
+        auto& p=profiles[k];
+        for(int j=0;j<=steps;++j) {
+            float t=float(j)/steps;
+            auto g=survey(*this,std::lerp(float(a.x),float(b.x),t),std::lerp(float(a.z),float(b.z),t));
+            p.push_back(g.land.metres);
+        }
+        float rise=std::max(.14f*length,std::abs(p.back()-p.front()))/steps;
+        for(int j=steps-1;j>0;--j) p[j]=std::clamp(p[j],p[j+1]-rise,p[j+1]+rise);
+        for(int j=1;j<steps;++j) {
+            float rem=(steps-j)*rise;
+            p[j]=std::clamp(p[j],p[j-1]-rise,p[j-1]+rise);
+            p[j]=std::clamp(p[j],p.back()-rem,p.back()+rem);
+        }
+    }
+    grades=std::move(profiles);
 }
 // One authoritative height grid per cell. Coarser consumers subsample the
 // same lattice. Edge samples are evaluated in integer map coordinates.

@@ -733,3 +733,19 @@ On clear ground, hold W briefly, add Shift, release Shift and then release
 W. Watch for sideways movement as you start and stop. Reset and walk down
 the road, looking across the surface and then down at your feet. If you
 see bands, capture a screenshot and note whether they move as you walk.
+
+## Meridia V1 flight benchmark
+
+Run `.\Windows-Test.bat benchmark` from PowerShell at the repository root.
+The existing grid, forest and drive checks run first. After the stock drive,
+the camera automatically flies the eight routes in the selected World 2
+survey. The flight phases hold simulation fixed. Leave the window in front
+until the launcher finishes. Send the single timestamped Windows-Test ZIP.
+
+Compare matching phases in Benchmark.csv. Use Frames.csv for streaming,
+uploads and frame stalls. The end_z column still refers to the vehicle.
+The island crossing intentionally moves faster than a normal flight.
+Use `.\Windows-Test.bat island` and F2 for interactive investigation.
+
+The V1 population changes the workload. Compare repeated V1 runs at the
+same settings before drawing performance conclusions.

@@ -1,8 +1,11 @@
-# Map priority · 25 December 2026
+# Meridia benchmark V1 · 25 December 2026
 
-The owner wants a complete island. See the [Meridia roadmap](MERIDIA.md)
-for survey checks, proposed milestones and the retained 24 performance stages.
-Map implementation and performance changes await agreement.
+The owner approved the 20-stage first benchmark island. Use the
+[results and limitations](MERIDIA.md), [public map format](PACKAGES.md#populating-a-benchmark-world)
+and [Windows instructions](WINDOWS.md#meridia-v1-flight-benchmark).
+Keep the test zone and Koivu mission. The latter now includes the rest
+of the island. The 24 optimisation stages remain queued. Capture a native
+Windows V1 baseline before changing performance behaviour.
 
 # Local preview camera · 25 December 2026
 

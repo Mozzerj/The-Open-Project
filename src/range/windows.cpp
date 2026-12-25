@@ -332,6 +332,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
         auto& state=run.state;
         auto& v=state.vehicles.truck;
         Presentation view(&device,scene.world,scene.collision,scene.mesh);
+        bool flying=false;
         auto phase=[&](const char* name,int count,auto advance,auto camera,bool stopAtFinish=false) {
             metricsLog.startPhase();
             std::vector<double> times;
@@ -357,7 +358,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
                 double sim=millisecondsSince(now);
                 auto p=camera(i);
                 view.draw(p,1920,1080,true,weaponView(state.weapon,state.inventory),state.score,false,
-                          state.actors.view(),!p.seated,{},&state.inventory,&state.flight,state.objects,&v,
+                          state.actors.view(),!flying && !p.seated,{},&state.inventory,&state.flight,state.objects,&v,
                           &state.soil,{scene.world.daylight.sample(run.ticks)},state.vehicles.others);
                 double client=millisecondsSince(now);
                 auto swap=Clock::now();
@@ -440,6 +441,14 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
                 p.passengerEye={0,5,-155+i*1.6f};
                 return p;
             });
+        }
+        if(running && pass==2 && scene.world.terrain.streamed) {
+            flying=true;
+            for(const auto& route:island::activeMap().plan.flights) {
+                if(!running) break;
+                phase(route.name.c_str(),route.frames,[](int){},
+                      [&](int i){return island::flightView(route,i);});
+            }
         }
         if(!running) { std::cout<<"Benchmark cancelled"<<std::endl; return; }
     }

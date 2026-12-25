@@ -2,6 +2,7 @@
 // Landscape evaluates actual hierarchy demand while Terrain stays authoritative.
 #include "../src/range/landscape.hpp"
 #include <iostream>
+#include "../src/peak_memory.hpp"
 #ifdef TOP_VULKAN
 #include "../src/range/vulkan_renderer.hpp"
 #include "../src/range/content.hpp"
@@ -29,6 +30,63 @@ int main() {
         float a=x-plan.origin.x+128,b=z-plan.origin.z+128;
         if(!terrain.contains(a,b) || !std::isfinite(terrain.ground(a,b))) throw std::runtime_error("Missing cell");
     }
+    auto& catalogue=activeMap().landmarks;
+    std::array<int,11> forms{};
+    World world(terrain);
+    for(auto& [key,cell]:catalogue.cells) for(auto& item:cell) {
+        if(++forms[int(item.form)]!=1 || !item.solid()) continue;
+        Vec c=item.centre();
+        if(world.clear(c,1) || ray({c.x,item.bounds.hi.y+2,c.z},{0,-1,0},5,0)<0)
+            throw std::runtime_error("Landmark collision missing");
+    }
+    for(int count:forms) if(!count) throw std::runtime_error("Missing population class");
+    std::cout<<"placements";
+    for(auto n:forms) std::cout<<' '<<n;
+    std::cout<<std::endl;
+    // Screen every road, including water crossings. This checks a 3 m
+    // corridor at 4 m intervals, not a substitute for driving every route.
+    int links=0;
+    float grade=0;
+    for(auto [a,b,river]:plan.links) {
+        if(river) continue;
+        ++links;
+        float distance=std::hypot(float(b.x-a.x),float(b.z-a.z)),last=0;
+        for(int i=0;i<distance;i+=4) {
+            float t=i/distance;
+            float x=std::lerp(float(a.x),float(b.x),t)-plan.origin.x;
+            float z=std::lerp(float(a.z),float(b.z),t)-plan.origin.z;
+            float y=terrain.ground(x,z);
+            if(i) grade=std::max(grade,std::abs(y-last)/4);
+            last=y;
+            catalogue.nearby({x,y,z},[&](Box box){
+                if(x>=box.lo.x-1.5f && x<=box.hi.x+1.5f && z>=box.lo.z-1.5f && z<=box.hi.z+1.5f)
+                    throw std::runtime_error("Road obstructed");
+            });
+        }
+    }
+    if(grade>.15f) throw std::runtime_error("Road grade");
+    std::cout<<"road_links="<<links<<" maximum_grade="<<grade<<std::endl;
+    if(plan.flights.empty()) throw std::runtime_error("No flight routes");
+    {
+        Landscape land;
+        for(auto& route:plan.flights) {
+            for(int i=0;i<route.frames;i+=8) {
+                auto p=flightView(route,i);
+                auto eye=p.camera();
+                if(!std::isfinite(eye.y) || !terrain.contains(eye.x,eye.z))
+                    throw std::runtime_error("Bad camera position");
+                auto& visible=land.update(eye,p.gaze(),p.earAxis(),16.f/9,1080/1.24f,10000,3);
+                // The ground directly below a high horizontal view can
+                // legitimately be culled. Probe inside the lower frustum.
+                auto probe=eye+p.gaze()*(1.55f*route.altitude);
+                bool covered=std::max(std::abs(probe.x),std::abs(probe.z))<=koivu::radius;
+                for(auto& [key,page]:visible)
+                    covered|=key.x<=probe.x && probe.x<key.x+key.width && key.z<=probe.z && probe.z<key.z+key.width;
+                if(!covered) throw std::runtime_error("Missing flight ground "+route.name);
+            }
+            std::cout<<"route="<<route.name<<" peak_bytes="<<top::peak_resident_bytes()<<std::endl;
+        }
+    }
     for(int distance:{5000,10000,15000,25000,0}) {
         auto start=std::chrono::steady_clock::now();
         Landscape land;
@@ -43,7 +101,9 @@ int main() {
                 auto count=pages.size();
                 if(land.update(eye,forward,right,16.f/9,1080/1.24f,float(distance),3).size()!=count)
                     throw std::runtime_error("Unstable page selection");
-                std::cout<<"distance="<<distance<<" patches="<<count<<" triangles="<<count*patchVertices/3
+                size_t triangles=0;
+                for(auto& entry:pages) triangles+=entry.second->mesh.size()/3;
+                std::cout<<"distance="<<distance<<" patches="<<count<<" triangles="<<triangles
                          <<" cold_s="<<elapsed<<std::endl;
 #ifdef TOP_VULKAN
                 Player observer;

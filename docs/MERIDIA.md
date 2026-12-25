@@ -1,49 +1,64 @@
-# Meridia completion and performance
+# Meridia benchmark V1
 
-25 December 2026. This is the project roadmap for world authors and renderer
-developers. It connects the [survey](results/meridia.md), [streaming results](results/streaming.md)
-and [Koivu detail plan](KOIVU.md). The owner wants a complete playable island.
-The following sequence is proposed for discussion. No implementation is implied.
+25 December 2026. The first island benchmark uses the same
+[World 2 survey](../assets/maps/meridia.map) and [package loader](PACKAGES.md#populating-a-benchmark-world)
+as community worlds. Launch Koivu for the populated map. The existing
+test zone remains the small control. See [Windows checks](WINDOWS.md#meridia-v1-flight-benchmark).
 
-## What is live
+## What the 20 stages delivered
 
-The 32.768 km square streams base relief. The original survey estimated
-539.97 km² above sea level before inland water. Detailed forestry, the live
-road and editable soil remain concentrated in the 1,024 m square. The former
-510 m travel limit is gone. Travelling over the seabed is still possible.
-A named location or a change in ground height does not establish a playable site.
+| Stages | V1 scope |
+| --- | --- |
+| 1–3 | Measured the original terrain sweep. Kept the existing 32.768 km square and 13 land regions. Applied atlas surfaces and agricultural patterns outside the detailed sector. |
+| 4–6 | Sea surface, simple river and lake surfaces, graded roads, streets and solid causeway crossings. Added access to auxiliary sites and removed a duplicate road. |
+| 7–10 | Seeded conifers, broadleaf stands, shrubs with near grass, rocks, alternating fields, hedges and farmhouses. Static placements are indexed at load. Geometry streams in terrain patches. |
+| 11–15 | Exterior house, shed, container, tower, hangar and barracks presets. Districts at the 3 cities, 12 towns, 4 ports and 3 airfields, plus two industrial and two military sites. |
+| 16–17 | Reduced distant crowns and building silhouettes. Shared bounds for character movement, sight rays and vehicle collision. Jolt adds solids to its existing 64 m pages. |
+| 18–20 | Eight automatic survey flights, headless coverage and road checks, renderer captures and software Vulkan memory measurements. Native Windows performance and interactive F2 review are pending. |
 
-On a1536d4 the World 2 plan has 22 named sites and 31 unique undirected
-road links. Rivage–Vale also occurs in reverse. Sampling the centre lines
-every 10 m from each authored start, rounding to metre coordinates and
-checking survey waterDistance below zero flagged six unique links.
-Review Bay–Faro, Ayuna–Arbor, Westhaven–Glen, Cairn–Central, Rivage–Vale
-and Linden–Rio. This screening cannot certify road width, gradients,
-seasonal flooding, bridge clearance or passability.
+The [original survey](results/meridia.md) measured approximately 540 km²
+above sea level before inland water. The detailed 1,024 m Koivu square
+remains pinned. The V1 catalogue around it contains 111,912 conifers,
+185,984 broadleaf trees, 74,401 shrubs, 13,892 rocks, 2,900 houses,
+131 sheds, 75 hangars, 7 towers, 390 containers, 63 barracks and 675 hedges.
+These are placements across the world, not simultaneous draw counts.
 
-## Proposed map milestones
+## Verification
 
-1. Validate the whole survey. Check slopes, shorelines, drainage, port access,
-   settlement footprints, runway grades and crossings before placing buildings.
-2. Establish water levels, coast, rivers, lakes and continuous regional ground
-   materials across the island. Share physical surface and depth queries with
-   all characters and vehicles. Test shores and submerged terrain.
-3. Connect all 22 destinations with graded roads, junctions, bridges or
-   deliberate fords. Test the coastal circuit and both inland routes by vehicle.
-4. Populate all 13 land regions with appropriate ground cover, woodland,
-   clearings, rocks and wetlands. Verify collision and concealment at boundaries.
-5. Finish Koivu town and the northern airfield approach as a quality check.
-   Use authored layouts and reusable public prefabs for all 12 towns, three
-   cities, four ports and three airfields. Verify access, furnished interiors,
-   entrances and usable routes through each site.
-6. Verify the entire island on foot, by vehicle and from the air. Revisit cells
-   to check persistent mission edits, damage and objects. Check a community
-   package through the same loader. Inspect every region and benchmark the
-   busiest routes before declaring completion.
+Compared with the [earlier sweep](results/streaming.md), using the same
+1080p view at 850 m altitude on Linux software Vulkan. The figures include
+the streamed patch meshes only. Patch counts may change near the cache
+ceiling as asynchronous jobs finish.
 
-Keep layouts, assets and editable placements in public package data. The
-engine supplies generic capabilities. Automated settlement generation remains
-undecided. Preserve the test range and avoid introducing another demo map.
+| Range | Original triangles | V1 triangles | V1 buffer bytes, one renderer |
+| --- | ---: | ---: | ---: |
+| 5 km | 28,160 | 34,434 | 5,459,968 |
+| 10 km | 33,280 | 100,904 | 16,003,072 |
+| 15 km | 39,680 | 126,904 | 20,123,648 |
+| 25 km | 503,040 | 527,562 | 84,045,824 |
+| Unlimited | 560,640 | 574,090 | 91,508,736 |
+
+The software Vulkan process peaked at 656,977,920 bytes during the
+headless route selection checks with the scene and renderer loaded.
+This excludes the later rendering sweep and cannot predict native FPS.
+The repeated static draws matched with no further landscape uploads.
+The road screen sampled every 4 m along 36 links, found no solid placement
+inside the 3 m corridor and measured a maximum grade of 14.01% after rounding
+up. This does not certify end-to-end driving or all junction clearances.
+
+## Limits for further work
+
+* The benchmark uses exterior proxies and simple bounds. Interiors,
+  detailed collision, destructible scenery and persistent changes across
+  the island remain future work. The original Koivu soil corridor still
+  owns deformation.
+* Water is visual. Inland surfaces follow the carved bed. Swimming,
+  buoyancy, submersion and actual under-bridge passages are absent.
+* Roads and fields can show steps at patch boundaries. Distant vegetation
+  can visibly change density. The catalogue remains resident and the
+  original CPU mesh count budget estimates fixed terrain only.
+* Verify native flight pacing, high-speed tile churn and crowded views
+  before tuning. Review the [Koivu plan](KOIVU.md) for later detail work.
 
 ## Retained 24-stage performance plan
 

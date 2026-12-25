@@ -51,7 +51,9 @@ int main() {
     std::string text{std::istreambuf_iterator<char>(input),{}};
     for(size_t i=0;(i=text.find("\"core",i))!=text.npos;i+=5) text.replace(i,5,"\"north");
     std::ofstream(folder/"package.json")<<text;
-    std::ofstream(folder.parent_path()/"plain.map")<<"World 2\nhalf_extent 2048\nsector plain\nfocus 0 0\nheight_grid 2\n1 5\n1 5\n";
+    std::ofstream(folder.parent_path()/"plain.map")<<"World 2\nhalf_extent 2048\nsector plain\nfocus 0 0\nheight_grid 2\n1 5\n1 5\n"
+        "landscape 32 8 12 600\ncover 3 23 52 12 2 0\ntown Grove -1024 0\n"
+        "district Grove residential 140 40 3\nflight over_grove -1200 0 -850 0 55 100\n";
     // Only the test creates these worlds. A second mod derives through the
     // first without restating the original dependency or its asset paths.
     std::ofstream(folder.parent_path()/"fixture.json")<<R"({
@@ -75,6 +77,14 @@ int main() {
     {
         auto plain=std::make_unique<Scene>(flight.layout,false);
         flight.prepare(*plain);
+        const auto& preset=island::activeMap();
+        check(preset.plan.flights.size()==1 && preset.plan.cover[3].material==23 &&
+              !preset.landmarks.cells.empty(),"Mod survey population");
+        bool house=false;
+        preset.landmarks.visit(-1200,-160,-860,160,[&](const Landmark& item){
+            house|=item.form==Form::house;
+        });
+        check(house,"Mod district not built");
         check(!plain->world.forest && !resources.landscapeRange && plain->world.start.y==1 &&
               !plain->world.terrain.contains(2100,0),"Mod grid height, extent or settings");
     }

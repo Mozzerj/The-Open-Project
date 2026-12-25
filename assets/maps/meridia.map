@@ -43,12 +43,75 @@ road Koivu Cairn Central Harrow
 road Narva Rivage Vale Vela
 road Bay Rivage Cairn Glen
 road Linden Rio South Salt
-road Rio Vale Rivage
+road Rio Vale
 road Rio Ayuna
 road Koivu North Glen
+junction Depot -6500 -2200
+junction Garrison 5100 5700
+junction Mill -8800 4300
+junction Range 3500 9300
+junction Trail 0 -9728
+road Depot Harrow
+road Garrison South
+road Mill Arbor
+road Range Wadi
+road Trail Koivu
 river -1700 -2400 -3400 -2850 -6000 -3400 -9400 -2900 -14100 -3300
 river 1600 -1750 3900 -1200 6850 600 8900 1300 14200 800
 river -770 1700 -2360 4510 -3700 5900 -5700 8300 -6900 12500
 lake 3000 -7740 1170 620
 lake -3870 5500 850 500
 lake -1470 -10620 650 380
+
+# Seed, main road width, river width, runway length in metres
+landscape 274931 10 28 900
+# Region, atlas material, density percent, height, crown, agricultural
+cover 0 28 0 1 0 0
+cover 1 29 4 4 1 0
+cover 2 31 38 12 1 0
+cover 3 29 88 17 1 0
+cover 4 25 24 9 2 0
+cover 5 30 6 6 1 0
+cover 6 23 12 12 2 1
+cover 7 28 8 7 2 1
+cover 8 24 28 10 2 0
+cover 9 23 97 22 2 0
+cover 10 28 17 8 2 0
+cover 11 28 3 4 2 0
+cover 12 28 0 1 0 0
+cover 13 28 2 5 2 0
+district Harrow residential 540 44 11
+district Vela residential 540 44 11
+district Ayuna residential 540 44 11
+district Skar port 228 56 3
+district Westhaven port 228 56 3
+district Faro port 228 56 3
+district Luma port 228 56 3
+district Koivu residential 200 40 3
+district Narva residential 200 40 3
+district Glen residential 200 40 3
+district Linden residential 200 40 3
+district Arbor residential 200 40 3
+district Rivage residential 200 40 3
+district Rio residential 200 40 3
+district Vale residential 200 40 3
+district Salt residential 200 40 3
+district Wadi residential 200 40 3
+district Cairn residential 200 40 3
+district Bay residential 200 40 3
+district North airfield 360 72 2
+district Central airfield 360 72 2
+district South airfield 360 72 2
+district Depot industrial 240 60 3
+district Mill industrial 160 54 2
+district Garrison base 250 60 2
+district Range base 164 54 2
+# Label, start X/Z, end X/Z, metres above ground, sample frames
+flight northern_forest -1700 -10000 0 -9000 65 360
+flight airfield -3000 -7800 -1700 -7800 110 300
+flight harrow -6700 -1700 -5670 -1120 85 360
+flight harbour 12200 2590 13500 2590 130 300
+flight tropics -9700 5350 -8200 5000 75 360
+flight desert 2650 9300 4150 9300 130 300
+flight island_crossing 0 -14500 0 14500 850 960
+flight return_north 0 -9000 -1700 -10000 65 360

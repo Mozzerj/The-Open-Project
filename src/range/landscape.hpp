@@ -3,7 +3,7 @@
 #pragma once
 #include "meridia.hpp"
 #include "mesh.hpp"
-#include "shapes.hpp"
+#include "landmark_mesh.hpp"
 #include <bit>
 
 namespace top::range::island {
@@ -26,13 +26,32 @@ inline auto children(PatchKey p) {
 struct Lattice {
     float y[patchSide+1][patchSide+1]{};
     float error{};
+    unsigned char finish[patchSide][patchSide]{};
 };
+// Surface IDs reuse the public atlas. Resolve profiles at fine resolution
+// without widening a road to fill an entire distant mountainside.
+inline int finishAt(const Plan& plan,int x,int z,int step) {
+    if(!plan.populated) return 38;
+    auto g=survey(plan,float(x),float(z));
+    if(g.land.biome==Biome::ocean) return 28;
+    if(step<=32 && (g.strip || g.deck)) return 31;
+    if(step<=16 && (g.street || g.roadDistance<=std::max(plan.roadWidth*.5f,.71f*step))) return 21;
+    if(g.waterDistance<0) return 39;
+    auto c=plan.cover[int(g.land.biome)];
+    if(c.field && ((int(std::floor(x/144.f))+int(std::floor(z/96.f)))&1)) return 28;
+    return c.material;
+}
 inline Lattice samplePatch(PatchKey key) {
     Lattice grid;
     int step=key.width/patchSide;
     for(unsigned j=0;j<=patchSide;++j) for(unsigned i=0;i<=patchSide;++i) {
         int x=key.x+int(i)*step,z=key.z+int(j)*step;
         float h=grid.y[j][i]=localNode(x,z);
+        if(i && j) {
+            auto& plan=activeMap().plan;
+            grid.finish[j-1][i-1]=static_cast<unsigned char>(
+                finishAt(plan,x+plan.origin.x-step/2,z+plan.origin.z-step/2,step));
+        }
         if(step>2 && i && j) {
             float mid=localNode(x-step/2,z-step/2);
             grid.error=std::max(grid.error,std::abs(mid-(grid.y[j-1][i-1]+h)*.5f));
@@ -53,23 +72,62 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         page->high=std::max(page->high,y);
     }
     page->mesh.reserve((n*n+4*n)*6);
-    auto quad=[&](Vec a,Vec b,Vec c,Vec d){
-        for(auto v:{a,c,b,a,d,c}) page->mesh.push_back({v,{.88f,.91f,.92f},38});
+    auto quad=[&](Vec a,Vec b,Vec c,Vec d,int material){
+        Vec tint=material==39 ? Vec{.17f,.33f,.39f} : Vec{.88f,.91f,.92f};
+        for(auto v:{a,c,b,a,d,c}) page->mesh.push_back({v,tint,float(material)});
     };
     for(int j=0;j<n;++j) for(int i=0;i<n;++i) {
         Vec a=points[j][i],c=points[j+1][i+1];
-        quad(a,points[j][i+1],c,points[j+1][i]);
+        int material=grid.finish[j][i];
+        Vec b=points[j][i+1],d=points[j+1][i];
+        quad(a,b,c,d,material==39 ? 27 : material);
+        if(material==39) {
+            Vec rise{0,.8f,0};
+            quad(a+rise,b+rise,c+rise,d+rise,39);
+        }
+    }
+    auto& map=activeMap();
+    float sea=-map.roadLevel;
+    if(map.plan.populated && page->low<sea) {
+        float x=float(key.x),z=float(key.z),w=float(key.width);
+        quad({x,sea,z},{x+w,sea,z},{x+w,sea,z+w},{x,sea,z+w},39);
     }
     // Edge skirts cover differences while neighbours refine independently.
     auto skirt=[&](Vec a,Vec b){
         Vec down{0,std::max(2.f,2*page->error+step),0};
-        quad(a,b,b-down,a-down);
+        quad(a,b,b-down,a-down,31);
     };
     for(int i=0;i<n;++i) {
         skirt(points[0][i],points[0][i+1]);
         skirt(points[n][i+1],points[n][i]);
         skirt(points[i+1][0],points[i][0]);
         skirt(points[i][n],points[i+1][n]);
+    }
+    // A patch owns only centres inside its half-open bounds. Distant
+    // stands share a crown and distant lots share a skyline per cell.
+    if(key.width<=2048 && map.plan.populated) {
+        MeshBuilder out;
+        out.mesh.swap(page->mesh);
+        int lastX=0,lastZ=0;
+        bool crown=false,building=false;
+        map.landmarks.visit(float(key.x),float(key.z),float(key.x+key.width),float(key.z+key.width),
+          [&](const Landmark& item){
+            auto p=item.centre();
+            if(key.width>=256) {
+                int x=Landmarks::index(p.x),z=Landmarks::index(p.z);
+                if(x!=lastX || z!=lastZ) {lastX=x; lastZ=z; crown=building=false;}
+                if(item.form==Form::pine || item.form==Form::broad) {
+                    if(crown || key.width>512) return;
+                    crown=true;
+                } else {
+                    if(item.form==Form::rock || !item.solid() || (key.width>512 && building)) return;
+                    building=true;
+                }
+            }
+            drawLandmark(out,item,key.width);
+            page->high=std::max(page->high,item.bounds.hi.y+2);
+          });
+        out.mesh.swap(page->mesh);
     }
     return page;
 }
@@ -100,7 +158,7 @@ class Landscape {
     void warm(const Plan& plan) {
         // One disposable, versioned coarse cache per installation. The input
         // includes every world setting used by the forestry height generator.
-        std::uint64_t version=plan.revision^0x54504c0000000001ull;
+        std::uint64_t version=plan.revision^0x54504c0000000004ull;
         for(float v:{resources.channel,resources.streamWidth,resources.roadStart,resources.bend,
                      resources.secondary,resources.extension,resources.ditch,resources.rut})
             version=(version^std::bit_cast<std::uint32_t>(v))*1099511628211ull;

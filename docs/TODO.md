@@ -8,7 +8,7 @@ change with the owner before implementation.
 
 25 December 2026. The owner has put the multiplayer backlog on hold.
 Prioritise [finishing Meridia and retaining the 24 performance stages](MERIDIA.md).
-The island streams beyond the 16 detailed cells. Full water, roads, vegetation
+The island streams beyond the 16 detailed cells. Benchmark coverage is in place. Detailed water, roads, vegetation
 and settlements remain open. Compare identical routes as content is added.
 
 ## Terrain and rendering

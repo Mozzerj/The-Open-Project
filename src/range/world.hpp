@@ -5,6 +5,7 @@
 #include "mission_script.hpp"
 #include "traversal.hpp"
 #include "forest.hpp"
+#include "landmarks.hpp"
 #include <span>
 #include <vector>
 
@@ -15,6 +16,10 @@ struct Terrain {
     Soil* soil{};
     int originX{},originZ{};
     bool streamed{};
+    const Landmarks* landmarks{};
+    template<class F> void nearby(Vec p,F emit) const {
+        if(landmarks) landmarks->nearby(p,emit);
+    }
     bool contains(float x,float z,float margin=0) const {
         return std::max(std::abs(x+originX),std::abs(z+originZ))+margin<=limit;
     }
@@ -91,12 +96,20 @@ struct World {
         for(auto& v:otherVehicles) if(v.touches(p,height)) return false;
         if (!terrain.contains(p.x,p.z)) return false;
         for(auto& o:dynamic) if(o.touches(p,height)) return false;
+        bool blocked=false;
+        terrain.nearby(p,[&](const Box& b){
+            blocked|=p.y<b.hi.y && p.y+height>b.lo.y && overlaps(p,b);
+        });
+        if(blocked) return false;
         for (const auto& b : solids)
             if (p.y<b.hi.y && p.y+height>b.lo.y && overlaps(p,b)) return false;
         return true;
     }
     float support(Vec p,float ceiling) const {
         float floor=terrain.ground(p.x,p.z);
+        terrain.nearby(p,[&](const Box& b){
+            if(b.hi.y>floor && b.hi.y<=ceiling && overlaps(p,b)) floor=b.hi.y;
+        });
         for (const auto& b:solids)
             if (b.hi.y>floor && b.hi.y<=ceiling && overlaps(p,b)) floor=b.hi.y;
         for(auto& o:dynamic) {
@@ -145,6 +158,7 @@ struct World {
             float entry=boxEntry(bounds,origin,dir,end,begin);
             if (entry>=0) distance=entry;
         };
+        terrain.nearby(origin,sweep);
         for(const auto& b:solids) sweep(b);
         for(auto& o:dynamic) {
             float t=o.trace(origin,dir,distance,0,.18f);
@@ -323,6 +337,7 @@ struct World {
                 auto newlyBlocked=[&](const Box& b) {
                     return after.intersects(b) && !before.intersects(b);
                 };
+                terrain.nearby(q,[&](const Box& b){occupied|=newlyBlocked(b);});
                 occupied|=std::any_of(solids.begin(),solids.end(),newlyBlocked) ||
                           std::any_of(people.begin(),people.end(),newlyBlocked);
             }

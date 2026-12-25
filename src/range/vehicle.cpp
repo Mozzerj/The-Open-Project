@@ -94,6 +94,22 @@ struct RigidWorld {
                 mesh.emplace_back(nodes[z][x],nodes[z+1][x+1],nodes[z][x+1]);
                 mesh.emplace_back(nodes[z][x],nodes[z+1][x],nodes[z+1][x+1]);
             }
+            // Use the same owner cell as the render catalogue. The 32 m
+            // neighbourhood exceeds the maximum lot overhang.
+            if(surface.landmarks) surface.landmarks->visit(base.x,base.z,base.x+64,base.z+64,
+              [&](const Landmark& item){
+                if(!item.solid()) return;
+                Vec lo=item.bounds.lo-base,hi=item.bounds.hi-base;
+                Vec3 corners[8];
+                for(int i=0;i<8;++i)
+                    corners[i]=Vec3(i&1 ? hi.x : lo.x,i&2 ? hi.y : lo.y,i&4 ? hi.z : lo.z);
+                auto face=[&](int a,int b,int c,int d){
+                    mesh.emplace_back(corners[a],corners[b],corners[c]);
+                    mesh.emplace_back(corners[a],corners[c],corners[d]);
+                };
+                face(0,2,3,1); face(4,5,7,6); face(0,4,6,2);
+                face(1,3,7,5); face(0,1,5,4); face(2,6,7,3);
+              });
             auto shape=MeshShapeSettings(mesh).Create();
             if(shape.HasError()) throw std::runtime_error("Invalid terrain collision");
             groundCells.emplace(cell,add(shape.Get(),base,EMotionType::Static)->GetID());

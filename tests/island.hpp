@@ -5,7 +5,7 @@ void checkIsland() {
     auto west=Axis::split(-.25);
     CHECK(west.cell==-1 && west.local==255.75 && Axis::split(256).local==0);
     Plan plan;
-    CHECK(plan.sites.size()==22 && plan.links.size()>=30 && plan.lakes.size()==3);
+    CHECK(plan.sites.size()==27 && plan.districts.size()==26 && plan.links.size()>=30 && plan.lakes.size()==3);
     for(auto& entry:plan.sites) {
         auto p=entry.second.p;
         CHECK(sample(plan,float(p.x),float(p.z)).metres>0);

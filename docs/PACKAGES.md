@@ -490,3 +490,46 @@ height_grid 3
   visual heights only. Session changes require a reload. Use the same build
   and survey files on all LAN peers. The compatibility check now includes
   survey contents.
+
+### Populating a benchmark world
+
+In a World 2 survey, use the following optional rows after the site records.
+The [shipped survey](../assets/maps/meridia.map) is a worked example.
+A mod references its own survey resource in its world definition, just
+like the stock world. No external generator or additional executable is needed.
+
+```text
+landscape 274931 10 28 900
+cover 3 29 88 17 1 0
+town Grove 1200 200
+district Grove residential 160 40 3
+flight over_grove 800 200 1600 200 90 240
+```
+
+* `landscape` enables population. Supply an unsigned placement seed and
+  the main road width (4–40), river width (4–256) and runway length
+  (200–4000), all in metres. Roads are graded along their authored lines.
+  Keep road endpoints on land. Water crossings are solid causeways.
+* `cover` takes a region index, atlas material (20–31), density (0–100),
+  tree height (1–40 m), crown (0 scrub, 1 conifer, 2 broadleaf) and
+  agricultural flag (0 or 1). Density controls expected stems per stand.
+  The region order from 0 through 13 is ocean, tundra, fjord, boreal,
+  heath, alpine, farmland, steppe, Mediterranean, rainforest, savannah,
+  desert, dunes and beach. The generated relief assigns these regions.
+  A custom height grid currently uses boreal above sea level.
+* `junction` adds a named X/Z road endpoint without a settlement.
+  `district` references any earlier named site. Choose residential,
+  industrial, base, port or airfield, then specify radius (40–1200 m),
+  street spacing (28–160 m) and maximum storeys (1–30). Storeys scale
+  residential and warehouse height. Runways run east–west. Keep sites
+  outside the pinned central kilometre and its 24 m placement margin.
+* `flight` specifies a lowercase label (letters, digits, underscores),
+  start and end X/Z in survey coordinates, altitude above ground or sea
+  (5–5000 m) and sample count (2–5000). The diagnostic benchmark reads the
+  selected benchmark mission's world. Ordinary gameplay ignores the routes.
+
+These are simple benchmark presets. Building shapes, roof colours, road
+grading and placement algorithms live in the engine. Static bounds remain
+resident in a 64 m spatial index. Visual geometry streams with terrain.
+Changing the camera cannot delete a physical trunk or building. Shrubs and
+hedges are visual. Estimate memory on larger surveys before increasing density.

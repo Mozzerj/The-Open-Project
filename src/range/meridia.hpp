@@ -2,6 +2,7 @@
 // It uses koivu.hpp to combine survey relief, erosion and road detail into playable terrain.
 #pragma once
 #include "koivu.hpp"
+#include "population.hpp"
 
 namespace top::range::island {
 // Embed the local road datum in the survey. This samples an immutable
@@ -9,6 +10,7 @@ namespace top::range::island {
 struct Meridia {
     Plan plan;
     float roadLevel=survey(plan,float(plan.origin.x),float(plan.origin.z)).land.metres;
+    Landmarks landmarks=populate(*this);
     float elevation(int x,int z) const {
         int u=x-plan.origin.x,v=z-plan.origin.z;
         if(!plan.forestry) return survey(plan,float(x),float(z)).land.metres;
@@ -38,7 +40,22 @@ inline float localNode(int x,int z) {
 }
 inline Terrain surface() {
     auto& p=activeMap().plan;
-    return Terrain{localNode,float(p.half-2),nullptr,p.origin.x,p.origin.z,true};
+    return Terrain{localNode,float(p.half-2),nullptr,p.origin.x,p.origin.z,true,&activeMap().landmarks};
+}
+// The native benchmark and headless route checks sample the identical path.
+// Altitude follows terrain or sea level, whichever is higher.
+inline Player flightView(const Flight& route,int frame) {
+    auto& map=activeMap();
+    float t=float(frame)/(route.frames-1);
+    auto x=std::lerp(float(route.from.x),float(route.to.x),t)-map.plan.origin.x;
+    auto z=std::lerp(float(route.from.z),float(route.to.z),t)-map.plan.origin.z;
+    Player p{};
+    p.armed=false;
+    p.eye=0;
+    p.feet={x,std::max(-map.roadLevel,surface().ground(x,z))+route.altitude,z};
+    p.yaw=std::atan2(float(route.to.x-route.from.x),float(route.from.z-route.to.z));
+    p.pitch=-.37f;
+    return p;
 }
 // Beyond the pinned triangles, cross each 2 m grid line and diagonal.
 // Height is linear between crossings, so solve the first intersection exactly.
@@ -46,6 +63,19 @@ inline float ray(Vec eye,Vec dir,float limit,float start) {
     auto terrain=surface();
     auto local=[](Vec p){return std::max(std::abs(p.x),std::abs(p.z))<=koivu::radius;};
     if(local(eye) && local(eye+dir*limit)) return -1;
+    // Bound each broad-phase query even on very long oblique sight lines.
+    float hit=-1;
+    if(terrain.landmarks && !terrain.landmarks->cells.empty())
+        for(float t=start;t<limit;t+=64) {
+            Vec p=eye+dir*t,q=eye+dir*std::min(limit,t+64);
+            terrain.landmarks->visit(std::min(p.x,q.x)-24,std::min(p.z,q.z)-24,
+                                     std::max(p.x,q.x)+24,std::max(p.z,q.z)+24,
+              [&](const Landmark& item){
+                if(!item.solid()) return;
+                float d=boxEntry(item.bounds,eye,dir,limit,start);
+                if(d>=0) hit=limit=d;
+              });
+        }
     auto gap=[&](Vec p){return p.y-terrain.ground(p.x,p.z);};
     while(start<limit) {
         Vec p=eye+dir*start;
@@ -65,6 +95,6 @@ inline float ray(Vec eye,Vec dir,float limit,float start) {
         }
         start=end;
     }
-    return -1;
+    return hit;
 }
 }
