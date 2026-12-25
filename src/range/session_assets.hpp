@@ -17,6 +17,14 @@ struct SessionAssets {
     std::string vehicle="assets/vehicles/btr80.mesh";
     float landscapeRange=10000,landscapePixels=3,visibilityMetres=10000;
     int landscapeBudget=128;
+    // Habitat keys index the survey mask. All distances use world metres.
+    struct Habitat {
+        float trees=1,scale=1,cover=1,rocks=1,wood=1,relief=.12f;
+        std::array<float,4> mix{};
+    };
+    std::array<Habitat,26> habitats{};
+    bool regional=false;
+    float clearing=2,coverRange=115,rockRange=300;
     float canopyRange=400,canopyGroup=16;
     float density=.72f,scale=1,channel=68;
     int walkable=-1;

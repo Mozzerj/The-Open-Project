@@ -60,7 +60,19 @@ struct ContactPatch {
 struct Soil {
     static constexpr int side=80;
     struct Tile {
-        std::array<SoilNode,side*side> nodes{};
+        // Sorted local offsets keep lightly touched tiles small without
+        // allocating a tree node for every centimetre-scale contact.
+        std::vector<std::pair<int,SoilNode>> nodes;
+        SoilNode get(int i) const {
+            auto it=std::lower_bound(nodes.begin(),nodes.end(),i,[](auto& p,int n){return p.first<n;});
+            return it==nodes.end() || it->first!=i ? SoilNode{} : it->second;
+        }
+        void set(int i,SoilNode n) {
+            auto it=std::lower_bound(nodes.begin(),nodes.end(),i,[](auto& p,int k){return p.first<k;});
+            if(it!=nodes.end() && it->first==i) {
+                if(n==SoilNode{}) nodes.erase(it); else it->second=n;
+            } else if(n!=SoilNode{}) nodes.insert(it,{i,n});
+        }
         bool operator==(const Tile&) const = default;
     };
     struct Dirty {
@@ -70,7 +82,7 @@ struct Soil {
     };
     SoilArea area;
     Weather weather;
-    std::set<int> prints;
+    std::set<std::uint64_t> prints;
     void start(const SoilArea& source) {
         area=source;
         weather.begin(area.climate);
@@ -88,7 +100,7 @@ struct Soil {
     SoilNode node(int x,int z) const {
         if(!interior(x,z)) return {};
         auto t=tiles.find(key(x,z));
-        return t==tiles.end() ? SoilNode{} : t->second.nodes[index(x,z)];
+        return t==tiles.end() ? SoilNode{} : t->second.get(index(x,z));
     }
     float elevation(int x,int z) const { return area.base(x,z)-.001f*node(x,z).depth; }
     float ground(float a,float b) const {
@@ -133,22 +145,31 @@ struct Soil {
     }
     // Fine tiles occupy the original prefix. Survey tiles hold contact history
     // only, never a second copy of the collision mesh.
+    bool regional() const {return area.map && !area.map->habitats.empty();}
     int fineCount() const {return area.columns*area.rows;}
     int surveyWidth() const {
         if(!area.map) return 0;
+        if(regional()) return 2*area.map->half/8;
         int size=side*area.map->spacing();
         return (2*area.map->half+size-1)/size;
     }
     int tileCount() const {return fineCount()+surveyWidth()*surveyWidth();}
     std::pair<int,int> address(Vec p) const {
         auto& m=*area.map;
+        if(regional()) {
+            auto axis=[&](float v,int origin){
+                return std::clamp(int(std::round(v*10))+(origin+m.half)*10,0,20*m.half-1);
+            };
+            int x=axis(p.x,m.originX),z=axis(p.z,m.originZ);
+            return {fineCount()+x/side+surveyWidth()*(z/side),index(x,z)};
+        }
         auto axis=[&](float v){return std::clamp(int((v+m.half)/m.spacing()),0,2*m.half/m.spacing()-1);};
         int x=axis(p.x+m.originX),z=axis(p.z+m.originZ);
         return {fineCount()+x/side+surveyWidth()*(z/side),index(x,z)};
     }
     SoilNode entry(int tile,int offset) const {
         auto t=tiles.find(tile);
-        return t==tiles.end() ? SoilNode{} : t->second.nodes[offset];
+        return t==tiles.end() ? SoilNode{} : t->second.get(offset);
     }
     void record(int tile,int offset,SoilNode n) {
         if(tile<fineCount()) {
@@ -156,8 +177,9 @@ struct Soil {
             return;
         }
         if(n==entry(tile,offset)) return;
-        if(n.snow) prints.insert(tile*side*side+offset);
-        tiles[tile].nodes[offset]=n;
+        if(n.snow) prints.insert(std::uint64_t(tile)*side*side+offset);
+        tiles[tile].set(offset,n);
+        if(tiles.at(tile).nodes.empty()) tiles.erase(tile);
         auto& b=changed[tile];
         if(b.revision!=revision+1) b={};
         int x=offset%side,z=offset/side;
@@ -210,7 +232,7 @@ struct Soil {
     }
     void submit(ContactPatch p) {
         if(!(p.length>0 && p.width>0 && p.seconds>0 && p.newtons>0)) return;
-        if(area.map && area.column(p.at.x,p.at.z) && std::max(p.length,p.width)>area.map->spacing()) {
+        if(!regional() && area.map && area.column(p.at.x,p.at.z) && std::max(p.length,p.width)>area.map->spacing()) {
             // Large loads can span multiple remote samples. Divide both force
             // and area so each contact retains its original pressure.
             int rows=int(std::ceil(p.length/area.map->spacing()));
@@ -228,7 +250,9 @@ struct Soil {
     void write(int x,int z,SoilNode value) {
         if(!interior(x,z) || value==node(x,z)) return;
         if(value.snow) prints.insert(key(x,z)*side*side+index(x,z));
-        tiles[key(x,z)].nodes[index(x,z)]=value;
+        int owner=key(x,z);
+        tiles[owner].set(index(x,z),value);
+        if(tiles.at(owner).nodes.empty()) tiles.erase(owner);
         for(int dz=0;dz<=(z%side==0);++dz) for(int dx=0;dx<=(x%side==0);++dx) {
             int k=key(x-dx,z-dz);
             auto& b=changed[k];
@@ -262,8 +286,33 @@ struct Soil {
         n.snow+=int(std::round(std::max(0.f,target-n.snow)*saturate(seconds*(5+std::abs(slip))*fraction)));
         return pressure/(1+std::max(0.f,depth-n.snow)/100);
     }
+    void deposit(int x,int z,SoilNode n) {
+        if(interior(x,z)) {write(x,z,n);return;}
+        if(!regional()) return;
+        auto [k,i]=address({area.x+x*.1f,0,area.z+z*.1f});
+        record(k,i,n);
+    }
+    // Same triangle diagonal as Jolt. A shared edge belongs to the positive tile.
+    float depression(float x,float z) const {
+        if(!regional() || tiles.empty()) return 0;
+        int i=int(std::floor(x*10)),j=int(std::floor(z*10));
+        float a=x*10-i,b=z*10-j;
+        auto depth=[&](int u,int v){return .001f*sample({.1f*u,0,.1f*v}).depth;};
+        return a>=b ? depth(i,j)*(1-a)+depth(i+1,j)*(a-b)+depth(i+1,j+1)*b :
+                      depth(i,j)*(1-b)+depth(i,j+1)*(b-a)+depth(i+1,j+1)*a;
+    }
+    unsigned versionAt(float x,float z) const {
+        auto it=changed.find(address({x,0,z}).first);
+        return it==changed.end()?0:it->second.revision;
+    }
+    unsigned versionFor(int x,int z,int width) const {
+        unsigned value=0;
+        for(int j=z;j<=z+width;j+=8) for(int i=x;i<=x+width;i+=8)
+            value=std::max(value,versionAt(float(i),float(j)));
+        return value;
+    }
     void press(const ContactPatch& p) {
-        if(area.column(p.at.x,p.at.z)) {
+        if(!regional() && area.column(p.at.x,p.at.z)) {
             auto [k,i]=address(p.at);
             auto n=entry(k,i);
             float pressure=pack(p.at,n,p.pressure(),p.seconds,p.sliding);
@@ -277,8 +326,8 @@ struct Soil {
         int cx=int(std::round((p.at.x-area.x)*10)),cz=int(std::round((p.at.z-area.z)*10));
         int radius=int(std::ceil(5*(p.length+p.width)))+1;
         for(int z=cz-radius;z<=cz+radius;++z) for(int x=cx-radius;x<=cx+radius;++x) {
-            if(!interior(x,z)) continue;
             Vec at={area.x+x*.1f,0,area.z+z*.1f};
+            if(!interior(x,z) && !(regional() && area.column(at.x,at.z))) continue;
             auto soil=profile(at);
             if(!soil.depth && !weather.layout) continue;
             Vec d=at-p.at;
@@ -286,22 +335,23 @@ struct Soil {
             float coverage=saturate((.5f*p.width+.055f-std::abs(u))*10)*
                            saturate((.5f*p.length+.055f-std::abs(v))*10);
             if(!coverage) continue;
-            auto n=node(x,z);
+            auto n=sample(at);
             int previous=n.snow;
             float transmitted=pack(at,n,pressure,coverage*p.seconds,p.sliding);
             int displacement=(n.snow-previous)/3;
             int cut=soil.depth ? compress(n,soil,transmitted,coverage*p.seconds,p.sliding) : 0;
-            write(x,z,n);
+            deposit(x,z,n);
             // Part of the displaced volume forms a shoulder. The rest compacts.
             if(cut>=3 || displacement) {
                 float offset=(u<0 ? -1.f : 1.f)*(.5f*p.width+.11f)-u;
                 int i=x+int(std::round(r.x*offset*10)),j=z+int(std::round(r.z*offset*10));
-                if(!interior(i,j)) continue;
-                auto ridge=node(i,j);
+                Vec bank={area.x+.1f*i,0,area.z+.1f*j};
+                if(!interior(i,j) && !(regional() && area.column(bank.x,bank.z))) continue;
+                auto ridge=sample(bank);
                 if(displacement) ridge.snow=std::max(-4000,ridge.snow-displacement);
                 if(cut>=3 && profile({area.x+.1f*i,0,area.z+.1f*j}).depth)
                     ridge.depth=std::max(-110,ridge.depth-cut/3);
-                write(i,j,ridge);
+                deposit(i,j,ridge);
             }
         }
     }
@@ -310,6 +360,8 @@ struct Soil {
                                      area.z+.1f*(tile/area.columns*side+index/side)};
         auto& m=*area.map;
         int k=tile-fineCount(),w=surveyWidth();
+        if(regional()) return {float(k%w*8-m.half-m.originX)+.1f*(index%side),0,
+                               float(k/w*8-m.half-m.originZ)+.1f*(index/side)};
         return {float((k%w*side+index%side)*m.spacing()-m.half-m.originX),0,
                 float((k/w*side+index/side)*m.spacing()-m.half-m.originZ)};
     }
@@ -343,15 +395,14 @@ struct Soil {
             put(0x334c4f53);
             for(auto word:weather.snapshot()) put(word);
         }
-        put(area.map ? 0x324c4f53 : 0x314c4f53);
+        put(regional() ? 0x344c4f53u : area.map ? 0x324c4f53 : 0x314c4f53);
         if(area.map) {put(unsigned(area.map->revision)); put(unsigned(area.map->revision>>32));}
         put(area.x); put(area.z); put(area.columns); put(area.rows);
         for(auto type:area.surfaces) put(unsigned(type));
         put(revision);
-        for(auto& [k,t]:tiles) for(int i=0;i<side*side;++i) {
-            auto n=t.nodes[i];
-            if(n==SoilNode{}) continue;
-            put(k*side*side+i);
+        for(auto& [k,t]:tiles) for(auto& [i,n]:t.nodes) {
+            if(regional()) {put(k); put(i);}
+            else put(k*side*side+i);
             if(weather.layout) put(unsigned(n.snow+4000));
             put(unsigned(n.depth+110) | (unsigned(n.packing)<<10) | (unsigned(n.churn)<<20));
         }
@@ -374,7 +425,7 @@ struct Soil {
             if(!next.weather.restore(words)) return false;
         }
         if(bytes.size()-pos<(area.map ? 36 : 28)+area.surfaces.size()*4 ||
-           get()!=(area.map ? 0x324c4f53u : 0x314c4f53u) ||
+           get()!=(regional() ? 0x344c4f53u : area.map ? 0x324c4f53u : 0x314c4f53u) ||
            (area.map && (get()!=unsigned(area.map->revision) || get()!=unsigned(area.map->revision>>32))) ||
            get()!=unsigned(area.x) || get()!=unsigned(area.z) || get()!=unsigned(area.columns) ||
            get()!=unsigned(area.rows)) return false;
@@ -389,8 +440,10 @@ struct Soil {
                 *this=std::move(next);
                 return true;
             }
-            if(!version || pos+4>bytes.size() || id/(side*side)>=unsigned(tileCount())) return false;
-            int k=int(id/(side*side)),i=int(id%(side*side));
+            if(!version || pos+4>bytes.size()) return false;
+            unsigned tile=regional()?id:id/(side*side),offset=regional()?get():id%(side*side);
+            if(tile>=unsigned(tileCount()) || offset>=side*side || pos+4>bytes.size()) return false;
+            int k=int(tile),i=int(offset);
             int snow=0;
             if(area.climate) {
                 if(pos+8>bytes.size()) return false;

@@ -646,3 +646,38 @@ triples in absolute survey metres. Use segments up to 128 m. Maps support
 to a positive roller spacing selects belt contact using the existing width.
 Omit it or use zero for pneumatic tyres. Character fields `body_kg`,
 `boot_length_m` and `boot_width_m` control unladen weight and contact area.
+
+## Regional vegetation and terrain
+
+Use [Bothnia](authoring/bothnia/package.json) as a working package example.
+The shared terrain exporter reads optional [habitats.json](authoring/bothnia/habitats.json)
+beside ground.json. Map soil letters to habitat letters under `soil`.
+The `plots` lists give centre X, centre Z, width and depth in kilometres
+from the survey corner, then rotation in degrees and habitat letter.
+The exporter applies `runway`, `strip_km` and `overrun_km` to design.json
+airports after the plots. These clearings control vegetation only.
+
+In World 2, follow soil_grid with `habitat_grid N` and N rows of N
+uppercase letters on the same lattice. Optional `water_span x z count cm`
+records give a row run at an inland water level above sea level, with
+zero-based grid indices. Sea level is zero. Without habitat_grid the
+previous survey behaviour stays available.
+
+On the world's vegetation preset bind A with `"habitat.a":"my.forest"`
+and so on. A habitat definition supports these numeric settings.
+
+| Field | Range | Meaning |
+| --- | --- | --- |
+| stocking | 0–2 | Multiplier on tree density |
+| size | 0.1–2 | Tree scale multiplier |
+| grass, wood | 0–4 | Understory and deadwood abundance |
+| rocks | 0–8 | Boulder abundance |
+| relief_m | 0–0.6 | Local terrain variation in metres |
+
+Unbound letters use neutral multipliers and 0.12 m relief. Species
+follow the forest preset unless the habitat supplies spruce, pine,
+birch and snag fractions totalling one. On the vegetation preset,
+clearance_m controls road setback, ground_cover_m controls grass and
+twig distance and rocks_m controls boulders and timber distance.
+The shipped example uses 2.4, 115 and 300 metres respectively.
+Collision and saved ground edits are independent of draw distance.

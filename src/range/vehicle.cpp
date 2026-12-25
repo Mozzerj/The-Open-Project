@@ -66,15 +66,76 @@ struct RigidWorld {
     // retain 64 m collision patches under every vehicle, including parked ones.
     using Cell=std::pair<int,int>;
     std::map<Cell,BodyID> groundCells;
+    std::map<Cell,Patch> rolling;
+    // Stream the same 8 m, 10 cm heightfields used along the authored track.
+    // Keep them under every chassis, including parked vehicles, independent
+    // of the view. Only edited cells need another height upload.
+    void activity(const Terrain& terrain,VehiclePhysics& fleet) {
+        auto& soil=*terrain.soil;
+        std::set<Cell> needed;
+        for(size_t i=0;i<fleet.size();++i) {
+            Vec p=fleet.at(i).body.pose.o;
+            float reach=std::max(10.f,fleet.at(i).spec().halfLength+4);
+            for(int z=int(std::floor((p.z-reach)/8));z<=int(std::floor((p.z+reach)/8));++z)
+                for(int x=int(std::floor((p.x-reach)/8));x<=int(std::floor((p.x+reach)/8));++x)
+                    if(soil.area.column(x*8+4,z*8+4)) needed.emplace(x,z);
+        }
+        auto& api=system.GetBodyInterface();
+        std::erase_if(rolling,[&](const auto& pair){
+            if(needed.contains(pair.first)) return false;
+            api.RemoveBody(pair.second.id);
+            api.DestroyBody(pair.second.id);
+            return true;
+        });
+        for(auto cell:needed) {
+            auto [it,added]=rolling.try_emplace(cell);
+            auto& patch=it->second;
+            int x=cell.first*8,z=cell.second*8;
+            unsigned version=soil.versionFor(x,z,8);
+            if(!added && version==patch.revision) continue;
+            constexpr int size=84;
+            heights.assign(size*size,HeightFieldShapeConstants::cNoCollisionValue);
+            float base[5][5];
+            for(int j=0;j<5;++j) for(int i=0;i<5;++i) base[j][i]=terrain.node(x+i*2,z+j*2);
+            float low=base[0][0],high=low;
+            for(int j=0;j<=80;++j) for(int i=0;i<=80;++i) {
+                int u=std::min(i/20,3),v=std::min(j/20,3);
+                float a=(i-20*u)*.05f,b=(j-20*v)*.05f;
+                float h=base[v][u]*(1-std::max(a,b))+base[v+1][u+1]*std::min(a,b)+
+                        (a>b ? base[v][u+1]*(a-b) : base[v+1][u]*(b-a));
+                if(version) h-=.001f*soil.sample({x+.1f*i,0,z+.1f*j}).depth;
+                heights[j*size+i]=h;
+                low=std::min(low,h); high=std::max(high,h);
+            }
+            if(added) {
+                HeightFieldShapeSettings config(heights.data(),Vec3::sZero(),Vec3(.1f,1,.1f),size);
+                config.mMinHeightValue=low-1; config.mMaxHeightValue=high+1;
+                config.mBitsPerSample=8;
+                auto result=config.Create();
+                if(result.HasError()) throw std::runtime_error("Invalid activity heightfield");
+                patch.field=static_cast<HeightFieldShape*>(result.Get().GetPtr());
+                patch.id=add(patch.field,{float(x),0,float(z)},EMotionType::Static)->GetID();
+            } else {
+                auto com=patch.field->GetCenterOfMass();
+                patch.field->SetHeights(0,0,size,size,heights.data(),size,temp);
+                api.NotifyShapeChanged(patch.id,com,false,EActivation::DontActivate);
+                ++workStats.patches;
+            }
+            patch.revision=version;
+        }
+    }
     void follow(const Terrain& surface,VehiclePhysics& fleet) {
         if(!surface.streamed) return;
         std::set<Cell> required;
+        bool procedural=surface.landmarks && surface.landmarks->stream;
+        bool fine=surface.soil && surface.soil->regional();
+        if(fine) activity(surface,fleet);
         for(size_t i=0;i<fleet.size();++i) {
             Vec p=fleet.at(i).body.pose.o;
-            if(std::max(std::abs(p.x),std::abs(p.z))<480) continue;
+            if(!procedural && std::max(std::abs(p.x),std::abs(p.z))<480) continue;
             for(int z=int(std::floor((p.z-32)/64));z<=int(std::floor((p.z+32)/64));++z)
                 for(int x=int(std::floor((p.x-32)/64));x<=int(std::floor((p.x+32)/64));++x) {
-                    if(x>=-8 && x<8 && z>=-8 && z<8) continue;
+                    if(!procedural && x>=-8 && x<8 && z>=-8 && z<8) continue;
                     if(surface.contains(x*64+32,z*64+32)) required.emplace(x,z);
                 }
         }
@@ -88,11 +149,12 @@ struct RigidWorld {
         for(auto cell:required) {
             if(groundCells.contains(cell)) continue;
             Vec base{float(cell.first*64),0,float(cell.second*64)};
+            bool pinned=cell.first>=-8 && cell.first<8 && cell.second>=-8 && cell.second<8;
             Vec3 nodes[33][33];
-            for(int z=0;z<=32;++z) for(int x=0;x<=32;++x)
+            if(!fine && !pinned) for(int z=0;z<=32;++z) for(int x=0;x<=32;++x)
                 nodes[z][x]=Vec3(float(x*2),surface.node(int(base.x)+x*2,int(base.z)+z*2),float(z*2));
             TriangleList mesh;
-            for(int z=0;z<32;++z) for(int x=0;x<32;++x) {
+            if(!fine && !pinned) for(int z=0;z<32;++z) for(int x=0;x<32;++x) {
                 mesh.emplace_back(nodes[z][x],nodes[z+1][x+1],nodes[z][x+1]);
                 mesh.emplace_back(nodes[z][x],nodes[z+1][x],nodes[z+1][x+1]);
             }
@@ -112,6 +174,7 @@ struct RigidWorld {
                 face(0,2,3,1); face(4,5,7,6); face(0,4,6,2);
                 face(1,3,7,5); face(0,1,5,4); face(2,6,7,3);
               });
+            if(mesh.empty()) continue;
             auto shape=MeshShapeSettings(mesh).Create();
             if(shape.HasError()) throw std::runtime_error("Invalid terrain collision");
             groundCells.emplace(cell,add(shape.Get(),base,EMotionType::Static)->GetID());
@@ -140,8 +203,10 @@ struct RigidWorld {
             for(auto p:t) if(std::max(std::abs(p.x),std::abs(p.z))>=w.terrain.limit)
                 borderHeight=std::max(borderHeight,std::abs(p.y)+4);
         }
-        MeshShapeSettings surface(triangles);
-        sector=add(surface.Create().Get(),{},EMotionType::Static)->GetID();
+        if(!a.map || a.map->habitats.empty()) {
+            MeshShapeSettings surface(triangles);
+            sector=add(surface.Create().Get(),{},EMotionType::Static)->GetID();
+        }
         auto block=[&](Vec p,Vec h){add(new BoxShape(j(h),0),p,EMotionType::Static);};
         for(auto& b:w.solids) block((b.hi+b.lo)*.5f,(b.hi-b.lo)*.5f);
         float edge=w.terrain.limit+.5f;
@@ -175,7 +240,7 @@ struct RigidWorld {
         }
     }
     explicit RigidWorld(const World& w) {
-        system.Init((w.terrain.streamed ? 1536 : 1024)+uint(w.solids.size()),0,4096,2048,layers,layers,layers);
+        system.Init((w.terrain.streamed ? 8192 : 1024)+uint(w.solids.size()),0,4096,2048,layers,layers,layers);
         terrain(w);
     }
     // The pedestrian and handling solvers own these bodies. Mirror their
@@ -225,6 +290,11 @@ struct RigidWorld {
             auto p=read(wheel.GetContactPosition());
             if(soil->area.column(p.x,p.z)) {
                 auto id=wheel.GetContactBodyID();
+                if(soil->regional()) {
+                    // A ray landing exactly on a seam can touch either neighbour.
+                    for(auto& [cell,patch]:world.rolling) if(id==patch.id) return true;
+                    return false;
+                }
                 if(id==world.sector) return true;
                 // Streamed cells also contain buildings. Reject their roofs.
                 auto cell=world.groundCells.find({int(std::floor(p.x/64)),int(std::floor(p.z/64))});

@@ -127,6 +127,8 @@ void main(){
     kind=int(material);
     if(kind>=20 && kind<32 && tint.g<0.)
         surfaceDetail.xyz=vec3(tint.z,fract(-tint.g)*10.,floor(-tint.g));
+    if(kind>=20 && kind<32 && tint.g>=2.)
+        surfaceDetail.xy=vec2((fract(tint.g)-.125)*2.,tint.b);
     if(mode==0 && (kind==14 || kind==15)){gl_Position=vec4(2.,2.,2.,1.);return;}
 
     vec3 placed=position;
@@ -395,14 +397,13 @@ float materialRoughness=.8;
 float roughness(){
     if(kind>=40) return materialRoughness;
     if(kind==39) return .12;
-    if(kind==13 || kind==38) return materialRoughness;
+    if(kind==13 || kind==38 || (kind>=20 && kind<32)) return materialRoughness;
     if(kind==35) return mix(.55,.22,surfaceDetail.y);
-    if(kind==30) return .29;
     if(kind==36) return .51;
     if(kind==37) return .16;
     if(kind==32 && woodland) return .66;
-    if(kind==27 || kind==32) return .46;
-    if(kind==26 || kind==33) return .69;
+    if(kind==32) return .46;
+    if(kind==33) return .69;
     return .88;
 }
 // GGX, Smith masking and dielectric Fresnel. Irradiance includes 1/pi.
@@ -713,9 +714,26 @@ void main(){
         const int layers[12]=int[12](0,1,2,3,4,4,5,5,6,0,7,7);
         const vec3 tint[12]=vec3[12](vec3(.7),vec3(.42),vec3(.84),vec3(.65,.86,.54),
             vec3(1.),vec3(.72),vec3(.9),vec3(.57),vec3(.97,.87,.7),vec3(1.),vec3(.7,.85,.99),vec3(.9));
+        const float grain[12]=float[12](.88,.88,.88,.88,.88,.88,.69,.46,.88,.88,.29,.88);
         int k=kind-20;
+        materialRoughness=grain[k];
         albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
-        if(colour.g<0.) {
+        if(colour.g>=2.) {
+            int ids=int(colour.g)-2;
+            vec2 uv=smoothstep(vec2(.08),vec2(.92),surfaceDetail.xy);
+            vec3 paint[4];
+            vec4 finish;
+            for(int i=0;i<4;i++){
+                int id=ids%16;
+                finish[i]=grain[id];
+                paint[i]=groundMap(p,dx,dy,.39,float(layers[id]))*tint[id];
+                if(id==9) paint[i]=mix(paint[i],vec3(.9,.94,.99),.72);
+                if(id==10) paint[i]=mix(paint[i],vec3(.54,.65,.72),.43);
+                ids/=16;
+            }
+            materialRoughness=mix(mix(finish.x,finish.y,uv.x),mix(finish.z,finish.w,uv.x),uv.y);
+            albedo=mix(mix(paint[0],paint[1],uv.x),mix(paint[2],paint[3],uv.x),uv.y);
+        } else if(colour.g<0.) {
             int pairId=int(surfaceDetail.z+.5)-1;
             int centre=pairId%16, shoulder=pairId/16;
             float d=abs(surfaceDetail.x);
@@ -726,8 +744,8 @@ void main(){
             albedo=mix(albedo,edge,1.-smoothstep(width-feather,width+feather,d));
             albedo=mix(albedo,road,1.-smoothstep(1.-feather,1.+feather,d));
         }
-        if(k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
-        if(k==10) albedo=mix(albedo,vec3(.54,.65,.72),.43);
+        if(colour.g<2. && k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
+        if(colour.g<2. && k==10) albedo=mix(albedo,vec3(.54,.65,.72),.43);
         albedo*=1.-surfaceDetail.w;
     }
     if(kind==1){

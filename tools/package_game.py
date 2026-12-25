@@ -33,6 +33,8 @@ def bake_maps(root, destination):
             continue
         inputs = [design / name for name in ("design.json", "shore.png", "focus.txt", "ground.json")]
         inputs.extend(tools / name for name in ("author.py", "grid.py", "materials.py"))
+        if (design / "habitats.json").is_file():
+            inputs.append(design / "habitats.json")
         if (design / "routes.json").is_file():
             inputs.extend([design / "routes.json", tools / "roads.py"])
         key = hashlib.sha256(b"".join(hashlib.sha256(p.read_bytes()).digest() for p in inputs)).hexdigest()

@@ -79,7 +79,44 @@ struct SoilColumn {
 struct SoilMap {
     RoadNetwork routes;
     std::array<SoilColumn,26> columns{};
-    std::vector<unsigned char> cells;
+    std::vector<unsigned char> cells,habitats;
+    std::vector<short> water;
+    int slot(float x,float z) const {
+        auto axis=[&](float v){return int(std::clamp((v+half)*(side-1)/(2.f*half)+.5f,0.f,float(side-1)));};
+        return axis(z)*side+axis(x);
+    }
+    unsigned habitat(float x,float z) const {
+        int i=slot(x,z);
+        return habitats.empty() ? cells[i] : habitats[i];
+    }
+    float level(float x,float z) const {
+        return water.empty() ? 0.f : .01f*water[slot(x,z)];
+    }
+    void regions(std::istream& row,std::istream& in) {
+        int n;
+        std::string line;
+        if(!side || !habitats.empty() || !(row>>n) || n!=side || row>>line)
+            throw std::runtime_error("Invalid habitat grid");
+        habitats.reserve(n*n);
+        for(int i=0;i<n;++i) {
+            if(!std::getline(in,line)) throw std::runtime_error("Missing habitat row");
+            if(!line.empty() && line.back()=='\r') line.pop_back();
+            if(int(line.size())!=n) throw std::runtime_error("Invalid habitat row");
+            for(char c:line) {
+                if(c<'A'||c>'Z') throw std::runtime_error("Invalid habitat");
+                habitats.push_back(c-'A');
+            }
+        }
+    }
+    void lake(std::istream& row) {
+        int x,z,length,cm;
+        std::string extra;
+        if(!(row>>x>>z>>length>>cm) || row>>extra || x<0 || z<0 || z>=side ||
+           length<1 || x>=side || length>side-x || cm<1 || cm>32767)
+            throw std::runtime_error("Invalid inland water span");
+        if(water.empty()) water.resize(side*side);
+        std::fill_n(water.begin()+z*side+x,length,short(cm));
+    }
     int side{},half{},originX{},originZ{};
     std::uint64_t revision{};
     void column(std::istream& row) {
@@ -115,8 +152,7 @@ struct SoilMap {
         return baseAt(x,z);
     }
     const SoilColumn& baseAt(float x,float z) const {
-        auto index=[&](float v){return int(std::clamp((v+half)*(side-1)/(2.f*half)+.5f,0.f,float(side-1)));};
-        return columns[cells[index(z)*side+index(x)]];
+        return columns[cells[slot(x,z)]];
     }
     bool contains(float x,float z) const {
         return std::max(std::abs(x+originX),std::abs(z+originZ))<=half;

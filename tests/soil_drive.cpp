@@ -24,7 +24,7 @@ int main() {
         auto rut=[&] {
             int depth=0;
             for(auto& [key,tile]:soil.tiles)
-                for(auto& node:tile.nodes) depth=std::max(depth,node.depth);
+                for(auto& [offset,node]:tile.nodes) depth=std::max(depth,node.depth);
             return depth;
         };
         int settled=0;

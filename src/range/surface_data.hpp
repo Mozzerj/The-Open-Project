@@ -4,6 +4,7 @@
 #include "session_assets.hpp"
 #include "frame.hpp"
 #include "forest.hpp"
+#include "meridia.hpp"
 #include "card.hpp"
 #include "inventory_sheet.hpp"
 #include "smoke.hpp"
@@ -120,14 +121,10 @@ struct SurfaceData {
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         for(auto& g:groups) g.placements.clear();
         float individual=std::min(resources.canopyRange,400.f*zoom);
-        for(auto& [cell,indices]:*clusters) {
-            float x=cell.first*64+32-eye.x,z=cell.second*64+32-eye.z;
-            if(x*x+z*z>(individual+46)*(individual+46)) continue;
-            for(auto index:indices) {
-                auto& t=(*forest)[index];
+        auto placeTree=[&](const Tree& t){
                 Vec d=t.root-eye;
                 float r=length2(d.x,d.z);
-                if(r>individual*individual) continue;
+                if(r>individual*individual) return;
                 r/=zoom*zoom;
                 int lod=r<20*20 ? 0 : r<60*60 ? 1 : r<150*150 ? 2 : 3;
                 int variant=t.species==3 ? 13 : t.species*5+t.variant;
@@ -139,6 +136,41 @@ struct SurfaceData {
                     angle+=sector*.78539816f;
                 }
                 g.placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},{sector,0,0},{},{}});
+        };
+        for(auto& [cell,indices]:*clusters) {
+            float x=cell.first*64+32-eye.x,z=cell.second*64+32-eye.z;
+            if(x*x+z*z>(individual+46)*(individual+46)) continue;
+            for(auto index:indices) placeTree((*forest)[index]);
+        }
+        if(resources.regional) {
+            individual=std::min(individual,768.f);
+            int cx=Landmarks::index(eye.x),cz=Landmarks::index(eye.z);
+            int n=int(std::ceil(individual/64))+1;
+            for(int j=cz-n;j<=cz+n;++j) for(int i=cx-n;i<=cx+n;++i) {
+                float x=i*64+32-eye.x,z=j*64+32-eye.z;
+                if(x*x+z*z>(individual+46)*(individual+46)) continue;
+                for(auto& tree:island::stand(i,j).trees) placeTree(tree);
+            }
+        }
+        if(resources.regional) {
+            float limit=std::min(resources.canopyRange,resources.landscapeRange>0 ? resources.landscapeRange : 100000.f);
+            int cx=int(std::floor(eye.x/512)),cz=int(std::floor(eye.z/512));
+            int n=int(std::ceil(limit/512))+1;
+            auto& plan=island::activeMap().plan;
+            for(int j=cz-n;j<=cz+n;++j) for(int i=cx-n;i<=cx+n;++i) {
+                float x=i*512+256,z=j*512+256;
+                if(!plan.ground.contains(x,z)) continue;
+                float range=std::hypot(x-eye.x,z-eye.z);
+                if(range>limit+363 || !inView({x-eye.x,-eye.y,z-eye.z},forward,right,.62f,aspect,600)) continue;
+                int stride=range<1700 ? 16 : range<4000 ? 32 : 64;
+                for(auto& t:island::crowns(i,j,stride)) {
+                    Vec d=t.root-eye;
+                    float r=length2(d.x,d.z);
+                    if(r<=individual*individual || r>limit*limit || !inView(d,forward,right,.62f,aspect,52)) continue;
+                    float angle=std::atan2(d.x,-d.z);
+                    groups[3*variants+t.species].placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},
+                        {0,stride/6.f,0},{},{}});
+                }
             }
         }
         for(auto& t:*canopy) {

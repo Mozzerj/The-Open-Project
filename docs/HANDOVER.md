@@ -1,12 +1,12 @@
-# Meridia · roads and contact
+# Meridia · regional detail
 
-The owner approved [Phase E](results/meridia-phase-e.md). Build-Game.bat
-ships one mission, Meridia / Free Roam (bothnia.explore), with [local
-F2 flight](PACKAGES.md#free-camera). Use the same build on all peers.
-The developer test launcher retains the original fixtures. A previous
-Bothnia folder in Mods cannot override the built-in package. Discuss
-[Phase F](ISLAND-PLAN.md#f--koivu-quality-streaming) before widening the
-detailed terrain sector. The road survey does not populate the island.
+[Phase F](results/meridia-phase-f.md) covers the island streaming work.
+Run Build-Game.bat and choose Play → Meridia / Free Roam. The mission
+uses [local F2 flight](PACKAGES.md#free-camera). Rebuild all peers together.
+The regional survey changes the terrain save format. Keep old saves with
+the previous build. The test launcher retains source-only fixtures.
+Check hardware frame times, distant foliage transitions and shoreline
+detail before signing off visual parity with Koivu.
 
 # Meridia benchmark V1 · 25 December 2026
 

@@ -6,11 +6,13 @@
 #include "soil.hpp"
 #include "mesh.hpp"
 #include "landmark_mesh.hpp"
+#include "ground_cover.hpp"
 #include <bit>
 
 namespace top::range::island {
 struct PatchKey {
     int x,z,width;
+    int layer=0; // 0 terrain, 1 rocks and logs, 2 grass and litter
     auto operator<=>(const PatchKey&) const=default;
 };
 inline constexpr unsigned patchSide=16,patchVertices=(patchSide*patchSide+4*patchSide)*6;
@@ -110,6 +112,30 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
                 }
                 material=base.finish();
             }
+            // Each transition quad carries four atlas indices and local UVs.
+            // Keep road coordinates separate and leave uniform soil on one tap.
+            if(resources.regional && c.x>a.x && c.z>a.z) {
+                float pitch=2.f*ground.half/(ground.side-1);
+                float u=std::floor(x/pitch)*pitch,v=std::floor(z/pitch)*pitch;
+                auto& l=ground.baseAt(u,v);
+                auto& r=ground.baseAt(u+pitch,v);
+                auto& t=ground.baseAt(u,v+pitch);
+                auto& h=ground.baseAt(u+pitch,v+pitch);
+                if(step<=pitch && (l.cover!=r.cover || l.cover!=t.cover || l.cover!=h.cover ||
+                   l.brightness()!=r.brightness() || l.brightness()!=t.brightness() || l.brightness()!=h.brightness())) {
+                    int layers=int(l.cover)+16*int(r.cover)+256*int(t.cover)+4096*int(h.cover);
+                    for(auto p:{a,c,b,a,d,c}) {
+                        float i=std::clamp((p.x+map.plan.origin.x-u)/pitch,0.f,1.f);
+                        float j=std::clamp((p.z+map.plan.origin.z-v)/pitch,0.f,1.f);
+                        tint.x=std::lerp(std::lerp(l.brightness(),r.brightness(),i),
+                                         std::lerp(t.brightness(),h.brightness(),i),j);
+                        tint.y=2.125f+layers+i*.5f;
+                        tint.z=j;
+                        page->mesh.push_back({p,tint,float(material)});
+                    }
+                    return;
+                }
+            }
         }
         for(auto v:{a,c,b,a,d,c}) page->mesh.push_back({v,tint,float(material)});
     };
@@ -117,7 +143,17 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         Vec a=points[j][i],c=points[j+1][i+1];
         int material=grid.finish[j][i];
         Vec b=points[j][i+1],d=points[j+1][i];
+        if(resources.regional && map.plan.forestry && a.x>=-16 && c.x<=16 && a.z>=-480 && c.z<=480)
+            continue; // the mutable lane fills this opening
         quad(a,b,c,d,material==39 ? 27 : material);
+        if(!map.plan.ground.water.empty()) {
+            auto& m=map.plan.ground;
+            float water=m.level(a.x+step*.5f+m.originX,a.z+step*.5f+m.originZ);
+            if(water>0 && step<=32) {
+                a.y=b.y=c.y=d.y=water-map.roadLevel;
+                quad(a,b,c,d,39);
+            }
+        }
         if(material==39) {
             Vec rise{0,.8f,0};
             quad(a+rise,b+rise,c+rise,d+rise,39);
@@ -141,7 +177,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     }
     // A patch owns only centres inside its half-open bounds. Distant
     // stands share a crown and distant lots share a skyline per cell.
-    if(key.width<=2048 && map.plan.populated) {
+    if(key.width<=2048 && map.plan.populated && !resources.regional) {
         MeshBuilder out;
         out.mesh.swap(page->mesh);
         int lastX=0,lastZ=0;
@@ -168,7 +204,57 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     return page;
 }
 
+// Re-tessellate touched 2 m quads only. Each source quad has six vertices.
+// Preserve the ground diagonal, road coordinates and shared 10 cm boundary.
+inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil) {
+    bool touched[16][16]{};
+    bool any=false;
+    for(int z=0;z<=32;z+=8) for(int x=0;x<=32;x+=8) {
+        int k=soil.address({float(key.x+x),0,float(key.z+z)}).first;
+        auto it=soil.tiles.find(k);
+        if(it==soil.tiles.end()) continue;
+        for(auto& [index,n]:it->second.nodes) {
+            int u=x*10+index%80,v=z*10+index/80;
+            for(int i=u/20-(u%20==0);i<=u/20;++i) for(int j=v/20-(v%20==0);j<=v/20;++j)
+                if(i>=0 && i<16 && j>=0 && j<16) touched[j][i]=any=true;
+        }
+    }
+    if(!any) return base;
+    auto page=std::make_shared<Patch>();
+    page->error=base->error; page->low=base->low-1; page->high=base->high+.12f;
+    for(size_t pos=0;pos<base->mesh.size();pos+=6) {
+        auto* source=base->mesh.data()+pos;
+        auto a=source[0],b=source[2],c=source[1],d=source[4];
+        int x=int(a.pos.x)-key.x,z=int(a.pos.z)-key.z;
+        if(a.material==39 || c.pos.x-a.pos.x!=2 || c.pos.z-a.pos.z!=2 ||
+           x<0 || x>=32 || z<0 || z>=32 || !touched[z/2][x/2]) {
+            page->mesh.insert(page->mesh.end(),source,source+6);
+            continue;
+        }
+        Vertex grid[21][21];
+        for(int j=0;j<=20;++j) for(int i=0;i<=20;++i) {
+            float u=i*.05f,v=j*.05f;
+            auto& q=grid[j][i];
+            auto& edge=u>=v?b:d;
+            auto blend=[&](Vec s,Vec t,Vec r){return s*(1-std::max(u,v))+t*std::abs(u-v)+r*std::min(u,v);};
+            q.pos={a.pos.x+i*.1f,blend(a.pos,edge.pos,c.pos).y,a.pos.z+j*.1f};
+            q.colour=blend(a.colour,edge.colour,c.colour);
+            auto n=soil.sample(q.pos);
+            q.pos.y-=.001f*n.depth;
+            float wear=n.wear();
+            q.material=wear>.5f && a.material==23 ? 24 : a.material;
+            q.colour.x*=1-.32f*wear;
+        }
+        for(int j=0;j<20;++j) for(int i=0;i<20;++i) {
+            auto& row=grid[j]; auto& next=grid[j+1];
+            page->mesh.insert(page->mesh.end(),{row[i],next[i+1],row[i+1],row[i],next[i],next[i+1]});
+        }
+    }
+    return page;
+}
+
 inline std::shared_ptr<const Patch> wornPatch(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil) {
+    if(soil.regional()) return rutMesh(key,base,soil);
     std::shared_ptr<Patch> copy;
     for(int j=0;j<16;++j) for(int i=0;i<16;++i) {
         Vec at{float(key.x+2*i+1),0,float(key.z+2*j+1)};
@@ -191,7 +277,36 @@ class Landscape {
     struct Wear { unsigned revision; std::shared_ptr<const Patch> page; };
     std::map<PatchKey,Wear> traffic;
     std::vector<PatchKey> roots;
-    Pages visible,structures;
+    Pages visible,structures,detail;
+    void cover(Vec eye) {
+        int cells=int(std::ceil(std::max(resources.coverRange,resources.rockRange)/64))+1;
+        int x=Landmarks::index(eye.x),z=Landmarks::index(eye.z);
+        int budget=12;
+        for(int ring=0;ring<=cells;++ring)
+            for(int j=z-ring;j<=z+ring;++j) for(int i=x-ring;i<=x+ring;++i) {
+                if(std::max(std::abs(j-z),std::abs(i-x))!=ring) continue;
+                float u=i*64+32,v=j*64+32;
+                if(!activeMap().plan.ground.contains(u,v)) continue;
+                float distance=std::hypot(eye.x-u,eye.z-v);
+                for(int layer:{1,2}) {
+                    float limit=layer==1 ? resources.rockRange : resources.coverRange;
+                    if(distance>limit+46) continue;
+                    PatchKey key{i*64,j*64,64,layer};
+                    if(!detail.contains(key)) {
+                        if(!budget) {++pending;continue;}
+                        --budget;
+                        auto page=std::make_shared<Patch>();
+                        page->mesh=floorDetail(i,j,layer==2);
+                        detail.emplace(key,page);
+                    }
+                    if(!detail.at(key)->mesh.empty()) visible.emplace(key,detail.at(key));
+                }
+            }
+        std::erase_if(detail,[&](const auto& row){
+            auto key=row.first;
+            return std::hypot(key.x+32-eye.x,key.z+32-eye.z)>(key.layer==1 ? resources.rockRange : resources.coverRange)+80;
+        });
+    }
     Vec previous{};
     bool moving{};
     unsigned tick{},pending{};
@@ -202,6 +317,13 @@ class Landscape {
     void seed(PatchKey p) {
         int endX=p.x+p.width,endZ=p.z+p.width;
         constexpr int r=koivu::radius;
+        if(resources.regional) {
+            // Split down to 2 m vertices along the authored 32 m wide lane.
+            if(activeMap().plan.forestry && p.width>32 && p.x<16 && endX>-16 && p.z<480 && endZ>-480)
+                for(auto child:children(p)) seed(child);
+            else roots.push_back(p);
+            return;
+        }
         if(p.x>=-r && endX<=r && p.z>=-r && endZ<=r) return;
         if(p.x<r && endX>-r && p.z<r && endZ>-r) {
             for(auto child:children(p)) seed(child);
@@ -213,6 +335,11 @@ class Landscape {
         // One disposable, versioned coarse cache per installation. The input
         // includes every world setting used by the forestry height generator.
         std::uint64_t version=plan.revision^0x54504c0000000004ull;
+        if(resources.regional) {
+            version^=resources.seed+1u;
+            for(auto& rule:resources.habitats)
+                version=(version^std::bit_cast<std::uint32_t>(rule.relief))*1099511628211ull;
+        }
         for(float v:{resources.channel,resources.streamWidth,resources.roadStart,resources.bend,
                      resources.secondary,resources.extension,resources.ditch,resources.rut})
             version=(version^std::bit_cast<std::uint32_t>(v))*1099511628211ull;
@@ -269,6 +396,7 @@ public:
         visible.clear();
         ++tick;
         pending=0;
+        if(resources.regional) cover(eye);
         Vec ahead=moving ? (eye-previous)*12 : Vec{};
         if(infantry::length(ahead)>256) ahead={};
         auto eyeX=Axis::split(eye.x),eyeZ=Axis::split(eye.z);
@@ -323,7 +451,15 @@ public:
                 }
             }
             item.refined=false;
-            if(p.width==32 && soil && soil->area.map && soil->area.map->spacing()==2) {
+            if(p.width==32 && soil && soil->regional()) {
+                unsigned version=soil->versionFor(p.x,p.z,32);
+                if(version) {
+                    auto& edit=traffic[p];
+                    if(!edit.page || edit.revision!=version)
+                        edit={version,wornPatch(p,patch,*soil)};
+                    patch=edit.page;
+                }
+            } else if(p.width==32 && soil && soil->area.map && soil->area.map->spacing()==2) {
                 auto [tile,index]=soil->address({float(p.x+1),0,float(p.z+1)});
                 // 32 m pages divide the aligned 160 m survey tiles.
                 if(auto change=soil->changed.find(tile);tile>=soil->fineCount() && change!=soil->changed.end()) {

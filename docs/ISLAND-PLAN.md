@@ -84,6 +84,8 @@ remains separate. Measure identical workloads before and after changes.
 
 ## F · Koivu-quality streaming
 
+[Implementation and measurements](results/meridia-phase-f.md)
+
 51. Remove coordinate-dependent terrain quality.
 52. Generalise Koivu's detailed vegetation system.
 53. Implement regional vegetation definitions.

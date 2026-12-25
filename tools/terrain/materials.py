@@ -33,6 +33,31 @@ def classify(rules, bed, water, spacing):
     return cells
 
 
+def habitats(target, folder, cells, water, half):
+    """Bake regional labels from soil, authored clearings and runway footprints."""
+    rules = json.loads((folder/'habitats.json').read_text(encoding='utf8'))
+    design = json.loads((folder/'design.json').read_text(encoding='utf8'))
+    labels = cells.copy()
+    for src, dst in rules['soil'].items():
+        labels[cells == ord(src)] = ord(dst)
+    axis = np.linspace(0, 2*half/1000, len(cells), dtype='f')
+    for x,z,width,depth,yaw,key in rules['plots']+[
+            [u,v,length+rules['overrun_km'],rules['strip_km'],angle,rules['runway']]
+            for _,u,v,length,angle in design.get('airports', [])]:
+        a, b = np.cos(np.radians(yaw)), np.sin(np.radians(yaw))
+        dx, dz = axis[None,:]-x, axis[:,None]-z
+        match = (np.abs(a*dx+b*dz)<width/2) & (np.abs(a*dz-b*dx)<depth/2)
+        labels[match & (water<=-200)] = ord(key)
+    target.write(f'habitat_grid {len(labels)}\n'.encode('ascii'))
+    for row in labels:
+        target.write(row.tobytes()+b'\n')
+    for z, row in enumerate(np.rint(np.maximum(0, water)*100).astype(int)):
+        cuts = np.r_[0, np.flatnonzero(np.diff(row))+1, len(row)]
+        for start,end in zip(cuts,cuts[1:]):
+            if row[start]:
+                target.write(f'water_span {start} {z} {end-start} {row[start]}\n'.encode('ascii'))
+
+
 def export(folder, survey, out):
     rules = json.loads((folder/'ground.json').read_text(encoding='utf8'))
     with (survey/'survey.map').open(encoding='ascii') as source:
@@ -59,6 +84,8 @@ def export(folder, survey, out):
         target.write(f'soil_grid {len(bed)}\n'.encode('ascii'))
         for row in cells:
             target.write(row.tobytes()+b'\n')
+        if (folder/'habitats.json').is_file():
+            habitats(target, folder, cells, water, half)
         if (folder/'routes.json').is_file():
             import roads
             roads.write(target, folder, bed, water, 2*half/(len(bed)-1))

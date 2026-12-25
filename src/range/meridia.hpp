@@ -7,16 +7,32 @@
 namespace top::range::island {
 // Embed the local road datum in the survey. This samples an immutable
 // base lattice only. Mission soil edits stay with the live simulation.
+inline const std::vector<Landmark>& regionalSolids(int,int);
 struct Meridia {
     Plan plan;
     float roadLevel=survey(plan,float(plan.origin.x),float(plan.origin.z)).land.metres;
     Landmarks landmarks=populate(*this);
+    Meridia() { if(resources.regional) landmarks.stream=regionalSolids; }
+    float terrainNode(int x,int z) const {
+        float h=survey(plan,float(x),float(z)).land.metres;
+        auto& ground=plan.ground;
+        if(!resources.regional || !ground.side || h<=ground.level(x,z)) return h;
+        auto& rule=resources.habitats[ground.habitat(x,z)];
+        float exposure=(1-ground.routes.at(x,z).weight)*saturate((h-ground.level(x,z))*.5f);
+        // Fixed world-space taps keep local undulations identical on both
+        // sides of every streaming edge. Never disturb surveyed road grades.
+        auto tap=[&](int i,int j){return float(scatter(unsigned(i)^scatter(unsigned(j)^resources.seed))>>8)/8388608.f-1;};
+        int i=int(std::floor(x/8.f)),j=int(std::floor(z/8.f));
+        float a=(x-8*i)/8.f,b=(z-8*j)/8.f;
+        float broad=std::lerp(std::lerp(tap(i,j),tap(i+1,j),a),std::lerp(tap(i,j+1),tap(i+1,j+1),a),b);
+        return h+rule.relief*exposure*(broad+.22f*tap(x,z));
+    }
     float elevation(int x,int z) const {
         int u=x-plan.origin.x,v=z-plan.origin.z;
-        if(!plan.forestry) return survey(plan,float(x),float(z)).land.metres;
+        if(!plan.forestry) return terrainNode(x,z);
         int outside=std::max(std::abs(u),std::abs(v))-koivu::radius;
         if(outside<=0) return roadLevel+koivu::node(u,v);
-        float base=survey(plan,float(x),float(z)).land.metres;
+        float base=terrainNode(x,z);
         if(outside>=edge) return base;
         float f=float(outside)/edge;
         float local=roadLevel+koivu::node(u,v);
@@ -62,10 +78,10 @@ inline Player flightView(const Flight& route,int frame) {
 inline float ray(Vec eye,Vec dir,float limit,float start) {
     auto terrain=surface();
     auto local=[](Vec p){return std::max(std::abs(p.x),std::abs(p.z))<=koivu::radius;};
-    if(local(eye) && local(eye+dir*limit)) return -1;
+    if(!resources.regional && local(eye) && local(eye+dir*limit)) return -1;
     // Bound each broad-phase query even on very long oblique sight lines.
     float hit=-1;
-    if(terrain.landmarks && !terrain.landmarks->cells.empty())
+    if(terrain.landmarks && (terrain.landmarks->stream || !terrain.landmarks->cells.empty()))
         for(float t=start;t<limit;t+=64) {
             Vec p=eye+dir*t,q=eye+dir*std::min(limit,t+64);
             terrain.landmarks->visit(std::min(p.x,q.x)-24,std::min(p.z,q.z)-24,
@@ -76,6 +92,7 @@ inline float ray(Vec eye,Vec dir,float limit,float start) {
                 if(d>=0) hit=limit=d;
               });
         }
+    if(local(eye) && local(eye+dir*limit)) return hit;
     auto gap=[&](Vec p){return p.y-terrain.ground(p.x,p.z);};
     while(start<limit) {
         Vec p=eye+dir*start;
@@ -98,3 +115,4 @@ inline float ray(Vec eye,Vec dir,float limit,float start) {
     return hit;
 }
 }
+#include "stands.hpp"

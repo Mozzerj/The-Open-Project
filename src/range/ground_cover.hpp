@@ -1,0 +1,64 @@
+// Landscape reuses its page upload path for small vegetation and debris.
+// Shared stand data owns solid placements. Grass and individual twigs are visual.
+#pragma once
+#include "meridia.hpp"
+
+namespace top::range::island {
+inline Mesh floorDetail(int i,int j,bool grass) {
+    MeshBuilder out;
+    if(!grass) {
+        for(auto& item:stand(i,j).solids) {
+            if(item.form==Form::pine) continue;
+            auto b=item.bounds.hi,p=item.centre(),r=b-p;
+            if(item.form==Form::timber) {
+                Vec along=r.x>r.z ? Vec{r.x,0,0} : Vec{0,0,r.z};
+                out.beam(p-along,p+along,.24f,item.colour);
+                out.beam(p,p+Vec{.36f,.39f,.23f},.05f,item.colour);
+                continue;
+            }
+            // Irregular buried stones with a weathered shoulder.
+            auto point=[&](int k) {
+                float angle=(k%8)*.7853982f+p.x;
+                return p+Vec{r.x*std::cos(angle),-r.y,r.z*std::sin(angle)};
+            };
+            Vec cap{p.x+.16f*r.x,b.y,p.z+.13f*r.z};
+            for(int k=0;k<8;++k) {
+                auto u=point(k),v=point(k+1);
+                auto s=cap+(u-cap)*.76f,t=cap+(v-cap)*.76f;
+                s.y+=r.y*.83f;t.y+=r.y*.83f;
+                out.quad(u,s,t,v,rgb(item.colour));
+                out.tri(s,cap,t,rgb(item.colour)*1.12f);
+            }
+        }
+    } else {
+        Scatter rng(i,j,1777);
+        for(int n=0;n<640;++n) {
+            float x=i*64+64*rng.next(),z=j*64+64*rng.next();
+            auto h=habitat(x,z,.1f);
+            if(!h) continue;
+            bool twig=n<48;
+            if(rng.next()>(twig ? h->wood*.54f : h->cover*.39f)) continue;
+            Vec p{x,standHeight(x,z)-.024f,z};
+            if(!dry(p)) continue;
+            float angle=rng.next()*6.283185f;
+            Vec axis{std::cos(angle),0,std::sin(angle)};
+            if(twig) {
+                auto q=p+axis*(.3f+.65f*rng.next());
+                q.y=standHeight(q.x,q.z)+.018f;
+                p.y+=.04f;
+                out.beam(p,q,.022f,0x514433);
+            } else {
+                float height=(.11f+.22f*rng.next())*std::min(1.6f,h->cover);
+                for(int k=0;k<7;++k) {
+                    float a=angle+k*2.4f;
+                    Vec dir{std::sin(a),0,std::cos(a)},side{.018f*dir.z,0,-.018f*dir.x};
+                    auto base=p+dir*.055f;
+                    out.tri(base-side,base+side,base+dir*(height*.54f)+Vec{0,height*(.6f+.4f*rng.next()),0},
+                            rgb(k%2 ? 0x86794a : 0x697044));
+                }
+            }
+        }
+    }
+    return std::move(out.mesh);
+}
+}

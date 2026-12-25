@@ -34,8 +34,9 @@ struct Terrain {
         int i = int(std::floor(x/2))*2, j = int(std::floor(z/2))*2;
         float a = (x-i)/2, b = (z-j)/2;
         auto l = node(i,j), r = node(i+2,j+2);
-        return a >= b ? l*(1-a)+node(i+2,j)*(a-b)+r*b
+        float base=a >= b ? l*(1-a)+node(i+2,j)*(a-b)+r*b
                       : l*(1-b)+node(i,j+2)*(b-a)+r*a;
+        return soil ? base-soil->depression(x,z) : base;
     }
 };
 enum class Access { denied,backpack,full };

@@ -732,10 +732,11 @@ struct Mission {
             if(w.values.contains("terrain_cache_mib")) paths.landscapeBudget=w.integer("terrain_cache_mib",32,512);
             island::Plan plan(paths.survey);
             paths.forestry=plan.forestry;
+            paths.regional=!plan.ground.habitats.empty();
             paths.surveyRevision=plan.revision;
             if(paths.forestry) paths.channel=float(w.number("channel_x",-450,450));
         }
-        bool winter=(key=="island" && paths.forestry) || key=="finland";
+        bool winter=(key=="island" && (paths.forestry || paths.regional)) || key=="finland";
         if(winter) {
             auto& forest=c.link(w,"forest","vegetation");
             constexpr const char* species[]={"spruce_tree","pine_tree","birch_tree","snag"};
@@ -756,6 +757,32 @@ struct Mission {
             setting(forest,"cluster_m",paths.canopyGroup,4,64);
             paths.density=float(forest.number("density",0,1));
             paths.scale=float(forest.number("scale",.25,3));
+            if(paths.regional) {
+                setting(forest,"clearance_m",paths.clearing,0,12);
+                setting(forest,"ground_cover_m",paths.coverRange,32,256);
+                setting(forest,"rocks_m",paths.rockRange,64,600);
+                for(unsigned i=0;i<26;++i) {
+                    auto field=std::string("habitat.")+char('a'+i);
+                    if(!forest.values.contains(field)) continue;
+                    auto& rec=c.link(forest,field,"habitat");
+                    auto& h=paths.habitats[i];
+                    setting(rec,"stocking",h.trees,0,2);
+                    setting(rec,"size",h.scale,.1,2);
+                    setting(rec,"grass",h.cover,0,4);
+                    setting(rec,"rocks",h.rocks,0,8);
+                    setting(rec,"wood",h.wood,0,4);
+                    setting(rec,"relief_m",h.relief,0,.6);
+                    if(rec.values.contains("spruce")) {
+                        float sum=0;
+                        for(int k=0;k<4;++k) {
+                            constexpr const char* names[]={"spruce","pine","birch","snag"};
+                            sum+=float(rec.number(names[k],0,1));
+                            h.mix[k]=sum;
+                        }
+                        check(std::abs(sum-1)<.0001f,rec.id+" species fractions must sum to one");
+                    }
+                }
+            }
             if(visuals) paths.trees=resource(c,forest,"trees",true);
         }
         // The legacy single spawn and repeatable entries use the same compiler.
@@ -899,7 +926,7 @@ struct Library {
             else check(kind=="object" || kind=="tree" || kind=="environment" || kind=="surfaces" ||
                        kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
                        kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
-                       kind=="loadout" || kind=="vegetation",id+" unknown kind "+kind);
+                       kind=="loadout" || kind=="vegetation" || kind=="habitat",id+" unknown kind "+kind);
         }
         check(!missions.empty(),"No playable missions");
     }

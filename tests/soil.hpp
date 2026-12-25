@@ -96,7 +96,7 @@ void checkSoil() {
             ground.commit();
         }
         int depth=0;
-        for(auto& [key,tile]:ground.tiles) for(auto& n:tile.nodes) depth=std::max(depth,n.depth);
+        for(auto& [key,tile]:ground.tiles) for(auto& [offset,n]:tile.nodes) depth=std::max(depth,n.depth);
         CHECK(truck.body.pose.o.y<.8f && std::abs(truck.body.pose.o.z-64)<.6f && depth>200);
         return depth;
     };

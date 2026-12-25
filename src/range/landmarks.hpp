@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace top::range {
-enum class Form { pine, broad, shrub, rock, house, shed, hangar, tower, container, barracks, hedge };
+enum class Form { pine, broad, shrub, rock, house, shed, hangar, tower, container, barracks, hedge, timber };
 struct Landmark {
     Box bounds;
     Form form;
@@ -18,6 +18,7 @@ struct Landmark {
 struct Landmarks {
     using Cell=std::pair<int,int>;
     std::map<Cell,std::vector<Landmark>> cells;
+    const std::vector<Landmark>& (*stream)(int,int)=nullptr;
     static int index(float x) {return int(std::floor(x/64));}
     void add(Landmark item) {
         auto p=item.centre();
@@ -27,11 +28,14 @@ struct Landmarks {
         for(int i=index(x);i<=index(right);++i)
             for(int j=index(z);j<=index(end);++j) {
                 auto it=cells.find({i,j});
-                if(it==cells.end()) continue;
-                for(auto& item:it->second) {
-                    auto p=item.centre();
-                    if(p.x>=x && p.z>=z && p.x<right && p.z<end) emit(item);
-                }
+                auto each=[&](const auto& items){
+                    for(auto& item:items) {
+                        auto p=item.centre();
+                        if(p.x>=x && p.z>=z && p.x<right && p.z<end) emit(item);
+                    }
+                };
+                if(it!=cells.end()) each(it->second);
+                if(stream) each(stream(i,j));
             }
     }
     template<class F> void nearby(Vec p,F emit) const {

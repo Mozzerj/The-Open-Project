@@ -1,10 +1,21 @@
 {
   "id": "bothnia",
-  "version": "3",
+  "version": "4",
   "requires": {"core": "1"},
   "definitions": {
     "survey": {"kind":"resource", "path":"bothnia.map"},
-    "world": {"preset":"core.island_world", "survey":"bothnia.survey"},
+    "world": {"preset":"core.island_world", "survey":"bothnia.survey", "forest":"bothnia.woods"},
+    "taiga": {"kind":"habitat", "stocking":1.06, "size":1, "grass":1.1, "rocks":0.65, "wood":1.2, "relief_m":0.19},
+    "ridge": {"preset":"bothnia.taiga", "stocking":0.84, "size":0.92, "rocks":2.3, "relief_m":0.31,
+              "spruce":0.17, "pine":0.74, "birch":0.05, "snag":0.04},
+    "fen": {"preset":"bothnia.taiga", "stocking":0.21, "size":0.68, "grass":2.4, "wood":0.55,
+            "rocks":0.2, "relief_m":0.08, "spruce":0.13, "pine":0.11, "birch":0.63, "snag":0.13},
+    "coast": {"preset":"bothnia.ridge", "stocking":0.24, "size":0.69, "rocks":3.8, "wood":0.4, "grass":0.55},
+    "field": {"kind":"habitat", "stocking":0.015, "grass":2.6, "rocks":0.06, "wood":0.03, "relief_m":0.04},
+    "clear": {"kind":"habitat", "stocking":0, "grass":0, "rocks":0, "wood":0, "relief_m":0},
+    "woods": {"preset":"core.spruce", "clearance_m":2.4, "ground_cover_m":115, "rocks_m":300,
+              "habitat.a":"bothnia.taiga", "habitat.b":"bothnia.ridge", "habitat.c":"bothnia.coast",
+              "habitat.d":"bothnia.fen", "habitat.e":"bothnia.field", "habitat.f":"bothnia.clear"},
     "maritime": {
       "preset":"core.winter",
       "calendar_year":2028, "calendar_month":3, "calendar_day":24,
