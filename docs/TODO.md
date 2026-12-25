@@ -6,6 +6,8 @@ change with the owner before implementation.
 
 ## Current priority · Meridia, visuals and performance
 
+Review the [Bothnian Sea proposal](results/meridia-phase-a.md) at stage 10 of the [60 stages](ISLAND-PLAN.md) before Phase B.
+
 25 December 2026. The owner has put the multiplayer backlog on hold.
 Prioritise [finishing Meridia and retaining the 24 performance stages](MERIDIA.md).
 The island streams beyond the 16 detailed cells. Benchmark coverage is in place. Detailed water, roads, vegetation

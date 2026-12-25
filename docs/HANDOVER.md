@@ -1,3 +1,10 @@
+# Bothnian Sea island · review pending
+
+See the [60 stages](ISLAND-PLAN.md) and [Phase A map](results/meridia-phase-a.md).
+The owner chose a fictional island off Finland with seasons on one persistent
+map. Stages 1–9 are design work. Stage 10 awaits review. Keep V1 unchanged
+and do not start terrain generation before agreement.
+
 # Meridia benchmark V1 · 25 December 2026
 
 The owner approved the 20-stage first benchmark island. Use the
