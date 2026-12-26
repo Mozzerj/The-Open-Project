@@ -2,6 +2,8 @@
 
 **M08 in development.** All [24 stages](architecture/M08_REVIEW.md) approved. Read [checkpoint evidence](results/m08.md) before continuing. Resolve shared fleet tick misses and remaining A–C checks before progressing to structural damage. Use protocol 9 peers and fresh M08.1 campaign slots. Keep M07 builds, packages and saves together. No Windows benchmark request yet.
 
+Read the [vehicle optimisation results](results/m08-vehicles.md) before resuming stage 16. Keep the serial solver. Large active fleets still miss repeated ticks. Hold stage 17 and the Windows pair.
+
 **M07 in verification.** The owner approved the [campaign plan](architecture/M07_REVIEW.md). See [evidence and rollback](results/m07.md), [creator settings](PACKAGES.md#campaign-slots) and [outstanding work](TODO.md). Use protocol 8 only with the M07 build. Rebuild both native adapters. Keep routine Windows benchmarks after M08.
 
 **M06 in verification.** The owner approved [all six recommendations and fourteen stages](architecture/M06_REVIEW.md). See [spatial measurements and rollback](results/m06.md) and [open checks](TODO.md). Rebuild peers and native adapters together. Protocol 7 and packages are unchanged. Run `python tests/build.py --m06` and `python tests/measure_m06.py`. M05 remains in verification. Batch routine Windows testing after M08.

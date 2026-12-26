@@ -1,6 +1,7 @@
 // VehiclePhysics callers use this file to advance the grounded chassis and return wheel contacts.
 // It uses Jolt for suspension and collision and Soil for terrain reaction.
 #include "world.hpp"
+#include "fleet_probe.hpp"
 #include <map>
 #include <set>
 #include <chrono>
@@ -13,6 +14,9 @@
 #include "../engine/world/coordinates.hpp"
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/CylinderShape.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
@@ -24,6 +28,9 @@
 namespace top::range {
 namespace {
 using namespace JPH;
+// Jolt reports impulse per collision step. Soil consumes one full tick.
+constexpr float tickSeconds=.01f;
+constexpr int collisionSteps=4;
 struct Registry {
     Registry() { RegisterDefaultAllocator(); Factory::sInstance=new Factory; RegisterTypes(); }
     ~Registry() { UnregisterTypes(); delete Factory::sInstance; Factory::sInstance=nullptr; }
@@ -33,11 +40,56 @@ Vec read(Vec3 v) { return {v.GetX(),v.GetY(),v.GetZ()}; }
 infantry::Frame frame(Mat44 t) { return {read(t.GetTranslation()),read(t.GetAxisX()),read(t.GetAxisY()),read(t.GetAxisZ())}; }
 }
 using namespace JPH;
-// A sleeping wheel on the immutable terrain mesh repeats the same cylinder
-// cast four times per tick. Reuse the exact answer only while the entire
-// swept volume is clear of other bodies. Streamed and edited patches always
-// use normal Jolt queries. No pointer survives the collision callback.
-class StaticWheelContacts final : public VehicleCollisionTesterCastCylinder {
+// One tester per chassis. Share broad-phase work only when every wheel
+// can reach at most one static surface. Jolt still solves each cylinder.
+class WheelContacts final : public VehicleCollisionTesterCastCylinder {
+    CylinderShape cylinder;
+    AABox footprint;
+    mutable BodyID target;
+    struct Candidates final : CollideShapeBodyCollector {
+        BodyID own,surface;
+        bool multiple{};
+        void AddHit(const BodyID& id) override {
+            if(id==own) return;
+            if(surface.IsInvalid()) surface=id;
+            else if(id!=surface) { multiple=true; ForceEarlyOut(); }
+        }
+    };
+    void gather(PhysicsSystem& system,const Body& chassis) const {
+        TOP_FLEET_COUNT(groups);
+        Candidates nearby;
+        nearby.own=chassis.GetID();
+        system.GetBroadPhaseQuery().CollideAABox(footprint.Transformed(chassis.GetWorldTransform()),nearby);
+        target=BodyID{};
+        if(nearby.multiple || nearby.surface.IsInvalid()) return;
+        auto* surface=system.GetBodyLockInterfaceNoLock().TryGetBody(nearby.surface);
+        if(!surface || !surface->IsInBroadPhase() || !surface->IsStatic() || surface->IsSensor()) return;
+        auto type=surface->GetShape()->GetSubType();
+        if(type==EShapeSubType::Mesh || type==EShapeSubType::HeightField) target=nearby.surface;
+    }
+    // Same convex radius, deepest-hit policy and contact frame as Jolt 5.3
+    // VehicleCollisionTesterCastCylinder. Only skip the repeated tree walk.
+    bool terrainCast(Body& surface,const VehicleConstraint& vehicle,uint i,RVec3Arg origin,
+                     Vec3Arg direction,Body*& body,SubShapeID& sub,RVec3& point,
+                     Vec3& normal,float& length) const {
+        TOP_FLEET_COUNT(direct);
+        auto* w=vehicle.GetWheel(i)->GetSettings();
+        auto pose=vehicle.GetWheelWorldTransform(i,Vec3::sAxisY(),Vec3::sAxisX());
+        pose.SetTranslation(origin);
+        RShapeCast cast(&cylinder,Vec3::sOne(),pose,direction*w->mSuspensionMaxLength);
+        ShapeCastSettings settings;
+        settings.mUseShrunkenShapeAndConvexRadius=true;
+        settings.mReturnDeepestPoint=true;
+        ClosestHitCollisionCollector<CastShapeCollector> hits;
+        surface.GetTransformedShape().CastShape(cast,settings,origin,hits);
+        if(!hits.HadHit()) return false;
+        body=&surface;
+        sub=hits.mHit.mSubShapeID2;
+        point=origin+hits.mHit.mContactPointOn2;
+        normal=-hits.mHit.mPenetrationAxis.Normalized();
+        length=w->mSuspensionMaxLength*hits.mHit.mFraction;
+        return true;
+    }
     struct Nearby final : CollideShapeBodyCollector {
         BodyID own,ground;
         bool blocked{};
@@ -56,12 +108,26 @@ class StaticWheelContacts final : public VehicleCollisionTesterCastCylinder {
     BodyID ground;
     mutable std::vector<Hit> cache;
 public:
-    StaticWheelContacts(BodyID surface,int count) : VehicleCollisionTesterCastCylinder(1),ground(surface),cache(count) {}
+    WheelContacts(BodyID surface,const VehicleSpec& spec)
+        : VehicleCollisionTesterCastCylinder(1),
+          cylinder(.5f*spec.width,spec.radius,.1f*std::min(.5f*spec.width,spec.radius)),
+          ground(surface),cache(spec.count) {
+        cylinder.SetEmbedded();
+        for(int i=0;i<spec.count;++i) footprint.Encapsulate(j(spec.mounts[i]));
+        // Include full travel, all steering angles and a margin for rounding.
+        footprint.ExpandBy(Vec3::sReplicate(spec.suspensionMax+spec.radius+.5f*spec.width+.05f));
+    }
     bool Collide(PhysicsSystem& system,const VehicleConstraint& vehicle,uint i,RVec3Arg origin,
                  Vec3Arg direction,const BodyID& own,Body*& body,SubShapeID& sub,RVec3& point,
                  Vec3& normal,float& length) const override {
+        // Jolt 5.3 visits wheels in order. Disable sharing if casts are staggered.
+        // Only IDs survive the query. Recheck streaming, edits and proxies
+        // on every substep. Only the pinned sector may reuse a sleeping hit.
+        const bool shared=vehicle.GetNumStepsBetweenCollisionTestActive()==1 &&
+                          vehicle.GetNumStepsBetweenCollisionTestInactive()==1;
+        if(shared && i==0) gather(system,*vehicle.GetVehicleBody());
         auto& hit=cache[i];
-        if(!vehicle.GetVehicleBody()->IsActive()) {
+        if(!ground.IsInvalid() && !vehicle.GetVehicleBody()->IsActive()) {
             auto rotation=vehicle.GetWheelWorldTransform(i,Vec3::sAxisY(),Vec3::sAxisX()).GetRotation();
             if(hit.valid && origin==hit.origin && direction==hit.direction && rotation==hit.rotation) {
                 Nearby nearby;
@@ -69,10 +135,11 @@ public:
                 nearby.ground=ground;
                 auto w=vehicle.GetWheel(i)->GetSettings();
                 float reach=w->mSuspensionMaxLength+w->mWidth*.5f+w->mRadius+.05f;
-                system.GetBroadPhaseQuery().CollideSphere(origin,reach,nearby);
+                if(!shared || target!=ground) system.GetBroadPhaseQuery().CollideSphere(origin,reach,nearby);
                 if(!nearby.blocked) {
                     body=system.GetBodyLockInterfaceNoLock().TryGetBody(ground);
                     if(body) {
+                        TOP_FLEET_COUNT(reuse);
                         sub=hit.sub; point=hit.point; normal=hit.normal; length=hit.length;
                         return true;
                     }
@@ -81,7 +148,12 @@ public:
             hit.origin=origin; hit.direction=direction; hit.rotation=rotation;
         }
         hit.valid=false;
-        if(!VehicleCollisionTesterCastCylinder::Collide(system,vehicle,i,origin,direction,own,body,sub,point,normal,length))
+        TOP_FLEET_COUNT(casts);
+        TOP_FLEET_TIME(wheels);
+        Body* surface=shared && !target.IsInvalid() ? system.GetBodyLockInterfaceNoLock().TryGetBody(target) : nullptr;
+        if(surface) {
+            if(!terrainCast(*surface,vehicle,i,origin,direction,body,sub,point,normal,length)) return false;
+        } else if(!VehicleCollisionTesterCastCylinder::Collide(system,vehicle,i,origin,direction,own,body,sub,point,normal,length))
             return false;
         if(!vehicle.GetVehicleBody()->IsActive() && body->GetID()==ground) {
             hit.point=point; hit.normal=normal; hit.sub=sub; hit.length=length;
@@ -180,6 +252,7 @@ struct RigidWorld {
     BodyID sector;
     const Terrain* terrainSource{};
     Soil* soil{};
+    Road firm{};
     // The detailed sector stays pinned with its mutable soil. Outside it,
     // retain 64 m collision patches under every vehicle, including parked ones.
     using Cell=std::pair<int,int>;
@@ -333,6 +406,7 @@ struct RigidWorld {
     }
     void sync(Soil* surface) {
         soil=surface;
+        firm=Road::sample({},nullptr);
         if(!soil) return;
         bool edited=false;
         for(int k=0;k<soil->fineCount();++k) {
@@ -411,14 +485,15 @@ struct RigidWorld {
             return world.patches[tile].id==wheel.GetContactBodyID();
         }
         VehicleSpec const* spec{};
-        Road road(const Wheel& wheel) const {
-            if(!onSoil(wheel)) return Road::sample({},nullptr);
-            float force=load(wheel);
+        Road contact(const Wheel& wheel,float force) const {
             return Road::footprint({read(wheel.GetContactPosition()),read(wheel.GetContactLongitudinal()),
-                                    spec->patchLength(force,soft),spec->width,force,0,.01f},soil);
+                                    spec->patchLength(force,soft),spec->width,force,0,tickSeconds},soil);
+        }
+        Road road(const Wheel& wheel) const {
+            return onSoil(wheel) ? contact(wheel,load(wheel)) : world.firm;
         }
         float load(const Wheel& wheel) const {
-            return std::clamp(wheel.GetSuspensionLambda()/.0025f,0.f,kg*9.81f);
+            return std::clamp(wheel.GetSuspensionLambda()/(tickSeconds/collisionSteps),0.f,kg*9.81f);
         }
         void weigh(const Truck& v) {
             if(std::abs(v.mass-kg)<.1f && infantry::length(v.centre-centre)<.0001f) return;
@@ -502,8 +577,7 @@ struct RigidWorld {
                 }
             }
             suspension=new VehicleConstraint(*chassis,settings);
-            if(world.sector.IsInvalid()) suspension->SetVehicleCollisionTester(new VehicleCollisionTesterCastCylinder(1));
-            else suspension->SetVehicleCollisionTester(new StaticWheelContacts(world.sector,spec->count));
+            suspension->SetVehicleCollisionTester(new WheelContacts(world.sector,*spec));
             suspension->SetCombineFriction([this](uint i,float& x,float& y,const Body&,const SubShapeID&) {
                 auto wheel=suspension->GetWheel(i);
                 float scale=grip[i]*road(*wheel).grip;
@@ -556,7 +630,11 @@ struct RigidWorld {
             for(int i=0;i<v.spec().count;++i) {
                 grip[i]=.18f+.82f*v.condition[3+i];
                 auto& wheel=*suspension->GetWheel(i);
-                if(wheel.HasContact()) resistance+=road(wheel).resistance*load(wheel)/(kg*9.81f);
+                if(wheel.HasContact()) {
+                    float force=load(wheel);
+                    auto surface=onSoil(wheel) ? contact(wheel,force) : world.firm;
+                    resistance+=surface.resistance*force/(kg*9.81f);
+                }
             }
             controller.SetDriverInput(pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
             if(v.running || in.brake || v.speed()>.05f) system.GetBodyInterface().ActivateBody(chassis->GetID());
@@ -590,16 +668,17 @@ struct RigidWorld {
                 sample={};
                 if(wheel->HasContact()) {
                     Vec at=read(wheel->GetContactPosition());
-                    auto surface=road(*wheel);
                     bool ground=onSoil(*wheel);
                     auto n=ground ? soil->sample(at) : SoilNode{};
                     float force=load(*wheel);
                     float patch=spec->patchLength(force,soft);
+                    Vec forward=read(wheel->GetContactLongitudinal());
+                    auto surface=ground ? Road::footprint({at,forward,patch,spec->width,force,0,tickSeconds},soil) : world.firm;
                     auto relative=chassis->GetPointVelocity(wheel->GetContactPosition())-wheel->GetContactPointVelocity();
                     float slip=std::abs(wheel->GetAngularVelocity()*spec->radius-relative.Dot(wheel->GetContactLongitudinal()));
                     sample={force,surface.grip*grip[i],surface.resistance,.001f*force/(patch*spec->width),
                             patch,slip,at.x,at.z,n.depth,n.packing,n.churn,ground ? int(soil->area.material(at.x,at.z)) : 0};
-                    if(ground) soil->submit({at,read(wheel->GetContactLongitudinal()),patch,spec->width,force,slip,.01f});
+                    if(ground) soil->submit({at,forward,patch,spec->width,force,slip,tickSeconds});
                 }
                 v.wheels[i]={frame(suspension->GetWheelWorldTransform(i,Vec3::sAxisX(),Vec3::sAxisY())),
                     wheel->GetSuspensionLength(),wheel->mLongitudinalSlip,wheel->mLateralSlip,wheel->HasContact()};
@@ -709,12 +788,12 @@ static void controls(const World& w,Truck& v,DriveInput& in) {
 }
 static void consume(Truck& v,const DriveInput& in) {
     const auto& engine=v.spec();
-    if(v.running) v.chargeAh=std::min(engine.capacityAh,v.chargeAh+engine.chargeA*.01f/3600);
+    if(v.running) v.chargeAh=std::min(engine.capacityAh,v.chargeAh+engine.chargeA*tickSeconds/3600);
     float target=v.running ? engine.operatingC : engine.ambientC;
-    v.temperatureC+=(target-v.temperatureC)*(1-std::exp(-.01f/engine.thermalSeconds));
+    v.temperatureC+=(target-v.temperatureC)*(1-std::exp(-tickSeconds/engine.thermalSeconds));
     float burn=v.running ? (engine.idleLph+(engine.loadedLph-engine.idleLph)*
         saturate(in.throttle)*saturate(v.rpm/engine.maxRpm))/3600.f : 0;
-    v.fuel=std::max(0.,v.fuel-.01f*(burn+engine.leak*(1-v.condition[2])));
+    v.fuel=std::max(0.,v.fuel-tickSeconds*(burn+engine.leak*(1-v.condition[2])));
 }
 void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::span<const Box> people) {
     if(!enabled || inputs.size()!=size()) throw std::logic_error("Vehicle input count");
@@ -735,13 +814,28 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
         }
         runtime->system.OptimizeBroadPhase();
     }
-    { ScopeTime t{workStats.collision}; runtime->terrainSource=&w.terrain; runtime->follow(w.terrain,*this); runtime->sync(w.terrain.soil); }
-    runtime->obstacles(w,*this,people);
+    {
+        TOP_FLEET_TIME(collision);
+        {
+            ScopeTime t{workStats.collision};
+            runtime->terrainSource=&w.terrain;
+            runtime->follow(w.terrain,*this);
+            runtime->sync(w.terrain.soil);
+        }
+        runtime->obstacles(w,*this,people);
+    }
     {
         ScopeTime t{workStats.solve};
-        for(size_t i=size();i--;) runtime->rigs[i]->input(at(i),inputs[i]);
-        if(runtime->system.Update(.01f,4,&runtime->temp,&runtime->jobs)!=EPhysicsUpdateError::None)
-            throw std::runtime_error("Rigid world contact capacity");
+        {
+            TOP_FLEET_TIME(input);
+            for(size_t i=size();i--;) runtime->rigs[i]->input(at(i),inputs[i]);
+        }
+        {
+            TOP_FLEET_TIME(update);
+            if(runtime->system.Update(tickSeconds,collisionSteps,&runtime->temp,&runtime->jobs)!=EPhysicsUpdateError::None)
+                throw std::runtime_error("Rigid world contact capacity");
+        }
+        TOP_FLEET_TIME(readback);
         for(size_t i=size();i--;) {
             runtime->rigs[i]->readback(at(i));
             consume(at(i),inputs[i]);

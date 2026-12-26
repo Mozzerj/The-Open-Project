@@ -141,5 +141,34 @@ int main() try {
         physics.truck.startEngine();
         check(physics.truck.running,"Restored engine failed to restart");
     }
+    // Let the rig settle on an unchanged bed, then apply an external edit
+    // across the 8 m patch boundary. The parked chassis must follow the bed.
+    {
+        Soil bed;
+        bed.start(grid.world.soilArea);
+        grid.world.terrain.soil=&bed;
+        VehiclePhysics parked;
+        parked.enabled=true;
+        parked.truck=Truck(VehicleType::direct,{8,.89f,64});
+        DriveInput toggle{};
+        toggle.parking=true;
+        parked.step(grid.world,toggle,{});
+        parked.step(grid.world,toggle,{});
+        auto settle=[&] {
+            for(int tick=0;tick<800;++tick) {
+                parked.step(grid.world,{},{});
+                bed.pending.clear();
+            }
+            return parked.truck.body.pose.o.y;
+        };
+        float height=settle();
+        for(int i=0;i<parked.truck.spec().count;++i) {
+            auto at=parked.truck.wheels[i].pose.o;
+            bed.submit({at,{0,0,1},1.f,.9f,60000,3,.5f});
+        }
+        bed.commit();
+        check(!bed.tiles.empty() && settle()<height-.001f,"Parked suspension missed terrain edit");
+        grid.world.terrain.soil=nullptr;
+    }
     std::cout<<"PASS shared components\n";
 } catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

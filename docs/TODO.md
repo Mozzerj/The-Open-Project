@@ -2,6 +2,8 @@
 
 ## M08 development · 26 December 2026
 
+- [ ] Reproduce the [150-vehicle tail](results/m08-vehicles.md) on a quiet host with reserved cores. Separate suspension constraint work from other Jolt update costs. Require sustained headroom and unchanged outcomes before lifting the stage 16 stop.
+
 - [ ] Resolve repeated shared fleet tick misses. Compare serial and budgeted solves under isolated and concurrent loads. Recheck wake, live terrain, network and save behaviour. [Evidence and remaining checks](results/m08.md).
 - [ ] Complete the [ordered checkpoints](architecture/M08_REVIEW.md) including safe migration on independent copies, tracked and articulated fixtures, damage, service, destruction and world effects. Keep the M05–M08 Windows pair for the end.
 

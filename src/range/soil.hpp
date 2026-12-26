@@ -266,17 +266,26 @@ struct Soil {
         }
         return node(int(std::round((p.x-area.x)*10)),int(std::round((p.z-area.z)*10)));
     }
-    SoilProfile profile(Vec p,float pressure=0) const {
+    SoilProfile profile(Vec p,float pressure=0,SoilNode* contact=nullptr) const {
         auto c=area.column(p.x,p.z);
-        auto id=area.material(p.x,p.z);
+        auto id=c ? c->cover : area.material(p.x,p.z);
+        // Keep the lookup local to this one pressure evaluation. Traffic and
+        // weather can change the next sample even at the same coordinates.
+        SoilNode node{};
+        bool sampled=false;
+        auto state=[&]() -> const SoilNode& {
+            if(!sampled) {node=sample(p);sampled=true;}
+            return node;
+        };
         if(weather.layout && id==SurfaceType::snow) id=weather.layout->thaw;
         auto result=c && (!weather.layout || c->cover!=SurfaceType::snow) ?
-            c->resolve(.001f*sample(p).depth,pressure) : materials()[int(id)];
+            c->resolve(.001f*state().depth,pressure) : materials()[int(id)];
         if(c && c->cover==SurfaceType::grass) {
-            float wear=sample(p).wear();
+            float wear=state().wear();
             result.grip=std::lerp(result.grip,materials()[int(SurfaceType::dirt)].grip,wear);
             result.drag=std::lerp(result.drag,materials()[int(SurfaceType::dirt)].drag,wear);
         }
+        if(contact && result.depth) *contact=state();
         if(!weather.layout) return result;
         auto& m=*weather.layout;
         auto& w=weather.at(p.x,p.z);
@@ -287,7 +296,7 @@ struct Soil {
         if(c && regional() && drainage<=0)
             retention=area.map->site(p.x+area.map->originX,p.z+area.map->originZ).wet;
         float sat=saturate(w.soil/m.capacity*(1-drainage+.55f*retention));
-        float water=saturate((w.pond*(1-drainage)+.4f*std::max(0,sample(p).depth)*sat)/30);
+        float water=saturate((w.pond*(1-drainage)+.4f*std::max(0,state().depth)*sat)/30);
         if(result.depth) {
             float wet=saturate(sat+water*.35f);
             result.moisture=std::lerp(result.moisture,1.f,wet);
@@ -298,7 +307,7 @@ struct Soil {
         }
         result.drag+=water*.045f;
         result.grip=std::lerp(result.grip,materials()[int(SurfaceType::ice)].grip,saturate(w.ice/5));
-        float snow=std::max(0.f,w.snow*m.snowRatio-sample(p).snow);
+        float snow=std::max(0.f,w.snow*m.snowRatio-state().snow);
         if(snow>0) {
             auto cover=materials()[int(SurfaceType::snow)];
             float fraction=saturate(snow/60);
@@ -582,9 +591,9 @@ struct Road {
         return {road.grip*.2f,road.resistance*.2f};
     }
     static Road sample(Vec p,const Soil* soil=nullptr,float pressure=0) {
-        auto material=soil ? soil->profile(p,pressure) : materials()[0];
+        SoilNode n{};
+        auto material=soil ? soil->profile(p,pressure,&n) : materials()[0];
         if(!soil || !material.depth) return {material.grip,material.drag};
-        auto n=soil->sample(p);
         float sink=saturate(n.depth*.001f/material.depth);
         float support=n.support(material);
         float stress=pressure>0 ? pressure/(pressure+support) : 0.f;
