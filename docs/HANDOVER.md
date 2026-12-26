@@ -1,5 +1,7 @@
 # Development handover · 26 December 2026
 
+**Automatic Windows setup.** Build.bat runs tools/setup-windows.ps1 before the internal compiler script. Reuse installed tools, install missing system dependencies and keep standalone vcpkg local when bootstrapped. See [setup](WINDOWS.md). Pending native checks include a clean Windows build, reuse without downloads, existing SDK without VULKAN_SDK and recovery after an interrupted install.
+
 **Windows startup.** Build.bat produces one Vulkan game with networking, Server.exe and a clean ZIP. The menu, loading and gameplay share one window. Keep diagnostic launches under tests. Native MSVC, Vulkan window transitions and two-machine checks remain open. See [Windows checks](WINDOWS.md). Menu redesign is deferred.
 
 The permanent [simulation rule](../AGENTS.md#permanent-design-rules) applies across systems. Full mechanical simulation is optional. Read the [hybrid follow-up](results/m08-hybrid-followup.md) and [vehicle authoring guide](PACKAGES.md#tracks-and-articulated-ground-vehicles). Keep stock in production. The owner approved conditional promotion once all gates pass. The stress gate remains open. Rebuild all native targets together and keep experimental v1 slots with the v1 binaries. Test v2 in separate slots.
@@ -206,7 +208,7 @@ uses Git, CMake, OpenSSL development files, Protobuf development files and
 protoc. The Linux transport pin is GameNetworkingSockets v1.4.1. Its
 upstream quick and netloopback_throughput tests passed before integration.
 The game test runs separate processes on loopback and needs UDP 27020 free.
-Build.bat uses the developer's vcpkg port and an isolated install tree.
+Build.bat provisions vcpkg when needed and uses an isolated install tree.
 Check Windows packaging and two-machine play on native hardware.
 
 # Shared vehicles, equipment capabilities and JavaScript missions · 24 December 2026

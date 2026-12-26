@@ -1,11 +1,26 @@
 # Windows game build
 
-From the repository root run `.\Build.bat` with no arguments. Install Visual
-Studio 2022 or Build Tools with Desktop development with C++, the Windows SDK,
-the x64 Vulkan SDK with glslang, Python 3.10+ and standalone vcpkg. Set
-`VCPKG_ROOT` to the folder containing vcpkg.exe or put it on PATH. The first
-build downloads missing networking and terrain dependencies. See
-`build/Build.log` if a step fails.
+Double-click **Build.bat** or run `.\Build.bat` from the repository root on
+Windows x64. The first build can download several GB. Approve Windows
+installer prompts. If an installer requires a restart, restart Windows and
+run the same file again. Check `build/Build.log` and the installer output if
+a step fails.
+
+- The setup script checks the x64 C++ compiler and Windows SDK using the
+  same discovery code as the build. It can install standalone Microsoft
+  Build Tools 2022 or add its C++ workload to an incomplete installation.
+  The Visual Studio editor is optional.
+- It looks for Python 3.10+ x64 with pip, a Vulkan SDK with glslang and,
+  when networking needs building, Git. Missing tools use WinGet and its
+  package and source agreement flags. If WinGet is absent, setup attempts
+  Microsoft's WinGet repair module from PowerShell Gallery. These installers
+  may change the system. GPU drivers remain the user's responsibility.
+- Setup reuses standalone vcpkg from VCPKG_ROOT or PATH if available. Otherwise
+  it checks out [this Microsoft revision](https://github.com/microsoft/vcpkg/commit/84bab45d415d22042bd0b9081aea57f362da3f35)
+  in build and verifies the revision before bootstrapping. GameNetworkingSockets
+  installs into build/lan. Cached headers, import library and DLL skip this step.
+- Jolt and QuickJS come from the repository. Terrain baking fetches missing
+  Python wheels into build. The packaged game needs none of these build tools.
 
 Open `.\build\Game\TheOpenProject.exe` on a Vulkan 1.3 machine. Keep the
 whole folder together. The same build includes [LAN and dedicated hosting](PACKAGES.md#trusted-lan-test).

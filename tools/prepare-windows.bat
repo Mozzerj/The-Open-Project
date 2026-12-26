@@ -48,6 +48,7 @@ if errorlevel 1 goto :compiler_error
 where link.exe >nul 2>&1
 if errorlevel 1 goto :compiler_error
 >> "%TOP_LOG%" echo MSVC found.
+if /i "%~1"=="compiler" exit /b 0
 set "TOP_STAGE=creating build directory"
 if not exist "build\" mkdir "build" >> "%TOP_LOG%" 2>&1
 if not exist "build\" goto :failed
@@ -68,11 +69,16 @@ if not exist "%VULKAN_SDK%\Include\vulkan\vulkan.hpp" (
 :sdk_found
 if not exist "%VULKAN_SDK%\Lib\vulkan-1.lib" goto :sdk_error
 set "TOP_STAGE=compiling Vulkan shaders"
+if defined TOP_PYTHON_EXE goto :checked_python
 set "TOP_PY=py -3"
 py -3 -c "import sys; sys.exit(sys.version_info < (3,10))" >nul 2>&1
 if errorlevel 1 set "TOP_PY=python"
 %TOP_PY% -c "import sys; sys.exit(sys.version_info < (3,10))" >nul 2>&1
 if errorlevel 1 goto :python_error
+goto :shaders
+:checked_python
+set TOP_PY="%TOP_PYTHON_EXE%"
+:shaders
 %TOP_PY% tests\vulkan_shaders.py >> "%TOP_LOG%" 2>&1
 if errorlevel 1 goto :failed
 set TOP_GRAPHICS=/DTOP_VULKAN /Ibuild /I"%VULKAN_SDK%\Include" /bigobj "%VULKAN_SDK%\Lib\vulkan-1.lib"

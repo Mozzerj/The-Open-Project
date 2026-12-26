@@ -40,9 +40,10 @@ From M03 to M04, frames over 16.67 ms rose from **296 to 549** on the reference 
 The Windows diagnostic client starts
 on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
 
-Run **Build.bat** from the repository root. The [Windows setup](docs/WINDOWS.md)
-covers the compiler, SDKs, Python and standalone vcpkg. The first build needs
-internet access for missing dependencies. Open **build/Game/TheOpenProject.exe**
+Double-click **Build.bat** from the repository root. [Automatic setup](docs/WINDOWS.md)
+reuses installed tools and downloads missing dependencies, including standalone
+C++ Build Tools if needed. Allow internet access and any Windows installer prompts.
+The Visual Studio editor is optional. Open **build/Game/TheOpenProject.exe**
 for Play, Content, Creator and Settings. It starts in borderless fullscreen
 unless your profile selects windowed mode. **Alt+Enter** switches modes.
 The same build supports solo play, [trusted LAN](docs/PACKAGES.md#trusted-lan-test)
