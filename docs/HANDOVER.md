@@ -1,6 +1,8 @@
-# Design review · 26 December 2026
+# Development handover · 26 December 2026
 
-[Master Design v2 §13](MASTER_DESIGN.md) and AGENTS.md record the approved architecture and optimisation rules. The [Phase 14 audit](architecture/AUDIT.md) records evidence, limits and proposed dispositions. Prioritise bounded diagnostic history, authorised replication and actor scaling. Phase 15 is the final specification and roadmap. No implementation approved.
+The owner accepted the [Phase 14 recommendations](architecture/AUDIT.md). Phase 15 records the [final specification](MASTER_DESIGN.md), [eleven delivery milestones](ROADMAP.md) and [planned source layout](architecture/LAYOUT.md). All 154 new source and test files are comments only. No executable work has begun on M01. Current builds still use the original sources. Audit evidence remains tied to its recorded revision.
+
+**Next is M01.** Reproduce the changing-input memory case, identify recorder and frame-history consumers, and compare explicit diagnostic capture with normal local play. Agree the implementation before changing behaviour. Preserve reset verification, measure instrumentation overhead and keep native hardware results pending until actually tested.
 
 [Master Design v2 §12](MASTER_DESIGN.md) records the seven creator decisions. Start blank, query maps directly and automatically include and execute editable mission helper source. See [acceptance checks](architecture/CREATOR_REVIEW.md). This is a design update only.
 

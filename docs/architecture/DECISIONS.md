@@ -1,5 +1,7 @@
 # Decision and coverage register
 
+The owner accepted the [Phase 14 audit recommendations](AUDIT.md). The [Phase 15 roadmap](../ROADMAP.md) and [source layout](LAYOUT.md) record delivery and verification. See the [handover](../HANDOVER.md) for implementation status.
+
 Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 11 research](PRESENTATION_REVIEW.md).
 
 [Design index](README.md) · 23 December 2026 · R001 · Master v0.3

@@ -1,6 +1,8 @@
 # The Open Project
 
-[Master Design v2](docs/MASTER_DESIGN.md) covers the approved direction. See the [handover](docs/HANDOVER.md) for current work and the [Phase 12 creator review](docs/architecture/CREATOR_REVIEW.md) for the agreed creator workflow. See the [Phase 14 engine and game audit](docs/architecture/AUDIT.md) for measured findings and remaining gaps.
+[Master design](docs/MASTER_DESIGN.md) · [Development roadmap](docs/ROADMAP.md) · [Planned source layout](docs/architecture/LAYOUT.md) · [Audit](docs/architecture/AUDIT.md) · [Current handover](docs/HANDOVER.md)
+
+The planned source layout contains comments only. The current game and regression runners still use their existing source files.
 
 A C++20 military sandbox in early development. The Windows diagnostic client starts
 on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.

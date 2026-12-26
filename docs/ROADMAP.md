@@ -1,0 +1,61 @@
+# The Open Project · Final specification and development roadmap
+
+Phase 15 · 26 December 2026 · Planning complete. Implementation milestones are open.
+
+[Master Design](MASTER_DESIGN.md) · [Source layout](architecture/LAYOUT.md) · [Engine and game audit](architecture/AUDIT.md) · [Current handover](HANDOVER.md)
+
+The [master](MASTER_DESIGN.md) defines the intended game. This document sets the order of delivery and the evidence required to move on. The owner accepted the Phase 14 recommendations. The audited implementation is the starting point. No milestone earns a pass from an empty file, a design decision or a historical benchmark.
+
+## What constitutes the finished game
+
+| Requirement | Release demonstration | Master |
+| --- | --- | --- |
+| A persistent, source-available military sandbox | Play locally, host while playing and run a dedicated world without a GPU. Complete training and a territorial warfare session on Meridia. | §§1–3 |
+| One public route for creators | Export a renamed official mission, replace a selected system, disable another, add a model-free vehicle and join offline with the required packages. No engine edit or privileged content path. | §§4, 12 |
+| A world that changes | Drive across a wet regional boundary with passengers and cargo. After snow, thaw, save and late join, verify the same ruts, crossing, occupants and objects. Fork without altering the map. | §§5, 8 |
+| Shared physical rules | Possess a character, transfer equipment, treat an injury, access a crew station, damage a connected section and restore it. Repeat under AI and guest control. | §§3, 6–8 |
+| Replaceable behaviour and fair multiplayer | Replace one AI decision stage. Explain an obstructed order. Verify that unauthorised peers never receive private fields, including after a seat change. | §§9–10 |
+| Readable, stable presentation | Compare fixed lighting, smoke, vegetation, terrain, remote optics, body motion, directional sound and communications across viewpoints. Gameplay and disclosure stay consistent. | §11 |
+| Predictable costs | Reproduce the performance targets below with the same completed work, bounded working memory and explicit limitations for unsupported configurations. | §§2, 13 |
+
+All detailed master requirements still apply. These demonstrations join them across systems. Existing library choices remain subject to the evidence requirements in the master. A new dependency, runtime or tuning threshold needs a measured reason.
+
+## Delivery order
+
+Work down the table. Each milestone builds on the verified result above it. A file's first milestone identifies its primary responsibility. Later capabilities extend that same owner. Keep functioning systems available until their replacement passes. Do not build a second game to populate this tree.
+
+| Milestone | Deliver in order | Evidence required to close |
+| --- | --- | --- |
+| **M01 · Measurement** | Preserve the current revision and paired scenarios. Establish cold and warm timings. Separate recording, profiling and ordinary play. | [Baseline](../tests/acceptance/baseline.cpp) rejects missing work. Repeat 12,000 constant and alternating inputs with recording on and off. Match committed results, verify explicit replay and measure instrumentation cost. |
+| **M02 · Memory** | Bound frame history, impact readers, pending work, scratch storage and pinned data. Preserve durable changes. | [Retention](../tests/acceptance/retention.cpp) repeats impacts, resets, delayed readers and region visits. Transient retention settles under a fixed workload. Account separately for persistent changes. Resynchronise slow readers without losing ownership events. |
+| **M03 · Sessions and entities** | Move process-wide state into scoped ownership. Resolve packages, typed components and providers. Reuse handles, dense storage, the fixed clock and serial verification. | [Isolation](../tests/acceptance/isolation.cpp) alternates two maps and rejects stale handles, callbacks and incomplete providers. Inject stalled workers. Compare committed state with serial execution and measure waits. |
+| **M04 · Character authority** | Replace player-state swapping with shared actor commands. Unify session timing, controller leases, reservations and interruptible actions. | [Authority](../tests/acceptance/authority.cpp) races two claims on one item, disconnects during treatment and tests vehicle entry. One valid owner and an explicit outcome per request across solo, host, AI and dedicated. Compare command latency and tick debt. |
+| **M05 · Multiplayer disclosure** | Filter authorised fields before encoding. Deliver acknowledged changes, bounded history, ordered transactions, prediction and recoverable joins. | [Disclosure](../tests/acceptance/disclosure.cpp) checks hidden patients, enemy positions, bags, optics and revoked seats under loss. Compare the audit snapshot sweep, actual wire bytes, CPU per peer and correction delay. A smaller packet containing forbidden data fails. |
+| **M06 · Spatial work** | Measure direct scans against indexed candidates. Reuse shared queries, precise contacts and Jolt. Schedule only profitable independent batches. | [Crowds](../tests/acceptance/crowds.cpp) compares clustered and dispersed moving groups, moving doors and cross-cell contacts. Include index updates, sorting, allocations and waits. Match the reference contacts and event order. |
+| **M07 · Persistent world** | Stream simulation and presentation independently. Connect weather, terrain edits, regional history and consistent checkpoints. Add recovery and validated forks. | [Campaign](../tests/acceptance/campaign.cpp) crosses the wet boundary while a camera flies away. Interrupt a save, restore, rejoin and compare with uninterrupted play. Measure cold travel, pinned bytes, catch-up and disk writes. |
+| **M08 · Shared gameplay** | Migrate equipment, physical actions, medicine, ground vehicles, connected damage, structural changes and environmental effects through the public contracts. Retire verified fixture limits. | [Components](../tests/acceptance/components.cpp) compares original and renamed model-free packages, specialised pouches, rescue, mixed crews, paired and alternate configurations, detachment, repair and rubble. Repeat mobility routes and measure work per active vehicle and character. |
+| **M09 · Creator and scripts** | Expose queries, subscriptions, custom APIs and UI. Connect the six workspaces, versioned profiles, packaging and distribution. Use the public pipeline for our content. | [Creator](../tests/acceptance/creator.cpp) starts blank, edits a helper and area, replaces weather, tests a local preview, exports offline and restores a join profile. Measure load, rebuild, idle dispatch and deferred native costs. Invalid packages give specific errors. |
+| **M10 · Presentation** | Optimise Vulkan, retain the reference renderer, then verify lighting, terrain, vegetation, smoke, shared views, motion, audio and voice. | [Presentation](../tests/acceptance/presentation.cpp) checks camera return, two smoke sources 200 m apart, thermal and vehicle views, cover and audio priority. Compare fixed settings, GPU passes, frame pacing, VRAM peaks and input latency. No automatic exposure or quality changes. |
+| **M11 · Integrated game** | Complete replaceable AI, command and civilians. Finish flight, remote operation and specialised vehicles. Build the training and territorial warfare examples through Creator. Validate release builds. | [Combined arms](../tests/acceptance/combined_arms.cpp) reproduces a mission on fresh profiles, inspects AI failures, tests interrupted orders and damaged aircraft, and repeats the campaign under load. Publish results for every supported role and workload with remaining gaps. |
+
+### Decisions within a milestone
+
+1. Read the relevant master sections and [audit](architecture/AUDIT.md). Reproduce the smallest case in the current path and record its baseline. Research and discuss the implementation before editing behaviour under [the project rules](../AGENTS.md).
+2. Move one responsibility at a time. Preserve public IDs, saved data and existing tools. Keep the old path available for comparisons until equivalent outcomes and recovery are verified. Migrate on copies and retain rollback.
+3. Eliminate wasted work before tuning loops or adding threads. Compare simple and optimised paths on the same accepted inputs. Reject speedups that hide work, weaken permissions or change outcomes. Record a reason for any retained regression.
+4. Run focused checks, then the shared Meridia scenario and the applicable scale tests. Update the handover with the revision, evidence, unresolved failures and next owner. Keep verification pending where the target machine is unavailable.
+
+## Performance contract
+
+Use the workload counts in [§2](MASTER_DESIGN.md#2-performance-and-scale) without imposing population caps. Freeze the profile, view distance, seed, commands, package lock and test duration for each comparison. Include cold start, steady motion, bursts, late join and sustained travel. Compare solo, host plus player, remote client and dedicated roles where applicable.
+
+| Target | Workload | Native display | Frame time available |
+| --- | --- | --- | ---: |
+| Ryzen 7 2700X, GTX 1660 6 GB, 8 GB installed RAM, SSD | Standard | 1080p at 60 FPS | 16.67 ms |
+| Ryzen 5 5600, RTX 3060, 16 GB installed RAM, SSD | Large | 1080p at 100 FPS | 10 ms |
+
+Large on minimum is a stretch goal. Stress characterises failure and recovery. Neither defines a hard gameplay limit. The 100 Hz reference step is 10 ms of simulated time. Display, simulation and network publication have independent deadlines. Never add their budgets together. Keep fixed player-selected graphics settings and measure actual OS pressure on the 8 GB machine.
+
+Report revision, compiler, hardware, drivers, profile, run count, completed work and variation. Include frame and tick p50/p95/p99, worst consecutive misses, backlog, input latency, CPU and GPU waits, allocations, peak and retained RAM/VRAM, storage, traffic and costs by package. Compare exact discrete outcomes and declare numeric tolerances before running physical comparisons. Measure tracing overhead. Agree any additional thresholds from real baselines before marking a performance milestone complete.
+
+**First work after planning** is M01. Use the [audit replay case](architecture/AUDIT.md) and the existing Windows benchmark as separate starting measurements. Keep diagnostic recording available for verification. No engine rewrite, new game content or target-hardware pass is implied by this plan.

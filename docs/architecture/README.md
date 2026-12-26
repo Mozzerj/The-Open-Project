@@ -1,4 +1,8 @@
-# The Open Project engine design · R001
+# The Open Project architecture
+
+[Current requirements](../MASTER_DESIGN.md) · [Delivery and acceptance](../ROADMAP.md) · [Planned files and existing counterparts](LAYOUT.md)
+
+## Earlier proposal · R001
 
 Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 12 creator review](CREATOR_REVIEW.md). See the [Phase 14 engine and game audit](AUDIT.md) for measured findings and remaining gaps.
 

@@ -1,8 +1,8 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved through Phase 13
+26 December 2026 · Final specification · Approved requirements §§1–13 · Phase 14 recommendations accepted
 
-This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
+This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Use the [Phase 15 roadmap](ROADMAP.md) for delivery and acceptance checks. For unreviewed subjects retain v0.3 with its §§17–20 corrections. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
 ## 1. Game and priorities
 
@@ -459,6 +459,14 @@ Resolve stable names at load. Expose efficient native bulk operations, filtered 
 
 Require comparable before and after evidence for significant features and optimisations. Follow §2 and the permanent rules. Include tail latency, work completed, input responsiveness and measurement overhead. Report repeatable regressions and justify any accepted trade-off. Keep fixed visual settings. No performance claim based on less gameplay work.
 
+## 14. Audit decisions
+
+Adopt the [Phase 14 dispositions](architecture/AUDIT.md). Keep the measured C++ foundations. Address diagnostic retention, bounded histories, session ownership, shared actor commands and private replication before increasing simulation scale. Preserve existing fixtures until their replacements demonstrate equivalent behaviour. Keep recorded limits visible until verified on the relevant platform.
+
+## 15. Final specification and development roadmap
+
+Sections 1–13 govern behaviour. The [roadmap](ROADMAP.md) specifies the delivery order, integrated demonstrations and performance checks. The [source layout](architecture/LAYOUT.md) assigns responsibilities and migration references. The implementation record belongs in the [handover](HANDOVER.md). A planned file is documentation until implemented and tested.
+
 ## Review sequence
 
-The [Phase 14 audit](architecture/AUDIT.md) classifies existing work as keep, refactor, replace, remove or defer. Its proposed changes await review. Phase 15 sets the final specification and roadmap before implementation.
+Design phases 1–15 are recorded. Start implementation planning at M01. Each milestone retains the research, discussion and approval process in [the project rules](../AGENTS.md).
