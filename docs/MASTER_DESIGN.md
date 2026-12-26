@@ -476,3 +476,5 @@ Sections 1–13 govern behaviour. The [roadmap](ROADMAP.md) specifies the delive
 ## Review sequence
 
 Design phases 1–15 are recorded. M01 requires explicit diagnostic recording, bounded optional overlay sampling and separate reference and release-map workloads. Ordinary play, preview and multiplayer must avoid automatic diagnostic files and replay retention. Compare only complete equivalent work. See the [accepted measurement protocol](architecture/M01_REVIEW.md). Each milestone retains the research, discussion and approval process in [the project rules](../AGENTS.md).
+
+On 26 December 2026 the owner closed M01 and M02 with Windows evidence on `304ac66`. The [remaining qualification and optimisation tasks](TODO.md) retain the original §2 targets. [M03](architecture/M03_REVIEW.md) remains a proposal pending discussion.

@@ -1,4 +1,25 @@
-# Ridge follow-up tasks
+# Open Project follow-ups
+
+## M01 and M02 carry-over · 26 December 2026
+
+Owner closed both engineering milestones on `304ac66`. These tasks remain open. Follow [§2 and §13](MASTER_DESIGN.md) and record matched settings, completed work, tail times and peak memory. [Windows measurements](results/m01.md) identify starting points. Investigate causes before changing behaviour.
+
+### M01 measurement and frame costs
+
+- [ ] Run the native recorder comparison with `python tests/build.py --m01` in an x64 VS shell. Isolate F3 cost, display timing when supported and genuine cold disk versus warm starts. Separate catalogue (3.725 s) and scene (3.703 s) loading.
+- [ ] Alternate at least five matched pairs against `29026b4`. Recheck higher means in forest (11.37 → 15.78 ms), optics (22.81 → 25.69), track (10.44 → 12.01), stock (10.46 → 11.48) and ruts (12.01 → 13.56). Establish repeatability and isolate causes.
+- [ ] Profile optics and secondary views. Mean GPU cost reached 25.73 ms with 20.14 ms in world work. 118 of 120 frames exceeded 16.67 ms. Preserve visibility and fixed quality.
+- [ ] Trace both BTR boarding frame 102 spikes (156.07 and 115.37 ms, recording scopes 153.26 and 114.02 ms, simulation 0.18 and 0.15 ms). Check camera turn at tick 205. Separate the first forest frame after offscreen work (255.38 ms including 248.57 ms present).
+- [ ] Trace Meridia crossing starts around 109 ms and p99 of 22.20 and 23.93 ms. Compare visibility preparation and roughly 15 Vulkan resource allocations per frame against GPU means of 5.42 and 5.36 ms. Check allocation lifetime before proposing reuse.
+
+### M02 memory and scale
+
+- [ ] Qualify Standard on 8 GiB, Ryzen 7 2700X and GTX 1660 6 GB at 1080p60. Measure combined authority and player against the provisional 4 GiB resident budget through full battles, restarts and prolonged OS pressure. Repeat Large on Ryzen 5 5600, RTX 3060 and 16 GiB at 100 FPS target, then Stress with heavy mods.
+- [ ] Attribute resident, committed, allocation rate and GPU memory to packages and systems. Include overlapping terrain replacement, nested diagnostic buffers, active workers and pinned resources. Track peaks between samples.
+- [ ] Test sustained slow readers, disconnects and resynchronisation under WAN, CPU and storage pressure. Verify accepted commands and ownership survive. Zero sampled queue bytes cannot establish a worst case.
+- [ ] Plan regional paging of durable edits, revision indices and seam data. Test eviction, clears, recovery from interrupted checkpoints and revisit equivalence on copies before changing persistence.
+
+## Ridge follow-up tasks
 
 Historical backlog. Follow the [current design review sequence](MASTER_DESIGN.md) and [handover](HANDOVER.md) before scheduling these tasks.
 
