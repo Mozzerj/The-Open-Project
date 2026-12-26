@@ -1,6 +1,6 @@
 # Phase 12 · Mission scripting, modding and development tools
 
-26 December 2026 · Research for discussion. [Master Design v2](../MASTER_DESIGN.md) §§4, 5, 9 and 10 set the requirements. The defaults and examples below are proposals. No new API, file format or implementation is approved here.
+26 December 2026 · Research record. [Master Design v2 §12](../MASTER_DESIGN.md) incorporates the owner’s decisions. No implementation is authorised.
 
 ## A creator's first mission
 
@@ -22,11 +22,13 @@ The [content regression](../../tests/content.cpp) rebuilt on Linux and passed. T
 
 ### 1. Keep one editable project folder
 
-New Mission should offer Blank, an editable example, or a copy of an existing project the author may reuse. Ask for a name, map and profile. Generate a unique package ID and the smallest useful project. Keep the existing package manifest, declared JavaScript modules and optional UI and asset folders. Add a spatial data file when the creator uses map tools. Keep generated hints, caches, previews, saves and release archives separate from authored data. Use relative references so projects can move between machines.
+New Mission opens a blank project. Keep examples available separately. Use the existing manifest, declared JavaScript modules and optional UI and asset folders. Save custom locations when authored. Keep generated hints, caches, previews, saves and release archives separate from authored data.
 
 The six approved workspaces share one project, asset search, selection, undo history and validation results. Start in Mission or Asset. Open World for base geometry, Package Manager for local dependencies, Simulation Inspector for evidence and Function Library for examples. Keep external text editors and Blender. No separate scripting language, node graph or compulsory programming installation.
 
 ### 2. Let spatial data change without rewriting scripts
+
+Query existing map features directly by ID, type and location. Only author additional locations when the mission needs them.
 
 [Eden layers](https://community.bistudio.com/wiki/Eden_Editor%3A_Layer) demonstrate organising related placements. Support points, routes, polygons, height-limited volumes and reusable compositions in linked 2D and 3D views. Keep IDs independent of labels. Show references before deleting a used object. Preserve IDs on moves. On duplication, remap internal links and preserve intentional outside references. Hiding an editor layer changes author visibility only. Activation at runtime is explicit.
 
@@ -38,7 +40,7 @@ Keep mission-specific road, vegetation and terrain edits as overrides. An explic
 
 Use one versioned description per public contract to generate offline reference pages, JavaScript editor hints, property forms and validation metadata for the active profile. Test actual behaviour separately. Include units, accepted types, return values, failure reasons, permissions, save and network behaviour, cost warnings and a runnable example. Show disabled APIs with the reason and provider requirement. Keep JavaScript as the authored language.
 
-Offer three actions for a helper. Run an example, reference the version supplied by the selected package, or copy editable source into the project. Record the source version and expose differences on update. Never overwrite local edits. Native operations expose documentation and examples. Copying a helper does not copy the C++ implementation or unauthorised third-party content.
+Using a reusable script function automatically brings its editable source and script dependencies into the mission. Run that local copy. Record provenance and offer an explicit diff for updates. Native API operations and required mod providers retain their existing boundaries.
 
 ### 4. Give creators control at the right level
 
@@ -68,11 +70,11 @@ Run required checks at export with the same loader used by players and servers. 
 
 A live game master uses approved actions for placement, orders, possession, objectives and environment changes. Multiple game masters may have distinct roles and visibility. Record accepted changes in the campaign. Never grant code editing or private debug access through this role. Introduce collaborative project editing later, with conflict handling and per-author undo.
 
-## Decisions for discussion
+## Owner decisions
 
-1. Offer a guided first mission alongside a blank project. The wizard produces ordinary editable files.
-2. Save drawn locations by default and also offer Copy coordinates.
-3. Reference standard helpers by default. Make an editable copy only when the author chooses it.
+1. Start blank. No guided mission wizard.
+2. Query maps directly through the API. Save custom locations separately and offer Copy coordinates.
+3. Automatically include and run the editable mission copy of each used script function.
 4. Let mods describe custom fields, panels and previews within existing workspaces first.
 5. Provide one-click local multiplayer testing and retain short repeatable test scenarios with projects.
 6. Keep preview changes temporary with a selective Apply action and a visible diff.
@@ -81,3 +83,5 @@ A live game master uses approved actions for placement, orders, possession, obje
 ## Suggested acceptance test
 
 Move the pickup zone without editing JavaScript. Rename the group and duplicate the shelter without breaking references. Close a road and inspect why transport is blocked. Replace only destination scoring, then switch back to the default. Load a custom vehicle from a second package, remove it and verify the missing dependency report. Join late, save and restore, and verify six passengers are still six distinct people. Confirm the player sees the objective but never the server's private AI observations. Export, reopen offline and compare the official and community builds.
+
+Also run a mission with no drawn zones. Locate an existing settlement and its buildings through the API. Use a helper that calls another helper, edit the local copy and update the installed library. Verify preview and a clean hosted export still use the edited code. Remove one required local file and confirm validation reports the missing dependency.

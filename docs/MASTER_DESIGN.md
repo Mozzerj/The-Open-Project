@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved through Phase 11
+26 December 2026 · Approved through Phase 12
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -68,9 +68,9 @@ A helicopter can route engine power through a transmission to rotors. Authors tu
 
 ### 4.5 Missions
 
-A mission folder contains its scripts, setup, spatial data and small supporting assets. Transfer it on join. Allow UI, images, audio, placements, simple props and variants. Distribute full new classes, maps and system implementations as packages. Missions select what to persist.
+A mission folder contains its scripts, setup, any authored spatial data and small supporting assets. Transfer it on join. Allow UI, images, audio, placements, simple props and variants. Distribute full new classes, maps and system implementations as packages. Missions select what to persist.
 
-Provide a lightweight editor for named positions, routes, areas and volumes. Copy coordinates or write separate spatial data with stable references so moving an area needs no script edit. Expose broad high-level helpers and low-level operations for supported components. Let creators copy a working helper such as an area patrol into an editable script file and tune its behaviour.
+Expose the map directly through the scripting API. Let creators add named positions, routes, areas and volumes where useful. Automatically include the editable source of every reusable script helper a mission uses and run that local version under §12.
 
 Support lobby, load, optional parameter screen and play, including joining in progress. Provide default parameter controls and custom mission UI and HUD. Preserve access to pause and accessibility controls.
 
@@ -395,6 +395,40 @@ Integrate proximity speech, vehicle intercom and equipment-based radio networks.
 
 Consider mobile rendering techniques alongside desktop methods. Prefer reusing stable work, limiting unnecessary pixel shading and controlling memory traffic. Verify costs, motion quality and fairness on §2 hardware. See the [mobile study](architecture/MOBILE_RENDERING.md), [volumetrics study](architecture/VOLUMETRICS.md) and [presentation review](architecture/PRESENTATION_REVIEW.md). Algorithms, budgets and libraries require measurement.
 
+## 12. Mission scripting, modding and development tools
+
+### 12.1 Start with a blank project
+
+New Mission opens a blank project without a guided wizard or generated gameplay. Use ordinary files in one project folder. Keep examples available to open separately. Integrate the six workspaces in §4.7 and use the same public tools for official and community content. Write JavaScript in external editors. Keep visual tools focused on placement, configuration, inspection and testing.
+
+### 12.2 Query the map directly
+
+Scripts can find and inspect existing map features through the public API, including settlements, roads, terrain, buildings, rooms and entrances. Support lookup by stable identity and spatial queries by type, area or proximity. For example, a script can find the nearest accessible building in a settlement without the author first drawing a zone around each building. Distinguish published map data from current world conditions such as a blocked doorway. Respect the caller's permissions and AI knowledge under §§9–10.
+
+For mission-specific locations, save drawn points, routes, polygons and volumes separately from scripts. Offer Copy coordinates as well. Use stable references so moving or renaming an area leaves its scripts intact. A mission using only map queries needs no hand-authored location file. Keep map edits in mission overrides.
+
+### 12.3 Run the editable mission copy
+
+When a mission uses a reusable script function, automatically include its editable source and required script helpers in the project. Include each dependency once and show its origin and version. Preview, export, hosting and joining must all resolve the same mission-owned code in the appropriate execution scope. An installed library update cannot replace it. Offer an explicit comparison and update that preserves local changes. Missing required source must produce a clear error. Never silently substitute a global implementation.
+
+This applies to reusable script functions. Native engine operations remain behind documented API calls. Required mod systems stay declared dependencies under §4.8. Keep server-only source out of client downloads under §10.2. Show the distinction in the Function Library before use.
+
+### 12.4 Extend the tools
+
+Provide searchable offline API help, examples, editor hints and validation from the active profile. Describe parameters, units, results, errors, permissions, persistence and networking. Let mods add property panels, configuration and previews within Creator. Show which package supplied each value, what an override changed and how to revert it. Preserve originals.
+
+### 12.5 Test and apply changes
+
+Offer one-click local multiplayer tests with a dedicated authority, selectable local clients and simulated latency and loss. Support solo preview, late joins, disconnection and repeatable starting conditions. Inspect events, script errors, variables, AI decisions and resource costs per package. Preserve normal disclosure rules in player views.
+
+Discard preview changes by default. Let authors review differences and apply only selected changes to the project. Keep preview state separate from real saves. Live game masters retain permissioned gameplay actions without development or script editing privileges.
+
+### 12.6 Validate and export
+
+Use the public runtime loader to check exports in a clean profile. Report missing references, incompatible dependencies, conflicts, permissions, client and server files, sizes and measured performance before publication. Block invalid packages. Treat ordinary performance concerns as warnings and mark unmeasured costs clearly. Keep local export separate from publishing.
+
+See the [creator review](architecture/CREATOR_REVIEW.md) for evidence and acceptance checks.
+
 ## Review sequence
 
-Next is Phase 12, mission scripting and tools. Follow with 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+Next is Phase 13, engine architecture. Follow with 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

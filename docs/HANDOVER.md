@@ -1,6 +1,6 @@
 # Design review · 26 December 2026
 
-[Phase 12 creator research](architecture/CREATOR_REVIEW.md) is open for discussion under [Master Design v2 §§4, 5, 9 and 10](MASTER_DESIGN.md). No implementation authorised. Record owner decisions before Phase 13.
+[Master Design v2 §12](MASTER_DESIGN.md) records the seven creator decisions. Start blank, query maps directly and automatically include and execute editable mission helper source. See [acceptance checks](architecture/CREATOR_REVIEW.md). Phase 13 engine architecture is next. This is a design update only.
 
 At `2b149f72` the rebuilt Linux content regression and existing package parity executable passed. The bundled Creator remains an offline browser page. The proposed integrated editor, generated API guide and multi-client test workflow have not been built or tested.
 

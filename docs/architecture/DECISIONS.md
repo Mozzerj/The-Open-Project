@@ -78,7 +78,7 @@ All rows are RECOMMENDED for investigation. None selects a permanent dependency.
 | O17, O18 | OPEN. Choose collapse thresholds, consolidation, propagation, particle and debris limits through tests and explicit retention rules |
 | O19, O21 | APPROVED in [§9](../MASTER_DESIGN.md). Optional personality, configurable memory decay, opt-in scavenging, explanations and replaceable decision stages. Benchmark implementations before selection. |
 | O20 | RESOLVED inclusion of reconnaissance and attack drones. Detailed behaviour and roster remain open |
-| O22, O23, O24 | JavaScript via embedded QuickJS-NG. The extended API and live logic editing remain open. Required preview and placement tools do not imply a node editor |
+| O22, O23, O24 | [§12](../MASTER_DESIGN.md) approved. Embedded JavaScript, direct map queries, editable mission-owned functions, external code editors and local preview only. Exact signatures remain open. |
 | O25 | [§10](../MASTER_DESIGN.md) approved. GameNetworkingSockets is the preferred candidate. Validate release, identity, compensation window and rates |
 | O26 | RESOLVED exclusion of after-action replay, statistics recording and debriefing. Retain diagnostic checks only |
 | O27 | OPEN. Full mission recovery required. No implicit transfer of state between distinct missions |
