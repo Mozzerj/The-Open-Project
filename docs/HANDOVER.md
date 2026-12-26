@@ -1,6 +1,8 @@
 # Design review · 26 December 2026
 
-[Master Design v2](MASTER_DESIGN.md) covers Phases 1–5, including the six world recommendations and five follow-up decisions. [Phase 6](architecture/CHARACTER_REVIEW.md) is open for discussion. Record decisions before Phase 7. No gameplay implementation authorised by this review.
+[Master Design v2](MASTER_DESIGN.md) covers Phases 1–6, including item-specific pouch capacity under §6.3. [Phase 7](architecture/VEHICLE_REVIEW.md) is open for discussion. Record owner decisions before Phase 8. No gameplay implementation authorised by this review.
+
+At `4482cd4f` the Linux package parity and mobility tests were rebuilt with the existing QuickJS and Jolt dependencies. Package parity passed for crew, drive, fuel and thermal state. Island mode 0 reached z=456.049 after 10,692 ticks without bogging. This check covers one route. Deep bogs, extended fleets, flight, Windows and minimum hardware remain unverified by this review.
 
 At `078cfda3` the Linux range regression executable rebuilt from tests/range.cpp with the existing QuickJS and Jolt dependencies passed, including inventory, self-care, injury consequences, casualty transport and replay. This covers existing behaviour only. The Phase 6 suggestions, Windows behaviour and complete campaign recovery remain unverified.
 

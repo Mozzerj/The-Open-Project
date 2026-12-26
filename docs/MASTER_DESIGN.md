@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved product direction through Phase 5
+26 December 2026 · Approved product direction through Phase 6
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -137,6 +137,52 @@ Offer multiple slots, manual saves and campaign duplication. Default to automati
 
 See the [world review](architecture/WORLD_REVIEW.md) for evidence and verification ideas. The storage engine and implementation remain open.
 
+## 6. Characters, equipment and medical systems
+
+### 6.1 Character identity and physical capabilities
+
+Keep the same character, equipment and injuries when humans and AI exchange control. Apply the same rules to civilians. Support configurable appearance, age, height, build, weight, fitness and strength within reasonable bounds. Missions control permitted variation. Progression through experience is optional mission or mod behaviour. Official play requires no progression.
+
+Derive available actions from physical condition, posture, reach, free hands and equipment. Use the other hand automatically where feasible. Distinguish slower actions from impossible ones and give the player, AI and permitted scripts the same reason for refusal. Preserve free look, conventional aiming, adjustable stances, physical clearance, climbing, swimming, resting, falls and recovery.
+
+### 6.2 Effort, exposure and morale
+
+Breath recovers quickly after exertion. Longer-term fatigue recovers gradually during rest or lighter activity. Strength, endurance, fitness, carried mass and distribution, terrain, altitude and exposure influence effort. Dropping a pack immediately reduces the burden and associated noise. Accumulated fatigue remains. Preserve selected walking speed under load. Physical injury can restrict mobility.
+
+Clothing defines insulation, wind and water resistance, water absorption and breathability. Wet clothing can gain mass and lose insulation. Use breathing, steadiness and accessible feedback without a mandatory stamina display. Hunger and thirst are optional. No sleep requirement.
+
+Suppression may affect breathing, concentration, hearing and steadiness. Preserve player control. AI responses can depend on training, experience and morale. Support recovery through rest, friendly presence and time away from danger. Missions configure fatigue, morale, suppression and medical systems independently.
+
+### 6.3 Equipment, pouches and interruptible actions
+
+Use capacity-based inventories with item mass, volume and compatibility. Compatible mounts accept pouches, holsters, radios and other equipment. **Each fitted pouch adds only its declared capacity to the host inventory.** A one-grenade pouch adds room for one compatible grenade in the vest. A magazine pouch adds no grenade space. Neither adds unrestricted storage. Existing general storage remains separate. Apply the same rules to official and modded equipment.
+
+Keep inventory transfers simple. The vest presents the contents together while tracking which pouch holds each item. Count items and mass once. A full pouch cannot lend capacity to another category. Removing a pouch removes its contribution. Preserve contents with their container under the existing drop and transfer rules. Require no manual grid packing.
+
+Access depends on where an item is carried. Hands, belts and accessible pouches are quicker than a pack. Prefer accessible compatible items and allow explicit selection. Show externally visible equipment on the character, including radios, slung weapons and contents visible in open pouches. Scale visual detail with distance independently of gameplay.
+
+Reserve hands and items during physical actions. Recheck access at each irreversible step. Cancellation retains completed steps and releases unused reservations. A removed magazine stays where it was placed. Keep chamber state, ordered mixed rounds, compatible repacking, belts, attachment points, ready positions and physical obstruction. Armour protects only covered areas. Exclude personal equipment damage, armour degradation, weapon wear, overheating, jams and cleaning.
+
+### 6.4 Injury and recovery
+
+Support the official standard preset focused on stabilisation and evacuation, a forgiving preset for short sessions and custom mission settings or mod providers. Use simplified anatomy, individual wounds, blood loss, circulation, breathing, consciousness, fractures, pain, trauma and hearing damage. Consequences depend on injury location and severity. Keep the initial supply set small. Add detail when it changes play.
+
+Stabilisation can leave lasting impairments. Serious injuries can require evacuation, a medical facility and substantial in-game recovery time. Missions configure durations, permissions and treatment requirements. Expose combinations of supported effects as data. New behaviour uses registered providers with equivalent save, authority and validation contracts.
+
+### 6.5 Recognising injuries and giving assistance
+
+Show observable signs immediately. Examining a body region reveals less obvious findings. Appropriate equipment can supply further detail. Give plain-language findings and functional limits. Reserve exact internal diagnostics for authorised tools. Provide equivalent non-graphic cues when gore is disabled. AI and scripts acting for a character receive only permitted observations.
+
+Anchor actions over the affected area with wheel selection and Space by default. Self-care uses hover and click on the inventory body. Preserve consent where applicable, drag and carry, and emergency release. Assisted walking remains deferred. Two-person carries and stretchers are excluded.
+
+### 6.6 Consciousness, death and continuity
+
+A conscious character may be incapacitated yet still able to crawl, communicate or operate accessible equipment. Unconsciousness removes voluntary control. Default to a dark view, no external camera, positional intelligence or in-character voice or radio transmission, and a subtle indication of assistance. Preserve pause, accessibility and connection controls.
+
+Condition determines recovery and death without a universal countdown. Death ends that character's life. Missions govern respawn, spectating and reassignment. Equipment stays with its physical owner until transferred. Complete saves preserve injuries, equipment ownership and committed action steps.
+
+See the [character review](architecture/CHARACTER_REVIEW.md) for evidence and verification ideas.
+
 ## Review sequence
 
-[Phase 6](architecture/CHARACTER_REVIEW.md) covers characters, equipment and medical systems. Follow with 7 vehicles and aircraft, 8 physics, destruction and terrain, 9 AI, 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+[Phase 7](architecture/VEHICLE_REVIEW.md) covers vehicles, aircraft and mechanical systems. Follow with 8 physics, destruction and terrain, 9 AI, 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

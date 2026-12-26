@@ -1,6 +1,6 @@
 # Sessions, networking and saves
 
-Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [Phase 5 evidence](WORLD_REVIEW.md) and [Phase 6 discussion](CHARACTER_REVIEW.md).
+Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [Phase 5 evidence](WORLD_REVIEW.md), [Phase 6 evidence](CHARACTER_REVIEW.md) and [Phase 7 discussion](VEHICLE_REVIEW.md).
 
 [Design index](README.md) · Proposed contract · §§1, 14–16, 20
 

@@ -1,6 +1,6 @@
 # Phase 6 · Characters, equipment and medical systems
 
-26 December 2026 · Discussion draft. [Master Design v2](../MASTER_DESIGN.md) governs Phases 1–5. The choices below await review. This describes fictional gameplay.
+26 December 2026 · Research record. All six recommendations and seven follow-up decisions were accepted. [Master Design v2 §6](../MASTER_DESIGN.md) includes the final scope and the owner’s clarification on item-specific pouch capacity. This describes fictional gameplay.
 
 ## A situation to design around
 
