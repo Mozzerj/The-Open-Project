@@ -1,9 +1,17 @@
 # Open Project follow-ups
 
-## M03 verification
+## M03 carry-over · 26 December 2026
+
+The owner closed M03 on `f0df56a`. See [the paired Windows results](results/m03.md). Retain all M01/M02 tasks below.
+
+- [ ] Alternate at least five matched Windows pairs against `304ac66`. Separate GPU variation from simulation costs. Investigate stock track simulation mean 4.909 → 5.103 ms and Meridia live tick p99 0.1361 → 0.1534 ms. Repeat native M01 recorder tests. Collect display timing where available.
+- [ ] Profile Meridia frames 1, 721, 1681 and 2641. Separate recording, visibility, uploads and presentation. Check the 142.77 ms start, 120 ms recording on repeat crossing and 113.75 ms live transition. Separate catalogue 3.63 s from setup 3.74 s.
+- [ ] Recheck optics (119/120 frames over budget), stock boarding peak 137.86 ms and forest transition 212.13 ms. Compare secondary views with fixed quality.
+- [ ] Explain Meridia peak RSS +5.67 MiB and final sample +18.77 MiB over repeated restarts. Check private commit, local graphics heap, terrain pins, worker contention and late callbacks with concurrent host, preview and streaming.
+- [ ] Audit legacy scoped bindings and fixture defaults before removal. Retain the single endpoint restriction. Recheck package lock coverage and compatibility before public joins. Track provider expansion with creator work and recipient filtering with M05.
 
 - [ ] Profile the [paired loop slowdowns](results/m03.md) against 11516b5 with matched release builds. Record time in bindings, commands and publication before choosing any optimisation.
-- [ ] Collect both Windows benchmarks, then compare solo, hosted, dedicated and preview load, p50/p95/p99 ticks and frames, allocation counts, waits, peak overlap and post-teardown retention under sustained graphics and streaming load.
+- [ ] Compare solo, hosted, dedicated and preview load, p50/p95/p99 ticks and frames, allocation counts, waits, peak overlap and post-teardown retention under sustained graphics and streaming load.
 - [ ] Test dynamic owner insertion and removal before extending roster and equipment bindings. Remove scoped compatibility paths only after all consumers have explicit ownership.
 
 ## M01 and M02 carry-over · 26 December 2026
