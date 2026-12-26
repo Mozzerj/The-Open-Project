@@ -583,7 +583,7 @@ static void consume(Truck& v,const DriveInput& in) {
 }
 void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::span<const Box> people) {
     if(!enabled || inputs.size()!=size()) throw std::logic_error("Vehicle input count");
-    auto started=std::chrono::steady_clock::now();
+    auto started=profileStart();
     bool awake=runtime && !runtime->rigs.empty();
     for(size_t i=0;i<size();++i) {
         auto& v=at(i);
@@ -612,6 +612,6 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
             consume(at(i),inputs[i]);
         }
     }
-    vehicleStepMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
+    vehicleStepMs+=millisecondsSince(started);
 }
 }

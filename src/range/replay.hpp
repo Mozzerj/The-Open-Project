@@ -34,6 +34,9 @@ class ReplayTape {
         unsigned soilRevision{};
         std::vector<RecordedOrder> orders{};
     };
+    // About 360 MiB at the measured alternating grid cost. Retain the start
+    // state for verification. Abort the diagnostic rather than evicting inputs.
+    static constexpr std::size_t maxRuns=65536;
     std::vector<Run> runs;
     // Identical equipment is shared by consecutive input runs. Timed
     // handling progress stays in each run, even when no item moved.
@@ -55,6 +58,8 @@ public:
         for(auto& order:orders)
             if(auto id=state.actors.identity(order.target)) commands.push_back({id,order.intent});
         if(runs.empty() || runs.back().input!=input || runs.back().ticks>=60000 || runs.back().orders!=commands) {
+            if(runs.size()>=maxRuns)
+                throw std::runtime_error("Diagnostic replay full. Repeat with a shorter session.");
             runs.push_back({input});
             runs.back().orders=std::move(commands);
         }

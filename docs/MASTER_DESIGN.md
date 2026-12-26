@@ -469,4 +469,4 @@ Sections 1–13 govern behaviour. The [roadmap](ROADMAP.md) specifies the delive
 
 ## Review sequence
 
-Design phases 1–15 are recorded. Start implementation planning at M01. Each milestone retains the research, discussion and approval process in [the project rules](../AGENTS.md).
+Design phases 1–15 are recorded. M01 requires explicit diagnostic recording, bounded optional overlay sampling and separate reference and release-map workloads. Ordinary play, preview and multiplayer must avoid automatic diagnostic files and replay retention. Compare only complete equivalent work. See the [accepted measurement protocol](architecture/M01_REVIEW.md). Each milestone retains the research, discussion and approval process in [the project rules](../AGENTS.md).

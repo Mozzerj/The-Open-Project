@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 import measure_reuse
+import measure_m01
 
 root = Path(__file__).resolve().parents[1]
 windows = os.name == "nt"
@@ -22,7 +23,7 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
-    if name in ("range_test", "content_parity", "mobility", "range_gl", "range_vk", "landscape_vk", "Ridge"):
+    if name in ("baseline", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -48,7 +49,11 @@ if __name__ == "__main__":
                         help="stream survey cells and drive the 622 m Koivu route")
     parser.add_argument("--mobility", action="store_true",
                         help="compare default and assisted Finland drives on fresh soil")
+    parser.add_argument("--m01", action="store_true", help="run only the paired diagnostic isolation tests")
     args = parser.parse_args()
+    if args.m01 and sum(vars(args).values()) != 1:
+        parser.error("Run --m01 separately")
+    run(sys.executable, "tests/test_benchmark_results.py")
     if (args.render or args.vulkan) and windows:
         parser.error("Use Windows-Test.bat for the native graphics test")
     regressions_only = args.regressions_only
@@ -62,6 +67,10 @@ if __name__ == "__main__":
             run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-DNDEBUG", "-pthread",
                 "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-isystem", out/"jolt-5.3.0",
                 "-c", "src/range/vehicle.cpp", "-o", out/"vehicle.o")
+        if args.m01:
+            libraries = ("User32.lib", "Gdi32.lib") if windows else ("-l:libcairo.so.2",)
+            measure_m01.measure(build("baseline", "tests/acceptance/baseline.cpp", *libraries))
+            sys.exit(0)
         # This probe inspects the Jolt adapter directly and links it only once.
         jolt = out / "jolt-5.3.0"
         flags = ("/DNDEBUG", f"/I{jolt}", jolt/"Jolt.lib") if windows else (

@@ -15,6 +15,10 @@ def package(root: Path, benchmark: bool) -> Path:
     for name in names:
         if (root / name).stat().st_mtime_ns < started:
             raise ValueError(f"{name} belongs to an earlier run")
+    if benchmark:
+        from benchmark_results import validate
+        with (root / "Benchmark.csv").open(newline="") as phases, (root / "Frames.csv").open(newline="") as frames:
+            validate((root / "Windows-Test.log").read_text(encoding="utf-8", errors="replace"), phases, frames)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     output = root / f"Windows-Test-{stamp}.zip"
     with ZipFile(output, "x", compression=ZIP_DEFLATED) as archive:
@@ -26,6 +30,6 @@ def package(root: Path, benchmark: bool) -> Path:
 if __name__ == "__main__":
     try:
         result = package(Path.cwd(), sys.argv[1:] == ["benchmark"])
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         sys.exit(f"Could not package results: {error}")
     print(f"Send this ZIP: {result}")

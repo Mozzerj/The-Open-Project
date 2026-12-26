@@ -2,6 +2,7 @@
 // It uses replay.hpp to verify recorded commands against an independent simulation.
 #pragma once
 #include "replay.hpp"
+#include "../engine/diagnostics/metrics.hpp"
 #ifdef TOP_NETWORK
 #include "lan.hpp"
 #endif
@@ -22,13 +23,21 @@ class Simulation {
     const Sight& geometry_;
     RangeState state_;
     FixedStep clock_{std::chrono::milliseconds(10),8};
-    ReplayTape tape_;
+    std::unique_ptr<ReplayTape> tape_;
 public:
 #ifdef TOP_NETWORK
     std::unique_ptr<lan::Session> network;
 #endif
-    Simulation(const World& world,const Sight& geometry,Batch* workers=nullptr)
-        : world_(world),geometry_(geometry),state_(workers,world.casualty) { state_.initialise(world); clock_.start(); }
+    Simulation(const World& world,const Sight& geometry,Capture capture=Capture::play,Batch* workers=nullptr)
+        : world_(world),geometry_(geometry),state_(workers,world.casualty) {
+        if(capture==Capture::diagnostic && !world.preview) tape_=std::make_unique<ReplayTape>();
+        state_.initialise(world);
+        clock_.start();
+    }
+    bool recording() const { return bool(tape_); }
+    bool sameState(const Simulation& other) const {
+        return ticks()==other.ticks() && state_==other.state_;
+    }
     const Soil& soil() const { return state_.soil; }
     const Truck* vehicle() const { return state_.vehicles.enabled ? &state_.vehicles.truck : nullptr; }
     std::span<const Truck> otherVehicles() const { return state_.vehicles.others; }
@@ -126,17 +135,20 @@ public:
     std::int64_t ticks() const { return clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input,
               std::span<const infantry::MotionOrder> orders={}) {
+        workStats.timed=0;
         return clock_.pump(elapsed,[&](auto) {
+            const auto beginTick=profileStart();
 #ifdef TOP_NETWORK
             if(network) {
                 if(!network->step(world_,geometry_,state_,input)) return false;
             } else
 #endif
             {
-                if(!world_.preview && (input.keys&reset)) tape_.beforeReset(state_.contacts,state_.actors,state_.health);
+                if(tape_ && (input.keys&reset)) tape_->beforeReset(state_.contacts,state_.actors,state_.health);
                 if(!state_.tick(world_,geometry_,input,orders)) return false;
-                if(!world_.preview) tape_.record(input,state_,orders);
+                if(tape_) tape_->record(input,state_,orders);
             }
+            workStats.completedTick(beginTick);
             orders={};
             input.toggleFreeze=input.toggleInfantry=false;
             input.selectRifle=input.selectOptics=input.fire=input.reload=false;
@@ -154,9 +166,9 @@ public:
     }
     bool verify() {
 #ifdef TOP_NETWORK
-        if(network) return clock_.stop();
+        if(network) return false;
 #endif
-        return clock_.stop() && tape_.verify(world_,geometry_,state_,ticks());
+        return tape_ && clock_.stop() && tape_->verify(world_,geometry_,state_,ticks());
     }
 };
 } // namespace top::range

@@ -68,6 +68,58 @@ def survey_name(manifest):
     return name
 
 
+def stage_assets(root, folder):
+    """Use the identical asset tree for the release benchmark and offline distribution."""
+    shutil.copytree(root / "assets", folder / "assets")
+    bake_maps(root, folder / "assets/Packages")
+    base = json.loads((folder / "assets/package.json").read_text(encoding="utf-8"))
+    # The diagnostic launcher keeps its fixtures. Ship reusable presets
+    # for creators while only instantiating playable release missions.
+    release = json.loads((root / "tools/portable.json").read_text(encoding="utf-8"))
+    definitions = base["definitions"]
+    for name in release["mission_presets"]:
+        definitions[name]["preset_only"] = True
+    for name, path in release["resources"].items():
+        if not (folder / "assets" / path).is_file():
+            raise FileNotFoundError(path)
+        definitions[name]["path"] = path
+    for name, fields in release["remove_fields"].items():
+        for field in fields:
+            definitions[name].pop(field)
+    for name in release["remove_definitions"]:
+        definitions.pop(name)
+    for path in release["exclude"]:
+        (folder / "assets" / path).unlink()
+    (folder / "assets/package.json").write_text(json.dumps(base, indent=2), encoding="utf-8")
+    return base, release
+
+
+def benchmark(root, release):
+    """Run from the project root to keep shaders, logs and ZIP ownership unchanged."""
+    build = root / "build"
+    with tempfile.TemporaryDirectory(dir=build) as tmp:
+        assets = root / "assets"
+        args = ["benchmark"]
+        if release:
+            _, profile = stage_assets(root, Path(tmp))
+            assets = Path(tmp) / "assets"
+            args = ["benchmark-release", str((assets / "package.json").relative_to(root)),
+                    profile["benchmark_mission"]]
+        digest = hashlib.sha256()
+        for file in sorted(assets.rglob("*")):
+            if file.is_file():
+                digest.update(file.relative_to(assets).as_posix().encode() + b"\0")
+                with file.open("rb") as stream:
+                    content = hashlib.sha256()
+                    while chunk := stream.read(1024 * 1024):
+                        content.update(chunk)
+                    digest.update(content.digest())
+        print("Machine", os.environ.get("PROCESSOR_IDENTIFIER", "unknown"), "logical", os.cpu_count())
+        print("Workload", "release" if release else "reference", "assets", digest.hexdigest(),
+              "1920x1080", "Vulkan", flush=True)
+        subprocess.run([build / "Ridge.exe", *args], cwd=root, check=True)
+
+
 def package(root):
     build = root / "build"
     with tempfile.TemporaryDirectory(dir=build) as staging:
@@ -89,29 +141,9 @@ def package(root):
                 shutil.copyfile(license_file, dest / "copyright")
         for shader in ("ridge.vert.spv", "ridge.frag.spv", "branches.frag.spv"):
             shutil.copyfile(build / shader, folder / "build" / shader)
-        shutil.copytree(root / "assets", folder / "assets")
-        bake_maps(root, folder / "assets/Packages")
         shutil.copyfile(build / "jolt-5.3.0/LICENSE", folder / "Jolt-LICENSE.txt")
         template = (root / "tools/Creator.html").read_text(encoding="utf-8")
-        base = json.loads((folder / "assets/package.json").read_text(encoding="utf-8"))
-        # The diagnostic launcher keeps its fixtures. Ship reusable presets
-        # for creators while only instantiating playable release missions.
-        release = json.loads((root / "tools/portable.json").read_text(encoding="utf-8"))
-        definitions = base["definitions"]
-        for name in release["mission_presets"]:
-            definitions[name]["preset_only"] = True
-        for name, path in release["resources"].items():
-            if not (folder / "assets" / path).is_file():
-                raise FileNotFoundError(path)
-            definitions[name]["path"] = path
-        for name, fields in release["remove_fields"].items():
-            for field in fields:
-                definitions[name].pop(field)
-        for name in release["remove_definitions"]:
-            definitions.pop(name)
-        for path in release["exclude"]:
-            (folder / "assets" / path).unlink()
-        (folder / "assets/package.json").write_text(json.dumps(base, indent=2), encoding="utf-8")
+        base, release = stage_assets(root, folder)
         presets = json.dumps(base).replace("<", r"\u003c")
         (folder / "Creator.html").write_text(template.replace("/*PRESETS*/{}", presets), encoding="utf-8")
         shutil.copyfile(root / "docs/PACKAGES.md", folder / "README.md")
@@ -129,4 +161,9 @@ def package(root):
 
 
 if __name__ == "__main__":
-    package(ROOT)
+    if sys.argv[1:] in (["benchmark"], ["benchmark", "meridia"]):
+        benchmark(ROOT, len(sys.argv) == 3)
+    elif len(sys.argv) == 1:
+        package(ROOT)
+    else:
+        sys.exit("Expected benchmark and optional meridia")

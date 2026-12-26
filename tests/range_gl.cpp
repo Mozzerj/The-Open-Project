@@ -167,7 +167,7 @@ int main(int argc,char** argv) try {
         auto previousRange=resources.canopyRange;
         resources.canopyRange=10000;
         Scene sector(Scene::Layout::island);
-        Simulation sim(sector.world,sector.collision);
+        Simulation sim(sector.world,sector.collision,Capture::diagnostic);
         Presentation demo(backend,sector.world,sector.collision,sector.mesh);
         auto player=sim.player();
         auto frame=[&](float yaw) {
@@ -203,7 +203,7 @@ int main(int argc,char** argv) try {
     }
     {
         Scene s(Scene::Layout::finland);
-        Simulation sim(s.world,s.collision);
+        Simulation sim(s.world,s.collision,Capture::diagnostic);
         Presentation demo(backend,s.world,s.collision,s.mesh);
         auto sample=[&](float hour) {
             demo.draw(sim.player(),640,360,false,{}, {},false,{},false,{},nullptr,nullptr,{},
@@ -446,7 +446,7 @@ int main(int argc,char** argv) try {
         CHECK(sky!=view && sky[0]<10);
         render.draw(Player{},w,h);
         CHECK(first==render.capture(w,h));
-        Simulation range(scene.world,geometry);
+        Simulation range(scene.world,geometry,Capture::diagnostic);
         Input equip;
         equip.selectRifle=true;
         CHECK(range.pump(std::chrono::milliseconds(10),equip));
@@ -569,7 +569,7 @@ int main(int argc,char** argv) try {
         if (argc>=11) save(argv[10],raised);
         CHECK(!atWall.blocked && raised[centre]>240 && raised[centre+1]<60);
         // Exercise the normal input, flight and replay path for this sheet.
-        Simulation trial(scene.world,geometry);
+        Simulation trial(scene.world,geometry,Capture::diagnostic);
         auto advance=[&](Input in,int ticks) {
             for(int i=0;i<ticks;++i) CHECK(trial.pump(std::chrono::milliseconds(10),in));
         };
@@ -613,7 +613,7 @@ int main(int argc,char** argv) try {
         CHECK(marked!=render.capture(w,h));
         CHECK(trial.verify());
         // Rendered input must produce exactly the same state on headless replay.
-        Simulation live(scene.world,geometry);
+        Simulation live(scene.world,geometry,Capture::diagnostic);
         for(int i=0;i<30;++i) {
             Input keys{forward | sprint, i%3-1, 0};
             CHECK(live.pump(std::chrono::milliseconds(50),keys));
@@ -630,7 +630,7 @@ int main(int argc,char** argv) try {
         render.draw(Player{},w,h);
         CHECK(first==render.capture(w,h));
         Scene lane(Scene::Layout::grid);
-        LocalClient local(backend,lane.world,lane.collision,lane.mesh);
+        LocalClient local(backend,lane.world,lane.collision,lane.mesh,Capture::diagnostic);
         auto& bay=local.presentation;
         auto& test=local.simulation;
         {

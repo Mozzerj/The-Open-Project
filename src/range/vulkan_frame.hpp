@@ -22,7 +22,7 @@ protected:
     std::array<double,5> passTimes{};
     uint32_t marks{};
     void mark() {
-        if(timer && marks<7) cmd.writeTimestamp(Stage::eBottomOfPipe,*timer,marks++);
+        if(marks && marks<7) cmd.writeTimestamp(Stage::eBottomOfPipe,*timer,marks++);
     }
     bool budget{};
     double deviceMiB() const {
@@ -56,12 +56,13 @@ protected:
             if(std::string_view(ext.extensionName.data())=="VK_EXT_memory_budget") budget=true;
     }
     void wait() {
+        lastGpu=-1;
         if(pending) {
-            auto before=ProfileClock::now();
+            auto before=profileStart();
             if(d.waitForFences(*fence,true,UINT64_MAX)!=vk::Result::eSuccess)
                 throw std::runtime_error("Vulkan frame wait failed");
             workStats.wait+=millisecondsSince(before);
-            if(timer && marks==7) {
+            if(profiling && timer && marks==7) {
                 uint64_t stamp[7]{};
                 if(d.getQueryPoolResults(*timer,0,7,sizeof(stamp),stamp,sizeof(uint64_t),vk::QueryResultFlagBits::e64)==vk::Result::eSuccess) {
                     auto ticks=(stamp[6]-stamp[0]) & (UINT64_MAX>>(64-timerBits));
@@ -82,7 +83,8 @@ protected:
         pipes.reset();
         transferCount=0;
         cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
-        if(timer) {
+        marks=0;
+        if(profiling && timer) {
             marks=1;
             cmd.resetQueryPool(*timer,0,7);
             cmd.writeTimestamp(Stage::eTopOfPipe,*timer,0);
@@ -185,7 +187,7 @@ public:
         vk::Extent2D requested(width,height);
         if((!host.chain || requested!=host.extent) && !host.resize(requested)) { submit(); return; }
         uint32_t i{};
-        auto before=ProfileClock::now();
+        auto before=profileStart();
         auto r=d.acquireNextImageKHR(*host.chain,UINT64_MAX,*acquired,{},&i);
         workStats.acquire=millisecondsSince(before);
         if(r==vk::Result::eErrorOutOfDateKHR) { host.extent=vk::Extent2D{}; submit(); return; }
@@ -209,7 +211,7 @@ public:
         VkPresentTimeGOOGLE time{uint32_t(workStats.frame),0};
         VkPresentTimesInfoGOOGLE info{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE,nullptr,1,&time};
         if(host.past) presentInfo.pNext=&info;
-        before=ProfileClock::now();
+        before=profileStart();
         auto result=host.queue.presentKHR(&presentInfo);
         workStats.present=millisecondsSince(before);
         workStats.presented=result==vk::Result::eSuccess || result==vk::Result::eSuboptimalKHR;

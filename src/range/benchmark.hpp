@@ -14,7 +14,9 @@ struct Benchmark {
     explicit Benchmark(const Scene& s):scene(s),state(nullptr,s.world.casualty) { state.initialise(s.world); }
 
     void step(Input in={}) {
+        auto start=profileStart();
         if(!state.tick(scene.world,scene.collision,in)) throw std::runtime_error("Benchmark tick rejected");
+        workStats.completedTick(start);
         ++ticks;
         ++workStats.ticks;
     }

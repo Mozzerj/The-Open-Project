@@ -117,7 +117,8 @@ struct Device {
             }
         }
         if(!physical) throw std::runtime_error("No Vulkan 1.3 graphics device with dynamic rendering");
-        std::cout<<"Vulkan 1.3 device="<<physical.getProperties().deviceName.data()<<std::endl;
+        std::cout<<"Vulkan 1.3 device="<<physical.getProperties().deviceName.data()
+                 <<" driver="<<physical.getProperties().driverVersion<<std::endl;
         float priority=1;
         vk::DeviceQueueCreateInfo qi({},family,1,&priority);
         vk::PhysicalDeviceVulkan13Features enabled;

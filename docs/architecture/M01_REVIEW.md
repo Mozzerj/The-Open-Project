@@ -2,6 +2,8 @@
 
 Research for discussion · 26 December 2026 · baseline `f9cc118` · [Roadmap](../ROADMAP.md) · [Master §§2 and 13](../MASTER_DESIGN.md) · [Phase 14 evidence](AUDIT.md)
 
+The owner approved all six recommendations. See [implementation and measurements](../results/m01.md). The review below describes the original baseline.
+
 ## Where the work runs today
 
 | Entry | Observed path | Consequence |

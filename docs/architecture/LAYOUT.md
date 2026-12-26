@@ -2,7 +2,7 @@
 
 [Delivery milestones](../ROADMAP.md) · [Master design](../MASTER_DESIGN.md) · [Existing implementation inventory](AUDIT_SCOPE.md)
 
-The 154 linked files contain comments only. Each describes a responsibility, consumer, dependency, verification goal and first milestone. The references beside each group are working code or earlier examples to inspect before moving anything. A location in this layout does not imply a new library, dedicated thread or independent executable.
+The layout began with 154 comment-only files. M01 implements metrics.hpp and baseline.cpp and reuses the existing session, renderer and launcher. Each remaining placeholder describes a responsibility, consumer, dependency, verification goal and first milestone. The references beside each group are working code or earlier examples to inspect before moving anything. A location in this layout does not imply a new library, dedicated thread or independent executable.
 
 ## How to read the boundaries
 

@@ -7,7 +7,14 @@
 namespace top::range {
 // Read-only diagnostics. No timing data goes into world state or replay.
 using ProfileClock=std::chrono::steady_clock;
+// Diagnostics are on by default in standalone probes. Player and server
+// entry points set their mode before measuring interactive work.
+inline thread_local bool profiling=true;
+inline ProfileClock::time_point profileStart() {
+    return profiling ? ProfileClock::now() : ProfileClock::time_point{};
+}
 inline double millisecondsSince(ProfileClock::time_point start) {
+    if(!profiling) return 0;
     return std::chrono::duration<double,std::milli>(ProfileClock::now()-start).count();
 }
 struct WheelSample {
@@ -25,12 +32,17 @@ struct FrameWork {
     uint64_t bytes{},soilBytes{},allocations{},sections{},patches{},gpuFrame{},frame{};
     double heightSampling{},heightUpload{},shapeNotify{};
     uint64_t heightSamples{};
-    int ticks{};
+    // A pump advances at most eight steps. A held-camera benchmark has none.
+    int ticks{},timed{};
+    double tickMs[8]{};
+    void completedTick(ProfileClock::time_point start) {
+        if(profiling && timed<8) tickMs[timed++]=millisecondsSince(start);
+    }
 };
 inline thread_local FrameWork workStats;
 struct ScopeTime {
     double& target;
-    ProfileClock::time_point start=ProfileClock::now();
+    ProfileClock::time_point start=profileStart();
     ~ScopeTime() { target+=millisecondsSince(start); }
 };
 }

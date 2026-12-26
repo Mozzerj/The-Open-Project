@@ -2,7 +2,7 @@
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **Windows-Test.bat** next to README.md.
-The log should start with **Ridge 01 - launcher 34**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 35**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
@@ -32,8 +32,7 @@ grid and benchmark remain separate.
    seat. Follow the winding track south with **WASD**. Check the ruts and
    any stutter, especially when passing the middle of the sector.
 4. Toggle **F3** for timings. Leave with **Esc** and send the timestamped ZIP.
-   The island uses the regular run package. The automated benchmark still
-   measures Finland 01 for historical comparisons.
+   The island uses the regular run package. The reference benchmark keeps the historical routes.
 
 ## Display and telemetry
 
@@ -43,8 +42,7 @@ switches to a resizable window. The reference OpenGL path renders at the
 client area's native size. Check the inventory pointer at all four corners
 after switching and after Alt+Tab.
 
-**F3** toggles the overlay. The first sample takes a second. Each launch
-replaces Performance.csv in the project directory. Keep it with
+**F3** toggles the overlay. The first sample takes a second. The packaged game samples on demand without opening diagnostic files. Windows-Test.bat records even with F3 hidden and replaces Performance.csv in the project directory. Keep it with
 Windows-Test.log. Nothing is transmitted. Frame intervals include presentation
 and any software limiter. Vulkan prefers Mailbox with a 120 Hz ceiling.
 FIFO fallback uses the display queue for pacing. See the
@@ -57,9 +55,11 @@ From PowerShell in the repo root, run `git pull --ff-only` and then
 until the launcher finishes. Allow several minutes including builds.
 Esc cancels the run.
 
-Launcher 34 uses the same public test zone and Koivu missions as Play.
-The old Winter drive and Koivu use different terrain. Start a fresh
-performance baseline when comparing forest or vehicle phases.
+Run `.\Windows-Test.bat benchmark meridia` separately for the release map. This prepares the same assets as Build-Game.bat. Allow extra time for the first terrain build. Keep the window focused and unchanged for both runs. Meridia records two stationary turns, two identical island crossings and a live simulation phase. The reference run retains the historic grid, Koivu and mobility fixtures.
+
+Send both timestamped ZIPs. Each benchmark includes Windows-Test.log, Performance.csv, Frames.csv, Traction.csv and Benchmark.csv. Regular diagnostics omit Benchmark.csv. Originals remain until the next run. If the benchmark is cancelled, misses an endpoint or fails validation, retain the raw files before trying again.
+
+Compare two runs of the **same** workload with `python tests/benchmark_results.py baseline.zip candidate.zip`. Keep hardware, driver, display, content and settings fixed. Alternate run order for at least five pairs before drawing conclusions. See [measurement scope](results/m01.md).
 
 After the empty grid and infantry checks, the camera repeats the same
 forest sweep with each supported presentation mode. **Immediate can tear.
@@ -95,7 +95,7 @@ If the test fails before packaging, send Windows-Test.log.
   time, mapped upload bytes, section and collision patch counts, Vulkan
   buffer/image allocations and GPU pass timings. Scopes overlap. Match
   GPU samples to gpuFrame, usually two submissions earlier. A negative
-  GPU time means unavailable. Normal play reports the preceding frame
+  GPU time means unavailable. Interactive diagnostics report the preceding frame
   interval including the limiter. The benchmark reports current frame time.
   Compare wait, acquire_ms, submit_ms and queue_present_ms separately.
   present_queued indicates a successful request, not a confirmed display.
@@ -229,7 +229,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 34 in
+`.\Windows-Test.bat`. Use the default grid. Check for launcher 35 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -261,7 +261,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 34 in Windows-Test.log. Stay on
+`.\Windows-Test.bat`. Check for launcher 35 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

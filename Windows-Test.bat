@@ -9,7 +9,7 @@ if /i "%~1"=="benchmark" set "TOP_SCENE=benchmark"
 if /i "%~1"=="island" set "TOP_SCENE=island"
 set "TOP_LOG=%~dp0Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 34
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 35
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0.git" git -C "%~dp0." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -139,7 +139,7 @@ if /i "%~1"=="portable" (
     exit /b 0
 )
 set "TOP_STAGE=running the desktop window"
-if /i "%TOP_SCENE%"=="benchmark" echo 1080p pacing and mobility tests. Brief tearing and a frozen view during offscreen timing are expected. Leave the window open. Esc cancels.
+if /i "%TOP_SCENE%"=="benchmark" if /i not "%~2"=="meridia" echo 1080p pacing and mobility tests. Brief tearing and a frozen view during offscreen timing are expected. Leave the window open. Esc cancels.
 if not defined TOP_SCENE echo Shoot the yellow X on the right for a blast. The pale plates on the left are steel.
 echo Alt+Enter switches fullscreen. F3 displays local telemetry. The launcher will package results after the checks.
 if /i "%TOP_SCENE%"=="island" echo Koivu - Space to board the BTR. Follow the gravel track south. Stream to the east.
@@ -151,7 +151,17 @@ if /i not "%TOP_SCENE%"=="benchmark" echo [4/5] WASD to move, Q/E to lean, Z to 
 >> "%TOP_LOG%" echo [4/5] Opening Ridge 01 %TOP_SCENE%. Press Esc to return.
 type nul > "build\test-start"
 if errorlevel 1 goto :failed
-build\Ridge.exe %TOP_SCENE% >> "%TOP_LOG%" 2>&1
+if /i "%TOP_SCENE%"=="benchmark" (
+    if /i "%TOP_RENDERER%"=="OpenGL" goto :failed
+    if /i "%~2"=="meridia" (
+        echo Preparing release assets for the 1080p Meridia benchmark. Leave the window open. Esc cancels.
+        %TOP_PY% tools\package_game.py benchmark meridia >> "%TOP_LOG%" 2>&1
+    ) else (
+        %TOP_PY% tools\package_game.py benchmark >> "%TOP_LOG%" 2>&1
+    )
+) else (
+    build\Ridge.exe %TOP_SCENE% >> "%TOP_LOG%" 2>&1
+)
 if not "%errorlevel%"=="0" goto :failed
 findstr /B /C:"Vulkan " /C:"Benchmark " /C:"Survey turn" /C:"Lighting " /C:"Range ticks=" /C:"PASS headless" "%TOP_LOG%"
 
@@ -178,16 +188,19 @@ if not "%errorlevel%"=="0" goto :failed
 echo All automated checks passed.
 
 :finished
+set "TOP_STAGE=validating and packaging results"
 >> "%TOP_LOG%" echo END Windows test
 if not defined TOP_PY goto :zip_without_python
 %TOP_PY% tests\package_results.py %TOP_SCENE%
 goto :zip_done
 
 :zip_without_python
+if /i "%TOP_SCENE%"=="benchmark" goto :failed
 rem OpenGL can run without Python. Use the built-in Windows PowerShell archiver.
 powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $files='Windows-Test.log','Performance.csv','Frames.csv','Traction.csv'; $start=(Get-Item -LiteralPath 'build\test-start').LastWriteTimeUtc; foreach ($file in $files) { if ((Get-Item -LiteralPath $file).LastWriteTimeUtc -lt $start) { throw ('Stale result: '+$file) } }; $zip='Windows-Test-'+(Get-Date -Format yyyyMMdd-HHmmss-ffffff)+'.zip'; Compress-Archive -LiteralPath $files -DestinationPath $zip; Write-Host ('Send this ZIP: '+(Resolve-Path -LiteralPath $zip).Path)"
 
 :zip_done
+if errorlevel 1 if /i "%TOP_SCENE%"=="benchmark" goto :failed
 if errorlevel 1 echo ZIP unavailable. The original logs are still in the project folder.
 popd
 pause

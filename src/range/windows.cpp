@@ -313,29 +313,35 @@ PROC resolve(const char* symbol) {
 
 #endif
 #ifdef TOP_VULKAN
-void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
-    Performance metricsLog(true);
+void benchmark(HWND window,gpu::Device& device,const data::Library& library,const data::Mission* release) {
+    Performance metricsLog(Capture::benchmark);
     std::ofstream results("Benchmark.csv");
     if(!results) throw std::runtime_error("Cannot write Benchmark.csv");
-    results<<"phase,first_frame,frames,mean_ms,p95_ms,p99_ms,max_ms,over_33ms,end_z,mode,wall_ms,low_1pct,over_16ms\n";
+    results<<"phase,first_frame,frames,mean_ms,p95_ms,p99_ms,max_ms,over_33ms,end_z,mode,wall_ms,low_1pct,over_16ms,mission,requested_frames,ticks,active_actors,vehicles,objects,p50_ms,worst_consecutive_over_60hz,end_reason,survey_revision,tick_p50_ms,tick_p95_ms,tick_p99_ms\n";
     ShowWindow(window,SW_SHOW);
     UpdateWindow(window);
     uint64_t frame=0;
-    for(int pass=0;pass<3 && running;++pass) {
-        const auto& mission=library.missions.at(library.diagnostic(pass==0?"default":"benchmark"));
+    for(int pass=0;pass<(release ? 1 : 3) && running;++pass) {
+        const auto& mission=release ? *release : library.missions.at(library.diagnostic(pass==0?"default":"benchmark"));
         mission.install();
         auto layout=mission.layout;
         bool assisted=pass==1;
+        auto loadStart=Clock::now();
         Scene scene(layout);
         mission.prepare(scene);
         Benchmark run(scene);
         auto& state=run.state;
         auto& v=state.vehicles.truck;
         Presentation view(&device,scene.world,scene.collision,scene.mesh);
+        std::cout<<"Scene ready mission="<<mission.id<<" survey="<<resources.surveyRevision
+                 <<" setup_ms="<<millisecondsSince(loadStart)<<" render=1920x1080"<<std::endl;
         bool flying=false;
         auto phase=[&](const char* name,int count,auto advance,auto camera,bool stopAtFinish=false) {
             metricsLog.startPhase();
-            std::vector<double> times;
+            const int requested=count,initialTicks=run.ticks;
+            int consecutive=0,worst=0;
+            std::vector<double> times,ticks;
+            ticks.reserve(2*count);
             times.reserve(count);
             double elapsed=0;
             auto phaseStart=Clock::now();
@@ -358,7 +364,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
                 double sim=millisecondsSince(now);
                 auto p=camera(i);
                 view.draw(p,1920,1080,true,weaponView(state.weapon,state.inventory),state.score,false,
-                          state.actors.view(),!flying && !p.seated,{},&state.inventory,&state.flight,state.objects,&v,
+                          state.actors.view(),!flying && !p.seated,{},&state.inventory,&state.flight,state.objects,state.vehicles.enabled ? &v : nullptr,
                           &state.soil,{scene.world.daylight.sample(run.ticks)},state.vehicles.others);
                 double client=millisecondsSince(now);
                 auto swap=Clock::now();
@@ -366,6 +372,9 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
                 double present=millisecondsSince(swap);
                 times.push_back(millisecondsSince(now));
                 elapsed+=times.back();
+                consecutive=times.back()>1000./60 ? consecutive+1 : 0;
+                worst=std::max(worst,consecutive);
+                ticks.insert(ticks.end(),workStats.tickMs,workStats.tickMs+workStats.timed);
                 metricsLog.record(view,&v,0,state.objects.size(),sim,1920,1080,frame,
                                   times.back(),client,present);
                 if(stopAtFinish && v.body.pose.o.z>=170) break;
@@ -374,7 +383,11 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
             count=int(times.size());
             double wall=millisecondsSince(phaseStart);
             double mean=elapsed/count;
+            if(int(ticks.size())!=run.ticks-initialTicks)
+                throw std::runtime_error("Benchmark tick count mismatch");
             std::sort(times.begin(),times.end());
+            std::sort(ticks.begin(),ticks.end());
+            auto tq=[&](double f){return ticks.empty() ? -1. : ticks[size_t(std::ceil(f*ticks.size()))-1];};
             int tail=(count+99)/100;
             double slow=0;
             for(int i=1;i<=tail;++i) slow+=times[count-i];
@@ -382,12 +395,34 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
             results<<name<<','<<frame-count+1<<','<<count<<','<<mean<<','<<q(.95)<<','<<q(.99)
                    <<','<<times.back()<<','<<std::count_if(times.begin(),times.end(),[](double t){return t>1000./30;})
                    <<','<<v.body.pose.o.z<<','<<device.modeName()<<','<<wall<<','<<1000*tail/slow
-                   <<','<<std::count_if(times.begin(),times.end(),[](double t){return t>1000./60;})<<std::endl;
+                   <<','<<std::count_if(times.begin(),times.end(),[](double t){return t>1000./60;})
+                   <<','<<mission.id<<','<<requested<<','<<ticks.size()<<','<<(state.actors.active?state.actors.size():0)
+                   <<','<<state.vehicles.size()<<','<<state.objects.size()<<','<<q(.50)<<','<<worst
+                   <<','<<(stopAtFinish ? (v.body.pose.o.z>=170?"finish":"limit") : "complete")
+                   <<','<<resources.surveyRevision<<','<<tq(.5)<<','<<tq(.95)<<','<<tq(.99)<<std::endl;
             std::cout<<"Benchmark "<<name<<" mode="<<device.modeName()<<" mean_ms="<<mean<<" p99_ms="<<q(.99)<<" z="<<v.body.pose.o.z<<std::endl;
         };
         auto player=[&](int){return state.player;};
         auto idle=[&](int){run.step();run.step();};
-        if(layout==Scene::Layout::grid) {
+        if(release) {
+            if(!scene.world.terrain.streamed) throw std::runtime_error("Release benchmark requires a streamed world");
+            auto sweep=[&](int i){
+                auto p=state.player;
+                p.yaw+=i*infantry::pi/180;
+                return p;
+            };
+            auto fixed=[](int){};
+            phase("ground_first",360,fixed,sweep);
+            phase("ground_repeat",360,fixed,sweep);
+            flying=true;
+            const int reach=island::activeMap().plan.half*3/4;
+            const island::Flight route{"crossing",{0,-reach},{0,reach},350,960};
+            auto fly=[&](int i){return island::flightView(route,i);};
+            phase("crossing_first",route.frames,fixed,fly);
+            phase("crossing_repeat",route.frames,fixed,fly);
+            flying=false;
+            phase("live",360,idle,player);
+        } else if(layout==Scene::Layout::grid) {
             auto grid=[&](bool active) {
                 Input in;
                 in.toggleInfantry=state.actors.active!=active;
@@ -450,14 +485,17 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library) {
                       [&](int i){return island::flightView(route,i);});
             }
         }
-        if(!running) { std::cout<<"Benchmark cancelled"<<std::endl; return; }
+        if(!running) throw std::runtime_error("Benchmark cancelled. Partial logs retained.");
     }
+    results.close();
+    if(!results || !frame) throw std::runtime_error("Incomplete Benchmark.csv");
+    metricsLog.finish();
     device.device.waitIdle();
     device.feedback();
     std::cout<<"Benchmark complete"<<std::endl;
 }
 #endif
-void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const data::Mission& mission,bool test,const char* signal) {
+void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const data::Mission& mission,bool test,const char* signal,[[maybe_unused]] bool release) {
 #ifndef TOP_VULKAN
     if(test) throw std::runtime_error("Benchmark requires Vulkan");
 #else
@@ -467,7 +505,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     if(EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&monitor))
         std::cout<<"Primary display nominal Hz="<<monitor.dmDisplayFrequency<<std::endl;
     gpu::Device device(window);
-    if(test) return benchmark(window,device,library);
+    if(test) return benchmark(window,device,library,release ? &mission : nullptr);
     auto resolve=&device;
 #endif
     bool stable=shell::player || lightingProbe(resolve);
@@ -481,7 +519,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     MissionProgress progress(shell::player && !shell::preview &&
         (shell::endpoint.empty() || shell::endpoint=="host") ? mission.script.get() : nullptr);
     if(!progress.saved().empty()) scene.world.initialProgress=std::make_shared<const std::string>(progress.saved());
-    LocalClient local(resolve,scene.world,scene.collision,scene.mesh);
+    LocalClient local(resolve,scene.world,scene.collision,scene.mesh,interactiveCapture(shell::player,metrics));
     auto& simulation=local.simulation;
 #ifdef TOP_NETWORK
     if(!shell::endpoint.empty()) simulation.network=std::make_unique<lan::Session>(library,mission,shell::endpoint);
@@ -502,8 +540,8 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     }
     focused=GetFocus()==window;
     capture(window,focused);
-    Performance performance;
-    std::vector<double> intervals;
+    Performance performance(interactiveCapture(shell::player,metrics));
+    auto intervals=shell::player ? nullptr : std::make_unique<FrameHistory>();
     auto last=Clock::now(),report=last;
     std::uint64_t frames=0;
     while (running) {
@@ -530,13 +568,14 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
             }
             continue;
         }
+        performance.enable(metrics);
         auto now=Clock::now();
         if (restart) {
             last=report=now;
             restart=false;
             SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  Space interact  /  V tap jump, hold climb  /  I inventory  /  F6 freeze  /  F7 soldiers  /  T scores  /  M mute  /  Tab releases mouse");
-        } else {
-            intervals.push_back(std::chrono::duration<double,std::milli>(now-last).count());
+        } else if(intervals) {
+            intervals->add(std::chrono::duration<double,std::milli>(now-last).count());
         }
         if(shell::preview && reloadPreview) {
             reloadPreview=false;
@@ -555,20 +594,20 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         Viewport view(client.right,client.bottom);
         local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,
                     audio,muted,view.w,view.h,pip,review,&inventoryMenu,allowFlight ? &flight : nullptr);
-        if(metrics && performance.overlay.revision) local.presentation.meter(performance.overlay);
+        if(metrics && performance.ready()) local.presentation.meter(performance.overlay);
         double interval=std::chrono::duration<double,std::milli>(now-last).count();
         last=now;
         const auto& actors=simulation.actors();
         if(actors.pending && !pending)
             std::cout<<"Infantry return pending. Step away from their positions."<<std::endl;
-        auto beforePresent=Clock::now();
+        auto beforePresent=profileStart();
 #ifdef TOP_VULKAN
         local.presentation.present(client.right,client.bottom,view.x,view.y);
 #else
         require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
 #endif
         ++frames;
-        performance.frame(local,view.w,view.h,frames,interval,
+        if(profiling) performance.frame(local,view.w,view.h,frames,interval,
             std::chrono::duration<double,std::milli>(beforePresent-now).count(),
             std::chrono::duration<double,std::milli>(Clock::now()-beforePresent).count());
         // FIFO already paces the queue. Limit free-running work without
@@ -577,7 +616,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         if(device.mode!=gpu::Device::Mode::eFifo)
 #endif
             std::this_thread::sleep_until(now+std::chrono::microseconds(8333));
-        if (now-report>=std::chrono::seconds(2)) {
+        if (!shell::player && now-report>=std::chrono::seconds(2)) {
             auto p=simulation.player().feet;
             const infantry::Soldier absent{};
             const auto& patrol=actors.size()>0?actors.at(0):absent;
@@ -591,6 +630,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
             report=now;
         }
     }
+    performance.finish();
     capture(window,false);
     std::cout<<"Range score shots="<<simulation.weapon().shots<<" hits="<<simulation.score().count
              <<" points="<<simulation.score().total<<std::endl;
@@ -599,13 +639,9 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         return;
     }
     require(simulation.verify(),"Headless replay");
-    std::sort(intervals.begin(),intervals.end());
-    auto percentile=[&](double q) {
-        return intervals.empty()?0.:intervals[std::size_t(std::ceil(intervals.size()*q))-1];
-    };
     std::cout<<"Range ticks="<<simulation.ticks()<<" frames="<<frames
-             <<" median_ms="<<percentile(.50)<<" p95_ms="<<percentile(.95)
-             <<" p99_ms="<<percentile(.99)
+             <<" median_ms="<<intervals->percentile(.50)<<" p95_ms="<<intervals->percentile(.95)
+             <<" p99_ms="<<intervals->percentile(.99)
              <<" reduced_light_frames="<<local.presentation.omittedLightFrames()
              <<" dropped_voices="<<audio.mixer.droppedVoices()<<" peak_process_bytes="<<top::peak_resident_bytes()<<'\n';
     if (!frames) throw std::runtime_error("No displayed frames");
@@ -634,6 +670,9 @@ struct DesktopWindow {
 
 int main(int argc,char** argv) try {
     SetProcessDPIAware();
+#if defined(_MSC_FULL_VER) && !defined(TOP_PLAYER)
+    std::cout<<"Compiler MSVC "<<_MSC_FULL_VER<<" architecture=x64"<<std::endl;
+#endif
     std::string scene=argc>1 ? argv[1] : "";
     shell::Options options;
 #ifdef TOP_PLAYER
@@ -648,9 +687,14 @@ int main(int argc,char** argv) try {
     options.read();
     fullscreen=options.full; pip=options.scope; muted=options.mute; metrics=options.stats;
 #endif
-    data::Library library("assets/package.json",(options.mods || !std::filesystem::is_regular_file("assets/package.json"))?"Mods":"",true,options.disabled,shell::endpoint.empty()?"":argv[2]);
-    bool test=scene=="benchmark";
-    auto id=shell::player ? std::string(argv[2]) : library.diagnostic(scene);
+    const bool release=!shell::player && scene=="benchmark-release";
+    if(release && argc!=4) throw std::runtime_error("Expected release manifest and mission");
+    const bool test=release || scene=="benchmark";
+    const char* manifest=release ? argv[2] : "assets/package.json";
+    auto loadStart=Clock::now();
+    data::Library library(manifest,!test && (options.mods || !std::filesystem::is_regular_file(manifest))?"Mods":"",true,options.disabled,shell::endpoint.empty()?"":argv[2]);
+    if(test) std::cout<<"Catalogue ms="<<millisecondsSince(loadStart)<<std::endl;
+    auto id=release ? std::string(argv[3]) : shell::player ? std::string(argv[2]) : library.diagnostic(scene);
     auto& mission=library.missions.at(id);
     mission.install();
     if(options.landscape) resources.landscapeRange=float(shell::Options::distances[options.landscape]);
@@ -685,7 +729,7 @@ int main(int argc,char** argv) try {
     context=wglCreateContext(dc);
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
 #endif
-    play(window,dc,library,mission,test,shell::player ? argv[3] : nullptr);
+    play(window,dc,library,mission,test,shell::player ? argv[3] : nullptr,release);
 } catch(const std::exception& error) {
     if(top::range::shell::player) MessageBoxW(nullptr,top::range::shell::wide(error.what()).c_str(),L"Unable to play",MB_ICONERROR);
     ClipCursor(nullptr);

@@ -19,8 +19,8 @@ public:
     Presentation presentation;
 
     template<class Resolver>
-    LocalClient(Resolver resolve,const World& world,const Sight& sight,const Mesh& mesh)
-        : geometry(sight),simulation(world,sight),presentation(resolve,world,sight,mesh) {}
+    LocalClient(Resolver resolve,const World& world,const Sight& sight,const Mesh& mesh,Capture capture=Capture::play)
+        : geometry(sight),simulation(world,sight,capture),presentation(resolve,world,sight,mesh) {}
 
     template<class AudioOutput>
     void frame(std::chrono::nanoseconds elapsed,Input& input,AudioOutput& audio,
@@ -39,12 +39,12 @@ public:
         workStats={};
         workStats.frame=next;
         auto tick=simulation.ticks();
-        auto start=std::chrono::steady_clock::now();
+        auto start=profileStart();
         vehicleStepMs=0;
         if(!simulation.pump(elapsed,detached ? neutral : input))
             throw std::runtime_error("Simulation rejected an input");
         workStats.ticks=int(simulation.ticks()-tick);
-        simulationMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+        simulationMs=millisecondsSince(start);
         const auto& actors=simulation.actors();
         const auto& listener=simulation.player();
         auto contacts=simulation.contacts();

@@ -10,6 +10,7 @@ using namespace top::range;
 static volatile std::sig_atomic_t stopping=0;
 int main(int argc,char** argv) try {
     if(argc!=2) throw std::runtime_error("Pass the qualified mission ID");
+    profiling=false;
     data::Library library("assets/package.json","Mods",false,{},argv[1]);
     auto& m=library.missions.at(argv[1]);
     m.install();

@@ -139,7 +139,7 @@ void checkLocomotion() {
     // Batched hold, blocked trigger, release without an extra jump.
     World testBay=flat;
     testBay.solids.push_back({{-1,0,17},{1,.8f,17.35f}});
-    Simulation test(testBay,lane.collision);
+    Simulation test(testBay,lane.collision,Capture::diagnostic);
     Input vault;
     vault.vDown=true;
     vault.selectRifle=true;
@@ -153,7 +153,7 @@ void checkLocomotion() {
     vault.vDown=false;
     CHECK(test.pump(10ms,vault) && test.player().grounded && test.player().feet.z<17);
     CHECK(test.verify());
-    Simulation sim(level,lane.collision);
+    Simulation sim(level,lane.collision,Capture::diagnostic);
     Input tap;
     tap.vReleased=true;
     CHECK(sim.pump(10ms,tap) && !sim.player().grounded);
@@ -349,7 +349,7 @@ void checkDepot(const World& world,const Sight& ridge) {
     state.fireStep(world,ridge,aim);
     CHECK(gun.blocked && !gun.shots);
     // Live input, including a multi-tick freeze and a real aimed shot.
-    Simulation sim(world,ridge);
+    Simulation sim(world,ridge,Capture::diagnostic);
     Input focus;
     focus.selectRifle=focus.observing=focus.toggleFreeze=true;
     focus.mx=221;
@@ -536,7 +536,7 @@ void checkPhysicalConsequences() {
     CHECK(!world.rifleRest(ledge));
 
     // Exercise the range drill through the real self-care timer and replay.
-    Simulation drill(lane.world,lane.collision);
+    Simulation drill(lane.world,lane.collision,Capture::diagnostic);
     auto step=[&](Input in,int n=1) { while(n--) CHECK(drill.pump(10ms,in)); };
     Input hit;
     hit.testInjury=true;
@@ -559,7 +559,7 @@ void checkPhysicalConsequences() {
 
 void checkSelfCare() {
     Scene level(Scene::Layout::grid,false);
-    Simulation sim(level.world,level.collision);
+    Simulation sim(level.world,level.collision,Capture::diagnostic);
     auto step=[&](Input in={},int ticks=1) {
         for(int i=0;i<ticks;++i) CHECK(sim.pump(10ms,in));
     };
@@ -1059,7 +1059,7 @@ void checkReplayReset() {
     };
     for(bool alter:{false,true}) {
         build(Surface::ordinary);
-        Simulation sim(world,wall);
+        Simulation sim(world,wall,Capture::diagnostic);
         for(int i=0;i<2;++i) {
             Input shot{};
             shot.selectRifle=shot.fire=true;
@@ -1118,7 +1118,7 @@ void checkPublication(const World& world,const Sight& geometry) {
     namespace rig=top::range::infantry;
     top::Batch workers(2,2);
     RangeState serial,parallel(&workers);
-    Simulation session(world,geometry,&workers);
+    Simulation session(world,geometry,Capture::diagnostic,&workers);
     for(int tick=0;tick<200;++tick) {
         Input in{};
         in.observing=true;
@@ -1161,7 +1161,7 @@ void checkSoldierAccess() {
           rules(Subject::surrendered)==Access::full && rules(Subject::friendly)==Access::backpack &&
           rules(Subject::hostile)==Access::denied);
     top::Batch pool(2,2);
-    Simulation sim(level.world,level.collision,&pool);
+    Simulation sim(level.world,level.collision,Capture::diagnostic,&pool);
     auto step=[&](Input in={},int ticks=1) {
         while(ticks--) CHECK(sim.pump(10ms,in));
     };
@@ -1339,7 +1339,7 @@ void checkComponents() {
 
 void checkAmmoBoxes() {
     Scene level(Scene::Layout::grid,false);
-    Simulation sim(level.world,level.collision);
+    Simulation sim(level.world,level.collision,Capture::diagnostic);
     auto step=[&](Input in={},int ticks=1) {
         while(ticks--) CHECK(sim.pump(10ms,in));
     };
@@ -1474,7 +1474,7 @@ void checkInventory() {
     Scene lane(Scene::Layout::range,false);
     auto& world=lane.world;
     auto& sight=lane.collision;
-    Simulation trial(world,sight);
+    Simulation trial(world,sight,Capture::diagnostic);
     Input input;
     input.transfer={11,Store::crate,contentsOf(21)};
     CHECK(!trial.crateInReach() && trial.pump(10ms,input));
@@ -1526,7 +1526,7 @@ void checkEquipmentWork() {
     CHECK(kit.advance(false)==Result::unreachable && kit==original);
 
     Scene lane(Scene::Layout::range,false);
-    Simulation session(lane.world,lane.collision);
+    Simulation session(lane.world,lane.collision,Capture::diagnostic);
     auto pump=[&](int ticks,Input in={}) {
         while(ticks--) CHECK(session.pump(10ms,in));
     };
@@ -1623,7 +1623,7 @@ void checkEquipmentWork() {
 
 void checkGroundAndLoads() {
     Scene lane(Scene::Layout::range,false);
-    Simulation session(lane.world,lane.collision);
+    Simulation session(lane.world,lane.collision,Capture::diagnostic);
     auto step=[&](Input in={},int ticks=1) {
         while(ticks--) CHECK(session.pump(10ms,in));
     };
@@ -1734,7 +1734,7 @@ void checkWearables() {
         CHECK(level.collision.trace(p+Vec{0,3,0},{0,-1,0},4)==3);
     }
     CHECK(!level.world.clear({-6,0,10},1.8f));
-    Simulation s(level.world,level.collision);
+    Simulation s(level.world,level.collision,Capture::diagnostic);
     auto step=[&](Input in) { CHECK(s.pump(10ms,in)); };
     auto move=[&](Transfer t,Result expected=Result::ok) {
         Input in;
@@ -1848,7 +1848,7 @@ void checkWearables() {
 
 void checkGroundPockets() {
     Scene level(Scene::Layout::grid,false);
-    Simulation s(level.world,level.collision);
+    Simulation s(level.world,level.collision,Capture::diagnostic);
     const auto& kit=s.inventory();
     const Inventory initial(true);
     auto step=[&](Input in={}) { CHECK(s.pump(10ms,in)); };
@@ -2083,7 +2083,7 @@ void checkObjects() {
     leaf.latched=true;
     leaf.pivot={-.54f,1.1f,17};
     fixture.initial={leaf};
-    Simulation session(fixture,empty);
+    Simulation session(fixture,empty,Capture::diagnostic);
     auto focus=session.interactionFocus(false);
     CHECK(focus.choices.index(Action::open)==0 && focus.anchor==leaf.handle());
     Input tap;
@@ -2250,7 +2250,7 @@ void checkRescue() {
     CHECK(!s.rescues.find(helper));
     // Selector and command replay use live targets. A stale selector cannot
     // start transport after equipment has changed.
-    Simulation session(world,sight);
+    Simulation session(world,sight,Capture::diagnostic);
     Input walk{right};
     for(int i=0;i<28;++i) CHECK(session.pump(10ms,walk));
     walk={};
@@ -2605,7 +2605,7 @@ int main() {
     CHECK(card.total==88 && card.count==16);
     for(int i=0;i<90;++i) card.record(Score::centre(2)-Vec{0,0,.0325f});
     CHECK(card.count==80 && card.total==728);
-    Simulation scored(world,ridge);
+    Simulation scored(world,ridge,Capture::diagnostic);
     Input turn{0,49,-15};
     turn.selectRifle=true;
     CHECK(scored.pump(10ms,turn));
@@ -2623,7 +2623,7 @@ int main() {
     // Switch equipment on either side of each hand-off, then replay
     // through reset. Tick zero starts the reload with one chambered.
     for(int elapsed:{38,39,110,111}) {
-        Simulation swap(world,ridge);
+        Simulation swap(world,ridge,Capture::diagnostic);
         Input action;
         action.selectRifle=action.reload=true;
         CHECK(swap.pump(10ms,action));
@@ -2650,7 +2650,7 @@ int main() {
         action.keys=reset;
         CHECK(swap.pump(10ms,action) && rifle==Rifle{} && swap.verify());
     }
-    Simulation firing(world,ridge);
+    Simulation firing(world,ridge,Capture::diagnostic);
     // Holding aim against a real container must stay stable. Leaning
     // around its corner restores the sight without replaying a blocked click.
     RangeState corner;
@@ -2698,7 +2698,7 @@ int main() {
     atEdge.tick(side,trigger,corner.inventory,Queries{edge,empty});
     CHECK(atEdge.blocked && !atEdge.shots);
     // Sprint lowers the model. Switching equipment clears the pose.
-    Simulation fast(world,ridge);
+    Simulation fast(world,ridge,Capture::diagnostic);
     Input run{forward|sprint};
     run.selectRifle=true;
     for(int i=0;i<7;++i) CHECK(fast.pump(50ms,run));
@@ -2716,7 +2716,7 @@ int main() {
     CHECK(firing.pump(10ms,trigger) && firing.player().observing && firing.weapon().shots==1);
     trigger.keys=reset;
     CHECK(firing.pump(10ms,trigger) && firing.weapon()==Rifle{} && firing.verify());
-    Simulation optics(world,ridge);
+    Simulation optics(world,ridge,Capture::diagnostic);
     Input held{0,100,-100,true};
     CHECK(optics.pump(30ms,held) && optics.player().observing);
     CHECK(std::abs(optics.player().yaw-.055f)<.00001f);
@@ -2760,7 +2760,7 @@ int main() {
     }
     for(int i=0;i<240;++i) CHECK(world.tick(crawl,{forward}));
     CHECK(crawl.feet.z<4.8f && crawl.eye==1.68f);
-    Simulation posture(world,ridge);
+    Simulation posture(world,ridge,Capture::diagnostic);
     for(unsigned keys:{unsigned(leanRight),prone|leanLeft,unsigned(crouch),0u}) {
         Input control{keys,4,0,true};
         for(int i=0;i<10;++i) CHECK(posture.pump(50ms,control));
@@ -2861,7 +2861,7 @@ int main() {
     CHECK(!drop.grounded && drop.feet.y>0);
     for(int i=0;i<60;++i) CHECK(ledge.tick(drop,{}));
     CHECK(drop.grounded && drop.feet.y==0);
-    Simulation session(world,ridge);
+    Simulation session(world,ridge,Capture::diagnostic);
     Input input{forward|sprint,24,-8};
     CHECK(session.pump(5ms,input) && input.mx==24);
     CHECK(session.pump(95ms,input) && input.mx==0 && session.ticks()==8);

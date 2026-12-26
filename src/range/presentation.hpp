@@ -72,7 +72,7 @@ public:
             active=active==&primary ? secondary.get() : &primary;
             rotate=false;
         }
-        auto beginPrepare=ProfileClock::now();
+        auto beginPrepare=profileStart();
         bool present=!view.bodies.empty();
         bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
                                bodyVertices!=0;
