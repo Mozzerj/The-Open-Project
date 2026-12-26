@@ -1,6 +1,6 @@
 # Design review · 26 December 2026
 
-[Master Design v2 §13](MASTER_DESIGN.md) and AGENTS.md record the approved architecture and optimisation rules. Phase 14 is a read-only engineering audit. No implementation approved.
+[Master Design v2 §13](MASTER_DESIGN.md) and AGENTS.md record the approved architecture and optimisation rules. The [Phase 14 audit](architecture/AUDIT.md) records evidence, limits and proposed dispositions. Prioritise bounded diagnostic history, authorised replication and actor scaling. Phase 15 is the final specification and roadmap. No implementation approved.
 
 [Master Design v2 §12](MASTER_DESIGN.md) records the seven creator decisions. Start blank, query maps directly and automatically include and execute editable mission helper source. See [acceptance checks](architecture/CREATOR_REVIEW.md). This is a design update only.
 

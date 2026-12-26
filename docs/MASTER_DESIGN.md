@@ -461,4 +461,4 @@ Require comparable before and after evidence for significant features and optimi
 
 ## Review sequence
 
-Phase 14 audits existing work as keep, refactor, replace, remove or defer. Phase 15 sets the final specification and roadmap before implementation.
+The [Phase 14 audit](architecture/AUDIT.md) classifies existing work as keep, refactor, replace, remove or defer. Its proposed changes await review. Phase 15 sets the final specification and roadmap before implementation.
