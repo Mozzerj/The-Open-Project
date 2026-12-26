@@ -117,7 +117,10 @@ int main(int argc,char** argv) {
             if(p.update) std::cout<<"  mean_us input="<<1000*p.input/ticks<<" collision="<<1000*p.collision/ticks
                 <<" wheels="<<1000*p.wheels/ticks<<" remaining_update="<<1000*(p.update-p.wheels)/ticks
                 <<" readback="<<1000*p.readback/ticks<<" casts="<<p.casts/ticks<<" groups="<<p.groups/ticks
-                <<" direct="<<p.direct/ticks<<" planar="<<p.planar/ticks<<" reused="<<p.reuse/ticks<<std::endl;
+                <<" direct="<<p.direct/ticks<<" planar="<<p.planar/ticks<<" reused="<<p.reuse/ticks
+                <<" support="<<1000*p.support/ticks<<" forces="<<1000*p.forces/ticks
+                <<" steps="<<p.forceSteps<<" transitions="<<p.switches<<" asleep="<<p.idleTicks
+                <<" load="<<p.load<<" slip="<<p.slip<<" impulse="<<p.driveImpulse<<std::endl;
         };
         batch("parked",0,200);
         batch("wake",1,300);

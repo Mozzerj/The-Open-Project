@@ -20,7 +20,7 @@ inline void appendVehicleParts(const RigidAsset& asset,Emit emit,const Truck& v,
     for(int i=0;i<v.spec().count;++i) {
         auto pose=v.wheels[i].pose;
         if(distant && draw("rolling",pose)) continue;
-        if(!resources.wheels[i].empty() && draw(resources.wheels[i],pose)) continue;
+        if(size_t(i)<resources.wheels.size() && !resources.wheels[i].empty() && draw(resources.wheels[i],pose)) continue;
         if(!draw("wheel",pose)) emit(tyre,pose.tilt(infantry::pi*.5f));
     }
     if(v.spec().walkable) for(int i=0;i<int(v.panels.size());++i)

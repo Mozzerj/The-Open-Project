@@ -48,7 +48,7 @@ struct SessionAssets {
     Structure targets,obstacles;
     std::array<std::string,4> panels{"upper","step","hatch","visor"};
     std::vector<std::string> seats;
-    std::array<std::string,8> wheels{};
+    std::vector<std::string> wheels;
     Vec turret{0,1.18f,.78f};
     struct Block { float x,y,z,w,h,d; unsigned colour; };
     std::vector<Block> blocks;

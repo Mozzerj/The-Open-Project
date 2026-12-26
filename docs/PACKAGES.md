@@ -115,7 +115,7 @@ a ground axle. The simple preview assumes constant throttle, no external
 load and exponential warming. A dry tank stops the C++ test engine.
 The helicopter is an assembly test, with no flight or mission entry.
 
-Try utility, six_wheel or carrier. Use 4, 6 or 8 wheel slots in pairs.
+Try utility, six_wheel or carrier. These examples use 4, 6 and 8 wheel slots.
 Seat zero drives. Direct entry supports 1–10 seats and walk-in entry
 supports 2–10 with four mirrored panel definitions. Give each part a unique
 name and each indexed group contiguous slots starting at zero. A derived
@@ -348,7 +348,8 @@ pouch and a practice item. Existing missions keep their chosen loadouts.
   Destructive separation remains under development.
 - Number seats consecutively from zero with the driver first. The ten-seat
   restriction is removed. Existing walkable portal geometry still applies.
-  Use three to eight wheels with pairs first and any single wheel last.
+  Use at least three wheels with pairs first and any single wheel last.
+  Contacts count against the assembly budget of 256 parts.
   Specify a drive weight on the first slot of a pair or the last single wheel.
 
 Campaigns use the M08.1 compatibility lock. Keep earlier saves with their
@@ -360,6 +361,36 @@ key such as `vehicle.02.definition` with a qualified vehicle ID and matching
 Legacy vehicle, vehicle_x, vehicle_z and optional vehicle_yaw compile first.
 Remaining keys sort lexically. Use zero padding and check spawn clearance.
 All chassis share collisions and terrain. Each owns fuel, seats and damage.
+
+#### Tracks and articulated ground vehicles
+
+Set the axle field `part.drive.track_pitch_m` to the roller spacing in
+metres (0.05–3) to use two powered belts. Use zero or omit the field for
+tyres. Specify the belt width with `part.drive.width_m`. Each pair of
+wheel slots represents a suspension station. Put +X first and −X second
+with the same Z, and give each station a distinct Z. The belt uses the
+weakest roller condition on each side. A failed side loses longitudinal
+grip while retaining support. Terrain and the remaining drive determine
+whether the vehicle can move. Steering and braking act on the belts as a
+whole. The tyre axle torque weights and steering angles have no effect on
+track steering. No visual model is required.
+
+For a coupled chain add `hitch_x`, `hitch_y`, `hitch_z` to the towing
+definition and `drawbar_x`, `drawbar_y`, `drawbar_z` to the following
+definition. Coordinates are metres in local chassis space. A middle
+section needs both sets. Optional `swing_rad` on the following section
+limits joint swing (0.05–1.55 radians, default 1.22). Each section uses a
+normal vehicle slot with its own mass, running gear, collision and seats.
+
+For example, give the first section a hitch at (0, 0, -3) and the second
+a drawbar at (0, 0, 3). On level ground with zero yaw and equal spawn
+heights, place the second six metres behind the first. Set
+`vehicle.02.tow` to the string `"01"` for an earlier placement named
+`vehicle.01.definition`, or `"primary"` for the legacy placement.
+Each hitch accepts one follower. Anchors must start within 15 cm.
+The lead controls brakes and parking through the chain. Coupled followers
+are unpowered. Runtime attach and release are authority-side C++ operations.
+The [LAN fixture](../tests/build_network.py) shows a complete package example.
 
 Start from plain_item in Creator or define an item using kind, name, grams
 and volume_dl. The role, model and socket can be omitted for loose items.

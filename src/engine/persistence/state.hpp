@@ -229,8 +229,15 @@ struct StateArchive {
     void field(Truck& v) {
         same(v.host);
         same(v.type);
-        fields(v.panels,v.climbing,v.turretYaw,v.body,v.wheels,v.occupants,v.driving,v.requestedBy,
-               v.requestTicks,v.emergencyAllowed,v.operatorIncapacitated,v.lastOverride,v.condition,v.fuel,
+        if(v.spec().drawbar) field(v.tow);
+        fields(v.panels,v.climbing,v.turretYaw,v.body);
+        // Preserve the original eight contact slots on disk for existing saves.
+        for(auto& wheel:v.wheels) field(wheel);
+        for(size_t i=v.wheels.size();i<8;++i) { WheelState pad{}; field(pad); }
+        fields(v.occupants,v.driving,v.requestedBy,v.requestTicks,v.emergencyAllowed,v.operatorIncapacitated,v.lastOverride);
+        for(float& health:v.condition) field(health);
+        for(size_t i=v.condition.size();i<11;++i) { float pad=1; field(pad); }
+        fields(v.fuel,
                v.temperatureC,v.chargeAh,v.mass,v.rpm,v.steer,v.shock,v.centre,v.loads,v.freightKg,
                v.walkingKg,v.walkingCentre,v.reversing,v.gear,v.direction,v.cargo,v.running,v.low,
                v.locked,v.soft,v.park,v.external);

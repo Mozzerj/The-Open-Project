@@ -350,7 +350,7 @@ struct Packet {
                 v.driving={}; v.clearRequest(); std::fill(v.occupants.begin(),v.occupants.end(),0);
                 v.operatorIncapacitated=false; v.rpm=v.steer=0; v.park=false;
                 v.body={}; v.body.pose.o=absent;
-                v.panels={}; v.wheels={}; v.turretYaw=0; v.running=false;
+                v.panels={}; std::fill(v.wheels.begin(),v.wheels.end(),WheelState{}); v.turretYaw=0; v.running=false;
                 for(auto& wheel:v.wheels) wheel.pose.o=absent;
             }
             if(level==Detail::hidden) continue;

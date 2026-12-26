@@ -2,7 +2,7 @@
 
 ## M08 development · 26 December 2026
 
-- [ ] Review [hybrid handling and performance](results/m08-hybrid.md) with the owner. Isolate the moving obstacle displacement, mixed-traffic tails and parked spikes. Exercise moving platforms, split grip, landings, deep bogs, bridge decks, streamed terrain, multi-vehicle restore and mixed-model rejection before production replacement.
+- [ ] Close the [hybrid follow-up gates](results/m08-hybrid-followup.md). Verify split grip, hard landings, cross-slope steering, longer trains, repeated parked save and wake, real multiplayer vehicle ownership changes, separate server plus client memory and Windows performance. Repeat simultaneous restart and mixed traffic on reserved hardware. Keep the production reference until all gates pass.
 
 - [ ] Reproduce the [150-vehicle tail](results/m08-vehicles.md) on a quiet host with reserved cores. Separate suspension constraint work from other Jolt update costs. Require sustained headroom and unchanged outcomes before lifting the stage 16 stop.
 

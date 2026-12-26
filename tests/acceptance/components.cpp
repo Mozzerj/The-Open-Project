@@ -141,6 +141,104 @@ int main() try {
         physics.truck.startEngine();
         check(physics.truck.running,"Restored engine failed to restart");
     }
+    // Model-free tracks and couplers use the public compiler, including
+    // layouts larger than the original eight-wheel checkpoint.
+    auto tracked=six;
+    for(int i=6;i<10;++i) {
+        auto key="part.wheel"+std::to_string(i)+".";
+        tracked.values[key+"type"]="wheel";
+        tracked.values[key+"slot"]=std::to_string(i);
+        tracked.values[key+"x"]=i%2?"-0.81":"0.81";
+        tracked.values[key+"y"]="-0.08";
+        tracked.values[key+"z"]=i<8?"0.71":"-0.71";
+    }
+    tracked.values["part.drive.track_pitch_m"]="0.71";
+    for(auto name:{"hitch","drawbar"}) {
+        tracked.values[std::string(name)+"_x"]="0";
+        tracked.values[std::string(name)+"_y"]="0";
+        tracked.values[std::string(name)+"_z"]=std::string(name)=="hitch"?"-3":"3";
+    }
+    auto tractor=std::make_shared<VehicleSpec>(data::vehicle(tracked,false));
+    auto invalid=tracked;
+    invalid.values["part.wheel9.x"]="0.81";
+    refused=false;
+    try { data::vehicle(invalid,false); } catch(const std::runtime_error&) { refused=true; }
+    check(refused,"Broken track pair accepted");
+    tracked.values.erase("part.drive.track_pitch_m");
+    auto trailer=std::make_shared<VehicleSpec>(data::vehicle(tracked,false));
+    auto train=[&](World& world,float x,float z,bool soil) {
+        VehiclePhysics fleet;
+        fleet.enabled=true;
+        fleet.truck=Truck(VehicleType::direct,{x,.89f,z},tractor);
+        check(fleet.truck.wheels.size()==10,"Track contacts");
+        for(int i=1;i<=2;++i) {
+            fleet.others.emplace_back(VehicleType::direct,Vec{x,.89f,z-i*6},trailer);
+            fleet.at(i).host+=i;
+            fleet.couple(i,i-1);
+        }
+        fleet.at(2).weigh({},500);
+        bool blocked=false;
+        try { fleet.couple(0,2); } catch(const std::invalid_argument&) { blocked=true; }
+        check(blocked,"Cyclic coupling");
+        DriveInput begin{};
+        begin.ignition=begin.parking=true;
+        fleet.step(world,begin,{});
+        for(int i=0;i<350;++i) {
+            fleet.step(world,{1,i>250?.32f:0.f},{});
+            if(soil) world.terrain.soil->commit();
+        }
+        auto& lead=fleet.truck;
+        std::cout<<"Train speed "<<lead.speed()<<" yaw axis "<<lead.body.pose.z.x<<std::endl;
+        if(soil && world.soilArea.material(x,z)==SurfaceType::deep)
+            check(lead.speed()<.2f && !world.terrain.soil->tiles.empty(),"Expected deep bog");
+        else check(lead.speed()>.2f && fleet.at(2).speed()>.1f && !fleet.at(1).running,"Towed drive");
+        for(int i=1;i<=2;++i)
+            check(infantry::length(fleet.at(i-1).body.pose.point(*tractor->hitch)-
+                  fleet.at(i).body.pose.point(*trailer->drawbar))<.1f,"Hitch separation");
+        if(soil) return;
+        VehiclePhysics replay;
+        replay.enabled=true;
+        replay.truck=lead;
+        replay.others=fleet.others;
+        replay.prepare(world);
+        replay.restoreSuspension(fleet.suspensionState());
+        float speed=lead.speed();
+        for(int i=0;i<120;++i) {
+            fleet.step(world,{0,0,1},{});
+            replay.step(world,{0,0,1},{});
+            check(fleet==replay,"Coupled restore diverged");
+        }
+        check(lead.speed()<speed,"Trailer brake");
+        for(int i=0;i<240;++i) {
+            DriveInput reverse{};
+            reverse.reverse=true;
+            fleet.step(world,reverse,{});
+        }
+        check(lead.direction<0 && lead.body.velocity.z<0 && fleet.at(2).body.velocity.z<0,"Trailer reverse");
+        fleet.couple(2,-1);
+        check(fleet.at(2).park && fleet.at(2).tow<0,"Trailer release");
+    };
+    Scene road(Scene::Layout::flat,false);
+    // The mounted mission adds range obstacles even to a flat scene.
+    road.world.solids.clear();
+    road.world.dynamic={};
+    train(road.world,8,-30,false);
+    for(int broken:{0,1,2}) {
+        VehiclePhysics test;
+        test.enabled=true;
+        test.truck=Truck(VehicleType::direct,{0,.89f,-40},tractor);
+        for(int i=0;i<broken;++i) test.truck.condition[3+i]=0;
+        DriveInput begin{};
+        begin.ignition=begin.parking=true;
+        test.step(road.world,begin,{});
+        for(int i=0;i<180;++i) test.step(road.world,{1},{});
+        std::cout<<"Broken belts "<<broken<<" speed "<<test.truck.speed()<<std::endl;
+        if(!broken) {
+            for(int i=0;i<100;++i) test.step(road.world,{.65f,.8f},{});
+            check(std::abs(test.truck.body.pose.z.x)>.05f,"No differential steering");
+        }
+        check(broken==2 ? test.truck.speed()<.1f : test.truck.speed()>.1f,"Track damage drive");
+    }
     // Let the rig settle on an unchanged bed, then apply an external edit
     // across the 8 m patch boundary. The parked chassis must follow the bed.
     {
@@ -168,6 +266,8 @@ int main() try {
         }
         bed.commit();
         check(!bed.tiles.empty() && settle()<height-.001f,"Parked suspension missed terrain edit");
+        train(grid.world,8,64,true);
+        train(grid.world,0,56,true);
         grid.world.terrain.soil=nullptr;
     }
     std::cout<<"PASS shared components\n";

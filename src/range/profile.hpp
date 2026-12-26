@@ -2,6 +2,7 @@
 // It uses thread-local counters and a monotonic clock for low-overhead sampling.
 #pragma once
 #include <chrono>
+#include <vector>
 #include <cstdint>
 
 namespace top::range {
@@ -22,7 +23,7 @@ struct WheelSample {
     int depth{},packing{},churn{},material{};
 };
 struct FrameWork {
-    WheelSample wheels[8]{};
+    std::vector<WheelSample> wheels;
     float throttle{},rolling{},belly{};
     int wheelCount{};
     double acquire{},submit{},present{};
@@ -40,6 +41,11 @@ struct FrameWork {
     }
 };
 inline thread_local FrameWork workStats;
+inline void resetWorkStats() {
+    auto samples=std::move(workStats.wheels);
+    workStats={};
+    workStats.wheels=std::move(samples);
+}
 struct ScopeTime {
     double& target;
     ProfileClock::time_point start=profileStart();

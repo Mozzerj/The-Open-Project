@@ -1,6 +1,6 @@
 # Development handover · 26 December 2026
 
-The permanent [simulation rule](../AGENTS.md#permanent-design-rules) applies across systems. Full mechanical simulation is optional. The [hybrid vehicle experiment](results/m08-hybrid.md) is implemented for review. Keep the current solver in production. Investigate obstacle transitions and stress tails before promotion. Build isolated variants with the linked measurement script.
+The permanent [simulation rule](../AGENTS.md#permanent-design-rules) applies across systems. Full mechanical simulation is optional. Read the [hybrid follow-up](results/m08-hybrid-followup.md) and [vehicle authoring guide](PACKAGES.md#tracks-and-articulated-ground-vehicles). Keep stock in production. The owner approved conditional promotion once all gates pass. The stress gate remains open. Rebuild all native targets together and keep experimental v1 slots with the v1 binaries. Test v2 in separate slots.
 
 **M08 in development.** All [24 stages](architecture/M08_REVIEW.md) approved. Read [checkpoint evidence](results/m08.md) before continuing. Resolve shared fleet tick misses and remaining A–C checks before progressing to structural damage. Use protocol 9 peers and fresh M08.1 campaign slots. Keep M07 builds, packages and saves together. No Windows benchmark request yet.
 

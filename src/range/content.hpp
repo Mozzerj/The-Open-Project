@@ -46,6 +46,14 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     s.authored=true;
     s.halfWidth=float(r.number("half_width_m",.3,10));
     s.halfLength=float(r.number("half_length_m",.5,20));
+    auto anchor=[&](std::string name,std::optional<Vec>& out) {
+        if(r.values.contains(name+"_x") || r.values.contains(name+"_y") || r.values.contains(name+"_z"))
+            out=Vec{float(r.number(name+"_x",-s.halfWidth,s.halfWidth)),float(r.number(name+"_y",-4,4)),
+                    float(r.number(name+"_z",-s.halfLength-5,s.halfLength+5))};
+    };
+    anchor("hitch",s.hitch);
+    anchor("drawbar",s.drawbar);
+    if(r.values.contains("swing_rad")) s.swing=float(r.number("swing_rad",.05,1.55));
     s.bellyHeight=float(r.number("belly_y",-4,4));
     s.bellyLength=float(r.number("belly_length_m",.1,s.halfLength));
     s.suspensionMin=float(r.number("suspension_min_m",0,2));
@@ -68,7 +76,13 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
         s.count+=p.type=="wheel";
         s.capacity+=p.type=="seat";
     }
-    check(s.count>=3 && s.count<=8,r.id+" expected 3 to 8 wheels, single wheel last");
+    // Assembly already bounds total parts. Allocate only authored contacts.
+    check(s.count>=3,r.id+" expected at least three wheels, single wheel last");
+    s.mounts.resize(s.count);
+    s.steering.resize(s.count);
+    s.parkingTorque.resize(s.count);
+    s.driveWeights.resize((s.count+1)/2);
+    if(assets) assets->wheels.resize(s.count);
     check(s.capacity>=(walkable?2:1),r.id+" invalid seat count");
     s.seats.resize(s.capacity);
     s.roles.resize(s.capacity);
@@ -160,6 +174,15 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             auto weight=r.values.contains(key+"drive_weight") ? float(r.number(key+"drive_weight",0,100)) : 1.f;
             s.driveWeights[i/2]=weight;
             total+=weight;
+        }
+    }
+    if(s.trackPitch>0) {
+        check(s.count%2==0 && s.trackPitch>=.05f,r.id+" tracks need paired contacts and at least 5 cm pitch");
+        for(int i=0;i<s.count;i+=2) {
+            auto a=s.mounts[i],b=s.mounts[i+1];
+            check(a.x>0 && b.x<0 && std::abs(a.z-b.z)<.01f,r.id+" track slots need +X then -X at matching Z");
+            for(int k=0;k<i;k+=2)
+                check(std::abs(s.mounts[k].z-a.z)>.01f,r.id+" duplicated track support");
         }
     }
     check(total>0,r.id+" requires a driven axle");
@@ -568,6 +591,7 @@ struct Mission {
     struct Placement {
         std::shared_ptr<const VehicleSpec> config;
         float x,z,lift,yaw;
+        int tow=-1;
     };
     std::vector<Placement> fleet;
     std::array<std::string,std::size(roles)> names;
@@ -842,6 +866,8 @@ struct Mission {
             if(visuals) paths.trees=resource(c,forest,"trees",true);
         }
         // The legacy single spawn and repeatable entries use the same compiler.
+        std::map<std::string,int> placed;
+        std::set<int> occupied;
         auto place=[&](std::string field,std::string prefix) {
             check(fleet.size()<64,w.id+" too many vehicles");
             auto& v=c.link(w,field,"vehicle");
@@ -856,8 +882,18 @@ struct Mission {
             art.vehicle=!visuals || v.get("model").empty()?"":resource(c,v,"model");
             float angle=0;
             setting(w,prefix+"yaw",angle,-6.29f,6.29f);
+            auto parent=w.get(prefix+"tow");
+            int tow=-1;
+            if(!parent.empty()) {
+                check(placed.contains(parent),w.id+" tow must reference a preceding vehicle placement");
+                tow=placed.at(parent);
+                check(spec->drawbar && fleet[tow].config->hitch && occupied.insert(tow).second,
+                      w.id+" requires a drawbar and free hitch");
+            }
+            check(placed.emplace(field=="vehicle" ? "primary" : field.substr(8,field.size()-19),int(fleet.size())).second,
+                  w.id+" duplicate vehicle placement");
             fleet.push_back({spec,float(w.number(prefix+"x",-100000,100000)),
-                float(w.number(prefix+"z",-100000,100000)),lift,angle});
+                float(w.number(prefix+"z",-100000,100000)),lift,angle,tow});
         };
         if(!w.get("vehicle").empty()) place("vehicle","vehicle_");
         for(auto& [field,value]:w.values)
@@ -914,6 +950,12 @@ struct Mission {
             auto mode=spawn.config->walkable ? VehicleType::walk : VehicleType::direct;
             Truck v(mode,position(spawn.x,spawn.z,spawn.lift),spawn.config,spawn.yaw);
             v.host=Truck::id+int(i);
+            v.tow=spawn.tow;
+            if(v.tow>=0) {
+                auto& parent=v.tow ? extra->at(v.tow-1) : w.initialVehicle;
+                check(infantry::length(parent.body.pose.point(*parent.spec().hitch)-v.body.pose.point(*v.spec().drawbar))<=.15f,
+                      "Vehicle coupling anchors more than 15 cm apart");
+            }
             v.emergencyAllowed=control.emergency;
             if(i) extra->push_back(v);
             else w.initialVehicle=v;

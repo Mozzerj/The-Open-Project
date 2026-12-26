@@ -361,7 +361,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
                 GetClientRect(window,&rect);
                 if(!rect.right || !rect.bottom) throw std::runtime_error("Benchmark window minimised");
                 Viewport port(rect.right,rect.bottom);
-                workStats={};
+                resetWorkStats();
                 workStats.frame=++frame;
                 vehicleStepMs=0;
                 auto now=Clock::now();

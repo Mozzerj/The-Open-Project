@@ -95,11 +95,52 @@ static void support() {
     if(!(edge.truck.body.pose.o.y<=-2)) throw std::runtime_error("False support beyond edge");
 }
 
+static void movingSupport() {
+    Scene scene(Scene::Layout::flat,false);
+    for(int test=0;test<4;++test) {
+        VehiclePhysics fleet;
+        fleet.enabled=true;
+        fleet.truck=Truck(VehicleType::direct,{0,test==0?1.89f:.89f,0});
+        for(int i=0;i<460;++i) {
+            DriveInput control=i==0 || (test==0 && i==1) ? start() : DriveInput{};
+            if(test && i<250) control.throttle=.55f;
+            auto centre=[&](int t) {
+                if(test==0) return Vec{0,.8f,std::max(0,t-120)*.005f};
+                if(test==1) return Vec{0,-.18f,9.f+.001f*t};
+                return Vec{(t-165)*(test==2?.019f:.04f),test==2?.9f:.25f,3.f};
+            };
+            MovingSupport deck{centre(i),test<2?Vec{5,.2f,5}:test==2?Vec{.3f,.9f,.3f}:Vec{.25f,.25f,.25f},centre(i+1)};
+            fleet.advance(scene.world,{&control,1},{},{&deck,1});
+            if(!std::isfinite(fleet.truck.speed())) throw std::runtime_error("Moving obstacle instability");
+        }
+        auto at=fleet.truck.body.pose.o;
+        if(test==0 && (at.z<1 || at.y<1.3f)) throw std::runtime_error("Lost moving support");
+        if(test==1 && at.z<5) throw std::runtime_error("Failed to enter moving deck");
+    }
+}
+
 int main() try {
     Scene scene(Scene::Layout::flat,false);
     for(auto type:{VehicleType::direct,VehicleType::walk})
         for(int mode:{0,1,2}) drive(scene.world,type,mode);
+    VehiclePhysics parked;
+    parked.enabled=true;
+    DriveInput idle{};
+    idle.ignition=idle.shift=true;
+    parked.step(scene.world,idle,{});
+    double fuel=parked.truck.fuel;
+    float heat=parked.truck.temperatureC;
+    for(int i=0;i<600;++i) parked.step(scene.world,{},{});
+    if(parked.truck.direction || parked.truck.speed()>.01f || parked.truck.fuel>=fuel ||
+       parked.truck.temperatureC<=heat || parked.truck.rpm!=parked.truck.spec().idleRpm)
+        throw std::runtime_error("Stationary power");
+    DriveInput go{};
+    go.parking=true;
+    parked.step(scene.world,go,{});
+    for(int i=0;i<200;++i) parked.step(scene.world,{1},{});
+    if(parked.truck.speed()<1) throw std::runtime_error("Neutral wake");
     support();
+    movingSupport();
 } catch(const std::exception& e) {
     std::cerr<<e.what()<<'\n';
     return 1;

@@ -40,8 +40,8 @@ struct VehicleSpec {
         {{.54f,1.18f,2.54f},1.39f,{.47f,.026f,.28f}}}};
     std::vector<float> gears{2.66f,1.78f,1.3f,1.f,.74f};
     float reverse=2.9f,downshift=.2f,upshift=.6f;
-    std::array<float,8> steering{},parkingTorque{};
-    std::array<float,4> driveWeights{};
+    std::vector<float> steering,parkingTorque;
+    std::vector<float> driveWeights;
     float capacityAh{},initialAh{},startAh{},chargeA{};
     float suspensionMin=.16f,suspensionMax=.51f,sag=.115f,damping=1.5f,maxSteer=.56f;
     float aisleHalf=.955f,aisleRear=-1.4f,aisleFront=1.65f;
@@ -69,6 +69,8 @@ struct VehicleSpec {
     float bellyHeight=-.23f,bellyLength=1.4f;
     // Each suspension station supports a strip of belt between neighbouring rollers.
     float trackPitch{};
+    std::optional<Vec> hitch,drawbar;
+    float swing=1.22f;
     float patchLength(float load,bool soft) const {
         if(trackPitch>0) return trackPitch;
         float reference=dryKg*9.81f/count;
@@ -76,7 +78,7 @@ struct VehicleSpec {
         return std::clamp(area/width,.18f*radius,.95f*radius);
     }
     bool locking=true,inflation=true,speedAssist=true;
-    std::array<Vec,8> mounts{{{.81f,-.08f,1.42f},{-.81f,-.08f,1.42f},{.81f,-.08f,-1.42f},{-.81f,-.08f,-1.42f}}};
+    std::vector<Vec> mounts{{.81f,-.08f,1.42f},{-.81f,-.08f,1.42f},{.81f,-.08f,-1.42f},{-.81f,-.08f,-1.42f}};
     std::vector<Vec> seats{{.44f,.98f,.45f},{-.44f,.98f,.45f},{.44f,.98f,-.43f},{-.44f,.98f,-.43f}};
     int modules=8;
     std::array<Module,24> shell{{
@@ -89,6 +91,7 @@ inline const VehicleSpec utility{};
 inline const VehicleSpec carrier=[]{
     VehicleSpec s;
     s.count=8;
+    s.mounts.resize(s.count);
     s.capacity=10;
     s.walkable=true;
     s.roles.resize(s.capacity,Station::passenger);
@@ -184,11 +187,12 @@ struct Truck {
     }
     static constexpr int id=20001;
     int host=id;
+    int tow=-1; // Earlier fleet slot, validated by the authority.
     std::shared_ptr<const VehicleSpec> definition;
     RigidState body{{{1,.89f,23}}};
     VehicleType type=VehicleType::direct;
     const VehicleSpec& spec() const { return definition ? *definition : type==VehicleType::walk ? carrier : utility; }
-    std::array<WheelState,8> wheels{};
+    std::vector<WheelState> wheels;
     std::vector<int> occupants;
     ControlGroup driving{};
     int requestedBy{},requestTicks{};
@@ -218,7 +222,7 @@ struct Truck {
         }
         return result;
     }
-    std::array<float,11> condition{1,1,1,1,1,1,1,1,1,1,1};
+    std::vector<float> condition;
     double fuel=74;
     float temperatureC=15,chargeAh{};
     void startEngine() {
@@ -248,6 +252,8 @@ struct Truck {
         fuel=spec().fuelLitres;
         chargeAh=spec().initialAh;
         if(spec().walkable) for(int i:{3,7}) panels[i]={1,true};
+        wheels.resize(spec().count);
+        condition.assign(3+spec().count,1.f);
         occupants.resize(spec().capacity);
         loads.resize(spec().capacity);
         weigh(loads,0);
@@ -314,6 +320,9 @@ struct Truck {
         return false;
     }
 };
+// Continuous support motion is explicit. Anonymous obstruction snapshots
+// may teleport or reorder, so never infer velocities from their indices.
+struct MovingSupport { Vec centre,half,next; float yaw{},nextYaw{}; };
 struct RigidWorld;
 class VehiclePhysics {
     std::unique_ptr<RigidWorld> runtime;
@@ -334,7 +343,8 @@ public:
         for(auto& other:others) if(other.host==host) return &other;
         return nullptr;
     }
-    void advance(const World&,std::span<DriveInput>,std::span<const Box>);
+    void couple(size_t child,int parent);
+    void advance(const World&,std::span<DriveInput>,std::span<const Box>,std::span<const MovingSupport> moving={});
     bool enabled{};
     bool operator==(const VehiclePhysics& b) const { return enabled==b.enabled && truck==b.truck && others==b.others; }
     void prepare(const World&);

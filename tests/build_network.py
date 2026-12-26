@@ -44,7 +44,14 @@ with tempfile.TemporaryDirectory() as tmp:
             "team": {"preset": "core.team", "member.00.id": 31, "member.01.id": 45},
             "weather": {"preset":"core.winter", "calendar_year":2028, "calendar_month":2, "calendar_day":29,
                         "weather_side":4, "initial_snow_mm":25},
-            "session": {"preset": "core.grid", "roster": "trial.team", "network_slots": "31 45",
+            "tractor": {"preset": "core.utility", "part.drive.track_pitch_m": 2.84,
+                        "hitch_x": 0, "hitch_y": 0, "hitch_z": -3},
+            "trailer": {"preset": "core.utility", "drawbar_x": 0, "drawbar_y": 0, "drawbar_z": 3},
+            "yard": {"preset": "core.grid_world",
+                     "vehicle.01.definition": "trial.tractor", "vehicle.01.x": -45, "vehicle.01.z": 55,
+                     "vehicle.02.definition": "trial.trailer", "vehicle.02.x": -45, "vehicle.02.z": 49,
+                     "vehicle.02.tow": "01"},
+            "session": {"preset": "core.grid", "world": "trial.yard", "roster": "trial.team", "network_slots": "31 45",
                         "network_visibility": "friendly", "player_handover": True, "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1,
                         "campaign_offline_environment":True}
         }

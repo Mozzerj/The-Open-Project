@@ -37,7 +37,7 @@ public:
             review=false;
         }
         auto next=workStats.frame+1;
-        workStats={};
+        resetWorkStats();
         workStats.frame=next;
         auto tick=simulation.ticks();
         auto start=profileStart();
