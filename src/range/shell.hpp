@@ -4,6 +4,9 @@
 #include "content.hpp"
 #include <shellapi.h>
 #include <memory>
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#include "menu_windows.hpp"
+#endif
 
 namespace top::range::shell {
 inline std::wstring wide(const std::string& text) {
@@ -58,6 +61,15 @@ struct Menu {
     std::vector<std::wstring> rows;
     int selected=0,scroll=0;
     HWND window{};
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+    // Window lifetime, independent of mission and backdrop lifetimes.
+    std::unique_ptr<gpu::Device> device;
+    Background background;
+    gpu::Device& graphics() {
+        if(!device) device=std::make_unique<gpu::Device>(window);
+        return *device;
+    }
+#endif
     WNDPROC sessionEvents{};
     void (*layout)(HWND,bool){};
     bool inGame=false,closing=false;
@@ -65,6 +77,9 @@ struct Menu {
     static constexpr int visible=7;
     void refresh() {
         auto next=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled);
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+        background.discover(next->catalog,device.get());
+#endif
         library=std::move(next);
         ids.clear();
         for(auto& [id,m]:library->missions) ids.push_back(id);
@@ -74,7 +89,7 @@ struct Menu {
         auto state=[](bool value){return value?L"On":L"Off";};
         rows.clear();
         switch(p) {
-        case home: rows={L"Play",L"Content",L"Creator",L"Settings",L"Exit"}; break;
+        case home: rows={L"Play",L"Creator",L"Content",L"Settings",L"Exit"}; break;
         case play:
             for(auto& id:ids) rows.push_back(wide(library->missions.at(id).name));
             rows.push_back(L"Back"); break;
@@ -85,7 +100,19 @@ struct Menu {
                   std::wstring(L"Performance     /     ")+state(options.stats),
                   std::wstring(L"Landscape     /     ")+(options.landscape==0 ? L"Map default" :
                     Options::distances[options.landscape]==0 ? L"Unlimited" :
-                    std::to_wstring(Options::distances[options.landscape]/1000)+L" km"),L"Back"}; break;
+                    std::to_wstring(Options::distances[options.landscape]/1000)+L" km")};
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+            {
+                auto& b=background.prefs;
+                rows.push_back(std::wstring(L"Live scene    /    ")+state(b.live));
+                rows.push_back(L"Scene    /    "+(b.scene=="random"?std::wstring(L"Random"):wide(b.scene)));
+                rows.push_back(L"Background    /    "+std::to_wstring(b.scale)+L"%");
+                rows.push_back(L"Frame limit    /    "+(b.fps?std::to_wstring(b.fps):std::wstring(L"Unlimited")));
+                rows.push_back(L"Ambience    /    "+std::to_wstring(b.volume)+L"%");
+                rows.push_back(std::wstring(L"Motion    /    ")+state(b.motion));
+            }
+#endif
+            rows.push_back(L"Back"); break;
         case contentPage:
             rows={options.mods?L"Profile     /     With mods":L"Profile     /     Base game",
                   L"Open Mods folder",L"Open Missions folder",L"Reload packages"};
@@ -154,14 +181,36 @@ struct Menu {
         if(page==loading) return;
         if(page==home) {
             if(selected==0) show(play);
-            else if(selected==1) show(contentPage);
-            else if(selected==2) open(L"Creator.html");
+            else if(selected==2) show(contentPage);
+            else if(selected==1) open(L"Creator.html");
             else if(selected==3) show(settings);
             else DestroyWindow(window);
         } else if(selected+1==int(rows.size())) show(home);
         else if(page==play) start();
         else if(page==settings) {
             if(!selected) return toggleDisplay();
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+            if(selected>=5) {
+                auto& b=background.prefs;
+                auto cycle=[](auto& value,const auto& set){
+                    auto i=std::find(set.begin(),set.end(),value);
+                    value=(i==set.end() || ++i==set.end())?set.front():*i;
+                };
+                switch(selected) {
+                case 5: b.live=!b.live; background.disabled=false; background.retire(device.get()); break;
+                case 6: {
+                    size_t next=b.scene=="random"?0:background.selected+1;
+                    b.scene=next<background.choices.size()?background.choices[next].id:"random";
+                    background.select(device.get()); break;
+                }
+                case 7: cycle(b.scale,b.scales); break;
+                case 8: cycle(b.fps,b.rates); break;
+                case 9: b.volume=b.volume>=100?0:b.volume+10; break;
+                case 10: b.motion=!b.motion; break;
+                }
+                b.save(); show(page,selected); return;
+            }
+#endif
             bool* fields[]{&options.full,&options.scope,&options.mute,&options.stats};
             if(selected==4) options.landscape=(options.landscape+1)%Options::distances.size();
             else *fields[selected]=!*fields[selected];
@@ -193,6 +242,13 @@ struct Menu {
         PAINTSTRUCT ps{};
         auto dc=BeginPaint(window,&ps);
         RECT client{}; GetClientRect(window,&client);
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+        if(page==home || page==settings) {
+            background.paint(dc,client.right,client.bottom,rows,scroll,selected,page==settings);
+            EndPaint(window,&ps);
+            return;
+        }
+#endif
         auto fill=[&](RECT r,COLORREF c) {
             auto brush=CreateSolidBrush(c); FillRect(dc,&r,brush); DeleteObject(brush);
         };
@@ -272,6 +328,9 @@ struct Menu {
             return m.sessionEvents(w,msg,key,l);
         }
         try {
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+            if(msg==WM_ACTIVATE || msg==WM_SIZE) InvalidateRect(w,nullptr,FALSE);
+#endif
             if(msg==WM_PAINT) { m.paint(); return 0; }
             if(msg==WM_DESTROY) { PostQuitMessage(0); return 0; }
             if(msg==WM_ERASEBKGND) return TRUE;
@@ -309,11 +368,21 @@ struct Menu {
                     else if(key==VK_UP) --next;
                 } else if(msg==WM_MOUSEMOVE || msg==WM_LBUTTONDOWN) {
                     RECT client{}; GetClientRect(w,&client);
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+                    if(m.page==home || m.page==settings) {
+                        HomeLayout hit(client.right,client.bottom,m.page==settings);
+                        int x=short(LOWORD(l))-hit.x,y=short(HIWORD(l))-hit.y;
+                        if(x<0 || x>=hit.width || y<0 || y>=visible*hit.row || m.scroll+y/hit.row>=int(m.rows.size())) return 0;
+                        next=m.scroll+y/hit.row;
+                    } else
+#endif
+                    {
                     Canvas canvas(client);
                     int x=(short(LOWORD(l))-canvas.x)*888/canvas.w;
                     int y=(short(HIWORD(l))-canvas.y)*560/canvas.h-132;
                     if(x<36 || x>340 || y<0 || y>=visible*50 || m.scroll+y/50>=int(m.rows.size())) return 0;
                     next=m.scroll+y/50;
+                    }
                     if(msg==WM_LBUTTONDOWN) {m.selected=next; m.choose(); return 0;}
                 }
                 if(next!=m.selected && !m.rows.empty()) {
@@ -353,10 +422,40 @@ struct Menu {
         }
         show(home);
         MSG msg{};
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+        for(;;) {
+            DWORD timeout=INFINITE;
+            try { timeout=background.pump(*this); }
+            catch(const std::exception& e) {
+                std::ofstream("build/menu.log")<<e.what()<<'\n';
+                background.disabled=true;
+                background.retire(device.get());
+                InvalidateRect(window,nullptr,FALSE);
+            }
+            if(MsgWaitForMultipleObjectsEx(0,nullptr,timeout,QS_ALLINPUT,MWMO_INPUTAVAILABLE)==WAIT_FAILED)
+                throw std::runtime_error("Menu input wait failed");
+            if(!PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) continue;
+            if(msg.message==WM_QUIT) break;
+#else
         while(GetMessageW(&msg,nullptr,0,0)>0) {
+#endif
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
+            if(!IsWindow(window)) break;
             if(page!=loading) continue;
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+            UpdateWindow(window);
+            if(auto& live=background.scene) {
+                live->loader.request_stop();
+                // A driver call already in progress may take time to finish.
+                // Keep processing Escape and close while it owns the device.
+                while(!live->ready.load() && !closing) {
+                    continueLoading();
+                    MsgWaitForMultipleObjectsEx(0,nullptr,16,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+                }
+            }
+            background.retire(device.get());
+#endif
             UpdateWindow(window);
             int slot=campaignSlot;
             if(preview || (!endpoint.empty() && endpoint!="host") ||

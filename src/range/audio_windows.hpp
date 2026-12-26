@@ -38,12 +38,15 @@ public:
         if (silent) mixer.clear();
     }
     void update(const Player& listener) {
+        stream([&](Mixer::Block& block){ mixer.mix(listener,block); });
+    }
+    template<class Fill> void stream(Fill fill) {
         if (!voice || silent) return;
         XAUDIO2_VOICE_STATE state{};
         voice->GetState(&state,XAUDIO2_VOICE_NOSAMPLESPLAYED);
         for (auto queued=state.BuffersQueued;queued<buffers.size();++queued) {
             auto& block=buffers[next];
-            mixer.mix(listener,block);
+            fill(block);
             XAUDIO2_BUFFER buffer{};
             buffer.AudioBytes=UINT32(block.size()*sizeof(block[0]));
             buffer.pAudioData=reinterpret_cast<const BYTE*>(block.data());

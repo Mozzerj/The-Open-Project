@@ -126,6 +126,8 @@ void main(){
     colour=tint;
     kind=int(material);
     if(kind==39) surfaceDetail.xyz=tint;
+    // Packed terrain carries snow/water/soil, no contact occlusion channel.
+    if(material==13.5) surfaceDetail=vec4(tint,0.);
     if(kind>=20 && kind<32 && tint.g<0.)
         surfaceDetail.xyz=vec3(tint.z,fract(-tint.g)*10.,floor(-tint.g));
     if(kind>=20 && kind<32 && tint.g>=2.)
@@ -191,6 +193,7 @@ uniform bool woodland;
 uniform float airDensity;
 uniform float sceneExposure;
 uniform vec3 weatherMap;
+uniform float overcast;
 uniform vec3 waves;
 uniform vec3 seasonData[24];
 vec4 seasonSample(ivec2 cell) {
@@ -238,7 +241,15 @@ vec3 sky(vec3 r){
     float mu=clamp(dot(r,sun),-1.,1.);
     vec3 rayleigh=zenith()*(.75+.75*mu*mu);
     vec3 air=mix(horizon(),rayleigh,1.-exp(-max(0.,r.y)*4.));
-    return air+sunlight()*(.037*phase(mu)+12.*smoothstep(.999975,.999995,mu));
+    vec3 clearSky=air+sunlight()*(.037*phase(mu)+12.*smoothstep(.999975,.999995,mu));
+    if(overcast<=0.) return clearSky;
+    // World-direction cloud deck. Fade octaves near the horizon to avoid shimmer.
+    vec2 q=3.5*r.xz/max(.065,r.y+.12);
+    float cloud=.54*noise(q)+.27*noise(q*2.03)+.13*noise(q*4.1)+.06*noise(q*8.2);
+    float low=exp(-abs(r.y)*7.);
+    vec3 layer=mix(vec3(.17,.21,.285)*(.12+2.2*cloud*cloud),horizon(),low);
+    layer+=vec3(.48,.25,.11)*pow(max(0.,mu),16.)*low*(1.4-cloud);
+    return mix(clearSky,layer,overcast*smoothstep(-.05,.04,r.y)*smoothstep(-.03,.11,sun.y));
 }
 // Broad hemispherical irradiance, including approximate diffuse ground return.
 vec3 indirect(vec3 n){
@@ -285,10 +296,11 @@ vec3 aerial(vec3 world,vec3 colourIn,float dist){
     vec3 ray=(world-eye)/max(.001,dist);
     float dy=clamp((world.y-eye.y)/55.,-8.,8.);
     float density=exp(-eye.y/55.)*(abs(dy)<.001 ? 1. : (1.-exp(-dy))/dy);
+    density*=mix(1.,mix(.13,1.13,smoothstep(0.,79.,dist)),overcast);
     float transmission=exp(-(airDensity>0. ? airDensity : (woodland ? .010 : .0026))*dist*density);
-    float scatter=.026*phase(clamp(dot(ray,sun),-1.,1.));
+    float scatter=.026*(1.-.93*overcast)*phase(clamp(dot(ray,sun),-1.,1.));
     vec3 air=horizon()+sunlight()*scatter;
-    if(sun.y>0. && sun.y<.35 && dist>1.){
+    if(overcast<.98 && sun.y>0. && sun.y<.35 && dist>1.){
         float stepLength=min(96.,dist)/8.;
         float shade=0.;
         for(int i=0;i<8;i++){
@@ -448,6 +460,13 @@ vec3 surfaceColour(){
 }
 vec4 plume();
 void main(){
+    if(mode==18){
+        vec2 uv=gl_FragCoord.xy/lens.xy;
+        vec4 ui=texture(sheet,vec2(uv.x,1.-uv.y));
+        vec3 world=texture(radiance,uv).rgb;
+        outputColour=vec4(mix(world,ui.rgb,ui.a),1.);
+        return;
+    }
     if(mode==16){
         vec3 x=max(vec3(0.),sceneExposure*texelFetch(radiance,ivec2(gl_FragCoord.xy),0).rgb);
         // Linear midtones, continuous shoulder for highlights.
@@ -547,6 +566,11 @@ void main(){
         vec2 uv=passCoord.xy;
         float r=length(uv);
         if(r>1.) discard;
+        if(kind==9 || kind==10){
+            float a=(1.-smoothstep(.16,1.,r))*passCoord.z;
+            outputColour=vec4(kind==9 ? vec3(.91,.95,1.) : vec3(.24,.275,.30),a);
+            return;
+        }
         float age=particleInfo.x;
         if(kind==4 || kind==6 || kind==7){
             vec3 tint=kind==6 ? mix(vec3(1.,.85,.54),vec3(.79,.32,.075),age*4.) : vec3(.19,.155,.114);
@@ -695,12 +719,20 @@ void main(){
         vec3 stone=groundMap(p,dx,dy,.46,7.);
         vec3 mud=groundMap(p,dx,dy,.88,5.);
         vec3 frost=groundMap(p,dx,dy,.68,0.);
-        float cover=smoothstep(.06,.94,snow+.45*(earth.r-.43)+.22*micro*(grain.b-.5));
+        float cover=smoothstep(.16,.80,snow+.62*(earth.r-.43)+.51*micro*(grain.b-.5));
         vec3 grit=groundMap(p,dx,dy,1.45,2.);
         vec3 soil=mix(.96*mud,mix(earth,grit,.53),dry);
-        soil*=.79+.52*grit.r;
+        soil*=.76+.68*grit.r;
+        // Break up smooth tyre grooves with smaller world-anchored grains.
+        if(micro>0.) {
+            vec3 clod=groundMap(p,dx,dy,2.23,10.);
+            float broken=(clod.b-.54)*micro;
+            soil*=1.+broken*.69;
+            wet-=broken*.55;
+            n=normalize(n+vec3(clod.x-.5,0.,clod.y-.5)*.64*micro);
+        }
         if(kind==38) soil=mix(stone,earth,.32);
-        vec3 ice=vec3(.79,.84,.89)+.25*(frost-.6)+.085*(stone-.42);
+        vec3 ice=vec3(.79,.84,.89)+.41*(frost-.6)+.16*(stone-.42);
         puddle=seasonal ? 0. : smoothstep(.35,.87,wet+.38*(.48-mud.r))*(1.-cover);
         materialRoughness=mix(.79,.19,puddle);
         albedo=mix(soil,ice,cover)*(1.-.30*puddle)*(.91+.18*grain.b);

@@ -18,6 +18,18 @@
     "obstacles": "core.obstacles"
   },
   "definitions": {
+    "winter_still": {"kind": "resource", "path": "scenes/winter.jpg"},
+    "winter_track": {
+      "kind": "menu_scene", "name": "Winter patrol",
+      "preview": "core.winter_still",
+      "terrain": "core.atlas", "trees": "core.trees", "vehicle": "core.carrier",
+      "seed": 417, "extent_m": 96, "bend_m": 9.9, "road_half_m": 2.44, "rut_m": 0.088,
+      "snow": 0.94, "relief_m": 0.53, "flakes": 440,
+      "hour": 17.23, "exposure": 0.94, "sun_rotation": -1.20, "overcast": 1,
+      "visibility_m": 810, "loop_s": 100, "wind": 0.46, "idle": 0.48,
+      "track.camera": "0 1.12 2.37 0 -0.055 -0.105",
+      "track.vehicle": "0 9.75 1.16 -16.9 2.35 0"
+    },
     "plain_item": {
       "kind": "item",
       "name": "Notebook",

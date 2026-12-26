@@ -128,7 +128,7 @@ protected:
         opaque.create(host,depth,w,h);
         opaque.change(cmd,read);
     }
-    void beginPass(vk::Extent2D area,vk::ImageView depthView,Image* target=nullptr,bool clear=true) {
+    void beginPass(vk::Extent2D area,vk::ImageView depthView,Image* target=nullptr,bool clear=true,bool retainDepth=false) {
         endPass();
         vk::RenderingAttachmentInfo ds(depthView,depthTarget),out;
         ds.loadOp=clear ? vk::AttachmentLoadOp::eClear : vk::AttachmentLoadOp::eLoad;
@@ -146,6 +146,7 @@ protected:
             out.storeOp=vk::AttachmentStoreOp::eStore;
             info.setColorAttachments(out);
         }
+        if(retainDepth) ds.loadOp=vk::AttachmentLoadOp::eLoad;
         cmd.beginRendering(info);
         cmd.setViewport(0,vk::Viewport(0,0,float(area.width),float(area.height),0,1));
         cmd.setScissor(0,rect);
@@ -165,21 +166,23 @@ protected:
         beginPass(size,*z.view,&scene,false);
     }
 public:
-    std::vector<Byte> capture(int w,int h) {
-        if(size!=vk::Extent2D(uint32_t(w),uint32_t(h))) throw std::runtime_error("Vulkan capture dimensions");
+    std::vector<Byte> capture(int w,int h,Image* composed=nullptr) {
+        Image& output=composed ? *composed : colour;
+        if(output.extent.width!=uint32_t(w) || output.extent.height!=uint32_t(h)) throw std::runtime_error("Vulkan capture dimensions");
         if(!recording) start();
         endPass();
-        colour.change(cmd,src);
+        output.change(cmd,src);
         std::vector<Byte> pixels(std::size_t(w)*h*4);
         readback.allocate(host,pixels.size(),vk::BufferUsageFlagBits::eTransferDst);
-        cmd.copyImageToBuffer(*colour.handle,src,*readback.handle,
-            vk::BufferImageCopy(0,0,0,{Aspect::eColor,0,0,1},{},colour.extent));
+        cmd.copyImageToBuffer(*output.handle,src,*readback.handle,
+            vk::BufferImageCopy(0,0,0,{Aspect::eColor,0,0,1},{},output.extent));
         submit();
         wait();
         std::memcpy(pixels.data(),readback.mapped,pixels.size());
         return pixels;
     }
-    void present(int width,int height,int x,int y) {
+    void present(int width,int height,int x,int y,Image* composed=nullptr) {
+        Image& output=composed ? *composed : colour;
         if(!recording) return;
         endPass();
         workStats.mode=host.modeName();
@@ -193,7 +196,7 @@ public:
         if(r==vk::Result::eErrorOutOfDateKHR) { host.extent=vk::Extent2D{}; submit(); return; }
         if(r!=vk::Result::eSuccess && r!=vk::Result::eSuboptimalKHR) throw std::runtime_error("Cannot acquire Vulkan window");
         auto window=host.images[i];
-        colour.change(cmd,src);
+        output.change(cmd,src);
         vk::ImageSubresourceRange range(Aspect::eColor,0,1,0,1);
         transition(cmd,window,range,Layout::eUndefined,dst);
         vk::ImageSubresourceLayers plane(Aspect::eColor,0,0,1);
@@ -202,9 +205,9 @@ public:
             cmd.clearColorImage(window,dst,vk::ClearColorValue(std::array<float,4>{0,0,0,1}),range);
             transition(cmd,window,range,dst,dst);
         }
-        vk::ImageBlit blit(plane,{vk::Offset3D{},vk::Offset3D(size.width,size.height,1)},plane,
+        vk::ImageBlit blit(plane,{vk::Offset3D{},vk::Offset3D(output.extent.width,output.extent.height,1)},plane,
             {vk::Offset3D(x,host.extent.height-y,0),vk::Offset3D(host.extent.width-x,y,1)});
-        cmd.blitImage(*colour.handle,src,window,dst,blit,vk::Filter::eLinear);
+        cmd.blitImage(*output.handle,src,window,dst,blit,vk::Filter::eLinear);
         transition(cmd,window,range,dst,Layout::ePresentSrcKHR);
         submit(*host.ready[i]);
         vk::PresentInfoKHR presentInfo(1,&*host.ready[i],1,&*host.chain,&i);

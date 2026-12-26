@@ -509,7 +509,11 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     monitor.dmSize=sizeof(monitor);
     if(EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&monitor))
         std::cout<<"Primary display nominal Hz="<<monitor.dmDisplayFrequency<<std::endl;
+#ifdef TOP_PLAYER
+    auto& device=menu->graphics();
+#else
     gpu::Device device(window);
+#endif
     if(test) return benchmark(window,device,library,release ? &mission : nullptr);
     auto resolve=&device;
 #endif
@@ -694,6 +698,9 @@ void launch(shell::Menu& menu) {
             controls={};
             RAWINPUTDEVICE mouse{1,2,RIDEV_REMOVE,nullptr};
             RegisterRawInputDevices(&mouse,1,sizeof(mouse));
+#ifdef TOP_VULKAN
+            if(menu.device) menu.device->releaseImages();
+#endif
             menu.inGame=false;
             if(fullscreen!=menu.options.full) {
                 fullscreen=menu.options.full;

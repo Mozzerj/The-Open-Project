@@ -15,6 +15,7 @@ struct SessionAssets {
     std::vector<SessionAssets> fleet;
     std::string terrain="assets/terrain.rgb",trees="assets/trees/",survey="assets/maps/meridia.map";
     std::string vehicle="assets/vehicles/btr80.mesh";
+    float overcast=0;
     float landscapeRange=10000,landscapePixels=3,visibilityMetres=10000;
     int landscapeBudget=128;
     // Habitat keys index the survey mask. All distances use world metres.

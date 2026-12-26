@@ -2,7 +2,7 @@
 
 **Automatic Windows setup.** Build.bat runs tools/setup-windows.ps1 before the internal compiler script. Reuse installed tools, install missing system dependencies and keep standalone vcpkg local when bootstrapped. See [setup](WINDOWS.md). Pending native checks include a clean Windows build, reuse without downloads, existing SDK without VULKAN_SDK and recovery after an interrupted install.
 
-**Windows startup.** Build.bat produces one Vulkan game with networking, Server.exe and a clean ZIP. The menu, loading and gameplay share one window. Keep diagnostic launches under tests. Native MSVC, Vulkan window transitions and two-machine checks remain open. See [Windows checks](WINDOWS.md). Menu redesign is deferred.
+**Windows startup.** Build.bat produces one Vulkan game with networking, Server.exe and a clean ZIP. The menu, loading and gameplay share one window. Keep diagnostic launches under tests. Native MSVC, Vulkan window transitions and two-machine checks remain open. See [Windows checks](WINDOWS.md). Home and Settings now support [live or still backgrounds](MENU_SCENES.md). Play and Content retain the existing browser. Verify native startup, audio, focus, cancellation, device reuse and return from gameplay on Windows. No change to M08 status.
 
 The permanent [simulation rule](../AGENTS.md#permanent-design-rules) applies across systems. Full mechanical simulation is optional. Read the [hybrid follow-up](results/m08-hybrid-followup.md) and [vehicle authoring guide](PACKAGES.md#tracks-and-articulated-ground-vehicles). Keep stock in production. The owner approved conditional promotion once all gates pass. The stress gate remains open. Rebuild all native targets together and keep experimental v1 slots with the v1 binaries. Test v2 in separate slots.
 

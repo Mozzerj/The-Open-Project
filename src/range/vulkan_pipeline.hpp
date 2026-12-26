@@ -111,7 +111,7 @@ struct Pipelines {
         std::array<vk::WriteDescriptorSet,10> writes;
         writes[0]={set,0,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&block};
         std::array<vk::DescriptorImageInfo,9> textures;
-        vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*clamp,*linear,*linear,*nearest,*linear};
+        vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*clamp,*linear,*linear,values.mode==18 ? *clamp : *nearest,*linear};
         for(uint32_t i=0;i<9;++i) {
             textures[i]={samplers[i],*maps[i]->view,read};
             writes[i+1]={set,i+1,0,1,vk::DescriptorType::eCombinedImageSampler,&textures[i]};

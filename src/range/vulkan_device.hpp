@@ -181,6 +181,17 @@ struct Device {
             if((mask&(1u<<i)) && (types.memoryTypes[i].propertyFlags&flags)==flags) return i;
         throw std::runtime_error("No compatible Vulkan memory type");
     }
+    // Give the window back to native painting without losing the device,
+    // surface, queues or cached pipeline data. Only called at UI boundaries.
+    void releaseImages() {
+        if(!chain) return;
+        (void)vkDeviceWaitIdle(device);
+        ready.clear();
+        images.clear();
+        chain.reset();
+        extent=vk::Extent2D{};
+        previousDisplay=0;
+    }
     bool resize(vk::Extent2D size) {
         auto caps=physical.getSurfaceCapabilitiesKHR(*surface);
         extent=caps.currentExtent.width==UINT32_MAX ? size : caps.currentExtent;

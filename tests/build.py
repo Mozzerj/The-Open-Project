@@ -23,7 +23,7 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
-    if name in ("fleet", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "landscape_vk", "Ridge"):
+    if name in ("fleet", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "menu_vulkan", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -156,6 +156,8 @@ if __name__ == "__main__":
         run(sys.executable, "tests/vulkan_shaders.py")
         vk = build("range_vk", "tests/range_gl.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
         subprocess.run([vk, out / "ridge-vk.ppm"], cwd=root, check=True, timeout=480)
+        menu = build("menu_vulkan", "tests/menu_vulkan.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
+        subprocess.run([menu], cwd=root, check=True, timeout=180)
         if args.island:
             sweep = build("landscape_vk", "tests/landscape.cpp", "-DTOP_VULKAN", "-Ibuild",
                           "-lvulkan", "-l:libcairo.so.2")

@@ -10,11 +10,21 @@ class Renderer : public FrameCommands, private SurfaceData {
     Buffer fixedStore,treesStore;
     Buffer &fixed,&trees;
     std::array<Buffer,treeGroups> locations;
+    // A forest is immutable for the renderer lifetime. Regional pages have
+    // independent residency and must still be evaluated when streaming.
+    struct View {
+        Vec eye,forward,right,sun;
+        float aspect,zoom;
+        bool operator==(const View&) const=default;
+    };
+    std::optional<View> lastView;
     Buffer actors,local,sprites,portraitMesh,zero;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
     bool grid{};
     unsigned meterVersion{};
+    Image composite,menuDepth,menuText,frozen;
+    bool baked{};
     Image meterImage,foliage,shadow,terrain,blank,noise,density,curl,inventoryImage,cardImage,promptImage;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
@@ -54,7 +64,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
         if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,&opaque,&noise,&density,&curl,&terrain,
-                                pass==Pass::resolve ? &scene : &blank,forest ? &foliage : &terrain});
+                                mode==18 ? &colour : pass==Pass::resolve ? &scene : &blank,forest ? &foliage : &terrain});
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
@@ -329,7 +339,7 @@ public:
     }
     ~Renderer() { if(pending) (void)vkDeviceWaitIdle(d); }
     uint64_t omittedLightFrames() const { return skipped; }
-    void draw(const RenderFrame& f,int width,int height) {
+    void draw(const RenderFrame& f,int width,int height,bool fixedPreview=false) {
         if(width<=0 || height<=0) return;
         start();
         counters={};
@@ -339,12 +349,15 @@ public:
         u=Params{};
         u.gridRange=grid;
         u.woodland=forest!=nullptr;
-        u.airDensity=f.scenery ? 3.912f/assets().visibilityMetres : 0;
+        u.overcast=assets().overcast;
+        u.airDensity=(f.scenery || u.overcast>0) ? 3.912f/assets().visibilityMetres : 0;
         stream(f);
         u.eye=p.camera();
-        if(forest) {
+        View current{u.eye,p.gaze(),p.earAxis(),f.lighting.sunlight(),float(width)/height,p.observing?Player::zoom:1.f};
+        if(forest && (assets().regional || lastView!=current)) {
+            lastView=current;
             ScopeTime timerScope{workStats.visibility};
-            place(u.eye,p.gaze(),p.earAxis(),float(width)/height,f.lighting.sunlight(),p.observing ? Player::zoom : 1.f);
+            place(current.eye,current.forward,current.right,current.aspect,current.sun,current.zoom);
             for(int i=0;i<treeGroups;++i) {
                 auto& list=groups[i].placements;
                 if(!list.empty()) locations[i].upload(host,list.data(),list.size()*sizeof(ParticleSprite));
@@ -393,12 +406,30 @@ public:
         }
         auto& fx=volume ? smoke.sprites : f.fx.particles;
         sprites.upload(host,fx.data(),fx.size()*sizeof(ParticleSprite));
-        beginPass(size,*z.view,&scene);
+        // Only an explicitly immutable preview may retain the opaque HDR
+        // pass and depth test between frames. Moving tracks take the full path.
+        if(!fixedPreview) baked=false;
+        if(fixedPreview && (frozen.extent.width!=size.width || frozen.extent.height!=size.height)) {
+            frozen.create(host,hdr,size.width,size.height,Usage::eColorAttachment|Usage::eTransferSrc);
+            baked=false;
+        }
+        if(!baked) beginPass(size,*z.view,fixedPreview ? &frozen : &scene);
         auto view=[&](float zoom,float radius){
             u.lens={width*.5f,height*.5f,radius};
             u.halfFovTan=.62f/zoom;
-            drawBatch(Pass::sky,2);
-            world(Pass::solid);
+            if(!baked) {
+                drawBatch(Pass::sky,2);
+                world(Pass::solid);
+            }
+            if(fixedPreview) {
+                endPass();
+                if(!baked) frozen.change(cmd,src);
+                baked=true;
+                scene.change(cmd,dst);
+                vk::ImageSubresourceLayers plane(Aspect::eColor,0,0,1);
+                cmd.copyImage(*frozen.handle,src,*scene.handle,dst,vk::ImageCopy(plane,{},plane,{},scene.extent));
+                beginPass(size,*z.view,&scene,false);
+            }
             if(f.fx.soft) copyDepth();
             if(volume) drawBatch(Pass::smoke,10);
             drawBatch(Pass::sprites,6,nullptr,6,0,nullptr,uint32_t(fx.size()));
@@ -421,7 +452,7 @@ public:
         endPass();
         mark();
         scene.change(cmd,read);
-        beginPass(size,*z.view,&colour);
+        beginPass(size,*z.view,&colour,true,fixedPreview);
         drawBatch(Pass::resolve,16);
         if(p.observing) {
             u.instrument={f.bearing,f.distance,diameter};
@@ -439,6 +470,30 @@ public:
             }
             drawBatch(Pass::resolve,8,nullptr,3,0,&cardImage);
         }
+    }
+    void finishPreview(bool releaseUploads=false) {
+        if(recording) submit();
+        wait();
+        if(releaseUploads) {transfers.clear(); transferCount=0;}
+    }
+    // Composite a cached native-resolution label sheet over the last resolved
+    // world image. UI-only changes never resubmit scenery or read pixels back.
+    std::vector<Byte> captureMenu(int width,int height) { return capture(width,height,&composite); }
+    void menu(int width,int height,const Byte* labels) {
+        if(!recording) start();
+        endPass();
+        uint32_t w=width,h=height;
+        if(composite.extent.width!=w || composite.extent.height!=h) {
+            composite.create(host,rgba,w,h,Usage::eColorAttachment|Usage::eTransferSrc);
+            menuDepth.create(host,depth,w,h,Usage::eDepthStencilAttachment);
+        }
+        if(labels) paint(menuText,w,h,labels);
+        colour.change(cmd,read);
+        menuDepth.change(cmd,depthTarget);
+        beginPass({w,h},*menuDepth.view,&composite);
+        u.lens={float(width),float(height),0};
+        drawBatch(Pass::resolve,18,nullptr,3,0,&menuText);
+        present(width,height,0,0,&composite);
     }
     void resume() {
         if(!recording) start();

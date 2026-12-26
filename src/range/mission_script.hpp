@@ -8,6 +8,7 @@
 #include <string>
 
 namespace top::range {
+std::string sceneTracks(const std::string& source);
 inline constexpr size_t maxProgressBytes=256*1024;
 struct MissionProgram {
     std::string name,source;

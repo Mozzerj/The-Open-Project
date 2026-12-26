@@ -11,6 +11,14 @@ preferences and retain one window through menus, loading and play. Keep
 diagnostic launchers and benchmark fixtures separate from distribution.
 
 
+**Menu presentation.** Support both still images and live local package scenes.
+Keep controls at native resolution, independent of background quality and rate.
+A fixed camera is the default. Allow authored movement and a motion switch.
+Continue behind small pages, pause behind large browsers and when inactive.
+Keep scene playback separate from simulation and release it before starting a
+mission. The first composition is a stationary carrier on a snowy, muddy forest
+track at dusk. Prioritise landscape quality and reuse of the game renderer.
+
 ## 1. Game and priorities
 
 Build a complete, free, source-available military simulation sandbox for single-player, hosted co-op and multiplayer, including persistent dedicated worlds. Modern and Cold War combined arms, civilians and command are the starting point. Meridia is the first official island, a fictional northern Baltic setting near Finland with changing seasons on one map. Creators should be able to build a civilian aviation simulation with the same tools.

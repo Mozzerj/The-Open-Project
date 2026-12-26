@@ -319,3 +319,41 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     commands=flags;
 }
 }
+
+namespace top::range {
+// Evaluate only once on the loading worker. No native callbacks, module
+// loader, clock, gameplay bindings or storage. Parse the resulting tracks
+// through the same range checks as authored data before showing anything.
+std::string sceneTracks(const std::string& source) {
+    if(source.size()>65536) throw std::runtime_error("Scene script too large");
+    std::unique_ptr<JSRuntime,decltype(&JS_FreeRuntime)> runtime(JS_NewRuntime(),JS_FreeRuntime);
+    auto rt=runtime.get();
+    if(!rt) throw std::bad_alloc();
+    JS_SetMemoryLimit(rt,8*1024*1024);
+    JS_SetMaxStackSize(rt,256*1024);
+    JS_SetCanBlock(rt,false);
+    auto deadline=Clock::now()+std::chrono::milliseconds(100);
+    JS_SetInterruptHandler(rt,[](JSContext*,void* data){
+        return int(Clock::now()>*static_cast<Clock::time_point*>(data));
+    },&deadline);
+    std::unique_ptr<JSContext,decltype(&JS_FreeContext)> context(JS_NewContext(rt),JS_FreeContext);
+    auto ctx=context.get();
+    if(!ctx) throw std::bad_alloc();
+    auto code=std::string(R"JS((function(){
+        "use strict";
+        for(const name of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"]) delete globalThis[name];
+        delete Math.random;
+        const tracks=Object.create(null);
+        function track(name,keys){tracks[name]=keys.flat().join(" ");}
+)JS")+source+"\nreturn JSON.stringify(tracks);})()";
+    Value result{ctx,JS_Eval(ctx,code.data(),code.size(),"scene.js",JS_EVAL_TYPE_GLOBAL)};
+    if(!JS_IsString(result.v)) throw std::runtime_error("Scene script failed or exceeded budget");
+    size_t len=0;
+    auto text=JS_ToCStringLen(ctx,&len,result.v);
+    if(!text) throw std::runtime_error("Invalid scene track result");
+    std::string out(text,std::min<size_t>(len,65536));
+    JS_FreeCString(ctx,text);
+    if(len>65536) throw std::runtime_error("Too much scene data");
+    return out;
+}
+}
