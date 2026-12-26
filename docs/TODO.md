@@ -1,5 +1,7 @@
 # Ridge follow-up tasks
 
+Historical backlog. Follow the [current design review sequence](MASTER_DESIGN.md) and [handover](HANDOVER.md) before scheduling these tasks.
+
 Open work after the [lighting trial](results/ridge-lighting.md).
 These tasks record gaps and ideas for discussion. Research and agree each
 change with the owner before implementation.

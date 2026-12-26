@@ -1,0 +1,100 @@
+# The Open Project · Master Design v2
+
+26 December 2026 · Approved product direction through Phase 4.8
+
+This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
+
+## 1. Game and priorities
+
+Build a complete, free, source-available military simulation sandbox for single-player, hosted co-op and multiplayer, including persistent dedicated worlds. Modern and Cold War combined arms, civilians and command are the starting point. Meridia is the first official island, a fictional northern Baltic setting near Finland with changing seasons on one map. Creators should be able to build a civilian aviation simulation with the same tools.
+
+When goals compete, prioritise smooth, stable and scalable play, then a complete enjoyable game, creator freedom, a consistent persistent world, realism that changes decisions, presentation and finally content quantity. Keep complexity proportionate to the benefit. Prove the platform with a simple training or free-roam mission and a combined-arms territorial warfare mission towards the end. No mandatory campaign.
+
+| Owner | Responsibility |
+| --- | --- |
+| Engine | Reusable simulation, authority, storage, presentation and public interfaces. Deeper native changes use separate source builds. |
+| Packages | Official and community authors supply content, systems and public APIs through the same tools and permissions. Official examples must be replaceable. |
+| Mission | Select a map, packages, rules and providers. Use sandboxed scripts and permitted world edits. Save changes per campaign while preserving the published map. |
+
+For each switchable system the profile selects disabled or one compatible provider. Extensions may coexist with it. For example, a mission may disable weather, drive an exposed weather API or select a different implementation supplied by a mod. A required capability must resolve before play. Clients cannot change authoritative rules for advantage.
+
+## 2. Performance and scale
+
+Target Windows and Linux on SSD, portable installs and a dedicated server that needs no GPU. Test hosting and playing together. Current minimum target is a Ryzen 7 2700X, GTX 1660 6 GB and **8 GB installed system RAM** at native 1080p, 60 FPS on Standard. Work towards Large on that machine. Recommended target is a Ryzen 5 5600, RTX 3060 and 16 GB RAM at native 1080p, 100 FPS on Large. These are goals requiring measured proof.
+
+| Workload | Players | Active AI | Ground vehicles | Aircraft | Persistent objects | View km |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Small | 1–8 | 30 | 5 | 1 | 2,000 | 3 |
+| Standard | 32 | 100 | 20 | 6 | 10,000 | 5 |
+| Large | 64 | 200 | 50 | 12 | 50,000 | 10 |
+| Stress | 128 | 500 | 150 | 30 | 200,000 | 20 |
+
+These scenarios set no hard population or map limits. Aim for infantry views of 5 km, ground vehicles 8 km and aircraft 20 km, extending to the whole map where practical. Scale presentation fairly. Preserve gameplay accuracy off camera and at distance. Never replace distant participants with statistical outcomes. Long-running campaigns must keep working memory bounded over months and years.
+
+Profile CPU, GPU, memory, storage and scripts under equivalent loads on clients, hosts and headless servers. Record frame and tick times at p50, p95 and p99, worst consecutive misses, simulation backlog, RAM, VRAM, I/O and completed work. Check cold and warm runs, heavy mods and long sessions. The current 100 Hz simulation is an implementation choice. Final pass thresholds beyond the targets above remain open.
+
+## 3. Playing the game
+
+- Characters exist independently of their controller. Missions govern possession, reassignment, disconnection and game-master permissions. Humans and AI share physical limits, injury, equipment, vehicles and interactions.
+- Use a unified body and first-person view. Anchor subtle contextual interactions to the relevant part, with selectable alternatives. Equipment supplies information. Avoid permanent counters, identifiers and markers. Server and mission rules govern third person and prevent seeing through cover.
+- Preserve player choice. Missions can restrict roles, factions and equipment. The base simulation imposes no universal classes, progression gates or unlocks.
+- Support thermal observation, mixed ammunition and repacking, mass and volume, fatigue, medical consequences and vehicle maintenance. Load can affect jumping while ordinary walking speed stays fixed. Hunger and thirst are optional. Exclude sleep, weapon cleaning, weapon wear, reliability failures, jams and manual engine startup from official play.
+- Keep time of day, calendar and weather configurable independently of stable physics timing. Seasons change the same world.
+- Model meaningful internal components and local damage. A damaged engine changes performance through its connections. Repair installed components in place without dismantling or mandatory spares. Destruction may detach an engine or wing. Removable equipment is separate. Avoid simulating every interlocking mechanical part.
+
+## 4. Creator platform
+
+### 4.1 Packages and discovery
+
+Ship core content in the normal build. Discover local Mods and Workshop installs on launch. Mount enabled packages into one virtual Assets hierarchy, for example Assets/Vehicles/Cars. Keep installation separate from activation. Support flexible folders and modular collections. Use stable namespaced IDs for references, independent of paths, and compact resolved handles during play. Declare cross-package references. Apply profile overrides without changing anyone's source files.
+
+### 4.2 Definitions and presets
+
+Offer editable presets, compatible inheritance and saved variants through graphical tools and text. Separate appearance, collision, shared physical materials, anchors, behaviour, effects and sound. A weapon, helmet or vehicle must function before art exists. Provide fallback presentation, explicit collision and interaction geometry, and editable import fitting when a model arrives.
+
+### 4.3 Components and relationships
+
+Any compatible entity may combine reusable components. Use hierarchical tags for discovery and queries. Components declare configuration and instance state. Systems process groups of components. Named, typed inputs and outputs support multiple connections, subassemblies and inherited presets. Connect unambiguous defaults automatically, expose manual wiring and diagnose invalid links before play.
+
+A helicopter can route engine power through a transmission to rotors. Authors tune RPM, fuel and temperature, assign damage volumes and choose consequences for continuous damage and named failures. Distinguish destruction, detachment and removal. Compile links once. Register custom component fields with the same editing, scripting, replication and persistence machinery.
+
+### 4.4 Systems and programming
+
+- Validate the complete declared API of each provider, including types, results and required behaviour. Test behaviour against shared examples. Reject missing or incompatible contracts with the exact reason. Expose clear errors when a requested capability is disabled.
+- Expose ordered events before actions, permitted changes during validation and results afterwards. Authority decides the outcome. Declare server-only, shared and client responsibilities and validate replicated and persistent fields.
+- Prefer events, scheduled updates, dirty data and on-demand work. Reserve fixed ticks for continuous simulation. Keep background and rendering jobs separate. Avoid a script callback per object per frame.
+- Use embedded JavaScript for accessible mission logic with no player installation of Java, Node or a compiler. Keep intensive work in shared C++ systems. Benchmark the current QuickJS-NG path before finalising the runtime. WebAssembly remains a possible advanced option. Restrict scripts to authorised APIs and resource budgets. Downloaded packages cannot load arbitrary native code.
+- Use external code editors with in-game inspection and debugging. Reload validated edits in local preview only, retaining the previous working version on failure. Lock live multiplayer.
+
+### 4.5 Missions
+
+A mission folder contains its scripts, setup, spatial data and small supporting assets. Transfer it on join. Allow UI, images, audio, placements, simple props and variants. Distribute full new classes, maps and system implementations as packages. Missions select what to persist.
+
+Provide a lightweight editor for named positions, routes, areas and volumes. Copy coordinates or write separate spatial data with stable references so moving an area needs no script edit. Expose broad high-level helpers and low-level operations for supported components. Let creators copy a working helper such as an area patrol into an editable script file and tune its behaviour.
+
+Support lobby, load, optional parameter screen and play, including joining in progress. Provide default parameter controls and custom mission UI and HUD. Preserve access to pause and accessibility controls.
+
+### 4.6 Build and runtime
+
+Use one public compiler and catalogue. Keep optional authoring dependencies off player machines. Incrementally prepare changed inputs, generate levels of detail and mipmaps, deduplicate and compress. Allow overrides and warn about costs without arbitrary art limits. Stream independently indexed archives asynchronously with priorities, cancellation and adaptive budgets with manual controls. Keep caches disposable, support safe profile switching without restarting and offer a reduced dedicated install.
+
+Evaluate formats and libraries against representative assets. JSON, glTF, meshoptimizer, KTX2, BC formats, LZ4, Zstandard and Vulkan memory allocation helpers are candidates where relevant. Preserve public behaviour while allowing internals to change.
+
+### 4.7 Integrated Creator
+
+Provide six workspaces covering missions, worlds, assets, package management, simulation inspection and the function library. Use these for official work too. Interoperate with external modelling and code tools. Support 2D and 3D layers, snapping, bulk edits, undo, autosave and manual or rule-based placement. Preview with pause, step, possession, inspection, repeatable seeds and reset. Apply test changes only by choice. Separate permissioned live game-master tools from editing. Collaborative editing can follow later.
+
+Expose autonomous, directed, strict, scripted and passive AI control. Tasks report progress, completion, blockage, recovery or failure with reasons. Creators can query roads, settlements, buildings, rooms and access, inspect knowledge and decision history and test repeatable scenarios. AI acts on what it can perceive or learn. Orders must never disappear silently.
+
+### 4.8 Dependencies, distribution and compatibility
+
+1. Declare required, optional, incompatible and recommended dependencies, including capabilities. Resolve deterministically. Require explicit precedence for conflicting edits and explain unresolved conflicts.
+2. Use semantic package versions. Version APIs, protocols and save formats independently. Activate one version per ID. Record exact versions and fingerprints in a profile lock. Retain protected versions for pinned profiles and campaigns where permitted.
+3. Support Workshop, local installation, trusted community HTTPS repositories and portable offline or LAN use. Check integrity and applicable signatures. Preserve sandbox restrictions regardless of source. No marketplace is required.
+4. Export profiles. On join, offer a temporary server profile, explain missing downloads and seek consent. Match shared content exactly, allow server-only packages and approved local extras, then restore the previous profile on exit.
+5. Allow supported official and compatible ordinary updates automatically. Pin persistent campaigns. Server administrators control activation. Experimental updates require opt-in. External downloads cannot change a running session.
+6. Block incompatible restores and identify missing requirements. Migrate a copy, validate before switching and retain rollback. Document experimental breaks, protect creators' work and deprecate stable APIs with a transition path. Never silently discard state.
+
+## Review sequence
+
+[Phase 5](architecture/WORLD_REVIEW.md) covers world simulation and persistence. Follow with 6 characters, equipment and medical, 7 vehicles and aircraft, 8 physics, destruction and terrain, 9 AI, 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

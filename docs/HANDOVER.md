@@ -1,3 +1,9 @@
+# Design review · 26 December 2026
+
+[Master Design v2](MASTER_DESIGN.md) consolidates approved Phases 1–4.8. [Permanent rules](../AGENTS.md) updated. [Phase 5](architecture/WORLD_REVIEW.md) is open for discussion. Record owner decisions before moving to Phase 6. No implementation authorised by this review.
+
+At baseline `525e7b5c` the existing Linux weather and ground probes passed for `build/Mods bothnia.explore`. These exercise isolated state, terrain, restore and late join. Campaign recovery, long runs, Windows and minimum hardware remain unverified by this review. Earlier implementation notes and outstanding tests follow.
+
 # Terrain collision performance
 
 [Results and Windows follow-up](results/terrain-collision.md) cover the

@@ -1,5 +1,7 @@
 # Decision and coverage register
 
+Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [Phase 5 discussion](WORLD_REVIEW.md) for pending world decisions.
+
 [Design index](README.md) · 23 December 2026 · R001 · Master v0.3
 
 This is a cross-reference for implementation reviews. It records design coverage, not implementation completion. The owner’s latest instruction takes precedence. Preserve confirmed outcomes, expose configurable ones to their designated controller and keep exclusions out. Resolve ambiguities explicitly. The private handbook retains its own ADR identifiers. This register neither renumbers those records nor publishes their source material.

@@ -1,5 +1,7 @@
 # The Open Project engine design · R001
 
+Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [Phase 5 discussion](WORLD_REVIEW.md) for pending world decisions.
+
 23 December 2026 · Engineering proposal against master v0.3 · Source baseline `3d73662`
 
 **Design review, no implementation.** The design has one shared simulation. A user can run it without a window, step it from an editor, or host it alongside a full client. A change in camera, particle budget or network audience must leave the world in the same state for the same accepted inputs. A creator must be able to replace the range mission without recompiling the engine.

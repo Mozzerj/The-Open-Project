@@ -1,5 +1,15 @@
 # The Open Project
 
+## Permanent design rules
+
+Read [Master Design v2](docs/MASTER_DESIGN.md) first. Latest explicit owner corrections win, then the master, accepted engineering decisions and verified behaviour. For unreviewed subjects retain the earlier master with §§17–20 corrections. Flag missing evidence and conflicts. Keep accepted requirements, proposals and measured implementation status distinct. Record accepted changes in the master and update the handover.
+
+- Honour the current design phase. Research and discussion authorise documentation only. The owner decides player experience, creator freedom, scope and material trade-offs. Within agreed work choose simple technical details, libraries, tests and layouts using evidence. Bring back material changes before coding. Avoid repeat approvals for routine choices.
+- Keep one simulation authority across solo, hosted and dedicated play. Apply behaviour by capability across characters and vehicles. A camera, distance, client interest or graphics budget must never change outcomes. Optimise sleeping or deferred work only with equivalent wake-up and results. Make AI task results and failure reasons observable.
+- Use the same public tools, virtual Assets hierarchy and validated contracts for official work and mods. Resolve one provider per enabled replaceable system. Allow extensions and explicit disabled states. Reject incompatible dependencies, incomplete APIs and ambiguous overrides with actionable reasons. Preserve sources and existing saves. Lock sessions, validate migrations on copies and provide rollback.
+- Keep mission code sandboxed, authority checked and resource bounded. No downloaded native extensions. Offer downloads with consent. Restrict live edits to local preview. Preserve offline use.
+- Examine performance down to small recurring costs. Start with redundant work, allocation, copying, data locality, compact sparse state, shared definitions, incremental updates and streaming. Measure before adding parallelism, SIMD, GPU work or complexity. Check total cost including contention, spikes, memory and I/O against the workloads in §2. Report equivalent completed work, settings, revision, hardware and regressions. Preserve correctness and fairness. Never infer target hardware performance from a proxy.
+
 ## Simple is best
 
 Give every hand-written source file a short header explaining its job, who uses it and why, and which dependencies it uses and why. Keep these notes current when ownership changes. Explain non-obvious decisions inline. For formats without comments use adjacent documentation.
