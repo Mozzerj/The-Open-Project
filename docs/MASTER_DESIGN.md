@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved product direction through Phase 7
+26 December 2026 · Approved product direction through Phase 8
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -225,6 +225,44 @@ Model local airflow and forces on individual surfaces, mass distribution, extern
 
 See the [vehicle review](architecture/VEHICLE_REVIEW.md) for evidence and implementation gaps. The current seat and placement limits are not product limits.
 
+## 8. Physics, destruction and terrain
+
+### 8.1 Shared physical behaviour
+
+Use one physical world for characters, AI, vehicles, construction and movable objects. Retain Jolt as the current baseline. Give physical bodies appropriate mass, centre of mass, inertia, friction, restitution, collision geometry, constraints and buoyancy. Use simple shapes where they preserve behaviour. Account for fast and rotating objects crossing thin obstacles, stable stacking and conservation of motion. Support hinges, springs, ropes, towing, winches, sling loads and movement inside moving vehicles.
+
+Let supported stationary bodies sleep. Wake them when contact, support, terrain, attachments, fluid conditions or forces change. Keep outcomes independent of the camera and distance. Expose the same physical operations and queries to creators.
+
+### 8.2 Connected sections
+
+Use the same destruction rules for every applicable asset, including buildings, bridges, vehicles, trees, fences and player constructions. Creator supports manual section boundaries, automatic generation and editing generated results. Allow finer divisions around openings, joints and flight surfaces. Keep intact sections grouped until separation. Allow local deformation and functional damage without mandatory separation. A physical break transfers attached parts and contents once under §7.4.
+
+### 8.3 Structural support and openings
+
+Distinguish surface marks, local breaches, partial collapse and complete collapse. Reassess affected supports after damage, construction, excavation or loss of ground contact. Account for remaining supports and spans. A room may fail while adjoining rooms remain usable. Floors, roofs and bridges can fall in sections. Player-built and map-authored structures obey identical rules.
+
+Use actual clearance for sight, projectile passage, movement and climbing through openings. Support breakable glass, detachable doors, movable or damageable furniture and falling trunks and branches. Keep physical obstruction and visibility consistent across human and AI queries.
+
+### 8.4 Persistent rubble and clearance
+
+Simulate consequential debris as it falls. Let cosmetic fragments expire. Preserve significant settled rubble as solid, walkable or obstructing geometry. Combine resting shapes only where that preserves gaps, support, cover, identities and later movement. Allow suitable vehicles, winches and equipment to move debris, fallen trees and detached components within physical limits.
+
+Invalidate obstructed routes promptly and update affected navigation when new paths open. Keep changed geometry, moving pieces, hazards and clearances consistent through streaming, late joins and saves. Apply mission retention policies under §5.3. Presentation budgets cannot erase physical obstacles.
+
+### 8.5 Terrain and materials
+
+Support editable material layers with relevant properties for grip, compaction, deformation, absorption, drainage, freezing, breakage, flammability and sound. Define excavation depth and suitable tools by material. Expose underlying layers as the surface changes. Keep local height edits for ditches, embankments, trenches, craters and damaged roads. Initially use separately authored solid geometry for caves, bunkers, tunnels and overhangs.
+
+Share changes across collision, traction, AI, rendering and persistent state, including tile boundaries. Physical deformation and cosmetic crater effects remain independently configurable. Visual depth alone provides no cover. Allow natural recovery of vegetation and terrain on configured timescales. Constructed infrastructure requires deliberate repairs even if vegetation grows over it.
+
+### 8.6 Environmental effects
+
+Keep pressure, individual gameplay fragments and cosmetic particles separate. Obstructions and enclosed spaces affect outcomes. Limit fire spread locally by default. Let missions disable spread or enable wider forest fires with explicit performance budgets. Account for fuel, moisture, rain, wind and vegetation. Support vehicle and building fires and persistent burnt surfaces.
+
+Use shared smoke and dust conditions for gameplay visibility with appropriate sensor responses. Graphics quality cannot reveal what the simulation obscures. Wind affects vegetation, airborne particles and suitable bodies and loads. Support swimming, submersion, buoyancy, water entry, resistance, flooding and drainage. Detailed waves are lower priority.
+
+See the [physics review](architecture/PHYSICS_REVIEW.md) for sources and verification scenarios.
+
 ## Review sequence
 
-[Phase 8](architecture/PHYSICS_REVIEW.md) covers physics, destruction and terrain. Follow with 9 AI, 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+[Phase 9](architecture/AI_REVIEW.md) covers artificial intelligence. Follow with 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

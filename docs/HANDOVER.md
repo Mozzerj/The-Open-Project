@@ -1,6 +1,8 @@
 # Design review · 26 December 2026
 
-[Master Design v2](MASTER_DESIGN.md) covers Phases 1–7. Section 7.4 requires independent destruction of parts and sub-sections, including flight surfaces and wing sections. [Phase 8](architecture/PHYSICS_REVIEW.md) is open for discussion. Record owner decisions before Phase 9. No gameplay implementation authorised by this review.
+[Master Design v2](MASTER_DESIGN.md) covers Phases 1–8, including all six physics recommendations and eight follow-up decisions. [Phase 9](architecture/AI_REVIEW.md) is open for discussion. Record decisions before Phase 10. No gameplay implementation authorised by this review.
+
+At `2525d3ae` the existing Linux package parity and range regressions passed, including waypoint movement and group hold. Source, tests and assets were unchanged from `4482cd4f`. Current steering can skip unavailable characters without a task status. Detours, group completion, AI scale and Windows have not been verified by this review.
 
 At `8c66957a` the existing Linux weather and ground probes against `build/Mods bothnia.explore` and the range regression passed. Source, tests and assets were unchanged from the prior review baseline. These cover existing soil, weather, object and vehicle behaviour. Sectional destruction, building collapse, Windows and minimum hardware remain unverified.
 

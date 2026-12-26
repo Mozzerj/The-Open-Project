@@ -1,6 +1,6 @@
 # Content, tools and permissions
 
-Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [Phase 5 evidence](WORLD_REVIEW.md), [Phase 6 evidence](CHARACTER_REVIEW.md) [Phase 7 evidence](VEHICLE_REVIEW.md) and [Phase 8 discussion](PHYSICS_REVIEW.md).
+Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 9 discussion](AI_REVIEW.md).
 
 [Design index](README.md) · Proposed contract · §§2–4, 6–9, 11–16, 20
 

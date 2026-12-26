@@ -1,6 +1,6 @@
 # Phase 8 · Physics, destruction and terrain
 
-26 December 2026 · Discussion draft. [Master Design v2](../MASTER_DESIGN.md) governs Phases 1–7. Individual parts and sections can already separate under the approved design. The methods and gameplay defaults below await review. No dependency or implementation change is authorised.
+26 December 2026 · Research record. [Master Design v2 §8](../MASTER_DESIGN.md) includes all six recommendations and eight follow-up decisions. Technical trials remain subject to verification. No dependency or implementation change is authorised.
 
 ## What should happen
 
@@ -44,7 +44,7 @@ Store physical height edits for ditches, trenches, craters and damaged roads. Te
 
 Keep pressure, individual gameplay fragments and cosmetic particles separate. Account for obstruction and enclosed spaces. Limit fire spread by material, local conditions and mission settings. Use shared smoke density and wind for gameplay visibility with sensor-specific responses. Graphics settings control presentation only. Save active hazards and support changes, and replicate authoritative outcomes. Scale cosmetic detail first. Expose explicit mission policies for debris retention without silently deleting important obstacles.
 
-## Open decisions and suggested defaults
+## Original discussion points
 
 1. Offer automatic editable break sections plus manual authoring. Use smaller sections around openings and control surfaces.
 2. Permit local breaches large enough to see or move through according to actual clearance.

@@ -1,6 +1,6 @@
 # The Open Project engine design · R001
 
-Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [Phase 5 evidence](WORLD_REVIEW.md), [Phase 6 evidence](CHARACTER_REVIEW.md) [Phase 7 evidence](VEHICLE_REVIEW.md) and [Phase 8 discussion](PHYSICS_REVIEW.md).
+Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 9 discussion](AI_REVIEW.md).
 
 23 December 2026 · Engineering proposal against master v0.3 · Source baseline `3d73662`
 
