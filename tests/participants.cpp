@@ -145,10 +145,28 @@ int main() {
     source.write(81,25,{-20,321,101});
     send(1,{0,0,79,79},true);
     assert(remote.tiles==source.tiles && remote.changed.contains(0));
-    ++source.revision;
+    source.publish();
     source.write(80,23,{});
     source.write(81,25,{15,234,432});
     send(1,source.changed.at(1),false);
     assert(remote.tiles==source.tiles);
+    source.publish();
+    source.write(81,25,{});
+    source.publish();
+    for(int tile:source.published) send(tile,source.changed.at(tile),false);
+    assert(remote.tiles.empty());
+    // The slow guest starts behind the window, then consumes consecutive batches.
+    for(int i=0;i<12000;++i) s.contacts.add({float(i),0,0},Surface::steel);
+    size_t cursor=0;
+    while(cursor<s.contacts.total()) {
+        lan::Packet batch;
+        batch.effects(s,cursor);
+        lan::Packet receive(batch.words.data(),int(batch.words.size()*4));
+        size_t position{};
+        receive.effects(view,position);
+        receive.finish();
+        assert(position==cursor);
+    }
+    assert(view.contacts.total()==s.contacts.total() && view.contacts.entries==s.contacts.entries);
     std::cout<<"PASS guest combat, kit, stale revision, treatment, soil baseline and edits"<<std::endl;
 }

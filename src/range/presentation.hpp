@@ -219,7 +219,11 @@ public:
 #ifdef TOP_VULKAN
     void present(int w,int h,int x,int y) { active->present(w,h,x,y); rotate=bool(secondary); }
 #endif
-    RenderStats stats(bool memory=false) const { return active->stats(memory); }
+    RenderStats stats(bool memory=false) const {
+        auto result=active->stats(memory);
+        if(memory && landscape) landscape->sample(result);
+        return result;
+    }
     void meter(const Meter& m) { active->meter(m); }
     auto omittedLightFrames() const { return primary.omittedLightFrames()+(secondary ? secondary->omittedLightFrames() : 0); }
     auto capture(int width,int height) { return active->capture(width,height); }

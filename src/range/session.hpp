@@ -116,6 +116,7 @@ public:
     Nearby nearby() const { return interactionFocus(true).nearby; }
     Result lastTransfer() const { return state_.lastTransfer; }
     bool crateInReach() const { return state_.crateInReach(world_,geometry_); }
+    const BufferUsage& impactMemory() const {return state_.contacts.memory;}
     ContactView contacts() const { return state_.contacts.view(); }
     void reloadPreview(World& world,std::shared_ptr<const MissionProgram> replacement) {
         if(&world!=&world_) throw std::logic_error("Preview world mismatch");
@@ -144,7 +145,7 @@ public:
             } else
 #endif
             {
-                if(tape_ && (input.keys&reset)) tape_->beforeReset(state_.contacts,state_.actors,state_.health);
+                if(tape_ && (input.keys&reset)) tape_->beforeReset(state_.actors,state_.health);
                 if(!state_.tick(world_,geometry_,input,orders)) return false;
                 if(tape_) tape_->record(input,state_,orders);
             }

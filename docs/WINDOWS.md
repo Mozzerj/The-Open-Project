@@ -48,6 +48,12 @@ and any software limiter. Vulkan prefers Mailbox with a 120 Hz ceiling.
 FIFO fallback uses the display queue for pacing. See the
 [measurement notes](results/mobility-pacing.md) before comparing logs.
 
+## M02 retention check
+
+The launcher runs the retention regression automatically before packaging. Look for `PASS M02 repeated sessions, delayed readers, saturation and terrain retention` in Windows-Test.log. A standalone run from an x64 Visual Studio developer shell uses `python tests/build.py --m02`. For a separate desktop diagnostic overhead comparison use `python tests/build.py --m01` in the same shell. It prints paired headless results and uses disposable files.
+
+See [M02](results/m02.md) for the additional Performance.csv memory columns and the scope of each measurement. LAN builds must match on both ends.
+
 ## Automatic benchmark
 
 From PowerShell in the repo root, run `git pull --ff-only` and then

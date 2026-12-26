@@ -1,6 +1,7 @@
 // Wheel and foot contacts update this ground state. The terrain renderer reads the resulting ruts.
 // Material profiles set ground response. Sparse tiles allocate samples only where the ground changes.
 #pragma once
+#include "../engine/core/memory.hpp"
 #include "animation.hpp"
 #include "weather.hpp"
 #include <map>
@@ -95,7 +96,36 @@ struct Soil {
         weather.begin(area.climate);
     }
     std::map<int,Tile> tiles;
+    BufferUsage nodeUsage;
+    // Count sparse payloads incrementally. Sampling must never scan campaign history.
+    void storeNode(int key,int index,SoilNode value) {
+        auto& tile=tiles[key];
+        using Node=std::pair<int,SoilNode>;
+        auto live=nodeUsage.live-tile.nodes.size()*sizeof(Node);
+        auto reserved=nodeUsage.reserved-tile.nodes.capacity()*sizeof(Node);
+        tile.set(index,value);
+        if(tile.nodes.empty()) tiles.erase(key);
+        else {
+            live+=tile.nodes.size()*sizeof(Node);
+            reserved+=tile.nodes.capacity()*sizeof(Node);
+        }
+        nodeUsage.observe(live,reserved);
+    }
     std::map<int,Dirty> changed;
+    // Keep random access for render and collision readers. Publish only this
+    // commit's distinct keys to the host, including clears of the final node.
+    std::vector<int> writing,published;
+    void mark(int key,int x,int z) {
+        auto& b=changed[key];
+        if(b.revision!=revision+1) writing.push_back(key);
+        b.include(x,z,revision+1);
+    }
+    void publish() {
+        published.clear();
+        if(writing.empty()) return;
+        published.swap(writing);
+        ++revision;
+    }
     // Collision consumes only bed depth. Keep visual and network revisions intact.
     // Remember the previous edit so a reader missing an update can resample safely.
     struct BedEdit : Dirty {
@@ -198,8 +228,7 @@ struct Soil {
         auto old=entry(tile,offset);
         if(n==old) return;
         if(n.snow) prints.insert(std::uint64_t(tile)*side*side+offset);
-        tiles[tile].set(offset,n);
-        if(tiles.at(tile).nodes.empty()) tiles.erase(tile);
+        storeNode(tile,offset,n);
         int x=offset%side,z=offset/side;
         if(old.depth!=n.depth && regional()) {
             // The positive tile owns each seam. Mirror only the shared samples
@@ -214,7 +243,7 @@ struct Soil {
                         markBed(k,x+dx*side+(col==w-1 && x==side-1),z+dz*side+(row==w-1 && z==side-1));
                 }
         }
-        changed[tile].include(x,z,revision+1);
+        mark(tile,x,z);
     }
     SoilNode sample(Vec p) const {
         if(area.column(p.x,p.z)) {
@@ -287,13 +316,12 @@ struct Soil {
         if(value==old) return;
         if(value.snow) prints.insert(key(x,z)*side*side+index(x,z));
         int owner=key(x,z);
-        tiles[owner].set(index(x,z),value);
-        if(tiles.at(owner).nodes.empty()) tiles.erase(owner);
+        storeNode(owner,index(x,z),value);
         for(int dz=0;dz<=(z%side==0);++dz) for(int dx=0;dx<=(x%side==0);++dx) {
             int k=key(x-dx,z-dz);
             int i=x%side+dx*side,j=z%side+dz*side;
             if(value.depth!=old.depth) markBed(k,i,j);
-            changed[k].include(i,j,revision+1);
+            mark(k,i,j);
         }
     }
     static int compress(SoilNode& n,SoilProfile soil,float pressure,float step,float sliding) {
@@ -469,6 +497,7 @@ struct Soil {
             unsigned id=get();
             if(id==0xffffffffu) {
                 if(pos!=bytes.size()) return false;
+                std::vector<int>().swap(next.writing);
                 next.revision=version;
                 next.restoreEpoch=restoreEpoch+1;
                 *this=std::move(next);
@@ -495,10 +524,10 @@ struct Soil {
         return false;
     }
     void commit() {
-        if(pending.empty() && !weather.layout) return;
+
         for(auto& p:pending) press(p);
         pending.clear();
-        for(auto& [k,b]:changed) if(b.revision>revision) { ++revision; break; }
+        publish();
     }
 };
 struct Road {

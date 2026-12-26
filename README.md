@@ -2,7 +2,7 @@
 
 [Master design](docs/MASTER_DESIGN.md) · [Development roadmap](docs/ROADMAP.md) · [Planned source layout](docs/architecture/LAYOUT.md) · [Audit](docs/architecture/AUDIT.md) · [Current handover](docs/HANDOVER.md)
 
-[M01 measurements](docs/results/m01.md) cover diagnostic isolation and the first paired tests. The remaining planned modules are documented in the source layout.
+[M01 measurements](docs/results/m01.md) cover diagnostic isolation and the first paired tests. [M02 measurements](docs/results/m02.md) cover bounded impact history, terrain publication and slow readers. The remaining planned modules are documented in the source layout.
 
 A C++20 military sandbox in early development. The Windows diagnostic client starts
 on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.

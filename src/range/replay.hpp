@@ -41,15 +41,17 @@ class ReplayTape {
     // Identical equipment is shared by consecutive input runs. Timed
     // handling progress stays in each run, even when no item moved.
     std::vector<Equipment> snapshots;
+    ContactReader evidence;
     std::vector<Impact> retired;
     // A reset must not erase evidence of a divergent wound or fall.
     std::vector<infantry::MedicalRoster> retiredMedical;
     std::vector<infantry::Patient> retiredPlayer;
 public:
-    void beforeReset(const Contacts& log,const infantry::Actors& actors,const infantry::Patient& health) {
+    void beforeReset(const infantry::Actors& actors,const infantry::Patient& health) {
+        if(retiredPlayer.size()>=maxRuns) throw std::runtime_error("Diagnostic reset history full");
         retiredPlayer.push_back(health);
         retiredMedical.push_back(actors.medical());
-        retired.insert(retired.end(),log.entries.begin(),log.entries.end());
+
     }
     void record(Input input,const RangeState& state,std::span<const infantry::MotionOrder> orders={}) {
         // Handles cannot cross a world boundary. Store the persistent identity
@@ -76,7 +78,11 @@ public:
         run.care=state.care;
         run.flight=state.flight;
         run.actors=state.actors.snapshot();
-        run.contacts=state.contacts.entries.size();
+        auto hits=evidence.read(state.contacts.view());
+        if(evidence.missed() || retired.size()+hits.size()>1048576)
+            throw std::runtime_error("Diagnostic impact history full or incomplete");
+        retired.insert(retired.end(),hits.begin(),hits.end());
+        run.contacts=state.contacts.total();
         run.points=state.score.total;
         run.objects=state.objects;
         run.rescues=state.rescues;
@@ -89,6 +95,7 @@ public:
                 std::int64_t ticks) const {
         RangeState replay(nullptr,world.casualty);
         replay.initialise(world);
+        ContactReader check;
         std::span<const Impact> remaining=retired;
         std::size_t resets=0;
         std::int64_t n=0;
@@ -97,20 +104,21 @@ public:
                 if(r.input.keys&reset) {
                     if(resets>=retiredMedical.size() || retiredPlayer[resets]!=replay.health || retiredMedical[resets++]!=replay.actors.medical())
                         return false;
-                    const auto& hits=replay.contacts.entries;
-                    if(hits.size()>remaining.size() ||
-                       !std::equal(hits.begin(),hits.end(),remaining.begin())) return false;
-                    remaining=remaining.subspan(hits.size());
+
                 }
                 std::vector<infantry::MotionOrder> orders;
                 for(auto& o:r.orders) orders.push_back({replay.actors.handle(o.id),o.intent});
                 if(!replay.tick(world,geometry,r.input,orders)) return false;
+                auto hits=check.read(replay.contacts.view());
+                if(check.missed() || hits.size()>remaining.size() ||
+                   !std::equal(hits.begin(),hits.end(),remaining.begin())) return false;
+                remaining=remaining.subspan(hits.size());
                 ++n;
             }
             if(snapshots[r.stock]!=replay.inventory || replay.inventory.revision!=r.version ||
                replay.inventory.work!=r.work || replay.lastTransfer!=r.transfer || replay.care!=r.care ||
                replay.player!=r.end || replay.weapon!=r.weapon || replay.flight!=r.flight ||
-               replay.actors.snapshot()!=r.actors || replay.contacts.entries.size()!=r.contacts ||
+               replay.actors.snapshot()!=r.actors || replay.contacts.total()!=r.contacts ||
                replay.script.objective!=r.objective || replay.soil.revision!=r.soilRevision || replay.vehicles.truck!=r.truck || replay.vehicles.others!=r.others || replay.rescues!=r.rescues || replay.objects!=r.objects || replay.score.total!=r.points) return false;
         }
         return resets==retiredMedical.size() && remaining.empty() && n==ticks && replay==finalState;

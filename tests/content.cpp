@@ -18,7 +18,7 @@ struct Workspace {
     ~Workspace() {std::error_code ec; fs::remove_all(path,ec);}
 };
 }
-int main() {
+int main() try {
     data::Library official;
     check(official.missions.size()==2 && official.diagnostic("")=="core.grid" && official.diagnostic("benchmark")=="core.island","Stock mission count");
     auto& grid=official.missions.at("core.grid");
@@ -162,7 +162,7 @@ int main() {
         "practice":{"preset":"core.grid","world":"north.yard"}
       }})";
     {
-        auto base=temp.path/"base";
+        auto base=temp.path/"bundled-install";
         fs::copy("assets",base,fs::copy_options::recursive);
         auto bundled=base/"Packages"/"north";
         fs::create_directories(bundled);
@@ -202,7 +202,7 @@ int main() {
     auto normal=std::make_unique<Scene>(grid.layout,false);
     check(yard->world.solids.size()==normal->world.solids.size()+1,"World placement");
     // Install the very same content in either discovery root.
-    auto base=temp.path/"Base";
+    auto base=temp.path/"standalone-install";
     fs::create_directory(base);
     fs::copy_file(mod,base/"content.json");
     for(auto& root:{base,mods}) {
@@ -250,3 +250,4 @@ int main() {
     check(filtered.missions.contains("north.demo"),"Disabled package was still loaded");
     std::cout<<"PASS packages, stock data, mod mission, assembly, isolation and validation\n";
 }
+catch(const std::exception& e) { std::cerr<<"Content regression: "<<e.what()<<std::endl; return 1; }

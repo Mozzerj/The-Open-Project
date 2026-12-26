@@ -88,16 +88,18 @@ public:
         if(!file || !frames || !traction) {
             throw std::runtime_error("Cannot open performance logs");
         }
-        file<<"frame,width,height,fps,low_1pct,mean_ms,p95_ms,p99_ms,cpu_thread_ms,client_ms,simulation_ms,vehicle_physics_ms,present_ms,gpu_ms,ram_mib,local_heap_mib,calls,triangles,trees,objects,p50_ms,tick_samples,tick_p50_ms,tick_p95_ms,tick_p99_ms,worst_consecutive_over_60hz,peak_ram_mib,private_commit_mib,gpu_samples,gpu_allocations,upload_bytes\n";
+        file<<"frame,width,height,fps,low_1pct,mean_ms,p95_ms,p99_ms,cpu_thread_ms,client_ms,simulation_ms,vehicle_physics_ms,present_ms,gpu_ms,ram_mib,local_heap_mib,calls,triangles,trees,objects,p50_ms,tick_samples,tick_p50_ms,tick_p95_ms,tick_p99_ms,worst_consecutive_over_60hz,peak_ram_mib,private_commit_mib,gpu_samples,gpu_allocations,upload_bytes,impact_live_bytes,impact_reserved_bytes,impact_peak_bytes,impact_growths,soil_live_bytes,soil_reserved_bytes,soil_peak_bytes,changed_tiles,visible_mesh_bytes,landscape_pages,request_scratch_bytes,queued_payload_bytes,oldest_job_ms,cancelled_jobs\n";
     }
     template<class Client>
     void frame(Client& client,int w,int h,uint64_t frame,double interval,double work,double swap) {
         record(client.presentation,client.simulation.vehicle(),client.simulation.backlogMs(),
-               client.simulation.objects().size(),client.simulationMs,w,h,frame,interval,work,swap);
+               client.simulation.objects().size(),client.simulationMs,w,h,frame,interval,work,swap,
+               client.simulation.impactMemory(),&client.simulation.soil());
     }
     template<class View>
     void record(View& view,const Truck* truck,double backlog,size_t objects,double simulationMs,
-                int w,int h,uint64_t frame,double interval,double work,double swap) {
+                int w,int h,uint64_t frame,double interval,double work,double swap,
+                const BufferUsage& impacts={},const Soil* ground=nullptr) {
         if(!sampling) return;
         if(interval<=0) { startPhase(); return; }
         samples.push_back(interval);
@@ -106,7 +108,7 @@ public:
         sim+=simulationMs;
         physics+=vehicleStepMs;
         present+=swap;
-        auto stats=view.stats(elapsed>=1000);
+        auto stats=view.stats(elapsed>=1000 || samples.size()>=4096);
         const auto& s=workStats;
         if(s.timed!=s.ticks) throw std::runtime_error("Missing per-step timing samples");
         tickSamples.insert(tickSamples.end(),s.tickMs,s.tickMs+s.timed);
@@ -164,12 +166,17 @@ public:
 #endif
         auto now=threadTime();
         double threadMs=start && now>=start ? double(now-start)/10000/n : -1;
+        const auto nodes=ground ? ground->nodeUsage : BufferUsage{};
         if(csv) file<<frame<<','<<w<<','<<h<<','<<fps<<','<<low<<','<<elapsed/n<<','<<p95<<','<<p99
             <<','<<threadMs<<','<<cpu/n<<','<<sim/n<<','<<physics/n<<','<<present/n<<','<<device<<','<<ram
             <<','<<stats.heapMiB<<','<<stats.calls<<','<<stats.triangles<<','<<stats.trees<<','<<objects
             <<','<<quantile(samples,.5)<<','<<tickSamples.size()<<','<<quantile(tickSamples,.5)
             <<','<<quantile(tickSamples,.95)<<','<<quantile(tickSamples,.99)<<','<<worst
-            <<','<<peak<<','<<committed<<','<<stamps<<','<<allocations<<','<<uploadBytes<<'\n';
+            <<','<<peak<<','<<committed<<','<<stamps<<','<<allocations<<','<<uploadBytes
+            <<','<<impacts.live<<','<<impacts.reserved<<','<<impacts.peak<<','<<impacts.growths
+            <<','<<nodes.live<<','<<nodes.reserved<<','<<nodes.peak<<','<<(ground ? ground->published.size():0)
+            <<','<<stats.visibleMeshBytes<<','<<stats.residentPages<<','<<stats.scratchBytes<<','<<stats.queuedBytes
+            <<','<<stats.oldestJobMs<<','<<stats.cancelledJobs<<'\n';
         hasSample=showOverlay;
         if(showOverlay) overlay.update({
             number(fps)+" FPS     1% low "+number(low)+"      "+std::to_string(w)+" x "+std::to_string(h),

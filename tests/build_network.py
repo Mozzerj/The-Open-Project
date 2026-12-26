@@ -22,7 +22,8 @@ sp.run(["cmake", "-S", source, "-B", out, "-DBUILD_SHARED_LIB=OFF", "-DBUILD_STA
 sp.run(["cmake", "--build", out, "--target", "GameNetworkingSockets_s", "-j3"], check=True)
 server, client = build / "Server", build / "lan_test"
 check = build / "participant_test"
-for target, file in [(check, "tests/participants.cpp"), (server, "src/range/server.cpp"), (client, "tests/lan.cpp")]:
+recovery = build / "recovery"
+for target, file in [(check, "tests/participants.cpp"), (server, "src/range/server.cpp"), (client, "tests/lan.cpp"), (recovery, "tests/recovery.cpp")]:
     sp.run([os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-pthread", "-Wall", "-Wextra",
             "-Wpedantic", "-Werror", "-DSTEAMNETWORKINGSOCKETS_STATIC_LINK", "-DTOP_NETWORK",
             "-isystem", source / "include", file, build / "vehicle.o", build / "jolt-5.3.0/libJolt.a",
@@ -69,3 +70,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 host.terminate()
                 if host.wait(timeout=10):
                     raise RuntimeError("Server stopped unexpectedly")
+
+    # Keep the recovery markers in this test's disposable session.
+    with sp.Popen([recovery, "host"], cwd=work, stdout=sp.PIPE) as host:
+        try:
+            if not select.select([host.stdout], [], [], 30)[0] or b"ready" not in host.stdout.readline():
+                raise RuntimeError("Recovery host could not start")
+            sp.run([recovery, "guest"], cwd=work, timeout=30, check=True)
+            if host.wait(timeout=10):
+                raise RuntimeError("Recovery host failed")
+        finally:
+            if host.poll() is None:
+                host.terminate()

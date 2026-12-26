@@ -18,7 +18,7 @@ public:
     const EffectFrame& update(ContactView log,const Terrain* terrain=nullptr,Vec wind={.94f,0,.21f}) {
         if(reader.changed(log)) active.clear();
         auto arrivals=reader.read(log);
-        auto ordinal=log.entries.size()-arrivals.size();
+        auto ordinal=log.endSequence()-arrivals.size();
         for(const Impact& hit:arrivals) {
             auto key=std::uint32_t(hit.born)*7919u+std::uint32_t(ordinal++)*104729u;
             auto response=responseFor(hit);

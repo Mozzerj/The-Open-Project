@@ -370,7 +370,16 @@ using Key=std::pair<int,int>;
 class Workers {
     std::mutex lock;
     std::condition_variable wake;
-    std::deque<std::function<void()>> queue;
+    using Clock=std::chrono::steady_clock;
+    struct Task {
+        std::function<void()> run;
+        size_t bytes;
+        uint64_t ticket;
+        Clock::time_point born;
+    };
+    std::deque<Task> queue;
+    size_t queuedBytes{};
+    static constexpr size_t byteBudget=2*1024*1024;
     bool done=false;
     std::vector<std::thread> threads;
 public:
@@ -382,18 +391,45 @@ public:
                     wake.wait(guard,[&]{return done || !queue.empty();});
                     if(done) return;
                     auto task=std::move(queue.front());
+                    queuedBytes-=task.bytes;
                     queue.pop_front();
                     guard.unlock();
-                    task();
+                    task.run();
                 }
             });
         } catch(...) { stop(); throw; }
     }
-    template<class F> auto submit(F fn) {
+    struct Load { size_t count,bytes; double oldestMs; };
+    Load load() {
+        std::lock_guard guard(lock);
+        return {queue.size(),queuedBytes,queue.empty()?0.:
+                std::chrono::duration<double,std::milli>(Clock::now()-queue.front().born).count()};
+    }
+    // Only pending visual refinement has a ticket. Running work retains its inputs.
+    bool cancel(uint64_t ticket) {
+        if(!ticket) return false;
+        std::lock_guard guard(lock);
+        for(auto it=queue.begin();it!=queue.end();++it) if(it->ticket==ticket) {
+            queuedBytes-=it->bytes;
+            queue.erase(it);
+            return true;
+        }
+        return false;
+    }
+    template<class F> auto submit(F fn,uint64_t ticket=0) {
         auto task=std::make_shared<std::packaged_task<decltype(fn())()>>(std::move(fn));
         auto result=task->get_future().share();
-        std::lock_guard guard(lock);
-        queue.emplace_back([task]{(*task)();});
+        constexpr size_t bytes=sizeof(Task)+sizeof(F)+sizeof(decltype(fn()));
+        std::unique_lock guard(lock);
+        if(queue.size()>=32 || queuedBytes+bytes>byteBudget) {
+            // Required loads apply backpressure to their producer. Refinements retry next view.
+            guard.unlock();
+            if(ticket) return decltype(result){};
+            (*task)();
+            return result;
+        }
+        queue.push_back({[task]{(*task)();},bytes,ticket,Clock::now()});
+        queuedBytes+=bytes;
         wake.notify_one();
         return result;
     }

@@ -2,7 +2,9 @@
 
 The owner accepted the [Phase 14 recommendations](architecture/AUDIT.md). Phase 15 records the [final specification](MASTER_DESIGN.md), [eleven delivery milestones](ROADMAP.md) and [planned source layout](architecture/LAYOUT.md). M01 uses the existing runtime and integrates the first two planned files.
 
-**M01 implemented, Windows verification pending.** The owner approved all [six decisions](architecture/M01_REVIEW.md). See [measured overhead and remaining evidence](results/m01.md) and [launcher 35](WINDOWS.md). Collect both benchmark ZIPs separately and check ordinary play with F3 off and on. Review evidence before closing M01. Research and discuss M02 before coding it.
+**M01 Windows retest pending.** Both launcher 35 workloads completed on 29026b4. The following content test failed before ZIP packaging. Distinct installation paths and explicit error reporting now pass the Linux checks. Rerun [both Windows commands](WINDOWS.md#automatic-benchmark) for validated ZIPs. Keep the optics, boarding and crossing spikes open. See [M01 evidence](results/m01.md).
+
+**M02 implemented with verification gaps.** The owner approved all six recommendations, the 4 GiB provisional target, slow peer recovery and persistence policy. See [M02 measurements and limits](results/m02.md). LAN protocol 5 requires matching hosts and guests. Run the retention and network checks before changing these paths. Long sessions on an 8 GiB Windows host remain unverified. Research and discuss M03 before implementing it.
 
 [Master Design v2 §12](MASTER_DESIGN.md) records the seven creator decisions. Start blank, query maps directly and automatically include and execute editable mission helper source. See [acceptance checks](architecture/CREATOR_REVIEW.md). This is a design update only.
 

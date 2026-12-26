@@ -25,6 +25,8 @@ struct RenderStats {
     int calls{},trees{};
     unsigned landscapeTiles{},pendingTiles{};
     uint64_t landscapeBytes{},landscapeUpload{};
+    uint64_t visibleMeshBytes{},queuedBytes{},cancelledJobs{},scratchBytes{},residentPages{};
+    double oldestJobMs{};
     uint64_t triangles{};
     std::array<double,5> passes{};
     double gpuMs=-1,heapMiB=-1;

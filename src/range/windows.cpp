@@ -376,7 +376,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
                 worst=std::max(worst,consecutive);
                 ticks.insert(ticks.end(),workStats.tickMs,workStats.tickMs+workStats.timed);
                 metricsLog.record(view,&v,0,state.objects.size(),sim,1920,1080,frame,
-                                  times.back(),client,present);
+                                  times.back(),client,present,state.contacts.memory,&state.soil);
                 if(stopAtFinish && v.body.pose.o.z>=170) break;
             }
             if(times.empty()) return;
@@ -624,7 +624,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
             std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
                      <<" patrolTick="<<patrol.phase<<" guardTick="<<guard.phase
                      <<" infantry="<<actors.active<<" waiting="<<patrol.waiting
-                     <<" patrolHits="<<patrol.contacts<<" guardHits="<<guard.contacts<<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.contacts().entries.size()
+                     <<" patrolHits="<<patrol.contacts<<" guardHits="<<guard.contacts<<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.contacts().endSequence()
                      <<" eye="<<simulation.player().eye<<" lean="<<simulation.player().lean
                      <<" pip="<<pip<<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
             report=now;

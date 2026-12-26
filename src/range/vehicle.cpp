@@ -119,22 +119,25 @@ struct RigidWorld {
     using Cell=std::pair<int,int>;
     std::map<Cell,BodyID> groundCells;
     std::map<Cell,Patch> rolling;
+    Scratch<Cell> nearCells;
     // Stream the same 8 m, 10 cm heightfields used along the authored track.
     // Keep them under every chassis, including parked vehicles, independent
     // of the view. Only edited cells need another height upload.
     void activity(const Terrain& terrain,VehiclePhysics& fleet) {
         auto& soil=*terrain.soil;
-        std::set<Cell> needed;
+        auto& needed=nearCells.beginUse();
         for(size_t i=0;i<fleet.size();++i) {
             Vec p=fleet.at(i).body.pose.o;
             float reach=std::max(10.f,fleet.at(i).spec().halfLength+4);
             for(int z=int(std::floor((p.z-reach)/8));z<=int(std::floor((p.z+reach)/8));++z)
                 for(int x=int(std::floor((p.x-reach)/8));x<=int(std::floor((p.x+reach)/8));++x)
-                    if(soil.area.column(x*8+4,z*8+4)) needed.emplace(x,z);
+                    if(soil.area.column(x*8+4,z*8+4)) needed.emplace_back(x,z);
         }
         auto& api=system.GetBodyInterface();
+        std::sort(needed.begin(),needed.end());
+        needed.erase(std::unique(needed.begin(),needed.end()),needed.end());
         std::erase_if(rolling,[&](const auto& pair){
-            if(needed.contains(pair.first)) return false;
+            if(std::binary_search(needed.begin(),needed.end(),pair.first)) return false;
             api.RemoveBody(pair.second.id);
             api.DestroyBody(pair.second.id);
             return true;
@@ -228,8 +231,8 @@ struct RigidWorld {
         // Samples 0..80 include the neighbour edge. Padding is non-colliding.
         constexpr int n=Soil::side+4;
         auto& a=w.soilArea;
+        std::vector<float> samples(n*n,HeightFieldShapeConstants::cNoCollisionValue);
         for(int z=0;z<a.rows;++z) for(int x=0;x<a.columns;++x) {
-            std::vector<float> samples(n*n,HeightFieldShapeConstants::cNoCollisionValue);
             for(int j=0;j<=Soil::side;++j) for(int i=0;i<=Soil::side;++i)
                 samples[j*n+i]=a.base(x*80+i,z*80+j);
             HeightFieldShapeSettings config(samples.data(),Vec3::sZero(),Vec3(.1f,1,.1f),n);
@@ -542,7 +545,8 @@ void VehiclePhysics::prepare(const World& w) {
 void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> people) {
     if(!enabled) return;
     if(others.empty()) return advance(w,{&in,1},people);
-    std::vector<DriveInput> controls(size());
+    auto& controls=inputScratch.beginUse();
+    controls.resize(size());
     controls.front()=in;
     advance(w,controls,people);
 }

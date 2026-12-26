@@ -1,6 +1,7 @@
 // VehiclePhysics and crew actions share chassis settings, occupant state and component condition.
 // Soil supplies contact properties. Physical objects provide obstacles and cargo.
 #pragma once
+#include "../engine/core/memory.hpp"
 #include "physical_objects.hpp"
 #include "soil.hpp"
 #include "profile.hpp"
@@ -272,6 +273,7 @@ struct Truck {
 struct RigidWorld;
 class VehiclePhysics {
     std::unique_ptr<RigidWorld> runtime;
+    Scratch<DriveInput> inputScratch;
 public:
     VehiclePhysics();
     ~VehiclePhysics();

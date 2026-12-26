@@ -70,10 +70,12 @@ struct SoilView {
             } else for(int j=z;j<z+10;++j) for(int i=x;i<x+10;++i) quad(i,j,1);
         }
     }
+    unsigned epoch{};
     bool update(const Soil* soil,Vec eye={}) {
         std::size_t count=soil ? soil->area.surfaces.size() : 0;
         bool dirty=count!=sections.size();
-        if(soil && cachedArea!=soil->area) {
+        if(soil && (epoch!=soil->restoreEpoch || cachedArea!=soil->area)) {
+            epoch=soil->restoreEpoch;
             cachedArea=soil->area;
             sections.clear();
             dirty=true;

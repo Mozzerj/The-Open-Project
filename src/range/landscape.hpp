@@ -2,6 +2,7 @@
 // The immutable survey supplies heights. Near pages derive wear from Soil
 // without writing traffic history to the reusable terrain cache.
 #pragma once
+#include "../engine/core/memory.hpp"
 #include "meridia.hpp"
 #include "soil.hpp"
 #include "mesh.hpp"
@@ -298,11 +299,13 @@ inline std::shared_ptr<const Patch> wornPatch(PatchKey key,std::shared_ptr<const
 }
 class Landscape {
     using Job=std::shared_future<std::shared_ptr<const Patch>>;
-    struct Entry { Job job; unsigned used; bool refined=false; };
+    struct Entry { Job job; unsigned used; bool refined=false; uint64_t ticket{}; };
+    uint64_t serial{},cancelled{};
     std::map<PatchKey,Entry> cache;
     struct Wear { unsigned revision; std::shared_ptr<const Patch> page; };
     std::map<PatchKey,Wear> traffic;
     std::vector<PatchKey> roots;
+    Scratch<std::pair<float,PatchKey>> requests;
     Pages visible,structures,detail;
     void cover(Vec eye) {
         int cells=int(std::ceil(std::max(resources.coverRange,resources.rockRange)/64))+1;
@@ -335,7 +338,7 @@ class Landscape {
     }
     Vec previous{};
     bool moving{};
-    unsigned tick{},pending{};
+    unsigned tick{},pending{},soilEpoch{};
     size_t capacity{};
     Workers workers;
     // Carve out the pinned detailed sector before building the permanent
@@ -385,9 +388,16 @@ class Landscape {
                    in.peek()==EOF && tag==checksum();
         in.close();
         if(!valid) {
+            // Retire completed sample payloads in bounded batches during cold startup.
             std::vector<std::shared_future<Lattice>> jobs;
-            for(auto p:roots) jobs.push_back(workers.submit([p]{return samplePatch(p);}));
-            for(size_t i=0;i<roots.size();++i) samples[i]=jobs[i].get();
+            for(size_t i=0;i<roots.size();) {
+                jobs.clear();
+                for(;jobs.size()<32 && i+jobs.size()<roots.size();) {
+                    auto p=roots[i+jobs.size()];
+                    jobs.push_back(workers.submit([p]{return samplePatch(p);}));
+                }
+                for(auto& job:jobs) samples[i++]=job.get();
+            }
             tag=checksum();
             std::ofstream out(path,std::ios::binary);
             out.write(reinterpret_cast<const char*>(&tag),sizeof(tag)).write(data,bytes);
@@ -418,9 +428,21 @@ public:
         for(auto p:roots) cache.at(p).job.get();
         capacity=std::min<size_t>(1200,roots.size()+size_t(resources.landscapeBudget)*1024*1024/(patchVertices*sizeof(Vertex)));
     }
+    template<class Stats> void sample(Stats& stats) {
+        auto work=workers.load();
+        stats.queuedBytes=work.bytes;
+        stats.oldestJobMs=work.oldestMs;
+        stats.cancelledJobs=cancelled;
+        stats.residentPages=cache.size()+structures.size()+detail.size()+traffic.size();
+        stats.scratchBytes=requests.values.capacity()*sizeof(requests.values.front());
+        // Visible shared pointers pin meshes through the draw. Count each page once.
+        for(auto& [key,page]:visible) stats.visibleMeshBytes+=page->mesh.capacity()*sizeof(Vertex);
+    }
     unsigned waiting() const { return pending; }
     const Pages& update(Vec eye,Vec forward,Vec right,float aspect,float focal,float distance,float pixels,float zoom=1.f,const Soil* soil=nullptr) {
         visible.clear();
+        if(!soil || soilEpoch!=soil->restoreEpoch) traffic.clear();
+        soilEpoch=soil ? soil->restoreEpoch : 0;
         ++tick;
         pending=0;
         if(resources.regional) cover(eye);
@@ -433,8 +455,7 @@ public:
             float dx=eye.x-(key.x+edge/2),dz=eye.z-(key.z+edge/2);
             if(!distance || std::hypot(dx,dz)<=distance+2*edge) visible.emplace(key,page);
         }
-        using Request=std::pair<float,PatchKey>;
-        std::vector<Request> wanted;
+        auto& wanted=requests.beginUse();
         auto visit=[&](auto&& self,PatchKey p)->void {
             auto& item=cache.at(p);
             item.used=tick;
@@ -510,13 +531,24 @@ public:
         }
         // Include jobs made obsolete by a turn in the submission budget.
         unsigned outstanding=0;
-        for(auto& [key,item]:cache)
-            if(item.job.wait_for(std::chrono::seconds(0))!=std::future_status::ready) ++outstanding;
+        for(auto it=cache.begin();it!=cache.end();) {
+            auto& item=it->second;
+            if(item.job.wait_for(std::chrono::seconds(0))!=std::future_status::ready) {
+                if(item.used!=tick && workers.cancel(item.ticket)) {
+                    it=cache.erase(it);
+                    ++cancelled;
+                    continue;
+                }
+                ++outstanding;
+            }
+            ++it;
+        }
         for(auto [priority,k]:wanted) {
             if(cache.size()>=capacity) break;
             if(outstanding>=16) { ++pending; continue; }
             ++outstanding;
-            cache.emplace(k,Entry{workers.submit([k]{return compilePatch(k,samplePatch(k));}),tick});
+            auto job=workers.submit([k]{return compilePatch(k,samplePatch(k));},++serial);
+            if(job.valid()) cache.emplace(k,Entry{std::move(job),tick,false,serial});
             ++pending;
         }
         return visible;

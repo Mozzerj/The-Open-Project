@@ -2,6 +2,7 @@
 // GNS owns connections. Mission data lists the only roster slots peers may claim.
 #pragma once
 #include "replication.hpp"
+#include "delivery.hpp"
 #include "prediction.hpp"
 #include "content.hpp"
 #include <steam/steamnetworkingsockets.h>
@@ -15,7 +16,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-4");
+    add("top-lan-5");
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
     for(auto& [id,r]:library.catalog.records) {
@@ -34,7 +35,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
     return hash;
 }
 class Session {
-    struct Peer {
+    struct Peer : Delivery {
         int slot{},age{};
         bool ready{};
         Input input{};
@@ -43,11 +44,12 @@ class Session {
         uint64_t revision{};
         std::int64_t climateStep=-1;
         size_t events{};
-        std::deque<int> baseline{};
-        std::map<int,Soil::Dirty> patches{};
+        uint64_t epoch{};
+        bool stalled{},initial=true;
     };
     std::map<HSteamNetConnection,Peer> peers;
     std::map<int,Participant> participants;
+    Scratch<infantry::MotionOrder> orderScratch;
     std::vector<Vec> reports;
     void report(int owner,Vec point) {
         if(owner && reports.size()<256) reports.push_back(point);
@@ -64,6 +66,8 @@ class Session {
     HSteamListenSocket listen{};
     HSteamNetConnection server{};
     unsigned compatibility;
+    std::unique_ptr<Soil> rebuilding;
+    std::deque<std::pair<int,Input>> unsent;
     Prediction forecast;
     int interval,smoothing;
     bool predict;
@@ -156,10 +160,23 @@ public:
         if(server) {
             if(lost || tick-latestArrival>1000) throw std::runtime_error("Connection lost. Check server, free slots and matching packages");
             if(!connected) return true;
-            Packet out;
-            out.fields(compatibility,tick);
-            out.intent(local);
-            if(send(server,out,true) && assigned) forecast.advance(state,w,tick,local,predict);
+            // Preserve each accepted one-shot across short transport stalls.
+            auto transmit=[&](int sequence,Input& input) {
+                Packet out;
+                out.fields(compatibility,sequence);
+                out.intent(input);
+                if(!send(server,out,true)) return false;
+                if(assigned) forecast.advance(state,w,sequence,input,predict);
+                return true;
+            };
+            for(int i=0;i<2 && !unsent.empty();++i) {
+                if(!transmit(unsent.front().first,unsent.front().second)) break;
+                unsent.pop_front();
+            }
+            if(!unsent.empty() || !transmit(tick,local)) {
+                if(unsent.size()>=64) throw std::runtime_error("Input delivery stalled. Reconnect to resynchronise.");
+                unsent.emplace_back(tick,local);
+            }
             try {
                 receive(server,[&](Packet& p) {
                     int sequence{},id{},type{};
@@ -176,8 +193,21 @@ public:
                         p.stock(state.inventory,host);
                         state.actors.refresh(state.inventory);
                     } else if(type==3) {
-                        p.terrain(state.soil);
+                        p.terrain(rebuilding ? *rebuilding : state.soil);
+                    } else if(type==6) {
+                        rebuilding=std::make_unique<Soil>();
+                        rebuilding->start(state.soil.area);
+                        rebuilding->revision=state.soil.revision+1;
+                    } else if(type==7) {
+                        if(!rebuilding) throw Invalid{};
+                        rebuilding->weather=std::move(state.soil.weather);
+                        rebuilding->restoreEpoch=state.soil.restoreEpoch+1;
+                        state.soil=std::move(*rebuilding);
+                        rebuilding.reset();
                     } else if(type==2) {
+                        bool restart{};
+                        p.field(restart);
+                        if(restart) state.contacts.reset();
                         size_t cursor{};
                         p.effects(state,cursor);
                     } else if(type==0) {
@@ -200,10 +230,15 @@ public:
             } catch(Invalid&) { throw std::runtime_error("Incompatible server snapshot"); }
             return true;
         }
-        std::vector<infantry::MotionOrder> orders;
+        auto& orders=orderScratch.beginUse();
         for(auto& entry:participants) entry.second.connected=false;
         for(auto it=peers.begin();it!=peers.end();) {
             auto& [h,peer]=*it;
+            if(peer.disconnected) {
+                net->CloseConnection(h,0,"State resynchronisation repeatedly stalled",false);
+                it=peers.erase(it);
+                continue;
+            }
             try {
                 receive(h,[&](Packet& p) {
                     Input input;
@@ -218,8 +253,8 @@ public:
                         }
                         if(!peer.slot) throw Invalid{};
                         peer.ready=true;
-                        peer.events=state.contacts.entries.size();
-                        for(auto& [tile,data]:state.soil.tiles) peer.baseline.push_back(tile);
+                        peer.events=state.contacts.total();
+                        peer.epoch=state.contacts.epoch();
                         participants.try_emplace(peer.slot);
                     }
                     if(peer.queue.size()>=64 || sequence<=peer.acknowledged ||
@@ -293,14 +328,11 @@ public:
                 if(actions.weapon.shots>fired) report(id,state.actors.motion(state.actors.get(id).host).camera());
             }
         }
-        if(before!=state.soil.revision) for(auto& [tile,b]:state.soil.changed) {
+        if(before!=state.soil.revision) for(int tile:state.soil.published) {
+            const auto& b=state.soil.changed.at(tile);
             if(b.revision<=before || b.x0==Soil::side || b.z0==Soil::side) continue;
             for(auto& entry:peers) if(entry.second.ready) {
-                auto& patch=entry.second.patches[tile];
-                patch.x0=std::min(patch.x0,b.x0);
-                patch.z0=std::min(patch.z0,b.z0);
-                patch.x1=std::max(patch.x1,b.x1);
-                patch.z1=std::max(patch.z1,b.z1);
+                entry.second.dirty(tile,b,tick);
             }
         }
         if(tick%interval==0) for(auto& [h,peer]:peers) if(peer.ready) {
@@ -309,42 +341,66 @@ public:
                 packet.fields(compatibility,tick,peer.slot,type);
                 return packet;
             };
+            peer.stalled=false;
+            auto deliver=[&](const Packet& packet) {
+                if(!peer.stalled) peer.stalled=!send(h,packet,true);
+                return !peer.stalled;
+            };
+            if(peer.restart) {
+                if(!deliver(message(6))) {peer.pressure(true,tick);continue;}
+                peer.begin(tick);
+                if(peer.disconnected) continue;
+                peer.climateStep=-1;
+                peer.revision=~state.inventory.revision;
+                peer.events=state.contacts.total();
+                peer.epoch=state.contacts.epoch();
+            }
             auto& weather=state.soil.weather;
             if(weather.layout && peer.climateStep!=weather.step) {
                 auto packet=message(5);
                 packet.conditions(weather);
-                if(send(h,packet,true)) peer.climateStep=weather.step;
+                if(deliver(packet)) peer.climateStep=weather.step;
             }
-            if(peer.revision!=state.inventory.revision) {
+            if(peer.initial || peer.revision!=state.inventory.revision) {
                 auto update=message(1);
                 update.stock(state.inventory,state.actors.get(peer.slot).host);
-                if(send(h,update,true)) peer.revision=state.inventory.revision;
+                if(deliver(update)) peer.revision=state.inventory.revision;
             }
-            if(peer.events<state.contacts.entries.size()) {
-                auto events=message(2);
-                auto next=peer.events;
-                events.effects(state,next);
-                if(send(h,events,true)) peer.events=next;
-            }
-            // Spread late-join work across ticks. Read the current tile when
-            // sending so pending baselines cannot overwrite newer deformation.
-            for(int i=0;i<2 && !peer.baseline.empty();++i) {
-                auto patch=message(3);
-                int tile=peer.baseline.front();
-                patch.terrain(state.soil,tile,{0,0,Soil::side-1,Soil::side-1},true);
-                if(!send(h,patch,true)) break;
-                peer.baseline.pop_front();
-            }
-            for(auto it=peer.patches.begin();it!=peer.patches.end();) {
-                auto patch=message(3);
-                patch.terrain(state.soil,it->first,it->second);
-                if(!send(h,patch,true)) break;
-                it=peer.patches.erase(it);
-            }
+            // A reconnect must receive the authoritative magazine and ownership
+            // before the first motion snapshot can enable input prediction.
+            if(peer.stalled) {peer.pressure(true,tick);continue;}
             auto out=message(0);
             out.field(peer.acknowledged);
             out.snapshot(state,w,peer.slot,participants.at(peer.slot));
-            send(h,out,out.words.size()>3000);
+            if(peer.initial || peer.rebuilding || out.words.size()>3000) {
+                if(deliver(out)) peer.initial=false;
+            } else send(h,out,false);
+            if(peer.epoch!=state.contacts.epoch() || peer.events<state.contacts.total()) {
+                const bool resetStream=peer.epoch!=state.contacts.epoch();
+                auto events=message(2);
+                auto next=resetStream ? size_t{} : peer.events;
+                bool restart=resetStream;
+                events.field(restart);
+                events.effects(state,next);
+                if(deliver(events)) {peer.events=next;peer.epoch=state.contacts.epoch();}
+            }
+            // Fetch fresh data by key. No per-peer copy of the world's tile list.
+            for(int i=0;i<2 && peer.cursor>=0 && !peer.stalled;++i) {
+                auto tile=state.soil.tiles.lower_bound(peer.cursor);
+                if(tile==state.soil.tiles.end()) {peer.cursor=-1;break;}
+                auto patch=message(3);
+                patch.terrain(state.soil,tile->first,{0,0,Soil::side-1,Soil::side-1},true);
+                if(deliver(patch)) peer.cursor=tile->first+1;
+            }
+            for(int i=0;i<4 && !peer.patches.empty() && !peer.stalled;++i) {
+                auto it=peer.patches.begin();
+                auto patch=message(3);
+                patch.terrain(state.soil,it->first,it->second);
+                if(deliver(patch)) peer.patches.erase(it);
+            }
+            if(peer.rebuilding && peer.cursor<0 && peer.patches.empty() && deliver(message(7)))
+                peer.rebuilding=false;
+            peer.pressure(peer.stalled,tick);
         }
         return true;
     }

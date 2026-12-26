@@ -121,14 +121,23 @@ struct Packet {
     }
     void effects(RangeState& state,size_t& sent) {
         auto& log=state.contacts;
-        int n=reading?0:int(std::min<size_t>(log.entries.size()-sent,256));
-        field(n);
+        // Preserve the original ordinal for deterministic particles after a gap.
+        uint64_t first=std::max<uint64_t>(sent,log.first);
+        if(!reading && first>log.total()) throw Invalid{};
+        int n=reading?0:int(std::min<uint64_t>(log.total()-first,256));
+        fields(first,n);
+        if(reading && first!=log.total()) {
+            log.reset();
+            log.first=first;
+        }
+        sent=size_t(first);
         if(n<0 || n>256) throw Invalid{};
         for(int i=0;i<n;++i) {
-            if(reading) log.entries.emplace_back();
-            auto& hit=reading?log.entries.back():log.entries[sent++];
+            Impact hit=reading ? Impact{} : log.entries[sent-log.first];
             fields(hit.point,hit.soldierId,hit.born,hit.incident);
             enumeration(hit.surface,Surface::crate);
+            if(reading) log.append(hit);
+            ++sent;
         }
     }
     void field(infantry::Fracture& bend) { fields(bend.proximal,bend.distal,bend.tip); }
@@ -201,7 +210,7 @@ struct Packet {
             if(node.packing>1000 || node.churn>1000 || node.depth>910) throw Invalid{};
             soil.record(tile,index,node);
         }
-        ++soil.revision;
+        soil.publish();
     }
     // The guest's local seat and patient use the same wearer mapping.
     static int wearer(int id,int host) {

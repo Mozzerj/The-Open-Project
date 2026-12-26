@@ -153,6 +153,7 @@ struct RangeState {
             care.reportTicks=180;
         }
     }
+    Scratch<infantry::MotionOrder> routeScratch;
     Score score;
     Contacts contacts;
     size_t nextOrder{};
@@ -343,7 +344,7 @@ struct RangeState {
         }
         if(in.rescueDrill && world.injuryDrill && rescues.pairs.empty() && !(in.keys&reset))
             actors.rescueDrill(world,player);
-        std::vector<infantry::MotionOrder> merged;
+        auto& merged=routeScratch.beginUse();
         if(!script.routes.empty()) {
             if(script.changedRoutes) validateRoutes(script,actors,world);
             merged.assign(orders.begin(),orders.end());

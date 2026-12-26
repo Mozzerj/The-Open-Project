@@ -50,9 +50,14 @@ if __name__ == "__main__":
     parser.add_argument("--mobility", action="store_true",
                         help="compare default and assisted Finland drives on fresh soil")
     parser.add_argument("--m01", action="store_true", help="run only the paired diagnostic isolation tests")
+    parser.add_argument("--m02", action="store_true", help="run only bounded memory and queue acceptance")
     args = parser.parse_args()
-    if args.m01 and sum(vars(args).values()) != 1:
-        parser.error("Run --m01 separately")
+    if (args.m01 or args.m02) and sum(vars(args).values()) != 1:
+        parser.error("Run milestone checks separately")
+    if not args.m01:
+        run(build("retention", "tests/acceptance/retention.cpp"))
+    if args.m02:
+        sys.exit(0)
     run(sys.executable, "tests/test_benchmark_results.py")
     if (args.render or args.vulkan) and windows:
         parser.error("Use Windows-Test.bat for the native graphics test")

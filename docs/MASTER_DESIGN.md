@@ -33,6 +33,12 @@ These scenarios set no hard population or map limits. Aim for infantry views of 
 
 Profile CPU, GPU, memory, storage and scripts under equivalent loads on clients, hosts and headless servers. Record frame and tick times at p50, p95 and p99, worst consecutive misses, simulation backlog, RAM, VRAM, I/O and completed work. Check cold and warm runs, heavy mods and long sessions. The current 100 Hz simulation is an implementation choice. Final pass thresholds beyond the targets above remain open.
 
+### M02 memory and recovery decisions
+
+Aim provisionally for 4 GiB resident memory across the player and local authority on the minimum Standard workload. Track GPU memory separately. Measure on the 8 GiB machine before enforcing subsystem budgets. Keep this a development target without hard limits on populations, assets or mission size.
+
+Distinguish live payload, reserved capacity, scratch, pinned resources, queued work and persistent changes. Keep transient readers bounded. Preserve gameplay outcomes and ownership across delayed presentation and reconnects. Resynchronise slow peers from permitted current state and disconnect with an explicit reason if repeated recovery threatens stability. Preserve meaningful ground modifications until gameplay, environmental processes or mission rules remove them. Memory pressure alone must never erase campaign changes.
+
 ## 3. Playing the game
 
 - Characters exist independently of their controller. Missions govern possession, reassignment, disconnection and game-master permissions. Humans and AI share physical limits, injury, equipment, vehicles and interactions.
