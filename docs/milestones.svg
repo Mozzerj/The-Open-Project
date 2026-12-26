@@ -25,7 +25,7 @@
 <rect x="892" y="72" width="76.00" height="42" rx="4" fill="#364960"/>
 <text x="930" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M11</text>
 <text x="32" y="148" font-size="18" font-weight="700" fill="#60e1bc" text-anchor="start">4 closed</text>
-<text x="376" y="148" font-size="18" font-weight="700" fill="#ffbd72" text-anchor="start">1 in review</text>
+<text x="376" y="148" font-size="18" font-weight="700" fill="#ffbd72" text-anchor="start">1 in verification</text>
 <text x="600" y="148" font-size="18" font-weight="700" fill="#aec2d7" text-anchor="start">6 planned</text>
 <rect x="32" y="172" width="936.00" height="1" rx="4" fill="#364960"/>
 <text x="32" y="208" font-size="19" font-weight="700" fill="#60e1bc" text-anchor="start">M04   Character authority</text>

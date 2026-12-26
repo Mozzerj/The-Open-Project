@@ -6,6 +6,34 @@
 #include "cabin.hpp"
 
 namespace top::range {
+// Rendering and the replication authority must use the same active mount.
+// Only the occupied station can authorise a vehicle viewpoint.
+inline void stationView(Player& camera,const Player& listener,const Truck* truck,int host,
+                        bool observing,const Sight& geometry) {
+    if(truck && listener.seated && truck->seat(host)==0 && truck->external) {
+        float extra=truck->spec().halfLength-utility.halfLength;
+        Vec delta=listener.gaze()*(-6-3*extra)+Vec{0,2,0};
+        auto direction=infantry::unit(delta);
+        float limit=geometry.trace(listener.camera(),direction,infantry::length(delta));
+        camera.passengerEye=listener.camera()+(limit<0 ? delta : direction*std::max(0.f,limit-.22f));
+        camera.pitch-=.25f+.028f*extra;
+    }
+    if(truck && truck->spec().walkable && listener.seated && observing &&
+       !(truck->external && truck->seat(host)==0)) {
+        int seat=truck->seat(host);
+        if(seat>=0 && truck->spec().role(seat)!=Station::gunner) {
+            auto mount=truck->spec().seats[seat];
+            float side=mount.x>0 ? 1.f : -1.f;
+            bool front=seat<2;
+            camera.passengerEye=truck->body.pose.point(front ? Vec{side*.50f,1.26f,2.60f}
+                                                              : Vec{side*1.36f,1.08f,mount.z});
+            camera.yaw=vehicleYaw(*truck)-(front ? 0.f : side*infantry::pi*.5f)
+                       +std::clamp(listener.seatLook,-.56f,.56f);
+            camera.pitch=std::clamp(listener.pitch,-.43f,.32f);
+        }
+    }
+}
+
 inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterMotion& m,const Hit& hit,Vec* anchor=nullptr) {
     if(!m.aboard() && hit.vehicleHost && hit.vehicleHost!=v.host) return {};
     if(m.seated && v.spec().alternateDriver>=0) {

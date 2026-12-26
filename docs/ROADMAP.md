@@ -1,6 +1,6 @@
 # The Open Project · Final specification and development roadmap
 
-Phase 15 · 26 December 2026 · Planning complete. M01–M04 closed by the owner. M05 under review. Batch the next Windows comparison after M08 under the [testing rule](../AGENTS.md#permanent-testing-cadence).
+Phase 15 · 26 December 2026 · Planning complete. M01–M04 closed by the owner. [M05 in verification](results/m05.md). Batch the next Windows comparison after M08 under the [testing rule](../AGENTS.md#permanent-testing-cadence).
 
 [Master Design](MASTER_DESIGN.md) · [Source layout](architecture/LAYOUT.md) · [Engine and game audit](architecture/AUDIT.md) · [Current handover](HANDOVER.md)
 

@@ -18,10 +18,11 @@ int main(int argc,char** argv) try {
     auto& w=scene.world;
     w.vehicles=false; // Synthetic network tiles need no physical heightfields.
     auto& area=w.soilArea;
-    area.x=5000;
-    area.columns=int(lan::Delivery::maxPatches)+2;
-    area.rows=1;
-    area.surfaces.assign(area.columns,SurfaceType::mud);
+    area.x=-128;
+    area.z=-128;
+    area.columns=33;
+    area.rows=33;
+    area.surfaces.assign(area.columns*area.rows,SurfaceType::mud);
     RangeState state(nullptr,w.casualty);
     state.initialise(w);
     auto& soil=state.soil;
@@ -33,9 +34,9 @@ int main(int argc,char** argv) try {
     bool started=false;
     for(int frame=0;frame<1500;++frame) {
         if(host && !started && std::filesystem::exists("joined")) {
-            for(int k=0;k<area.columns;++k) {
-                soil.write(k*80+1,1,{80});
-                if(k!=1) soil.write(k*80+1,1,{});
+            for(int k=0;k<area.columns*area.rows;++k) {
+                soil.write((k%area.columns)*80+1,(k/area.columns)*80+1,{80});
+                if(k!=1) soil.write((k%area.columns)*80+1,(k/area.columns)*80+1,{});
             }
             started=true;
         }
@@ -45,7 +46,7 @@ int main(int argc,char** argv) try {
                 std::ofstream("joined")<<1;
                 started=true;
             }
-            if(started && soil.restoreEpoch && soil.node(1,1).depth==0 && soil.node(81,1).depth==80) {
+            if(started && soil.restoreEpoch>=2 && soil.node(1,1).depth==0 && soil.node(81,1).depth==80) {
                 std::ofstream("recovered")<<1;
                 std::cout<<"PASS LAN overflow, baseline replacement and clear"<<std::endl;
                 return 0;

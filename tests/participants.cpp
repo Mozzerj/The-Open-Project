@@ -28,9 +28,12 @@ int main() {
     Inventory guest(scene.world.casualty);
     auto sync=[&](){
         lan::Packet p;
-        p.stock(s.inventory,host);
+        lan::Audience audience;
+        audience.gather(s,scene.world,scene.collision,id,{});
+        p.stock(s.inventory,host,&audience);
         lan::Packet q(p.words.data(),int(p.words.size()*4));
         q.stock(guest,host);
+        guest.revision=s.inventory.revision; // direct fixture bypasses per-peer envelope
         q.finish();
     };
     sync();
@@ -60,7 +63,9 @@ int main() {
     RangeState view(nullptr,scene.world.casualty);
     view.initialise(scene.world);
     lan::Packet update;
-    update.snapshot(s,scene.world,id,person);
+    lan::Audience viewer;
+    viewer.gather(s,scene.world,scene.collision,id,{});
+    update.snapshot(s,scene.world,id,person,&viewer);
     lan::Packet read(update.words.data(),int(update.words.size()*4));
     read.snapshot(view,scene.world,id,person);
     read.finish();
@@ -85,9 +90,10 @@ int main() {
     link.mode=Action::dragPerson;
     s.rescues.pairs.push_back(link);
     lan::Packet transport;
-    transport.rescues(s.rescues,host);
+    viewer.gather(s,scene.world,scene.collision,id,{});
+    transport.rescues(s.rescues,host,&viewer);
     lan::Packet arrival(transport.words.data(),int(transport.words.size()*4));
-    arrival.rescues(view.rescues,host);
+    arrival.rescues(view.rescues,host,nullptr);
     arrival.finish();
     assert(view.rescues.pairs.front().helper==Store::player && view.rescues.pairs.front().patient==host);
 
@@ -115,7 +121,8 @@ int main() {
     auto opponent=m.slots.at(1);
     Participant other;
     lan::Packet relations;
-    relations.snapshot(opposing,scene.world,opponent,other);
+    viewer.gather(opposing,scene.world,scene.collision,opponent,{});
+    relations.snapshot(opposing,scene.world,opponent,other,&viewer);
     lan::Packet received(relations.words.data(),int(relations.words.size()*4));
     received.snapshot(view,scene.world,opponent,other);
     received.finish();

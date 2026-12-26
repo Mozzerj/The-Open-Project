@@ -45,6 +45,7 @@ public:
         batch.end=points.size();
         surfaces.push_back(surface);
     }
+    std::size_t vertexCount() const { return points.size(); }
     // Slant distance in metres. Match the camera clipping planes.
     float measure(const Player& p) const {
         return trace(p.camera(),p.look(),500,.08f);

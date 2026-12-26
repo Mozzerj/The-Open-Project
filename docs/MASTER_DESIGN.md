@@ -336,6 +336,8 @@ Default to private hosting. Support passwords, allowlists, offline LAN discovery
 
 Decide what each recipient may know before prioritising delivery. Filter individual fields as well as entities. Seeing a bag does not grant access to its contents. A sound can convey direction without disclosing a hidden character. Restrict private medical data, unrevealed objectives, AI observations and diagnostic history. Keep confidential logic on the server.
 
+M05 owner decision · 26 December 2026. The mission chooses fog of war, all friendly positions or all positions. Position grants alone confer no access to inventory, diagnosis, crew controls, AI knowledge or confidential objectives. Require successful close examination for clinical details and restrict live camera observations to authorised active feeds. Apply the same package settings to official and community missions. See [verification](results/m05.md).
+
 Account for authorised viewpoints, optics, remote cameras, crew instruments, sensors, voice, radio networks and map markers. Revoke access when permissions change. Track acknowledged revisions and send relevant changes. Preserve authoritative accuracy for all entities regardless of network audience. Support configurable network update rates within tested limits, independent of simulation timing.
 
 ### 10.3 Responsive control

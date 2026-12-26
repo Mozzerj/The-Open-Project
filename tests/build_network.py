@@ -45,11 +45,14 @@ with tempfile.TemporaryDirectory() as tmp:
             "weather": {"preset":"core.winter", "calendar_year":2028, "calendar_month":2, "calendar_day":29,
                         "weather_side":4, "initial_snow_mm":25},
             "session": {"preset": "core.grid", "roster": "trial.team", "network_slots": "31 45",
-                        "player_handover": True, "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1}
+                        "network_visibility": "friendly", "player_handover": True, "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1}
         }
     }))
     def profile(name):
         return dict(os.environ, HOME=str(work/name))
+    # A lost shutdown notification leaves the previous grant active for
+    # 500 authority steps. Also keep the short normal reconnect test.
+    settle = 6 if os.getenv("TOP_TEST_LOSS") else .4
     for mission in ["core.grid", "core.island", "trial.session"]:
         expected = {b"31", b"45"} if mission == "trial.session" else {b"1", b"2"}
         with sp.Popen([server, mission], cwd=work, stdout=sp.PIPE) as host:
@@ -62,7 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     if first.returncode or {one.split()[2], other.split()[2]} != expected:
                         raise RuntimeError("Expected two different authorised characters")
                     print(one.decode(), other.decode())
-                time.sleep(.4)
+                time.sleep(settle)
                 fresh = sp.run([client, mission], cwd=work, env=profile("three"), timeout=30)
                 if fresh.returncode != 1:
                     raise RuntimeError("Fresh profile took a reserved character")
@@ -71,7 +74,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     raise RuntimeError("Return did not restore original slot")
                 print("PASS reserved return", resumed.decode())
                 if mission == "trial.session":
-                    time.sleep(.4)
+                    time.sleep(settle)
                     args = [client, mission, "exchange"]
                     with sp.Popen(args, cwd=work, env=profile("one"), stdout=sp.PIPE) as a:
                         b = sp.check_output(args, cwd=work, env=profile("two"), timeout=30)

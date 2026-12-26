@@ -253,6 +253,11 @@ struct Truck {
         for(int i=0;i<spec().capacity;++i) if(occupants[i]==host) return i;
         return -1;
     }
+    // Jolt and guest steering feedback integrate the same rack rate.
+    void steerStep(float axis) {
+        float assist=spec().speedAssist ? 1/(1+.055f*speed()) : 1;
+        steer+=std::clamp(std::clamp(axis,-1.f,1.f)*assist-steer,-.032f,.032f);
+    }
     float speed() const { return infantry::length(body.velocity); }
     void weigh(Loads riders,float freight,float walking=0,Vec moment={}) {
         walkingKg=walking;

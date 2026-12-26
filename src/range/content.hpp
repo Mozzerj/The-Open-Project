@@ -5,6 +5,7 @@
 #include "../engine/public/providers.hpp"
 #include "scene.hpp"
 #include "../game/characters/control.hpp"
+#include "../engine/network/visibility.hpp"
 #include "rifle.hpp"
 #include "vehicle.hpp"
 #include "care.hpp"
@@ -544,6 +545,7 @@ struct Mission {
     std::shared_ptr<const MissionProgram> script;
     ControlPolicy control;
     bool allowHandover{};
+    lan::Visibility visibility;
     std::vector<int> slots;
     int snapshotTicks=5,smoothingTicks=5;
     bool prediction=true;
@@ -584,6 +586,8 @@ struct Mission {
         auto& kit=c.link(mission,"loadout","loadout");
         actors=flag(mission,"actors") && !people.cast.empty();
         if(mission.values.contains("player_handover")) allowHandover=flag(mission,"player_handover");
+        visibility.mode=lan::Visibility::parse(mission.get("network_visibility","fog"));
+        if(mission.values.contains("public_objective")) visibility.objective=flag(mission,"public_objective");
         if(mission.values.contains("return_seconds")) control.reserveSeconds=mission.integer("return_seconds",0,86400);
         if(mission.values.contains("substitute_seconds")) control.substituteSeconds=mission.integer("substitute_seconds",-1,86400);
         if(mission.values.contains("emergency_control")) control.emergency=flag(mission,"emergency_control");

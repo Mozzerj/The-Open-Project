@@ -18,7 +18,23 @@ struct Prediction {
     bool seated{};
     void walk(RangeState& state,const World& world,Input input) {
         auto& m=state.player;
-        if(m.occupied() || !m.physical.conscious || state.actors.frozen) return;
+        if(!m.physical.conscious || state.actors.frozen) return;
+        if(m.seated) {
+            // Predict controls, never contacts or committed chassis physics.
+            for(size_t i=0;i<state.vehicles.size();++i) {
+                auto& v=state.vehicles.at(i);
+                if(v.host!=m.vehicleHost || v.driving.owner!=Store::player ||
+                   input.driveGeneration!=v.driving.generation || !m.physical.hands()) continue;
+                float axis=input.keys&(right|left)?float(bool(input.keys&right))-float(bool(input.keys&left)):input.drive.steer;
+                v.steerStep(axis);
+                float before=m.seatLook;
+                m.seatLook=std::clamp(before+.0022f*input.mx,-1.86f,1.86f);
+                m.yaw+=m.seatLook-before;
+                m.pitch=std::clamp(m.pitch-.0022f*input.my,-1.2f,.85f);
+            }
+            return;
+        }
+        if(m.occupied()) return;
         if(!level) level.emplace(world);
         level->dynamic=state.objects;
         level->terrain.soil=&state.soil;

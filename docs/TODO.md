@@ -1,5 +1,14 @@
 # Open Project follow-ups
 
+## M05 verification · 26 December 2026
+
+See the [M05 measurements](results/m05.md). Keep the trusted-private-LAN limit. No routine Windows pair before M08.
+
+- [ ] Compare visibility CPU and allocation tails for moving observers, changing doors, obscurants, multiple live sensors, large crowds and Meridia terrain callbacks. Recheck low-memory retention, tile scanning on a region crossing and repeated handovers. Use M06 for the common scene index.
+- [ ] Verify combined host load, real traffic, sustained queue sizes, control latency, duplicate and expired grants, slot reacquisition after lost shutdown, burst loss and recovery under throttled terrain traffic. Compare one and three lanes. Exercise Windows/Linux interoperation when appropriate.
+- [ ] Expand action receipts into final typed task outcomes. Test historical pose and obstruction handling against current-authority fallback without rewinding projectile travel. Validate predicted driving beyond steering and look. No speculative damage or item ownership.
+- [ ] Separate private server packages, authored spawns and script source. Validate mod-defined recipient fields and remote feed providers, audit diagnostics and observer roles, and remove remaining pool and index exposure before broader hosting. Retain the transport release and authentication review.
+
 ## M04 carry-over after owner closure · 26 December 2026
 
 Both [Windows routes](results/m04.md) passed on d7f1943. Retain M01–M03 follow-ups. Use the next scheduled Windows pair after M08 unless an earlier check is warranted.

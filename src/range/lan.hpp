@@ -1,7 +1,7 @@
 // The desktop host and dedicated process share this fixed-step authority.
 // GNS owns connections. Mission data lists the only roster slots peers may claim.
 #pragma once
-#include "replication.hpp"
+#include "replica_history.hpp"
 #include "../engine/network/admission.hpp"
 #include "delivery.hpp"
 #include "prediction.hpp"
@@ -17,7 +17,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-6");
+    add("top-lan-7");
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
     for(auto& [id,r]:library.catalog.records) {
@@ -44,13 +44,35 @@ class Session {
         int acknowledged{},shots{};
         int wants{},deadline{};
         std::uint64_t requestedGeneration{};
-        uint64_t revision{};
+        uint64_t revision{},stockVersion{};
+        Audience view;
+        StaticRays rays;
+        ReplicaHistory history;
+        Packet stock;
+        int permissions{};
+        bool receipt{},granted{};
+        int zoneX{},zoneZ{};
+        bool located{},nearPass=true;
+        bool terrain(const Soil& soil,int tile,int radius=5) const {
+            if(!located) return false;
+            auto lo=soil.position(tile,0),hi=soil.position(tile,Soil::side*Soil::side-1);
+            return lo.x<(zoneX+radius+1)*32 && hi.x>=(zoneX-radius)*32 && lo.z<(zoneZ+radius+1)*32 && hi.z>=(zoneZ-radius)*32;
+        }
         std::int64_t climateStep=-1;
         size_t events{};
         uint64_t epoch{};
         bool stalled{},initial=true;
     };
     std::map<HSteamNetConnection,Peer> peers;
+    Visibility visibility;
+    Candidates candidates;
+    Audience currentView;
+    ReplicaHistory received;
+    Packet image,stockScratch;
+    int applied{},permissions{},lastReceipt{},rebasedHost{};
+    bool localReady{};
+    struct Receipt {int sequence; Result result;};
+    std::deque<Receipt> receipts;
     std::vector<int> revoked,holding;
     std::uint64_t nextGrant{};
     bool allowHandover{},checkOffers{};
@@ -73,14 +95,22 @@ class Session {
     }
     Scratch<infantry::MotionOrder> orderScratch;
     std::vector<Vec> reports;
-    void report(int owner,Vec point) {
+    void report(RangeState& state,int owner,Vec point) {
         if(owner && reports.size()<256) reports.push_back(point);
         Packet event;
         int type=4;
         for(auto& [h,peer]:peers) if(peer.ready && peer.slot!=owner) {
             event.words.clear();
-            event.fields(compatibility,tick,peer.slot,type,point);
-            send(h,event,true);
+            auto eye=state.actors.motion(state.actors.get(peer.slot).host).camera();
+            auto offset=point-eye;
+            float distance=infantry::length(offset);
+            if(distance>800 || distance<.01f) continue;
+            // Send an audible bearing and distance band, never source identity.
+            auto ray=offset*(1/distance);
+            Vec cue=eye+Vec{std::round(ray.x*8),std::round(ray.y*8),std::round(ray.z*8)}*
+                        (std::max(1.f,std::round(distance/10))*1.25f);
+            event.fields(compatibility,tick,peer.slot,type,claims.at(peer.slot).generation,cue);
+            send(h,event,false,1);
         }
     }
     std::vector<int> slots;
@@ -109,7 +139,10 @@ class Session {
         switch(event->m_info.m_eState) {
         case k_ESteamNetworkingConnectionState_Connecting:
             if(self.listen) {
-                if(self.peers.size()<self.slots.size() && self.net->AcceptConnection(h)==k_EResultOK)
+                const int priority[]={0,1,1};
+                const uint16 weights[]={1,4,1};
+                if(self.peers.size()<self.slots.size() && self.net->AcceptConnection(h)==k_EResultOK &&
+                   self.net->ConfigureConnectionLanes(h,3,priority,weights)==k_EResultOK)
                     self.peers.try_emplace(h);
                 else self.net->CloseConnection(h,0,"No free slots",false);
             }
@@ -126,7 +159,19 @@ class Session {
         default: break;
         }
     }
-    bool send(HSteamNetConnection h,const Packet& p,bool reliable) {
+    bool send(HSteamNetConnection h,const Packet& p,bool reliable,uint16 lane=0) {
+        if(lane) {
+            auto length=int(p.words.size()*4);
+            auto* msg=SteamNetworkingUtils()->AllocateMessage(length);
+            if(!msg) return false;
+            std::memcpy(msg->m_pData,p.words.data(),length);
+            msg->m_conn=h;
+            msg->m_idxLane=lane;
+            msg->m_nFlags=reliable?k_nSteamNetworkingSend_ReliableNoNagle:k_nSteamNetworkingSend_UnreliableNoDelay;
+            int64 outcome{};
+            net->SendMessages(1,&msg,&outcome);
+            return outcome>0;
+        }
         return net->SendMessageToConnection(h,p.words.data(),uint32(p.words.size()*4),
             reliable?k_nSteamNetworkingSend_ReliableNoNagle:k_nSteamNetworkingSend_UnreliableNoDelay,nullptr)==k_EResultOK;
     }
@@ -192,7 +237,7 @@ class Session {
     }
 public:
     Session(const data::Library& library,const data::Mission& mission,const std::string& endpoint)
-        : allowHandover(mission.allowHandover),policy(mission.control),slots(mission.slots),compatibility(fingerprint(library,mission)),
+        : visibility(mission.visibility),allowHandover(mission.allowHandover),policy(mission.control),slots(mission.slots),compatibility(fingerprint(library,mission)),
           interval(mission.snapshotTicks),smoothing(mission.smoothingTicks),predict(mission.prediction) {
         if(endpoint!="host") proof=profile.open(endpoint,compatibility);
         if(slots.empty() || endpointBusy.test_and_set()) throw std::runtime_error("No available network roster");
@@ -249,6 +294,15 @@ public:
         reports.clear();
     }
     Vec cameraCorrection() const { return forecast.correction; }
+    template<class F> void drainReceipts(F receiveResult) {
+        for(auto& item:receipts) receiveResult(item.sequence,item.result);
+        receipts.clear();
+    }
+    // Queried by the diagnostic client only. Normal play does no stats polling.
+    bool transportStats(SteamNetConnectionRealTimeStatus_t& status) const {
+        return server && net->GetConnectionRealTimeStatus(server,&status,0,nullptr)==k_EResultOK;
+    }
+    bool waiting() const { return server && !assigned; }
     int slot() const { return assigned; }
     int time() const { return server?latest:tick; }
     bool step(const World& w,const Sight& geo,RangeState& state,Input local) {
@@ -276,7 +330,7 @@ public:
             // Preserve each accepted one-shot across short transport stalls.
             auto transmit=[&](int sequence,Input& input) {
                 Packet out;
-                out.fields(compatibility,generation,sequence);
+                out.fields(compatibility,generation,sequence,applied);
                 out.intent(input);
                 if(!send(server,out,true)) return false;
                 if(assigned) forecast.advance(state,w,sequence,input,predict);
@@ -297,12 +351,30 @@ public:
                     if(std::find(slots.begin(),slots.end(),id)==slots.end()) throw Invalid{};
                     if(type!=8 && expectedSlot!=id) return; // delayed snapshot for the previous actor
                     auto host=state.actors.get(id).host;
+                    if(type!=8) {
+                        uint64_t grant{};
+                        p.field(grant);
+                        if(grant!=generation) return;
+                    }
                     if(type==8) {
                         auto previous=generation;
                         p.field(generation);
                         if(generation<=previous) throw Invalid{};
                         expectedSlot=id;
+                        received.clear();
+                        permissions=applied=lastReceipt=0;
+                        receipts.clear();
+                        reports.clear();
+                        state.contacts.reset();
+                        state.script.objective.clear();
+                        forecast.bodies.clear(); forecast.cars.clear(); forecast.previous.clear();
+                        forecast.level.reset();
+                        Packet ready;
+                        int confirm=-1;
+                        ready.fields(compatibility,generation,confirm);
+                        if(!send(server,ready,true)) throw Invalid{};
                         assigned=0;
+                        localReady=false;
                         forecast.pending.clear();
                         forecast.remaining=0;
                         forecast.correction={};
@@ -314,11 +386,22 @@ public:
                     } else if(type==4) {
                         Vec point{};
                         p.field(point);
-                        if(reports.size()<256) reports.push_back(point);
+                        if(sequence+30>=latest && sequence>=permissions && reports.size()<256) reports.push_back(point);
                     } else if(type==5) {
                         p.conditions(state.soil.weather);
+                    } else if(type==9) {
+                        Receipt outcome{};
+                        p.field(outcome.sequence);
+                        p.enumeration(outcome.result,Result::blocked);
+                        if(outcome.sequence<=lastReceipt || outcome.sequence>tick) throw Invalid{};
+                        lastReceipt=outcome.sequence;
+                        if(receipts.size()==64) receipts.pop_front();
+                        receipts.push_back(outcome);
                     } else if(type==1) {
+                        p.field(state.inventory.revision);
+                        if(rebasedHost) state.inventory.rebaseSnapshot(rebasedHost);
                         p.stock(state.inventory,host);
+                        rebasedHost=host;
                         state.actors.refresh(state.inventory);
                     } else if(type==3) {
                         p.terrain(rebuilding ? *rebuilding : state.soil);
@@ -326,22 +409,35 @@ public:
                         rebuilding=std::make_unique<Soil>();
                         rebuilding->start(state.soil.area);
                         rebuilding->revision=state.soil.revision+1;
+                        forecast.pending.clear();
                     } else if(type==7) {
                         if(!rebuilding) throw Invalid{};
                         rebuilding->weather=std::move(state.soil.weather);
                         rebuilding->restoreEpoch=state.soil.restoreEpoch+1;
                         state.soil=std::move(*rebuilding);
                         rebuilding.reset();
+                        forecast.pending.clear();
+                        forecast.remaining=0;
+                        forecast.correction={};
+                        localReady=true;
+                        if(applied) assigned=id;
                     } else if(type==2) {
-                        bool restart{};
-                        p.field(restart);
-                        if(restart) state.contacts.reset();
-                        size_t cursor{};
-                        p.effects(state,cursor);
+                        Impact impact;
+                        p.fields(impact.point,impact.born);
+                        p.enumeration(impact.surface,Surface::crate);
+                        if(sequence+30>=latest && sequence>=permissions) state.contacts.append(impact);
                     } else if(type==0) {
                         if(!generation || sequence<=latest) return;
-                        int ack{};
-                        p.field(ack);
+                        int ack{},grant{};
+                        uint64_t required{};
+                        bool renew{};
+                        p.fields(ack,grant,required,renew);
+                        if(required!=state.inventory.revision || grant<permissions || (grant>permissions && !renew)) return;
+                        if(renew) {
+                            received.clear();
+                            permissions=grant;
+                        }
+                        if(!received.decode(p,image)) {applied=0;return;}
                         if(ack<0 || ack>tick) throw Invalid{};
                         auto predicted=state.player.feet+forecast.correction;
                         const int vehicle=state.player.vehicleHost;
@@ -349,13 +445,16 @@ public:
                         const auto previousGroup=old ? old->driving : ControlGroup{};
                         forecast.before(state);
                         Participant unused;
-                        p.snapshot(state,w,id,unused);
+                        image.snapshot(state,w,id,unused);
+                        image.finish();
+                        received.remember(sequence,image);
+                        applied=sequence;
                         auto* current=state.vehicles.find(state.player.vehicleHost);
                         const bool changed=vehicle!=state.player.vehicleHost ||
                             (current && current->driving!=previousGroup) || !state.health.vitals.awake();
                         if(changed) forecast.pending.clear();
                         forecast.reconcile(state,w,ack,smoothing,predicted,!assigned || changed);
-                        assigned=id;
+                        if(localReady) assigned=id;
                         latest=sequence;
                     } else throw Invalid{};
                     p.finish();
@@ -420,6 +519,11 @@ public:
                     int sequence{};
                     std::uint64_t lease{};
                     p.fields(lease,sequence);
+                    if(sequence==-1) {
+                        p.finish();
+                        if(lease==claims.at(peer.slot).generation) peer.granted=true;
+                        return;
+                    }
                     if(!sequence) {
                         int target{};
                         p.field(target);
@@ -432,9 +536,12 @@ public:
                         checkOffers=true;
                         return;
                     }
+                    int baseline{};
+                    p.field(baseline);
                     p.intent(input);
                     p.finish();
                     if(!claims.at(peer.slot).accept(lease,sequence)) return;
+                    peer.history.acknowledge(baseline);
                     if(!peer.queue.empty() && !input.discrete() && !peer.queue.back().second.discrete() &&
                        !input.mx && !input.my && !input.stanceSteps && !input.fine &&
                        !peer.queue.back().second.mx && !peer.queue.back().second.my &&
@@ -446,7 +553,7 @@ public:
                 });
                 if(++peer.age>500) throw Invalid{};
             } catch(Invalid&) {
-                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 6 / content",false);
+                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 7 / content",false);
                 revoke(peer);
                 it=peers.erase(it);
                 continue;
@@ -456,6 +563,14 @@ public:
                 if(!peer.queue.empty()) {
                     std::tie(peer.acknowledged,peer.input)=peer.queue.front();
                     peer.queue.pop_front();
+                    peer.receipt=peer.input.discrete();
+                    // Convert recipient revisions only after validating the command
+                    // against the last delivered view. Gameplay rechecks physical access.
+                    auto translate=[&](uint64_t& r) {
+                        if(r) r=r==peer.stockVersion ? peer.revision : UINT64_MAX;
+                    };
+                    translate(peer.input.transfer.expected);
+                    translate(peer.input.use.revision);
                 } else if(peer.age>25) peer.input={};
                 auto& controller=participants.at(peer.slot);
                 controller.connected=true;
@@ -502,24 +617,35 @@ public:
         auto before=state.soil.revision;
         int shots=state.weapon.shots;
         if(!state.tick(w,geo,local,orders)) return false;
-        if(state.weapon.shots>shots) report(0,state.player.camera());
+        if(state.weapon.shots>shots) report(state,0,state.player.camera());
         for(auto& [h,peer]:peers) if(peer.ready) {
             auto count=participants.at(peer.slot).weapon.shots;
-            if(count>peer.shots) report(peer.slot,state.actors.motion(state.actors.get(peer.slot).host).camera());
+            if(count>peer.shots) report(state,peer.slot,state.actors.motion(state.actors.get(peer.slot).host).camera());
             peer.shots=count;
+            if(peer.receipt) {
+                Packet receipt;
+                int kind=9;
+                receipt.fields(compatibility,tick,peer.slot,kind,claims.at(peer.slot).generation,peer.acknowledged);
+                auto result=participants.at(peer.slot).result;
+                receipt.enumeration(result,Result::blocked);
+                if(!send(h,receipt,true)) peer.disconnected=true;
+                peer.receipt=false;
+            }
         }
         if(checkOffers) handovers(state);
         if(before!=state.soil.revision) for(int tile:state.soil.published) {
             const auto& b=state.soil.changed.at(tile);
             if(b.revision<=before || b.x0==Soil::side || b.z0==Soil::side) continue;
-            for(auto& entry:peers) if(entry.second.ready) {
+            for(auto& entry:peers) if(entry.second.ready && entry.second.terrain(state.soil,tile)) {
                 entry.second.dirty(tile,b,tick);
             }
         }
-        if(tick%interval==0) for(auto& [h,peer]:peers) if(peer.ready) {
+        if(tick%interval || peers.empty()) return true;
+        candidates.prepare(state,w);
+        for(auto& [h,peer]:peers) if(peer.ready && peer.granted) {
             auto message=[&](int type) {
                 Packet packet;
-                packet.fields(compatibility,tick,peer.slot,type);
+                packet.fields(compatibility,tick,peer.slot,type,claims.at(peer.slot).generation);
                 return packet;
             };
             peer.stalled=false;
@@ -527,9 +653,24 @@ public:
                 if(!peer.stalled) peer.stalled=!send(h,packet,true);
                 return !peer.stalled;
             };
+            auto pos=state.actors.motion(state.actors.get(peer.slot).host).feet;
+            int x=int(std::floor(pos.x/32)),z=int(std::floor(pos.z/32));
+            auto background=[&](const Packet& packet) {
+                if(!peer.stalled) peer.stalled=!send(h,packet,true,2);
+                return !peer.stalled;
+            };
+            if(!peer.located || (!peer.rebuilding && (x!=peer.zoneX || z!=peer.zoneZ))) {
+                if(!background(message(6))) {peer.pressure(true,tick);continue;}
+                peer.rebuilding=true;
+                peer.nearPass=true;
+                peer.patches.clear();
+                peer.zoneX=x; peer.zoneZ=z; peer.located=true;
+                peer.cursor=0;
+            }
             if(peer.restart) {
-                if(!deliver(message(6))) {peer.pressure(true,tick);continue;}
+                if(!background(message(6))) {peer.pressure(true,tick);continue;}
                 peer.begin(tick);
+                peer.nearPass=true;
                 if(peer.disconnected) continue;
                 peer.climateStep=-1;
                 peer.revision=~state.inventory.revision;
@@ -542,45 +683,82 @@ public:
                 packet.conditions(weather);
                 if(deliver(packet)) peer.climateStep=weather.step;
             }
-            if(peer.initial || peer.revision!=state.inventory.revision) {
-                auto update=message(1);
-                update.stock(state.inventory,state.actors.get(peer.slot).host);
-                if(deliver(update)) peer.revision=state.inventory.revision;
+            currentView.gather(state,w,geo,peer.slot,visibility,{},&candidates,&peer.rays,peer.input.observing);
+            bool renew=peer.initial || !currentView.sameGrants(peer.view);
+            if(renew || peer.revision!=state.inventory.revision) {
+                stockScratch.words.clear();
+                stockScratch.stock(state.inventory,currentView.host,&currentView);
+                if(peer.initial || peer.stock.words!=stockScratch.words) {
+                    auto update=message(1);
+                    auto version=peer.stockVersion+1;
+                    update.field(version);
+                    update.words.insert(update.words.end(),stockScratch.words.begin(),stockScratch.words.end());
+                    if(!deliver(update)) {peer.pressure(true,tick);continue;}
+                    peer.stockVersion=version;
+                    peer.stock.words.swap(stockScratch.words);
+                }
+                peer.revision=state.inventory.revision;
             }
-            // A reconnect must receive the authoritative magazine and ownership
-            // before the first motion snapshot can enable input prediction.
             if(peer.stalled) {peer.pressure(true,tick);continue;}
-            auto out=message(0);
-            out.field(peer.acknowledged);
-            out.snapshot(state,w,peer.slot,participants.at(peer.slot));
-            if(peer.initial || peer.rebuilding || out.words.size()>3000) {
-                if(deliver(out)) peer.initial=false;
-            } else send(h,out,false);
-            if(peer.epoch!=state.contacts.epoch() || peer.events<state.contacts.total()) {
-                const bool resetStream=peer.epoch!=state.contacts.epoch();
-                auto events=message(2);
-                auto next=resetStream ? size_t{} : peer.events;
-                bool restart=resetStream;
-                events.field(restart);
-                events.effects(state,next);
-                if(deliver(events)) {peer.events=next;peer.epoch=state.contacts.epoch();}
+            if(renew) {
+                peer.history.clear();
+                peer.permissions=tick;
             }
-            // Fetch fresh data by key. No per-peer copy of the world's tile list.
-            for(int i=0;i<2 && peer.cursor>=0 && !peer.stalled;++i) {
+            image.words.clear();
+            image.snapshot(state,w,peer.slot,participants.at(peer.slot),&currentView,peer.stockVersion);
+            auto out=message(0);
+            out.fields(peer.acknowledged,peer.permissions,peer.stockVersion,renew);
+            bool delta=peer.history.encode(out,image);
+            bool reliable=renew || !delta || out.words.size()>300;
+            if(reliable?deliver(out):send(h,out,false,1)) {
+                peer.history.remember(tick,image);
+                peer.initial=false;
+                std::swap(currentView,peer.view);
+            } else if(renew) peer.initial=true;
+            // Effects are expiring observations. The global hit ID, ordinal
+            // and projectile velocity never enter a guest packet.
+            auto& log=state.contacts;
+            if(peer.epoch!=log.epoch()) { peer.events=0; peer.epoch=log.epoch(); }
+            auto eyes=state.actors.motion(state.actors.get(peer.slot).host);
+            Queries ray{w,geo,{},state.objects,state.vehicles.enabled?&state.vehicles.truck:nullptr,&state.soil,state.vehicles.others};
+            peer.events=std::max<size_t>(peer.events,log.total()-std::min<size_t>(log.entries.size(),32));
+            for(;peer.events<log.total();++peer.events) {
+                auto& hit=log.entries[peer.events-log.first];
+                Vec d=hit.point-eyes.camera();
+                auto distance=infantry::length(d);
+                if(distance<.01f || infantry::dot(d,eyes.gaze())<0 ||
+                   ray.trace(eyes.camera(),d*(1/distance),distance-.01f).distance>=0) continue;
+                auto effect=message(2);
+                effect.fields(hit.point,hit.born);
+                effect.enumeration(hit.surface,Surface::crate);
+                send(h,effect,false,1);
+            }
+            // Load collision around the recipient first. The second sweep
+            // streams the outer region without holding up first control.
+            int scanned=0;
+            for(int sent=0;sent<2 && scanned++<512 && peer.cursor>=0 && !peer.stalled;) {
                 auto tile=state.soil.tiles.lower_bound(peer.cursor);
                 if(tile==state.soil.tiles.end()) {peer.cursor=-1;break;}
+                auto key=tile->first;
+                if(!peer.terrain(state.soil,key) || peer.terrain(state.soil,key,1)!=peer.nearPass) {
+                    peer.cursor=key+1;
+                    continue;
+                }
                 auto patch=message(3);
-                patch.terrain(state.soil,tile->first,{0,0,Soil::side-1,Soil::side-1},true);
-                if(deliver(patch)) peer.cursor=tile->first+1;
+                patch.terrain(state.soil,key,{0,0,Soil::side-1,Soil::side-1},true);
+                if(background(patch)) {peer.cursor=key+1;++sent;}
             }
             for(int i=0;i<4 && !peer.patches.empty() && !peer.stalled;++i) {
                 auto it=peer.patches.begin();
                 auto patch=message(3);
                 patch.terrain(state.soil,it->first,it->second);
-                if(deliver(patch)) peer.patches.erase(it);
+                if(background(patch)) peer.patches.erase(it);
             }
-            if(peer.rebuilding && peer.cursor<0 && peer.patches.empty() && deliver(message(7)))
+            if(peer.rebuilding && peer.cursor<0 && peer.patches.empty() && background(message(7))) {
                 peer.rebuilding=false;
+                peer.nearPass=false;
+                peer.cursor=0;
+            }
             peer.pressure(peer.stalled,tick);
         }
         return true;

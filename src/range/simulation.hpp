@@ -83,6 +83,11 @@ template<bool ReadOnly> struct ActorActions {
         if(site==Site::none) return out;
         for(auto& body:view.bodies) if(body.handle==hit.target) {
             int host=view.visible(body).host;
+            if(host==actors.examinationHost && host) {
+                out.target={host,site};
+                out.add(Action::examine);
+                return out;
+            }
             auto& p=host==Store::player ? primaryHealth : actors.medical()[body.handle.slot].patient;
             return careOptions(p,inventory,host,site,health.vitals,inventory.wearer);
         }

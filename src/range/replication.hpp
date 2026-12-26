@@ -1,7 +1,7 @@
 // LAN peers exchange explicit little-endian fields. Only the authority ticks
 // gameplay. Guest snapshots rebuild the local camera and visible roster.
 #pragma once
-#include "simulation.hpp"
+#include "observations.hpp"
 #include <bit>
 #include <cstring>
 
@@ -96,24 +96,46 @@ struct Packet {
         if(c.active() && (c.duration<=0 || c.tick<0 || c.tick>=c.duration)) throw Invalid{};
         if(m.stance<0 || m.stance>=int(Player::heights.size())) throw Invalid{};
     }
-    // The package defines the immutable pool. Replicate only its mutable
-    // contents when the authority's revision changes, including cartridge IDs.
-    void stock(Inventory& kit,int host) {
-        field(kit.revision);
+    // Keep stable item indices. Reset undisclosed locations and cartridges on
+    // every replacement, including the initial locally instantiated loadout.
+    void stock(Inventory& kit,int host,const Audience* view=nullptr) {
+        if(!reading && (!view || host!=view->host)) throw Invalid{};
         expect(kit.count());
-        for(int i=0;i<kit.count();++i) {
-            auto& slot=kit.location[i];
+        if(reading) {
+            std::fill(kit.location.begin(),kit.location.end(),Store{});
+            std::fill(kit.ground.begin(),kit.ground.end(),Vec{});
+            for(auto& mag:kit.ammunition) {
+                mag.count=0;
+                std::fill(mag.order.begin(),mag.order.end(),0);
+            }
+            for(auto& gun:kit.weapons) gun.chamber=0;
+        }
+        int last=-1;
+        for(int i=0;i<=kit.count();++i) {
+            if(!reading && i<kit.count() && !view->items[i]) continue;
+            int id=i==kit.count()?-1:i;
+            field(id);
+            if(id==-1) break;
+            if(id<=last || !kit.valid(id)) throw Invalid{};
+            last=id;
+            auto& slot=kit.location[id];
             field(slot);
             if(slot.host>=kit.count() || slot.host< -int(kit.hosts.size())) throw Invalid{};
-            if(slot==Store::ground) field(kit.ground[i]);
-            else if(reading) kit.ground[i]={};
+            if(slot==Store::ground) field(kit.ground[id]);
         }
         for(auto& mag:kit.ammunition) {
-            field(mag.count);
-            if(mag.count<0 || mag.count>int(mag.order.size())) throw Invalid{};
-            for(int i=0;i<mag.count;++i) field(mag.order[i]);
+            if(reading ? kit.where(mag.id).slot==Store::none : !view->items[mag.id]) continue;
+            int count=reading || view->items[mag.id]<2 ? 0 : mag.count;
+            field(count);
+            if(count<0 || count>int(mag.order.size())) throw Invalid{};
+            if(reading) mag.count=count;
+            for(int i=0;i<count;++i) field(mag.order[i]);
         }
-        for(auto& gun:kit.weapons) field(gun.chamber);
+        for(auto& gun:kit.weapons) if(reading ? kit.where(gun.id).slot!=Store::none : view->items[gun.id]!=0) {
+            Cartridge chamber=reading || view->items[gun.id]<2 ? 0 : gun.chamber;
+            field(chamber);
+            if(reading) gun.chamber=chamber;
+        }
         if(reading) {
             for(int i=0;i<kit.count();++i) if(kit.wouldNest(i,kit.location[i])) throw Invalid{};
             kit.rebaseSnapshot(host);
@@ -223,12 +245,14 @@ struct Packet {
     static int wearer(int id,int host) {
         return id==host ? Store::player : id==Store::player ? host : id;
     }
-    void rescues(Rescues& active,int host) {
-        int count=int(active.pairs.size());
+    void rescues(Rescues& active,int host,const Audience* view) {
+        auto permitted=[&](const Rescue& r){return view->known(r.helper) && view->known(r.patient);};
+        int count=reading?0:int(std::count_if(active.pairs.begin(),active.pairs.end(),permitted));
         field(count);
         if(count<0 || count>128) throw Invalid{};
         if(reading) active.pairs.resize(count);
         for(auto& r:active.pairs) {
+            if(!reading && !permitted(r)) continue;
             fields(r.helper,r.patient,r.tick,r.lower,r.offer,r.urgent);
             enumeration(r.mode,Action::liftPerson);
             if(r.mode!=Action::dragPerson && r.mode!=Action::liftPerson) throw Invalid{};
@@ -239,95 +263,135 @@ struct Packet {
             }
         }
     }
-    void snapshot(RangeState& state,const World& world,int slot,Participant& participant) {
-        fields(state.contacts.tick,state.actors.frozen,state.actors.active);
-        treatment(reading?state.care:participant.care);
-        if(reading) hands(state.weapon,state.inventory.work,state.lastTransfer);
-        else hands(participant.weapon,participant.work,participant.result);
-        auto& score=state.score;
-        field(score.count);
-        if(score.count<0 || score.count>int(score.hits.size())) throw Invalid{};
-        for(int i=0;i<score.count;++i) field(score.hits[i]);
-        for(auto& v:score.counts) field(v);
-        for(auto& v:score.scores) field(v);
-        field(score.total);
+    static constexpr Vec absent{0,-100000,0};
+    void snapshot(RangeState& state,const World& world,int slot,Participant& participant,
+                  const Audience* view=nullptr,uint64_t revision=1) {
         auto& roster=state.actors;
-        expect(int(roster.size()));
         int host=roster.get(slot).host;
+        if(!reading && (!view || view->host!=host)) throw Invalid{};
+        fields(state.contacts.tick,state.actors.frozen,state.actors.active);
         if(reading) {
+            treatment(state.care);
+            hands(state.weapon,state.inventory.work,state.lastTransfer);
             Input relative;
             relative.use=state.care.current;
             relative.transfer=state.inventory.work.transfer;
             Participant::perspective(relative,host);
             state.care.current=relative.use;
             state.inventory.work.transfer=relative.transfer;
+        } else {
+            auto care=participant.care;
+            auto work=participant.work;
+            if(care.current.revision) care.current.revision=revision;
+            if(work.transfer.expected) work.transfer.expected=revision;
+            treatment(care);
+            hands(participant.weapon,work,participant.result);
         }
+        expect(int(roster.size()));
         auto viewer=roster.placement(size_t(Store::supply-1-host)).subject;
-        rescues(state.rescues,host);
-        Player primary=state.player;
-        motion(primary);
-        if(reading) primary.passenger=wearer(primary.passenger,host);
-        auto primaryHealth=reading ? infantry::Patient{} : state.health;
-        patient(primaryHealth);
-        primary.physical=primaryHealth.vitals.capabilities();
-        for(size_t i=0;i<roster.size();++i) {
-            auto id=roster.at(i).host;
-            Player m=reading ? Player{} : roster.motion(id);
-            motion(m);
-            if(reading) m.passenger=wearer(m.passenger,host);
-            auto health=reading ? infantry::Patient{} : roster.medical()[roster.handle(roster.placement(i).id).slot].patient;
-            patient(health);
-            m.physical=health.vitals.capabilities();
-            // Preserve the actual contact pose for downed targets and treatments.
-            bool fallen=!reading && roster.active && (m.riding || !health.vitals.awake() || !m.physical.stand());
-            field(fallen);
-            infantry::Pose joints{};
-            if(fallen) {
-                if(!reading) joints=roster.view().bodies[roster.handle(roster.placement(i).id).slot].joints;
-                pose(joints);
+        if(reading) roster.examinationHost=0;
+        rescues(state.rescues,host,view);
+        // A guest uses its own roster entry to display the primary character.
+        // Omitted entries always clear old motion and private medical state.
+        for(int index=-1;index<int(roster.size());++index) {
+            int id=index<0?Store::player:roster.at(index).host;
+            auto level=reading?Detail::hidden:view->actor(id);
+            enumeration(level,Detail::owner);
+            if((level==Detail::owner)!=(id==host)) throw Invalid{};
+            Player m{};
+            infantry::Patient decoded;
+            auto& health=reading?decoded:index<0?state.health:roster.actionPatient(id);
+            if(level!=Detail::hidden && !reading) m=index<0?state.player:roster.motion(id);
+            if(level==Detail::owner) motion(m);
+            else if(level>=Detail::exterior) {
+                fields(m.feet,m.velocity,m.yaw,m.pitch,m.eye,m.lean,m.stride,m.gait,m.stance,m.armed,m.aim,m.lowered);
+            } else if(level==Detail::position) field(m.feet);
+            else m.feet=absent;
+            if(level>=Detail::exam) patient(health);
+            else if(level>=Detail::exterior) {
+                auto life=health.vitals.life;
+                if(life==infantry::Life::arrest) life=infantry::Life::unconscious;
+                enumeration(life,infantry::Life::dead);
+                if(reading) health.vitals.life=life;
+                for(auto& mark:health.applied) field(mark);
             }
-            if(reading) {
-                if(id==host) {
-                    state.player=m;
-                    state.health=std::move(health);
-                    roster.replicatePatient(id,std::move(primaryHealth),viewer);
-                    auto pair=state.rescues.find(id);
-                    roster.relocate(id,primary,world,pair && pair->patient==id && !pair->offer ? &pair->pose : nullptr);
-                } else {
-                    roster.replicatePatient(id,std::move(health),infantry::Actors::relation(viewer,roster.placement(i).subject));
-                    roster.relocate(id,m,world,fallen ? &joints : nullptr);
+            m.physical=health.vitals.capabilities();
+            bool fallen=false;
+            infantry::Pose joints{};
+            if(index>=0 && level>=Detail::exterior && level!=Detail::owner) {
+                fallen=!reading && roster.active && (m.riding || !health.vitals.awake() || !m.physical.stand());
+                field(fallen);
+                if(fallen) {
+                    if(!reading) joints=roster.view().bodies[roster.handle(roster.placement(index).id).slot].joints;
+                    pose(joints);
                 }
+            }
+            if(!reading) continue;
+            if(id==host) {
+                m.passenger=wearer(m.passenger,host);
+                state.player=m;
+                state.health=std::move(decoded);
+            } else {
+                int remote=index<0?host:id;
+                if(level==Detail::inspect) roster.examinationHost=remote;
+                auto side=index<0?viewer:infantry::Actors::relation(viewer,roster.placement(index).subject);
+                roster.replicatePatient(remote,std::move(decoded),side);
+                auto pair=state.rescues.find(remote);
+                roster.relocate(remote,m,world,fallen?&joints:pair && pair->patient==remote && !pair->offer?&pair->pose:nullptr);
             }
         }
         auto& cars=state.vehicles;
         expect(int(cars.size()));
         for(size_t i=0;i<cars.size();++i) {
             auto& v=cars.at(i);
-            fields(v.driving.owner,v.driving.generation,v.requestedBy,v.requestTicks,v.operatorIncapacitated);
+            auto level=reading?Detail::hidden:view->cars[i];
+            enumeration(level,Detail::owner);
+            if(reading) {
+                v.driving={}; v.clearRequest(); v.occupants.fill(0);
+                v.operatorIncapacitated=false; v.rpm=v.steer=0; v.park=false;
+                v.body={}; v.body.pose.o=absent;
+                v.panels={}; v.wheels={}; v.turretYaw=0; v.running=false;
+                for(auto& wheel:v.wheels) wheel.pose.o=absent;
+            }
+            if(level==Detail::hidden) continue;
+            if(level==Detail::position) {field(v.body.pose.o);continue;}
+            fields(v.body.pose,v.body.velocity,v.running,v.external,v.turretYaw);
+            for(auto& p:v.panels) fields(p.amount,p.opened);
+            for(int j=0;j<v.spec().count;++j) field(v.wheels[j].pose);
+            if(level!=Detail::owner) continue;
+            fields(v.driving.owner,v.driving.generation,v.requestedBy,v.requestTicks,v.operatorIncapacitated,v.rpm,v.park,v.steer);
             if(reading) {
                 v.driving.owner=wearer(v.driving.owner,host);
                 v.requestedBy=wearer(v.requestedBy,host);
             }
-            fields(v.body.pose,v.body.velocity,v.running,v.rpm,v.park,v.external,v.turretYaw);
-            for(auto& p:v.panels) fields(p.amount,p.opened);
-            for(int j=0;j<v.spec().count;++j) field(v.wheels[j].pose);
             for(auto& occupant:v.occupants) {
                 field(occupant);
                 if(reading) occupant=wearer(occupant,host);
             }
         }
         expect(int(state.objects.size()));
+        size_t index=0;
         for(auto& o:state.objects) {
-            fields(o.center,o.yaw,o.owner,o.revision,o.latched,o.locked,o.driving,o.lowering,o.secured);
-            if(reading) o.owner=wearer(o.owner,host);
+            auto level=reading?Detail::hidden:view->objects[index++];
+            enumeration(level,Detail::owner);
+            if(reading) {
+                o.center=absent; o.yaw=0; o.owner=0; o.revision=0;
+                o.latched=o.locked=o.driving=o.lowering=o.secured=false;
+            }
+            if(level==Detail::hidden) continue;
+            field(o.center);
+            if(level==Detail::position) continue;
+            int owner=reading?0:view->known(o.owner);
+            fields(o.yaw,owner,o.revision,o.latched,o.locked,o.driving,o.lowering,o.secured);
+            if(reading) o.owner=wearer(owner,host);
         }
         if(state.player.grasp.id< -1 || state.player.grasp.id>=int(state.objects.size())) throw Invalid{};
         auto& text=state.script.objective;
-        int n=int(text.size());
+        int n=reading || !view->policy.objective?0:int(text.size());
         field(n);
         if(n<0 || n>4096) throw Invalid{};
         if(reading) text.resize(n);
-        for(auto& ch:text) { int c=ch; field(c); ch=char(c); }
+        for(int i=0;i<n;++i) {int c=static_cast<unsigned char>(text[i]);field(c);if(reading) text[i]=char(c);}
     }
 };
 }

@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Acceptance criteria](ROADMAP.md) · [Performance](PERFORMANCE.md) · [Open tasks](TODO.md) · [Handover](HANDOVER.md)
 
-![Four closed milestones, M05 under review and six planned](milestones.svg)
+![Four closed milestones, M05 in verification and six planned](milestones.svg)
 
 ## What each milestone delivers
 
@@ -14,7 +14,7 @@ The owner closed M01–M04 on 26 December 2026. The milestones differ in scope. 
 | [M02 · Memory](results/m02.md) | Closed | Bound impact history and test delayed readers and terrain publication. |
 | [M03 · Sessions and entities](results/m03.md) | Closed | Isolate sessions, invalidate stale work and check package selection. |
 | [M04 · Character authority](results/m04.md) | Closed | Test competing actions, reconnects and consent to hand over control. Host load and interrupted actions still need coverage. |
-| [M05 · Multiplayer disclosure](architecture/M05_REVIEW.md) | In review | Decide which fields each recipient may receive. Test revoked access, lost packets and rejoining. |
+| [M05 · Multiplayer disclosure](architecture/M05_REVIEW.md) | In verification | [Linux evidence and open checks](results/m05.md) for revocation, delivery and rejoining. |
 | M06 · Spatial work | Planned | Compare indexed queries with scans and verify identical contacts. |
 | M07 · Persistent world | Planned | Restore weather, terrain edits and regional history across restarts. |
 | M08 · Shared gameplay | Planned | Exercise equipment, injuries, vehicles and damage together. |
@@ -33,7 +33,7 @@ The [layout](architecture/LAYOUT.md) names 154 paths. Nine have documented imple
 | Area | Running code or example | Remaining work |
 |---|---|---|
 | Simulation | [Range](../src/range) · [session lifetime](../src/engine/runtime/session.hpp) · [tests](../tests/acceptance) | Move responsibilities only after equivalent behaviour is verified. |
-| Multiplayer | [Admission](../src/engine/network/admission.hpp) · [LAN setup](PACKAGES.md#trusted-lan-test) | Keep tests on trusted networks with matching protocol 6 builds. Recipient filtering remains open. |
+| Multiplayer | [Admission](../src/engine/network/admission.hpp) · [LAN setup](PACKAGES.md#trusted-lan-test) | Keep tests on trusted networks with matching protocol 7 builds. Public deployment remains out of scope. |
 | Terrain and rendering | [Meridia](results/meridia-phase-g.md) · [streaming](results/streaming.md) · [Vulkan](results/ridge-vulkan.md) | Investigate crossing spikes and reference memory growth. |
 | Characters and equipment | [Inventory](results/ridge-inventory.md) · [medicine](results/ridge-medical.md) · [rescue](results/ridge-rescue.md) | Verify integrated behaviour across actors and complete casualty movement. |
 | Vehicles and physics | [Driving](results/ridge-vehicle.md) · [soil](results/ridge-soil.md) · [cargo](results/ridge-objects.md) | Test combined loads, terrain changes and persistent state. |

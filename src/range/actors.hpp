@@ -184,6 +184,9 @@ class Actors {
             || World::overlaps(p.camera(),b);
     }
 public:
+    // Guest-only hint. The authority discloses no diagnostic fields until
+    // the existing examination action finishes at close range.
+    int examinationHost{};
     bool active=true,frozen=false,pending=false;
     explicit Actors(Batch* pool=nullptr) : Actors(pool,false,Inventory{}) {}
     Actors(Batch* pool,bool casualty,const Inventory& inventory)

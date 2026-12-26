@@ -472,8 +472,7 @@ struct RigidWorld {
                 gearbox.Set(gearbox.GetCurrentGear()-1,1.f);
                 stalled=0;
             }
-            float assist=v.spec().speedAssist ? 1/(1+.055f*v.speed()) : 1;
-            v.steer+=std::clamp(std::clamp(in.steer,-1.f,1.f)*assist-v.steer,-.032f,.032f);
+            v.steerStep(in.steer);
             soft=v.soft;
             float resistance=0;
             for(int i=0;i<v.spec().count;++i) {

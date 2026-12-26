@@ -19,6 +19,10 @@ int main(int argc,char** argv) try {
     lan::Session peer(library,m,"127.0.0.1");
     SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_FakePacketLag_Send,35);
     SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_FakePacketLag_Recv,35);
+    if(std::getenv("TOP_TEST_LOSS")) {
+        SteamNetworkingUtils()->SetGlobalConfigValueFloat(k_ESteamNetworkingConfig_FakePacketLoss_Send,4.f);
+        SteamNetworkingUtils()->SetGlobalConfigValueFloat(k_ESteamNetworkingConfig_FakePacketReorder_Recv,3.f);
+    }
     if(exchange) {
         int original=0;
         for(int i=0;i<600;++i) {
@@ -37,6 +41,7 @@ int main(int argc,char** argv) try {
         }
         throw std::runtime_error("Reciprocal handover timed out");
     }
+    bool acknowledged=false;
     int shots=0,loaded=0,age=0;
     bool predicted=false;
     int hat=-1;
@@ -66,6 +71,7 @@ int main(int argc,char** argv) try {
         auto old=state.player.feet;
         int tick=peer.time();
         peer.step(scene.world,scene.collision,state,input);
+        peer.drainReceipts([&](int,Result){acknowledged=true;});
         if(peer.slot()) {
             if(!ready) {
                 start=state.player.feet;
@@ -75,10 +81,14 @@ int main(int argc,char** argv) try {
             } else if(tick==peer.time() && old!=state.player.feet) predicted=true;
             if(peer.slot()!=m.slots.front() || (hat>=0 && kit.where(hat)==destination)) transferred=true;
             ++age;
-            if(age>65 && (!state.soil.weather.layout || state.soil.weather.step>0) && transferred && infantry::length(state.player.feet-start)>.4f && predicted &&
+            if(age>65 && acknowledged && (!state.soil.weather.layout || state.soil.weather.step>0) && transferred && infantry::length(state.player.feet-start)>.4f && predicted &&
                state.weapon.shots==shots+1 && state.inventory.loaded()==loaded-1) {
                 // Let the normal close notification leave the process before GNS shutdown.
                 SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_FakePacketLag_Send,0);
+                SteamNetConnectionRealTimeStatus_t stats{};
+                if(peer.transportStats(stats))
+                    std::cerr<<"GNS bytes/s in="<<stats.m_flInBytesPerSec<<" out="<<stats.m_flOutBytesPerSec
+                             <<" pending="<<stats.m_cbPendingReliable<<" ping_ms="<<stats.m_nPing<<std::endl;
                 std::cout<<m.id<<" slot "<<peer.slot()<<" moved and fired at "<<peer.time()<<std::endl;
                 return 0;
             }

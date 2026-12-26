@@ -429,7 +429,7 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-LAN protocol 6 requires matching builds. Rebuild the server and all clients together.
+LAN protocol 7 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.
@@ -447,6 +447,8 @@ in any mission definition or inherit them from a preset.
 
 | Field | Default | Effect |
 | --- | --- | --- |
+| `network_visibility` | `fog` | `fog` uses direct observations. `friendly` also discloses friendly positions. `all` also discloses other character, vehicle and object positions. Private fields remain restricted in all three modes. |
+| `public_objective` | false | Publish the current shared objective text. Both core presets explicitly enable this. Set false when inheriting a preset with confidential objective text. |
 | `return_seconds` | 120 | Reserve a disconnected character for 0–86400 real seconds. Zero releases the claim immediately. |
 | `substitute_seconds` | -1 | Hold during the reservation. Zero allows existing AI orders immediately. Positive values up to 86400 delay AI eligibility during the reservation. No automatic new task is generated. |
 | `player_handover` | false | Allow two connected roster players to request each other's slots through the controller API within ten simulation seconds. Enable only where all network slots can exchange roles. |
@@ -456,13 +458,9 @@ in any mission definition or inherit them from a preset.
 | `predict_movement` | true | Apply local on-foot input immediately and replay outstanding movement after acknowledgement. |
 | `smoothing_ticks` | snapshot interval | Blend remote walking and vehicle transforms over 0–25 ticks. Zero disables blending. |
 
-Terrain changes use reliable, packed patches. On joining, existing modified
-tiles arrive in batches. A long-running session can take time to catch up.
-Vehicles use received transforms. Steering and damage wait for the host.
-Avoid public hosting. This test build sends the full roster, medical
-state and shared equipment pool to trusted guests. Inventory permissions
-control transactions and ordinary UI access. They do not conceal data
-from an altered client.
+Terrain changes use reliable regional patches. Joining waits for local collision state and a permitted snapshot. More distant changes stream later. Driver view and steering input are predicted. Chassis motion and damage remain authoritative. A client needs a completed close examination for clinical details. Moving away revokes the detailed view.
+
+These rules apply to runtime packets. Guests can read installed source, map data, authored spawns and item definitions. Do not include secrets in shared files. Host processes are trusted. See [M05 limitations](results/m05.md) before testing.
 
 ## Current boundaries
 

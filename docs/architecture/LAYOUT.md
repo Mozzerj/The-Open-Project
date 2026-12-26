@@ -103,6 +103,8 @@ Resolve and prepare official and community packages once per profile. Start with
 
 ### [src/engine/network](../../src/engine/network)
 
+M05 integrates [public policy](../../src/engine/network/visibility.hpp), [observations](../../src/range/observations.hpp), [applied baselines](../../src/range/replica_history.hpp), [the session](../../src/range/lan.hpp) and [disclosure checks](../../tests/acceptance/disclosure.cpp). See [evidence](../results/m05.md). The planned .cpp paths below remain placeholders.
+
 Filter what each peer can receive and deliver it in time. Start with [lan.hpp](../../src/range/lan.hpp), [replication.hpp](../../src/range/replication.hpp), [prediction.hpp](../../src/range/prediction.hpp).
 
 | First work | File | Responsibility |

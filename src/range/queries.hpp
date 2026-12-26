@@ -34,6 +34,11 @@ struct Queries {
     Hit trace(Vec origin,Vec dir,float limit,float minimum=0,int ignore=0) const {
         Hit result;
         result.distance=scenery(origin,dir,limit,minimum,&result.surface);
+        return dynamicHit(result,origin,dir,limit,minimum,ignore);
+    }
+    // Observation rays can reuse a hit on immutable triangles while always
+    // retesting live objects and vehicles, including newly closed doors.
+    Hit dynamicHit(Hit result,Vec origin,Vec dir,float limit,float minimum=0,int ignore=0) const {
         for(int i=0;i<int(objects.size());++i) {
             auto& o=objects[i];
             float d=o.trace(origin,dir,limit,minimum);

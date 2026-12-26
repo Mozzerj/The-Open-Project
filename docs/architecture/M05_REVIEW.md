@@ -1,6 +1,6 @@
 # M05 · Multiplayer disclosure and delivery
 
-26 December 2026 · **Proposal for owner discussion. No implementation approval yet.** Read [Master §§2, 4, 10, 13](../MASTER_DESIGN.md), [Phase 10](NETWORK_REVIEW.md), [decisions](DECISIONS.md), [audit](AUDIT.md), [layout](LAYOUT.md) and [M04](../results/m04.md). Keep private LAN scope. Keep M04's control grants and one endpoint. No new dependency or public service.
+26 December 2026 · **Approved with mission-selected visibility, physical examination and active views.** See [implementation evidence](../results/m05.md). Read [Master §§2, 4, 10, 13](../MASTER_DESIGN.md), [Phase 10](NETWORK_REVIEW.md), [decisions](DECISIONS.md), [audit](AUDIT.md), [layout](LAYOUT.md) and [M04](../results/m04.md). Keep private LAN scope. Keep M04's control grants and one endpoint. No new dependency or public service.
 
 ## Evidence at d7f1943
 
@@ -18,7 +18,11 @@
 5. **Keep control responsive.** Preserve immediate view, replay unacknowledged valid inputs, interpolate only permitted actors. Validate driving against a shared controller and reset on stale collision, teleport or transfer. Authoritative transactions remain final. Test bounded pose and moving obstruction history, falling back to current authority when history is unavailable. Preserve projectile travel. Do not implement speculative inventory or future aircraft physics.
 6. **Join from permitted current state.** Capture a consistent revision, catch up subsequent changes and gate control on local collision, actor, kit and relevant station readiness. Send unrelated terrain later. Reuse on overflow, reconnect, role change and handover. Keep server-only scripts and spawn records out of shared packages. Validate shared content before granting control. Limit administrative access explicitly and log policy changes without secrets. Defer download UX to M09, persistence to M07 and public exposure until transport and authentication review.
 
-## Decisions for the owner
+## Owner decisions
+
+Use a mission setting for fog of war, all friendly positions or all positions. Require close examination. Update sensors only while active and authorised. These decisions supersede the alternatives below.
+
+### Original choices
 
 1. Default friendly awareness. Recommend only direct observations plus explicitly shared reports and mission markers. A reported position ages and never silently follows the source. Alternative is continuous squad GPS.
 2. Default care. Recommend visible distress at distance and relevant wound details during an authorised close examination. Alternative is automatic nearby squad diagnosis.
