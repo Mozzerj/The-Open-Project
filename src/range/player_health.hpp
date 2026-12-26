@@ -19,9 +19,9 @@ inline bool canReach(const infantry::Physiology& v,Site site) {
     return v.capabilities().reach(site);
 }
 inline Options careOptions(const infantry::Patient& patient,const Inventory& kit,int host,Site site,
-                           const infantry::Physiology& helper) {
+                           const infantry::Physiology& helper,int wearer=Store::player) {
     Options out;
-    bool self=host==Store::player;
+    bool self=host==wearer;
     if(site<Site::head || site>Site::rightLeg || patient.wounds.empty() ||
        patient.vitals.life==infantry::Life::dead || !helper.awake()) return out;
     if(self && std::none_of(patient.wounds.begin(),patient.wounds.end(),
@@ -29,7 +29,7 @@ inline Options careOptions(const infantry::Patient& patient,const Inventory& kit
     out.target={host,site};
     bool reachable=canReach(helper,self ? site : Site::none);
     if(reachable) for(auto proc:treatments()) {
-        if(patient.candidate(site,proc.action)>=0 && supplyFor(kit,host,proc.supply)>=0)
+        if(patient.candidate(site,proc.action)>=0 && supplyFor(kit,host,proc.supply,wearer)>=0)
             out.add(proc.action);
     }
     out.add(Action::examine);

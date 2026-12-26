@@ -2,6 +2,7 @@
 // Soil supplies contact properties. Physical objects provide obstacles and cargo.
 #pragma once
 #include "bindings.hpp"
+#include "../game/characters/control.hpp"
 #include "../engine/core/memory.hpp"
 #include "physical_objects.hpp"
 #include "soil.hpp"
@@ -46,6 +47,7 @@ struct VehicleSpec {
     bool authored=false;
     int capacity=4;
     bool walkable=false;
+    int alternateDriver=-1;
     std::array<Station,maxSeats> roles{};
     Station role(int i) const { return (authored || walkable) ? roles[i] : i==0 ? Station::driver : Station::passenger; }
     float facing(int i) const {
@@ -185,6 +187,34 @@ struct Truck {
     const VehicleSpec& spec() const { return definition ? *definition : type==VehicleType::walk ? carrier : utility; }
     std::array<WheelState,8> wheels{};
     std::array<int,maxSeats> occupants{};
+    ControlGroup driving{};
+    int requestedBy{},requestTicks{};
+    bool emergencyAllowed{},operatorIncapacitated{};
+    unsigned lastOverride{};
+    bool driverSeat(int seatIndex) const {
+        return seatIndex>=0 && (!seatIndex || seatIndex==spec().alternateDriver);
+    }
+    void clearRequest() {requestedBy=requestTicks=0;}
+    void reconcileDriver() {
+        if(!driving.owner || !driverSeat(seat(driving.owner))) {
+            driving.assign(occupants[0]);
+            clearRequest();
+        }
+        if(requestedBy && (!driverSeat(seat(requestedBy)) || requestedBy==driving.owner)) clearRequest();
+    }
+    Decision handover(int target,std::uint64_t expected,TransferMode mode,const ControlPolicy& policy,
+                      bool authorised,unsigned reason) {
+        bool eligible=target && driverSeat(seat(target));
+        bool consent=authorised && requestedBy==target && requestTicks>0;
+        if(mode==TransferMode::emergency && (!emergencyAllowed || !operatorIncapacitated))
+            return Decision::denied;
+        auto result=driving.change(expected,target,eligible,consent,mode,policy,authorised,reason);
+        if(result==Decision::accepted) {
+            if(mode!=TransferMode::consent) lastOverride=reason;
+            clearRequest();
+        }
+        return result;
+    }
     std::array<float,11> condition{1,1,1,1,1,1,1,1,1,1,1};
     double fuel=74;
     float temperatureC=15,chargeAh{};
@@ -277,6 +307,7 @@ class VehiclePhysics {
     std::unique_ptr<RigidWorld> runtime;
     Scratch<DriveInput> inputScratch;
 public:
+    std::vector<DriveInput>& beginInputs() {return inputScratch.beginUse();}
     VehiclePhysics();
     ~VehiclePhysics();
     VehiclePhysics(VehiclePhysics&&) noexcept;

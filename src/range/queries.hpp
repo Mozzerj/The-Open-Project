@@ -51,7 +51,7 @@ struct Queries {
         if(!actors.bodies.empty()) {
             infantry::Contact body;
             for(auto& candidate:actors.bodies)
-                if(!ignore || candidate.host!=ignore) candidate.trace(origin,dir,minimum,limit,body);
+                if(!ignore || candidate.host!=ignore) actors.visible(candidate).trace(origin,dir,minimum,limit,body);
             if(body && (result.distance<0 || body.distance<result.distance))
                 return {body.distance,Surface::ordinary,body};
         }

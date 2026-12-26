@@ -12,7 +12,7 @@ enum class Action : std::uint8_t {
     open,close,locked,grab,carry,drag,place,drop,toss,release,
     dragPerson,liftPerson,setDown,acceptHelp,refuseHelp,drive,ride,leave,loadCase,unloadCase,
     swing,shut,lowerStep,raiseStep,openHatch,closeHatch,climbIn,climbOut,
-    commander,gunner,standUp,openShield,closeShield,count
+    commander,gunner,standUp,openShield,closeShield,requestDrive,grantDrive,takeDrive,count
 };
 struct Target {
     int host{};

@@ -45,25 +45,42 @@ with tempfile.TemporaryDirectory() as tmp:
             "weather": {"preset":"core.winter", "calendar_year":2028, "calendar_month":2, "calendar_day":29,
                         "weather_side":4, "initial_snow_mm":25},
             "session": {"preset": "core.grid", "roster": "trial.team", "network_slots": "31 45",
-                        "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1}
+                        "player_handover": True, "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1}
         }
     }))
+    def profile(name):
+        return dict(os.environ, HOME=str(work/name))
     for mission in ["core.grid", "core.island", "trial.session"]:
         expected = {b"31", b"45"} if mission == "trial.session" else {b"1", b"2"}
         with sp.Popen([server, mission], cwd=work, stdout=sp.PIPE) as host:
             try:
                 if not select.select([host.stdout], [], [], 30)[0] or b"ready" not in host.stdout.readline():
                     raise RuntimeError("Host could not start")
-                with sp.Popen([client, mission], cwd=work, stdout=sp.PIPE) as first:
-                    other = sp.check_output([client, mission], cwd=work, timeout=30)
+                with sp.Popen([client, mission], cwd=work, env=profile("one"), stdout=sp.PIPE) as first:
+                    other = sp.check_output([client, mission], cwd=work, env=profile("two"), timeout=30)
                     one = first.communicate(timeout=30)[0]
                     if first.returncode or {one.split()[2], other.split()[2]} != expected:
                         raise RuntimeError("Expected two different authorised characters")
                     print(one.decode(), other.decode())
                 time.sleep(.4)
-                sp.run([client, mission], cwd=work, timeout=30, check=True)
+                fresh = sp.run([client, mission], cwd=work, env=profile("three"), timeout=30)
+                if fresh.returncode != 1:
+                    raise RuntimeError("Fresh profile took a reserved character")
+                resumed = sp.check_output([client, mission], cwd=work, env=profile("one"), timeout=30)
+                if resumed.split()[2] != one.split()[2]:
+                    raise RuntimeError("Return did not restore original slot")
+                print("PASS reserved return", resumed.decode())
+                if mission == "trial.session":
+                    time.sleep(.4)
+                    args = [client, mission, "exchange"]
+                    with sp.Popen(args, cwd=work, env=profile("one"), stdout=sp.PIPE) as a:
+                        b = sp.check_output(args, cwd=work, env=profile("two"), timeout=30)
+                        result = a.communicate(timeout=30)[0]
+                        if a.returncode or {result.strip(), b.strip()} != {b"handover 31 45", b"handover 45 31"}:
+                            raise RuntimeError("Reciprocal character exchange failed")
+                        print("PASS modded reciprocal handover")
                 if mission == "core.grid":
-                    mismatch = sp.run([client, "core.island"], cwd=work, timeout=30)
+                    mismatch = sp.run([client, "core.island"], cwd=work, env=profile("one"), timeout=30)
                     if mismatch.returncode != 1:
                         raise RuntimeError("Expected mismatched mission to disconnect")
             finally:
@@ -76,7 +93,7 @@ with tempfile.TemporaryDirectory() as tmp:
         try:
             if not select.select([host.stdout], [], [], 30)[0] or b"ready" not in host.stdout.readline():
                 raise RuntimeError("Recovery host could not start")
-            sp.run([recovery, "guest"], cwd=work, timeout=30, check=True)
+            sp.run([recovery, "guest"], cwd=work, env=profile("recovery"), timeout=30, check=True)
             if host.wait(timeout=10):
                 raise RuntimeError("Recovery host failed")
         finally:

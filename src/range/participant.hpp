@@ -1,59 +1,44 @@
-// LAN authority keeps action progress on the roster character across disconnects.
-// RangeState owns the only item pool, medical roster, contact stream and score.
+// A roster slot owns its ongoing actions across controller changes. The
+// authority borrows these fields while the roster owns movement and health.
 #pragma once
-#include "simulation.hpp"
+#include "projectiles.hpp"
+#include "rifle.hpp"
+#include "care.hpp"
 
 namespace top::range {
+struct RangeState;
 struct Participant {
     bool connected{};
+    bool operator==(const Participant&) const=default;
     Input intent{};
     Rifle weapon;
     Projectiles flight;
     InventoryAction work;
     Care care;
     Result result{};
-    void exchange(RangeState& s,int host,Player& motion,infantry::Body& body,bool entering) {
-        s.inventory.exchangeWearer(host);
-        s.actors.exchangeView(body.handle,body,s.health,entering);
-        std::swap(s.player,motion);
-        std::swap(s.weapon,weapon);
-        std::swap(s.inventory.work,work);
-        std::swap(s.lastTransfer,result);
-        std::swap(s.care,care);
-        std::swap(s.flight,flight);
+    void interrupt() {
+        if(work.active() || care.active() || weapon.loading) result=Result::busy;
+        work={};
+        care={};
+        weapon.loading=weapon.fetching=0;
+        weapon.incoming=Inventory::none;
+        weapon.discard=false;
     }
-    void act(RangeState& s,const World& world,const Sight& geometry,int id,Input input,bool connected) {
-        auto& roster=s.actors;
-        int host=roster.get(id).host;
-        if(connected && roster.active) {
-            auto motion=roster.motion(host);
-            auto body=s.rescues.localBody(s.player,world,s.inventory,float(s.weapon.loading)/s.weapon.duration);
-            body.handle=roster.handle(id);
-            body.host=host;
-            body.subject=s.health.vitals.life==infantry::Life::dead ? Subject::dead :
-                         s.health.vitals.awake() ? roster.get(id).subject : Subject::unconscious;
-            auto revision=s.inventory.revision;
-            exchange(s,host,motion,body,true);
-            auto& p=s.player;
-            p.physical=s.health.vitals.capabilities();
-            if(!p.physical.hands() || !p.physical.conscious || p.occupied() || p.crossing.active() || p.stumble) {
-                input={};
-                input.cancelWork=true;
-                p.armed=false;
-            }
-            s.handleEquipment(world,geometry,input,true);
-            s.discharge(world,geometry,input,RoundSource::incoming);
-            exchange(s,host,motion,body,false);
-            if(revision!=s.inventory.revision) roster.refresh(s.inventory);
-            if(!motion.riding && !motion.rescuing && motion!=roster.motion(host)) roster.relocate(host,motion,world);
-        } else {
-            work={};
-            care={};
-            weapon.loading=0;
-            if(weapon.cooldown) --weapon.cooldown;
-        }
-        // Always finish in-flight shots, even when the shooter disconnects.
-        s.advanceRounds(world,geometry,flight,host);
+    // Client packets address their own sockets as player. Nested containers
+    // and loose objects already have canonical IDs.
+    static void perspective(Input& in,int host) {
+        auto map=[host](int& id) {
+            if(id==host) id=Store::player;
+            else if(id==Store::player) id=host;
+        };
+        for(auto* slot:{&in.transfer.from,&in.transfer.to})
+            if(slot->slot!=Store::none && slot->slot!=Store::ground && !weaponSlot(*slot)) map(slot->host);
+        if(in.use.action!=Action::none) map(in.use.target.host);
+    }
+    void act(RangeState& s,const World& world,const Sight& geometry,int id,Input input,bool present);
+    bool pending() const {
+        return care.active() || care.reportTicks || work.active() || weapon.loading || weapon.cooldown ||
+            std::any_of(flight.rounds.begin(),flight.rounds.end(),[](const auto& r){return r.ticks!=0;});
     }
 };
 }

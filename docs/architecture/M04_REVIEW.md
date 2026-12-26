@@ -1,6 +1,6 @@
 # M04 · Controllers, character ownership and handover
 
-Research proposal, 26 December 2026. The owner confirmed the three gameplay decisions. The six recommendations and implementation order remain proposed. [Master §§2, 3, 6, 7, 10 and 13](../MASTER_DESIGN.md), [roadmap](../ROADMAP.md), [layout](LAYOUT.md), [audit](AUDIT.md) and [M03](../results/m03.md) govern this review. No engine changes.
+Research proposal, 26 December 2026. The owner approved the six recommendations, decisions A/B/A and the 20-stage order. See [verification](../results/m04.md). [Master §§2, 3, 6, 7, 10 and 13](../MASTER_DESIGN.md), [roadmap](../ROADMAP.md), [layout](LAYOUT.md), [audit](AUDIT.md) and [M03](../results/m03.md) govern this review. The evidence below predates the implementation.
 
 ## What happens today
 
@@ -25,7 +25,7 @@ The host calls state.tick before participant actions. [Participant](../../src/ra
 - **2 · B.** Return a verified player to their eligible living character, including unconscious state. For temporary AI control, interrupt at the next safe step and return control without waiting for the entire task. For death, loss of eligibility or a changed rightful assignment, use mission role selection or permitted spectating. Never force a respawn.
 - **3 · A.** Require consent for ordinary player-to-player transfers. Allow explicit mission-authorised emergency takeover of eligible control groups and separately permissioned game-master reassignment. Require reasons and record overrides. An order alone grants no control.
 
-## Implementation order if approved
+## Approved implementation order
 
 | Stage | Work and proof |
 | ---: | --- |
@@ -54,4 +54,4 @@ The host calls state.tick before participant actions. [Participant](../../src/ra
 
 Use direct actor lookup and reused command storage. Process active actions, changed assignments and due deadlines. Do not poll idle characters for disconnects. Start with a small active list. Measure before indexing or parallelising. Preserve independent physiology and physics. Compare five alternating matched pairs at Small, Standard, Large and Stress scales from §2, including a dense contested station and idle populations. Label synthetic loads separately. Compare identical accepted and rejected actions, final inventories, wounds, station occupants, events and tick debt. Record p50/p95/p99 input admission to commit separately from network delay, handover latency, tick CPU, allocations, peak and retained memory, queued retries, drops and frame pacing. Reject speedups that skip work. Do not alter graphics settings.
 
-If command layout changes, bump protocol 5 and reject mismatched builds explicitly. Preserve authored IDs and saves, migrate only on copies and retain the previous executable and content for rollback. Keep a single LAN endpoint. Scope admission to installed compatible profiles and safe control readiness. M05 owns general disclosure, reliable delivery and late-join recovery. M07 owns durable campaign checkpoints. M09 owns profile acquisition tooling. M11 owns expanded AI behaviour. No new dependency, public authentication service or host migration is proposed.
+The command layout changed. Use protocol 6 and reject mismatched builds explicitly. Preserve authored IDs and saves, migrate only on copies and retain the previous executable and content for rollback. Keep a single LAN endpoint. Scope admission to installed compatible profiles and safe control readiness. M05 owns general disclosure, reliable delivery and late-join recovery. M07 owns durable campaign checkpoints. M09 owns profile acquisition tooling. M11 owns expanded AI behaviour. No new dependency, public authentication service or host migration is proposed.

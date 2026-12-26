@@ -10,11 +10,282 @@
 #include "rescue.hpp"
 #include "crew.hpp"
 #include "mission_orders.hpp"
+#include "participant.hpp"
+#include "../game/characters/actions.hpp"
+#include <map>
 
 namespace top::range {
 // All player rifles share the handling cooldown. No occupied flight slot can be reused before expiry.
 static_assert(Projectiles{}.rounds.size()*Rifle::minimumInterval>=Projectiles::lifetime);
+// Stack-bound actor references let local, AI and remote actions use one
+// implementation. No actor or equipment root is moved during execution.
+template<bool ReadOnly> struct ActorActions {
+    template<class T> using Ref=std::conditional_t<ReadOnly,const T,T>&;
+    Ref<Player> player;
+    Ref<Rifle> weapon;
+    Ref<Inventory> inventory;
+    Ref<InventoryAction> work;
+    Ref<Result> lastTransfer;
+    Ref<Care> care;
+    Ref<infantry::Patient> health;
+    Ref<infantry::Patient> primaryHealth;
+    Ref<Projectiles> flight;
+    Ref<infantry::Actors> actors;
+    const Objects& objects;
+    const VehiclePhysics& vehicles;
+    const Soil& soil;
+    infantry::BodyView bodies;
+    Subject viewer=Subject::friendly;
+    Hit interactionHit(const World& world,const Sight& geometry) const {
+        return Queries{world,geometry,bodies,objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil,vehicles.others}.trace(player.camera(),player.gaze(),2.15f);
+    }
+    bool crateInReach(const World& world,const Sight& geometry) const {
+        auto hit=interactionHit(world,geometry);
+        return hit.distance>=0 && hit.surface==Surface::crate && (hit.object<0 || !objects[hit.object].owner);
+    }
+    void focus(const World& world,const Sight& geometry,Nearby& nearby) const {
+        focus(world,interactionHit(world,geometry),nearby);
+    }
+    void focus(const World& world,const Hit& hit,Nearby& nearby) const {
+        if(!hit.body) return;
+        auto view=bodies;
+        for(auto& body:view.bodies) if(body.handle==hit.body.target) {
+            auto permission=world.equipment(infantry::Actors::relation(viewer,view.visible(body).subject));
+            if(permission==Access::full) nearby.soldier=view.visible(body).host;
+            if(permission==Access::backpack) nearby.sharedPack=view.visible(body).kit.bag;
+            return;
+        }
+    }
+    bool touchesSoldier(Transfer t) const {
+        auto other=[&](int h){return h<0 && h!=Store::supply && h!=inventory.wearer;};
+        return other(inventory.parent(t.from).host) || other(inventory.parent(t.to).host);
+    }
+    GroundAccess accessFor(const World& world,const Sight& geometry,Transfer t) const {
+        auto access=loose(world,geometry).access(t);
+        if(touchesSoldier(t))
+            focus(world,geometry,access.nearby);
+        return access;
+    }
+    GroundItems loose(const World& world,const Sight& geometry) const {
+        return {player,inventory,{world,geometry,bodies,objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil,vehicles.others}};
+    }
+    Options options(const World& world,const Sight& geometry) const {
+        return options(world,interactionHit(world,geometry).body);
+    }
+    Options options(const World& world,const infantry::Contact& hit) const {
+        Options out;
+        if(!world.basicCare || work.active() || weapon.loading || !player.grounded) return out;
+        auto view=bodies;
+        if(!hit) return out;
+        auto site=infantry::siteOf(hit.region,hit.side);
+        if(hit.part==infantry::Part::helmet) site=Site::head;
+        if(hit.part==infantry::Part::vest || hit.part==infantry::Part::pack) site=Site::torso;
+        if(site==Site::none) return out;
+        for(auto& body:view.bodies) if(body.handle==hit.target) {
+            int host=view.visible(body).host;
+            auto& p=host==Store::player ? primaryHealth : actors.medical()[body.handle.slot].patient;
+            return careOptions(p,inventory,host,site,health.vitals,inventory.wearer);
+        }
+        return out;
+    }
+    Options selfOptions(const World& world,Site site) const {
+        if(!world.basicCare || player.occupied() || work.active() || weapon.loading || !player.grounded) return {};
+        return careOptions(health,inventory,inventory.wearer,site,health.vitals,inventory.wearer);
+    }
+    void advanceCare(const World& world,const Sight& geometry,const Input& in,bool interrupt) {
+        if(interrupt || in.cancelWork || in.transfer.id!=-1 || in.observing || (in.keys&(sprint|jump))) {
+            care={};
+            return;
+        }
+        if(care.reportTicks && !--care.reportTicks) care={};
+        if(!care.active() && in.use.action==Action::none) return;
+        Use use=care.active() ? care.current : in.use;
+        bool self=use.target.host==inventory.wearer;
+        auto available=self ? selfOptions(world,use.target.site) : options(world,geometry);
+        const auto* patient=self ? &health : use.target.host==Store::player ? &primaryHealth : actors.patient(use.target.host);
+        if(!patient || (!care.active() && use.revision!=inventory.revision) ||
+           (care.supply>=0 && (inventory.where(care.supply)!=care.origin ||
+             (inventory.parent(care.origin).host!=inventory.wearer &&
+              inventory.parent(care.origin).host!=use.target.host))) || use.target!=available.target ||
+           available.index(use.action)<0) { care={}; return; }
+        if(!care.active()) { care.begin(use,*patient,inventory,inventory.wearer); return; }
+        if(--care.remaining) return;
+        if(care.supply>=0) {
+            if(self || use.target.host==Store::player) {
+                auto& target=self ? health : primaryHealth;
+                if(target.candidate(use.target.site,use.action)==care.wound && inventory.consume(care.supply,care.origin))
+                    target.apply(use.target.site,use.action,care.wound);
+            } else actors.treat(use,care.wound,inventory,care.supply,care.origin);
+            care={};
+        } else {
+            care.result=inspect(*patient,use.target.site,use.action);
+            care.reportTicks=180;
+        }
+    }
+    // Preflight candidates before resolving ties. Recheck the winning
+    // request at the physical step because movement can change reach.
+    void submit(Reservations& pool,const World& world,const Sight& geometry,Input& cmd) {
+        int host=inventory.wearer;
+        auto& t=cmd.transfer;
+        auto& u=cmd.use;
+        Resources needs{host};
+        if(t.id>=0) {
+            if(!inventory.current(t) || !inventory.valid(t.id)) return;
+            if(t.to.slot!=Store::well && inventory.check(t,crateInReach(world,geometry),
+                accessFor(world,geometry,t).nearby)!=Result::ok) return;
+            needs.item=t.id;
+            needs.other=t.target>=0 ? t.target : inventory.limit(t.to) || t.to==Store::ground ? -1 : inventory.first(t.to);
+        } else if(cmd.reload) {
+            needs.item=inventory.replacement();
+            needs.other=inventory.seated();
+        } else if(u.action>=Action::dress && u.action<=Action::seal) {
+            if(u.revision!=inventory.revision) return;
+            auto optionsNow=u.target.host==host ? selfOptions(world,u.target.site) : options(world,geometry);
+            if(optionsNow.target!=u.target || optionsNow.index(u.action)<0) return;
+            auto patient=u.target.host==Store::player ? &primaryHealth : actors.patient(u.target.host);
+            if(!patient) return;
+            needs.patient=u.target.host;
+            needs.wound=patient->candidate(u.target.site,u.action);
+            for(auto proc:treatments()) if(proc.action==u.action)
+                needs.item=supplyFor(inventory,needs.patient,proc.supply,host);
+        } else if(u.action==Action::drive || u.action==Action::ride ||
+                  u.action==Action::commander || u.action==Action::gunner) {
+            auto* truck=vehicles.find(u.target.host);
+            if(!truck || u.revision!=inventory.revision) return;
+            auto hit=interactionHit(world,geometry);
+            auto offer=vehicleOptions(*truck,objects,player,hit);
+            if(offer.target!=u.target || offer.index(u.action)<0) return;
+            needs.vehicle=truck->host;
+            needs.seat=truck->spec().walkable ? u.target.mount :
+                u.action==Action::drive ? 0 : truck->passenger(truck->local(player.feet).x>0);
+        } else return;
+        pool.fresh.values.push_back({needs,&cmd,&lastTransfer});
+    }
+    // All controllers run the same treatment, transfer and handling checks.
+    void handleEquipment(const World& world,const Sight& geometry,Input& in,bool guest=false) {
+        const auto& limits=player.physical;
+        player.supported=limits.instability(false)>0 && world.rifleRest(player);
+        if(player.pulling()) {
+            in.fire=in.reload=in.observing=false;
+            player.observing=false;
+            in.cancelWork=true;
+        }
+        bool interrupt=in.fire || in.reload || in.selectRifle || in.selectOptics;
+        advanceCare(world,geometry,in,interrupt);
+        auto permitted=[&](const Transfer& t) {
+            return limits.manipulate(t.target>=0 || weaponSlot(t.from) || weaponSlot(t.to),player.supported);
+        };
+        if(work.active() && !permitted(work.transfer)) {
+            work={};
+            lastTransfer=Result::busy;
+        }
+        if(in.cancelWork || interrupt) {
+            // Entering the cabin suppresses equipment. It must not overwrite
+            // a seat conflict that was resolved earlier in this tick.
+            if(work.active() || interrupt) lastTransfer=Result::ok;
+            work={};
+        } else if(work.active()) {
+            const auto& t=work.transfer;
+            bool crate=inventory.parent(t.from)==Store::crate || inventory.parent(t.to)==Store::crate;
+            GroundAccess access;
+            // A moving soldier or a box left behind can become inaccessible
+            // between two rounds. Recheck both endpoints while in use.
+            bool monitor=touchesSoldier(t) || t.target>=0;
+            bool checkNow=monitor || work.ticks==1;
+            if(checkNow) access=accessFor(world,geometry,t);
+            bool reachable=crate && checkNow && crateInReach(world,geometry);
+            auto status=monitor ? inventory.check(t,reachable,access.nearby) : Result::ok;
+            if(status!=Result::ok) {
+                lastTransfer=status;
+                work={};
+            } else lastTransfer=inventory.advanceFor(work,reachable,access);
+        }
+        if(in.transfer.id!=-1 && !in.cancelWork) {
+            bool busy=weapon.loading || interrupt;
+            auto t=in.transfer;
+            if(busy || work.active() || !permitted(t)) lastTransfer=Result::busy;
+            else if(!inventory.current(t)) lastTransfer=Result::stale;
+            else if(t.to==Store::well && t.target==Inventory::none) {
+                bool valid=inventory.magazine(t.id) && inventory.where(t.id)==t.from;
+                if(valid && limits.canReload(player.supported) && weapon.startReload(inventory,t.id)) {
+                    player.armed=true;
+                    player.observing=false;
+                    lastTransfer=Result::ok;
+                    in.reload=false;
+                } else lastTransfer=Result::incompatible;
+            } else {
+                lastTransfer=inventory.moveFor(work,t,crateInReach(world,geometry),accessFor(world,geometry,t));
+                if(!guest && lastTransfer==Result::ok && (t.from.host<Store::supply || t.to.host<Store::supply))
+                    actors.refresh(inventory);
+                if(lastTransfer==Result::ok && t.to==Store::primary) {
+                    player.armed=true;
+                    player.observing=false;
+                }
+            }
+        }
+        if(!inventory.hasRifle()) player.armed=false;
+        if(!inventory.hasFinder()) player.observing=false;
+    }
+    void discharge(const World& world,const Sight& geometry,Input in,RoundSource source) {
+        Queries queries{world,geometry,bodies,objects};
+        std::optional<Vec> drop;
+        if(weapon.discard && weapon.loading==weapon.removal()+1)
+            drop=loose(world,geometry).place(inventory.seated());
+        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.occupied() || player.pulling() || player.crossing.active() || player.stumble))
+            flight.launch(shot->position,shot->velocity,shot->ammo,source);
+    }
+};
 struct RangeState {
+    // Only actors which have used equipment need this cold state. Walking
+    // and mission routes use the roster directly.
+    std::map<PersistentId,Participant> participants;
+    Reservations reservations;
+    Scratch<Box> vehicleObstacles;
+    Scratch<infantry::MotionOrder> requestScratch;
+    static bool wants(const Input& cmd) {
+        return cmd.transfer.id>=0 || cmd.reload || (cmd.use.action>=Action::dress && cmd.use.action<=Action::seal) ||
+            cmd.use.action==Action::drive || cmd.use.action==Action::ride ||
+            cmd.use.action==Action::commander || cmd.use.action==Action::gunner;
+    }
+    void reserve(const World& world,const Sight& geometry,Input& in,std::span<const infantry::MotionOrder>& orders) {
+        if(!actors.active || (orders.empty() && participants.empty())) return;
+        if(!wants(in) && std::none_of(orders.begin(),orders.end(),[](auto& o){return wants(o.intent);})) return;
+        reservations.begin();
+        auto keep=[&](int host,const Care& c,const InventoryAction& w,const Rifle& gun) {
+            auto& held=reservations.held.values;
+            if(c.active()) held.push_back({host,c.supply,-1,c.current.target.host,c.wound});
+            if(w.active()) held.push_back({host,w.transfer.id,w.transfer.target});
+            if(gun.loading) held.push_back({host,gun.incoming,inventory.seated(inventory.first({Store::primary,host}))});
+        };
+        keep(Store::player,care,inventory.work,weapon);
+        for(auto& [id,a]:participants) keep(actors.get(id).host,a.care,a.work,a.weapon);
+        if(wants(in)) actions().submit(reservations,world,geometry,in);
+        auto& staged=requestScratch.beginUse();
+        staged.assign(orders.begin(),orders.end());
+        orders=staged;
+        for(auto& order:staged) {
+            if(!wants(order.intent)) continue;
+            auto id=actors.identity(order.target);
+            if(!id || !actors.resolve(id) || actors.handle(id)!=order.target) continue;
+            auto& actor=participants[id];
+            int host=actors.get(id).host;
+            auto motion=actors.motion(host);
+            auto body=rescues.localBody(player,world,inventory,float(weapon.loading)/weapon.duration);
+            body.handle=order.target;
+            body.host=Store::player;
+            body.subject=health.vitals.life==infantry::Life::dead ? Subject::dead :
+                         health.vitals.awake() ? Subject::friendly : Subject::unconscious;
+            auto view=actors.view();
+            view.primary=&body;
+            auto& patient=actors.actionPatient(host);
+            motion.physical=patient.vitals.capabilities();
+            Inventory::Scope scope(inventory,host);
+            ActorActions<false> action{motion,actor.weapon,inventory,actor.work,actor.result,actor.care,patient,
+                health,actor.flight,actors,objects,vehicles,soil,view,actors.get(id).subject};
+            action.submit(reservations,world,geometry,order.intent);
+        }
+        reservations.settle(contacts.tick);
+    }
     MissionScript script;
     bool scriptReady=false;
     MissionInput scriptInput() const {
@@ -42,65 +313,23 @@ struct RangeState {
     Rifle weapon;
     Inventory inventory;
     Result lastTransfer{};
-    Hit interactionHit(const World& world,const Sight& geometry) const {
-        return Queries{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil,vehicles.others}.trace(player.camera(),player.gaze(),2.15f);
-    }
-    bool crateInReach(const World& world,const Sight& geometry) const {
-        auto hit=interactionHit(world,geometry);
-        return hit.distance>=0 && hit.surface==Surface::crate && (hit.object<0 || !objects[hit.object].owner);
-    }
-    void focus(const World& world,const Sight& geometry,Nearby& nearby) const {
-        focus(world,interactionHit(world,geometry),nearby);
-    }
-    void focus(const World& world,const Hit& hit,Nearby& nearby) const {
-        if(!hit.body) return;
-        auto view=actors.view();
-        for(auto& body:view.bodies) if(body.handle==hit.body.target) {
-            auto permission=world.equipment(body.subject);
-            if(permission==Access::full) nearby.soldier=body.host;
-            if(permission==Access::backpack) nearby.sharedPack=body.kit.bag;
-            return;
-        }
-    }
-    bool touchesSoldier(Transfer t) const {
-        return inventory.parent(t.from).host<Store::supply || inventory.parent(t.to).host<Store::supply;
-    }
-    GroundAccess accessFor(const World& world,const Sight& geometry,Transfer t) const {
-        auto access=loose(world,geometry).access(t);
-        if(touchesSoldier(t))
-            focus(world,geometry,access.nearby);
-        return access;
-    }
-    GroundItems loose(const World& world,const Sight& geometry) const {
-        return {player,inventory,{world,geometry,actors.view(),objects,vehicles.enabled ? &vehicles.truck : nullptr,&soil,vehicles.others}};
-    }
     Projectiles flight;
     infantry::Actors actors;
     Care care;
-    Options options(const World& world,const Sight& geometry) const {
-        return options(world,interactionHit(world,geometry).body);
-    }
-    Options options(const World& world,const infantry::Contact& hit) const {
-        Options out;
-        if(!world.basicCare || inventory.work.active() || weapon.loading || !player.grounded) return out;
-        auto view=actors.view();
-        if(!hit) return out;
-        auto site=infantry::siteOf(hit.region,hit.side);
-        if(hit.part==infantry::Part::helmet) site=Site::head;
-        if(hit.part==infantry::Part::vest || hit.part==infantry::Part::pack) site=Site::torso;
-        if(site==Site::none) return out;
-        for(auto& body:view.bodies) if(body.handle==hit.target) {
-            auto& p=actors.medical()[body.handle.slot].patient;
-            return careOptions(p,inventory,body.host,site,health.vitals);
-        }
-        return out;
-    }
     infantry::Patient health;
     unsigned drillStep{};
-    Options selfOptions(const World& world,Site site) const {
-        if(!world.basicCare || player.occupied() || inventory.work.active() || weapon.loading || !player.grounded) return {};
-        return careOptions(health,inventory,Store::player,site,health.vitals);
-    }
+    ActorActions<true> inspectActions() const {return {player,weapon,inventory,inventory.work,lastTransfer,care,health,health,flight,actors,objects,vehicles,soil,actors.view()};}
+    ActorActions<false> actions() {return {player,weapon,inventory,inventory.work,lastTransfer,care,health,health,flight,actors,objects,vehicles,soil,actors.view()};}
+    Hit interactionHit(const World& world,const Sight& geometry) const { return inspectActions().interactionHit(world,geometry); }
+    bool crateInReach(const World& world,const Sight& geometry) const { return inspectActions().crateInReach(world,geometry); }
+    void focus(const World& world,const Sight& geometry,Nearby& nearby) const { return inspectActions().focus(world,geometry,nearby); }
+    void focus(const World& world,const Hit& hit,Nearby& nearby) const { return inspectActions().focus(world,hit,nearby); }
+    bool touchesSoldier(Transfer t) const { return inspectActions().touchesSoldier(t); }
+    GroundAccess accessFor(const World& world,const Sight& geometry,Transfer t) const { return inspectActions().accessFor(world,geometry,t); }
+    GroundItems loose(const World& world,const Sight& geometry) const { return inspectActions().loose(world,geometry); }
+    Options options(const World& world,const Sight& geometry) const { return inspectActions().options(world,geometry); }
+    Options options(const World& world,const infantry::Contact& hit) const { return inspectActions().options(world,hit); }
+    Options selfOptions(const World& world,Site site) const { return inspectActions().selfOptions(world,site); }
     // Resolve a swept incoming segment against the current player, with
     // scenery and other bodies taking precedence at equal or nearer range.
     bool incoming(const World& world,const Sight& geometry,Vec start,Vec velocity,float distance) {
@@ -127,32 +356,6 @@ struct RangeState {
         auto& limb=drillStep%3==0 ? pose.forearm[1] : drillStep%3==1 ? pose.shin[0] : pose.forearm[0];
         if(incoming(world,geometry,limb.point({0,-.16f,.11f}),limb.z*(-340),.22f)) ++drillStep;
     }
-    void advanceCare(const World& world,const Sight& geometry,const Input& in,bool interrupt) {
-        if(interrupt || in.cancelWork || in.transfer.id!=-1 || in.observing || (in.keys&(sprint|jump))) {
-            care={};
-            return;
-        }
-        if(care.reportTicks && !--care.reportTicks) care={};
-        if(!care.active() && in.use.action==Action::none) return;
-        Use use=care.active() ? care.current : in.use;
-        bool self=use.target.host==Store::player;
-        auto available=self ? selfOptions(world,use.target.site) : options(world,geometry);
-        auto* patient=self ? &health : actors.patient(use.target.host);
-        if(!patient || use.revision!=inventory.revision || use.target!=available.target ||
-           available.index(use.action)<0) { care={}; return; }
-        if(!care.active()) { care.begin(use,*patient,inventory); return; }
-        if(--care.remaining) return;
-        if(care.supply>=0) {
-            if(self) {
-                if(health.candidate(use.target.site,use.action)==care.wound && inventory.consume(care.supply,care.origin))
-                    health.apply(use.target.site,use.action,care.wound);
-            } else actors.treat(use,care.wound,inventory,care.supply,care.origin);
-            care={};
-        } else {
-            care.result=inspect(*patient,use.target.site,use.action);
-            care.reportTicks=180;
-        }
-    }
     Scratch<infantry::MotionOrder> routeScratch;
     Score score;
     Contacts contacts;
@@ -174,80 +377,9 @@ struct RangeState {
     explicit RangeState(Batch* workers=nullptr,bool casualty=false) : inventory(casualty),actors(workers,casualty,inventory) {}
     bool operator==(const RangeState&) const = default;
 
-    // All controllers run the same treatment, transfer and handling checks.
-    void handleEquipment(const World& world,const Sight& geometry,Input& in,bool guest=false) {
-        const auto& limits=player.physical;
-        player.supported=limits.instability(false)>0 && world.rifleRest(player);
-        if(player.pulling()) {
-            in.fire=in.reload=in.observing=false;
-            player.observing=false;
-            in.cancelWork=true;
-        }
-        bool interrupt=in.fire || in.reload || in.selectRifle || in.selectOptics;
-        advanceCare(world,geometry,in,interrupt);
-        auto permitted=[&](const Transfer& t) {
-            return limits.manipulate(t.target>=0 || weaponSlot(t.from) || weaponSlot(t.to),player.supported);
-        };
-        if(inventory.work.active() && !permitted(inventory.work.transfer)) {
-            inventory.work={};
-            lastTransfer=Result::busy;
-        }
-        if(in.cancelWork || interrupt) {
-            inventory.work={};
-            lastTransfer=Result::ok;
-        } else if(inventory.work.active()) {
-            const auto& t=inventory.work.transfer;
-            bool crate=inventory.parent(t.from)==Store::crate || inventory.parent(t.to)==Store::crate;
-            GroundAccess access;
-            // A moving soldier or a box left behind can become inaccessible
-            // between two rounds. Recheck both endpoints while in use.
-            bool monitor=touchesSoldier(t) || t.target>=0;
-            bool checkNow=monitor || inventory.work.ticks==1;
-            if(checkNow) access=accessFor(world,geometry,t);
-            bool reachable=crate && checkNow && crateInReach(world,geometry);
-            auto status=monitor ? inventory.check(t,reachable,access.nearby) : Result::ok;
-            if(status!=Result::ok) {
-                lastTransfer=status;
-                inventory.work={};
-            } else lastTransfer=inventory.advance(reachable,access);
-        }
-        if(in.transfer.id!=-1 && !in.cancelWork) {
-            bool busy=weapon.loading || interrupt;
-            auto t=in.transfer;
-            if(busy || inventory.work.active() || !permitted(t)) lastTransfer=Result::busy;
-            else if(!inventory.current(t)) lastTransfer=Result::stale;
-            else if(t.to==Store::well && t.target==Inventory::none) {
-                bool valid=inventory.magazine(t.id) && inventory.where(t.id)==t.from;
-                if(valid && limits.canReload(player.supported) && weapon.startReload(inventory,t.id)) {
-                    player.armed=true;
-                    player.observing=false;
-                    lastTransfer=Result::ok;
-                    in.reload=false;
-                } else lastTransfer=Result::incompatible;
-            } else {
-                lastTransfer=inventory.move(t,crateInReach(world,geometry),accessFor(world,geometry,t));
-                if(!guest && lastTransfer==Result::ok && (t.from.host<Store::supply || t.to.host<Store::supply))
-                    actors.refresh(inventory);
-                if(lastTransfer==Result::ok && t.to==Store::primary) {
-                    player.armed=true;
-                    player.observing=false;
-                }
-            }
-        }
-        if(!inventory.hasRifle()) player.armed=false;
-        if(!inventory.hasFinder()) player.observing=false;
-    }
     void fireStep(const World& world,const Sight& geometry,Input in) {
-        discharge(world,geometry,in,RoundSource::player);
+        actions().discharge(world,geometry,in,RoundSource::player);
         advanceRounds(world,geometry,flight,0);
-    }
-    void discharge(const World& world,const Sight& geometry,Input in,RoundSource source) {
-        Queries queries{world,geometry,actors.view(),objects};
-        std::optional<Vec> drop;
-        if(weapon.discard && weapon.loading==weapon.removal()+1)
-            drop=loose(world,geometry).place(inventory.seated());
-        if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.occupied() || player.pulling() || player.crossing.active() || player.stumble))
-            flight.launch(shot->position,shot->velocity,shot->ammo,source);
     }
     void advanceRounds(const World& world,const Sight& geometry,Projectiles& shots,int shooter) {
         Queries queries{world,geometry,actors.view(),objects};
@@ -314,6 +446,7 @@ struct RangeState {
             if(!player.armed && !in.selectRifle) in.observing=false;
         }
         if(in.keys&reset) {
+            participants.clear();
             inventory.resetStock(world.casualty);
             actors.bindOwners(vehicles.size(),objects.size(),inventory.count());
             rescues={};
@@ -355,6 +488,21 @@ struct RangeState {
             steer(script,actors,merged);
             orders=merged;
         }
+        if(!(in.keys&reset)) reserve(world,geometry,in,orders);
+        actors.lookup.build(orders,actors.view().bodies);
+        if(!orders.empty() && actors.active) {
+            for(auto& order:orders) {
+                auto id=actors.identity(order.target);
+                if(!id || !actors.resolve(id) || actors.handle(id)!=order.target || actors.lookup.find(orders,order.target)!=&order.intent) continue;
+                auto& cmd=order.intent;
+                if(cmd.fire || cmd.reload || cmd.transfer.id!=-1 || cmd.cancelWork ||
+                   (cmd.use.action>=Action::examine && cmd.use.action<=Action::seal)) {
+                    participants.try_emplace(id);
+                }
+                auto it=participants.find(id);
+                if(it!=participants.end()) it->second.intent=cmd;
+            }
+        }
         RescueStep rescue{rescues,player,health,actors,inventory,world,geometry,orders,in};
         bool paused=actors.frozen!=in.toggleFreeze;
         if(!(in.keys&reset)) {
@@ -373,7 +521,7 @@ struct RangeState {
         }
         if(vehicles.enabled && !(in.keys&reset)) {
             if(!paused) CrewStep{vehicles,world,geometry,player,health,actors,inventory,objects}.tick(
-                in,orders,care.active() || inventory.work.active() || weapon.loading);
+                in,orders,vehicleObstacles.beginUse(),care.active() || inventory.work.active() || weapon.loading);
             for(auto& b:actors.view().bodies)
                 if(actors.motion(b.host).aboard()) in.toggleInfantry=false;
             for(int h:vehicles.truck.occupants) if(h && h!=Store::player) in.toggleInfantry=false;
@@ -403,7 +551,7 @@ struct RangeState {
             handling.control(m,host,intent);
             ObjectPhysics::leanOn(objects,m,intent);
         };
-        if(!actors.tick(world,player,in,mass,&inventory,orders,command)) return false;
+        if(!actors.tick(world,player,in,mass,&inventory,orders,command,true)) return false;
         if(!(in.keys&reset) && (!paused || in.emergency || in.toggleInfantry)) rescue.finish();
         if(!(in.keys&reset))
             ObjectPhysics{objects,world,player,actors.view()}.advance(handling,actors.frozen);
@@ -424,13 +572,54 @@ struct RangeState {
             score={};
             contacts.reset();
         } else {
-            handleEquipment(world,geometry,in);
+            actions().handleEquipment(world,geometry,in);
             ++contacts.tick;
             fireStep(world,geometry,in);
+            if(!paused) for(auto& [id,actor]:participants) {
+                if(actor.connected || actor.pending() || actor.intent.discrete())
+                    actor.act(*this,world,geometry,int(id),actor.intent,true);
+                actor.intent={};
+            }
             soil.advanceWeather(contacts.tick);
             soil.commit();
         }
         return true;
     }
 };
+inline void Participant::act(RangeState& s,const World& world,const Sight& geometry,int id,Input input,bool present) {
+        auto& roster=s.actors;
+        auto& soldier=roster.get(id);
+        int host=soldier.host;
+        if(present && roster.active) {
+            auto motion=roster.motion(host);
+            auto body=s.rescues.localBody(s.player,world,s.inventory,float(s.weapon.loading)/s.weapon.duration);
+            body.handle=roster.handle(id);
+            body.host=Store::player;
+            body.subject=s.health.vitals.life==infantry::Life::dead ? Subject::dead :
+                         s.health.vitals.awake() ? Subject::friendly : Subject::unconscious;
+            auto view=roster.view();
+            view.primary=&body;
+            auto revision=s.inventory.revision;
+            auto& patient=roster.actionPatient(host);
+            motion.physical=patient.vitals.capabilities();
+            if(!motion.physical.hands() || !motion.physical.conscious || motion.occupied() || motion.crossing.active() || motion.stumble) {
+                input={};
+                input.cancelWork=true;
+                motion.armed=false;
+            }
+            {
+                Inventory::Scope scope(s.inventory,host);
+                ActorActions<false> actions{motion,weapon,s.inventory,work,result,care,patient,s.health,flight,
+                    roster,s.objects,s.vehicles,s.soil,view,soldier.subject};
+                actions.handleEquipment(world,geometry,input,true);
+                actions.discharge(world,geometry,input,RoundSource::incoming);
+            }
+            if(revision!=s.inventory.revision) roster.refresh(s.inventory);
+            if(!motion.riding && !motion.rescuing && motion!=roster.motion(host)) roster.relocate(host,motion,world);
+        } else {
+            interrupt();
+            if(weapon.cooldown) --weapon.cooldown;
+        }
+        s.advanceRounds(world,geometry,flight,host);
+    }
 } // namespace top::range

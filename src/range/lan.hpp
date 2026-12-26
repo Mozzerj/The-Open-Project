@@ -2,6 +2,7 @@
 // GNS owns connections. Mission data lists the only roster slots peers may claim.
 #pragma once
 #include "replication.hpp"
+#include "../engine/network/admission.hpp"
 #include "delivery.hpp"
 #include "prediction.hpp"
 #include "content.hpp"
@@ -16,7 +17,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-5");
+    add("top-lan-6");
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
     for(auto& [id,r]:library.catalog.records) {
@@ -40,7 +41,9 @@ class Session {
         bool ready{};
         Input input{};
         std::deque<std::pair<int,Input>> queue{};
-        int acknowledged{};
+        int acknowledged{},shots{};
+        int wants{},deadline{};
+        std::uint64_t requestedGeneration{};
         uint64_t revision{};
         std::int64_t climateStep=-1;
         size_t events{};
@@ -48,7 +51,26 @@ class Session {
         bool stalled{},initial=true;
     };
     std::map<HSteamNetConnection,Peer> peers;
-    std::map<int,Participant> participants;
+    std::vector<int> revoked,holding;
+    std::uint64_t nextGrant{};
+    bool allowHandover{},checkOffers{};
+    int expectedSlot{};
+    // The host can explicitly release a lost profile's claim. Fresh callers
+    // cannot do this on the wire or evict a connected operator.
+    std::map<int,Claim> claims;
+    ControlPolicy policy;
+    ReturnProfile profile;
+    ReturnKey proof{};
+    bool hello{};
+    std::uint64_t generation{};
+    void revoke(Peer& peer) {
+        if(!peer.ready) return;
+        auto& claim=claims.at(peer.slot);
+        claim.drop(monotonicMs(),policy);
+        revoked.push_back(peer.slot);
+        holding.push_back(peer.slot);
+        peer.ready=false;
+    }
     Scratch<infantry::MotionOrder> orderScratch;
     std::vector<Vec> reports;
     void report(int owner,Vec point) {
@@ -72,6 +94,7 @@ class Session {
     int interval,smoothing;
     bool predict;
     bool connected{},lost{};
+    std::string reason;
     int tick{},latest{},assigned{};
     // GNS dispatches synchronously inside RunCallbacks. Hold no world pointer
     // between dispatches. Stamp both listener and outbound connections at creation.
@@ -96,8 +119,8 @@ class Session {
             break;
         case k_ESteamNetworkingConnectionState_ClosedByPeer:
         case k_ESteamNetworkingConnectionState_ProblemDetectedLocally:
-            if(h==self.server) self.lost=true;
-            self.peers.erase(h);
+            if(h==self.server) {self.lost=true; self.reason=event->m_info.m_szEndDebug;}
+            if(auto it=self.peers.find(h);it!=self.peers.end()) {self.revoke(it->second); self.peers.erase(it);}
             self.net->CloseConnection(h,0,nullptr,false);
             break;
         default: break;
@@ -119,10 +142,59 @@ class Session {
             process(p);
         }
     }
+    bool grant(HSteamNetConnection h,Peer& peer) {
+        auto& claim=claims.at(peer.slot);
+        claim.generation=++nextGrant;
+        Packet packet;
+        int type=8;
+        packet.fields(compatibility,tick,peer.slot,type,claim.generation);
+        for(auto word:claim.key) packet.field(word);
+        return send(h,packet,true);
+    }
+    // Resolve reciprocal, generation-bound consent after committing this tick.
+    // Rebind the two connections, leaving the actual characters in their seats.
+    void handovers(RangeState& state) {
+        checkOffers=false;
+        for(auto& [h,a]:peers) {
+            if(!a.ready || !a.wants || tick>=a.deadline || a.disconnected) continue;
+            for(auto& [g,b]:peers) {
+                if(!b.ready || b.slot!=a.wants || b.wants!=a.slot || tick>=b.deadline || b.disconnected) continue;
+                if(a.requestedGeneration!=claims.at(b.slot).generation ||
+                   b.requestedGeneration!=claims.at(a.slot).generation) continue;
+                auto eligible=[&](int id) {
+                    auto host=state.actors.get(id).host;
+                    auto* p=state.actors.patient(host);
+                    return p && p->vitals.awake() && !state.rescues.find(host) &&
+                        !state.actors.motion(host).gripping() && state.actors.motion(host).boarding.portal<0;
+                };
+                if(!eligible(a.slot) || !eligible(b.slot)) break;
+                auto rebind=[&](HSteamNetConnection c,Peer& peer,int id) {
+                    auto& actor=state.participants.at(id);
+                    actor.interrupt();
+                    actor.intent={};
+                    auto& claim=claims.at(id);
+                    claim.key=freshKey();
+                    claim.last=0;
+                    peer=Peer{};
+                    peer.slot=id;
+                    peer.shots=actor.weapon.shots;
+                    peer.ready=true;
+                    peer.events=state.contacts.total();
+                    peer.epoch=state.contacts.epoch();
+                    if(!grant(c,peer)) peer.disconnected=true;
+                };
+                int from=a.slot,to=b.slot;
+                rebind(h,a,to);
+                rebind(g,b,from);
+                break;
+            }
+        }
+    }
 public:
     Session(const data::Library& library,const data::Mission& mission,const std::string& endpoint)
-        : slots(mission.slots),compatibility(fingerprint(library,mission)),
+        : allowHandover(mission.allowHandover),policy(mission.control),slots(mission.slots),compatibility(fingerprint(library,mission)),
           interval(mission.snapshotTicks),smoothing(mission.smoothingTicks),predict(mission.prediction) {
+        if(endpoint!="host") proof=profile.open(endpoint,compatibility);
         if(slots.empty() || endpointBusy.test_and_set()) throw std::runtime_error("No available network roster");
         SteamDatagramErrMsg error{};
         if(!GameNetworkingSockets_Init(nullptr,error)) {
@@ -147,6 +219,22 @@ public:
             endpointBusy.clear();
             throw std::runtime_error("Cannot open LAN session. Check IP and UDP port 27020");
         }
+    }
+    bool releaseReservation(int id) {
+        auto it=claims.find(id);
+        if(!listen || it==claims.end() || it->second.occupied) return false;
+        it->second.expires=0;
+        it->second.key={};
+        return true;
+    }
+    // Client controller API. Zero withdraws an outstanding offer.
+    bool requestCharacter(int id) {
+        if(!server || !assigned || !allowHandover || id==assigned ||
+           (id && std::find(slots.begin(),slots.end(),id)==slots.end())) return false;
+        Packet packet;
+        int offer=0;
+        packet.fields(compatibility,generation,offer,id);
+        return send(server,packet,true);
     }
     Session(const Session&)=delete;
     ~Session() {
@@ -175,22 +263,30 @@ public:
             net->RunCallbacks();
         }
         if(server) {
-            if(lost || tick-latestArrival>1000) throw std::runtime_error("Connection lost. Check server, free slots and matching packages");
+            if(lost || tick-latestArrival>1000) throw std::runtime_error("Connection lost. "+(reason.empty() ? std::string("Check server and matching packages") : reason));
             if(!connected) return true;
+            if(!hello) {
+                Packet greeting;
+                greeting.fields(compatibility);
+                for(auto& word:proof) greeting.field(word);
+                hello=send(server,greeting,true);
+            }
+            if(state.player.aboard()) if(auto truck=state.vehicles.find(state.player.vehicleHost))
+                local.driveGeneration=truck->driving.generation;
             // Preserve each accepted one-shot across short transport stalls.
             auto transmit=[&](int sequence,Input& input) {
                 Packet out;
-                out.fields(compatibility,sequence);
+                out.fields(compatibility,generation,sequence);
                 out.intent(input);
                 if(!send(server,out,true)) return false;
                 if(assigned) forecast.advance(state,w,sequence,input,predict);
                 return true;
             };
-            for(int i=0;i<2 && !unsent.empty();++i) {
+            if(assigned) for(int i=0;i<2 && !unsent.empty();++i) {
                 if(!transmit(unsent.front().first,unsent.front().second)) break;
                 unsent.pop_front();
             }
-            if(!unsent.empty() || !transmit(tick,local)) {
+            if(assigned && (!unsent.empty() || !transmit(tick,local))) {
                 if(unsent.size()>=64) throw std::runtime_error("Input delivery stalled. Reconnect to resynchronise.");
                 unsent.emplace_back(tick,local);
             }
@@ -198,9 +294,24 @@ public:
                 receive(server,[&](Packet& p) {
                     int sequence{},id{},type{};
                     p.fields(sequence,id,type);
-                    if(std::find(slots.begin(),slots.end(),id)==slots.end() || (assigned && assigned!=id)) throw Invalid{};
+                    if(std::find(slots.begin(),slots.end(),id)==slots.end()) throw Invalid{};
+                    if(type!=8 && expectedSlot!=id) return; // delayed snapshot for the previous actor
                     auto host=state.actors.get(id).host;
-                    if(type==4) {
+                    if(type==8) {
+                        auto previous=generation;
+                        p.field(generation);
+                        if(generation<=previous) throw Invalid{};
+                        expectedSlot=id;
+                        assigned=0;
+                        forecast.pending.clear();
+                        forecast.remaining=0;
+                        forecast.correction={};
+                        rebuilding.reset();
+                        unsent.clear();
+                        for(auto& word:proof) p.field(word);
+                        p.finish();
+                        profile.save(proof);
+                    } else if(type==4) {
                         Vec point{};
                         p.field(point);
                         if(reports.size()<256) reports.push_back(point);
@@ -228,15 +339,22 @@ public:
                         size_t cursor{};
                         p.effects(state,cursor);
                     } else if(type==0) {
-                        if(sequence<=latest) return;
+                        if(!generation || sequence<=latest) return;
                         int ack{};
                         p.field(ack);
                         if(ack<0 || ack>tick) throw Invalid{};
                         auto predicted=state.player.feet+forecast.correction;
+                        const int vehicle=state.player.vehicleHost;
+                        const auto* old=state.vehicles.find(vehicle);
+                        const auto previousGroup=old ? old->driving : ControlGroup{};
                         forecast.before(state);
                         Participant unused;
                         p.snapshot(state,w,id,unused);
-                        forecast.reconcile(state,w,ack,smoothing,predicted,!assigned);
+                        auto* current=state.vehicles.find(state.player.vehicleHost);
+                        const bool changed=vehicle!=state.player.vehicleHost ||
+                            (current && current->driving!=previousGroup) || !state.health.vitals.awake();
+                        if(changed) forecast.pending.clear();
+                        forecast.reconcile(state,w,ack,smoothing,predicted,!assigned || changed);
                         assigned=id;
                         latest=sequence;
                     } else throw Invalid{};
@@ -248,40 +366,88 @@ public:
             return true;
         }
         auto& orders=orderScratch.beginUse();
-        for(auto& entry:participants) entry.second.connected=false;
+        auto& participants=state.participants;
         for(auto it=peers.begin();it!=peers.end();) {
             auto& [h,peer]=*it;
             if(peer.disconnected) {
                 net->CloseConnection(h,0,"State resynchronisation repeatedly stalled",false);
+                revoke(peer);
                 it=peers.erase(it);
                 continue;
             }
             try {
                 receive(h,[&](Packet& p) {
-                    Input input;
-                    int sequence{};
-                    p.field(sequence);
-                    p.intent(input);
-                    p.finish();
                     if(!peer.ready) {
-                        for(int id:slots) if(std::none_of(peers.begin(),peers.end(),[&](auto& item){return item.second.slot==id;})) {
-                            peer.slot=id;
+                        ReturnKey presented{};
+                        for(auto& word:presented) p.field(word);
+                        p.finish();
+                        auto now=monotonicMs();
+                        auto eligible=[&](int id) {
+                            auto* patient=state.actors.patient(state.actors.get(id).host);
+                            return patient && patient->vitals.life!=infantry::Life::dead;
+                        };
+                        // A credential can only reclaim its own slot. A fresh
+                        // client never inherits an unexpired reservation.
+                        if(presented!=ReturnKey{}) for(auto& [id,c]:claims) {
+                            if(c.key!=presented) continue;
+                            if(c.occupied || !eligible(id)) throw Invalid{};
+                            if(c.reserved(now)) peer.slot=id;
                             break;
                         }
+                        if(!peer.slot) for(int id:slots) {
+                            auto& c=claims[id];
+                            if(!c.occupied && !c.reserved(now) && eligible(id)) {peer.slot=id;break;}
+                        }
                         if(!peer.slot) throw Invalid{};
+                        auto& claim=claims.at(peer.slot);
+                        if(!claim.assign(presented,freshKey(),now,policy)) throw Invalid{};
                         peer.ready=true;
                         peer.events=state.contacts.total();
                         peer.epoch=state.contacts.epoch();
-                        participants.try_emplace(peer.slot);
+                        std::erase(holding,peer.slot);
+                        std::erase(revoked,peer.slot);
+                        auto& actor=participants.try_emplace(peer.slot).first->second;
+                        // An AI may have progressed during the absence. The
+                        // fixed-step boundary preserves each finished commit.
+                        actor.interrupt();
+                        actor.intent={};
+                        actor.connected=true;
+                        peer.shots=actor.weapon.shots;
+                        if(!grant(h,peer)) throw Invalid{};
+                        return;
                     }
-                    if(peer.queue.size()>=64 || sequence<=peer.acknowledged ||
-                       (!peer.queue.empty() && sequence<=peer.queue.back().first)) throw Invalid{};
+                    Input input;
+                    int sequence{};
+                    std::uint64_t lease{};
+                    p.fields(lease,sequence);
+                    if(!sequence) {
+                        int target{};
+                        p.field(target);
+                        p.finish();
+                        if(!allowHandover || lease!=claims.at(peer.slot).generation || target==peer.slot) return;
+                        auto it=claims.find(target);
+                        peer.wants=it!=claims.end() && it->second.occupied ? target : 0;
+                        peer.requestedGeneration=peer.wants ? it->second.generation : 0;
+                        peer.deadline=tick+1000;
+                        checkOffers=true;
+                        return;
+                    }
+                    p.intent(input);
+                    p.finish();
+                    if(!claims.at(peer.slot).accept(lease,sequence)) return;
+                    if(!peer.queue.empty() && !input.discrete() && !peer.queue.back().second.discrete() &&
+                       !input.mx && !input.my && !input.stanceSteps && !input.fine &&
+                       !peer.queue.back().second.mx && !peer.queue.back().second.my &&
+                       !peer.queue.back().second.stanceSteps && !peer.queue.back().second.fine)
+                        peer.queue.pop_back();
+                    if(peer.queue.size()>=64) throw Invalid{};
                     peer.queue.emplace_back(sequence,input);
                     peer.age=0;
                 });
                 if(++peer.age>500) throw Invalid{};
             } catch(Invalid&) {
-                net->CloseConnection(h,0,"Content mismatch or timeout",false);
+                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 6 / content",false);
+                revoke(peer);
                 it=peers.erase(it);
                 continue;
             }
@@ -293,58 +459,56 @@ public:
                 } else if(peer.age>25) peer.input={};
                 auto& controller=participants.at(peer.slot);
                 controller.connected=true;
-                controller.intent=peer.input;
                 auto movement=peer.input;
-                auto& use=movement.use;
-                if(use.action>=Action::dragPerson && use.action<=Action::refuseHelp) {
-                    use.target.host=Packet::wearer(use.target.host,state.actors.get(peer.slot).host);
-                    if(controller.care.active() || controller.work.active() || controller.weapon.loading) use={};
-                } else if(use.action<Action::drive) {
-                    // Treatment is handled once in the participant's perspective.
-                    use={};
-                }
-                orders.push_back({state.actors.handle(peer.slot),movement});
-                auto& held=peer.input;
-                held.mx=held.my=held.stanceSteps=0;
-                held.keys&=~jump;
-                held.vReleased=false;
-                held.use={};
-                held.emergency=false;
-                held.fire=held.reload=held.cancelWork=held.selectRifle=held.selectOptics=false;
-                held.transfer={};
-                auto& d=held.drive;
-                d.ignition=d.range=d.lock=d.pressure=d.shift=d.parking=d.camera=false;
+                Participant::perspective(movement,state.actors.get(peer.slot).host);
+                if((controller.care.active() || controller.work.active() || controller.weapon.loading)
+                   && movement.use.action>=Action::dragPerson) movement.use={};
+                auto target=state.actors.handle(peer.slot);
+                if(state.actors.admit({target,state.actors.view().revision},movement,true)==Admission::accepted)
+                    orders.push_back({target,movement});
+                peer.input.consumeEdges();
             }
             ++it;
         }
-        // Return abandoned patients to the normal emergency lowering path.
-        for(auto& [id,controller]:participants) if(!controller.connected) {
+        // Revocation is processed once, even while roster movement is frozen.
+        for(int id:revoked) {
+            auto& actor=participants.at(id);
+            actor.connected=false;
+            actor.intent={};
+            actor.interrupt();
+        }
+        auto now=holding.empty() ? 0 : monotonicMs();
+        std::erase_if(holding,[&](int id){return !claims.at(id).held(now);});
+        for(int id:holding) {
             int host=state.actors.get(id).host;
-            if(auto pair=state.rescues.find(host); pair && pair->helper==host) {
+            Input hold;
+            hold.cancelWork=state.actors.motion(host).gripping();
+            if(auto pair=state.rescues.find(host); pair && pair->helper==host) hold.emergency=true;
+            if(state.actors.motion(host).boarding.portal>=0) hold.emergency=true;
+            orders.push_back({state.actors.handle(id),hold});
+        }
+        for(int id:revoked) {
+            if(std::find(holding.begin(),holding.end(),id)!=holding.end()) continue;
+            int host=state.actors.get(id).host;
+            if(state.rescues.find(host) || state.actors.motion(host).boarding.portal>=0 || state.actors.motion(host).gripping()) {
                 Input release;
-                release.emergency=true;
+                release.emergency=release.cancelWork=true;
                 orders.push_back({state.actors.handle(id),release});
             }
         }
+        revoked.clear();
         local.keys&=~reset;
         local.toggleInfantry=local.toggleFreeze=false;
         auto before=state.soil.revision;
         int shots=state.weapon.shots;
         if(!state.tick(w,geo,local,orders)) return false;
         if(state.weapon.shots>shots) report(0,state.player.camera());
-        if(!state.actors.frozen && !participants.empty()) {
-            auto live=w;
-            live.dynamic=state.objects;
-            live.terrain.soil=&state.soil;
-            live.truck=state.vehicles.enabled ? &state.vehicles.truck : nullptr;
-            live.otherVehicles=state.vehicles.others;
-            for(auto& [id,actions]:participants) {
-                bool present=actions.connected;
-                int fired=actions.weapon.shots;
-                actions.act(state,live,geo,id,present?actions.intent:Input{},present);
-                if(actions.weapon.shots>fired) report(id,state.actors.motion(state.actors.get(id).host).camera());
-            }
+        for(auto& [h,peer]:peers) if(peer.ready) {
+            auto count=participants.at(peer.slot).weapon.shots;
+            if(count>peer.shots) report(peer.slot,state.actors.motion(state.actors.get(peer.slot).host).camera());
+            peer.shots=count;
         }
+        if(checkOffers) handovers(state);
         if(before!=state.soil.revision) for(int tile:state.soil.published) {
             const auto& b=state.soil.changed.at(tile);
             if(b.revision<=before || b.x0==Soil::side || b.z0==Soil::side) continue;

@@ -11,13 +11,15 @@ int main() {
     auto& m=l.missions.at("core.grid"); m.install();
     Scene scene(m.layout,false); m.prepare(scene);
     RangeState s(nullptr,scene.world.casualty);s.initialise(scene.world);
-    Participant person;
     auto id=m.slots.front();
+    auto& person=s.participants[id];
+    person.connected=true;
     int host=s.actors.get(id).host;
     auto step=[&](Input in){
+        Participant::perspective(in,host);
         infantry::MotionOrder order{s.actors.handle(id),in};
         s.tick(scene.world,scene.collision,{},std::span(&order,1));
-        person.act(s,scene.world,scene.collision,id,in,true);
+
     };
     int loaded=s.inventory.loaded();
     Input in; in.fire=true;
@@ -119,15 +121,11 @@ int main() {
     received.finish();
     assert(view.actors.get(opponent).subject==Subject::hostile);
     assert(view.actors.get(id).subject==Subject::hostile);
-    auto body=playerBody(opposing.player,scene.world,opposing.inventory);
-    body.handle=opposing.actors.handle(opponent);
-    body.host=opposing.actors.get(opponent).host;
-    auto motion=opposing.actors.motion(body.host);
-    int remoteHost=body.host;
-    other.exchange(opposing,remoteHost,motion,body,true);
-    assert(opposing.actors.view().bodies[opposing.actors.handle(id).slot].subject==Subject::hostile);
-    other.exchange(opposing,remoteHost,motion,body,false);
+    const auto& friendBody=opposing.actors.view().bodies[opposing.actors.handle(id).slot];
+    assert(infantry::Actors::relation(opposing.actors.get(opponent).subject,friendBody.subject)==Subject::hostile);
+    other.act(opposing,scene.world,scene.collision,opponent,{},true);
     assert(opposing.actors.view().bodies[opposing.actors.handle(id).slot].subject==Subject::friendly);
+    assert(opposing.inventory.wearer==Store::player);
 
     Soil source,remote;
     source.area.columns=2;

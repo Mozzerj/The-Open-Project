@@ -163,17 +163,7 @@ public:
             }
             workStats.completedTick(beginTick);
             orders={};
-            input.toggleFreeze=input.toggleInfantry=false;
-            input.selectRifle=input.selectOptics=input.fire=input.reload=false;
-            input.transfer={};
-            input.use={};
-            auto& d=input.drive;
-            d.ignition=d.range=d.lock=d.pressure=d.shift=d.parking=d.camera=false;
-            input.testInjury=input.emergency=input.rescueDrill=false;
-            input.cancelWork=false;
-            input.mx=input.my=input.fine=input.stanceSteps=0;
-            input.vReleased=input.traverse=false;
-            input.keys &= ~(jump|reset);
+            input.consumeEdges();
             return true;
         });
     }

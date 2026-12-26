@@ -1,5 +1,11 @@
 # Open Project follow-ups
 
+## M04 verification · 26 December 2026
+
+- [ ] Compare both Windows routes with M03. Profile the constant-input slowdown in [Linux measurement](results/m04.md), including idle dispatch and active order lookup. Record allocations and retained bytes.
+- [ ] Measure combined host and client CPU, frame pacing, tick debt, command and handover percentiles across all four live scales. Stress periodic ties, delayed and lost commands, restart, death, pause and disconnect at each action boundary.
+- [ ] Verify safe return during AI actions, failed credential writes, host recovery and administrative audit. Cover broader control groups and expose consent to players and mission authors. Keep M05 recipient filtering and reliable outcomes separate.
+
 ## M03 carry-over · 26 December 2026
 
 The owner closed M03 on `f0df56a`. See [the paired Windows results](results/m03.md). Retain all M01/M02 tasks below.

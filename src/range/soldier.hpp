@@ -123,9 +123,14 @@ struct Body {
 struct BodyView {
     std::span<const Body> bodies;
     std::uint64_t world{},revision{};
+    // A guest sees the primary body instead of tracing against itself.
+    const Body* primary{};
+    const Body& visible(const Body& body) const {
+        return primary && primary->handle==body.handle ? *primary : body;
+    }
     Contact trace(Vec origin,Vec dir,float limit,float minimum=0) const {
         Contact result;
-        for(const Body& body:bodies) body.trace(origin,dir,minimum,limit,result);
+        for(const Body& body:bodies) visible(body).trace(origin,dir,minimum,limit,result);
         return result;
     }
 };

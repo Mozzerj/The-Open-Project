@@ -429,21 +429,29 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-This protocol is incompatible with the first LAN build.
+LAN protocol 6 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.
 An item transfer refers to the current stock revision. If someone changes
 stock while your request is in transit, check the updated inventory and
 retry. The authority checks reach and access. Guests cannot reset the world
-or edit live scripts. Disconnecting releases a slot. Another guest can
-claim the character and its kit. There is no account reservation.
+or edit live scripts.
+
+On disconnect the server immediately invalidates the old input generation. The character remains present and vulnerable. A return claim uses elapsed server time even if simulation is paused. Rejoin with the same OS profile, numeric server address, mission and matching packages. The client replaces its return key after a grant. Windows stores keys under `%LOCALAPPDATA%\.open-project\lan` and Linux under `$HOME/.open-project/lan`. Keep these private. Use separate profiles for independent local clients. This proves possession of a session credential only. An expired claim, changed session or lost key cannot guarantee the original character. The trusted host API can release an abandoned claim. No in-game recovery panel exists.
+
+A vehicle definition can specify `"alternate_driver": 1` to enable an additional driving station at zero-based seat 1. Omit it on ordinary vehicles. Seat 0 remains the primary driver. In a vehicle with this capability, use the normal interaction selector at the alternate station to request control. The operator can consent within ten simulation seconds. Changing the operator preserves the seat occupants. Emergency takeover requires mission permission and an incapacitated operator. No existing vehicle is assumed to have duplicate driving controls.
 
 Both official missions demonstrate the optional fields below. Put them
 in any mission definition or inherit them from a preset.
 
 | Field | Default | Effect |
 | --- | --- | --- |
+| `return_seconds` | 120 | Reserve a disconnected character for 0–86400 real seconds. Zero releases the claim immediately. |
+| `substitute_seconds` | -1 | Hold during the reservation. Zero allows existing AI orders immediately. Positive values up to 86400 delay AI eligibility during the reservation. No automatic new task is generated. |
+| `player_handover` | false | Allow two connected roster players to request each other's slots through the controller API within ten simulation seconds. Enable only where all network slots can exchange roles. |
+| `emergency_control` | false | Permit an eligible alternate driver to take over from an incapacitated operator. |
+| `gm_control` | false | Permit a separately authorised game-master control group override with a reason. This grants no client administrative rights. |
 | `snapshot_ticks` | 5 | Send a snapshot every 1–20 simulation ticks. Five ticks gives 20 snapshots per second. |
 | `predict_movement` | true | Apply local on-foot input immediately and replay outstanding movement after acknowledgement. |
 | `smoothing_ticks` | snapshot interval | Blend remote walking and vehicle transforms over 0–25 ticks. Zero disables blending. |

@@ -2,11 +2,11 @@
 
 The owner accepted the [Phase 14 recommendations](architecture/AUDIT.md). Phase 15 records the [final specification](MASTER_DESIGN.md), [eleven delivery milestones](ROADMAP.md) and [planned source layout](architecture/LAYOUT.md). M01 uses the existing runtime and integrates the first two planned files.
 
-**M01 and M02 closed by owner on 26 December 2026.** Both launcher 35 archives passed on `304ac66`. See [measurement](results/m01.md), [memory](results/m02.md) and [outstanding validation and performance work](TODO.md). Keep protocol 5 peers matched. Repeat retention and network checks when changing lifetimes.
+**M01 and M02 closed by owner on 26 December 2026.** Both launcher 35 archives passed on `304ac66`. See [measurement](results/m01.md), [memory](results/m02.md) and [outstanding validation and performance work](TODO.md). Protocol 5 was used for those tests. Repeat retention and network checks when changing lifetimes.
 
 **M03 closed by owner on 26 December 2026** after both Windows runs on `f0df56a`. [Remaining work](TODO.md) includes qualification and lifecycle coverage.  The owner approved all six recommendations and three decisions. See the [stage record](results/m03.md) and [Windows instructions](WINDOWS.md#automatic-benchmark). Use `python tests/build.py --m03` for isolation, timers, identity and equivalent publication work. Rebuild both native adapters after header changes. Run the same-build LAN tests separately. Keep the old fixtures and the one-endpoint limit.
 
-**M04 gameplay decisions confirmed.** The owner chose A, B, A for disconnects, return from AI control and transfer consent. See [the decisions](architecture/M04_REVIEW.md#approved-gameplay-decisions) and Master §§3 and 10.5. The six recommendations and 20 stages remain proposed. No M04 implementation has begun.
+**M04 gameplay decisions confirmed.** The owner chose A, B, A for disconnects, return from AI control and transfer consent. See [the decisions](architecture/M04_REVIEW.md#approved-gameplay-decisions) and Master §§3 and 10.5. The six recommendations and 20 stages are approved. [M04 is in verification](results/m04.md). Build every peer and both native adapters from the same revision. LAN protocol 6 is incompatible with 5. Keep LAN testing private. The application still lacks M05 field filtering. Use the [Windows benchmark instructions](WINDOWS.md#automatic-benchmark) and [mission fields](PACKAGES.md#trusted-lan-test). M05 needs a separate review.
 
 [Master Design v2 §12](MASTER_DESIGN.md) records the seven creator decisions. Start blank, query maps directly and automatically include and execute editable mission helper source. See [acceptance checks](architecture/CREATOR_REVIEW.md). This is a design update only.
 

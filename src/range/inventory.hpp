@@ -8,15 +8,21 @@ struct Inventory : Equipment {
     friend struct lan::Packet;
     static constexpr int none=-1,roundTicks=25;
     InventoryAction work{};
+    struct Scope {
+        Inventory& kit;
+        int previous;
+        Scope(Inventory& k,int host) :kit(k),previous(k.wearer) {kit.wearer=host;}
+        ~Scope() {kit.wearer=previous;}
+    };
     // One local authority serialises changes. A version covers both endpoints,
     // including changes to their ancestors. Replay also compares the version.
     std::uint64_t revision=1;
     bool operator==(const Inventory& other) const {
         return static_cast<const Equipment&>(*this)==other && work==other.work;
     }
-    // The action API addresses its controlling wearer as Store::player.
+    // Only the receiving client rebases the replicated inventory for its HUD.
     // Rebase only the two root owners. Nested items retain their instance IDs.
-    void exchangeWearer(int host) {
+    void rebaseSnapshot(int host) {
         for(auto& s:location) if(s.slot!=Store::none && s.slot!=Store::ground) {
             if(s.host==host) s.host=Store::player;
             else if(s.host==Store::player) s.host=host;
@@ -132,10 +138,10 @@ struct Inventory : Equipment {
         if(weaponSlot(s)) return hasRifle() && resolve(s).host==primary() &&
             capabilities(primary()).accepts(s.slot);
         if(s==Store::crate) return nearCrate;
-        if(s.slot==Store::crate && s.host==Store::player) return limit(s)>0;
-        if(s.host<Store::supply) return nearby.contains(s.host) &&
+        if(s.host==wearer) return s.slot==Store::crate ? limit(s)>0 : capabilities(s.host).accepts(s.slot);
+        if(s.host!=Store::supply && s.host<0) return nearby.contains(s.host) &&
             (limit(s)>0 || capabilities(s.host).accepts(s.slot));
-        return s.host==Store::player && capabilities(s.host).accepts(s.slot);
+        return false;
     }
     Result check(Transfer t,bool nearCrate,const Nearby& nearby={}) const {
         if(!current(t) || !valid(t.id)) return Result::stale;
@@ -170,7 +176,10 @@ struct Inventory : Equipment {
         return Result::ok;
     }
     Result move(Transfer t,bool nearCrate,const GroundAccess& accessNow={}) {
-        if(work.active()) return Result::busy;
+        return moveFor(work,t,nearCrate,accessNow);
+    }
+    Result moveFor(InventoryAction& action,Transfer t,bool nearCrate,const GroundAccess& accessNow) {
+        if(action.active()) return Result::busy;
         auto result=check(t,nearCrate,accessNow.nearby);
         if(result!=Result::ok) return result;
         if(t.target==none && t.to==Store::ground && !accessNow.placement) return Result::blocked;
@@ -179,22 +188,25 @@ struct Inventory : Equipment {
             int first=delay+access(t.from)+access(t.to);
             int steps=t.target==none || t.single ? 1 :
                 std::min(rounds(t.id),info(t.target).rounds-rounds(t.target));
-            work={request(t),first,first+(steps-1)*roundTicks};
+            action={request(t),first,first+(steps-1)*roundTicks};
         } else return commit(t,accessNow);
         return Result::ok;
     }
     Result advance(bool nearCrate,const GroundAccess& accessNow={}) {
-        if(!work.active() || --work.ticks>0) return Result::ok;
-        int duration=work.duration;
-        auto t=work.transfer;
-        work={};
+        return advanceFor(work,nearCrate,accessNow);
+    }
+    Result advanceFor(InventoryAction& action,bool nearCrate,const GroundAccess& accessNow) {
+        if(!action.active() || --action.ticks>0) return Result::ok;
+        int duration=action.duration;
+        auto t=action.transfer;
+        action={};
         auto result=check(t,nearCrate,accessNow.nearby);
         if(result!=Result::ok) return result;
         if(t.target==none) return commit(t,accessNow);
         auto& receiver=ammoStore(t.target);
         receiver.order[receiver.count++]=pop(t.id);
         ++revision;
-        if(!t.single && rounds(t.id) && receiver.count<info(t.target).rounds) work={request(t),roundTicks,duration};
+        if(!t.single && rounds(t.id) && receiver.count<info(t.target).rounds) action={request(t),roundTicks,duration};
         return Result::ok;
     }
     bool consume(int id,Store expected) {
@@ -223,6 +235,7 @@ struct Inventory : Equipment {
     }
     Store returnSlot() const {
         for(Store socket:{Store::carrier,Store::jacket,Store::ruck}) {
+            socket.host=wearer;
             auto s=contents(socket);
             if(s!=Store::none && used(s)+(seated()>=0?info(seated()).volume:itemDefaults()[int(Item::mag)].volume)<=limit(s)) return s;
         }
@@ -286,8 +299,8 @@ private:
         if(properties(kind).sockets & bit(Store::well)) weapons.push_back({id});
         return id;
     }
-    static bool exchange(Transfer t) {
-        return wearable(t.to) || (t.from.host<Store::supply && t.to.host==Store::player &&
+    bool exchange(Transfer t) const {
+        return wearable(t.to) || (t.from.host!=wearer && t.from.host!=Store::supply && t.from.host<0 && t.to.host==wearer &&
                t.from.slot==t.to.slot);
     }
     Result commit(Transfer t,const GroundAccess& accessNow) {

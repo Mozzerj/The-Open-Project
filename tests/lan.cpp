@@ -7,7 +7,8 @@
 
 using namespace top::range;
 int main(int argc,char** argv) try {
-    if(argc!=2) return 2;
+    const bool exchange=argc==3 && std::string_view(argv[2])=="exchange";
+    if(argc!=2 && !exchange) return 2;
     data::Library library("assets/package.json","Mods",false,{},argv[1]);
     auto& m=library.missions.at(argv[1]);
     m.install();
@@ -18,6 +19,24 @@ int main(int argc,char** argv) try {
     lan::Session peer(library,m,"127.0.0.1");
     SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_FakePacketLag_Send,35);
     SteamNetworkingUtils()->SetGlobalConfigValueInt32(k_ESteamNetworkingConfig_FakePacketLag_Recv,35);
+    if(exchange) {
+        int original=0;
+        for(int i=0;i<600;++i) {
+            peer.step(scene.world,scene.collision,state,{});
+            if(peer.slot()) {
+                if(!original) original=peer.slot();
+                if(original!=peer.slot()) {
+                    std::cout<<"handover "<<original<<" "<<peer.slot()<<std::endl;
+                    std::this_thread::sleep_for(std::chrono::milliseconds(160));
+                    return 0;
+                }
+                int wanted=m.slots.at(original==m.slots.front()?1:0);
+                if(i%20==0 && !peer.requestCharacter(wanted)) return 1;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        throw std::runtime_error("Reciprocal handover timed out");
+    }
     int shots=0,loaded=0,age=0;
     bool predicted=false;
     int hat=-1;

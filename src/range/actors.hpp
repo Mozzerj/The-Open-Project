@@ -29,6 +29,26 @@ struct ActorSnapshot {
 };
 
 struct MotionOrder { Handle target; Input intent; };
+// The slot is only an index. Check the complete handle, including world and
+// generation, before dispatch. Leave zero/one-command ticks allocation-free.
+struct OrderIndex {
+    Scratch<size_t> rows;
+    void build(std::span<const MotionOrder> orders,std::span<const Body> actors) {
+        auto& indices=rows.beginUse();
+        if(orders.size()<2) return;
+        indices.assign(actors.size(),orders.size());
+        for(size_t n=orders.size();n--;) {
+            const auto h=orders[n].target;
+            if(h.slot<actors.size() && actors[h.slot].handle==h) indices[h.slot]=n;
+        }
+    }
+    const Input* find(std::span<const MotionOrder> orders,Handle h) const {
+        if(orders.empty()) return nullptr;
+        const auto& indices=rows.values;
+        size_t i=orders.size()==1 ? 0 : h.slot<indices.size()?indices[h.slot]:orders.size();
+        return i<orders.size() && orders[i].target==h ? &orders[i].intent : nullptr;
+    }
+};
 // Sparse history and pose cache stay out of the packed movement rows.
 struct Medical {
     std::optional<Pose> driven{},attached{};
@@ -338,15 +358,8 @@ public:
         if(target==Subject::hostile) return Subject::friendly;
         return target;
     }
-    void exchangeView(Handle h,Body& other,Patient& patient,bool entering) {
-        std::swap(published[h.slot],other);
-        std::swap(conditions[h.slot].patient,patient);
-        if(store.get(h)->value.subject==Subject::hostile) {
-            for(auto& body:published) if(body.handle!=h) {
-                auto original=store.get(body.handle)->value.subject;
-                body.subject=conditions[body.handle.slot].access(entering ? relation(Subject::hostile,original) : original);
-            }
-        }
+    Patient& actionPatient(int host) {
+        return conditions[byHost(host).value().slot].patient;
     }
     void replicatePatient(int host,Patient patient,std::optional<Subject> relation={}) {
         auto h=byHost(host).value();
@@ -394,9 +407,10 @@ public:
         publish();
         return id;
     }
+    OrderIndex lookup;
     template<class Control=std::nullptr_t>
     bool tick(const World& world,Player& p,Input in,float loadKg=0,const Inventory* resetStock=nullptr,
-              std::span<const MotionOrder> orders={},Control control=nullptr) {
+              std::span<const MotionOrder> orders={},Control control=nullptr,bool indexed=false) {
         if(in.keys&~validKeys) return false;
         if(in.keys&reset) {
             if(resetStock) restart(*resetStock);
@@ -417,6 +431,7 @@ public:
         }
         if(!active) return world.tick(p,in,{},loadKg);
 
+        if(!indexed) lookup.build(orders,view().bodies);
         for(std::size_t i=0;i<count;++i) bodies[i]=published[i].hull;
         auto& localObstacles=obstacles;
         localObstacles=bodies;
@@ -459,9 +474,7 @@ public:
             }
             // A controller can submit the same intent as a local client.
             // Only the uncommanded range fixture uses the authored route.
-            auto command=std::find_if(orders.begin(),orders.end(),[&](const MotionOrder& o) {
-                return o.target==body.handle;
-            });
+            auto command=lookup.find(orders,body.handle);
             auto drive=[&](Input intent,bool probe) {
                 auto& m=next.motion.emplace(current.motion.value_or(CharacterMotion{}));
                 if(!current.motion) {
@@ -494,9 +507,9 @@ public:
                 next.waiting=false;
                 return true;
             };
-            if(command!=orders.end() || current.motion) {
+            if(command || current.motion) {
                 Input intent;
-                if(command!=orders.end()) intent=command->intent;
+                if(command) intent=*command;
                 else if(current.role==Role::patrol && !current.motion->rescuing && !current.motion->crossing.active()) {
                     auto& m=*current.motion;
                     if((m.ahead().z>0 && m.feet.z>=13.55f) || (m.ahead().z<0 && m.feet.z<=6.7f))

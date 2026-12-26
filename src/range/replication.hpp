@@ -1,7 +1,7 @@
 // LAN peers exchange explicit little-endian fields. Only the authority ticks
 // gameplay. Guest snapshots rebuild the local camera and visible roster.
 #pragma once
-#include "participant.hpp"
+#include "simulation.hpp"
 #include <bit>
 #include <cstring>
 
@@ -57,21 +57,22 @@ struct Packet {
     void field(Use& use) {
         fields(use.target.host,use.target.mount,use.revision);
         enumeration(use.target.site,Site::rightLeg);
-        enumeration(use.action,Action::closeShield);
+        enumeration(use.action,Action::takeDrive);
     }
     void intent(Input& in) {
         auto& d=in.drive;
-        fields(in.fire,in.reload,in.observing,in.selectRifle,in.selectOptics,
+        fields(in.driveGeneration,in.fire,in.reload,in.observing,in.selectRifle,in.selectOptics,
                in.transfer,in.cancelWork,in.use,in.emergency);
-        fields(in.keys,in.mx,in.my,in.freeLook,in.vDown,in.vReleased,in.stanceSteps,
+        fields(in.keys,in.mx,in.my,in.freeLook,in.vDown,in.vReleased,in.stanceSteps,in.spaceHeld,in.traverse,in.fine,
                d.throttle,d.steer,d.brake,
                d.ignition,d.range,d.lock,d.pressure,d.shift,d.parking,d.camera,d.handbrake,d.reverse);
         if(!reading) return;
+        in.remoteDrive=true;
         in.keys&=validKeys&~reset;
         in.mx=std::clamp(in.mx,-1000,1000);
         in.my=std::clamp(in.my,-1000,1000);
         in.stanceSteps=std::clamp(in.stanceSteps,-1,1);
-        if(in.use.action>Action::seal && in.use.action<Action::dragPerson) in.use={};
+        in.fine=std::clamp(in.fine,-1,1);
         if(in.transfer.id!=-1 && (!in.transfer.expected || in.transfer.id<0 || in.transfer.target< -1))
             throw Invalid{};
         d.throttle=std::clamp(d.throttle,-1.f,1.f);
@@ -83,6 +84,12 @@ struct Packet {
                m.grounded,m.seated,m.cabin,m.vehicleHost,m.deck,m.passengerEye,m.seatLook,m.armed,m.packed,
                m.aim,m.kick,m.lowered,m.supported,m.stance,m.observing,m.holdTicks,m.stepOffset,m.stumble,
                m.rescuing,m.riding,m.lowCarry,m.passenger,m.rescueSpeed,m.gripPoints[0],m.gripPoints[1]);
+        auto& g=m.grasp;
+        fields(g.id,g.ticks,g.hands,g.load,g.yaw,g.side,g.point[0],g.point[1]);
+        enumeration(g.action,Action::takeDrive);
+        auto& boarding=m.boarding;
+        fields(boarding.portal,boarding.ticks,boarding.leaving,boarding.outside,boarding.inside,boarding.step);
+        if(boarding.portal<-1 || boarding.portal>=4) throw Invalid{};
         auto& c=m.crossing;
         enumeration(c.kind,Crossing::descend);
         if(c.active()) fields(c.start,c.edge,c.end,c.direction,c.tick,c.duration,c.hands,c.eye,c.initialEye);
@@ -109,7 +116,7 @@ struct Packet {
         for(auto& gun:kit.weapons) field(gun.chamber);
         if(reading) {
             for(int i=0;i<kit.count();++i) if(kit.wouldNest(i,kit.location[i])) throw Invalid{};
-            kit.exchangeWearer(host);
+            kit.rebaseSnapshot(host);
         }
     }
     void hands(Rifle& gun,InventoryAction& work,Result& result) {
@@ -247,6 +254,14 @@ struct Packet {
         auto& roster=state.actors;
         expect(int(roster.size()));
         int host=roster.get(slot).host;
+        if(reading) {
+            Input relative;
+            relative.use=state.care.current;
+            relative.transfer=state.inventory.work.transfer;
+            Participant::perspective(relative,host);
+            state.care.current=relative.use;
+            state.inventory.work.transfer=relative.transfer;
+        }
         auto viewer=roster.placement(size_t(Store::supply-1-host)).subject;
         rescues(state.rescues,host);
         Player primary=state.player;
@@ -288,6 +303,11 @@ struct Packet {
         expect(int(cars.size()));
         for(size_t i=0;i<cars.size();++i) {
             auto& v=cars.at(i);
+            fields(v.driving.owner,v.driving.generation,v.requestedBy,v.requestTicks,v.operatorIncapacitated);
+            if(reading) {
+                v.driving.owner=wearer(v.driving.owner,host);
+                v.requestedBy=wearer(v.requestedBy,host);
+            }
             fields(v.body.pose,v.body.velocity,v.running,v.rpm,v.park,v.external,v.turretYaw);
             for(auto& p:v.panels) fields(p.amount,p.opened);
             for(int j=0;j<v.spec().count;++j) field(v.wheels[j].pose);
@@ -297,7 +317,11 @@ struct Packet {
             }
         }
         expect(int(state.objects.size()));
-        for(auto& o:state.objects) fields(o.center,o.yaw);
+        for(auto& o:state.objects) {
+            fields(o.center,o.yaw,o.owner,o.revision,o.latched,o.locked,o.driving,o.lowering,o.secured);
+            if(reading) o.owner=wearer(o.owner,host);
+        }
+        if(state.player.grasp.id< -1 || state.player.grasp.id>=int(state.objects.size())) throw Invalid{};
         auto& text=state.script.objective;
         int n=int(text.size());
         field(n);

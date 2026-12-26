@@ -4,6 +4,7 @@
 #include "../content/assembly.hpp"
 #include "../engine/public/providers.hpp"
 #include "scene.hpp"
+#include "../game/characters/control.hpp"
 #include "rifle.hpp"
 #include "vehicle.hpp"
 #include "care.hpp"
@@ -67,6 +68,7 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     }
     check(s.count>=4 && s.count<=8 && !(s.count%2),r.id+" needs two to four paired axles");
     check(s.capacity>=(walkable?2:1) && s.capacity<=maxSeats,r.id+" invalid seat count");
+    if(r.values.contains("alternate_driver")) s.alternateDriver=r.integer("alternate_driver",1,s.capacity-1);
     int axles=0;
     std::set<int> seats,boxes,doors,wheels;
     for(auto& p:graph.parts) {
@@ -540,6 +542,8 @@ struct Mission {
     std::array<std::string,std::size(roles)> names;
     std::shared_ptr<const StockPlan> stock;
     std::shared_ptr<const MissionProgram> script;
+    ControlPolicy control;
+    bool allowHandover{};
     std::vector<int> slots;
     int snapshotTicks=5,smoothingTicks=5;
     bool prediction=true;
@@ -579,6 +583,11 @@ struct Mission {
         }
         auto& kit=c.link(mission,"loadout","loadout");
         actors=flag(mission,"actors") && !people.cast.empty();
+        if(mission.values.contains("player_handover")) allowHandover=flag(mission,"player_handover");
+        if(mission.values.contains("return_seconds")) control.reserveSeconds=mission.integer("return_seconds",0,86400);
+        if(mission.values.contains("substitute_seconds")) control.substituteSeconds=mission.integer("substitute_seconds",-1,86400);
+        if(mission.values.contains("emergency_control")) control.emergency=flag(mission,"emergency_control");
+        if(mission.values.contains("gm_control")) control.gameMaster=flag(mission,"gm_control");
         if(mission.values.contains("snapshot_ticks")) snapshotTicks=mission.integer("snapshot_ticks",1,20);
         smoothingTicks=mission.values.contains("smoothing_ticks") ? mission.integer("smoothing_ticks",0,25) : snapshotTicks;
         if(mission.values.contains("predict_movement")) prediction=flag(mission,"predict_movement");
@@ -834,12 +843,14 @@ struct Mission {
             return Vec{px,y+lift,pz};
         };
         w.vehicles=hasVehicle;
+        w.control=control;
         auto extra=std::make_shared<std::vector<Truck>>();
         for(size_t i=0;i<fleet.size();++i) {
             auto& spawn=fleet[i];
             auto mode=spawn.config->walkable ? VehicleType::walk : VehicleType::direct;
             Truck v(mode,position(spawn.x,spawn.z,spawn.lift),spawn.config,spawn.yaw);
             v.host=Truck::id+int(i);
+            v.emergencyAllowed=control.emergency;
             if(i) extra->push_back(v);
             else w.initialVehicle=v;
         }

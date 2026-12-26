@@ -264,22 +264,24 @@ public:
     int rounds(int id) const { return ammoStore(id).count; }
     int first(Store s) const {
         if(weaponSlot(s) && s.host==Store::player) {
-            s.host=first(Store::primary);
+            s.host=primary();
             if(s.host<0) return -1;
         }
         for(int i=0;i<count();++i) if(location[i]==s) return i;
         return -1;
     }
-    int primary() const { return first(Store::primary); }
+    // Scope implicit sockets to the current wearer without rewriting item roots.
+    int wearer=Store::player;
+    int primary() const { return first({Store::primary,wearer}); }
     bool hasRifle() const { return primary()>=0; }
-    bool hasFinder() const { return first(Store::observer)>=0; }
+    bool hasFinder() const { return first({Store::observer,wearer})>=0; }
     Store contents(Store socket) const {
         int id=first(socket);
         return id>=0 && info(id).litres10 ? contentsOf(id) : Store{};
     }
     bool stowed(Store s) const {
         int id=owner(s);
-        return id>=0 && location[id]==info(id).socket;
+        return id>=0 && location[id]==Store(info(id).socket.slot,wearer);
     }
     int access(Store s) const {
         int cost=0;

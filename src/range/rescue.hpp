@@ -21,7 +21,6 @@ struct Rescue {
 };
 struct Rescues {
     std::vector<Rescue> pairs;
-    std::vector<Care> assistance;
     infantry::Collapse recovery{};
     bool operator==(const Rescues&) const = default;
     const Rescue* find(int host) const {
@@ -91,7 +90,7 @@ struct RescueStep {
     }
     Input command(int host) const {
         if(host==local) return input;
-        for(auto& order:orders) if(order.target==actors.byHost(host)) return order.intent;
+        if(auto h=actors.byHost(host)) if(auto input=actors.lookup.find(orders,*h)) return *input;
         return {};
     }
     // The same ray gate applies to soldier orders and the local selector.
@@ -159,9 +158,13 @@ struct RescueStep {
     void prepare(bool busy) {
         if(!busy && !state.recovery.active()) request(local,input.use);
         if(actors.active) {
-            for(auto& order:orders) for(auto& body:actors.view().bodies)
-                if(order.target==body.handle && !(busy && order.intent.use.target.host==local))
-                    request(body.host,order.intent.use);
+            auto bodies=actors.view().bodies;
+            for(auto& order:orders) {
+                auto use=order.intent.use;
+                if(use.action!=Action::dragPerson && use.action!=Action::liftPerson) continue;
+                if(order.target.slot<bodies.size() && order.target==bodies[order.target.slot].handle &&
+                   !(busy && use.target.host==local)) request(bodies[order.target.slot].host,use);
+            }
         }
         for(auto& r:state.pairs) {
             auto a=command(r.helper),b=command(r.patient);
@@ -315,42 +318,6 @@ struct RescueStep {
         write(r.helper,m);
         r.helper=0;
     }
-    // An ordered third character can treat an exposed wound. Check the
-    // actual posed limb every step and consume supplies only on completion.
-    void assist() {
-        state.assistance.resize(actors.size());
-        for(auto& b:actors.view().bodies) {
-            auto& task=state.assistance[b.handle.slot];
-            auto intent=command(b.host);
-            Use use=task.active() ? task.current : intent.use;
-            auto pair=state.find(use.target.host);
-            if(!pair || pair->offer || pair->patient!=use.target.host || state.find(b.host) ||
-               use.action<Action::dress || use.action>Action::seal || use.revision!=kit.revision ||
-               intent.cancelWork || intent.fire || intent.reload || intent.transfer.id!=-1) { task={}; continue; }
-            auto m=motion(b.host);
-            auto& p=patient(pair->patient);
-            if(m.occupied() || m.crossing.active() || !m.grounded || !m.physical.hands() ||
-               p.vitals.life==infantry::Life::dead) { task={}; continue; }
-            auto hit=Queries{world,sight,actors.view(),world.dynamic}.trace(m.camera(),m.gaze(),2.15f,0,b.host);
-            float limit=hit.distance<0 ? 2.15f : hit.distance;
-            infantry::Contact localHit;
-            state.localBody(player,world,kit).trace(m.camera(),m.gaze(),0,limit,localHit);
-            auto contact=localHit ? localHit : hit.body;
-            if(!contact || (localHit ? pair->patient!=local : contact.target!=actors.byHost(pair->patient)) ||
-               infantry::siteOf(contact.region,contact.side)!=use.target.site) { task={}; continue; }
-            int wound=p.candidate(use.target.site,use.action);
-            if(wound<0 || (task.active() && task.wound!=wound)) { task={}; continue; }
-            if(!task.active()) {
-                for(auto proc:treatments()) if(proc.action==use.action &&
-                    supplyFor(kit,pair->patient,proc.supply,b.host)>=0) task.begin(use,p,kit,b.host);
-                continue;
-            }
-            if(--task.remaining) continue;
-            if(pair->patient!=local) actors.treat(use,wound,kit,task.supply,task.origin);
-            else if(kit.consume(task.supply,task.origin)) health.apply(use.target.site,use.action,wound);
-            task={};
-        }
-    }
     void finish() {
         for(auto& r:state.pairs) {
             if(r.offer) continue;
@@ -415,8 +382,7 @@ struct RescueStep {
             write(r.helper,m);
         }
         std::erase_if(state.pairs,[](auto& r){return !r.helper;});
-        if(state.pairs.empty() || !world.basicCare) state.assistance={};
-        else assist();
+        // Other caregivers continue through the same action path as self care.
     }
 };
 } // namespace top::range

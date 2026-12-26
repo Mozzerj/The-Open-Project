@@ -56,6 +56,8 @@ See [M02](results/m02.md) for the additional Performance.csv memory columns and 
 
 ## Session isolation
 
+Both benchmark commands also run the M04 controller test. Look for `PASS command identity, expiry, ties, care interruption and control groups` in Windows-Test.log. Use `python tests/build.py --m04` in an x64 developer shell for a focused rerun. The LAN tests run separately. Update all LAN peers to protocol 6 together.
+
 Launcher regressions include the headless M03 test. Look for `PASS session isolation, replay, retirement and providers` in Windows-Test.log. The isolated test uses temporary packages. The optional `python tests/build.py --m03` command from an x64 Visual Studio developer shell also compares publication strategies. Timing differences alone do not fail a run.
 
 ## Automatic benchmark

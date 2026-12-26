@@ -73,6 +73,7 @@ struct World {
     EquipmentRules equipment;
     std::optional<Vec> supplyAnchor;
     bool vehicles{},externalCamera{},rangeActors=true;
+    ControlPolicy control{};
     Forest forest;
     Vec start{0,0,18};
     float heading{};

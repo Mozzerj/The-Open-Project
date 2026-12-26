@@ -8,6 +8,21 @@
 namespace top::range {
 inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterMotion& m,const Hit& hit,Vec* anchor=nullptr) {
     if(!m.aboard() && hit.vehicleHost && hit.vehicleHost!=v.host) return {};
+    if(m.seated && v.spec().alternateDriver>=0) {
+        Options shared=v.spec().walkable ? cabinOptions(v,m,hit,anchor) : Options{};
+        shared.target.host=v.host;
+        if(!m.physical.conscious) return {};
+        if(!v.spec().walkable && v.speed()<=.6f) shared.add(Action::leave);
+        if(!m.physical.hands()) return shared;
+        for(int i:{0,v.spec().alternateDriver}) {
+            if(m.deck!=v.spec().seats[i] || !v.occupants[i]) continue;
+            if(v.driving.owner==v.occupants[i]) {
+                if(v.requestedBy) shared.add(Action::grantDrive);
+            } else if(v.operatorIncapacitated && v.emergencyAllowed) shared.add(Action::takeDrive);
+            else if(v.driving.owner && !v.requestedBy) shared.add(Action::requestDrive);
+        }
+        return shared;
+    }
     if(v.spec().walkable) return cabinOptions(v,m,hit,anchor);
     Options options;
     options.target.host=v.host;
@@ -216,18 +231,31 @@ struct CrewStep {
     }
     void command(CharacterMotion& m,int host,const Input& input,bool busy) {
         if(m.aboard() ? (m.vehicleHost ? m.vehicleHost!=v.host : v.host!=Truck::id) : input.use.target.host!=v.host) return;
+        auto prior=v.driving.generation;
         apply(m,host,input,busy);
+        v.reconcileDriver();
+        if(prior!=v.driving.generation) pedals={};
         m.vehicleHost=m.aboard() ? v.host : 0;
     }
     void apply(CharacterMotion& m,int host,const Input& input,bool busy) {
         auto f=v.body.pose;
         auto use=input.use;
         int seat=v.seat(host);
-        if(!busy && use.target.host==v.host && use.revision==kit.revision) {
+        bool current=!input.remoteDrive || input.driveGeneration==v.driving.generation;
+        if(!busy && (use.action<Action::requestDrive || current) && use.target.host==v.host && use.revision==kit.revision) {
             auto hit=Queries{world,sight,actors.view(),objects}.trace(m.camera(),m.gaze(),2.15f,0,host);
             auto available=vehicleOptions(v,objects,m,hit);
             if(available.target==use.target && available.index(use.action)>=0) {
-                if(use.action==Action::drive || use.action==Action::ride ||
+                if(use.action>=Action::requestDrive && v.driverSeat(seat)) {
+                    if(use.action==Action::requestDrive && host!=v.driving.owner) {
+                        v.requestedBy=host;
+                        v.requestTicks=1000;
+                    } else if(use.action==Action::grantDrive && host==v.driving.owner) {
+                        v.handover(v.requestedBy,v.driving.generation,TransferMode::consent,world.control,true,0);
+                    } else if(use.action==Action::takeDrive && host!=v.driving.owner) {
+                        v.handover(host,v.driving.generation,TransferMode::emergency,world.control,true,1);
+                    }
+                } else if(use.action==Action::drive || use.action==Action::ride ||
                    use.action==Action::commander || use.action==Action::gunner) {
                     bool leftSide=infantry::dot(m.feet-f.o,f.x)>0;
                     seat=v.spec().walkable ? use.target.mount : use.action==Action::drive ? 0 : v.passenger(leftSide);
@@ -276,14 +304,14 @@ struct CrewStep {
             return;
         }
         if(seat<0 || !m.physical.conscious) return;
-        if(v.spec().role(seat)==Station::gunner && m.physical.hands()) {
+        if(v.spec().role(seat)==Station::gunner && v.driving.owner!=host && m.physical.hands()) {
             v.turretYaw=std::remainder(v.turretYaw-.0022f*input.mx,2*infantry::pi);
             m.pitch=std::clamp(m.pitch-.0022f*input.my,-.45f,.65f);
             return;
         }
         m.seatLook=std::clamp(m.seatLook+.0022f*input.mx,-1.86f,1.86f);
         m.pitch=std::clamp(m.pitch-.0022f*input.my,-1.2f,.85f);
-        if(v.spec().role(seat)!=Station::driver || !m.physical.hands()) return;
+        if(!current || v.driving.owner!=host || !m.physical.hands()) return;
         pedals=input.drive;
         if(input.keys&forward) pedals.throttle=1;
         if(input.keys&back) pedals.reverse=true;
@@ -323,15 +351,15 @@ struct CrewStep {
         m.eye=.78f;
         m.grounded=true;
     }
-    void tick(Input& in,std::span<const infantry::MotionOrder> orders,bool busy) {
-        std::vector<DriveInput> controls(physics.size());
+    void tick(Input& in,std::span<const infantry::MotionOrder> orders,std::vector<Box>& obstacles,bool busy) {
+        auto& controls=physics.beginInputs();
+        controls.resize(physics.size());
         auto crew=[&](size_t i) { return CrewStep{physics,world,sight,player,health,actors,kit,objects,{},physics.at(i)}; };
         for(size_t i=0;i<controls.size();++i) {
             auto one=crew(i);
             one.prepare(in,orders,busy);
             controls[i]=one.pedals;
         }
-        std::vector<Box> obstacles;
         if(!player.aboard()) obstacles.push_back({player.feet-Vec{.31f,0,.31f},player.feet+Vec{.31f,player.eye+.12f,.31f}});
         for(auto& b:actors.view().bodies) if(!actors.motion(b.host).aboard()) obstacles.push_back(b.hull);
         physics.advance(world,controls,obstacles);
@@ -357,6 +385,10 @@ struct CrewStep {
             for(auto& b:actors.view().bodies) if(obstructs(actors.motion(b.host))) blocked=true;
             if(!blocked) p.amount=next;
         }
+        v.reconcileDriver();
+        if(v.requestTicks && !--v.requestTicks) v.clearRequest();
+        auto* driver=v.driving.owner==Store::player ? &health : actors.patient(v.driving.owner);
+        v.operatorIncapacitated=driver && !driver->vitals.awake();
         command(player,Store::player,in,busy);
         if(in.use.target.host==v.host) in.use={};
         if(player.aboard() && player.vehicleHost==v.host) {
@@ -368,11 +400,11 @@ struct CrewStep {
         }
         for(auto& body:actors.view().bodies) {
             int host=body.host;
-            auto it=std::find_if(orders.begin(),orders.end(),[&](auto& o){return o.target==body.handle;});
-            if(it==orders.end() && !actors.motion(host).aboard()) continue;
+            auto it=actors.lookup.find(orders,body.handle);
+            if(!it && !actors.motion(host).aboard()) continue;
             auto m=actors.motion(host);
             m.physical=actors.patient(host)->vitals.capabilities();
-            command(m,host,it==orders.end() ? Input{} : it->intent,false);
+            command(m,host,it ? *it : Input{},false);
             if(m!=actors.motion(host)) actors.relocate(host,m,world);
         }
         Loads riders{};

@@ -234,7 +234,7 @@ void checkFinland() {
     }
     // Both controllers can issue commands concurrently. A previously valid
     // seat request cannot evict the winner or confer driving authority.
-    {
+    for(int delay:{0,1}) {
         Scene grid(Scene::Layout::grid,false);
         RangeState shared(nullptr,true);
         auto& truck=shared.vehicles.truck;
@@ -252,6 +252,7 @@ void checkFinland() {
         bot.deck={.19f,.04f,1.52f};
         shared.actors.relocate(id,bot,grid.world);
         advance({},{});
+        if(delay) advance({},{});
         auto look=[&](CharacterMotion& who,Vec target) {
             auto d=truck.body.pose.point(target)-who.camera();
             who.yaw=std::atan2(d.x,-d.z);
@@ -265,6 +266,12 @@ void checkFinland() {
         Input drive;
         drive.use={{Truck::id,Site::none,0},Action::drive,shared.inventory.revision};
         advance(drive,drive);
+        if(!delay) {
+            CHECK(truck.occupants[0]==id && !human.seated && shared.lastTransfer==Result::busy);
+            advance(drive,{});
+            CHECK(truck.occupants[0]==id && truck.driving.owner==id);
+            continue;
+        }
         CHECK(truck.occupants[0]==Store::player && !shared.actors.motion(id).seated);
         auto before=shared.actors.motion(id).deck;
         for(int i=0;i<95;++i) advance({forward},{});
