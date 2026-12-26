@@ -17,7 +17,7 @@ The owner closed M01–M04 on 26 December 2026. The milestones differ in scope. 
 | [M05 · Multiplayer disclosure](architecture/M05_REVIEW.md) | In verification | [Linux evidence and open checks](results/m05.md) for revocation, delivery and rejoining. |
 | [M06 · Spatial work](architecture/M06_REVIEW.md) | In verification | [Ordered contacts, sight and moving observers](results/m06.md) with official and modded rosters. |
 | [M07 · Persistent world](architecture/M07_REVIEW.md) | In verification | [Campaign slots, snow and restart tests](results/m07.md). Regional history and platform checks remain open. |
-| M08 · Shared gameplay | Planned | Exercise equipment, injuries, vehicles and damage together. |
+| [M08 · Shared gameplay](architecture/M08_REVIEW.md) | Proposed | Exercise equipment, injuries, vehicles and damage together. |
 | M09 · Creator and scripts | Planned | Build, export and reload content with the public tools. |
 | M10 · Presentation | Planned | Verify lighting, visibility, audio and frame pacing at fixed settings. |
 | M11 · Integrated game | Planned | Run training and territorial warfare with AI, civilians and aircraft under load. |

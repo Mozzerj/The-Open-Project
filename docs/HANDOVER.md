@@ -1,5 +1,7 @@
 # Development handover · 26 December 2026
 
+[M08 shared gameplay](architecture/M08_REVIEW.md) is ready for discussion. The review records existing mobility and isolated vehicle costs, six recommendations, 24 proposed stages and three owner decisions. No implementation approved yet.
+
 **M07 in verification.** The owner approved the [campaign plan](architecture/M07_REVIEW.md). See [evidence and rollback](results/m07.md), [creator settings](PACKAGES.md#campaign-slots) and [outstanding work](TODO.md). Use matching protocol 8 clients and servers. Rebuild both native adapters. Keep routine Windows benchmarks after M08.
 
 **M06 in verification.** The owner approved [all six recommendations and fourteen stages](architecture/M06_REVIEW.md). See [spatial measurements and rollback](results/m06.md) and [open checks](TODO.md). Rebuild peers and native adapters together. Protocol 7 and packages are unchanged. Run `python tests/build.py --m06` and `python tests/measure_m06.py`. M05 remains in verification. Batch routine Windows testing after M08.
