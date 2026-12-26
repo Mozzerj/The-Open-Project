@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved product direction through Phase 9
+26 December 2026 · Approved product direction through Phase 10
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -317,6 +317,48 @@ Use event-driven updates with scheduled deadlines, spatial filtering, batched qu
 
 See the [AI review](architecture/AI_REVIEW.md) for sources, current gaps and test cases.
 
+## 10. Multiplayer and networking
+
+### 10.1 Hosting and authority
+
+Use one simulation for solo play, hosting from the game and GPU-free dedicated servers on Windows and Linux. Support cross-play between both platforms. Run AI on the simulation authority with server-local parallelism. No separate AI clients. Apply the same gameplay validation to the host and guests. Clients submit requests and inputs. The authority determines outcomes.
+
+Default to private hosting. Support passwords, allowlists, offline LAN discovery, direct address and port, and deliberate listing in a public server browser. Keep community hosting independent of official infrastructure and offline play account-free. Steam services are optional. Retain GameNetworkingSockets as the preferred transport candidate subject to release review and testing.
+
+### 10.2 Information and bandwidth
+
+Decide what each recipient may know before prioritising delivery. Filter individual fields as well as entities. Seeing a bag does not grant access to its contents. A sound can convey direction without disclosing a hidden character. Restrict private medical data, unrevealed objectives, AI observations and diagnostic history. Keep confidential logic on the server.
+
+Account for authorised viewpoints, optics, remote cameras, crew instruments, sensors, voice, radio networks and map markers. Revoke access when permissions change. Track acknowledged revisions and send relevant changes. Preserve authoritative accuracy for all entities regardless of network audience. Support configurable network update rates within tested limits, independent of simulation timing.
+
+### 10.3 Responsive control
+
+Apply local looking immediately. Predict on-foot movement and authorised driving and flying controls using the shared controller. Reconcile with accepted server state and replay outstanding inputs where valid. Interpolate remote motion. Refresh prediction on handover, teleport or unavailable collision history. Keep transfers, treatments, damage, destruction and ownership authoritative.
+
+Limit latency compensation to a tested history of relevant poses and moving obstructions. Preserve physical projectile travel. Never reverse committed ownership or repeat an action. Define and test the fallback for missing history.
+
+### 10.4 Joining and synchronisation
+
+Allow joining in progress by default. Missions can restrict phases, roles and eligibility. Check protocol and exact shared dependencies before joining. Present missing packages, sizes and sources for approval. Activate a temporary server profile, acquire the mission and restore the prior profile on exit under §4.8.
+
+Start from a consistent permitted snapshot, then apply newer changes. Allow control once the character, surrounding collision, relevant equipment and vehicle are ready. Stream remaining world changes in the background. Recover missing revisions from fresh state without replaying campaign history.
+
+Prioritise control and essential state, then interactions and nearby movement, ordinary changes and background transfers. Prevent large downloads and terrain transfers from blocking controls. Deliver ownership and transactions reliably, deduplicate retries and replace obsolete movement samples. Expire stale voice and effects. Keep late joiners current on persistent variables and objectives.
+
+### 10.5 Disconnects and session continuity
+
+Separate connection, verified player identity and physical character. Revoke stale inputs immediately on disconnect. Reserve the player's claim for two minutes by default, configurable by the server. Keep the character present and vulnerable by default. Missions may arrange AI takeover, removal or custom handling. Death and equipment changes during absence stand. Validate return to a group or station without duplicating gear or displacing another rightful occupant.
+
+Restrict ordinary spectators to authorised friendly viewpoints by default. Missions can adjust view rules. Unrestricted observation and administration require separate permissions. When a listen host leaves, save where persistence is enabled and close cleanly. Permit later rehosting with the compatible save and packages. Defer seamless host migration. Support dedicated mission rotation and §5 recovery.
+
+### 10.6 Creator access and administration
+
+Automatically synchronise declared component fields within their visibility rules. Expose permissioned custom messages, synchronised variables, server and client script scopes, persistent state, connection events and network priorities. Validate sender, schema, recipients, rates, permissions and actions for official and community code alike. Keep live multiplayer editing locked.
+
+Provide integrated player, server, mission, save and mod-profile management plus permissioned remote administration. Support configurable administrative, gameplay and error logs. Report CPU, memory, tick backlog, bandwidth, queue delay, corrections and join progress. Prioritise server validation and information restrictions. Exclude invasive kernel anti-cheat.
+
+See the [network review](architecture/NETWORK_REVIEW.md) for current trusted-LAN limits and verification. Test §2 workloads under real network impairments before claiming capacity.
+
 ## Review sequence
 
-[Phase 10](architecture/NETWORK_REVIEW.md) covers multiplayer and networking. Follow with 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+[Phase 11](architecture/PRESENTATION_REVIEW.md) covers graphics, animation and audio. Follow with 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

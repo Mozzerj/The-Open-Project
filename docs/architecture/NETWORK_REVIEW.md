@@ -1,6 +1,6 @@
 # Phase 10 · Multiplayer and networking
 
-26 December 2026 · Discussion draft. [Master Design v2](../MASTER_DESIGN.md) governs Phases 1–9. This review proposes defaults and tests. No gameplay change, dependency upgrade or public deployment is authorised.
+26 December 2026 · Research record. [Master Design v2 §10](../MASTER_DESIGN.md) includes the six recommendations and seven approved defaults. Technical verification remains open. No gameplay change, dependency upgrade or public deployment is authorised.
 
 ## A useful test
 
@@ -52,7 +52,7 @@ Allow declared synchronised fields, persistent mission state and transient messa
 
 Provide a built-in player, server and mission management interface and a permissioned remote administration API. Log administrative actions, errors and configurable game events. Expose tick backlog, CPU, RAM, bytes per peer, queue delay, corrections and join progress. Retain server validation and avoid invasive kernel anti-cheat. Validate admission and requests before any public trial, consistent with [Godot's multiplayer guidance](https://docs.godotengine.org/en/stable/tutorials/networking/high_level_multiplayer.html).
 
-## Seven proposed defaults for discussion
+## Seven approved defaults
 
 1. Private hosting first, with explicit public listing. Keep direct connection and offline LAN independent.
 2. Offer the exact temporary server profile once per change. Show sources and download sizes and restore the player's original profile on exit.

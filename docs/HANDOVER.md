@@ -1,6 +1,8 @@
 # Design review · 26 December 2026
 
-[Master Design v2](MASTER_DESIGN.md) covers Phases 1–9. Section 9.1 requires direct access to replace AI perception, destination scoring, target selection and other decisions. [Phase 10](architecture/NETWORK_REVIEW.md) is open for discussion. Record owner decisions before Phase 11. No gameplay implementation authorised by this review.
+[Master Design v2](MASTER_DESIGN.md) covers Phases 1–10, including the six networking recommendations and seven defaults. [Phase 11](architecture/PRESENTATION_REVIEW.md) is open for discussion. Record owner decisions before Phase 12. No gameplay implementation authorised by this review.
+
+At `9c7b0d6a` the Linux range regression passed. The previous OpenGL executable rejected a Depot junction. Rebuilding tests/range_gl.cpp against the current source and existing dependencies resolved that mismatch. The full llvmpipe run passed lighting, ground turn, foliage, Koivu camera return, sunset, optics and repeated frames. The Vulkan probe could not initialise a compatible driver. Native Windows, target GPU performance, motion quality and listening tests remain unverified here.
 
 At `eea5a70f` the rebuilt Linux participant test passed. The existing server and guest binaries passed the two-guest loopback and reconnect checks across three fixtures and rejected a mismatched mission. These are trusted LAN tests only. Check the transport version, admission and per-player disclosure before public trials. Cross-play, loss and capacity remain unverified.
 

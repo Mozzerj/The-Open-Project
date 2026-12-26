@@ -1,6 +1,6 @@
 # The Open Project
 
-[Master Design v2](docs/MASTER_DESIGN.md) covers the approved direction. See the [handover](docs/HANDOVER.md) for current work and the [Phase 10 discussion](docs/architecture/NETWORK_REVIEW.md) for open choices.
+[Master Design v2](docs/MASTER_DESIGN.md) covers the approved direction. See the [handover](docs/HANDOVER.md) for current work and the [Phase 11 discussion](docs/architecture/PRESENTATION_REVIEW.md) for open choices.
 
 A C++20 military sandbox in early development. The Windows diagnostic client starts
 on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.

@@ -1,6 +1,6 @@
 # Decision and coverage register
 
-Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 10 discussion](NETWORK_REVIEW.md).
+Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 11 discussion](PRESENTATION_REVIEW.md).
 
 [Design index](README.md) · 23 December 2026 · R001 · Master v0.3
 
@@ -79,7 +79,7 @@ All rows are RECOMMENDED for investigation. None selects a permanent dependency.
 | O19, O21 | APPROVED in [§9](../MASTER_DESIGN.md). Optional personality, configurable memory decay, opt-in scavenging, explanations and replaceable decision stages. Benchmark implementations before selection. |
 | O20 | RESOLVED inclusion of reconnaissance and attack drones. Detailed behaviour and roster remain open |
 | O22, O23, O24 | JavaScript via embedded QuickJS-NG. The extended API and live logic editing remain open. Required preview and placement tools do not imply a node editor |
-| O25 | OPEN technical selection. Server authority and prediction direction stand. Validate transport, identity, compensation and rates |
+| O25 | [§10](../MASTER_DESIGN.md) approved. GameNetworkingSockets is the preferred candidate. Validate release, identity, compensation window and rates |
 | O26 | RESOLVED exclusion of after-action replay, statistics recording and debriefing. Retain diagnostic checks only |
 | O27 | OPEN. Full mission recovery required. No implicit transfer of state between distinct missions |
 | O28 | RESOLVED distribution direction. Personal repositories, conditional Workshop, no mod browser |
