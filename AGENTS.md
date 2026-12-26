@@ -10,6 +10,12 @@ Read [Master Design v2](docs/MASTER_DESIGN.md) first. Latest explicit owner corr
 - Keep mission code sandboxed, authority checked and resource bounded. No downloaded native extensions. Offer downloads with consent. Restrict live edits to local preview. Preserve offline use.
 - Examine performance down to small recurring costs. Start with redundant work, allocation, copying, data locality, compact sparse state, shared definitions, incremental updates and streaming. Measure before adding parallelism, SIMD, GPU work or complexity. Check total cost including contention, spikes, memory and I/O against the workloads in §2. Report equivalent completed work, settings, revision, hardware and regressions. Preserve correctness and fairness. Never infer target hardware performance from a proxy.
 
+## Optimisation throughout development
+
+Choose the best end result over the fastest implementation. Apply §13 from design through testing, including public tools, official packages and mods. In order, eliminate unnecessary work, avoid repeated calculations, update only changed data when worthwhile, cut memory and copies, improve locality, batch operations, reuse memory, improve algorithms and spatial indexing, parallelise measured bottlenecks, consider SIMD or hardware acceleration, and refine small recurring costs. Stop when added complexity has no demonstrated benefit.
+
+For each significant feature, establish a representative baseline and benchmark equivalent work before calling it complete. Compare with a serial or simple reference where applicable. Record §2 measurements, tail latency, waits, temporary peaks and profiling overhead. Include host plus client and long-running memory where relevant. Investigate regressions and discuss material trade-offs. State missing evidence and never count an untested target as passed. Keep author-visible costs attributable and preserve fixed user graphics settings.
+
 ## Simple is best
 
 Give every hand-written source file a short header explaining its job, who uses it and why, and which dependencies it uses and why. Keep these notes current when ownership changes. Explain non-obvious decisions inline. For formats without comments use adjacent documentation.

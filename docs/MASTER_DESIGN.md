@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved through Phase 12
+26 December 2026 · Approved through Phase 13
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -429,6 +429,36 @@ Use the public runtime loader to check exports in a clean profile. Report missin
 
 See the [creator review](architecture/CREATOR_REVIEW.md) for evidence and acceptance checks.
 
+## 13. Engine architecture and internal design
+
+Choose the best durable result for players and creators. Prefer simplicity among solutions that meet the requirements. Delivery speed alone never justifies lower quality or an unmeasured shortcut. See the [engineering review and comparison limits](architecture/ENGINE_REVIEW.md).
+
+### 13.1 Ownership
+
+Keep a modular C++ core. The session owns time, resolved packages, system ordering and commit. Each system owns its state. Use explicit calls for known dependencies and typed changes for other consumers. Transport, presentation and tools observe authorised committed data and submit validated requests. A dedicated session requires no presentation devices. Isolate sessions and reject stale asynchronous results after restart.
+
+### 13.2 Time and correctness
+
+Keep 100 Hz as a comparison baseline under §2. Validate input, run due and continuous work, resolve immediate dependencies in stable order, then publish. Consume one-shot inputs once. Persist gameplay random streams separately from presentation. Retain debt with bounded catch-up and report overload. Restrict new work and pause safely with an explanation if essential work cannot recover. Never silently lose accepted actions. Independent presentation, transport and storage rates cannot change gameplay.
+
+### 13.3 Storage
+
+Share immutable definitions. Separate dense frequently used state from uncommon data. Use durable IDs across saves and checked generational handles at runtime. Reuse scratch storage. Compare sparse updates with contiguous passes at high change density, preserving validation and publication guarantees. Prove sleep, wake and elapsed-time work equivalent to active simulation including boundary events.
+
+### 13.4 Scheduling
+
+Manage one CPU budget across simulation, presentation, streaming and libraries. Run small work inline. Batch independent work with explicit read and write boundaries, private outputs and stable merges. Keep a serial verification path. Account for waits, contention and backend workers. Avoid blocking compute workers on disk or dependent queued work. Compare under simultaneous hosting and play before changing scheduling.
+
+### 13.5 Memory and streaming
+
+Budget every system including temporary peaks, queued work and pinned data. Share spatial coordinates while loading simulation and presentation independently. Keep the map queryable without render assets. Prioritise essential state, then visible assets and speculative work. Require critical data before dependent commits. Bound background queues and discard obsolete previews. Keep sparse regional changes separate from published content. Retain the previous valid checkpoint on failure. Test the entire host and client with OS pressure on 8 GB installed RAM.
+
+### 13.6 Public operations and evidence
+
+Resolve stable names at load. Expose efficient native bulk operations, filtered events and bounded queries with explicit continuation to every package. Charge deferred and native work to its caller. Provide creators with integrated profiling for CPU, memory, script calls, network and assets subject to information permissions. Preserve editable helpers under §12.
+
+Require comparable before and after evidence for significant features and optimisations. Follow §2 and the permanent rules. Include tail latency, work completed, input responsiveness and measurement overhead. Report repeatable regressions and justify any accepted trade-off. Keep fixed visual settings. No performance claim based on less gameplay work.
+
 ## Review sequence
 
-Next is Phase 13, engine architecture. Follow with 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+Phase 14 audits existing work as keep, refactor, replace, remove or defer. Phase 15 sets the final specification and roadmap before implementation.

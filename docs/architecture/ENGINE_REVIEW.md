@@ -1,6 +1,6 @@
 # Phase 13 · Engine architecture and internal design
 
-26 December 2026 · Proposal for discussion at `5bc8b97`. [Master Design](../MASTER_DESIGN.md) §§1–12 governs. [R001 runtime](RUNTIME.md) contains useful prior designs. This review grants no implementation approval.
+26 December 2026 · Approved direction under §13. Evidence at `5bc8b97`. [Master Design](../MASTER_DESIGN.md) §§1–12 governs. [R001 runtime](RUNTIME.md) contains useful prior designs. This review grants no implementation approval.
 
 ## Evidence from the project
 
@@ -18,7 +18,7 @@ Rebuilt tests/runtime.cpp, tests/entities.cpp and tests/spatial.cpp separately w
 
 Entity totals cover 100 ticks, including a full first publication. Timing excludes marking changes. The full loop produces the reference values directly and lacks staged publication guarantees. Compare equally safe paths before choosing a crossover. Spatial figures cover one 4,096-origin batch excluding index construction. Four workers lost one of seven pairs. Verify full pipelines, including allocations, sorting and waits. These synthetic checks establish neither a shipping threshold nor target FPS.
 
-## Six proposals
+## Six approved recommendations
 
 1. **Retain a small C++ core.** A session owns the clock, resolved packages, state and the ordered calls to systems. Keep explicit calls where ordering is known. Each system owns its writes. Publish typed changes only to interested consumers. Avoid a general event bus for tight loops. Keep the editor, renderer, audio and network transport outside gameplay ownership. A headless run needs no graphics device. One executable may host multiple isolated sessions. Reject results from old sessions after restart.
 2. **Retain fixed steps as the reference.** Validate commands, advance due work and continuous simulation, resolve interactions in stable order, then publish a committed tick. Allow immediate dependencies inside the step, such as a lost wheel changing ground contact. Feed subsequent script reactions into the next legal step. Persist random streams by subject and system. Keep display, packet cadence and disk independent. Keep 100 Hz for comparisons pending contact, control, CPU and multiplayer tests. Reserve catch-up headroom as discussed in [Fix Your Timestep](https://gafferongames.com/post/fix_your_timestep/). Retain debt and expose overload. Stop admission and pause safely with a reason if essential work cannot recover. Never skip accepted commands.
