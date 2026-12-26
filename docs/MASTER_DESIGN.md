@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved through Phase 10 and confirmed Phase 11 requirements
+26 December 2026 · Approved through Phase 11
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -367,6 +367,8 @@ Aim between stylised low-poly and full realistic modelling. Use natural proporti
 
 Prioritise convincing, stable lighting and shadows in motion at the lowest measured cost. Use approximation, reuse and caching wherever they preserve the result. Judge scenes at ground level, from interiors, through optics and from the air. Continue with Vulkan as the primary renderer and OpenGL as a reference. Meet §2 at native resolution. Keep ray tracing outside the baseline.
 
+Exclude automatic eye adaptation. Keep ordinary camera exposure stable when moving between rooms and outdoors or looking towards a bright sky. Looking away from a light must not trigger a delayed change in brightness. Preserve real changes from weather, time of day, lamps and equipment. Keep night dark and interiors readable through deliberate lighting.
+
 ### 11.2 Volumetrics, weathering and fairness
 
 Volumetric atmosphere, fog, clouds and dense smoke are required. Scale sampling, resolution and cosmetic detail. Keep atmospheric conditions, visible depth and obstruction consistent with §8.6. Preserve meaningful vegetation, shadows, darkness, smoke and other concealment across quality presets. A graphics setting cannot expose a concealed player. Research and measure approximations before choosing techniques.
@@ -389,10 +391,10 @@ Provide positional sound with travel time, obstruction, environmental acoustics,
 
 Integrate proximity speech, vehicle intercom and equipment-based radio networks. Default to push-to-talk with optional voice activation and separate bindings. Preserve whisper, normal and shout levels, multiple monitored networks, relays, interference, appropriate AI speech, lip motion and permission-aware accessibility cues. No required external communication software.
 
-### 11.6 Pending decisions
+### 11.6 Performance research
 
-Automatic eye adaptation remains open. Evaluate the [rendering proposals](architecture/VOLUMETRICS.md) against the [Phase 11 review](architecture/PRESENTATION_REVIEW.md) before selecting algorithms, numerical budgets or libraries. No implementation is implied.
+Consider mobile rendering techniques alongside desktop methods. Prefer reusing stable work, limiting unnecessary pixel shading and controlling memory traffic. Verify costs, motion quality and fairness on §2 hardware. See the [mobile study](architecture/MOBILE_RENDERING.md), [volumetrics study](architecture/VOLUMETRICS.md) and [presentation review](architecture/PRESENTATION_REVIEW.md). Algorithms, budgets and libraries require measurement.
 
 ## Review sequence
 
-Finish Phase 11 presentation review. Follow with 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+Next is Phase 12, mission scripting and tools. Follow with 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

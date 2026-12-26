@@ -1,6 +1,6 @@
 # Phase 11 · Graphics, animation and audio
 
-26 December 2026 · See [Master Design v2 §11](../MASTER_DESIGN.md) for confirmed direction and the [volumetric and lighting study](VOLUMETRICS.md) for pending technical proposals. Automatic exposure remains open. No implementation or dependency change is authorised.
+26 December 2026 · See [Master Design v2 §11](../MASTER_DESIGN.md) for confirmed direction and the [volumetric and lighting study](VOLUMETRICS.md) for pending technical proposals. The owner excluded eye adaptation. See the [mobile rendering comparison](MOBILE_RENDERING.md). No implementation or dependency change is authorised.
 
 ## Judge the result in motion
 
@@ -22,7 +22,7 @@ Compare native-resolution edge smoothing on thin wires, distant tree cutouts and
 
 ### 2. Keep lighting stable in motion
 
-Retain a native-resolution Vulkan raster path, with OpenGL for comparison. Use one daylight and exposure model across terrain, props, vehicles, characters and optics. Preserve dark nights. Allow restrained, bounded adaptation between interiors and outdoors. Test fixed exposure first. Use buildings, headlights, handheld lights and short-lived effects together. Trial light selection by visible contribution if the current brightest-four approach drops nearby events. Compare local light lists only if needed.
+Retain a native-resolution Vulkan raster path, with OpenGL for comparison. Use one daylight and exposure model across terrain, props, vehicles, characters and optics. Preserve dark nights. Use stable exposure across interiors and outdoors. Use buildings, headlights, handheld lights and short-lived effects together. Trial light selection by visible contribution if the current brightest-four approach drops nearby events. Compare local light lists only if needed.
 
 [Microsoft's shadow guide](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps) explains why moving shadow edges require a camera-motion test. Compare the same world landmarks through a turn and return, and check off-camera shadow casters. Prefer simple sky and local reflection probes for water, glass and metal. Keep ray tracing and upscaling outside the baseline.
 
@@ -55,7 +55,7 @@ Provide whisper, normal speech and shouting, vehicle intercom, equipment-based r
 ## Original choices and follow-up
 
 1. Restrained realism with simple textures and natural proportions across official and community assets.
-2. Gradual exposure adaptation with a cap that preserves darkness and the usefulness of lights.
+2. Automatic eye adaptation rejected. Light the space directly and keep ordinary camera exposure stable.
 3. PiP by default for magnified optics. Scale lens detail before changing magnification, field of view or obstruction.
 4. Enforce equivalent concealment across graphics levels. Reduce purely decorative detail first.
 5. Keep one visible body. Allow separate player settings for camera bob, shake, blur and decorative gear motion without changing actual aim or posture.
@@ -64,7 +64,7 @@ Provide whisper, normal speech and shouting, vehicle intercom, equipment-based r
 8. Drive visible contamination of clothing, equipment and vehicles from exposure.
 9. Share genuine picture-in-picture views across mirrors, cameras, vehicle sights and displays.
 
-The owner chose a middle ground for asset complexity, prioritised economical lighting and shadows, required volumetrics, expanded PiP and accepted points 4–9. Point 2 remains open.
+The owner chose a middle ground for asset complexity, prioritised economical lighting and shadows, required volumetrics, expanded PiP and accepted points 4–9. The owner rejected adaptation in point 2.
 
 ## Evidence before implementation approval
 

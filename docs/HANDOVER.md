@@ -1,6 +1,8 @@
 # Design review · 26 December 2026
 
-[Master Design v2 §11](MASTER_DESIGN.md) records the confirmed middle-ground art direction, required volumetrics, shared PiP and decisions 4–9. Automatic eye adaptation is still open. Discuss the [lighting and volumetric study](architecture/VOLUMETRICS.md) before choosing techniques. No gameplay implementation authorised.
+[Master Design v2 §11](MASTER_DESIGN.md) excludes automatic eye adaptation. [Mobile rendering study](architecture/MOBILE_RENDERING.md) compares terrain caching, per-view detail and buffer traffic. These are proposed tests. The next design topic is Phase 12, mission scripting and tools. No gameplay work authorised.
+
+At `e25414a3`, ordinary exposure uses package and weather inputs. No camera brightness adaptation loop was found in the reviewed path. This was a source and documentation review only.
 
 At `cf110e97` the Linux range regression passed. An isolated SmokeGrid test found that two one-metre-radius particles 200 metres apart produce zero nonempty cells. The study records the reproduction and proposed tests. This remains unfixed. GPU timings and Windows verification remain outstanding.
 

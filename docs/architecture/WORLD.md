@@ -1,6 +1,6 @@
 # World, streaming and physics
 
-Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 11 discussion](PRESENTATION_REVIEW.md).
+Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 11 research](PRESENTATION_REVIEW.md).
 
 [Design index](README.md) · Proposed contract · §§1–3, 8–10, 13
 
