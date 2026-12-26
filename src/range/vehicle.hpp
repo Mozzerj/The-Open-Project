@@ -18,6 +18,8 @@ struct DriveInput {
     bool ignition{},range{},lock{},pressure{},shift{},parking{},camera{},handbrake{},reverse{};
     bool operator==(const DriveInput&) const = default;
 };
+// Experimental adapters must match across peers and active vehicle saves.
+const char* vehicleModel();
 struct RigidState {
     infantry::Frame pose;
     Vec velocity{},spin{};

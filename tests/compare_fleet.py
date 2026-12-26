@@ -29,7 +29,7 @@ def read(path):
     return runs
 
 
-def compare(paths):
+def compare(paths, header=True):
     groups = [read(path) for path in paths]
     reference = groups[0][0]
     rows = []
@@ -43,7 +43,8 @@ def compare(paths):
                              row.get("moving", row.get("z"))] +
                             [row[k] if " " in key else "" for k in metrics])
     writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(["file", "run", "workload", "state", "moving_or_z", *metrics])
+    if header:
+        writer.writerow(["file", "run", "workload", "state", "moving_or_z", *metrics])
     writer.writerows(rows)
 
 

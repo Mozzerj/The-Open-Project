@@ -2,6 +2,8 @@
 
 ## M08 development · 26 December 2026
 
+- [ ] Review [hybrid handling and performance](results/m08-hybrid.md) with the owner. Isolate the moving obstacle displacement, mixed-traffic tails and parked spikes. Exercise moving platforms, split grip, landings, deep bogs, bridge decks, streamed terrain, multi-vehicle restore and mixed-model rejection before production replacement.
+
 - [ ] Reproduce the [150-vehicle tail](results/m08-vehicles.md) on a quiet host with reserved cores. Separate suspension constraint work from other Jolt update costs. Require sustained headroom and unchanged outcomes before lifting the stage 16 stop.
 
 - [ ] Resolve repeated shared fleet tick misses. Compare serial and budgeted solves under isolated and concurrent loads. Recheck wake, live terrain, network and save behaviour. [Evidence and remaining checks](results/m08.md).

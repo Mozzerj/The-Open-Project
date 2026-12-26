@@ -6,7 +6,7 @@
 namespace top::range {
 struct FleetProbe {
     double wheels{},update{},input{},readback{},collision{};
-    std::uint64_t casts{},groups{},direct{},reuse{};
+    std::uint64_t casts{},groups{},direct{},reuse{},planar{};
 };
 inline thread_local FleetProbe fleetProbe;
 }

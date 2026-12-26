@@ -57,7 +57,7 @@ static void terrain(const char* name,Vec start,bool deform,bool obstacles,float 
         hash(ground.save());
     }
     std::cout<<name<<" state="<<signature<<" z="<<fleet.truck.body.pose.o.z
-             <<" casts="<<fleetProbe.casts<<" direct="<<fleetProbe.direct<<std::endl;
+             <<" casts="<<fleetProbe.casts<<" direct="<<fleetProbe.direct<<" planar="<<fleetProbe.planar<<std::endl;
 }
 
 int main(int argc,char** argv) {
@@ -117,7 +117,7 @@ int main(int argc,char** argv) {
             if(p.update) std::cout<<"  mean_us input="<<1000*p.input/ticks<<" collision="<<1000*p.collision/ticks
                 <<" wheels="<<1000*p.wheels/ticks<<" remaining_update="<<1000*(p.update-p.wheels)/ticks
                 <<" readback="<<1000*p.readback/ticks<<" casts="<<p.casts/ticks<<" groups="<<p.groups/ticks
-                <<" direct="<<p.direct/ticks<<" reused="<<p.reuse/ticks<<std::endl;
+                <<" direct="<<p.direct/ticks<<" planar="<<p.planar/ticks<<" reused="<<p.reuse/ticks<<std::endl;
         };
         batch("parked",0,200);
         batch("wake",1,300);

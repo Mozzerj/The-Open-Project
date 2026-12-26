@@ -1,6 +1,6 @@
 # M08 · Hybrid ground vehicle review
 
-26 December 2026 · Discussion only. The permanent simulation principle is approved. The contact and force changes below need separate agreement. Keep stage 17 on hold under the [M08 stop rule](M08_REVIEW.md). The [master](../MASTER_DESIGN.md) §§1–2, 5, 7–8, 10 and 13 govern this review.
+26 December 2026 · The owner approved all six recommendations and three experimental decisions. See the [implementation and evidence](../results/m08-hybrid.md). Production replacement requires review. Keep stage 17 on hold under the [M08 stop rule](M08_REVIEW.md). The [master](../MASTER_DESIGN.md) §§1–2, 5, 7–8, 10 and 13 govern this review.
 
 ## Where the work goes
 
@@ -27,7 +27,7 @@ The [Linux evidence](../results/m08-vehicles.md) includes a 150-vehicle diagnost
 
 Keep exact same-build replay, save and restore, ownership, damage rules and package parity. Check multiplayer join, handover and recovery. For a changed contact model, compare gameplay outcomes across implementations. Start with a 5% tolerance on nonzero dry-road acceleration times, braking distances and steady turning radii. Use absolute checks near rest. Require no new creep on a holdable slope, false support, tunnelling, unexpected rollover or passable-to-stuck reversal on agreed fixtures. Check loaded and damaged 4×4 and 8×8 vehicles, three and six wheel mod assemblies, split grip, kerbs, bridge edges, landings, moving platforms, soil edits under parked wheels, snow, mud and bogs. Record missing fixtures separately. Do not change the reference tests to hide divergences.
 
-## Decisions requested
+## Approved decisions
 
 1. Permit cheaper contact on proven smooth support with exact complex-contact fallback, superseding the full-cylinder requirement only in the experiment.
 2. Keep the current tick and substeps. Gate the force-based prototype on measured need and review its evidence before replacing production physics.
