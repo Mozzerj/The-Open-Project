@@ -143,10 +143,10 @@
 - [.gitattributes](../../.gitattributes)
 - [.gitignore](../../.gitignore)
 - [AGENTS.md](../../AGENTS.md)
-- [Build-Game.bat](../../Build-Game.bat)
-- [Build-LAN.bat](../../Build-LAN.bat)
+- [Build.bat](../../Build.bat)
+- [Shared preparation](../../tools/prepare-windows.bat)
 - [README.md](../../README.md)
-- [Windows-Test.bat](../../Windows-Test.bat)
+- [Windows-Test.bat](../../tests/Windows-Test.bat)
 
 ## Stock assets · 20
 

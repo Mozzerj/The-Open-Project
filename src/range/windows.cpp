@@ -1,4 +1,4 @@
-// The player and Windows-Test.bat use this file to run the Windows player and diagnostic client.
+// Build.bat and the diagnostic harness share Win32 input, rendering and session teardown.
 // It uses Win32 for the event loop and LocalClient for gameplay.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -500,7 +500,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
     std::cout<<"Benchmark complete"<<std::endl;
 }
 #endif
-void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const data::Mission& mission,bool test,const char* signal,[[maybe_unused]] bool release) {
+void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const data::Mission& mission,bool test,shell::Menu* menu,[[maybe_unused]] bool release) {
 #ifndef TOP_VULKAN
     if(test) throw std::runtime_error("Benchmark requires Vulkan");
 #else
@@ -515,8 +515,10 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
 #endif
     bool stable=shell::player || lightingProbe(resolve);
     std::cout<<"Lighting comparison "<<(stable ? "PASS" : "REVIEW")<<std::endl;
+    if(menu && !menu->continueLoading()) return;
     Scene scene(mission.layout);
     mission.prepare(scene);
+    if(menu && !menu->continueLoading()) return;
     scene.world.preview=shell::preview;
     allowFlight=FreeCamera::allowed(shell::player,shell::preview,!shell::endpoint.empty(),mission.noclip);
     flight.maximum=FreeCamera::normal*mission.flightMultiplier;
@@ -532,6 +534,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh,interactiveCapture(shell::player,metrics));
     auto& simulation=local.simulation;
     simulation.resume(campaign);
+    if(menu && !menu->continueLoading()) return;
     if(shell::duplicateSlot && campaign.enabled()) {
         auto target=std::to_string(shell::campaignSlot%9+1);
         simulation.duplicate(campaign,mission.id,(host?"host-":"solo-")+target);
@@ -547,13 +550,12 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     std::cout<<"Audio "<<(audio.available() ? "XAudio2 ready (stereo)" : "unavailable, continuing silently")<<std::endl;
     RAWINPUTDEVICE mouse{1,2,0,window};
     require(RegisterRawInputDevices(&mouse,1,sizeof(mouse))!=FALSE,"Raw mouse");
-    HANDLE ready=signal ? OpenEventW(EVENT_MODIFY_STATE,FALSE,shell::wide(signal).c_str()) : nullptr;
-    if(signal && !ready) return;
-    ShowWindow(window,SW_SHOW);
-    UpdateWindow(window);
-    if(ready) {
-        SetEvent(ready); CloseHandle(ready);
-        SetForegroundWindow(window);
+    if(menu) {
+        if(!menu->continueLoading()) return;
+        menu->inGame=true;
+    } else {
+        ShowWindow(window,SW_SHOW);
+        UpdateWindow(window);
     }
     focused=GetFocus()==window;
     capture(window,focused);
@@ -670,6 +672,38 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     std::cout<<"PASS headless 3D input replay\n";
 }
 
+#ifdef TOP_PLAYER
+void launch(shell::Menu& menu) {
+    const auto& options=menu.options;
+    const auto& id=menu.ids.at(menu.selected);
+    // Only online sessions with a different roster need a specialised catalogue.
+    std::unique_ptr<data::Library> online;
+    if(!shell::endpoint.empty() && !menu.library->catalog.lookup(id,"mission").get("network_roster").empty())
+        online=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled,id);
+    auto& library=online ? *online : *menu.library;
+    auto& mission=library.missions.at(id);
+    BindingScope selected(mission.resolve(options.landscape ? float(shell::Options::distances[options.landscape]) : 0));
+    running=true;
+    flight={};
+    allowFlight=scriptPreview=reloadPreview=manualSave=false;
+    pip=options.scope; muted=options.mute; metrics=options.stats;
+    struct ReturnToMenu {
+        shell::Menu& menu;
+        ~ReturnToMenu() {
+            capture(menu.window,false);
+            controls={};
+            RAWINPUTDEVICE mouse{1,2,RIDEV_REMOVE,nullptr};
+            RegisterRawInputDevices(&mouse,1,sizeof(mouse));
+            menu.inGame=false;
+            if(fullscreen!=menu.options.full) {
+                fullscreen=menu.options.full;
+                display(menu.window);
+            }
+        }
+    } cleanup{menu};
+    play(menu.window,nullptr,library,mission,false,&menu,false);
+}
+#else
 struct DesktopWindow {
     HWND window{};
     HDC dc{};
@@ -688,6 +722,7 @@ struct DesktopWindow {
         if(window) DestroyWindow(window);
     }
 };
+#endif
 } // namespace
 
 int main(int argc,char** argv) try {
@@ -695,37 +730,26 @@ int main(int argc,char** argv) try {
 #if defined(_MSC_FULL_VER) && !defined(TOP_PLAYER)
     std::cout<<"Compiler MSVC "<<_MSC_FULL_VER<<" architecture=x64"<<std::endl;
 #endif
-    std::string scene=argc>1 ? argv[1] : "";
-    shell::Options options;
 #ifdef TOP_PLAYER
+    (void)argc; (void)argv;
     shell::player=true;
     std::filesystem::current_path(std::filesystem::path(shell::executable()).parent_path());
-    if(argc==1) return shell::Menu{}.run();
-    shell::preview=scene=="--preview";
-    if(scene=="--session" && argc>=7 && std::string_view(argv[argc-3])=="--slot") {
-        std::string number=argv[argc-2];
-        if(number.size()!=1 || number[0]<'1' || number[0]>'9') throw std::runtime_error("Invalid campaign slot");
-        shell::campaignSlot=number[0]-'0';
-        shell::duplicateSlot=std::string_view(argv[argc-1])=="copy";
-        argc-=3;
-    }
-#ifdef TOP_NETWORK
-    if(scene=="--session" && argc==5) shell::endpoint=argv[4];
-#endif
-    if((scene!="--session" && !shell::preview) || argc!=(shell::endpoint.empty()?4:5)) throw std::runtime_error("Start from the main menu");
-    options.read();
-    fullscreen=options.full; pip=options.scope; muted=options.mute; metrics=options.stats;
-#endif
-    const bool release=!shell::player && scene=="benchmark-release";
+    return shell::Menu{}.run(events,[](HWND window,bool full) {
+        fullscreen=full;
+        display(window);
+    },launch);
+#else
+    std::string scene=argc>1 ? argv[1] : "";
+    const bool release=scene=="benchmark-release";
     if(release && argc!=4) throw std::runtime_error("Expected release manifest and mission");
     const bool test=release || scene=="benchmark";
     const char* manifest=release ? argv[2] : "assets/package.json";
     auto loadStart=Clock::now();
-    data::Library library(manifest,!test && (options.mods || !std::filesystem::is_regular_file(manifest))?"Mods":"",true,options.disabled,shell::endpoint.empty()?"":argv[2]);
+    data::Library library(manifest,!test && !std::filesystem::is_regular_file(manifest)?"Mods":"",true);
     if(test) std::cout<<"Catalogue ms="<<millisecondsSince(loadStart)<<std::endl;
-    auto id=release ? std::string(argv[3]) : shell::player ? std::string(argv[2]) : library.diagnostic(scene);
+    auto id=release ? std::string(argv[3]) : library.diagnostic(scene);
     auto& mission=library.missions.at(id);
-    BindingScope selected(test ? Snapshot{} : mission.resolve(options.landscape ? float(shell::Options::distances[options.landscape]) : 0));
+    BindingScope selected(test ? Snapshot{} : mission.resolve());
     WNDCLASSW wc{};
     wc.style=CS_OWNDC;
     wc.hInstance=GetModuleHandleW(nullptr);
@@ -757,7 +781,8 @@ int main(int argc,char** argv) try {
     context=wglCreateContext(dc);
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
 #endif
-    play(window,dc,library,mission,test,shell::player ? argv[3] : nullptr,release);
+    play(window,dc,library,mission,test,nullptr,release);
+#endif
 } catch(const std::exception& error) {
     if(top::range::shell::player) MessageBoxW(nullptr,top::range::shell::wide(error.what()).c_str(),L"Unable to play",MB_ICONERROR);
     ClipCursor(nullptr);

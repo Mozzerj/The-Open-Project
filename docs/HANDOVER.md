@@ -1,5 +1,7 @@
 # Development handover · 26 December 2026
 
+**Windows startup.** Build.bat produces one Vulkan game with networking, Server.exe and a clean ZIP. The menu, loading and gameplay share one window. Keep diagnostic launches under tests. Native MSVC, Vulkan window transitions and two-machine checks remain open. See [Windows checks](WINDOWS.md). Menu redesign is deferred.
+
 The permanent [simulation rule](../AGENTS.md#permanent-design-rules) applies across systems. Full mechanical simulation is optional. Read the [hybrid follow-up](results/m08-hybrid-followup.md) and [vehicle authoring guide](PACKAGES.md#tracks-and-articulated-ground-vehicles). Keep stock in production. The owner approved conditional promotion once all gates pass. The stress gate remains open. Rebuild all native targets together and keep experimental v1 slots with the v1 binaries. Test v2 in separate slots.
 
 **M08 in development.** All [24 stages](architecture/M08_REVIEW.md) approved. Read [checkpoint evidence](results/m08.md) before continuing. Resolve shared fleet tick misses and remaining A–C checks before progressing to structural damage. Use protocol 9 peers and fresh M08.1 campaign slots. Keep M07 builds, packages and saves together. No Windows benchmark request yet.
@@ -55,7 +57,7 @@ same Meridia drive at 1080p on Windows before accepting handling or FPS.
 # Meridia · environmental integration
 
 [Phase G results](results/meridia-phase-g.md) and the [100-stage plan](ISLAND-PLAN.md)
-describe the current Bothnia 5 package. Run Build-Game.bat and select
+describe the current Bothnia 5 package. Run Build.bat and select
 Play → Meridia / Free Roam. Start fresh and upgrade all peers. The
 island uses its own fitted track and waterways. The old Koivu square
 survives only in source fixtures. Review 1080p frame times and fast
@@ -65,7 +67,7 @@ Earlier handovers below describe historical builds.
 # Meridia · regional detail
 
 [Phase F](results/meridia-phase-f.md) covers the island streaming work.
-Run Build-Game.bat and choose Play → Meridia / Free Roam. The mission
+Run Build.bat and choose Play → Meridia / Free Roam. The mission
 uses [local F2 flight](PACKAGES.md#free-camera). Rebuild all peers together.
 The regional survey changes the terrain save format. Keep old saves with
 the previous build. The test launcher retains source-only fixtures.
@@ -204,10 +206,8 @@ uses Git, CMake, OpenSSL development files, Protobuf development files and
 protoc. The Linux transport pin is GameNetworkingSockets v1.4.1. Its
 upstream quick and netloopback_throughput tests passed before integration.
 The game test runs separate processes on loopback and needs UDP 27020 free.
-Use Build-LAN.bat to package on Windows. It uses the developer's vcpkg port
-and an isolated install tree. Check Windows packaging and two-machine play
-on native hardware. The ordinary Build-Game.bat remains usable offline
-after the normal build prerequisites are present.
+Build.bat uses the developer's vcpkg port and an isolated install tree.
+Check Windows packaging and two-machine play on native hardware.
 
 # Shared vehicles, equipment capabilities and JavaScript missions · 24 December 2026
 
@@ -398,7 +398,7 @@ Windows GPU timing and the original incident remain open.
 # Finland 01 · Launcher 29 · 24 December 2026
 
 The owner approved the 17-stage display, telemetry and BTR pass. Use
-`.\Windows-Test.bat finland` after updating the entire checkout.
+`.\tests\Windows-Test.bat finland` after updating the entire checkout.
 [Windows steps](WINDOWS.md#display-and-telemetry) cover the physical entry,
 controls and two local logs. [Results](results/crew.md) record the baseline,
 simulation and presentation checks, asset assumptions and open limits.
@@ -408,7 +408,7 @@ No mud retuning. Native Windows review and hardware numbers remain open.
 # Finland 01 · Launcher 28 · 24 December 2026
 
 The owner approved the foliage pass with one Norway spruce reviewed first.
-Use `.\Windows-Test.bat finland` with the complete [texture set](../assets/README.md#winter-trees).
+Use `.\tests\Windows-Test.bat finland` with the complete [texture set](../assets/README.md#winter-trees).
 See [tree checks](WINDOWS.md#checking-the-trees) and [results](results/foliage.md).
 The new tree meshes and cutout shadows cost more in software rendering.
 Check close foliage, distant transitions, frame times and shadows in motion
@@ -418,7 +418,7 @@ flagged excessive bogging and the BTR model for separate follow-up.
 # Finland 01 · Launcher 27 · 24 December 2026
 
 The owner confirmed Windows Vulkan startup and approved the first winter drive.
-Run `.\Windows-Test.bat finland` for the scene. The default grid is unchanged.
+Run `.\tests\Windows-Test.bat finland` for the scene. The default grid is unchanged.
 See [controls](WINDOWS.md#finland-winter-drive) and [results](results/finland.md).
 The Linux drive, crew, replay and rendering checks passed. Native Windows
 performance, long-session ground stability and visual quality need owner
@@ -700,7 +700,7 @@ including higher headless tick time](results/ridge-gear.md).
 
 The Linux suite, EGL and sanitizer checks passed. Next run the
 [Windows drill](WINDOWS.md#mixed-loads-and-pickups) with
-`.\Windows-Test.bat` and check the native input and display. The
+`.\tests\Windows-Test.bat` and check the native input and display. The
 fixture has fixed storage garments, a single compatible ammunition family
 and stationary ground items. Ball and tracer share trajectory settings.
 
@@ -717,7 +717,7 @@ and [capture](ridge-inventory.jpg).
 The Linux suite, EGL and sanitizer checks passed. The new panel costs
 more to repaint. Windows input and text still need verification. Run
 the [attachment and repack drill](WINDOWS.md#attachments-and-repacking)
-with `.\Windows-Test.bat`. The range currently has one cartridge type,
+with `.\tests\Windows-Test.bat`. The range currently has one cartridge type,
 one rifle and three compatible mounts. Mixed ammunition, discarding,
 magnified rifle optics and general equipment definitions remain open.
 
@@ -732,7 +732,7 @@ See [capture](ridge-inventory.jpg) and [checks](results/ridge-inventory.md).
 Linux tests passed. The headless timing sample rose 4.3%.
 
 Next run the [Windows equipment check](WINDOWS.md#equipment-check)
-with `.\Windows-Test.bat`. Native input and performance are unverified.
+with `.\tests\Windows-Test.bat`. Native input and performance are unverified.
 The scope is a single local fixture. Weapon and carrier changes, item
 use, armour effects, load noise, repacking, world drops, multiplayer
 and persistence remain open. Visual effects work remains deferred.
@@ -760,7 +760,7 @@ All produced 160,000 shots. Times in order were 27.65 ms (8703baf),
 26.44 and 28.61 ms (individual magazines), then 28.92 ms (8703baf).
 The timings overlap. This excludes flight, rendering and audio.
 
-Windows remains untested. Run `.\Windows-Test.bat`, fire five rounds,
+Windows remains untested. Run `.\tests\Windows-Test.bat`, fire five rounds,
 press R and switch to 2 after the release sound. Return with 1, fire
 the chambered round, press R and check for 20 ready and 54 stowed.
 
@@ -775,7 +775,7 @@ See the [range capture](range-blast.gif) and [measurements](results/ridge-volume
 
 Linux regression and sanitizer checks passed. Only live blast frames
 changed. The software-rendered median cost rose 46% for the blast workload.
-Native GPU cost remains open. In PowerShell run `.\Windows-Test.bat`,
+Native GPU cost remains open. In PowerShell run `.\tests\Windows-Test.bat`,
 shoot the yellow X several times, then switch to the rangefinder and
 check for stutter or visible layers as you move sideways. Exit with Esc
 and keep Windows-Test.log.
@@ -790,7 +790,7 @@ Simulation, controls, audio and the separate muzzle flash remain unchanged.
 
 Linux tests and sanitizers passed. Only five impact-related frames
 changed. See [results](results/ridge-particles.md). Native GPU cost
-is open. Run `.\Windows-Test.bat` in PowerShell, shoot the yellow X
+is open. Run `.\tests\Windows-Test.bat` in PowerShell, shoot the yellow X
 several times, check steel and dirt impacts, switch to the rangefinder
 and reset while particles are live. Exit with Esc and retain the log.
 
@@ -806,7 +806,7 @@ See [results and limitations](results/ridge-blast.md) and the
 
 Linux automated tests passed. All 27 unaffected captures matched.
 The final software-rendered comparison cost about 7% more on average.
-Next, run `.\Windows-Test.bat` in Windows PowerShell. Shoot the yellow X
+Next, run `.\tests\Windows-Test.bat` in Windows PowerShell. Shoot the yellow X
 once and then repeatedly. Inspect the first flash, overlapping smoke
 and PiP through the rangefinder. Reset with F9 while smoke is visible.
 Exit with Esc and check the log for stalls, lighting reductions or

@@ -129,16 +129,17 @@ def package(root):
         (folder / "Missions").mkdir()
         shutil.copytree(root / "tools/templates", folder / "Templates")
         shutil.copyfile(root / "third_party/quickjs-LICENSE.txt", folder / "quickjs-LICENSE.txt")
-        shutil.copyfile(build / "Ridge.exe", folder / "TheOpenProject.exe")
-        if os.getenv("TOP_LAN_ROOT"):
-            deps = Path(os.environ["TOP_LAN_ROOT"])
-            shutil.copyfile(build / "Server.exe", folder / "Server.exe")
-            for dll in (deps / "bin").glob("*.dll"):
-                shutil.copyfile(dll, folder / dll.name)
-            for license_file in (deps / "share").glob("*/copyright"):
-                dest = folder / "Licenses" / license_file.parent.name
-                dest.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(license_file, dest / "copyright")
+        deps = build / "lan/x64-windows"
+        if not (deps / "bin/GameNetworkingSockets.dll").is_file():
+            raise FileNotFoundError("Missing GameNetworkingSockets runtime. Run Build.bat.")
+        for name in ("TheOpenProject.exe", "Server.exe"):
+            shutil.copyfile(build / name, folder / name)
+        for dll in (deps / "bin").glob("*.dll"):
+            shutil.copyfile(dll, folder / dll.name)
+        for license_file in (deps / "share").glob("*/copyright"):
+            dest = folder / "Licenses" / license_file.parent.name
+            dest.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(license_file, dest / "copyright")
         for shader in ("ridge.vert.spv", "ridge.frag.spv", "branches.frag.spv"):
             shutil.copyfile(build / shader, folder / "build" / shader)
         shutil.copyfile(build / "jolt-5.3.0/LICENSE", folder / "Jolt-LICENSE.txt")

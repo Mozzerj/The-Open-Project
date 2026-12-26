@@ -1,4 +1,4 @@
-// windows.cpp uses this file to select content profiles and launch isolated Windows sessions.
+// windows.cpp uses this file to own one window across the menu, loading and gameplay.
 // It uses Win32 for menu input and the content library for validated mission choices.
 #pragma once
 #include "content.hpp"
@@ -58,7 +58,9 @@ struct Menu {
     std::vector<std::wstring> rows;
     int selected=0,scroll=0;
     HWND window{};
-    HANDLE process{},ready{};
+    WNDPROC sessionEvents{};
+    void (*layout)(HWND,bool){};
+    bool inGame=false,closing=false;
     bool cancelling=false;
     static constexpr int visible=7;
     void refresh() {
@@ -126,46 +128,27 @@ struct Menu {
     void start(bool editing=false,std::wstring target={}) {
         options.save();
         cancelling=false;
-        auto eventName=L"Local\\OpenProjectReady"+std::to_wstring(GetCurrentProcessId());
-        ready=CreateEventW(nullptr,TRUE,FALSE,eventName.c_str());
-        if(!ready) throw std::runtime_error("Cannot create loading notification");
-        auto file=executable();
-        auto command=L"\""+file+(editing?L"\" --preview ":L"\" --session ")+wide(ids.at(selected))+L" "+eventName;
-        if(!target.empty()) command+=L" "+target;
-        if(!editing && (target.empty() || target==L"host") && campaignSlot &&
-           library->missions.at(ids.at(selected)).campaignSlots) {
-            command+=L" --slot "+std::to_wstring(campaignSlot)+(duplicateSlot?L" copy":L" play");
-            duplicateSlot=false;
-        }
+        preview=editing;
+        endpoint.assign(target.begin(),target.end());
         entering=false;
-        STARTUPINFOW startup{}; startup.cb=sizeof(startup);
-        PROCESS_INFORMATION pi{};
-        if(!CreateProcessW(file.c_str(),command.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&pi)) {
-            CloseHandle(ready); ready=nullptr;
-            throw std::runtime_error("Cannot start session");
-        }
-        CloseHandle(pi.hThread); process=pi.hProcess;
-        SetTimer(window,1,100,nullptr);
         show(loading,selected);
     }
-    void cancel() {
-        // Only the menu holds the event during loading. The child must
-        // acquire it to publish a session. Otherwise it unwinds normally.
-        if(ready && WaitForSingleObject(ready,0)==WAIT_TIMEOUT) {
-            CloseHandle(ready); ready=nullptr; cancelling=true;
-            InvalidateRect(window,nullptr,FALSE);
+    // Pump between expensive loading stages. Never enter gameplay from a
+    // window callback or dispatch a second session while one is loading.
+    bool continueLoading() {
+        MSG msg{};
+        while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) {
+            if(msg.message==WM_QUIT) { closing=true; return false; }
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
         }
+        return !cancelling && !closing;
     }
-    void poll() {
-        if(!process) return;
-        if(WaitForSingleObject(process,0)==WAIT_OBJECT_0) {
-            KillTimer(window,1); CloseHandle(process); process=nullptr;
-            if(ready) CloseHandle(ready);
-            ready=nullptr;
-            show(play,selected); ShowWindow(window,SW_SHOW); SetForegroundWindow(window);
-        } else if(ready && WaitForSingleObject(ready,0)==WAIT_OBJECT_0) {
-            CloseHandle(ready); ready=nullptr; ShowWindow(window,SW_HIDE);
-        } else if(ready) InvalidateRect(window,nullptr,FALSE);
+    void toggleDisplay() {
+        options.full=!options.full;
+        layout(window,options.full);
+        options.save();
+        show(page,selected);
     }
     void choose() {
         if(page==loading) return;
@@ -178,6 +161,7 @@ struct Menu {
         } else if(selected+1==int(rows.size())) show(home);
         else if(page==play) start();
         else if(page==settings) {
+            if(!selected) return toggleDisplay();
             bool* fields[]{&options.full,&options.scope,&options.mute,&options.stats};
             if(selected==4) options.landscape=(options.landscape+1)%Options::distances.size();
             else *fields[selected]=!*fields[selected];
@@ -195,6 +179,16 @@ struct Menu {
             options.save(); show(contentPage);
         }
     }
+    // Preserve the original menu coordinates on every monitor. Apply the
+    // inverse transform to mouse events so letterboxing is never clickable.
+    struct Canvas {
+        int x,y,w,h;
+        explicit Canvas(RECT r) {
+            w=std::max(1,std::min(int(r.right),int(r.bottom)*888/560));
+            h=std::max(1,w*560/888);
+            x=(r.right-w)/2; y=(r.bottom-h)/2;
+        }
+    };
     void paint() {
         PAINTSTRUCT ps{};
         auto dc=BeginPaint(window,&ps);
@@ -212,7 +206,13 @@ struct Menu {
         };
         constexpr auto white=RGB(230,235,228),accent=RGB(192,207,146),soft=RGB(156,169,168);
         fill(client,RGB(20,26,29));
-        fill({375,0,client.right,client.bottom},RGB(27,35,37));
+        Canvas canvas(client);
+        int saved=SaveDC(dc);
+        SetMapMode(dc,MM_ANISOTROPIC);
+        SetWindowExtEx(dc,888,560,nullptr);
+        SetViewportExtEx(dc,canvas.w,canvas.h,nullptr);
+        SetViewportOrgEx(dc,canvas.x,canvas.y,nullptr);
+        fill({375,0,888,560},RGB(27,35,37));
         label(38,28,360,14,accent,L"T H E   O P E N   P R O J E C T");
         const wchar_t* titles[]{L"Main menu",L"Missions",L"Settings",L"Content",L"Loading"};
         label(36,58,360,32,white,titles[page]);
@@ -224,7 +224,9 @@ struct Menu {
             }
             label(54,y+9,330,19,i==selected?white:soft,rows[i]);
         }
-        if(page==loading || (page==play && selected<int(ids.size()))) {
+        if(!library || (page==loading && selected>=int(ids.size()))) {
+            label(410,175,848,26,white,L"Preparing content");
+        } else if(page==loading || (page==play && selected<int(ids.size()))) {
             auto& m=library->missions.at(ids.at(selected));
             label(412,135,848,15,accent,wide(m.id));
             label(410,175,848,32,white,wide(m.name));
@@ -246,7 +248,7 @@ struct Menu {
                     L"B    Fork into next slot on launch" : L"B    Duplicate    /    F11    Save in game");
             }
             if(page==loading) {
-                label(412,413,848,18,accent,cancelling?L"Returning to menu":L"Preparing session"+std::wstring(1+GetTickCount64()/350%3,L'.'));
+                label(412,413,848,18,accent,cancelling?L"Returning to menu":L"Preparing session");
                 if(!cancelling) label(36,507,360,15,soft,L"Esc    Cancel loading");
             }
         } else {
@@ -257,6 +259,7 @@ struct Menu {
             label(412,320,848,17,soft,L"or reload the active profile.");
         }
         if(page!=loading) label(38,507,840,15,soft,std::to_wstring(selected+1)+L" / "+std::to_wstring(rows.size())+L"      Arrows   Select       Enter   Confirm       Esc   Back");
+        RestoreDC(dc,saved);
         EndPaint(window,&ps);
     }
     static LRESULT CALLBACK events(HWND w,UINT msg,WPARAM key,LPARAM l) {
@@ -264,14 +267,24 @@ struct Menu {
         auto self=reinterpret_cast<Menu*>(GetWindowLongPtrW(w,GWLP_USERDATA));
         if(!self) return DefWindowProcW(w,msg,key,l);
         auto& m=*self;
+        if(m.inGame) {
+            if(msg==WM_CLOSE) m.closing=true;
+            return m.sessionEvents(w,msg,key,l);
+        }
         try {
             if(msg==WM_PAINT) { m.paint(); return 0; }
-            if(msg==WM_TIMER) { m.poll(); return 0; }
             if(msg==WM_DESTROY) { PostQuitMessage(0); return 0; }
-            if(m.process && (msg==WM_CLOSE || (msg==WM_KEYDOWN && key==VK_ESCAPE))) {
-                m.cancel(); return 0;
+            if(msg==WM_ERASEBKGND) return TRUE;
+            if(m.page==loading) {
+                if(msg==WM_CLOSE) { m.closing=true; return 0; }
+                if(msg==WM_KEYDOWN && key==VK_ESCAPE) { m.cancelling=true; return 0; }
+                return DefWindowProcW(w,msg,key,l);
             }
-            if(!m.process) {
+            if(msg==WM_SYSKEYDOWN && key==VK_RETURN && (l&(1L<<29))) {
+                if(!(l&(1L<<30))) m.toggleDisplay();
+                return 0;
+            }
+            {
 #ifdef TOP_NETWORK
                 if(enteringInput(m,msg,key)) return 0;
 #endif
@@ -295,8 +308,11 @@ struct Menu {
                     else if(key==VK_DOWN) ++next;
                     else if(key==VK_UP) --next;
                 } else if(msg==WM_MOUSEMOVE || msg==WM_LBUTTONDOWN) {
-                    int y=HIWORD(l)-132;
-                    if(LOWORD(l)<36 || LOWORD(l)>340 || y<0 || y>=visible*50 || m.scroll+y/50>=int(m.rows.size())) return 0;
+                    RECT client{}; GetClientRect(w,&client);
+                    Canvas canvas(client);
+                    int x=(short(LOWORD(l))-canvas.x)*888/canvas.w;
+                    int y=(short(HIWORD(l))-canvas.y)*560/canvas.h-132;
+                    if(x<36 || x>340 || y<0 || y>=visible*50 || m.scroll+y/50>=int(m.rows.size())) return 0;
                     next=m.scroll+y/50;
                     if(msg==WM_LBUTTONDOWN) {m.selected=next; m.choose(); return 0;}
                 }
@@ -312,27 +328,56 @@ struct Menu {
         }
         return DefWindowProcW(w,msg,key,l);
     }
-    int run() {
+    template<class Launch>
+    int run(WNDPROC handler,void (*resize)(HWND,bool),Launch launch) {
+        sessionEvents=handler;
+        layout=resize;
         std::filesystem::create_directories("Mods");
         std::filesystem::create_directories("Missions");
         options.read();
         if(!std::filesystem::is_regular_file("assets/package.json")) options.mods=true;
+        WNDCLASSW wc{}; wc.lpfnWndProc=events; wc.hInstance=GetModuleHandleW(nullptr);
+        wc.lpszClassName=L"OpenProjectMenu"; wc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));
+        wc.style=CS_HREDRAW|CS_VREDRAW;
+        if(!RegisterClassW(&wc)) throw std::runtime_error("Cannot register menu");
+        window=CreateWindowW(wc.lpszClassName,L"The Open Project",WS_POPUP,
+            0,0,1,1,nullptr,nullptr,wc.hInstance,this);
+        if(!window) throw std::runtime_error("Cannot open menu");
+        layout(window,options.full);
+        show(loading); ShowWindow(window,SW_SHOW); UpdateWindow(window);
         try {refresh();} catch(const std::exception& e) {
             if(!options.mods || !std::filesystem::is_regular_file("assets/package.json")) throw;
             options.mods=false; refresh(); options.save();
-            MessageBoxW(nullptr,wide(e.what()).c_str(),L"Mods disabled",MB_ICONWARNING);
+            show(home);
+            MessageBoxW(window,wide(e.what()).c_str(),L"Mods disabled",MB_ICONWARNING);
         }
-        WNDCLASSW wc{}; wc.lpfnWndProc=events; wc.hInstance=GetModuleHandleW(nullptr);
-        wc.lpszClassName=L"OpenProjectMenu"; wc.hCursor=LoadCursorW(nullptr,MAKEINTRESOURCEW(32512));
-        DWORD style=WS_OVERLAPPED|WS_SYSMENU|WS_CAPTION|WS_MINIMIZEBOX;
-        RECT r{0,0,888,560}; AdjustWindowRect(&r,style,FALSE);
-        if(!RegisterClassW(&wc)) throw std::runtime_error("Cannot register menu");
-        window=CreateWindowW(wc.lpszClassName,L"The Open Project",style,CW_USEDEFAULT,CW_USEDEFAULT,
-            r.right-r.left,r.bottom-r.top,nullptr,nullptr,wc.hInstance,this);
-        if(!window) throw std::runtime_error("Cannot open menu");
-        show(home); ShowWindow(window,SW_SHOW);
+        show(home);
         MSG msg{};
-        while(GetMessageW(&msg,nullptr,0,0)>0) { TranslateMessage(&msg); DispatchMessageW(&msg); }
+        while(GetMessageW(&msg,nullptr,0,0)>0) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+            if(page!=loading) continue;
+            UpdateWindow(window);
+            int slot=campaignSlot;
+            if(preview || (!endpoint.empty() && endpoint!="host") ||
+               !library->missions.at(ids.at(selected)).campaignSlots) campaignSlot=0;
+            duplicateSlot=duplicateSlot && campaignSlot;
+            try {
+                if(continueLoading()) launch(*this);
+            } catch(const std::exception& e) {
+                inGame=false;
+                MessageBoxW(window,wide(e.what()).c_str(),L"Unable to play",MB_ICONERROR);
+            }
+            inGame=false;
+            campaignSlot=slot;
+            duplicateSlot=false;
+            endpoint.clear();
+            preview=false;
+            if(closing) { DestroyWindow(window); break; }
+            SetWindowTextW(window,L"The Open Project");
+            show(play,selected);
+            UpdateWindow(window);
+        }
         return 0;
     }
 };

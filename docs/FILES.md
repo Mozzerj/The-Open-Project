@@ -14,10 +14,10 @@ Snapshot of [363eb7a](https://github.com/Mozzerj/The-Open-Project/tree/363eb7a) 
 | [.gitattributes](../.gitattributes) | 75 | Existing | — |
 | [.gitignore](../.gitignore) | 156 | Existing | — |
 | [AGENTS.md](../AGENTS.md) | 9,210 | Existing | — |
-| [Build-Game.bat](../Build-Game.bat) | 344 | Existing | — |
-| [Build-LAN.bat](../Build-LAN.bat) | 688 | Existing | — |
+| [Build-Game.bat](https://github.com/Mozzerj/The-Open-Project/blob/363eb7a/Build-Game.bat) | 344 | Existing | — |
+| [Build-LAN.bat](https://github.com/Mozzerj/The-Open-Project/blob/363eb7a/Build-LAN.bat) | 688 | Existing | — |
 | [README.md](../README.md) | 18,665 | Existing | — |
-| [Windows-Test.bat](../Windows-Test.bat) | 12,077 | Existing | — |
+| [Windows-Test.bat](https://github.com/Mozzerj/The-Open-Project/blob/363eb7a/Windows-Test.bat) | 12,077 | Existing | — |
 
 </details>
 

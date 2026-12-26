@@ -23,7 +23,7 @@ sections describe the target, including capabilities still to migrate.
 | 12. Vehicles | Ground powertrain, fuel and temperature, hull boxes, seats and mirrored panel anchors. Two existing chassis layouts. Helicopter bench only. |
 | 13. Vegetation and environment | Resource references, density, scale, seed, channel and time of day. Compiled tree species remain. |
 | 14. Maps and missions | Six missions, five layout presets and solid box placements. Existing terrain generators remain. |
-| 15. Portable installation | Build-Game.bat stages an executable, shaders, assets, creator, guide and licence into a clean ZIP. |
+| 15. Portable installation | Build.bat stages an executable, shaders, assets, creator, guide and licence into a clean ZIP. |
 | 16. Lifecycle | A persistent player menu starts an isolated session and reclaims its process on exit. |
 | 17. UI | Win32 drawing and input for the menu. Browser controls for local editing. In-game HUD remains separate. |
 | 18. Main menu and settings | Display, scope, mute and performance options persist in profile.ini. |
@@ -170,7 +170,7 @@ where the mission and host permit them. Confirm loss of unsaved work.
 
 ## Release and start-up
 
-Today Windows-Test.bat builds and runs checks. src/range/windows.cpp
+Today tests/Windows-Test.bat builds and runs checks. src/range/windows.cpp
 selects a compiled layout and constructs Scene before LocalClient. Some
 asset paths are fixed in island.hpp, carrier_model.hpp and surface_data.hpp.
 Installing another map file alone cannot introduce a playable world.

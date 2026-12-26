@@ -1,25 +1,45 @@
-# Windows test · Ridge 01
+# Windows game build
+
+From the repository root run `.\Build.bat` with no arguments. Install Visual
+Studio 2022 or Build Tools with Desktop development with C++, the Windows SDK,
+the x64 Vulkan SDK with glslang, Python 3.10+ and standalone vcpkg. Set
+`VCPKG_ROOT` to the folder containing vcpkg.exe or put it on PATH. The first
+build downloads missing networking and terrain dependencies. See
+`build/Build.log` if a step fails.
+
+Open `.\build\Game\TheOpenProject.exe` on a Vulkan 1.3 machine. Keep the
+whole folder together. The same build includes [LAN and dedicated hosting](PACKAGES.md#trusted-lan-test).
+Rebuild with the game and server closed. Keep custom content under Mods and
+Missions. The build replaces assets/Packages. Distribute build/TheOpenProject.zip.
+
+For a native smoke check, open a fresh copy and check the menu fills the
+monitor. Toggle Alt+Enter twice and check mouse selection. Choose Play →
+Meridia / Free Roam, press Esc while loading, then launch again. Confirm Esc
+in play returns to the menu with the cursor free. Re-enter and close with
+Alt+F4. Check the same process and window survive until exit.
+
+## Developer diagnostics
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
-the entire main branch. Double-click **Windows-Test.bat** next to README.md.
+the entire main branch. Double-click **tests/Windows-Test.bat**.
 The log should start with **Ridge 01 - launcher 35**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
 C++, a Windows 10/11 SDK, Python 3.10+ and the [x64 Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows)
 with glslang. Use a graphics driver supporting Vulkan 1.3 and dynamic rendering.
-Reopen PowerShell so it sees VULKAN_SDK, then run `.\Windows-Test.bat` in
+Reopen PowerShell so it sees VULKAN_SDK, then run `.\tests\Windows-Test.bat` in
 the repository root. Check for Renderer Vulkan and the device name in Windows-Test.log.
 The launcher builds SPIR-V in build/ from the shared shader sources.
 
-For the OpenGL 3.3 comparison run `.\Windows-Test.bat opengl` or
-`.\Windows-Test.bat island opengl`. These skip the Vulkan SDK and need Python
+For the OpenGL 3.3 comparison run `.\tests\Windows-Test.bat opengl` or
+`.\tests\Windows-Test.bat island opengl`. These skip the Vulkan SDK and need Python
 only for the extra tests. Save each log before the next launch overwrites it.
 Compare the same resolution, camera, scene and time of day.
 
 ## Koivu · Meridia island
 
-Run `.\Windows-Test.bat island` from the project root. Keep the whole
+Run `.\tests\Windows-Test.bat island` from the project root. Keep the whole
 checkout together, including `assets/maps/meridia.map`. This opens the
 [marked northern square](results/meridia.md). The original Finland drive,
 grid and benchmark remain separate.
@@ -56,18 +76,18 @@ See [M02](results/m02.md) for the additional Performance.csv memory columns and 
 
 ## Session isolation
 
-Both benchmark commands also run the M04 controller test. Look for `PASS command identity, expiry, ties, care interruption and control groups` in Windows-Test.log. Use `python tests/build.py --m04` in an x64 developer shell for a focused rerun. The LAN tests run separately. The launcher also runs M05 disclosure checks. Update all LAN peers to protocol 8 together. The next routine owner benchmark remains after M08.
+Both benchmark commands also run the M04 controller test. Look for `PASS command identity, expiry, ties, care interruption and control groups` in Windows-Test.log. Use `python tests/build.py --m04` in an x64 developer shell for a focused rerun. The LAN tests run separately. The launcher also runs M05 disclosure checks. Update all LAN peers to protocol 9 together. The next routine owner benchmark remains after M08.
 
 Launcher regressions include the headless M03 test. Look for `PASS session isolation, replay, retirement and providers` in Windows-Test.log. The isolated test uses temporary packages. The optional `python tests/build.py --m03` command from an x64 Visual Studio developer shell also compares publication strategies. Timing differences alone do not fail a run.
 
 ## Automatic benchmark
 
 From PowerShell in the repo root, run `git pull --ff-only` and then
-`.\Windows-Test.bat benchmark`. Use Vulkan. Leave the window in front
+`.\tests\Windows-Test.bat benchmark`. Use Vulkan. Leave the window in front
 until the launcher finishes. Allow several minutes including builds.
 Esc cancels the run.
 
-Run `.\Windows-Test.bat benchmark meridia` separately for the release map. This prepares the same assets as Build-Game.bat. Allow extra time for the first terrain build. Keep the window focused and unchanged for both runs. Meridia records two stationary turns, two identical island crossings and a live simulation phase. The reference run retains the historic grid, Koivu and mobility fixtures.
+Run `.\tests\Windows-Test.bat benchmark meridia` separately for the release map. This prepares the same assets as Build.bat. Allow extra time for the first terrain build. Keep the window focused and unchanged for both runs. Meridia records two stationary turns, two identical island crossings and a live simulation phase. The reference run retains the historic grid, Koivu and mobility fixtures.
 
 Send both timestamped ZIPs. Each benchmark includes Windows-Test.log, Performance.csv, Frames.csv, Traction.csv and Benchmark.csv. Regular diagnostics omit Benchmark.csv. Originals remain until the next run. If the benchmark is cancelled, misses an endpoint or fails validation, retain the raw files before trying again.
 
@@ -120,13 +140,13 @@ If the test fails before packaging, send Windows-Test.log.
   contact coordinates.
 
 For a manual bogging incident, run
-`.\Windows-Test.bat island`, drive as usual and exit after the incident.
+`.\tests\Windows-Test.bat island`, drive as usual and exit after the incident.
 Send the new ZIP and note roughly when it happened.
 
 ## Finland winter drive
 
-Run `.\Windows-Test.bat island` in PowerShell at the project root.
-For the reference renderer run `.\Windows-Test.bat island opengl`.
+Run `.\tests\Windows-Test.bat island` in PowerShell at the project root.
+For the reference renderer run `.\tests\Windows-Test.bat island opengl`.
 
 1. Approach the left side from behind. Stand about 1.3 metres back from
    the gap between wheels two and three. Look at the upper door. Tap
@@ -172,7 +192,7 @@ See [scene details](results/finland.md) and [foliage checks](results/foliage.md)
 
 ## Lighting and motion
 
-1. Run `.\Windows-Test.bat`. Before the window opens, the launcher records
+1. Run `.\tests\Windows-Test.bat`. Before the window opens, the launcher records
    the GPU, surface probes, a turn across the grey stripe, a moving-camera
    shadow test, a parked truck view, a container approach and a road test
    in Windows-Test.log. A REVIEW result still lets the
@@ -185,7 +205,7 @@ See [scene details](results/finland.md) and [foliage checks](results/foliage.md)
    container near the truck. Watch the paint under the vent. It should
    keep its colour as you approach.
 3. Close the range. Save a copy of Windows-Test.log before the next run.
-   Run `.\Windows-Test.bat island` to check the sunset in Koivu.
+   Run `.\tests\Windows-Test.bat island` to check the sunset in Koivu.
    Look for ground movement while turning and inspect the BTR lights.
 4. If anything moves with the camera or looks black in daylight, send the
    log and a short clip showing a stationary turn followed by a sidestep.
@@ -194,7 +214,7 @@ See [scene details](results/finland.md) and [foliage checks](results/foliage.md)
 ## Driving the 4×4
 
 From PowerShell in the repository root run `git pull --ff-only` and
-`.\Windows-Test.bat`. Stay on the default grid. Launcher 34 builds the
+`.\tests\Windows-Test.bat`. Stay on the default grid. Launcher 34 builds the
 bundled Jolt source once with MSVC. Allow several minutes the first time.
 Delete build/jolt-5.3.0 after changing compiler or platform.
 
@@ -241,7 +261,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Use the default grid. Check for launcher 35 in
+`.\tests\Windows-Test.bat`. Use the default grid. Check for launcher 35 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -273,7 +293,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\Windows-Test.bat`. Check for launcher 35 in Windows-Test.log. Stay on
+`.\tests\Windows-Test.bat`. Check for launcher 35 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 
@@ -302,7 +322,7 @@ three doorways and a row of cases. Use **F9** to restore the starting layout.
 
 ## Advanced movement
 
-Start the default grid with `.\Windows-Test.bat`. Use **F9** between
+Start the default grid with `.\tests\Windows-Test.bat`. Use **F9** between
 tests. The starting view looks along the firing lanes.
 
 1. Hold **Ctrl**, scroll down and up in steps and release it. Check the
@@ -341,7 +361,7 @@ wider, then check the same row and the forearm in the drill below.
 
 ## Physical consequences
 
-1. Start the default grid with `.\Windows-Test.bat`. Leave **F6** off.
+1. Start the default grid with `.\tests\Windows-Test.bat`. Leave **F6** off.
    Press **F9**, then **F8** once and **1**. Aim downrange and fire.
    Check that the left hand releases the rifle and that the dot moves
    with the rifle. **R** while standing in the open should fail.
@@ -360,7 +380,7 @@ wider, then check the same row and the forearm in the drill below.
 
 ## Self-care
 
-1. Start the default grid with `.\Windows-Test.bat`. From a fresh
+1. Start the default grid with `.\tests\Windows-Test.bat`. From a fresh
    **F9** reset, press **F8** once, then **I**. Look for a muted mark
    on the model’s left forearm, on your right as you face it.
 2. Hover over the forearm. Compare the [prompt](ridge-self-care.jpg)
@@ -384,7 +404,7 @@ wider, then check the same row and the forearm in the drill below.
 
 ## Interaction and ammunition boxes
 
-1. Run `.\Windows-Test.bat` from PowerShell. Face empty space and press
+1. Run `.\tests\Windows-Test.bat` from PowerShell. Face empty space and press
    **Space**. Nothing should open. **V** should jump. **I** opens your kit.
 2. Close with **Esc**. Look down and left at the case. Pan slightly
    and check the icon stays on its lid. Use **Space** when the bag appears. Check that the upper right is clear and that
@@ -401,7 +421,7 @@ wider, then check the same row and the forearm in the drill below.
 
 ## Soldier equipment on the grid
 
-1. In PowerShell, run `.\Windows-Test.bat`. Move about a metre right
+1. In PowerShell, run `.\tests\Windows-Test.bat`. Move about a metre right
    and look down at the casualty’s chest. Check the [prompt](range-interaction.jpg)
    disappears when you turn away and returns when you look back.
 2. Press **Space**, open the field vest beside the model and move its magazine
@@ -418,7 +438,7 @@ wider, then check the same row and the forearm in the drill below.
 
 ## Grid and equipment swaps
 
-1. Start with `.\Windows-Test.bat`. Expect a flat grid, low cover and
+1. Start with `.\tests\Windows-Test.bat`. Expect a flat grid, low cover and
    crawl spaces to the left, stairs on the right and targets ahead.
 2. Look down and left at the supply case and press **I**. Drag the
    field vest to the patrol vest column. Expect a 5 L empty vest,
@@ -520,7 +540,7 @@ Older screenshots and depot-specific comparisons are historical.
 
 ## Injury and recovery
 
-1. Run `.\Windows-Test.bat` for the grid. Leave **F6** off. The soldier
+1. Run `.\tests\Windows-Test.bat` for the grid. Leave **F6** off. The soldier
    lying beside spawn is the original pre-placed casualty. Use the
    walking patrol and the guard ahead for injury tests.
 2. Select **1**. Compare the response to a leg hit on the patrol with
@@ -734,7 +754,7 @@ automatic upload occurs.
 
 After a successful build, `build\Ridge.exe` runs directly. Use the batch
 file for a fresh build and log. If the console disappears early, open
-Command Prompt in the project folder and run `Windows-Test.bat` there.
+Command Prompt in the project folder and run `tests\Windows-Test.bat` there.
 If automatic tool discovery fails, try the x64 Native Tools Command Prompt.
 A Vulkan setup failure, missing OpenGL function or shader error is recorded in the log.
 
@@ -748,7 +768,7 @@ see bands, capture a screenshot and note whether they move as you walk.
 
 ## Meridia V1 flight benchmark
 
-Run `.\Windows-Test.bat benchmark` from PowerShell at the repository root.
+Run `.\tests\Windows-Test.bat benchmark` from PowerShell at the repository root.
 The existing grid, forest and drive checks run first. After the stock drive,
 the camera automatically flies the eight routes in the selected World 2
 survey. The flight phases hold simulation fixed. Leave the window in front
@@ -757,7 +777,7 @@ until the launcher finishes. Send the single timestamped Windows-Test ZIP.
 Compare matching phases in Benchmark.csv. Use Frames.csv for streaming,
 uploads and frame stalls. The end_z column still refers to the vehicle.
 The island crossing intentionally moves faster than a normal flight.
-Use `.\Windows-Test.bat island` and F2 for interactive investigation.
+Use `.\tests\Windows-Test.bat island` and F2 for interactive investigation.
 
 The V1 population changes the workload. Compare repeated V1 runs at the
 same settings before drawing performance conclusions.

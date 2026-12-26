@@ -8,7 +8,7 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 [![M01 through M04 closed, M05 through M07 in verification, M08 in development, M09 through M11 planned](docs/milestones.svg)](docs/PROGRESS.md)
 
-**M04 passed both Windows routes.** The [M05 verification record](docs/results/m05.md) covers mission visibility, authorised state changes and recovery. The [M06 spatial review](docs/results/m06.md) compares moving sight lines, doors and crowded areas. [M07 campaigns](docs/results/m07.md) add optional saves and recovery. Keep LAN tests on trusted networks using matching protocol 8 builds.
+**M04 passed both Windows routes.** The [M05 verification record](docs/results/m05.md) covers mission visibility, authorised state changes and recovery. The [M06 spatial review](docs/results/m06.md) compares moving sight lines, doors and crowded areas. [M07 campaigns](docs/results/m07.md) add optional saves and recovery. Keep LAN tests on trusted networks using matching protocol 9 builds.
 
 [All 11 milestones](docs/PROGRESS.md) · [Full-size source tree](docs/tree.svg) · [Folder map](docs/FILES.md) · [Planned layout](docs/architecture/LAYOUT.md) · [Latest handover](docs/HANDOVER.md)
 
@@ -18,7 +18,7 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 | Goal | First step |
 |---|---|
-| Play | Run [Build-Game.bat](Build-Game.bat) on a configured Windows development machine. Open **build/Game/TheOpenProject.exe → Play → Meridia / Free Roam**. |
+| Play | Run [Build.bat](Build.bat) on a configured Windows development machine. Open **build/Game/TheOpenProject.exe → Play → Meridia / Free Roam**. |
 | Create a mission | Start with the [Outpost template](tools/templates/Outpost) and [package guide](docs/PACKAGES.md). |
 | Explore the range | Follow the [controls and feature walkthrough](#range-and-build-guide) or [Windows test guide](docs/WINDOWS.md). |
 | Test multiplayer | Follow the [trusted LAN setup](docs/PACKAGES.md#trusted-lan-test). |
@@ -40,17 +40,16 @@ From M03 to M04, frames over 16.67 ms rose from **296 to 549** on the reference 
 The Windows diagnostic client starts
 on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
 
-Double-click **Build-Game.bat** once on a configured Windows development
-machine. Open **build/Game/TheOpenProject.exe** for Play, Content, Creator
-and Settings. Distribute **build/TheOpenProject.zip** for offline play.
-See [Creating and installing packages](docs/PACKAGES.md) for a model-free
-helmet example, the helicopter powertrain bench and current limits.
-
-For the optional [LAN test](docs/PACKAGES.md#trusted-lan-test), install standalone
-vcpkg on the Windows build machine, set VCPKG_ROOT and run **Build-LAN.bat**.
-It builds the player and dedicated server together. Players use the resulting
-archive without installing development tools. For local script preview,
-select a mission in Play, press **P** and use **F10** after editing a script.
+Run **Build.bat** from the repository root. The [Windows setup](docs/WINDOWS.md)
+covers the compiler, SDKs, Python and standalone vcpkg. The first build needs
+internet access for missing dependencies. Open **build/Game/TheOpenProject.exe**
+for Play, Content, Creator and Settings. It starts in borderless fullscreen
+unless your profile selects windowed mode. **Alt+Enter** switches modes.
+The same build supports solo play, [trusted LAN](docs/PACKAGES.md#trusted-lan-test)
+and a dedicated **Server.exe**. Share **build/TheOpenProject.zip** with players.
+See [Creating and installing packages](docs/PACKAGES.md) for authoring examples.
+For local script preview, select a mission in Play, press **P** and use **F10**
+after editing a script.
 
 Select **Play → Meridia / Free Roam** for the [current island](docs/results/meridia-phase-g.md). The first build
 bakes the terrain and may fetch NumPy, SciPy and Pillow with pip into the local
@@ -60,9 +59,9 @@ Koivu and Test range remain developer fixtures outside the playable release.
 Mods and Missions can add missions to the same list. Copy the [Outpost template](tools/templates/Outpost) into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [the migration status](docs/MIGRATION.md)
 for supported components and remaining limits.
 
-Run `.\Windows-Test.bat benchmark` for the [automatic 1080p performance check](docs/WINDOWS.md#automatic-benchmark). Use `.\Windows-Test.bat benchmark meridia` separately to test the release map.
+Run `.\tests\Windows-Test.bat benchmark` for the [automatic 1080p performance check](docs/WINDOWS.md#automatic-benchmark). Use `.\tests\Windows-Test.bat benchmark meridia` separately to test the release map.
 
-Run `.\Windows-Test.bat island` for [Koivu](docs/WINDOWS.md#koivu--meridia-island), the first playable square of [Meridia](docs/results/meridia.md).
+Run `.\tests\Windows-Test.bat island` for [Koivu](docs/WINDOWS.md#koivu--meridia-island), the first playable square of [Meridia](docs/results/meridia.md).
 
 [Open development tasks](docs/TODO.md)
 
@@ -237,16 +236,16 @@ simulation, client effects, multiplayer, persistence and creator tools.
 The [migration plan](docs/architecture/VALIDATION.md) distinguishes existing
 range code from proposed systems and lists the evidence needed for each change.
 
-## Windows quick start
+## Windows diagnostic checks
 
-Update the complete project and double-click **Windows-Test.bat**. You
+Update the complete project and open **tests/Windows-Test.bat**. You
 need Visual Studio 2022+ or Build Tools with Desktop development with C++,
 a Windows SDK, a Vulkan 1.3 driver, the [x64 Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows)
 and Python 3.10+ for shader compilation. Open a new terminal after installation.
-For the OpenGL reference use `.\Windows-Test.bat opengl` without the Vulkan SDK or Python.
+For the OpenGL reference use `.\tests\Windows-Test.bat opengl` without the Vulkan SDK or Python.
 See [Windows setup](docs/WINDOWS.md) and [renderer checks](docs/results/ridge-vulkan.md).
 
-For the winter drive run `.\Windows-Test.bat island`. The test zone is the
+For the winter drive run `.\tests\Windows-Test.bat island`. The test zone is the
 default for the diagnostic launcher.
 Vulkan starts in borderless 1080p. **Alt+Enter** switches window modes,
 **F3** toggles timing and memory readings. On the BTR use **Space** at a

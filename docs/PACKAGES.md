@@ -13,7 +13,7 @@ assets/package.json is absent. Keep all of its referenced resources beside it.
 
 ## Bundled packages
 
-Build-Game.bat prepares both build/Game and the portable archive. Put ready
+Build.bat prepares both build/Game and the portable archive. Put ready
 official packages in assets/Packages/<name>/package.json with their resources.
 For terrain that needs baking use docs/authoring/<name>/ with package.json,
 design.json, shore.png and ground.json instead. The survey resource
@@ -473,11 +473,10 @@ A controlling human takes precedence over the route.
 
 ## Trusted LAN test
 
-Use the networked build. Enable the same packages on all machines.
+Networking is included in the standard game. Enable the same packages on all machines.
 Highlight the same mission in Play. Press **H** to host or **J** to enter
 the host's IPv4 address and press Enter. Use 127.0.0.1 for a local server.
-The dedicated command from the game folder is `./Server.exe core.grid`
-or `./Server.exe core.island`. Stop with Ctrl+C. The dedicated process
+The dedicated command from the game folder is `.\Server.exe bothnia.explore`. Stop with Ctrl+C. The dedicated process
 loads all packages under Mods and Missions. It keeps the primary character
 idle. Both host types use UDP 27020. Use a trusted private LAN only.
 There is no account authentication, public listing or content transfer.

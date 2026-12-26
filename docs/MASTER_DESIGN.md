@@ -4,6 +4,13 @@
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Use the [Phase 15 roadmap](ROADMAP.md) for delivery and acceptance checks. For unreviewed subjects retain v0.3 with its §§17–20 corrections. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
+**Windows distribution.** One build ships the game with solo and network play,
+a dedicated server and the same content pipeline for official and community
+packages. Start in borderless fullscreen by default, respect saved display
+preferences and retain one window through menus, loading and play. Keep
+diagnostic launchers and benchmark fixtures separate from distribution.
+
+
 ## 1. Game and priorities
 
 Build a complete, free, source-available military simulation sandbox for single-player, hosted co-op and multiplayer, including persistent dedicated worlds. Modern and Cold War combined arms, civilians and command are the starting point. Meridia is the first official island, a fictional northern Baltic setting near Finland with changing seasons on one map. Creators should be able to build a civilian aviation simulation with the same tools.
