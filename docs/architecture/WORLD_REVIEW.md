@@ -1,6 +1,6 @@
 # Phase 5 · World simulation and persistence
 
-26 December 2026 · Research for discussion. Decisions below remain open. [Master Design v2](../MASTER_DESIGN.md) governs approved requirements.
+26 December 2026 · Research record. All six recommendations and five follow-up choices were accepted. [Master Design v2 §5](../MASTER_DESIGN.md) includes the final scope, including mission-controlled pauses and optional offline environmental changes. Technical trials remain proposals.
 
 **Test case.** A crew leaves a loaded vehicle stuck beside a crater on Meridia. Another group is operating across the island. It snows, the server restarts and someone joins late. The vehicle must still have the right cargo and damage, snow can hide the marks and the rut beneath can still affect traction. A separate mission on the same map starts clean.
 
@@ -17,7 +17,7 @@ At 525e7b5c, [map access](../../src/range/meridia.hpp) caches a read-only map fo
 | [SQLite atomic commit](https://sqlite.org/atomiccommit.html) explains recovery from interrupted transactions and its storage assumptions. | Trial one local transaction for a consistent tick before designing a custom file journal. Test power interruption, disk exhaustion and write stalls. Storage choice remains open. |
 | [Factorio migrations](https://lua-api.factorio.com/latest/auxiliary/migrations.html) records applied changes and preserves references through supported renames. | Keep stable identities, record migrations and verify a copy before activation. A new mod version alone cannot establish save compatibility. |
 
-## Proposed behaviour
+## Original recommendations
 
 1. **One map, many campaigns.** Share immutable published data. A mission adds placements and rules. Each campaign records its own edits, destroyed originals, spawned entities and game-master changes. Start fresh, resume or explicitly fork a saved campaign. A fork gets a new identity.
 2. **One world regardless of camera.** Use stable cells and local coordinates. Stream detail and network updates independently. Simulate active events anywhere. Put genuinely idle objects to sleep with wake conditions for impacts, changed support, water, weather or scheduled actions. Never approximate a battle by distance. Give each travelling entity one stable ID and one owner. Update its spatial index and attached passengers and cargo together.

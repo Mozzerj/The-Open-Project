@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved product direction through Phase 4.8
+26 December 2026 · Approved product direction through Phase 5
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -95,6 +95,48 @@ Expose autonomous, directed, strict, scripted and passive AI control. Tasks repo
 5. Allow supported official and compatible ordinary updates automatically. Pin persistent campaigns. Server administrators control activation. Experimental updates require opt-in. External downloads cannot change a running session.
 6. Block incompatible restores and identify missing requirements. Migrate a copy, validate before switching and retain rollback. Document experimental breaks, protect creators' work and deprecate stable APIs with a transition path. Never silently discard state.
 
+## 5. World simulation and persistence
+
+### 5.1 Shared maps and independent campaigns
+
+Support seamless worlds with multiple islands, oceans and continental-scale travel by air and sea. Keep the published map immutable. A mission supplies placements and rules. Each campaign has its own identity and records changes against its locked map and packages. Allow multiple campaigns on the same mission, fresh starts, resume and explicit forks into independent scenarios. Preserve required dependencies when sharing a fork.
+
+Players can dig, reshape terrain, clear forests, construct roads, buildings and fortifications where the mission permits. Preserve those edits and game-master changes across sessions. Use the same public operations for official missions, scripts and mods.
+
+### 5.2 Continuous simulation
+
+Keep stable world identities across streaming boundaries. Moving a loaded vehicle must preserve its occupants, cargo and attachments exactly once. Simulation, rendering and network relevance decide what they need independently. Distant aircraft, battles, AI orders and collapses continue accurately. Idle objects may sleep when contacts, support changes, weather, scheduled events and other relevant causes reliably wake them.
+
+Optional components allow individual civilians to retain identity, home, occupation, relationships and possessions. Missions choose how much of this to use.
+
+### 5.3 Retention and recovery
+
+| State | Default lifetime in a persistent campaign |
+| --- | --- |
+| Destroyed buildings and bridges, physical craters, fallen trees, player works and significant rubble | Persist until changed by repair, removal or enabled natural recovery |
+| Wrecks and dropped equipment | Remain until recovered or removed |
+| Bodies | Mission policy |
+| Cosmetic debris, blood and surface marks | Temporary |
+| Footprints and tracks | Depend on surface and environmental history |
+
+Expose cleanup policies to missions. Protect occupied objects, objectives and live references. Camera distance and memory pressure never authorise deletion. Support configurable long-term regrowth, erosion and overgrowth of abandoned roads. Keep deliberate permanent changes where recovery is disabled.
+
+### 5.4 Evolving ground
+
+Distinguish underlying material, physical deformation and temporary surface conditions. Ruts can hold water, freeze, disappear under snow and reappear during thaw. Rain, drainage, temperature and traffic affect traction and access. Configure physical craters separately from cosmetic effects. Keep rendering, collision and AI consistent. Store changed ground patches and current conditions. Reclaim patches that return to their base state. Budget for disk growth from lasting changes.
+
+### 5.5 Passage of time
+
+Pause an empty running server by default. Allow continuous operation or mission-controlled pauses. Respect disconnect and character policies. Freeze a shut-down world by default. Creators may opt into elapsed-time changes for environmental processes such as weather, seasons and vegetation. This option grants no offline advance to combat, AI orders or mission deadlines.
+
+### 5.6 Saving and recovery
+
+Support temporary sessions, selective mission persistence and complete campaigns. A complete save represents one committed simulation tick including package locks, identities, clock, random state, ongoing actions, character and AI state, equipment, world changes, timers, objectives and declared script state. Late join and recovery must agree with continued play.
+
+Offer multiple slots, manual saves and campaign duplication. Default to automatic campaign saves every five simulation minutes and on clean shutdown, with configurable intervals. Write changes in the background where practical. Validate before publishing, keep a previous valid recovery point, recover automatically from interrupted writes and report the restored time. Preserve good saves on failure. A package mismatch requires compatibility resolution under §4.8.
+
+See the [world review](architecture/WORLD_REVIEW.md) for evidence and verification ideas. The storage engine and implementation remain open.
+
 ## Review sequence
 
-[Phase 5](architecture/WORLD_REVIEW.md) covers world simulation and persistence. Follow with 6 characters, equipment and medical, 7 vehicles and aircraft, 8 physics, destruction and terrain, 9 AI, 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+[Phase 6](architecture/CHARACTER_REVIEW.md) covers characters, equipment and medical systems. Follow with 7 vehicles and aircraft, 8 physics, destruction and terrain, 9 AI, 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

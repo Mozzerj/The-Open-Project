@@ -1,6 +1,6 @@
 # Decision and coverage register
 
-Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [Phase 5 discussion](WORLD_REVIEW.md) for pending world decisions.
+Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [Phase 5 evidence](WORLD_REVIEW.md) and [Phase 6 discussion](CHARACTER_REVIEW.md).
 
 [Design index](README.md) · 23 December 2026 · R001 · Master v0.3
 

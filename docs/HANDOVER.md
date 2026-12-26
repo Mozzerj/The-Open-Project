@@ -1,6 +1,8 @@
 # Design review · 26 December 2026
 
-[Master Design v2](MASTER_DESIGN.md) consolidates approved Phases 1–4.8. [Permanent rules](../AGENTS.md) updated. [Phase 5](architecture/WORLD_REVIEW.md) is open for discussion. Record owner decisions before moving to Phase 6. No implementation authorised by this review.
+[Master Design v2](MASTER_DESIGN.md) covers Phases 1–5, including the six world recommendations and five follow-up decisions. [Phase 6](architecture/CHARACTER_REVIEW.md) is open for discussion. Record decisions before Phase 7. No gameplay implementation authorised by this review.
+
+At `078cfda3` the Linux range regression executable rebuilt from tests/range.cpp with the existing QuickJS and Jolt dependencies passed, including inventory, self-care, injury consequences, casualty transport and replay. This covers existing behaviour only. The Phase 6 suggestions, Windows behaviour and complete campaign recovery remain unverified.
 
 At baseline `525e7b5c` the existing Linux weather and ground probes passed for `build/Mods bothnia.explore`. These exercise isolated state, terrain, restore and late join. Campaign recovery, long runs, Windows and minimum hardware remain unverified by this review. Earlier implementation notes and outstanding tests follow.
 
