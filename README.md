@@ -1,10 +1,43 @@
 # The Open Project
 
-[Master design](docs/MASTER_DESIGN.md) · [Development roadmap](docs/ROADMAP.md) · [Planned source layout](docs/architecture/LAYOUT.md) · [Audit](docs/architecture/AUDIT.md) · [Current handover](docs/HANDOVER.md)
+A C++20 military sandbox in early development. Explore Meridia in Free Roam, build missions with the public package tools or use the diagnostic range to test equipment, vehicles and injuries. The simulation runs at 100 Hz independently of rendering.
 
-[M01 measurements](docs/results/m01.md) cover diagnostic isolation and the first paired tests. [M02 measurements](docs/results/m02.md) cover bounded impact history, terrain publication and slow readers. The remaining planned modules are documented in the source layout.
+[Progress](docs/PROGRESS.md) · [Performance](docs/PERFORMANCE.md) · [File index](docs/FILES.md) · [Roadmap](docs/ROADMAP.md) · [Master design](docs/MASTER_DESIGN.md) · [Open tasks](docs/TODO.md)
 
-A C++20 military sandbox in early development. The Windows diagnostic client starts
+## Development progress
+
+[![M01 through M04 closed, M05 in review, M06 through M11 planned](docs/milestones.svg)](docs/PROGRESS.md)
+
+**M04 passed both Windows routes.** The [M05 proposal](docs/architecture/M05_REVIEW.md) covers which multiplayer data each client can receive. Keep LAN tests on trusted networks using matching protocol 6 builds.
+
+[All 11 milestones](docs/PROGRESS.md) · [Full-size source tree](docs/tree.svg) · [Folder map](docs/FILES.md) · [Planned layout](docs/architecture/LAYOUT.md) · [Latest handover](docs/HANDOVER.md)
+
+[![File counts and sizes by repository folder](docs/map.svg)](docs/FILES.md)
+
+## Start here
+
+| Goal | First step |
+|---|---|
+| Play | Run [Build-Game.bat](Build-Game.bat) on a configured Windows development machine. Open **build/Game/TheOpenProject.exe → Play → Meridia / Free Roam**. |
+| Create a mission | Start with the [Outpost template](tools/templates/Outpost) and [package guide](docs/PACKAGES.md). |
+| Explore the range | Follow the [controls and feature walkthrough](#range-and-build-guide) or [Windows test guide](docs/WINDOWS.md). |
+| Test multiplayer | Follow the [trusted LAN setup](docs/PACKAGES.md#trusted-lan-test). |
+| Work on the engine | Read the [project rules](AGENTS.md), [architecture](docs/architecture/README.md), [audit](docs/architecture/AUDIT.md) and [handover](docs/HANDOVER.md). |
+
+## Performance
+
+[![Windows mean, p95 and p99 frame times for the reference and Meridia routes](docs/frames.svg)](docs/PERFORMANCE.md)
+
+From M03 to M04, frames over 16.67 ms rose from **296 to 549** on the reference route and **128 to 179** on Meridia. The repeat crossing accounts for 110 of Meridia’s 179 misses. These single runs on an RTX 3060 Ti leave both target hardware profiles unverified.
+
+[Phase breakdown and memory](docs/PERFORMANCE.md) · [Benchmark instructions](docs/WINDOWS.md#automatic-benchmark) · [All result reports](docs/results)
+
+## Range and build guide
+
+<details>
+<summary>Expand the build instructions, controls, screenshots and engineering tests</summary>
+
+The Windows diagnostic client starts
 on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
 
 Double-click **Build-Game.bat** once on a configured Windows development
@@ -350,3 +383,5 @@ See the [results and limitations](docs/ENTITIES.md).
 
 The original probe’s 264 slots are synthetic counters and positions. The probe runs independently of live gameplay. See the [foundation review](docs/FOUNDATION.md)
 and [handover](docs/HANDOVER.md) for the evidence and outstanding tests.
+
+</details>

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 435" width="1000" height="435" font-family="DejaVu Sans, sans-serif"><title>Windows frame times</title>
+<rect x="0" y="0" width="1000.00" height="435" rx="14" fill="#101c2b"/>
+<text x="32" y="42" font-size="25" font-weight="700" fill="#f3f7fc" text-anchor="start">Windows frame times</text>
+<text x="32" y="74" font-size="18" font-weight="400" fill="#aec2d7" text-anchor="start">1080p  /  Vulkan  /  RTX 3060 Ti     •     milliseconds per frame, lower is better</text>
+<rect x="660" y="29" width="14.00" height="14" rx="4" fill="#8cbaff"/>
+<text x="682" y="42" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="start">M02</text>
+<rect x="769" y="29" width="14.00" height="14" rx="4" fill="#60e1bc"/>
+<text x="791" y="42" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="start">M03</text>
+<rect x="878" y="29" width="14.00" height="14" rx="4" fill="#ffbd72"/>
+<text x="900" y="42" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="start">M04</text>
+<text x="32" y="119" font-size="21" font-weight="700" fill="#f3f7fc" text-anchor="start">Reference</text>
+<text x="32" y="177" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">Mean</text>
+<rect x="96" y="145" width="129.40" height="13" rx="2" fill="#8cbaff"/>
+<text x="232.402" y="157" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">11.06</text>
+<rect x="96" y="166" width="117.47" height="13" rx="2" fill="#60e1bc"/>
+<text x="220.468" y="178" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">10.04</text>
+<rect x="96" y="187" width="119.11" height="13" rx="2" fill="#ffbd72"/>
+<text x="222.106" y="199" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">10.18</text>
+<text x="32" y="263" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">p95</text>
+<rect x="96" y="231" width="210.01" height="13" rx="2" fill="#8cbaff"/>
+<text x="313.015" y="243" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">17.95</text>
+<rect x="96" y="252" width="173.86" height="13" rx="2" fill="#60e1bc"/>
+<text x="276.86199999999997" y="264" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">14.86</text>
+<rect x="96" y="273" width="192.46" height="13" rx="2" fill="#ffbd72"/>
+<text x="295.465" y="285" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">16.45</text>
+<text x="32" y="349" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">p99</text>
+<rect x="96" y="317" width="309.82" height="13" rx="2" fill="#8cbaff"/>
+<text x="412.816" y="329" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">26.48</text>
+<rect x="96" y="338" width="275.30" height="13" rx="2" fill="#60e1bc"/>
+<text x="378.301" y="350" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">23.53</text>
+<rect x="96" y="359" width="282.09" height="13" rx="2" fill="#ffbd72"/>
+<text x="385.087" y="371" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">24.11</text>
+<path d="M291.0 134v230" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/>
+<text x="514" y="119" font-size="21" font-weight="700" fill="#f3f7fc" text-anchor="start">Meridia</text>
+<text x="514" y="177" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">Mean</text>
+<rect x="578" y="145" width="145.90" height="13" rx="2" fill="#8cbaff"/>
+<text x="730.899" y="157" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">12.47</text>
+<rect x="578" y="166" width="140.75" height="13" rx="2" fill="#60e1bc"/>
+<text x="725.751" y="178" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">12.03</text>
+<rect x="578" y="187" width="145.08" height="13" rx="2" fill="#ffbd72"/>
+<text x="730.0799999999999" y="199" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">12.40</text>
+<text x="514" y="263" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">p95</text>
+<rect x="578" y="231" width="211.07" height="13" rx="2" fill="#8cbaff"/>
+<text x="796.068" y="243" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">18.04</text>
+<rect x="578" y="252" width="191.53" height="13" rx="2" fill="#60e1bc"/>
+<text x="776.529" y="264" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">16.37</text>
+<rect x="578" y="273" width="198.90" height="13" rx="2" fill="#ffbd72"/>
+<text x="783.9" y="285" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">17.00</text>
+<text x="514" y="349" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">p99</text>
+<rect x="578" y="317" width="270.85" height="13" rx="2" fill="#8cbaff"/>
+<text x="855.855" y="329" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">23.15</text>
+<rect x="578" y="338" width="241.49" height="13" rx="2" fill="#60e1bc"/>
+<text x="826.488" y="350" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">20.64</text>
+<rect x="578" y="359" width="244.53" height="13" rx="2" fill="#ffbd72"/>
+<text x="829.53" y="371" font-size="15" font-weight="400" fill="#f3f7fc" text-anchor="start">20.90</text>
+<path d="M773.0 134v230" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/>
+<text x="32" y="410" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">Dashed line = 16.67 ms at 60 Hz. One run per build and route. Display timing unavailable.</text></svg>

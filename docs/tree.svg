@@ -1,0 +1,1015 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 5931" width="1000" height="5931" font-family="DejaVu Sans, sans-serif"><title>Source layout  /  154 tracked paths</title>
+<rect x="0" y="0" width="1000.00" height="5931" rx="14" fill="#101c2b"/>
+<text x="32" y="42" font-size="25" font-weight="700" fill="#f3f7fc" text-anchor="start">Source layout  /  154 tracked paths</text>
+<text x="32" y="78" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">First milestone shown at right. Green = integrated here. Grey = planned here. Circle area scales with bytes.</text>
+<rect x="32" y="121" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="145" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">packages/territorial_warfare/scripts</text>
+<rect x="54" y="153" width="2.00" height="74" rx="0" fill="#50637c"/>
+<rect x="54" y="168" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="169" r="2.57" fill="#aec2d7"/>
+<text x="126" y="174" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">main.js</text>
+<text x="600" y="174" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">341 B</text>
+<text x="663" y="174" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="174" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="197" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="198" r="2.54" fill="#aec2d7"/>
+<text x="126" y="203" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">parameters.js</text>
+<text x="600" y="203" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">334 B</text>
+<text x="663" y="203" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="203" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="226" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="227" r="2.51" fill="#aec2d7"/>
+<text x="126" y="232" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">territory.js</text>
+<text x="600" y="232" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">326 B</text>
+<text x="663" y="232" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="232" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="32" y="253" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="277" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">packages/training/scripts</text>
+<rect x="54" y="285" width="2.00" height="16" rx="0" fill="#50637c"/>
+<rect x="54" y="300" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="301" r="2.46" fill="#aec2d7"/>
+<text x="126" y="306" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">main.js</text>
+<text x="600" y="306" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">312 B</text>
+<text x="663" y="306" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="306" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="32" y="327" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="351" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/apps</text>
+<rect x="54" y="359" width="2.00" height="103" rx="0" fill="#50637c"/>
+<rect x="54" y="374" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="375" r="2.40" fill="#aec2d7"/>
+<text x="126" y="380" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">creator.cpp</text>
+<text x="600" y="380" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">297 B</text>
+<text x="663" y="380" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="380" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="403" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="404" r="2.40" fill="#aec2d7"/>
+<text x="126" y="409" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">diagnostics.cpp</text>
+<text x="600" y="409" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">298 B</text>
+<text x="663" y="409" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="409" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M01</text>
+<rect x="54" y="432" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="433" r="2.37" fill="#aec2d7"/>
+<text x="126" y="438" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">player.cpp</text>
+<text x="600" y="438" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">289 B</text>
+<text x="663" y="438" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="438" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M01</text>
+<rect x="54" y="461" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="462" r="2.47" fill="#aec2d7"/>
+<text x="126" y="467" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">server.cpp</text>
+<text x="600" y="467" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">314 B</text>
+<text x="663" y="467" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="467" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M01</text>
+<rect x="32" y="488" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="512" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/creator</text>
+<rect x="54" y="520" width="2.00" height="219" rx="0" fill="#50637c"/>
+<rect x="54" y="535" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="536" r="2.55" fill="#aec2d7"/>
+<text x="126" y="541" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">assets.cpp</text>
+<text x="600" y="541" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">336 B</text>
+<text x="663" y="541" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="541" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="564" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="565" r="2.53" fill="#aec2d7"/>
+<text x="126" y="570" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">functions.cpp</text>
+<text x="600" y="570" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">331 B</text>
+<text x="663" y="570" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="570" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="593" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="594" r="2.49" fill="#aec2d7"/>
+<text x="126" y="599" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">inspector.cpp</text>
+<text x="600" y="599" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">319 B</text>
+<text x="663" y="599" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="599" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="622" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="623" r="2.57" fill="#aec2d7"/>
+<text x="126" y="628" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">mission.cpp</text>
+<text x="600" y="628" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">341 B</text>
+<text x="663" y="628" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="628" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="651" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="652" r="2.56" fill="#aec2d7"/>
+<text x="126" y="657" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">packages.cpp</text>
+<text x="600" y="657" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">338 B</text>
+<text x="663" y="657" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="657" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="680" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="681" r="2.54" fill="#aec2d7"/>
+<text x="126" y="686" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">preview.cpp</text>
+<text x="600" y="686" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">333 B</text>
+<text x="663" y="686" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="686" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="709" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="710" r="2.45" fill="#aec2d7"/>
+<text x="126" y="715" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">project.cpp</text>
+<text x="600" y="715" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">311 B</text>
+<text x="663" y="715" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="715" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="738" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="739" r="2.43" fill="#aec2d7"/>
+<text x="126" y="744" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">world.cpp</text>
+<text x="600" y="744" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">304 B</text>
+<text x="663" y="744" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="744" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="32" y="765" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="789" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/content</text>
+<rect x="54" y="797" width="2.00" height="190" rx="0" fill="#50637c"/>
+<rect x="54" y="812" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="813" r="2.64" fill="#aec2d7"/>
+<text x="126" y="818" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">archives.cpp</text>
+<text x="600" y="818" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">360 B</text>
+<text x="663" y="818" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="818" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="841" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="842" r="2.58" fill="#aec2d7"/>
+<text x="126" y="847" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">assemblies.cpp</text>
+<text x="600" y="847" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">343 B</text>
+<text x="663" y="847" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="847" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="54" y="870" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="871" r="2.50" fill="#aec2d7"/>
+<text x="126" y="876" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">catalogue.cpp</text>
+<text x="600" y="876" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">323 B</text>
+<text x="663" y="876" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="876" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="54" y="899" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="900" r="2.44" fill="#aec2d7"/>
+<text x="126" y="905" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">compiler.cpp</text>
+<text x="600" y="905" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">308 B</text>
+<text x="663" y="905" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="905" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="928" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="929" r="2.58" fill="#aec2d7"/>
+<text x="126" y="934" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">dependencies.cpp</text>
+<text x="600" y="934" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">343 B</text>
+<text x="663" y="934" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="934" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="54" y="957" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="958" r="2.57" fill="#aec2d7"/>
+<text x="126" y="963" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">distribution.cpp</text>
+<text x="600" y="963" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">342 B</text>
+<text x="663" y="963" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="963" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="986" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="987" r="2.57" fill="#aec2d7"/>
+<text x="126" y="992" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">mounts.cpp</text>
+<text x="600" y="992" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">341 B</text>
+<text x="663" y="992" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="992" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="32" y="1013" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="1037" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/core</text>
+<rect x="54" y="1045" width="2.00" height="103" rx="0" fill="#50637c"/>
+<rect x="54" y="1060" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1061" r="2.41" fill="#aec2d7"/>
+<text x="126" y="1066" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">identity.hpp</text>
+<text x="600" y="1066" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">301 B</text>
+<text x="663" y="1066" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1066" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M02</text>
+<rect x="54" y="1089" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1090" r="2.49" fill="#aec2d7"/>
+<text x="126" y="1095" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">memory.cpp</text>
+<text x="600" y="1095" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">320 B</text>
+<text x="663" y="1095" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1095" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M02</text>
+<rect x="54" y="1118" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1119" r="2.41" fill="#aec2d7"/>
+<text x="126" y="1124" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">queues.cpp</text>
+<text x="600" y="1124" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">301 B</text>
+<text x="663" y="1124" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1124" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M02</text>
+<rect x="54" y="1147" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1148" r="2.48" fill="#aec2d7"/>
+<text x="126" y="1153" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">work.cpp</text>
+<text x="600" y="1153" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">317 B</text>
+<text x="663" y="1153" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1153" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M02</text>
+<rect x="32" y="1174" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="1198" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/diagnostics</text>
+<rect x="54" y="1206" width="2.00" height="103" rx="0" fill="#50637c"/>
+<rect x="54" y="1221" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1222" r="2.48" fill="#aec2d7"/>
+<text x="126" y="1227" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">benchmarks.cpp</text>
+<text x="600" y="1227" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">318 B</text>
+<text x="663" y="1227" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1227" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M01</text>
+<rect x="54" y="1250" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1251" r="5.20" fill="#60e1bc"/>
+<text x="126" y="1256" font-size="17" font-weight="400" fill="#60e1bc" text-anchor="start">metrics.hpp</text>
+<text x="600" y="1256" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">1,395 B</text>
+<text x="663" y="1256" font-size="16" font-weight="400" fill="#60e1bc" text-anchor="start">Integrated</text>
+<text x="938" y="1256" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="end">M01</text>
+<rect x="54" y="1279" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1280" r="2.45" fill="#aec2d7"/>
+<text x="126" y="1285" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">profiler.cpp</text>
+<text x="600" y="1285" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">309 B</text>
+<text x="663" y="1285" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1285" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M01</text>
+<rect x="54" y="1308" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1309" r="2.52" fill="#aec2d7"/>
+<text x="126" y="1314" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">replay.cpp</text>
+<text x="600" y="1314" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">328 B</text>
+<text x="663" y="1314" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1314" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M01</text>
+<rect x="32" y="1335" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="1359" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/network</text>
+<rect x="54" y="1367" width="2.00" height="190" rx="0" fill="#50637c"/>
+<rect x="54" y="1382" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1383" r="2.54" fill="#aec2d7"/>
+<text x="126" y="1388" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">administration.cpp</text>
+<text x="600" y="1388" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">333 B</text>
+<text x="663" y="1388" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1388" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M05</text>
+<rect x="54" y="1411" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1412" r="2.55" fill="#aec2d7"/>
+<text x="126" y="1417" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">admission.cpp</text>
+<text x="600" y="1417" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">336 B</text>
+<text x="663" y="1417" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1417" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M04</text>
+<rect x="54" y="1440" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1441" r="2.57" fill="#aec2d7"/>
+<text x="126" y="1446" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">continuity.cpp</text>
+<text x="600" y="1446" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">342 B</text>
+<text x="663" y="1446" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1446" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M05</text>
+<rect x="54" y="1469" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1470" r="2.52" fill="#aec2d7"/>
+<text x="126" y="1475" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">prediction.cpp</text>
+<text x="600" y="1475" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">327 B</text>
+<text x="663" y="1475" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1475" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M05</text>
+<rect x="54" y="1498" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1499" r="2.50" fill="#aec2d7"/>
+<text x="126" y="1504" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">replication.cpp</text>
+<text x="600" y="1504" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">322 B</text>
+<text x="663" y="1504" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1504" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M05</text>
+<rect x="54" y="1527" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1528" r="2.55" fill="#aec2d7"/>
+<text x="126" y="1533" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">transport.cpp</text>
+<text x="600" y="1533" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">335 B</text>
+<text x="663" y="1533" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1533" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M05</text>
+<rect x="54" y="1556" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1557" r="2.53" fill="#aec2d7"/>
+<text x="126" y="1562" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">visibility.cpp</text>
+<text x="600" y="1562" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">331 B</text>
+<text x="663" y="1562" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1562" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M05</text>
+<rect x="32" y="1583" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="1607" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/persistence</text>
+<rect x="54" y="1615" width="2.00" height="103" rx="0" fill="#50637c"/>
+<rect x="54" y="1630" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1631" r="2.66" fill="#aec2d7"/>
+<text x="126" y="1636" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">checkpoints.cpp</text>
+<text x="600" y="1636" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">366 B</text>
+<text x="663" y="1636" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1636" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="1659" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1660" r="2.55" fill="#aec2d7"/>
+<text x="126" y="1665" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">migration.cpp</text>
+<text x="600" y="1665" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">336 B</text>
+<text x="663" y="1665" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1665" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="1688" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1689" r="2.51" fill="#aec2d7"/>
+<text x="126" y="1694" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">regions.cpp</text>
+<text x="600" y="1694" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">325 B</text>
+<text x="663" y="1694" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1694" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="1717" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1718" r="2.55" fill="#aec2d7"/>
+<text x="126" y="1723" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">retention.cpp</text>
+<text x="600" y="1723" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">335 B</text>
+<text x="663" y="1723" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1723" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="32" y="1744" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="1768" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/physics</text>
+<rect x="54" y="1776" width="2.00" height="132" rx="0" fill="#50637c"/>
+<rect x="54" y="1791" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1792" r="2.50" fill="#aec2d7"/>
+<text x="126" y="1797" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">bodies.cpp</text>
+<text x="600" y="1797" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">324 B</text>
+<text x="663" y="1797" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1797" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M06</text>
+<rect x="54" y="1820" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1821" r="2.48" fill="#aec2d7"/>
+<text x="126" y="1826" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">collision.cpp</text>
+<text x="600" y="1826" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">317 B</text>
+<text x="663" y="1826" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1826" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M06</text>
+<rect x="54" y="1849" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1850" r="2.48" fill="#aec2d7"/>
+<text x="126" y="1855" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">connections.cpp</text>
+<text x="600" y="1855" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">317 B</text>
+<text x="663" y="1855" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1855" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="1878" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1879" r="2.52" fill="#aec2d7"/>
+<text x="126" y="1884" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">spatial.cpp</text>
+<text x="600" y="1884" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">329 B</text>
+<text x="663" y="1884" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1884" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M06</text>
+<rect x="54" y="1907" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1908" r="2.56" fill="#aec2d7"/>
+<text x="126" y="1913" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">terrain.cpp</text>
+<text x="600" y="1913" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">339 B</text>
+<text x="663" y="1913" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1913" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M06</text>
+<rect x="32" y="1934" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="1958" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/platform</text>
+<rect x="54" y="1966" width="2.00" height="103" rx="0" fill="#50637c"/>
+<rect x="54" y="1981" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="1982" r="2.61" fill="#aec2d7"/>
+<text x="126" y="1987" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">input.cpp</text>
+<text x="600" y="1987" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">352 B</text>
+<text x="663" y="1987" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="1987" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M04</text>
+<rect x="54" y="2010" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2011" r="2.49" fill="#aec2d7"/>
+<text x="126" y="2016" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">linux.cpp</text>
+<text x="600" y="2016" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">321 B</text>
+<text x="663" y="2016" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2016" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M01</text>
+<rect x="54" y="2039" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2040" r="2.56" fill="#aec2d7"/>
+<text x="126" y="2045" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">storage.cpp</text>
+<text x="600" y="2045" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">339 B</text>
+<text x="663" y="2045" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2045" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M01</text>
+<rect x="54" y="2068" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2069" r="2.46" fill="#aec2d7"/>
+<text x="126" y="2074" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">windows.cpp</text>
+<text x="600" y="2074" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">313 B</text>
+<text x="663" y="2074" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2074" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M01</text>
+<rect x="32" y="2095" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="2119" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/presentation</text>
+<rect x="54" y="2127" width="2.00" height="132" rx="0" fill="#50637c"/>
+<rect x="54" y="2142" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2143" r="2.42" fill="#aec2d7"/>
+<text x="126" y="2148" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">animation.cpp</text>
+<text x="600" y="2148" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">303 B</text>
+<text x="663" y="2148" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2148" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2171" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2172" r="2.51" fill="#aec2d7"/>
+<text x="126" y="2177" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">audio.cpp</text>
+<text x="600" y="2177" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">325 B</text>
+<text x="663" y="2177" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2177" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2200" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2201" r="2.44" fill="#aec2d7"/>
+<text x="126" y="2206" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">camera.cpp</text>
+<text x="600" y="2206" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">307 B</text>
+<text x="663" y="2206" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2206" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2229" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2230" r="2.47" fill="#aec2d7"/>
+<text x="126" y="2235" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">extract.cpp</text>
+<text x="600" y="2235" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">315 B</text>
+<text x="663" y="2235" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2235" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2258" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2259" r="2.37" fill="#aec2d7"/>
+<text x="126" y="2264" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">voice.cpp</text>
+<text x="600" y="2264" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">290 B</text>
+<text x="663" y="2264" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2264" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="32" y="2285" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="2309" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/public</text>
+<rect x="54" y="2317" width="2.00" height="132" rx="0" fill="#50637c"/>
+<rect x="54" y="2332" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2333" r="3.67" fill="#60e1bc"/>
+<text x="126" y="2338" font-size="17" font-weight="400" fill="#60e1bc" text-anchor="start">commands.hpp</text>
+<text x="600" y="2338" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">695 B</text>
+<text x="663" y="2338" font-size="16" font-weight="400" fill="#60e1bc" text-anchor="start">Integrated</text>
+<text x="938" y="2338" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="end">M03</text>
+<rect x="54" y="2361" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2362" r="2.89" fill="#60e1bc"/>
+<text x="126" y="2367" font-size="17" font-weight="400" fill="#60e1bc" text-anchor="start">components.hpp</text>
+<text x="600" y="2367" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">432 B</text>
+<text x="663" y="2367" font-size="16" font-weight="400" fill="#60e1bc" text-anchor="start">Integrated</text>
+<text x="938" y="2367" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="end">M03</text>
+<rect x="54" y="2390" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2391" r="5.66" fill="#60e1bc"/>
+<text x="126" y="2396" font-size="17" font-weight="400" fill="#60e1bc" text-anchor="start">providers.hpp</text>
+<text x="600" y="2396" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">1,652 B</text>
+<text x="663" y="2396" font-size="16" font-weight="400" fill="#60e1bc" text-anchor="start">Integrated</text>
+<text x="938" y="2396" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="end">M03</text>
+<rect x="54" y="2419" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2420" r="4.85" fill="#60e1bc"/>
+<text x="126" y="2425" font-size="17" font-weight="400" fill="#60e1bc" text-anchor="start">queries.hpp</text>
+<text x="600" y="2425" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">1,217 B</text>
+<text x="663" y="2425" font-size="16" font-weight="400" fill="#60e1bc" text-anchor="start">Integrated</text>
+<text x="938" y="2425" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="end">M03</text>
+<rect x="54" y="2448" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2449" r="2.58" fill="#aec2d7"/>
+<text x="126" y="2454" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">scripting.hpp</text>
+<text x="600" y="2454" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">345 B</text>
+<text x="663" y="2454" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2454" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="32" y="2475" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="2499" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/render</text>
+<rect x="54" y="2507" width="2.00" height="219" rx="0" fill="#50637c"/>
+<rect x="54" y="2522" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2523" r="2.49" fill="#aec2d7"/>
+<text x="126" y="2528" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">frame.hpp</text>
+<text x="600" y="2528" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">320 B</text>
+<text x="663" y="2528" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2528" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2551" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2552" r="2.46" fill="#aec2d7"/>
+<text x="126" y="2557" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">landscape.cpp</text>
+<text x="600" y="2557" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">313 B</text>
+<text x="663" y="2557" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2557" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2580" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2581" r="2.45" fill="#aec2d7"/>
+<text x="126" y="2586" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">lighting.cpp</text>
+<text x="600" y="2586" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">310 B</text>
+<text x="663" y="2586" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2586" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2609" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2610" r="2.44" fill="#aec2d7"/>
+<text x="126" y="2615" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">materials.cpp</text>
+<text x="600" y="2615" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">307 B</text>
+<text x="663" y="2615" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2615" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2638" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2639" r="2.44" fill="#aec2d7"/>
+<text x="126" y="2644" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">particles.cpp</text>
+<text x="600" y="2644" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">307 B</text>
+<text x="663" y="2644" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2644" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2667" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2668" r="2.52" fill="#aec2d7"/>
+<text x="126" y="2673" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">views.cpp</text>
+<text x="600" y="2673" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">327 B</text>
+<text x="663" y="2673" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2673" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2696" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2697" r="2.50" fill="#aec2d7"/>
+<text x="126" y="2702" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">visibility.cpp</text>
+<text x="600" y="2702" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">322 B</text>
+<text x="663" y="2702" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2702" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2725" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2726" r="2.54" fill="#aec2d7"/>
+<text x="126" y="2731" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">volumes.cpp</text>
+<text x="600" y="2731" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">332 B</text>
+<text x="663" y="2731" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2731" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="32" y="2752" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="2776" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/render/opengl</text>
+<rect x="54" y="2784" width="2.00" height="16" rx="0" fill="#50637c"/>
+<rect x="54" y="2799" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2800" r="2.42" fill="#aec2d7"/>
+<text x="126" y="2805" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">reference.cpp</text>
+<text x="600" y="2805" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">302 B</text>
+<text x="663" y="2805" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2805" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="32" y="2826" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="2850" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/render/shaders</text>
+<rect x="54" y="2858" width="2.00" height="74" rx="0" fill="#50637c"/>
+<rect x="54" y="2873" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2874" r="2.35" fill="#aec2d7"/>
+<text x="126" y="2879" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">lighting.glsl</text>
+<text x="600" y="2879" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">286 B</text>
+<text x="663" y="2879" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2879" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2902" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2903" r="2.44" fill="#aec2d7"/>
+<text x="126" y="2908" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">surface.glsl</text>
+<text x="600" y="2908" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">307 B</text>
+<text x="663" y="2908" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2908" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="2931" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="2932" r="2.45" fill="#aec2d7"/>
+<text x="126" y="2937" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">volume.glsl</text>
+<text x="600" y="2937" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">309 B</text>
+<text x="663" y="2937" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="2937" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="32" y="2958" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="2982" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/render/vulkan</text>
+<rect x="54" y="2990" width="2.00" height="74" rx="0" fill="#50637c"/>
+<rect x="54" y="3005" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3006" r="2.45" fill="#aec2d7"/>
+<text x="126" y="3011" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">device.cpp</text>
+<text x="600" y="3011" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">309 B</text>
+<text x="663" y="3011" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3011" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="3034" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3035" r="2.43" fill="#aec2d7"/>
+<text x="126" y="3040" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">passes.cpp</text>
+<text x="600" y="3040" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">306 B</text>
+<text x="663" y="3040" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3040" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="3063" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3064" r="2.39" fill="#aec2d7"/>
+<text x="126" y="3069" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">resources.cpp</text>
+<text x="600" y="3069" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">295 B</text>
+<text x="663" y="3069" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3069" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="32" y="3090" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="3114" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/runtime</text>
+<rect x="54" y="3122" width="2.00" height="190" rx="0" fill="#50637c"/>
+<rect x="54" y="3137" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3138" r="2.47" fill="#aec2d7"/>
+<text x="126" y="3143" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">clock.cpp</text>
+<text x="600" y="3143" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">315 B</text>
+<text x="663" y="3143" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3143" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="54" y="3166" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3167" r="2.43" fill="#aec2d7"/>
+<text x="126" y="3172" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">deadlines.cpp</text>
+<text x="600" y="3172" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">305 B</text>
+<text x="663" y="3172" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3172" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="54" y="3195" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3196" r="2.56" fill="#aec2d7"/>
+<text x="126" y="3201" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">entities.cpp</text>
+<text x="600" y="3201" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">338 B</text>
+<text x="663" y="3201" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3201" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="54" y="3224" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3225" r="2.46" fill="#aec2d7"/>
+<text x="126" y="3230" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">events.cpp</text>
+<text x="600" y="3230" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">313 B</text>
+<text x="663" y="3230" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3230" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="54" y="3253" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3254" r="2.50" fill="#aec2d7"/>
+<text x="126" y="3259" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">random.cpp</text>
+<text x="600" y="3259" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">323 B</text>
+<text x="663" y="3259" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3259" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="54" y="3282" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3283" r="2.49" fill="#aec2d7"/>
+<text x="126" y="3288" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">session.cpp</text>
+<text x="600" y="3288" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">320 B</text>
+<text x="663" y="3288" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3288" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="54" y="3311" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3312" r="2.49" fill="#aec2d7"/>
+<text x="126" y="3317" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">tick.cpp</text>
+<text x="600" y="3317" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">319 B</text>
+<text x="663" y="3317" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3317" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M03</text>
+<rect x="32" y="3338" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="3362" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/scripts</text>
+<rect x="54" y="3370" width="2.00" height="132" rx="0" fill="#50637c"/>
+<rect x="54" y="3385" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3386" r="2.60" fill="#aec2d7"/>
+<text x="126" y="3391" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">bindings.cpp</text>
+<text x="600" y="3391" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">349 B</text>
+<text x="663" y="3391" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3391" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="3414" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3415" r="2.56" fill="#aec2d7"/>
+<text x="126" y="3420" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">events.cpp</text>
+<text x="600" y="3420" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">339 B</text>
+<text x="663" y="3420" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3420" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="3443" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3444" r="2.59" fill="#aec2d7"/>
+<text x="126" y="3449" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">modules.cpp</text>
+<text x="600" y="3449" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">347 B</text>
+<text x="663" y="3449" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3449" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="3472" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3473" r="2.58" fill="#aec2d7"/>
+<text x="126" y="3478" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">runtime.cpp</text>
+<text x="600" y="3478" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">343 B</text>
+<text x="663" y="3478" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3478" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="3501" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3502" r="2.59" fill="#aec2d7"/>
+<text x="126" y="3507" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">state.cpp</text>
+<text x="600" y="3507" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">346 B</text>
+<text x="663" y="3507" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3507" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="32" y="3528" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="3552" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/engine/world</text>
+<rect x="54" y="3560" width="2.00" height="190" rx="0" fill="#50637c"/>
+<rect x="54" y="3575" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3576" r="2.50" fill="#aec2d7"/>
+<text x="126" y="3581" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">calendar.cpp</text>
+<text x="600" y="3581" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">324 B</text>
+<text x="663" y="3581" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3581" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="3604" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3605" r="2.52" fill="#aec2d7"/>
+<text x="126" y="3610" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">coordinates.hpp</text>
+<text x="600" y="3610" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">327 B</text>
+<text x="663" y="3610" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3610" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="3633" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3634" r="2.57" fill="#aec2d7"/>
+<text x="126" y="3639" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">edits.cpp</text>
+<text x="600" y="3639" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">341 B</text>
+<text x="663" y="3639" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3639" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="3662" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3663" r="2.56" fill="#aec2d7"/>
+<text x="126" y="3668" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">map.cpp</text>
+<text x="600" y="3668" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">339 B</text>
+<text x="663" y="3668" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3668" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="3691" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3692" r="2.62" fill="#aec2d7"/>
+<text x="126" y="3697" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">regions.cpp</text>
+<text x="600" y="3697" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">355 B</text>
+<text x="663" y="3697" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3697" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="3720" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3721" r="2.62" fill="#aec2d7"/>
+<text x="126" y="3726" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">streaming.cpp</text>
+<text x="600" y="3726" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">355 B</text>
+<text x="663" y="3726" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3726" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="3749" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3750" r="2.51" fill="#aec2d7"/>
+<text x="126" y="3755" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">terrain.cpp</text>
+<text x="600" y="3755" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">326 B</text>
+<text x="663" y="3755" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3755" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="32" y="3776" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="3800" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/game/ai</text>
+<rect x="54" y="3808" width="2.00" height="219" rx="0" fill="#50637c"/>
+<rect x="54" y="3823" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3824" r="2.59" fill="#aec2d7"/>
+<text x="126" y="3829" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">civilians.cpp</text>
+<text x="600" y="3829" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">346 B</text>
+<text x="663" y="3829" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3829" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="3852" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3853" r="2.59" fill="#aec2d7"/>
+<text x="126" y="3858" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">decisions.cpp</text>
+<text x="600" y="3858" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">346 B</text>
+<text x="663" y="3858" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3858" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="3881" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3882" r="2.53" fill="#aec2d7"/>
+<text x="126" y="3887" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">execution.cpp</text>
+<text x="600" y="3887" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">330 B</text>
+<text x="663" y="3887" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3887" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="3910" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3911" r="2.58" fill="#aec2d7"/>
+<text x="126" y="3916" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">groups.cpp</text>
+<text x="600" y="3916" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">344 B</text>
+<text x="663" y="3916" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3916" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="3939" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3940" r="2.55" fill="#aec2d7"/>
+<text x="126" y="3945" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">memory.cpp</text>
+<text x="600" y="3945" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">335 B</text>
+<text x="663" y="3945" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3945" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="3968" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3969" r="2.52" fill="#aec2d7"/>
+<text x="126" y="3974" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">navigation.cpp</text>
+<text x="600" y="3974" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">329 B</text>
+<text x="663" y="3974" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="3974" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="3997" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="3998" r="2.60" fill="#aec2d7"/>
+<text x="126" y="4003" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">orders.cpp</text>
+<text x="600" y="4003" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">350 B</text>
+<text x="663" y="4003" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4003" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="4026" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4027" r="2.53" fill="#aec2d7"/>
+<text x="126" y="4032" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">perception.cpp</text>
+<text x="600" y="4032" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">331 B</text>
+<text x="663" y="4032" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4032" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="32" y="4053" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="4077" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/game/characters</text>
+<rect x="54" y="4085" width="2.00" height="219" rx="0" fill="#50637c"/>
+<rect x="54" y="4100" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4101" r="2.53" fill="#aec2d7"/>
+<text x="126" y="4106" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">actions.cpp</text>
+<text x="600" y="4106" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">331 B</text>
+<text x="663" y="4106" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4106" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M04</text>
+<rect x="54" y="4129" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4130" r="2.58" fill="#aec2d7"/>
+<text x="126" y="4135" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">capabilities.cpp</text>
+<text x="600" y="4135" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">344 B</text>
+<text x="663" y="4135" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4135" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4158" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4159" r="2.44" fill="#aec2d7"/>
+<text x="126" y="4164" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">care.cpp</text>
+<text x="600" y="4164" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">307 B</text>
+<text x="663" y="4164" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4164" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4187" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4188" r="2.54" fill="#aec2d7"/>
+<text x="126" y="4193" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">control.cpp</text>
+<text x="600" y="4193" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">334 B</text>
+<text x="663" y="4193" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4193" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M04</text>
+<rect x="54" y="4216" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4217" r="2.52" fill="#aec2d7"/>
+<text x="126" y="4222" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">injury.cpp</text>
+<text x="600" y="4222" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">329 B</text>
+<text x="663" y="4222" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4222" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4245" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4246" r="2.58" fill="#aec2d7"/>
+<text x="126" y="4251" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">interactions.cpp</text>
+<text x="600" y="4251" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">344 B</text>
+<text x="663" y="4251" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4251" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M04</text>
+<rect x="54" y="4274" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4275" r="2.51" fill="#aec2d7"/>
+<text x="126" y="4280" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">movement.cpp</text>
+<text x="600" y="4280" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">325 B</text>
+<text x="663" y="4280" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4280" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M04</text>
+<rect x="54" y="4303" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4304" r="2.50" fill="#aec2d7"/>
+<text x="126" y="4309" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">rescue.cpp</text>
+<text x="600" y="4309" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">323 B</text>
+<text x="663" y="4309" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4309" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="32" y="4330" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="4354" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/game/communications</text>
+<rect x="54" y="4362" width="2.00" height="45" rx="0" fill="#50637c"/>
+<rect x="54" y="4377" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4378" r="2.55" fill="#aec2d7"/>
+<text x="126" y="4383" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">channels.cpp</text>
+<text x="600" y="4383" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">336 B</text>
+<text x="663" y="4383" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4383" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4406" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4407" r="2.41" fill="#aec2d7"/>
+<text x="126" y="4412" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">reports.cpp</text>
+<text x="600" y="4412" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">301 B</text>
+<text x="663" y="4412" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4412" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="32" y="4433" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="4457" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/game/environment</text>
+<rect x="54" y="4465" width="2.00" height="190" rx="0" fill="#50637c"/>
+<rect x="54" y="4480" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4481" r="2.52" fill="#aec2d7"/>
+<text x="126" y="4486" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">destruction.cpp</text>
+<text x="600" y="4486" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">328 B</text>
+<text x="663" y="4486" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4486" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4509" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4510" r="2.58" fill="#aec2d7"/>
+<text x="126" y="4515" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">hazards.cpp</text>
+<text x="600" y="4515" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">343 B</text>
+<text x="663" y="4515" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4515" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4538" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4539" r="2.53" fill="#aec2d7"/>
+<text x="126" y="4544" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">objects.cpp</text>
+<text x="600" y="4544" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">330 B</text>
+<text x="663" y="4544" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4544" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4567" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4568" r="2.63" fill="#aec2d7"/>
+<text x="126" y="4573" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">obscurants.cpp</text>
+<text x="600" y="4573" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">356 B</text>
+<text x="663" y="4573" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4573" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4596" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4597" r="2.48" fill="#aec2d7"/>
+<text x="126" y="4602" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">surfaces.cpp</text>
+<text x="600" y="4602" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">317 B</text>
+<text x="663" y="4602" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4602" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="4625" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4626" r="2.61" fill="#aec2d7"/>
+<text x="126" y="4631" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">vegetation.cpp</text>
+<text x="600" y="4631" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">353 B</text>
+<text x="663" y="4631" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4631" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="4654" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4655" r="2.55" fill="#aec2d7"/>
+<text x="126" y="4660" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">weather.cpp</text>
+<text x="600" y="4660" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">336 B</text>
+<text x="663" y="4660" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4660" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="32" y="4681" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="4705" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/game/equipment</text>
+<rect x="54" y="4713" width="2.00" height="132" rx="0" fill="#50637c"/>
+<rect x="54" y="4728" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4729" r="2.47" fill="#aec2d7"/>
+<text x="126" y="4734" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">ammunition.cpp</text>
+<text x="600" y="4734" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">316 B</text>
+<text x="663" y="4734" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4734" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4757" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4758" r="2.47" fill="#aec2d7"/>
+<text x="126" y="4763" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">capacity.cpp</text>
+<text x="600" y="4763" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">315 B</text>
+<text x="663" y="4763" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4763" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4786" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4787" r="2.50" fill="#aec2d7"/>
+<text x="126" y="4792" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">inventory.cpp</text>
+<text x="600" y="4792" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">322 B</text>
+<text x="663" y="4792" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4792" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4815" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4816" r="2.48" fill="#aec2d7"/>
+<text x="126" y="4821" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">projectiles.cpp</text>
+<text x="600" y="4821" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">317 B</text>
+<text x="663" y="4821" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4821" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="4844" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4845" r="2.52" fill="#aec2d7"/>
+<text x="126" y="4850" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">weapons.cpp</text>
+<text x="600" y="4850" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">328 B</text>
+<text x="663" y="4850" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4850" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="32" y="4871" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="4895" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/game/mission</text>
+<rect x="54" y="4903" width="2.00" height="74" rx="0" fill="#50637c"/>
+<rect x="54" y="4918" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4919" r="2.54" fill="#aec2d7"/>
+<text x="126" y="4924" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">lifecycle.cpp</text>
+<text x="600" y="4924" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">332 B</text>
+<text x="663" y="4924" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4924" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="4947" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4948" r="2.50" fill="#aec2d7"/>
+<text x="126" y="4953" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">objectives.cpp</text>
+<text x="600" y="4953" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">324 B</text>
+<text x="663" y="4953" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4953" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="4976" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="4977" r="2.58" fill="#aec2d7"/>
+<text x="126" y="4982" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">roles.cpp</text>
+<text x="600" y="4982" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">344 B</text>
+<text x="663" y="4982" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="4982" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="32" y="5003" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="5027" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/game/ui</text>
+<rect x="54" y="5035" width="2.00" height="132" rx="0" fill="#50637c"/>
+<rect x="54" y="5050" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5051" r="2.58" fill="#aec2d7"/>
+<text x="126" y="5056" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">game_master.cpp</text>
+<text x="600" y="5056" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">345 B</text>
+<text x="663" y="5056" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5056" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="5079" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5080" r="2.49" fill="#aec2d7"/>
+<text x="126" y="5085" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">interaction.cpp</text>
+<text x="600" y="5085" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">321 B</text>
+<text x="663" y="5085" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5085" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="5108" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5109" r="2.61" fill="#aec2d7"/>
+<text x="126" y="5114" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">inventory.cpp</text>
+<text x="600" y="5114" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">352 B</text>
+<text x="663" y="5114" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5114" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="5137" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5138" r="2.56" fill="#aec2d7"/>
+<text x="126" y="5143" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">mission.cpp</text>
+<text x="600" y="5143" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">339 B</text>
+<text x="663" y="5143" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5143" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="5166" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5167" r="2.58" fill="#aec2d7"/>
+<text x="126" y="5172" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">shell.cpp</text>
+<text x="600" y="5172" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">344 B</text>
+<text x="663" y="5172" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5172" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="32" y="5193" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="5217" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">src/game/vehicles</text>
+<rect x="54" y="5225" width="2.00" height="277" rx="0" fill="#50637c"/>
+<rect x="54" y="5240" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5241" r="2.60" fill="#aec2d7"/>
+<text x="126" y="5246" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">assembly.cpp</text>
+<text x="600" y="5246" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">350 B</text>
+<text x="663" y="5246" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5246" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="5269" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5270" r="2.60" fill="#aec2d7"/>
+<text x="126" y="5275" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">avionics.cpp</text>
+<text x="600" y="5275" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">350 B</text>
+<text x="663" y="5275" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5275" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="5298" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5299" r="2.60" fill="#aec2d7"/>
+<text x="126" y="5304" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">crew.cpp</text>
+<text x="600" y="5304" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">348 B</text>
+<text x="663" y="5304" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5304" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="5327" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5328" r="2.51" fill="#aec2d7"/>
+<text x="126" y="5333" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">damage.cpp</text>
+<text x="600" y="5333" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">325 B</text>
+<text x="663" y="5333" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5333" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="5356" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5357" r="2.56" fill="#aec2d7"/>
+<text x="126" y="5362" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">flight.cpp</text>
+<text x="600" y="5362" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">339 B</text>
+<text x="663" y="5362" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5362" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="5385" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5386" r="2.66" fill="#aec2d7"/>
+<text x="126" y="5391" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">flight_operations.cpp</text>
+<text x="600" y="5391" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">366 B</text>
+<text x="663" y="5391" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5391" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="5414" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5415" r="2.61" fill="#aec2d7"/>
+<text x="126" y="5420" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">ground.cpp</text>
+<text x="600" y="5420" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">353 B</text>
+<text x="663" y="5420" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5420" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="5443" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5444" r="2.53" fill="#aec2d7"/>
+<text x="126" y="5449" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">powertrain.cpp</text>
+<text x="600" y="5449" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">331 B</text>
+<text x="663" y="5449" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5449" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="5472" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5473" r="2.56" fill="#aec2d7"/>
+<text x="126" y="5478" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">rotors.cpp</text>
+<text x="600" y="5478" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">339 B</text>
+<text x="663" y="5478" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5478" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="5501" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5502" r="2.58" fill="#aec2d7"/>
+<text x="126" y="5507" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">service.cpp</text>
+<text x="600" y="5507" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">345 B</text>
+<text x="663" y="5507" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5507" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="32" y="5528" width="936.00" height="32" rx="4" fill="#23354a"/>
+<text x="46" y="5552" font-size="19" font-weight="700" fill="#f3f7fc" text-anchor="start">tests/acceptance</text>
+<rect x="54" y="5560" width="2.00" height="306" rx="0" fill="#50637c"/>
+<rect x="54" y="5575" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5576" r="12.22" fill="#60e1bc"/>
+<text x="126" y="5581" font-size="17" font-weight="400" fill="#60e1bc" text-anchor="start">authority.cpp</text>
+<text x="600" y="5581" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">7,713 B</text>
+<text x="663" y="5581" font-size="16" font-weight="400" fill="#60e1bc" text-anchor="start">Integrated</text>
+<text x="938" y="5581" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="end">M04</text>
+<rect x="54" y="5604" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5605" r="8.64" fill="#60e1bc"/>
+<text x="126" y="5610" font-size="17" font-weight="400" fill="#60e1bc" text-anchor="start">baseline.cpp</text>
+<text x="600" y="5610" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">3,859 B</text>
+<text x="663" y="5610" font-size="16" font-weight="400" fill="#60e1bc" text-anchor="start">Integrated</text>
+<text x="938" y="5610" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="end">M01</text>
+<rect x="54" y="5633" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5634" r="2.57" fill="#aec2d7"/>
+<text x="126" y="5639" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">campaign.cpp</text>
+<text x="600" y="5639" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">340 B</text>
+<text x="663" y="5639" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5639" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M07</text>
+<rect x="54" y="5662" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5663" r="2.45" fill="#aec2d7"/>
+<text x="126" y="5668" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">combined_arms.cpp</text>
+<text x="600" y="5668" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">311 B</text>
+<text x="663" y="5668" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5668" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M11</text>
+<rect x="54" y="5691" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5692" r="2.51" fill="#aec2d7"/>
+<text x="126" y="5697" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">components.cpp</text>
+<text x="600" y="5697" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">325 B</text>
+<text x="663" y="5697" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5697" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M08</text>
+<rect x="54" y="5720" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5721" r="2.51" fill="#aec2d7"/>
+<text x="126" y="5726" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">creator.cpp</text>
+<text x="600" y="5726" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">325 B</text>
+<text x="663" y="5726" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5726" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M09</text>
+<rect x="54" y="5749" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5750" r="2.50" fill="#aec2d7"/>
+<text x="126" y="5755" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">crowds.cpp</text>
+<text x="600" y="5755" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">322 B</text>
+<text x="663" y="5755" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5755" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M06</text>
+<rect x="54" y="5778" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5779" r="2.50" fill="#aec2d7"/>
+<text x="126" y="5784" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">disclosure.cpp</text>
+<text x="600" y="5784" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">323 B</text>
+<text x="663" y="5784" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5784" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M05</text>
+<rect x="54" y="5807" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5808" r="13.00" fill="#60e1bc"/>
+<text x="126" y="5813" font-size="17" font-weight="400" fill="#60e1bc" text-anchor="start">isolation.cpp</text>
+<text x="600" y="5813" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">8,728 B</text>
+<text x="663" y="5813" font-size="16" font-weight="400" fill="#60e1bc" text-anchor="start">Integrated</text>
+<text x="938" y="5813" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="end">M03</text>
+<rect x="54" y="5836" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5837" r="2.38" fill="#aec2d7"/>
+<text x="126" y="5842" font-size="17" font-weight="400" fill="#aec2d7" text-anchor="start">presentation.cpp</text>
+<text x="600" y="5842" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">293 B</text>
+<text x="663" y="5842" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Planned</text>
+<text x="938" y="5842" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="end">M10</text>
+<rect x="54" y="5865" width="31.00" height="2" rx="0" fill="#50637c"/>
+<circle cx="99" cy="5866" r="9.70" fill="#60e1bc"/>
+<text x="126" y="5871" font-size="17" font-weight="400" fill="#60e1bc" text-anchor="start">retention.cpp</text>
+<text x="600" y="5871" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="end">4,863 B</text>
+<text x="663" y="5871" font-size="16" font-weight="400" fill="#60e1bc" text-anchor="start">Integrated</text>
+<text x="938" y="5871" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="end">M02</text></svg>

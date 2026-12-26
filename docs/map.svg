@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 695" width="1000" height="695" font-family="DejaVu Sans, sans-serif"><title>Repository map</title>
+<rect x="0" y="0" width="1000.00" height="695" rx="14" fill="#101c2b"/>
+<text x="32" y="42" font-size="25" font-weight="700" fill="#f3f7fc" text-anchor="start">Repository map</text>
+<text x="32" y="81" font-size="17" font-weight="700" fill="#8cbaff" text-anchor="start">Existing files</text>
+<text x="235" y="81" font-size="17" font-weight="700" fill="#60e1bc" text-anchor="start">Integrated layout files</text>
+<text x="522" y="81" font-size="17" font-weight="700" fill="#aec2d7" text-anchor="start">Planned files</text>
+<text x="800" y="81" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="start">Files  /  KiB</text>
+<text x="32" y="119" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">Root files</text>
+<rect x="235" y="105" width="26.60" height="15" rx="1" fill="#8cbaff"/>
+<text x="961" y="119" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">7    /    40.2</text>
+<text x="32" y="155" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">assets</text>
+<rect x="235" y="141" width="76.00" height="15" rx="1" fill="#8cbaff"/>
+<text x="961" y="155" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">20    /    5,365.8</text>
+<text x="32" y="191" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">docs</text>
+<rect x="235" y="177" width="524.40" height="15" rx="1" fill="#8cbaff"/>
+<text x="961" y="191" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">138    /    9,921.0</text>
+<text x="32" y="227" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">packages</text>
+<rect x="235" y="213" width="15.20" height="15" rx="1" fill="#aec2d7"/>
+<text x="961" y="227" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">4    /    1.3</text>
+<text x="32" y="263" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">src/apps</text>
+<rect x="235" y="249" width="15.20" height="15" rx="1" fill="#aec2d7"/>
+<text x="961" y="263" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">4    /    1.2</text>
+<text x="32" y="299" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">src</text>
+<rect x="235" y="285" width="30.40" height="15" rx="1" fill="#8cbaff"/>
+<text x="961" y="299" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">8    /    28.2</text>
+<text x="32" y="335" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">src/content</text>
+<rect x="235" y="321" width="7.60" height="15" rx="1" fill="#8cbaff"/>
+<text x="961" y="335" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">2    /    17.6</text>
+<text x="32" y="371" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">src/creator</text>
+<rect x="235" y="357" width="30.40" height="15" rx="1" fill="#aec2d7"/>
+<text x="961" y="371" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">8    /    2.6</text>
+<text x="32" y="407" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">src/engine</text>
+<rect x="235" y="393" width="15.20" height="15" rx="1" fill="#8cbaff"/>
+<rect x="250.2" y="393" width="19.00" height="15" rx="1" fill="#60e1bc"/>
+<rect x="269.2" y="393" width="281.20" height="15" rx="1" fill="#aec2d7"/>
+<text x="961" y="407" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">83    /    34.0</text>
+<text x="32" y="443" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">src/game</text>
+<rect x="235" y="429" width="7.60" height="15" rx="1" fill="#8cbaff"/>
+<rect x="242.6" y="429" width="182.40" height="15" rx="1" fill="#aec2d7"/>
+<text x="961" y="443" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">50    /    20.5</text>
+<text x="32" y="479" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">src/range</text>
+<rect x="235" y="465" width="448.40" height="15" rx="1" fill="#8cbaff"/>
+<text x="961" y="479" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">118    /    998.4</text>
+<text x="32" y="515" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">src/yard</text>
+<rect x="235" y="501" width="11.40" height="15" rx="1" fill="#8cbaff"/>
+<text x="961" y="515" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">3    /    16.9</text>
+<text x="32" y="551" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">tests</text>
+<rect x="235" y="537" width="171.00" height="15" rx="1" fill="#8cbaff"/>
+<rect x="406.0" y="537" width="15.20" height="15" rx="1" fill="#60e1bc"/>
+<rect x="421.2" y="537" width="26.60" height="15" rx="1" fill="#aec2d7"/>
+<text x="961" y="551" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">56    /    396.5</text>
+<text x="32" y="587" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">third_party</text>
+<rect x="235" y="573" width="15.20" height="15" rx="1" fill="#8cbaff"/>
+<text x="961" y="587" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">4    /    1,635.5</text>
+<text x="32" y="623" font-size="17" font-weight="400" fill="#f3f7fc" text-anchor="start">tools</text>
+<rect x="235" y="609" width="57.00" height="15" rx="1" fill="#8cbaff"/>
+<text x="961" y="623" font-size="16" font-weight="400" fill="#f3f7fc" text-anchor="end">15    /    76.9</text>
+<text x="32" y="668" font-size="16" font-weight="400" fill="#aec2d7" text-anchor="start">Bar length counts files. Size and file count do not measure completion.</text></svg>

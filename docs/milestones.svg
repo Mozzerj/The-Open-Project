@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 282" width="1000" height="282" font-family="DejaVu Sans, sans-serif"><title>Development milestones</title>
+<rect x="0" y="0" width="1000.00" height="282" rx="14" fill="#101c2b"/>
+<text x="32" y="42" font-size="25" font-weight="700" fill="#f3f7fc" text-anchor="start">Development milestones</text>
+<text x="961" y="41" font-size="16" font-weight="700" fill="#aec2d7" text-anchor="end">26 DEC 2026</text>
+<rect x="32" y="72" width="76.00" height="42" rx="4" fill="#60e1bc"/>
+<text x="70" y="99" font-size="17" font-weight="700" fill="#101c2b" text-anchor="middle">M01</text>
+<rect x="118" y="72" width="76.00" height="42" rx="4" fill="#60e1bc"/>
+<text x="156" y="99" font-size="17" font-weight="700" fill="#101c2b" text-anchor="middle">M02</text>
+<rect x="204" y="72" width="76.00" height="42" rx="4" fill="#60e1bc"/>
+<text x="242" y="99" font-size="17" font-weight="700" fill="#101c2b" text-anchor="middle">M03</text>
+<rect x="290" y="72" width="76.00" height="42" rx="4" fill="#60e1bc"/>
+<text x="328" y="99" font-size="17" font-weight="700" fill="#101c2b" text-anchor="middle">M04</text>
+<rect x="376" y="72" width="76.00" height="42" rx="4" fill="#ffbd72"/>
+<text x="414" y="99" font-size="17" font-weight="700" fill="#101c2b" text-anchor="middle">M05</text>
+<rect x="462" y="72" width="76.00" height="42" rx="4" fill="#364960"/>
+<text x="500" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M06</text>
+<rect x="548" y="72" width="76.00" height="42" rx="4" fill="#364960"/>
+<text x="586" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M07</text>
+<rect x="634" y="72" width="76.00" height="42" rx="4" fill="#364960"/>
+<text x="672" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M08</text>
+<rect x="720" y="72" width="76.00" height="42" rx="4" fill="#364960"/>
+<text x="758" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M09</text>
+<rect x="806" y="72" width="76.00" height="42" rx="4" fill="#364960"/>
+<text x="844" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M10</text>
+<rect x="892" y="72" width="76.00" height="42" rx="4" fill="#364960"/>
+<text x="930" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M11</text>
+<text x="32" y="148" font-size="18" font-weight="700" fill="#60e1bc" text-anchor="start">4 closed</text>
+<text x="376" y="148" font-size="18" font-weight="700" fill="#ffbd72" text-anchor="start">1 in review</text>
+<text x="600" y="148" font-size="18" font-weight="700" fill="#aec2d7" text-anchor="start">6 planned</text>
+<rect x="32" y="172" width="936.00" height="1" rx="4" fill="#364960"/>
+<text x="32" y="208" font-size="19" font-weight="700" fill="#60e1bc" text-anchor="start">M04   Character authority</text>
+<text x="32" y="242" font-size="18" font-weight="400" fill="#f3f7fc" text-anchor="start">Control, reconnects and handover</text>
+<text x="508" y="208" font-size="19" font-weight="700" fill="#ffbd72" text-anchor="start">M05   Multiplayer disclosure</text>
+<text x="508" y="242" font-size="18" font-weight="400" fill="#f3f7fc" text-anchor="start">Decide what each client may see</text></svg>
