@@ -1,6 +1,6 @@
 # M04 · Controllers, character ownership and handover
 
-Research proposal, 26 December 2026. Awaiting owner discussion. [Master §§2, 3, 6, 7, 10 and 13](../MASTER_DESIGN.md), [roadmap](../ROADMAP.md), [layout](LAYOUT.md), [audit](AUDIT.md) and [M03](../results/m03.md) govern this review. No engine changes.
+Research proposal, 26 December 2026. The owner confirmed the three gameplay decisions. The six recommendations and implementation order remain proposed. [Master §§2, 3, 6, 7, 10 and 13](../MASTER_DESIGN.md), [roadmap](../ROADMAP.md), [layout](LAYOUT.md), [audit](AUDIT.md) and [M03](../results/m03.md) govern this review. No engine changes.
 
 ## What happens today
 
@@ -19,11 +19,11 @@ The host calls state.tick before participant actions. [Participant](../../src/ra
 5. **Separate occupying a seat from operating its controls.** Retain direct, cabin and walkable access, anchors, paths and clearance. Claim the destination at the start of actual entry, never during a distant approach. Revalidate on arrival. Give each control group one operator. A permitted copilot takeover changes the group generation without moving either character. Clear stale steering and trigger inputs, preserve vehicle motion and mechanical state. [Bohemia compartment configuration](https://community.bistudio.com/wiki/Arma_Reforger%3ACar_Creation/Prefab_Configuration) provides a data-driven access example. Expose existing vehicle capabilities through the same official and mod definitions. New flight physics stays outside M04.
 6. **Reserve a return right separately from control.** Immediately revoke control on disconnect, clear queued inputs, interrupt hands-on work safely and keep the body vulnerable. Honour the server-configurable 120-second default. Check verified identity or a session-scoped LAN return credential before restoration. [Unity session management](https://mp-docs.dl.it.unity3d.com/netcode/2.0.0/advanced-topics/session-management/) distinguishes player and connection IDs. [Valve identities](https://partner.steamgames.com/doc/api/steamnetworkingtypes) include generic IP identities. Never restore by IP, name, slot or claimed client ID. Use established platform randomness and protected transport for a short-lived single-use credential, rotate after successful return, exclude from scripts, logs and saves. Require host approval when proof is unavailable. No accounts required offline. Validate current life, group, occupancy, equipment and collision readiness. Never evict a rightful operator or restore old gear. Stop the timer with process shutdown and never reuse credentials in a new session.
 
-## Decisions for the owner
+## Approved gameplay decisions
 
-- Default to a vulnerable body with no new voluntary inputs. Keep independent physical processes running. Allow a mission-selected AI substitute. On expiry release the personal claim and apply mission eligibility to the existing body. Use monotonic server time for the claim even while an empty server pauses simulation.
-- Return a verified player to their eligible living character, including unconscious state. For temporary AI control, interrupt at the next safe step and return control without waiting for the entire task. For death, loss of eligibility or a changed rightful assignment, use mission role selection or permitted spectating. Never force a respawn.
-- Require consent for ordinary player-to-player transfers. Allow explicit mission-authorised emergency takeover of eligible control groups and separately permissioned game-master reassignment. Require reasons and record overrides. An order alone grants no control.
+- **1 · A.** Default to a vulnerable body with no new voluntary inputs. Keep independent physical processes running. Missions may select immediate or delayed AI substitution. On expiry release the personal claim and apply mission eligibility to the existing body. Use monotonic server time for the claim even while an empty server pauses simulation.
+- **2 · B.** Return a verified player to their eligible living character, including unconscious state. For temporary AI control, interrupt at the next safe step and return control without waiting for the entire task. For death, loss of eligibility or a changed rightful assignment, use mission role selection or permitted spectating. Never force a respawn.
+- **3 · A.** Require consent for ordinary player-to-player transfers. Allow explicit mission-authorised emergency takeover of eligible control groups and separately permissioned game-master reassignment. Require reasons and record overrides. An order alone grants no control.
 
 ## Implementation order if approved
 
