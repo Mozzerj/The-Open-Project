@@ -395,6 +395,8 @@ Aim between stylised low-poly and full realistic modelling. Use natural proporti
 
 Prioritise convincing, stable lighting and shadows in motion at the lowest measured cost. Use approximation, reuse and caching wherever they preserve the result. Judge scenes at ground level, from interiors, through optics and from the air. Continue with Vulkan as the primary renderer and OpenGL as a reference. Meet §2 at native resolution. Keep ray tracing outside the baseline.
 
+Choose tree detail by apparent size, including altitude, instance scale and optics. Use simpler shadow geometry where the silhouette permits. Keep forest density and physical trees unchanged. Apply this to all supported species in official and mod packages, including live menus. Target an 80% reduction in combined tree and shadow triangles against the original full redraw, with visual checks taking priority.
+
 Exclude automatic eye adaptation. Keep ordinary camera exposure stable when moving between rooms and outdoors or looking towards a bright sky. Looking away from a light must not trigger a delayed change in brightness. Preserve real changes from weather, time of day, lamps and equipment. Keep night dark and interiors readable through deliberate lighting.
 
 ### 11.2 Volumetrics, weathering and fairness

@@ -6,6 +6,7 @@ import argparse
 import os
 import subprocess
 import sys
+import tempfile
 
 import measure_reuse
 import measure_m01
@@ -23,7 +24,7 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
-    if name in ("fleet", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "menu_vulkan", "landscape_vk", "Ridge"):
+    if name in ("fleet", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "menu_vulkan", "forest", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -162,4 +163,13 @@ if __name__ == "__main__":
             sweep = build("landscape_vk", "tests/landscape.cpp", "-DTOP_VULKAN", "-Ibuild",
                           "-lvulkan", "-l:libcairo.so.2")
             subprocess.run([sweep], cwd=root, check=True, timeout=480)
+            # Cover the shipped regional tree path as well as the source survey.
+            sys.path.insert(0, str(root / "tools"))
+            from package_game import stage_assets
+            trees = build("forest", "tests/forest.cpp", "-DTOP_VULKAN", "-Ibuild",
+                          "-lvulkan", "-l:libcairo.so.2")
+            with tempfile.TemporaryDirectory(dir=out) as tmp:
+                stage_assets(root, Path(tmp))
+                manifest = Path(tmp).relative_to(root) / "assets/package.json"
+                subprocess.run([trees, manifest, out / "forest-"], cwd=root, check=True, timeout=480)
     print("PASS additional tests" if regressions_only else "PASS automated suite", flush=True)

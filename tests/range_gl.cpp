@@ -136,20 +136,41 @@ int main(int argc,char** argv) try {
         // A camera turn may cull visible batches but must retain nearby casters.
         SurfaceData data;
         auto stand=std::make_shared<std::vector<Tree>>();
-        for(float z:{-10.f,-35.f,-90.f,-185.f,55.f,-410.f})
+        for(float z:{-4.f,-16.f,-35.f,-85.f,-185.f,70.f,-410.f})
             stand->push_back({{0,0,z},1,0,0});
         data.prototypes(stand);
         data.place({0,2,0},{0,0,-1},{1,0,0},1.8f,Lighting{}.sunlight());
-        int previous=8001;
-        for(int i=0;i<4;++i) {
-            auto& g=data.groups[i*variants];
-            CHECK(g.visible==1 && g.count>0 && g.count/3<previous);
-            previous=g.count/3;
+        for(int i=0;i<=cardLevel;++i) CHECK(data.groups[i*variants].visible==1);
+        for(int s=0;s<4;++s) {
+            int previous=8001;
+            for(int level=0;level<=cardLevel;++level) {
+                int index=level==cardLevel ? cardStart+s : level*variants+std::min(s*5,13);
+                CHECK(groupSpecies(index)==s);
+                int triangles=data.groups[index].count/3;
+                CHECK(triangles>0 && triangles<previous);
+                previous=triangles;
+            }
         }
-        CHECK(data.groups[variants].casters[1]==2);
-        data.place({0,2,0},{0,0,1},{1,0,0},1.8f,Lighting{}.sunlight());
-        CHECK(data.groups[variants].visible==1 && data.groups[variants].casters[1]==2);
-        CHECK(data.groups[2*variants].casters[0]==0 && data.groups[2*variants].casters[1]==1);
+        CHECK(SurfaceData::treeDetail(20*20,15,1)<SurfaceData::treeDetail(20*20,3,1));
+        CHECK(SurfaceData::treeDetail(80*80,15,4)==SurfaceData::treeDetail(20*20,15,1));
+        CHECK(SurfaceData::treeDetail(350*350,15,1)==cardLevel);
+        auto shadows=[&](){
+            std::vector<ParticleSprite> result;
+            for(auto& g:data.groups) {
+                CHECK(int(g.placements.size())==g.visible+g.casters[0]+g.casters[1]);
+                for(int layer=0;layer<2;++layer) {
+                    auto start=g.placements.begin()+g.offset(layer);
+                    result.insert(result.end(),start,start+g.instances(layer));
+                }
+            }
+            return result;
+        };
+        auto original=shadows();
+        CHECK(std::any_of(original.begin(),original.end(),[](auto& p){return p.point.z==70.f;}));
+        data.place({0,2,0},{0,0,1},{-1,0,0},1.8f,Lighting{}.sunlight());
+        CHECK(data.groups[3*variants].visible==1 && shadows()==original);
+        data.place({0,2,0},{0,0,1},{-1,0,0},1.8f,Lighting{}.sunlight(),4);
+        CHECK(data.groups[variants].visible==1 && shadows()==original);
         auto maps=SurfaceData::treePixels();
         for(int layer:{2,4}) {
             int offset=0;

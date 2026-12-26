@@ -147,7 +147,10 @@ void main(){
         if(kind>=43) surfaceDetail.x=(.01+.98*tint.x+velocity.x)*.25;
         colour=vec3(variation.x*.09+.91);
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
-        if(kind>=43) placed.x*=max(1.,velocity.y);
+        if(kind>=43) {
+            placed.x*=max(1.,velocity.y);
+            placed.z-=placed.y*velocity.z;
+        }
         placed.xz=rotation*placed.xz;
         placed=centre+variation.x*placed;
         surfaceNormal.xz=rotation*surfaceNormal.xz;

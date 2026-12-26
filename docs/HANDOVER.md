@@ -1,5 +1,7 @@
 # Development handover · 26 December 2026
 
+**Tree rendering.** See [forest tests and results](results/forest.md) for the menu and Bothnia comparison. Both backends now share five detail levels and independent sun views. Include movement through close trees, 4× scope changes, shadows and flight in the next scheduled hardware check. No simulation, package schema, campaign or protocol changes.
+
 **Automatic Windows setup.** Build.bat runs tools/setup-windows.ps1 before the internal compiler script. Reuse installed tools, install missing system dependencies and keep standalone vcpkg local when bootstrapped. See [setup](WINDOWS.md). Pending native checks include a clean Windows build, reuse without downloads, existing SDK without VULKAN_SDK and recovery after an interrupted install.
 
 **Windows startup.** Build.bat produces one Vulkan game with networking, Server.exe and a clean ZIP. The menu, loading and gameplay share one window. Keep diagnostic launches under tests. Native MSVC, Vulkan window transitions and two-machine checks remain open. See [Windows checks](WINDOWS.md). Home and Settings now support [live or still backgrounds](MENU_SCENES.md). Play and Content retain the existing browser. Verify native startup, audio, focus, cancellation, device reuse and return from gameplay on Windows. No change to M08 status.

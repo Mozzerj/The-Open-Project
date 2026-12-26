@@ -67,7 +67,7 @@ class Renderer : private SurfaceData {
             auto& g=groups[i];
             if(!g.instances(cascade)) continue;
             BindBuffer(0x8892,treeLocations[i]);
-            for(UInt j=0;j<2;++j)
+            for(UInt j=0;j<3;++j)
                 VertexAttribPointer(4+j,3,0x1406,0,sizeof(ParticleSprite),reinterpret_cast<void*>(g.offset(cascade)*sizeof(ParticleSprite)+j*sizeof(Vec)));
             repeated(triangles,g.first,g.count,g.instances(cascade));
         }
@@ -403,7 +403,7 @@ public:
             uploadSurface(std::span<const Vertex>(models),0x88E4);
             layout();
             GenBuffers(treeGroups,treeLocations);
-            for(UInt i:{4u,5u}) { EnableVertexAttribArray(i); VertexAttribDivisor(i,1); }
+            for(UInt i:{4u,5u,6u}) { EnableVertexAttribArray(i); VertexAttribDivisor(i,1); }
         }
         GenVertexArrays(1,&bodyVao);
         BindVertexArray(bodyVao);

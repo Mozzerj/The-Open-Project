@@ -65,7 +65,7 @@ struct SurfaceData {
         int first{},count{},visible{};
         std::array<int,2> casters{};
         int instances(int layer) const { return layer<0 ? visible : casters[layer]; }
-        int offset(int layer) const { return layer<0 ? 0 : visible; }
+        int offset(int layer) const { return layer<0 ? 0 : visible+(layer ? casters[0] : 0); }
         std::vector<ParticleSprite> placements;
     };
     Forest forest;
@@ -101,7 +101,7 @@ struct SurfaceData {
         Mesh all;
         for(int i=0;i<treeGroups;++i) {
             int variant=i%variants;
-            int species=i>=3*variants ? i-3*variants : std::min(3,variant/5);
+            int species=groupSpecies(i);
             auto part=treeModel(species,i/variants,variant%5);
             groups[i].first=int(all.size());
             groups[i].count=int(part.size());
@@ -109,8 +109,28 @@ struct SurfaceData {
         }
         return all;
     }
-    // Draw the visible prefix, then keep a separate, nested pair of
-    // sun-space lists in the same buffer. A turn cannot remove a caster.
+    // Project the tree height relative to the full viewport height. Work in
+    // squared units to avoid a square root per tree. Optics change the FOV.
+    static int treeDetail(float distanceSquared,float height,float zoom) {
+        float size=height*zoom/1.24f;
+        float area=size*size;
+        if(area>distanceSquared*.97f*.97f) return 0;
+        if(area>distanceSquared*.48f*.48f) return 1;
+        if(area>distanceSquared*.21f*.21f) return 2;
+        return area>distanceSquared*.075f*.075f ? 3 : cardLevel;
+    }
+    // Keep card faces perpendicular to the line of sight. The atlas sector
+    // preserves the original orientation of the model around its trunk.
+    static ParticleSprite crown(const Tree& t,Vec d,float width=1) {
+        float angle=std::atan2(d.x,-d.z);
+        float sector=float(int(std::round((angle-t.angle)/.78539816f))&3);
+        // From altitude a vertical quad would collapse to a line. Give
+        // the top a small depth away from the observer, keeping the foot fixed.
+        float tilt=.32f*std::clamp(-d.y/std::sqrt(std::max(.0001f,infantry::dot(d,d))),0.f,1.f);
+        return {t.root,{t.scale,std::cos(angle),std::sin(angle)},{sector,width,tilt},{},{}};
+    }
+    struct Caster {int group; ParticleSprite pose;};
+    std::array<std::vector<Caster>,2> shadowTrees;
     static bool inView(Vec d,Vec forward,Vec right,float tangent,float aspect,float radius) {
         float depth=infantry::dot(d,forward);
         auto inside=[&](Vec axis,float slope) {
@@ -122,24 +142,40 @@ struct SurfaceData {
         auto maps=regions(eye,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         for(auto& g:groups) g.placements.clear();
-        float individual=std::min(assets().canopyRange,400.f*zoom);
+        for(auto& list:shadowTrees) list.clear();
+        const auto& config=assets();
+        float individual=std::min(config.canopyRange,400.f*zoom);
+        // Shadows follow light-space coverage, never viewing direction or
+        // scope magnification. Keep off-camera trees that project into a map.
         auto placeTree=[&](const Tree& t){
-                Vec d=t.root-eye;
-                float r=length2(d.x,d.z);
-                if(r>individual*individual) return;
-                // Stagger silhouette changes so an entire row never flips together.
-                float jitter=assets().regional ? .88f+.24f*std::abs(std::sin(t.angle*3)) : 1.f;
-                r/=zoom*zoom*jitter*jitter;
-                int lod=r<20*20 ? 0 : r<60*60 ? 1 : r<150*150 ? 2 : 3;
-                int variant=t.species==3 ? 13 : t.species*5+t.variant;
-                auto& g=groups[lod*variants+(lod==3 ? t.species : variant)];
-                float angle=t.angle,sector=0;
-                if(lod==3) {
-                    float azimuth=std::atan2(d.x,-d.z);
-                    sector=float(int(std::round((azimuth-angle)/.78539816f))&3);
-                    angle+=sector*.78539816f;
-                }
-                g.placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},{sector,0,0},{},{}});
+            Vec d=t.root-eye;
+            float r=length2(d.x,d.z);
+            if(r>individual*individual) return;
+            int variant=t.species==3 ? 13 : t.species*5+t.variant;
+            float height=t.scale*config.heights[t.species];
+            Vec center=t.root+Vec{0,height*.5f,0};
+            Vec delta=center-eye;
+            // Measure to the central trunk segment. An observer beside a
+            // tall tree should retain near detail when viewing its lower limbs.
+            delta.y=std::max(0.f,std::abs(delta.y)-height*.35f);
+            float range2=infantry::dot(delta,delta);
+            auto model=[&](){return ParticleSprite{t.root,{t.scale,std::cos(t.angle),std::sin(t.angle)},{},{},{}};};
+            if(inView(d+Vec{0,9*t.scale,0},forward,right,.62f,aspect,11*t.scale)) {
+                float jitter=config.regional ? .88f+.24f*std::abs(std::sin(t.angle*3)) : 1.f;
+                int level=treeDetail(range2,height*jitter,zoom);
+                if(level==cardLevel) groups[cardStart+t.species].placements.push_back(crown(t,d));
+                else groups[level*variants+variant].placements.push_back(model());
+            }
+            if(r>400.f*400.f) return; // Zoom must not extend the sun maps.
+            float x=infantry::dot(center,sx),y=infantry::dot(center,sy);
+            for(int i=0;i<2;++i) {
+                auto& m=maps[i];
+                if(std::abs(x-m[0])>m[2]+4.5f*t.scale || std::abs(y-m[1])>m[2]+11.f*t.scale) continue;
+                int level=i ? 3 : (range2<height*height ? 1 : 2);
+                if(range2>height*height*36)
+                    shadowTrees[i].push_back({cardStart+t.species,crown(t,sun*-1.f)});
+                else shadowTrees[i].push_back({level*variants+variant,model()});
+            }
         };
         for(auto& [cell,indices]:*clusters) {
             float x=cell.first*64+32-eye.x,z=cell.second*64+32-eye.z;
@@ -178,9 +214,8 @@ struct SurfaceData {
                     float distance=std::sqrt(r);
                     float phase=island::grove(t.root.x,t.root.z,60);
                     if(stride!=(distance<1550+300*phase ? 16 : distance<3700+600*phase ? 32 : 64)) continue;
-                    float angle=std::atan2(d.x,-d.z);
-                    groups[3*variants+t.species].placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},
-                        {0,stride/6.f,0},{},{}});
+                    if(inView(d+Vec{0,9*t.scale,0},forward,right,.62f,aspect,11*t.scale))
+                        groups[cardStart+t.species].placements.push_back(crown(t,d,stride/6.f));
                   }
                 }
             }
@@ -189,33 +224,18 @@ struct SurfaceData {
             Vec d=t.root-eye;
             float r=length2(d.x,d.z);
             if(r<=individual*individual || r>assets().canopyRange*assets().canopyRange) continue;
-            auto& group=groups[3*variants+t.species];
-            float angle=std::atan2(d.x,-d.z);
-            group.placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},
-                                        {0,assets().canopyGroup/8.f,0},{},{}});
+            if(inView(d+Vec{0,9*t.scale,0},forward,right,.62f,aspect,11*t.scale))
+                groups[cardStart+t.species].placements.push_back(crown(t,d,assets().canopyGroup/8.f));
         }
+        // The two backends upload each group only once, in draw order.
         for(auto& g:groups) {
-            auto visible=[&](const ParticleSprite& p){
-                Vec d=p.point+Vec{0,9*p.variation.x,0}-eye;
-                return inView(d,forward,right,.62f,aspect,11*p.variation.x);
-            };
-            auto inside=[&](const ParticleSprite& p,int layer) {
-                auto m=maps[layer];
-                Vec center=p.point+Vec{0,9*p.variation.x,0};
-                return std::abs(infantry::dot(center,sx)-m[0])<=m[2]+4.5f*p.variation.x &&
-                       std::abs(infantry::dot(center,sy)-m[1])<=m[2]+11.f*p.variation.x;
-            };
-            auto& list=g.placements;
-            auto split=std::partition(list.begin(),list.end(),visible);
-            g.visible=int(split-list.begin());
-            // Copy only visible casters. The culled suffix already contains
-            // the other candidates, including occluders behind the viewer.
-            for(int i=0;i<g.visible;++i) if(inside(list[i],1)) list.push_back(list[i]);
-            auto first=list.begin()+g.visible;
-            list.erase(std::remove_if(first,list.end(),[&](auto& p){return !inside(p,1);}),list.end());
-            first=list.begin()+g.visible;
-            auto boundary=std::partition(first,list.end(),[&](auto& p){return inside(p,0);});
-            g.casters={int(boundary-first),int(list.end()-first)};
+            g.visible=int(g.placements.size());
+            g.casters={};
+        }
+        for(int i=0;i<2;++i) for(auto& caster:shadowTrees[i]) {
+            auto& g=groups[caster.group];
+            ++g.casters[i];
+            g.placements.push_back(caster.pose);
         }
     }
     struct LitVertex { infantry::BodyVertex source; Vec normal; };

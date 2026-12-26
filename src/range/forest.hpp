@@ -38,18 +38,21 @@ struct TreeBuilder {
     void spruce(int lod) {
         Vec prev{0,-.32f,0};
         float radius=.34f;
-        for(int j=0;j<=15;++j) {
+        // Retain the flared foot and bark scale. The small deviations of
+        // the upper trunk no longer need a ring every metre.
+        for(int j:{0,3,6,9,12,15}) {
+            if(lod>=2 && j!=15) continue;
+            if(lod==1 && j!=0 && j!=6 && j!=15) continue;
             float r=j==0 ? .235f : .207f*(1-j/15.f)+.012f;
             Vec next{.035f*std::sin(j*.6f),float(j),.047f*std::sin(j*.4f)};
-            if(lod<2) wood(prev,next,radius,r,lod ? 6 : 10,prev.y*.86f);
+            wood(prev,next,radius,r,lod==0 ? 9 : lod==1 ? 6 : 4,prev.y*.86f);
             prev=next;
             radius=r;
         }
-        if(lod==2) wood({0,-.3f,0},{0,15,0},.24f,.02f,4);
         for(int j=0;j<18;++j) {
             Vec a{0,.6f+j*.145f,0};
             Vec b=a+radial(2.4f*j)*(.18f+.52f*random())+Vec{0,-.19f,0};
-            if(!lod) wood(a,b,.043f,.01f,4);
+            if(!lod) wood(a,b,.043f,.01f,3);
         }
         for(int ring=0;ring<22;++ring) {
             float t=ring/22.f;
@@ -65,20 +68,23 @@ struct TreeBuilder {
                 auto spine=[&](float u) {
                     return start+(axis*u+Vec{0,u*(lean-.12f+.15f*u),0}+side*(.09f*u*u))*length;
                 };
-                if(!lod) for(int k=0;k<2;++k) wood(spine(k*.38f),spine((k+1)*.38f),
-                    (.015f-.006f*k)*length,(.009f-.006f*k)*length,4);
-                if(lod==1) wood(start,spine(.63f),.014f*length,.004f*length,3);
-                int cuts=lod==0 ? 4 : lod==1 ? 2 : 1;
+                // Keep a single tapered core where it can actually be seen.
+                // Never skip random draws when changing detail. Matching branches
+                // must stay anchored at the same height, length and azimuth.
+                if(!lod || (lod==1 && ring<9))
+                    wood(start,spine(.73f),.015f*length,.004f*length,3);
                 for(int sheet=-1;sheet<=1;++sheet) {
-                    if(lod==1 && sheet==1) continue;
-                    if(lod==2 && (sheet==1 || (sheet==0 && j%2))) continue;
+                    if(lod==2 && sheet==1) continue;
+                    if(lod==3 && (sheet==0 || (j+ring)%4)) continue;
                     auto edge=[&](float u,float sign) {
-                        float width=length*(.189f+.034f*lod+.071f*std::sin(u*3.14f));
+                        float width=length*((lod==3 ? .53f : lod==2 ? .29f : lod==1 ? .236f : .196f)+.071f*std::sin(u*3.14f));
                         Vec sweep=sheet==0 ? side*sign :
                             side*(sheet*(.42f+.63f*sign))+Vec{0,-.74f-.96f*sign,0};
                         float twist=.27f*std::sin(angle*3+u*4+sheet);
                         return spine(.05f+u)+(sweep+Vec{0,sign*twist,0})*width;
                     };
+                    // Preserve the droop along the underside of nearby boughs.
+                    int cuts=lod ? 1 : (sheet==0 ? 3 : 2);
                     for(int k=0;k<cuts;++k) {
                         float a=float(k)/cuts,b=float(k+1)/cuts;
                         quad(edge(a,-1),edge(a,1),edge(b,1),edge(b,-1),a,b,light,41);
@@ -96,11 +102,11 @@ struct TreeBuilder {
     }
     // Scots pine carries the crown high. The whorls open out into fans.
     void pine(int lod) {
-        wood({0,-.38f,0},{0,18,0},.23f,.023f,lod==0 ? 10 : 5);
+        wood({0,-.38f,0},{0,18,0},.23f,.023f,lod==0 ? 9 : lod==1 ? 6 : 4);
         for(int j=0;j<22;++j) {
             Vec a{0,2+j*.35f,0};
             auto b=a+radial(j*2.4f)*(.37f+.62f*random())+Vec{0,.3f,0};
-            if(lod<2) wood(a,b,.041f,.008f,3);
+            if(lod<=1) wood(a,b,.041f,.008f,3);
         }
         for(int i=0;i<54;++i) {
             float t=i/54.f,a=2.4f*i+random()*.48f;
@@ -108,27 +114,27 @@ struct TreeBuilder {
             Vec root{0,8.2f+t*9,0};
             float r=(2.5f-1.6f*t*t)*(.63f+.51f*random());
             Vec elbow=root+axis*(r*.56f)+Vec{0,.33f+random()*.39f,0};
-            if(lod<2) wood(root,elbow,.062f,.033f,4);
+            if(lod<=1) wood(root,elbow,.062f,.033f,3);
             for(int j=-2;j<=2;++j) {
                 Vec end=elbow+axis*(r*.53f)+side*(j*r*.23f)+Vec{0,.45f+random()*.68f,0};
-                if(lod==2 && j%2) continue;
-                Vec start=lod==2 ? root : elbow;
-                if(!lod) wood(elbow,(elbow+end)*.5f,.028f,.011f,3);
-                Vec width=side*(.52f+.105f*lod);
-                for(int k=0;k<(lod ? 1 : 3);++k) {
+                if((lod==3 && (j || i%2)) || (lod==2 && j%2)) continue;
+                Vec start=lod>=2 ? root : elbow;
+                if(!lod && !(j%2)) wood(elbow,(elbow+end)*.5f,.028f,.011f,3);
+                Vec width=side*(lod==3 ? 1.42f : .52f+.105f*lod);
+                int planes=!lod ? 3 : lod==2 ? 1 : 2;
+                for(int k=0;k<planes;++k) {
                     Vec w=k==0 ? width : width*.47f+Vec{0,k==1 ? .48f : -.48f,0};
-                    auto mid=(start+end)*.5f-Vec{0,.14f,0};
-                    if(lod) quad(start-w,start+w,end+w,end-w,0,1,.95f,42);
-                    else {
+                    if(!lod && k==0) {
+                        auto mid=(start+end)*.5f-Vec{0,.14f,0};
                         quad(start-w,start+w,mid+w,mid-w,0,.5f,.95f,42);
                         quad(mid-w,mid+w,end+w,end-w,.5f,1,.95f,42);
-                    }
+                    } else quad(start-w,start+w,end+w,end-w,0,1,.95f,42);
                 }
             }
         }
     }
     void bare(int lod,bool snag) {
-        wood({0,-.38f,0},{0,snag ? 8.f : 12.f,0},.19f,snag ? .075f : .017f,lod ? 5 : 9);
+        wood({0,-.38f,0},{0,snag ? 8.f : 12.f,0},.19f,snag ? .075f : .017f,lod==0 ? 9 : lod==1 ? 6 : 4);
         if(!snag) for(auto& v:mesh) v.colour.z=2.65f;
         for(int i=0;i<26;++i) {
             float angle=i*2.4f+random()*.46f;
@@ -136,14 +142,15 @@ struct TreeBuilder {
             Vec dir=radial(angle);
             float reach=snag ? .24f+random()*.9f : (2.4f-.047f*i)*(.56f+random()*.5f);
             Vec elbow=start+dir*reach+Vec{0,reach*.58f,0};
-            wood(start,elbow,.043f,.016f,3);
+            bool keep=lod<2 || (lod==2 ? (!snag || i%2==0) : (i%3==0));
+            if(keep) wood(start,elbow,.043f,.016f,3);
             if(snag) continue;
             for(int j=-1;j<=1;++j) {
                 auto d=radial(angle+j*.96f);
                 Vec tip=elbow+d*(.43f+random()*.52f)+Vec{0,.8f+random()*.91f,0};
-                if(lod==2 && j) continue;
+                if(!keep || (lod==3 && j)) continue;
                 wood(elbow,tip,.019f,.006f,3);
-                if(!lod) for(int k=0;k<6;++k) {
+                if(lod<=1) for(int k=0;k<6;k+=lod ? 3 : 2) {
                     Vec twig=elbow+(tip-elbow)*(.19f+.14f*k);
                     wood(twig,twig+radial(angle+k*1.73f)*.44f+Vec{0,.44f,0},.009f,.002f,3);
                 }
@@ -153,11 +160,16 @@ struct TreeBuilder {
 };
 // Five spruce, five pine, three birch and one snag. Distant crowns
 // share a four-view atlas per species.
-inline constexpr int variants=14,treeGroups=variants*3+4;
+inline constexpr int variants=14,cardLevel=4,cardStart=variants*cardLevel,treeGroups=cardStart+4;
+inline constexpr int groupSpecies(int i) {
+    if(i>=cardStart) return i-cardStart;
+    int variant=i%variants;
+    return variant==13 ? 3 : variant/5;
+}
 inline Mesh treeModel(int species,int lod,int variant=0) {
     TreeBuilder b;
     b.seed+=variant*691;
-    if(lod==3) {
+    if(lod==cardLevel) {
         b.quad({-4,-.5f,0},{4,-.5f,0},{4,19.98f,0},{-4,19.98f,0},0,1,1,43.f+species);
     } else if(species==0) b.spruce(lod);
     else if(species==1) b.pine(lod);
