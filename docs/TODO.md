@@ -1,8 +1,11 @@
 # Open Project follow-ups
 
-## M04 verification · 26 December 2026
+## M04 carry-over after owner closure · 26 December 2026
 
-- [ ] Compare both Windows routes with M03. Profile the constant-input slowdown in [Linux measurement](results/m04.md), including idle dispatch and active order lookup. Record allocations and retained bytes.
+Both [Windows routes](results/m04.md) passed on d7f1943. Retain M01–M03 follow-ups. Use the next scheduled Windows pair after M08 unless an earlier check is warranted.
+
+- [ ] Isolate reference peak RSS +81.17 MiB and 296 → 549 frames over 16.67 ms. Compare terrain residency, upload timing, pacing, Harrow and return_north. Reference streaming work varied. Investigate Meridia crossing_repeat 43 → 110 misses with identical tile and upload counts. Recheck repeated runs and long-session retention.
+- [ ] Profile the constant-input slowdown in [Linux measurement](results/m04.md), including idle dispatch and active order lookup. Record allocations and retained bytes.
 - [ ] Measure combined host and client CPU, frame pacing, tick debt, command and handover percentiles across all four live scales. Stress periodic ties, delayed and lost commands, restart, death, pause and disconnect at each action boundary.
 - [ ] Verify safe return during AI actions, failed credential writes, host recovery and administrative audit. Cover broader control groups and expose consent to players and mission authors. Keep M05 recipient filtering and reliable outcomes separate.
 
