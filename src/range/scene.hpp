@@ -511,6 +511,10 @@ struct Scene : Shapes<SceneOutput> {
     }
     explicit Scene(Layout layout=Layout::depot,bool draw=true)
         : world(layout==Layout::flat ? flatTerrain : layout==Layout::island ? island::surface() : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
+        populate(layout,draw);
+        collision.seal();
+    }
+    void populate(Layout layout,bool draw) {
         visuals=draw;
         if(world.terrain.streamed) visuals=false; // Landscape batches the same boxes for rendering.
         for(auto& b:assets().blocks) box(b.x,b.y-b.h/2,b.z,b.w,b.h,b.d,b.colour,true);

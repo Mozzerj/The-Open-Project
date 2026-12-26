@@ -8,7 +8,6 @@ namespace top::range::lan {
 struct Prediction {
     std::deque<std::pair<int,Input>> pending;
     std::optional<World> level;
-    std::vector<Box> people;
     Vec correction{};
     int remaining{};
     struct Remote { int host; Player start,goal; };
@@ -40,8 +39,7 @@ struct Prediction {
         level->terrain.soil=&state.soil;
         level->truck=state.vehicles.enabled?&state.vehicles.truck:nullptr;
         level->otherVehicles=state.vehicles.others;
-        people.clear();
-        for(auto& body:state.actors.view().bodies) people.push_back(body.hull);
+        auto people=state.actors.view().hulls;
         input.keys&=validKeys&~reset;
         input.selectOptics=input.selectRifle=false;
         m.movementKeys(input);

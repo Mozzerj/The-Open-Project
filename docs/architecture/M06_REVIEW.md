@@ -1,6 +1,6 @@
 # M06 · Spatial queries and collision
 
-26 December 2026 · Proposal for owner discussion at 1190e7c. No implementation authorised yet. [M05](../results/m05.md) remains in verification. [Master §§2, 8, 10, 13](../MASTER_DESIGN.md), [roadmap](../ROADMAP.md), [decisions](DECISIONS.md) and [layout](LAYOUT.md) govern the work.
+26 December 2026 · Reviewed at 1190e7c. The owner approved all six recommendations and fourteen stages. See [implementation and evidence](../results/m06.md). [M05](../results/m05.md) remains in verification. [Master §§2, 8, 10, 13](../MASTER_DESIGN.md), [roadmap](../ROADMAP.md), [decisions](DECISIONS.md) and [layout](LAYOUT.md) govern the work.
 
 ## Evidence
 

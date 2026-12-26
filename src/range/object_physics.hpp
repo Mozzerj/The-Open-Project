@@ -29,7 +29,7 @@ struct ObjectPhysics {
            c.y-next.half.y<world.terrain.ground(c.x,c.z)-.00001f) return true;
         if(next.touches(player.feet,player.eye+.14f) ||
            next.touches(player.camera()-Vec{0,.12f,0},.26f,.15f)) return true;
-        for(auto& b:actors.bodies) if(next.intersects(b.hull)) return true;
+        if(actors.anyHull([&](Box b,size_t){return next.intersects(b);})) return true;
         for(auto& b:world.solids) if(next.intersects(b)) return true;
         for(auto& b:list) if(&b!=&self && next.overlaps(b)) return true;
         return false;
@@ -80,7 +80,7 @@ struct ObjectPhysics {
         for(int i=0;i<int(list.size());++i)
             if(&list[i]!=&o && probe.overlaps(list[i])) return i;
         if(probe.touches(player.feet,player.eye+.14f)) return -2;
-        for(auto& body:actors.bodies) if(probe.intersects(body.hull)) return -2;
+        if(actors.anyHull([&](Box b,size_t){return probe.intersects(b);})) return -2;
         return -1;
     }
     // Inelastic normal impulse on a movable neighbour. The remaining

@@ -89,8 +89,8 @@ struct CrewStep {
     bool vacant(Vec p,int host) const {
         if(!world.clear(p,1.82f)) return false;
         if(host!=Store::player && !player.seated && infantry::length(player.feet-p)<.75f) return false;
-        for(auto& b:actors.view().bodies) if(b.host!=host && World::overlaps(p,b.hull)) return false;
-        return true;
+        auto view=actors.view();
+        return !view.anyHull([&](Box b,size_t i){return World::overlaps(p,b) && view.bodies[i].host!=host;});
     }
     void freight(Action a) {
         auto f=v.body.pose;

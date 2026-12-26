@@ -11,26 +11,10 @@ enum class Detail { hidden,position,exterior,inspect,exam,owner };
 struct Candidates {
     infantry::Body primary;
     std::vector<int> ground;
-    std::vector<Box> bounds;
-    static Box envelope(const infantry::Body& body) {
-        auto p=body.joints.chest.o;
-        Box box{p,p};
-        body.sections([&](const infantry::Section& part){
-            auto centre=part.joint.get().point(part.centre);
-            float r=infantry::length(part.radius)+.001f;
-            auto& a=box.lo; auto& b=box.hi;
-            a={std::min(a.x,centre.x-r),std::min(a.y,centre.y-r),std::min(a.z,centre.z-r)};
-            b={std::max(b.x,centre.x+r),std::max(b.y,centre.y+r),std::max(b.z,centre.z+r)};
-        });
-        return box;
-    }
     void prepare(RangeState& s,const World& w) {
         primary=playerBody(s.player,w,s.inventory);
         primary.subject=!s.health.vitals.awake()?
             (s.health.vitals.life==infantry::Life::dead?Subject::dead:Subject::unconscious):Subject::friendly;
-        bounds.resize(s.actors.size()+2);
-        bounds[0]=envelope(primary);
-        for(auto& body:s.actors.view().bodies) bounds.at(-1-body.host)=envelope(body);
         ground.clear();
         for(int i=0;i<s.inventory.count();++i) if(s.inventory.where(i)==Store::ground) ground.push_back(i);
     }
@@ -111,20 +95,11 @@ struct Audience {
             };
             return awake && (clear(own) || std::any_of(feeds.begin(),feeds.end(),clear));
         };
+        // The independent disclosure check deliberately bypasses all body pruning.
+        if(exhaustive) bodies.envelopes={};
         auto focus=q;
-        if(exhaustive) focus.actors=bodies;
+        focus.actors=bodies;
         auto hit=awake && !m.aboard()?focus.trace(m.camera(),m.gaze(),2.15f):Hit{};
-        if(!exhaustive && awake && !m.aboard()) {
-            infantry::Contact nearest;
-            float limit=2.15f;
-            for(auto& b:bodies.bodies) {
-                auto& body=bodies.visible(b);
-                if(boxEntry(shared->bounds[-1-body.host],own.eye,own.axis,limit)>=0)
-                    body.trace(own.eye,own.axis,0,limit,nearest);
-            }
-            if(nearest && (hit.distance<0 || nearest.distance<hit.distance))
-                hit={nearest.distance,Surface::ordinary,nearest};
-        }
         crate=hit.distance>=0 && hit.surface==Surface::crate;
         nearby.ids.clear(); nearby.soldier=0; nearby.sharedPack=-1;
         if(hit.object>=0 && crate) nearby.add(s.objects[hit.object].host);

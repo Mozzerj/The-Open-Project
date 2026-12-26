@@ -281,7 +281,8 @@ struct RescueStep {
             };
             for(auto& box:world.solids) if(touches(box)) return false;
             for(auto& o:world.dynamic) if(o.touches(p-Vec{0,pad,0},pad*2,pad)) return false;
-            for(auto& body:actors.view().bodies) if(!r.involves(body.host) && touches(body.hull)) return false;
+            auto view=actors.view();
+            if(view.anyHull([&](Box b,size_t i){return touches(b) && !r.involves(view.bodies[i].host);})) return false;
             if(!r.involves(local) && touches({player.feet-Vec{.32f,0,.32f},
                                               player.feet+Vec{.32f,player.eye+.14f,.32f}})) return false;
             return true;

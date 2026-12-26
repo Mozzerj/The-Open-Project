@@ -1,5 +1,5 @@
 // contact_view.hpp and queries.hpp use this file to find the nearest indexed static triangle and its surface type.
-// It uses player.hpp to collect character commands and equipment-dependent movement state.
+// Scene seals ordered batches for stackless traversal. Player supplies the measurement ray.
 #pragma once
 #include "player.hpp"
 #include <cstdint>
@@ -20,6 +20,28 @@ class Sight {
     std::vector<Vec> points;
     std::vector<Surface> surfaces;
     std::vector<Batch> batches;
+    // Keep source order even on exact ties. A miss skips a contiguous subtree,
+    // a hit simply advances to the next node. Leaves cover up to four batches.
+    struct Node { Box bounds; std::size_t end,skip; };
+    std::vector<Node> tree;
+    Box split(std::size_t first,std::size_t end) {
+        auto index=tree.size();
+        tree.emplace_back();
+        auto join=[](Box a,Box b) {
+            return Box{{std::min(a.lo.x,b.lo.x),std::min(a.lo.y,b.lo.y),std::min(a.lo.z,b.lo.z)},
+                       {std::max(a.hi.x,b.hi.x),std::max(a.hi.y,b.hi.y),std::max(a.hi.z,b.hi.z)}};
+        };
+        Box box=batches[first].bounds;
+        if(end-first<=4) {
+            for(auto i=first+1;i<end;++i) box=join(box,batches[i].bounds);
+        } else {
+            auto middle=first+(end-first)/2;
+            auto left=split(first,middle);
+            box=join(left,split(middle,end));
+        }
+        tree[index]={box,end,tree.size()};
+        return box;
+    }
     static float dot(Vec a, Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
     static Vec cross(Vec a, Vec b) {
         return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};
@@ -32,6 +54,7 @@ public:
         batches.reserve(vertices/batchVertices+1);
     }
     void triangle(Vec a,Vec b,Vec c,Surface surface=Surface::ordinary) {
+        if(!tree.empty()) tree.clear();
         if(points.size()%batchVertices==0)
             batches.push_back({{a,a},points.size(),points.size()});
         auto& batch=batches.back();
@@ -45,6 +68,12 @@ public:
         batch.end=points.size();
         surfaces.push_back(surface);
     }
+    void seal() {
+        if(batches.size()<16 || !tree.empty()) return;
+        tree.reserve(batches.size());
+        split(0,batches.size());
+    }
+    std::size_t indexBytes() const { return tree.capacity()*sizeof(Node); }
     std::size_t vertexCount() const { return points.size(); }
     // Slant distance in metres. Match the camera clipping planes.
     float measure(const Player& p) const {
@@ -54,7 +83,17 @@ public:
     float trace(Vec eye,Vec dir,float limit,float minimum=0,Surface* surface=nullptr) const {
         float best=limit;
         bool found=false;
-        for (const auto& batch:batches) {
+        std::size_t node=0,stop=tree.empty()?batches.size():0;
+        for(std::size_t iBatch=0;iBatch<batches.size();) {
+            if(iBatch==stop) {
+                const auto& n=tree[node++];
+                if(boxEntry(n.bounds,eye,dir,best)<0) {
+                    node=n.skip;
+                    iBatch=stop=n.end;
+                } else if(node==n.skip) stop=n.end;
+                continue;
+            }
+            const auto& batch=batches[iBatch++];
             if (boxEntry(batch.bounds,eye,dir,best)<0) continue;
             for (auto i=batch.start;i+2<batch.end;i+=3) {
                 Vec a=points[i],u=points[i+1]-a,v=points[i+2]-a;

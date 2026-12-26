@@ -456,6 +456,8 @@ Keep 100 Hz as a comparison baseline under §2. Validate input, run due and cont
 
 Share immutable definitions. Separate dense frequently used state from uncommon data. Use durable IDs across saves and checked generational handles at runtime. Reuse scratch storage. Compare sparse updates with contiguous passes at high change density, preserving validation and publication guarantees. Prove sleep, wake and elapsed-time work equivalent to active simulation including boundary events.
 
+M06 owner decision · 26 December 2026. Share conservative query bounds at the same committed pose revision. Preserve exact intersections, stable tie order, materials, permissions and current terrain across all packages. Measure index maintenance and scheduling against exhaustive queries. Keep Jolt responsible for its physical bodies. See [spatial evidence](results/m06.md).
+
 ### 13.4 Scheduling
 
 Manage one CPU budget across simulation, presentation, streaming and libraries. Run small work inline. Batch independent work with explicit read and write boundaries, private outputs and stable merges. Keep a serial verification path. Account for waits, contention and backend workers. Avoid blocking compute workers on disk or dependent queued work. Compare under simultaneous hosting and play before changing scheduling.

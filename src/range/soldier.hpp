@@ -103,6 +103,20 @@ struct Body {
         if(kit.rifle>=0) visit(Section{Part::weapon,Region::gear,0,p.weapon,{0,-.093f,.32f},{.038f,.045f,.30f},kit.weaponResistance});
         if(kit.seated) visit(Section{Part::weapon,Region::gear,0,p.weapon,{0,-.20f,.35f},{.025f,.068f,.041f},.18f});
     }
+    // Movement hulls exclude extended limbs and equipment. Enclose each
+    // oriented part separately before rejecting any projectile or focus ray.
+    Box envelope() const {
+        auto p=joints.chest.o;
+        Box box{p,p};
+        sections([&](const infantry::Section& part){
+            auto centre=part.joint.get().point(part.centre);
+            float r=infantry::length(part.radius)+.001f;
+            auto& a=box.lo; auto& b=box.hi;
+            a={std::min(a.x,centre.x-r),std::min(a.y,centre.y-r),std::min(a.z,centre.z-r)};
+            b={std::max(b.x,centre.x+r),std::max(b.y,centre.y+r),std::max(b.z,centre.z+r)};
+        });
+        return box;
+    }
     void trace(Vec origin,Vec dir,float minimum,float& limit,Contact& result) const {
         sections([&](Section s) {
             float t=boxEntry(s.bounds(),s.local(origin-s.joint.get().o),s.local(dir),limit,minimum);
@@ -125,12 +139,28 @@ struct BodyView {
     std::uint64_t world{},revision{};
     // A guest sees the primary body instead of tracing against itself.
     const Body* primary{};
+    std::span<const Box> envelopes{},hulls{};
+    template<class Test> bool anyHull(Test test) const {
+        if(hulls.size()==bodies.size()) {
+            for(size_t i=0;i<hulls.size();++i) if(test(hulls[i],i)) return true;
+        } else {
+            for(size_t i=0;i<bodies.size();++i) if(test(bodies[i].hull,i)) return true;
+        }
+        return false;
+    }
     const Body& visible(const Body& body) const {
         return primary && primary->handle==body.handle ? *primary : body;
     }
-    Contact trace(Vec origin,Vec dir,float limit,float minimum=0) const {
+    Contact trace(Vec origin,Vec dir,float limit,float minimum=0,int ignore=0) const {
         Contact result;
-        for(const Body& body:bodies) visible(body).trace(origin,dir,minimum,limit,result);
+        for(size_t i=0;i<bodies.size();++i) {
+            const auto& body=bodies[i];
+            if(ignore && body.host==ignore) continue;
+            // Guest substitution changes the pose, so never use the replaced bounds.
+            if(envelopes.size()==bodies.size() && (!primary || primary->handle!=body.handle) &&
+               boxEntry(envelopes[i],origin,dir,limit,minimum)<0) continue;
+            visible(body).trace(origin,dir,minimum,limit,result);
+        }
         return result;
     }
 };

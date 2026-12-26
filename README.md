@@ -6,9 +6,9 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 ## Development progress
 
-[![M01 through M04 closed, M05 in verification, M06 through M11 planned](docs/milestones.svg)](docs/PROGRESS.md)
+[![M01 through M04 closed, M05 and M06 in verification, M07 through M11 planned](docs/milestones.svg)](docs/PROGRESS.md)
 
-**M04 passed both Windows routes.** The [M05 verification record](docs/results/m05.md) covers mission visibility, authorised state changes and recovery. Keep LAN tests on trusted networks using matching protocol 7 builds.
+**M04 passed both Windows routes.** The [M05 verification record](docs/results/m05.md) covers mission visibility, authorised state changes and recovery. The [M06 spatial review](docs/results/m06.md) compares moving sight lines, doors and crowded areas. Keep LAN tests on trusted networks using matching protocol 7 builds.
 
 [All 11 milestones](docs/PROGRESS.md) · [Full-size source tree](docs/tree.svg) · [Folder map](docs/FILES.md) · [Planned layout](docs/architecture/LAYOUT.md) · [Latest handover](docs/HANDOVER.md)
 

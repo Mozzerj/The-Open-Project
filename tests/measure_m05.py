@@ -1,5 +1,6 @@
 # Developers run this after build.py --m05. A disposable public mod grows
 # the core roster while the acceptance binary compares identical recipients.
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -10,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SIZES = (3, 32, 100, 200, 256)
 
 
-def run():
-    binary = ROOT / "build" / ("disclosure.exe" if os.name == "nt" else "disclosure")
+@contextmanager
+def trial_rosters():
     definitions = {}
     for count in SIZES:
         team = {"preset": "core.team"}
@@ -28,6 +29,12 @@ def run():
         mod.mkdir()
         package = dict(id="trial", version="1", requires={"core": "1"}, definitions=definitions)
         (mod / "package.json").write_text(json.dumps(package), encoding="utf-8")
+        yield directory
+
+
+def run():
+    binary = ROOT / "build" / ("disclosure.exe" if os.name == "nt" else "disclosure")
+    with trial_rosters() as directory:
         for repeat in range(5):
             for count in (SIZES if repeat % 2 == 0 else reversed(SIZES)):
                 subprocess.run([binary, f"trial.m{count}", directory], cwd=ROOT, check=True)

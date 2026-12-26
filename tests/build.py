@@ -23,7 +23,7 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
-    if name in ("disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "landscape_vk", "Ridge"):
+    if name in ("crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -54,10 +54,11 @@ if __name__ == "__main__":
     parser.add_argument("--m03", action="store_true", help="session isolation, identity and publication sweep")
     parser.add_argument("--m04", action="store_true", help="controller and action authority acceptance")
     parser.add_argument("--m05", action="store_true", help="replication permissions and delta recovery")
+    parser.add_argument("--m06", action="store_true", help="ordered spatial contacts and visibility")
     args = parser.parse_args()
-    if (args.m01 or args.m02 or args.m03 or args.m04 or args.m05) and sum(vars(args).values()) != 1:
+    if (args.m01 or args.m02 or args.m03 or args.m04 or args.m05 or args.m06) and sum(vars(args).values()) != 1:
         parser.error("Run milestone checks separately")
-    if not (args.m01 or args.m03 or args.m04 or args.m05):
+    if not (args.m01 or args.m03 or args.m04 or args.m05 or args.m06):
         run(build("retention", "tests/acceptance/retention.cpp"))
     if args.m02:
         sys.exit(0)
@@ -97,6 +98,11 @@ if __name__ == "__main__":
         flags = ("/DNDEBUG", f"/I{jolt}", jolt/"Jolt.lib") if windows else (
             "-DNDEBUG", "-isystem", jolt, jolt/"libJolt.a")
         run(build("heightfield", "tests/heightfield.cpp", *flags))
+        if args.m06:
+            run(build("extents", "tests/acceptance/extents.cpp"))
+            run(build("sight", "tests/acceptance/sight.cpp"))
+            run(build("crowds", "tests/acceptance/crowds.cpp"))
+            sys.exit(0)
         run(build("range_test", "tests/range.cpp"))
         run(build("content_parity", "tests/content_parity.cpp"))
     run(build("isolation", "tests/acceptance/isolation.cpp"))

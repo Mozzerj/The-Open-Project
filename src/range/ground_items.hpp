@@ -44,7 +44,7 @@ struct GroundItems {
         };
         for(auto& o:queries.objects) if(o.touches(p,.35f,r)) return false;
         for(const auto& box:world.solids) if(overlaps(box)) return false;
-        for(const auto& body:queries.actors.bodies) if(overlaps(body.hull)) return false;
+        if(queries.actors.anyHull([&](Box b,size_t){return overlaps(b);})) return false;
         for(int i=0;i<kit.count();++i) if(kit.where(i)==Store::ground) {
             Vec d=p-kit.placement(i);
             float gap=r+radius(kit.kind(i));

@@ -6,6 +6,8 @@
 
 ![Frame times for M02, M03 and M04 on Windows](frames.svg)
 
+[M06 Linux spatial measurements](results/m06.md) cover one guest update, including observer movement. These CPU timings are separate from Windows frame times.
+
 ## Recorded Windows results
 
 One run per revision on each route, RTX 3060 Ti, driver 2605432832, Vulkan at 1920 × 1080. M04 used MSVC 19.52.37032 x64. The p95 and p99 columns show the time within which 95% and 99% of frames finished. A miss means a recorded frame took longer than 1000/60 ms. The reference includes offscreen work and different presentation modes. Actual display timing was unavailable.

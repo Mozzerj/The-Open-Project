@@ -54,9 +54,7 @@ struct Queries {
         if(auto truck=vehicle ? vehicle : world.truck) test(truck);
         for(auto& other:extra.empty()?world.otherVehicles:extra) test(&other);
         if(!actors.bodies.empty()) {
-            infantry::Contact body;
-            for(auto& candidate:actors.bodies)
-                if(!ignore || candidate.host!=ignore) actors.visible(candidate).trace(origin,dir,minimum,limit,body);
+            auto body=actors.trace(origin,dir,limit,minimum,ignore);
             if(body && (result.distance<0 || body.distance<result.distance))
                 return {body.distance,Surface::ordinary,body};
         }

@@ -1,6 +1,9 @@
 // Standalone collision regression. Include the Jolt adapter here so tests can
 // inspect its private implementation without exposing physics handles to gameplay.
 #include "../src/range/vehicle.cpp"
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/CastResult.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <iostream>
 
 using namespace top::range;
@@ -37,6 +40,20 @@ int main() {
         return physics.rolling.at({x,z}).field->GetPosition(i,j).GetY();
     };
     tick();
+    // A broad box hit can precede the actual surface. Require the exact
+    // body among candidates and compare its height to the authoritative soil.
+    auto probe=[&](float x,float z) {
+        JPH::RayCast ray{{x,10,z},{0,-20,0}};
+        JPH::AllHitCollisionCollector<JPH::RayCastBodyCollector> broad;
+        physics.system.GetBroadPhaseQuery().CastRay(ray,broad);
+        JPH::RayCastResult hit;
+        check(physics.system.GetNarrowPhaseQuery().CastRay(JPH::RRayCast(ray),hit),"Missing Jolt surface");
+        check(std::any_of(broad.mHits.begin(),broad.mHits.end(),[&](auto& b){
+            return b.mBodyID==hit.mBodyID && b.mFraction<=hit.mFraction+.00001f;
+        }),"Broad phase missed exact body");
+        check(std::abs(10-20*hit.mFraction-world.terrain.ground(x,z))<.001f,"Jolt height mismatch");
+    };
+    probe(0,0);
     check(tick()==0 && !workStats.heightSamples,"Idle work");
     write(0,0,{0,10,20,30});
     ++soil.revision;
@@ -59,6 +76,7 @@ int main() {
         for(int j=16;j<=24;++j) for(int i=16;i<=24;++i)
             error=std::max(error,std::abs(height(0,0,i,j)-world.terrain.ground(.1f*i,.1f*j)));
     }
+    probe(2,2);
     std::cout<<"Peak collision error "<<error*1000<<" mm"<<std::endl;
     check(error<.001f,"Repeated compression drift");
     write(1,1,{80});
@@ -71,6 +89,7 @@ int main() {
     check(!physics.rolling.contains({0,0}),"Old patch retained");
     fleet.truck.body.pose.o={0,1,0};
     tick();
+    probe(7,7);
     check(std::abs(height(0,0,70,70)-slope(7,7)+.05f)<.001f,"Streamed rut lost");
     check(soil.restore(clean),"Restore failed");
     tick();

@@ -1,5 +1,11 @@
 # Open Project follow-ups
 
+## M06 verification · 26 December 2026
+
+- [ ] Repeat [spatial tests](results/m06.md) with combined hosting, rendering and sustained terrain edits. Measure individual frame tails, tick debt, allocation peaks, large moving rosters, vehicle fleets and simultaneous sensors. Separate observer movement from gameplay cost. Include the scheduled M08 Windows pair.
+- [ ] Check the hierarchy on future streamed triangle regions when those exist. The current survey callback cannot use a scene triangle tree. Revisit multi-cell indexing and worker dispatch only with consistent total savings on live loads.
+- [ ] Check GCC 14's optimised LAN warning on peer reset in `lan.hpp` with a minimal reproduction. Preserve strict warnings in the repository.
+
 ## M05 verification · 26 December 2026
 
 See the [M05 measurements](results/m05.md). Keep the trusted-private-LAN limit. No routine Windows pair before M08.

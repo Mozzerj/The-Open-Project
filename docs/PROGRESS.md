@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Acceptance criteria](ROADMAP.md) · [Performance](PERFORMANCE.md) · [Open tasks](TODO.md) · [Handover](HANDOVER.md)
 
-![Four closed milestones, M05 in verification and six planned](milestones.svg)
+![Four closed milestones, M05 and M06 in verification and five planned](milestones.svg)
 
 ## What each milestone delivers
 
@@ -15,7 +15,7 @@ The owner closed M01–M04 on 26 December 2026. The milestones differ in scope. 
 | [M03 · Sessions and entities](results/m03.md) | Closed | Isolate sessions, invalidate stale work and check package selection. |
 | [M04 · Character authority](results/m04.md) | Closed | Test competing actions, reconnects and consent to hand over control. Host load and interrupted actions still need coverage. |
 | [M05 · Multiplayer disclosure](architecture/M05_REVIEW.md) | In verification | [Linux evidence and open checks](results/m05.md) for revocation, delivery and rejoining. |
-| M06 · Spatial work | Planned | Compare indexed queries with scans and verify identical contacts. |
+| [M06 · Spatial work](architecture/M06_REVIEW.md) | In verification | [Ordered contacts, sight and moving observers](results/m06.md) with official and modded rosters. |
 | M07 · Persistent world | Planned | Restore weather, terrain edits and regional history across restarts. |
 | M08 · Shared gameplay | Planned | Exercise equipment, injuries, vehicles and damage together. |
 | M09 · Creator and scripts | Planned | Build, export and reload content with the public tools. |
@@ -28,7 +28,7 @@ The owner closed M01–M04 on 26 December 2026. The milestones differ in scope. 
 
 [![Repository groups by file count, with sizes in KiB](map.svg)](FILES.md)
 
-The [layout](architecture/LAYOUT.md) names 154 paths. Nine have documented implementations at those exact paths. Many responsibilities still run elsewhere. For example, [control.hpp](../src/game/characters/control.hpp) implements M04 control while the planned control.cpp remains a placeholder. The tree shows the first scheduled milestone for each file. Zoom in to inspect individual branches.
+The [layout](architecture/LAYOUT.md) names 154 paths. The linked folder inventory is a historical snapshot. Many responsibilities still run elsewhere. For example, [control.hpp](../src/game/characters/control.hpp) implements M04 control while the planned control.cpp remains a placeholder. The tree shows the first scheduled milestone for each file. Zoom in to inspect individual branches.
 
 | Area | Running code or example | Remaining work |
 |---|---|---|

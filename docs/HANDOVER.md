@@ -1,6 +1,6 @@
 # Development handover · 26 December 2026
 
-[M06 research](architecture/M06_REVIEW.md) is ready for discussion. M05 remains in verification. No engine changes or milestone closure in this review.
+**M06 in verification.** The owner approved [all six recommendations and fourteen stages](architecture/M06_REVIEW.md). See [spatial measurements and rollback](results/m06.md) and [open checks](TODO.md). Rebuild peers and native adapters together. Protocol 7 and packages are unchanged. Run `python tests/build.py --m06` and `python tests/measure_m06.py`. M05 remains in verification. Batch routine Windows testing after M08.
 
 The owner accepted the [Phase 14 recommendations](architecture/AUDIT.md). Phase 15 records the [final specification](MASTER_DESIGN.md), [eleven delivery milestones](ROADMAP.md) and [planned source layout](architecture/LAYOUT.md). M01 uses the existing runtime and integrates the first two planned files.
 

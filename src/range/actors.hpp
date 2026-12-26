@@ -84,7 +84,7 @@ struct Medical {
                    dest.hi.z>b.lo.z && dest.lo.y<b.hi.y && dest.hi.y>b.lo.y;
         };
         if(World::overlaps(player.feet,dest)) return false;
-        for(auto& other:view.bodies) if(other.handle!=self && touches(other.hull)) return false;
+        if(view.anyHull([&](Box b,size_t i){return touches(b) && view.bodies[i].handle!=self;})) return false;
         for(auto& box:world.solids) if(touches(box)) return false;
         for(auto& object:world.dynamic) if(object.intersects(dest)) return false;
         auto hip=fall.points[Collapse::hip]+delta;
@@ -153,7 +153,7 @@ class Actors {
     Store store;
     std::vector<Handle> external;
     std::vector<Body> published,scratch;
-    std::vector<Box> bodies,obstacles;
+    std::vector<Box> bodies,obstacles,envelopes;
     std::uint64_t revision{};
     MedicalRoster conditions{};
     // A supplied pool belongs to the host and must outlive this session.
@@ -173,7 +173,10 @@ class Actors {
             return true;
         };
         auto commit=[&](const Store::Row& row,const Body& body) noexcept {
-            published[row.handle.slot]=body;
+            const auto i=row.handle.slot;
+            published[i]=body;
+            bodies[i]=body.hull;
+            envelopes[i]=body.envelope();
         };
         if(!publish_changes(store,std::span<Body>(scratch),derive,commit,workers && store.dirty().size()<=workers->capacity()?workers:nullptr).success)
             throw std::runtime_error("Actor pose stage failed");
@@ -196,7 +199,7 @@ public:
         if(count>cast.size()) throw std::logic_error("Roster and issue plan disagree");
         cast.resize(count);
         published.resize(count); scratch.resize(count);
-        bodies.resize(count); obstacles.resize(count);
+        bodies.resize(count); obstacles.resize(count); envelopes.resize(count);
         restart(inventory);
     }
     // All domains share one generation check. Their compact typed records
@@ -381,7 +384,7 @@ public:
     }
     BodyView view() const {
         if(!active || !count) return {};
-        return {std::span<const Body>(published).first(count),published.front().handle.world,revision};
+        return {std::span<const Body>(published).first(count),published.front().handle.world,revision,nullptr,envelopes,bodies};
     }
     ActorSnapshot snapshot() const {
         ActorSnapshot result{{},active,frozen,pending};
@@ -435,7 +438,6 @@ public:
         if(!active) return world.tick(p,in,{},loadKg);
 
         if(!indexed) lookup.build(orders,view().bodies);
-        for(std::size_t i=0;i<count;++i) bodies[i]=published[i].hull;
         auto& localObstacles=obstacles;
         localObstacles=bodies;
         for(std::size_t i=0;i<count;++i) if(published[i].host==p.passenger)
@@ -493,7 +495,10 @@ public:
                 if(m.gripping()) { intent.keys&=~jump; intent.traverse=false; }
                 intent.keys&=validKeys&~reset;
                 intent.selectOptics=intent.selectRifle=false;
-                obstacles=bodies;
+                // Reuse the player obstacle list. Undo just the self replacement
+                // unless a rescue changed an additional passenger slot.
+                const bool paired=m.rescuing;
+                if(p.passenger || paired) obstacles=bodies;
                 obstacles[body.handle.slot]={p.feet-Vec{.32f,0,.32f},p.feet+Vec{.32f,p.eye+.14f,.32f}};
                 if(m.rescuing) for(std::size_t i=0;i<count;++i) {
                     int host=i==body.handle.slot ? range::Store::player : published[i].host;
@@ -501,6 +506,8 @@ public:
                 }
                 float mass=resetStock ? resetStock->load(true,next.host)*.001f : 0;
                 world.tick(m,intent,std::span<const Box>(obstacles).first(count),mass);
+                if(paired) obstacles=bodies;
+                else obstacles[body.handle.slot]=bodies[body.handle.slot];
                 if(probe && !m.crossing.active()) { next.motion.reset(); return false; }
                 if(world.terrain.soil && m.grounded && !m.seated && world.terrain.soil->profile(m.feet).depth>0)
                     patient.vitals.exertion=saturate(patient.vitals.exertion+.009f*world.terrain.soil->profile(m.feet).drag*
