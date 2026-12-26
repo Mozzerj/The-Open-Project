@@ -45,7 +45,7 @@ struct Pipelines {
         vk::SamplerCreateInfo info;
         info.magFilter=info.minFilter=vk::Filter::eLinear;
         info.mipmapMode=vk::SamplerMipmapMode::eLinear;
-        info.maxLod=8;
+        info.maxLod=10; // Up to a 1024-square terrain layer.
         linear=d.createSamplerUnique(info);
         info.addressModeU=info.addressModeV=info.addressModeW=vk::SamplerAddressMode::eClampToEdge;
         info.maxLod=0;

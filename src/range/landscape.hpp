@@ -23,6 +23,17 @@ struct Patch {
 };
 using Pages=std::map<PatchKey,std::shared_ptr<const Patch>>;
 
+// Keep skirts on fallback boundaries. Equal-resolution neighbours share
+// world samples, including any wear on the seam.
+inline unsigned drawSize(const Pages& pages,PatchKey key,const Patch& page) {
+    unsigned count=unsigned(page.mesh.size());
+    auto [x,z,w,layer]=key;
+    if(!layer && w>=32 && assets().regional && count>=patchVertices &&
+       pages.contains({x-w,z,w}) && pages.contains({x+w,z,w}) &&
+       pages.contains({x,z-w,w}) && pages.contains({x,z+w,w})) count-=4*patchSide*6;
+    return count;
+}
+
 inline auto children(PatchKey p) {
     int w=p.width/2;
     return std::array<PatchKey,4>{{{p.x,p.z,w},{p.x+w,p.z,w},{p.x,p.z+w,w},{p.x+w,p.z+w,w}}};
@@ -234,7 +245,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
 // Re-tessellate touched 2 m quads only. Each source quad has six vertices.
 // Preserve the ground diagonal, road coordinates and shared 10 cm boundary.
 inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil) {
-    bool touched[16][16]{};
+    uint16_t touched[16][16]{};
     bool any=false;
     for(int z=0;z<=32;z+=8) for(int x=0;x<=32;x+=8) {
         int k=soil.address({float(key.x+x),0,float(key.z+z)}).first;
@@ -242,12 +253,18 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
         if(it==soil.tiles.end()) continue;
         for(auto& [index,n]:it->second.nodes) {
             int u=x*10+index%80,v=z*10+index/80;
-            for(int i=u/20-(u%20==0);i<=u/20;++i) for(int j=v/20-(v%20==0);j<=v/20;++j)
-                if(i>=0 && i<16 && j>=0 && j<16) touched[j][i]=any=true;
+            // Mark both owners of boundary samples. An unrefined edge
+            // therefore always lies on the original plane.
+            for(int i=u/5-(u%5==0);i<=u/5;++i) for(int j=v/5-(v%5==0);j<=v/5;++j)
+                if(i>=0 && i<64 && j>=0 && j<64) {
+                    touched[j/4][i/4]|=uint16_t(1u<<((j%4)*4+i%4));
+                    any=true;
+                }
         }
     }
     if(!any) return base;
     auto page=std::make_shared<Patch>();
+    page->mesh.reserve(base->mesh.size()+2400);
     page->error=base->error; page->low=base->low-1; page->high=base->high+.12f;
     for(size_t pos=0;pos<base->mesh.size();pos+=6) {
         auto* source=base->mesh.data()+pos;
@@ -258,10 +275,9 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             page->mesh.insert(page->mesh.end(),source,source+6);
             continue;
         }
-        Vertex grid[21][21];
-        for(int j=0;j<=20;++j) for(int i=0;i<=20;++i) {
+        auto sample=[&](int i,int j) {
+            Vertex q;
             float u=i*.05f,v=j*.05f;
-            auto& q=grid[j][i];
             auto& edge=u>=v?b:d;
             auto blend=[&](Vec s,Vec t,Vec r){return s*(1-std::max(u,v))+t*std::abs(u-v)+r*std::min(u,v);};
             q.pos={a.pos.x+i*.1f,blend(a.pos,edge.pos,c.pos).y,a.pos.z+j*.1f};
@@ -269,12 +285,20 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             auto n=soil.sample(q.pos);
             q.pos.y-=.001f*n.depth;
             float wear=n.wear();
-            q.material=wear>.5f && a.material==23 ? 24 : a.material;
+            // Fraction holds compressed snow in millimetres, preserving the integer layer.
+            q.material=a.material+std::clamp(n.snow,0,900)*.001f;
             q.colour.x*=1-.32f*wear;
-        }
-        for(int j=0;j<20;++j) for(int i=0;i<20;++i) {
-            auto& row=grid[j]; auto& next=grid[j+1];
-            page->mesh.insert(page->mesh.end(),{row[i],next[i+1],row[i+1],row[i],next[i],next[i+1]});
+            return q;
+        };
+        for(int by=0;by<4;++by) for(int bx=0;bx<4;++bx) {
+            int steps=(touched[z/2][x/2] & (1u<<(by*4+bx))) ? 5 : 1;
+            Vertex grid[6][6];
+            for(int j=0;j<=steps;++j) for(int i=0;i<=steps;++i)
+                grid[j][i]=sample(5*bx+i*5/steps,5*by+j*5/steps);
+            for(int j=0;j<steps;++j) for(int i=0;i<steps;++i) {
+                auto& row=grid[j]; auto& next=grid[j+1];
+                page->mesh.insert(page->mesh.end(),{row[i],next[i+1],row[i+1],row[i],next[i],next[i+1]});
+            }
         }
     }
     return page;
@@ -307,7 +331,31 @@ class Landscape {
     std::vector<PatchKey> roots;
     Scratch<std::pair<float,PatchKey>> requests;
     Pages visible,structures,detail;
+    Understory closeCover;
+    void nearby(Vec eye) {
+        float range=assets().detailRange;
+        if(range<=0 || !activeMap().plan.ground.contains(eye.x,eye.z) ||
+           std::abs(eye.y-standHeight(eye.x,eye.z))>range+16) {
+            closeCover.clear();
+            return;
+        }
+        auto distance=[&](int x,int z){return std::hypot(x+4-eye.x,z+4-eye.z);};
+        std::erase_if(closeCover,[&](const auto& row){
+            return distance(row.first.first,row.first.second)>range+14;
+        });
+        int budget=5;
+        int end=int(std::ceil(range/8))+1;
+        for(int r=0;r<=end;++r) for(int j=-r;j<=r;++j) for(int i=-r;i<=r;++i) {
+            if(std::max(std::abs(i),std::abs(j))!=r) continue;
+            int x=8*(int(std::floor(eye.x/8))+i),z=8*(int(std::floor(eye.z/8))+j);
+            if(distance(x,z)>range+6 || closeCover.contains({x,z}) ||
+               !activeMap().plan.ground.contains(x+4,z+4)) continue;
+            if(!budget--) { ++pending; return; }
+            closeCover.emplace(std::pair{x,z},scatterClumps(x,z));
+        }
+    }
     void cover(Vec eye) {
+        nearby(eye);
         int cells=int(std::ceil(std::max(assets().coverRange,assets().rockRange)/64))+1;
         int x=Landmarks::index(eye.x),z=Landmarks::index(eye.z);
         int budget=12;
@@ -363,11 +411,11 @@ class Landscape {
     void warm(const Plan& plan) {
         // One disposable, versioned coarse cache per installation. The input
         // includes every world setting used by the forestry height generator.
-        std::uint64_t version=plan.revision^0x54504c0000000005ull;
+        std::uint64_t version=plan.revision^0x54504c0000000006ull;
         if(assets().regional) {
             version^=assets().seed+1u;
             for(auto& rule:assets().habitats)
-                for(float v:{rule.relief,rule.hummock,rule.spacing})
+                for(float v:{rule.relief,rule.microRelief,rule.hummock,rule.spacing})
                     version=(version^std::bit_cast<std::uint32_t>(v))*1099511628211ull;
         }
         for(float v:{assets().channel,assets().streamWidth,assets().roadStart,assets().bend,
@@ -434,10 +482,13 @@ public:
         stats.oldestJobMs=work.oldestMs;
         stats.cancelledJobs=cancelled;
         stats.residentPages=cache.size()+structures.size()+detail.size()+traffic.size();
+        stats.residentPages+=closeCover.size();
+        for(auto& row:closeCover) stats.visibleMeshBytes+=row.second.capacity()*sizeof(Clump);
         stats.scratchBytes=requests.values.capacity()*sizeof(requests.values.front());
         // Visible shared pointers pin meshes through the draw. Count each page once.
         for(auto& [key,page]:visible) stats.visibleMeshBytes+=page->mesh.capacity()*sizeof(Vertex);
     }
+    const Understory& understory() const {return closeCover;}
     unsigned waiting() const { return pending; }
     const Pages& update(Vec eye,Vec forward,Vec right,float aspect,float focal,float distance,float pixels,float zoom=1.f,const Soil* soil=nullptr) {
         visible.clear();

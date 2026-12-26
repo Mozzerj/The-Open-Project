@@ -44,7 +44,11 @@ struct Meridia {
         float broad=std::lerp(std::lerp(tap(i,j),tap(i+1,j),a),std::lerp(tap(i,j+1),tap(i+1,j+1),a),b);
         // Vary the actual bank silhouette, including the shallow bed.
         float beach=saturate(1-site.bank/30)*saturate(1-std::abs(h-water)/2);
-        return h+exposure*(relief*(broad*(1+beach)+.22f*tap(x,z))+peat(x,z,weights,site.wet));
+        // Short ridges between the broad hummocks. Shared by walking,
+        // suspension, stand roots and every level of the terrain mesh.
+        float micro=weights.sample([&](int k){return assets().habitats[ground.habitats[k]].microRelief;});
+        float ridge=micro*(tap(x+2,z)*.52f+tap(x,z+2)*.48f);
+        return h+exposure*(ridge+relief*(broad*(1+beach)+.22f*tap(x,z))+peat(x,z,weights,site.wet));
     }
     float elevation(int x,int z) const {
         int u=x-plan.origin.x,v=z-plan.origin.z;

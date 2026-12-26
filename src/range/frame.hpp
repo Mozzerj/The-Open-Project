@@ -106,5 +106,7 @@ struct RenderFrame {
     unsigned modelVersion{};
     const island::Pages* scenery{};
     unsigned pending{};
+    const island::Understory* understory{};
+    const Soil* marks{};
 };
 } // namespace top::range

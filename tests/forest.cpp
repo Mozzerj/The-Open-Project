@@ -74,18 +74,50 @@ int main(int argc,char** argv) try {
     {
         gpu::Renderer renderer(&device,scene.mesh,scene.world.forest);
         island::Landscape land;
-        for(std::string label:{"flight","ground","scope"}) {
+        Soil soil;
+        soil.start(scene.world.soilArea);
+        for(std::string label:{"flight","ground","scope","prone","vehicle","travel","verge"}) {
+            if(label=="travel") {
+                for(int j=0;j<45;++j) {
+                    float z=.2f*j;
+                    for(float x:{-.82f,.82f})
+                        soil.submit({{x,0,z},{0,0,1},.66f,.48f,18000,1,.18f});
+                    if(j%3==0) soil.submit({{0,0,z},{0,0,1},.26f,.13f,900,0,.25f});
+                    soil.commit();
+                }
+                if(soil.tiles.empty()) throw std::runtime_error("Missing test contacts");
+                std::cout<<"CONTACT "<<soil.tiles.size()<<" "<<soil.save().size()<<std::endl;
+            }
+            if(label=="verge") {
+                p.feet={-12,scene.world.terrain.ground(-12,0),0};
+                p.eye=.55f;
+                p.pitch=-.36f;
+            }
             if(label=="ground") {p.feet.y-=350; p.pitch=0;}
+            if(label=="prone") {p.eye=.29f;p.pitch=-.24f;}
+            if(label=="vehicle") {p.eye=2.8f;p.pitch=-.48f;}
             p.observing=label=="scope";
             float zoom=p.observing?Player::zoom:1.f;
             auto deadline=ProfileClock::now()+std::chrono::seconds(45);
             do {
-                frame.scenery=&land.update(p.camera(),p.gaze(),p.earAxis(),16.f/9,720/1.24f,10000,3,zoom);
+                frame.scenery=&land.update(p.camera(),p.gaze(),p.earAxis(),16.f/9,720/1.24f,10000,3,zoom,&soil);
                 if(ProfileClock::now()>deadline) throw std::runtime_error("Landscape did not settle");
                 if(land.waiting()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
             } while(land.waiting());
+            frame.understory=&land.understory();
+            frame.marks=&soil;
             renderer.draw(frame,1280,720);
             capture(renderer,label);
+            std::array<uint64_t,4> count{};
+            for(auto& [key,page]:*frame.scenery)
+                count[std::clamp(key.layer,0,3)]+=island::drawSize(*frame.scenery,key,*page)/3;
+            auto stats=renderer.stats(false);
+            std::cout<<"DRAWN "<<label;
+            for(auto v:stats.pageTriangles) std::cout<<" "<<v;
+            std::cout<<" "<<stats.clumpTriangles<<std::endl;
+            std::cout<<"PAGES "<<label;
+            for(auto v:count) std::cout<<" "<<v;
+            std::cout<<" "<<stats.landscapeBytes<<" "<<stats.landscapeUpload<<std::endl;
             for(int i=0;i<5;++i) {
                 auto start=ProfileClock::now();
                 renderer.draw(frame,1280,720);
@@ -93,6 +125,8 @@ int main(int argc,char** argv) try {
                 std::cout<<"DRAW "<<label<<" "<<renderer.stats(false).triangles<<" "<<millisecondsSince(start)<<std::endl;
             }
         }
+        frame.marks=nullptr;
+        frame.understory=nullptr;
         frame.scenery=nullptr;
         p.observing=false;
     }
@@ -104,7 +138,7 @@ int main(int argc,char** argv) try {
     fixture->assets=art;
     BindingScope local(fixture);
     gpu::Renderer renderer(&device,{},grove);
-    p.yaw=0; p.feet={}; p.pitch=.29f;
+    p.eye=1.68f; p.yaw=0; p.feet={}; p.pitch=.29f;
     for(int i=0;i<3;++i) {
         if(i==1) {p.feet={-10.5f,0,-14};p.pitch=.45f;}
         if(i==2) {p.feet={0,0,22};p.pitch=.15f;}

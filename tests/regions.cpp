@@ -162,6 +162,16 @@ int main(int argc,char** argv) {
              <<std::chrono::duration<double>(clock::now()-flightStart).count()<<std::endl;
     auto p=sites[0];
     float base=terrain.ground(p.x,p.z);
+    // Check that close cover uses the same placements after eviction.
+    auto first=scatterClumps(int(p.x),int(p.z));
+    auto second=scatterClumps(int(p.x),int(p.z));
+    check(first.size()==second.size(),"Clump count changed after eviction");
+    for(size_t i=0;i<first.size();++i) {
+        auto& plant=first[i];
+        check(plant.base==second[i].base && plant.rotation==second[i].rotation &&
+              plant.form==second[i].form,"Unstable clump");
+        check(std::abs(plant.base.y-standHeight(plant.base.x,plant.base.z))<.03f,"Detached root");
+    }
     auto before=soil.save().size();
     for(int t=0;t<12;++t) {
         soil.submit({p,{0,0,1},.7f,.55f,80000,1,.2f});
@@ -187,6 +197,14 @@ int main(int argc,char** argv) {
     Soil copy; copy.start(soil.area);
     check(copy.restore(saved) && copy==soil && copy.save()==saved,"Sparse address lost");
     verifyRut(copy);
+    auto mark=copy.sample(p);
+    if(copy.weather.layout && assets().recoveryHours>1) {
+        auto duration=std::int64_t(assets().recoveryHours*Weather::perHour);
+        auto weight=[&](auto elapsed){return mark.flattened(copy.weather.step+elapsed,assets().recoveryHours);};
+        check(weight(0)>weight(duration/2) && weight(duration/2)>0 && weight(duration)==0,
+              "Restored vegetation did not recover");
+    }
+    std::cout<<"Clumps "<<first.size()<<" last contact hour "<<mark.lastPass<<std::endl;
     std::cout<<"PASS "<<seams<<" edge pairs, "<<soil.tiles.size()<<" edited tiles, "
              <<saved.size()-before<<" edit bytes, peak MiB "<<top::peak_resident_bytes()/1048576<<std::endl;
 }

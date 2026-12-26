@@ -179,7 +179,8 @@ public:
         ScopeTime timer{workStats.record};
         active->draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
-                       contacts.stream ? effects.update(contacts,&world.terrain,flow) : empty,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0},width,height);
+                       contacts.stream ? effects.update(contacts,&world.terrain,flow) : empty,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0,
+                       landscape ? &landscape->understory() : nullptr,soil},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {

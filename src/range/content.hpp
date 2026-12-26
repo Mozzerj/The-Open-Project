@@ -832,6 +832,11 @@ struct Mission {
             if(paths.regional) {
                 setting(forest,"clearance_m",paths.clearing,0,12);
                 setting(forest,"ground_cover_m",paths.coverRange,32,256);
+                setting(forest,"clutter_m",paths.detailRange,0,48);
+                setting(forest,"recovery_hours",paths.recoveryHours,0,720);
+                setting(forest,"gravel_depth_m",paths.reliefDepth.x,0,.06);
+                setting(forest,"mud_depth_m",paths.reliefDepth.y,0,.06);
+                setting(forest,"snow_depth_m",paths.reliefDepth.z,0,.06);
                 setting(forest,"rocks_m",paths.rockRange,64,600);
                 for(unsigned i=0;i<26;++i) {
                     auto field=std::string("habitat.")+char('a'+i);
@@ -843,6 +848,8 @@ struct Mission {
                     setting(rec,"grass",h.cover,0,4);
                     setting(rec,"rocks",h.rocks,0,8);
                     setting(rec,"wood",h.wood,0,4);
+                    setting(rec,"micro_relief_m",h.microRelief,0,.15);
+                    setting(rec,"clumps",h.clumps,0,4);
                     setting(rec,"relief_m",h.relief,0,.6);
                     h.exclusion=h.trees==0 && h.cover==0 && h.rocks==0 && h.wood==0;
                     setting(rec,"stone_scale",h.stones,.1,3);

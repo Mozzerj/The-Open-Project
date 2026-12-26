@@ -4,6 +4,84 @@
 #include "meridia.hpp"
 
 namespace top::range::island {
+// One instance is an entire tuft or piece of litter. Use opaque tapered
+// faces so the cost stays proportional to the visible foliage.
+enum GroundForm { tuft,shortTuft,frond,root,grit,groundForms };
+inline Mesh clumpModel(int form) {
+    MeshBuilder out;
+    Scatter rng(form,11,302);
+    int count=form==tuft ? 11 : form==shortTuft ? 4 : form==frond ? 6 : form==root ? 3 : 5;
+    for(int i=0;i<count;++i) {
+        float angle=2.4f*i;
+        Vec d{std::cos(angle),0,std::sin(angle)},s{d.z,0,-d.x};
+        if(form==grit) {
+            auto point=[](int j){float a=(j%5)*1.256637f;return Vec{.081f*std::cos(a),-.012f,.057f*std::sin(a)};};
+            out.tri(point(i),{.013f,.055f,.018f},point(i+1),rgb(0x736e65)*(.76f+.31f*rng.next()));
+        } else if(form==root) {
+            Vec tip=d*(.16f+.23f*rng.next());
+            out.tri(s*.034f,{0,.057f,0},tip,rgb(0x665238));
+            out.tri({0,.057f,0},s*(-.034f),tip,rgb(0x4d412e));
+        } else {
+            bool wide=form==frond;
+            auto base=d*(wide ? .02f : .11f*rng.next());
+            auto end=base+d*(.08f+.15f*rng.next())+Vec{0,.11f+.17f*rng.next(),0};
+            auto side=s*(wide ? .047f : form==shortTuft ? .026f : .015f);
+            if(wide) {
+                Vec mid=(base+end)*.5f+Vec{0,.06f,0};
+                out.tri(base,mid-side,end,rgb(0x59612b));
+                out.tri(base,end,mid+side,rgb(0x71793d));
+            } else out.tri(base-side,base+side,end,rgb(i%3 ? 0x747b40 : 0x908053));
+        }
+    }
+    for(auto& v:out.mesh) v.material=50;
+    return std::move(out.mesh);
+}
+struct Clump {
+    Vec base,rotation;
+    int form;
+};
+using Understory=std::map<std::pair<int,int>,std::vector<Clump>>;
+inline std::vector<Clump> scatterClumps(int x,int z) {
+    std::vector<Clump> result;
+    // Share the same triangular ground interpolation as standHeight, reusing
+    // 25 height queries across up to 256 plants on this 8 metre tile.
+    float h[5][5];
+    for(int j=0;j<5;++j) for(int i=0;i<5;++i) h[j][i]=localNode(x+2*i,z+2*j);
+    Scatter rng(x,z,8109);
+    for(int k=0;k<256;++k) {
+        float u=(k%16+rng.next())*.5f,v=(k/16+rng.next())*.5f;
+        float a=x+u,b=z+v,roll=rng.next(),choice=rng.next(),size=.58f+.76f*rng.next(),angle=rng.next()*6.283185f;
+        auto rule=habitat(a,b,.09f);
+        // Scatter small loose stones on unsealed tracks. No vegetation
+        // may grow on a road and clear strips stay clear.
+        bool track=!rule;
+        if(track) {
+            auto& m=activeMap().plan.ground;
+            float wx=a+m.originX,wz=b+m.originZ;
+            auto cover=m.at(wx,wz).cover;
+            if(cover!=SurfaceType::gravel && cover!=SurfaceType::dirt) continue;
+            rule=&assets().habitats[m.habitat(wx,wz)];
+        }
+        if(rule->exclusion || !rule->clumps) continue;
+        float patch=grove(a,b,2.8f);
+        int form=choice<std::min(.36f,.064f*rule->rocks) ? grit :
+                 choice<.064f*rule->rocks+.11f*rule->litter ? root :
+                 choice>.99f-.34f*rule->shrubs ? frond : tuft;
+        if(track) { form=grit; size*=.55f; }
+        float density=form==tuft ? rule->cover : 1.f;
+        if((track && roll>rule->rocks*.27f) || roll*4>rule->clumps*density*(.14f+1.3f*patch*patch)) continue;
+        int i=int(u*.5f),j=int(v*.5f);
+        float l=u*.5f-i,r=v*.5f-j;
+        float y=h[j][i]*(1-std::max(l,r))+h[j+1][i+1]*std::min(l,r)+
+                (l>=r?h[j][i+1]:h[j+1][i])*std::abs(l-r);
+        Vec p{a,y,b};
+        if(!dry(p)) continue;
+        p.y-=form==tuft || form==frond ? .024f : .004f;
+        result.push_back({p,{size,std::cos(angle),std::sin(angle)},form});
+    }
+    return result;
+}
+
 inline Mesh floorDetail(int i,int j,bool grass) {
     MeshBuilder out;
     if(!grass) {

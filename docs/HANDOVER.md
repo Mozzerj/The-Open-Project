@@ -1,5 +1,7 @@
 # Development handover · 26 December 2026
 
+**Regional terrain.** Bothnia package 6 uses the public [habitat settings](PACKAGES.md#regional-vegetation-and-terrain). See [terrain comparisons](results/terrain-detail.md) for test inputs, captures and pending qualification. Rebuild game and server together. Keep older campaign backups separate because older readers reject timestamped marks. Check ground motion, grass transitions and frame times on the next Windows run.
+
 **Tree rendering.** See [forest tests and results](results/forest.md) for the menu and Bothnia comparison. Both backends now share five detail levels and independent sun views. Include movement through close trees, 4× scope changes, shadows and flight in the next scheduled hardware check. No simulation, package schema, campaign or protocol changes.
 
 **Automatic Windows setup.** Build.bat runs tools/setup-windows.ps1 before the internal compiler script. Reuse installed tools, install missing system dependencies and keep standalone vcpkg local when bootstrapped. See [setup](WINDOWS.md). Pending native checks include a clean Windows build, reuse without downloads, existing SDK without VULKAN_SDK and recovery after an interrupted install.

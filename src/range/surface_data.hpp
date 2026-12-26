@@ -28,6 +28,8 @@ struct RenderStats {
     uint64_t visibleMeshBytes{},queuedBytes{},cancelledJobs{},scratchBytes{},residentPages{};
     double oldestJobMs{};
     uint64_t triangles{};
+    std::array<uint64_t,4> pageTriangles{};
+    uint64_t clumpTriangles{};
     std::array<double,5> passes{};
     double gpuMs=-1,heapMiB=-1;
     void batch(int count,int instances=1) { ++calls; triangles+=uint64_t(count/3)*instances; }
@@ -36,7 +38,7 @@ struct SurfaceData {
     RenderStats counters;
     RenderStats totals() const {
         auto result=counters;
-        for(auto& g:groups) result.trees+=g.visible;
+        for(int i=0;i<treeGroups;++i) result.trees+=groups[i].visible;
         return result;
     }
     // Mip-major RGBA array. Colour and detail are paired for each material.
@@ -69,7 +71,8 @@ struct SurfaceData {
         std::vector<ParticleSprite> placements;
     };
     Forest forest;
-    std::array<Group,treeGroups> groups;
+    static constexpr int instanceGroups=treeGroups+island::groundForms;
+    std::array<Group,instanceGroups> groups;
     using Stand=std::map<std::pair<int,int>,std::vector<unsigned>>;
     std::shared_ptr<const Stand> clusters;
     Forest canopy;
@@ -105,6 +108,13 @@ struct SurfaceData {
             auto part=treeModel(species,i/variants,variant%5);
             groups[i].first=int(all.size());
             groups[i].count=int(part.size());
+            all.insert(all.end(),part.begin(),part.end());
+        }
+        if(assets().regional) for(int i=0;i<island::groundForms;++i) {
+            auto part=island::clumpModel(i);
+            auto& g=groups[treeGroups+i];
+            g.first=int(all.size());
+            g.count=int(part.size());
             all.insert(all.end(),part.begin(),part.end());
         }
         return all;
@@ -238,6 +248,44 @@ struct SurfaceData {
             g.placements.push_back(caster.pose);
         }
     }
+    void placeCover(const RenderFrame& frame,float aspect) {
+        if(!frame.understory || frame.understory->empty()) return;
+        auto& player=frame.player;
+        Vec eye=player.camera(),forward=player.gaze(),right=player.earAxis();
+        float range=assets().detailRange;
+        auto* soil=frame.marks;
+        for(auto& [key,plants]:*frame.understory) {
+            bool changed=soil && !soil->tiles.empty() && soil->versionFor(key.first,key.second,8);
+            for(auto& plant:plants) {
+                Vec d=plant.base-eye;
+                float r2=infantry::dot(d,d);
+                if(r2>=range*range) continue;
+                bool visible=inView(d,forward,right,.62f,aspect,.65f);
+                bool shadow=r2<64 && plant.form!=island::grit;
+                if(!visible && !shadow) continue;
+                int form=plant.form;
+                if(form==island::tuft && r2>100*plant.rotation.x) form=island::shortTuft;
+                Vec root=plant.base;
+                float upright=1;
+                if(changed) {
+                    root.y-=soil->depression(root.x,root.z);
+                    if(form<=island::frond)
+                        upright-=.91f*soil->sample(root).flattened(soil->weather.step,assets().recoveryHours);
+                }
+                Vec pose=plant.rotation;
+                pose.x*=saturate((range-std::sqrt(r2))*5/range);
+                ParticleSprite item{root,pose,{upright,0,0},{},{}};
+                auto& group=groups[treeGroups+form];
+                if(visible) { group.placements.push_back(item); ++group.visible; }
+                if(shadow) shadowTrees[0].push_back({treeGroups+form,item});
+            }
+        }
+        for(auto& c:shadowTrees[0]) if(c.group>=treeGroups) {
+            auto& g=groups[c.group];
+            ++g.casters[0];
+            g.placements.push_back(c.pose);
+        }
+    }
     struct LitVertex { infantry::BodyVertex source; Vec normal; };
     std::vector<LitVertex> staging;
     template<class V>
@@ -257,6 +305,50 @@ struct SurfaceData {
             }
         }
     }
+    // Regional terrain emits ACB, ADC. Only B and D need distinct flat
+    // normals. Rotate triangles so the correct corner provokes each face.
+    static constexpr unsigned quadLimit=16384;
+    static auto quadOrder(bool first) {
+        std::vector<uint16_t> order;
+        order.reserve(6*quadLimit);
+        for(unsigned i=0;i<4*quadLimit;i+=4)
+            for(auto k:first ? std::array{2,0,1,3,1,0} : std::array{0,1,2,1,0,3})
+                order.push_back(uint16_t(i+k));
+        return order;
+    }
+    bool preparePage(island::PatchKey key,const Mesh& mesh) {
+        prepare(std::span<const Vertex>(mesh));
+        if(!assets().regional || key.layer || !key.width || mesh.size()%6 || mesh.size()>quadLimit*6) return false;
+        for(size_t i=0,j=0;i<mesh.size();i+=6,j+=4) {
+            staging[j]=staging[i];
+            staging[j+1]=staging[i+1];
+            staging[j+2]=staging[i+2];
+            staging[j+3]=staging[i+4];
+        }
+        staging.resize(mesh.size()/6*4);
+        return true;
+    }
+    // Landscape retains off-camera pages for sun shadows. Each lens and
+    // cascade tests the actual mesh bounds independently before submission.
+    struct PageBounds {
+        Vec centre{};
+        float radius{};
+        void measure(const Mesh& mesh) {
+            if(mesh.empty()) return;
+            Vec lo=mesh.front().pos,hi=lo;
+            for(auto& v:mesh) {
+                lo.x=std::min(lo.x,v.pos.x); hi.x=std::max(hi.x,v.pos.x);
+                lo.y=std::min(lo.y,v.pos.y); hi.y=std::max(hi.y,v.pos.y);
+                lo.z=std::min(lo.z,v.pos.z); hi.z=std::max(hi.z,v.pos.z);
+            }
+            centre=(lo+hi)*.5f;
+            radius=infantry::length(hi-lo)*.5f+.02f;
+        }
+        template<class Map> bool inSun(Vec sx,Vec sy,const Map& m) const {
+            return std::abs(infantry::dot(centre,sx)-m[0])<=m[2]+radius &&
+                   std::abs(infantry::dot(centre,sy)-m[1])<=m[2]+radius;
+        }
+    };
     static bool casts(island::PatchKey key,Vec at,int layer) {
         float size=key.width ? float(key.width) : float(island::edge);
         float range=(layer ? 256.f : 64.f)+size;
@@ -277,27 +369,37 @@ struct SurfaceData {
         return maps;
     }
     static constexpr int terrainLayers=12;
+    static unsigned terrainSize(size_t bytes) {
+        for(unsigned n:{128,256,512,1024}) if(bytes==n*n*3*terrainLayers) return n;
+        throw std::runtime_error("Invalid terrain atlas dimensions");
+    }
     static std::vector<Byte> terrainPixels() {
         std::ifstream file(assets().terrain,std::ios::binary);
         if(!file) file.open("../"+assets().terrain,std::ios::binary);
-        std::vector<Byte> bytes(128*128*3*8);
+        file.seekg(0,std::ios::end);
+        auto size=file.tellg();
+        file.seekg(0);
+        int side=128;
+        while(side<1024 && size>side*side*3*8) side*=2;
+        if(size!=side*side*3*8) throw std::runtime_error("Expected eight square RGB terrain layers");
+        std::vector<Byte> bytes(side*side*3*8);
         if(!file.read(reinterpret_cast<char*>(bytes.data()),bytes.size()))
             throw std::runtime_error("Missing or incomplete assets/terrain.rgb");
-        // A 128-texel paint mask across a five-metre repeat. Both edges
+        // A paint mask across a five-metre repeat. Both edges
         // meet on the line centre. Pad the row to fit the shared atlas.
-        std::array<Byte,128*3> stripe{};
+        std::vector<Byte> stripe(side*3);
         constexpr Byte edge[]={255,112,24};
-        for(int x=0;x<3;++x) for(int channel=0;channel<3;++channel)
-            stripe[x*3+channel]=stripe[(127-x)*3+channel]=edge[x];
-        bytes.reserve(terrainLayers*stripe.size()*128);
-        for(int y=0;y<128;++y) bytes.insert(bytes.end(),stripe.begin(),stripe.end());
+        for(int x=0;x<3*side/128;++x) for(int channel=0;channel<3;++channel)
+            stripe[x*3+channel]=stripe[(side-1-x)*3+channel]=edge[x*128/side];
+        bytes.reserve(terrainLayers*stripe.size()*side);
+        for(int y=0;y<side;++y) bytes.insert(bytes.end(),stripe.begin(),stripe.end());
         // Proxy relief from existing CC0 photos. Wrap gradients before mip generation.
         for(int source:{0,5,4}) {
             auto sample=[&](int x,int y) {
-                int i=((source*128+(y+128)%128)*128+(x+128)%128)*3;
+                int i=((source*side+(y+side)%side)*side+(x+side)%side)*3;
                 return (bytes[i]+2*bytes[i+1]+bytes[i+2])/4;
             };
-            for(int y=0;y<128;++y) for(int x=0;x<128;++x) {
+            for(int y=0;y<side;++y) for(int x=0;x<side;++x) {
                 int h=sample(x,y);
                 int centre=source==0 ? 110 : source==5 ? 72 : 67;
                 int sx=sample(x-1,y)-sample(x+1,y),sz=sample(x,y-1)-sample(x,y+1);

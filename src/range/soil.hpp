@@ -45,6 +45,13 @@ struct SoilNode {
     // Millimetres and thousandths. Only changed nodes are persisted.
     int depth{},packing{},churn{};
     int snow{}; // Temporary reduction in loose depth (mm). Negative at displaced banks.
+    // One-based weather hour. Zero also decodes pre-vegetation saves.
+    unsigned lastPass{};
+    float flattened(std::int64_t step,float hours) const {
+        if(!lastPass || hours<=0) return 0;
+        double age=double(step)/Weather::perHour-(lastPass-1);
+        return saturate(float(1-age/hours));
+    }
     // Reuse persistent compaction and shear instead of a second trail map.
     float wear() const {return saturate((packing+.5f*churn-100)/680.f);}
     float support(SoilProfile m) const {
@@ -424,6 +431,8 @@ struct Soil {
             float transmitted=pack(at,n,pressure,coverage*p.seconds,p.sliding);
             int displacement=(n.snow-previous)/3;
             int cut=soil.depth ? compress(n,soil,transmitted,coverage*p.seconds,p.sliding) : 0;
+            if(regional() && weather.layout && coverage>.2f && (n.depth || n.packing || n.churn))
+                n.lastPass=unsigned(std::min<std::int64_t>(524287,1+weather.step/Weather::perHour));
             deposit(x,z,n);
             // Part of the displaced volume forms a shoulder. The rest compacts.
             if(cut>=3 || displacement) {
@@ -506,7 +515,8 @@ struct Soil {
         for(auto& [i,n]:t.nodes) {
             if(regional()) {put(k); put(i);}
             else put(k*side*side+i);
-            if(weather.layout) put(unsigned(n.snow+4000));
+            // The existing snow word has 19 unused bits, no larger save records.
+            if(weather.layout) put(unsigned(n.snow+4000) | (n.lastPass<<13));
             put(unsigned(n.depth+110) | (unsigned(n.packing)<<10) | (unsigned(n.churn)<<20));
         }
     }
@@ -554,14 +564,17 @@ struct Soil {
             if(tile>=unsigned(tileCount()) || offset>=side*side || pos+4>bytes.size()) return false;
             int k=int(tile),i=int(offset);
             int snow=0;
+            unsigned pass=0;
             if(area.climate) {
                 if(pos+8>bytes.size()) return false;
                 unsigned v=get();
-                if(v>8000) return false;
+                pass=v>>13;
+                v&=8191;
+                if(v>8000 || (pass && (!regional() || pass>1+next.weather.step/Weather::perHour))) return false;
                 snow=int(v)-4000;
             }
             unsigned raw=get();
-            SoilNode n{int(raw&1023)-110,int((raw>>10)&1023),int(raw>>20),snow};
+            SoilNode n{int(raw&1023)-110,int((raw>>10)&1023),int(raw>>20),snow,pass};
             if(k<fineCount() && !interior(k%area.columns*side+i%side,k/area.columns*side+i/side)) return false;
             if(next.entry(k,i)!=SoilNode{} || n==SoilNode{} ||
                n.packing>1000 || n.churn>1000 || n.depth>910) return false;

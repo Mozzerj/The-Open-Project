@@ -9,7 +9,7 @@ class Renderer : public FrameCommands, private SurfaceData {
     Params u;
     Buffer fixedStore,treesStore;
     Buffer &fixed,&trees;
-    std::array<Buffer,treeGroups> locations;
+    std::array<Buffer,instanceGroups> locations;
     // A forest is immutable for the renderer lifetime. Regional pages have
     // independent residency and must still be evaluated when streaming.
     struct View {
@@ -59,7 +59,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         upload(image,data,std::size_t(w)*h*4);
     }
     void drawBatch(Pass pass,int mode,Buffer* mesh=nullptr,uint32_t count=3,uint32_t first=0,
-                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true) {
+                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true,bool indexed=false) {
         if(!count || !instances) return;
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
@@ -69,7 +69,10 @@ class Renderer : public FrameCommands, private SurfaceData {
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
         counters.batch(count,instances);
-        cmd.draw(count,instances,first,instanceStart);
+        if(indexed) {
+            cmd.bindIndexBuffer(*quadIndex.handle,0,vk::IndexType::eUint16);
+            cmd.drawIndexed(count,1,0,0,0);
+        } else cmd.draw(count,instances,first,instanceStart);
     }
     struct Part { Buffer mesh; uint32_t count{}; };
     struct Tile : Part { uint64_t generation{}; Vec centre{}; };
@@ -129,7 +132,8 @@ class Renderer : public FrameCommands, private SurfaceData {
     std::vector<DrawRegion> regionsToDraw;
     // Each in-flight renderer owns its buffers. start() waits on that
     // renderer's fence before retiring pages or writing any replacement.
-    struct PageBuffer { Buffer mesh; uint32_t count{}; std::weak_ptr<const island::Patch> source; };
+    Buffer quadIndex;
+    struct PageBuffer { PageBounds bounds; Buffer mesh; bool indexed{}; uint32_t count{}; std::weak_ptr<const island::Patch> source; };
     std::map<island::PatchKey,PageBuffer> scenery;
     bool sceneryChanged{};
     void stream(const RenderFrame& f) {
@@ -142,13 +146,22 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(added || it->second.source.lock()!=page) {
                 it->second.source=page;
                 sceneryChanged=true;
-                it->second.count=uint32_t(page->mesh.size());
-                geometry(it->second.mesh,std::span<const Vertex>(page->mesh));
-                counters.landscapeUpload+=page->mesh.size()*sizeof(LitVertex);
+                it->second.bounds.measure(page->mesh);
+                it->second.indexed=preparePage(key,page->mesh);
+                if(it->second.indexed && !quadIndex.capacity) {
+                    auto indices=quadOrder(true);
+                    quadIndex.upload(host,indices.data(),indices.size()*2,vk::BufferUsageFlagBits::eIndexBuffer);
+                    counters.landscapeUpload+=indices.size()*2;
+                }
+                auto bytes=staging.size()*sizeof(LitVertex);
+                it->second.mesh.upload(host,staging.data(),bytes);
+                counters.landscapeUpload+=bytes;
             }
+            it->second.count=island::drawSize(*f.scenery,key,*page);
             ++counters.landscapeTiles;
             counters.landscapeBytes+=it->second.mesh.capacity;
         }
+        counters.landscapeBytes+=quadIndex.capacity;
     }
     // Split regular 2 m ground into 64 m draws. Keep incomplete cells (road
     // cuts) at native resolution. Always retain every outer edge sample.
@@ -216,21 +229,27 @@ class Renderer : public FrameCommands, private SurfaceData {
                       coarse ? region.coarse : region.start,nullptr,1,nullptr,0,bindGround);
             bindGround=false;
         }
+        Vec sx=infantry::unit(infantry::cross({0,1,0},u.sun)),sy=infantry::cross(u.sun,sx);
         for(auto& [key,buffer]:scenery) {
-            if(pass==Pass::shadow && !casts(key,u.eye,u.layer)) continue;
-            drawBatch(pass,mode,&buffer.mesh,buffer.count,0,nullptr,1,nullptr,0,bindGround);
+            if(pass==Pass::shadow) {
+                if(!casts(key,u.eye,u.layer) || !buffer.bounds.inSun(sx,sy,u.maps[u.layer])) continue;
+            } else {
+                if(!inView(buffer.bounds.centre-u.eye,u.forwardDir,u.rightDir,u.halfFovTan,u.aspect,buffer.bounds.radius)) continue;
+                counters.pageTriangles[key.width ? key.layer : 3]+=buffer.count/3;
+            }
+            drawBatch(pass,mode,&buffer.mesh,buffer.count,0,nullptr,1,nullptr,0,bindGround,buffer.indexed);
             bindGround=false;
         }
-        if(forest) for(int i=0;i<treeGroups;++i) {
+        if(forest) for(int i=0;i<instanceGroups;++i) {
             auto& g=groups[i];
             int cascade=pass==Pass::shadow ? u.layer : -1;
+            if(cascade<0 && i>=treeGroups) counters.clumpTriangles+=uint64_t(g.count/3)*g.visible;
             drawBatch(pass==Pass::shadow ? Pass::branches : pass,mode,&trees,g.count,g.first,
                       nullptr,g.instances(cascade),&locations[i],g.offset(cascade));
         }
         drawBatch(pass,mode,&actors,actorCount);
         for(auto& b:batches)
             drawBatch(pass,mode,&b.part->mesh,b.part->count,0,nullptr,b.count,&transforms,b.first);
-        Vec sx=infantry::unit(infantry::cross({0,1,0},u.sun)),sy=infantry::cross(u.sun,sx);
         bool firstTile=true;
         for(auto& tile:tiles) {
             // 8 m squares with the full soil displacement envelope.
@@ -282,7 +301,8 @@ class Renderer : public FrameCommands, private SurfaceData {
     }
     void textures() {
         auto pixels=rgbaPixels(terrainPixels());
-        terrain.create(host,rgba,128,128,Usage::eTransferSrc,terrainLayers,8);
+        auto side=terrainSize(pixels.size()/4*3);
+        terrain.create(host,rgba,side,side,Usage::eTransferSrc,terrainLayers,std::bit_width(side));
         upload(terrain,pixels.data(),pixels.size());
         if(forest) {
             auto maps=treePixels();
@@ -358,7 +378,8 @@ public:
             lastView=current;
             ScopeTime timerScope{workStats.visibility};
             place(current.eye,current.forward,current.right,current.aspect,current.sun,current.zoom);
-            for(int i=0;i<treeGroups;++i) {
+            placeCover(f,current.aspect);
+            for(int i=0;i<instanceGroups;++i) {
                 auto& list=groups[i].placements;
                 if(!list.empty()) locations[i].upload(host,list.data(),list.size()*sizeof(ParticleSprite));
             }
@@ -370,6 +391,7 @@ public:
         u.sceneExposure=f.lighting.exposure;
         u.waves=f.lighting.waves;
         u.weatherMap=f.lighting.weatherMap;
+        u.reliefDepth=assets().reliefDepth;
         for(size_t i=0;i<f.lighting.seasons.size();++i) {
             auto sample=f.lighting.seasons[i];
             u.seasonData[i]={sample.x,sample.y,sample.z,0};

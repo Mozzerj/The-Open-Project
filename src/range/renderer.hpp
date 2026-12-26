@@ -17,7 +17,7 @@ using UInt = unsigned;
  F(const Byte*,GetString,UInt) F(UInt,GetError) \
  F(void,Viewport,int,int,int,int) F(void,Enable,UInt) F(void,Disable,UInt) \
  F(void,BlendFunc,UInt,UInt) F(void,DepthMask,Byte) \
- F(void,Clear,UInt) F(void,DrawArrays,UInt,int,int) \
+ F(void,Clear,UInt) F(void,DrawElements,UInt,int,UInt,const void*) F(void,DrawArrays,UInt,int,int) \
  F(void,DrawArraysInstanced,UInt,int,int,int) F(void,VertexAttribDivisor,UInt,UInt) \
  F(UInt,CreateShader,UInt) F(void,ShaderSource,UInt,int,const char* const*,const int*) \
  F(void,CompileShader,UInt) F(void,GetShaderiv,UInt,UInt,int*) \
@@ -59,13 +59,14 @@ class Renderer : private SurfaceData {
         DrawArraysInstanced(kind,start,count,instances);
     }
     UInt portraitVao{},portraitBuffer{};
-    UInt treeVao{},treeMesh{},treeLocations[treeGroups]{};
+    UInt treeVao{},treeMesh{},treeLocations[instanceGroups]{};
     void drawTrees(int cascade) {
         if(!forest) return;
         BindVertexArray(treeVao);
-        for(int i=0;i<treeGroups;++i) {
+        for(int i=0;i<instanceGroups;++i) {
             auto& g=groups[i];
             if(!g.instances(cascade)) continue;
+            if(cascade<0 && i>=treeGroups) counters.clumpTriangles+=uint64_t(g.count/3)*g.visible;
             BindBuffer(0x8892,treeLocations[i]);
             for(UInt j=0;j<3;++j)
                 VertexAttribPointer(4+j,3,0x1406,0,sizeof(ParticleSprite),reinterpret_cast<void*>(g.offset(cascade)*sizeof(ParticleSprite)+j*sizeof(Vec)));
@@ -111,8 +112,15 @@ class Renderer : private SurfaceData {
     Score cachedScore{};
     int deviation{},pose{},status{},lowReady{},ignition{};
     int injuries{},anchor{},scroll{},scale{},instrument{},lens{},muzzleFlash{},muzzleDepth{};
-    struct TerrainDraw { UInt array{},data{}; int count{}; std::weak_ptr<const island::Patch> source; };
+    UInt quadIndex{};
+    struct TerrainDraw { PageBounds bounds; bool indexed{}; UInt array{},data{}; int count{}; std::weak_ptr<const island::Patch> source; };
     std::map<island::PatchKey,TerrainDraw> scenery;
+    void drawPage(const TerrainDraw& tile) {
+        if(tile.indexed) {
+            DrawElements(triangles,tile.count,0x1403,nullptr);
+            counters.batch(tile.count);
+        } else batch(triangles,0,tile.count);
+    }
     void stream(const island::Pages* pages) {
         std::erase_if(scenery,[&](auto& item){
             if(pages && pages->contains(item.first) && item.second.source.lock()==pages->at(item.first)) return false;
@@ -126,18 +134,30 @@ class Renderer : private SurfaceData {
             if(added) {
                 auto& target=it->second;
                 target.source=page;
-                target.count=int(page->mesh.size());
+                target.bounds.measure(page->mesh);
+                target.indexed=preparePage(key,page->mesh);
                 GenVertexArrays(1,&target.array);
                 BindVertexArray(target.array);
                 GenBuffers(1,&target.data);
                 BindBuffer(0x8892,target.data);
-                uploadSurface(std::span<const Vertex>(page->mesh),0x88E4);
+                BufferData(0x8892,staging.size()*sizeof(LitVertex),staging.data(),0x88E4);
+                if(target.indexed) {
+                    if(!quadIndex) {
+                        GenBuffers(1,&quadIndex);
+                        BindBuffer(0x8893,quadIndex);
+                        auto indices=quadOrder(false);
+                        BufferData(0x8893,indices.size()*2,indices.data(),0x88E4);
+                        counters.landscapeUpload+=indices.size()*2;
+                    } else BindBuffer(0x8893,quadIndex);
+                }
                 layout();
-                counters.landscapeUpload+=page->mesh.size()*sizeof(LitVertex);
+                counters.landscapeUpload+=staging.size()*sizeof(LitVertex);
             }
+            it->second.count=int(island::drawSize(*pages,key,*page));
             ++counters.landscapeTiles;
-            counters.landscapeBytes+=page->mesh.size()*sizeof(LitVertex);
+            counters.landscapeBytes+=(it->second.indexed?page->mesh.size()/6*4:page->mesh.size())*sizeof(LitVertex);
         }
+        if(quadIndex) counters.landscapeBytes+=quadLimit*12;
         BindVertexArray(vao);
     }
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
@@ -250,7 +270,8 @@ class Renderer : private SurfaceData {
         ActiveTexture(0x84C6);
         GenTextures(1,&terrainMaps);
         BindTexture(arrayTarget,terrainMaps);
-        TexImage3D(arrayTarget,0,0x8051,128,128,terrainLayers,0,0x1907,0x1401,bytes.data());
+        auto side=terrainSize(bytes.size());
+        TexImage3D(arrayTarget,0,0x8051,side,side,terrainLayers,0,0x1907,0x1401,bytes.data());
         TexParameteri(arrayTarget,0x2801,0x2703);
         TexParameteri(arrayTarget,0x2800,0x2601);
         GenerateMipmap(arrayTarget);
@@ -402,7 +423,7 @@ public:
             BindBuffer(0x8892,treeMesh);
             uploadSurface(std::span<const Vertex>(models),0x88E4);
             layout();
-            GenBuffers(treeGroups,treeLocations);
+            GenBuffers(instanceGroups,treeLocations);
             for(UInt i:{4u,5u,6u}) { EnableVertexAttribArray(i); VertexAttribDivisor(i,1); }
         }
         GenVertexArrays(1,&bodyVao);
@@ -453,12 +474,13 @@ public:
         DeleteTextures(1,&terrainMaps);
         DeleteTextures(1,&shadow);
         stream(nullptr);
+        if(quadIndex) DeleteBuffers(1,&quadIndex);
         DeleteVertexArrays(1,&portraitVao);
         DeleteBuffers(1,&portraitBuffer);
         if(treeVao) {
             DeleteVertexArrays(1,&treeVao);
             DeleteBuffers(1,&treeMesh);
-            DeleteBuffers(treeGroups,treeLocations);
+            DeleteBuffers(instanceGroups,treeLocations);
         }
         DeleteVertexArrays(1,&spriteVao);
         DeleteBuffers(1,&spriteBuffer);
@@ -505,7 +527,8 @@ public:
         auto at=p.camera();
         if(forest) {
             place(at,p.gaze(),p.earAxis(),float(width)/height,frame.lighting.sunlight(),p.observing ? Player::zoom : 1.f);
-            for(int i=0;i<treeGroups;++i) {
+            placeCover(frame,float(width)/height);
+            for(int i=0;i<instanceGroups;++i) {
                 auto& list=groups[i].placements;
                 BindBuffer(0x8892,treeLocations[i]);
                 BufferData(0x8892,list.size()*sizeof(ParticleSprite),list.data(),0x88E0);
@@ -516,6 +539,8 @@ public:
         Uniform1f(GetUniformLocation(program,"sceneExposure"),frame.lighting.exposure);
         auto waves=frame.lighting.waves;
         Uniform3f(GetUniformLocation(program,"waves"),waves.x,waves.y,waves.z);
+        auto depth=assets().reliefDepth;
+        Uniform3f(GetUniformLocation(program,"reliefDepth"),depth.x,depth.y,depth.z);
         auto region=frame.lighting.weatherMap;
         Uniform3f(GetUniformLocation(program,"weatherMap"),region.x,region.y,region.z);
         if(region.z>0) Uniform3fv(GetUniformLocation(program,"seasonData[0]"),24,&frame.lighting.seasons[0].x);
@@ -524,6 +549,7 @@ public:
         if(frame.lamps.count) Uniform3fv(GetUniformLocation(program,"lampData[0]"),
                                        frame.lamps.count*3,&frame.lamps.vectors.front().x);
         Regions maps=regions(at,sun);
+        Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         if(counters.landscapeUpload || upload || present!=movingShadow || cachedMaps!=maps || cachedSun!=sun) {
             movingShadow=present;
             cachedSun=sun;
@@ -539,9 +565,9 @@ public:
                 Uniform1i(GetUniformLocation(program,"layer"),i);
                 Clear(depth_bit);
                 batch(triangles,0,vertices);
-                for(auto& [key,tile]:scenery) if(casts(key,at,i)) {
+                for(auto& [key,tile]:scenery) if(casts(key,at,i) && tile.bounds.inSun(sx,sy,maps[i])) {
                     BindVertexArray(tile.array);
-                    batch(triangles,0,tile.count);
+                    drawPage(tile);
                 }
                 BindVertexArray(vao);
                 drawTrees(i);
@@ -596,8 +622,10 @@ public:
             Uniform1i(mode,1);
             batch(triangles,0,vertices);
             for(auto& [key,tile]:scenery) {
+                if(!inView(tile.bounds.centre-at,look,axis,.62f/zoom,float(width)/height,tile.bounds.radius)) continue;
+                counters.pageTriangles[key.width ? key.layer : 3]+=tile.count/3;
                 BindVertexArray(tile.array);
-                batch(triangles,0,tile.count);
+                drawPage(tile);
             }
             BindVertexArray(vao);
             drawTrees(-1);

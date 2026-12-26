@@ -10,6 +10,7 @@ layout(location=3) in vec3 pattern;
 // Fabric coordinates and soil wear vary across a triangle. Face colour,
 // material ID and the posed normal stay constant.
 smooth out vec4 surfaceDetail;
+smooth out float compressed;
 layout(location=9) in vec3 faceNormal;
 flat out vec3 surfaceNormal;
 
@@ -125,6 +126,7 @@ void main(){
     surfaceNormal=faceNormal;
     colour=tint;
     kind=int(material);
+    compressed=fract(material)/.09;
     if(kind==39) surfaceDetail.xyz=tint;
     // Packed terrain carries snow/water/soil, no contact occlusion channel.
     if(material==13.5) surfaceDetail=vec4(tint,0.);
@@ -142,7 +144,16 @@ void main(){
         surfaceNormal=sign(determinant(basis))*(basis*faceNormal);
     }
 #endif
-    if(kind>=40){
+    if(kind==50){
+        mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
+        placed.xz=rotation*placed.xz;
+        placed.y*=velocity.x;
+        placed=centre+variation.x*placed;
+        surfaceNormal.xz=rotation*surfaceNormal.xz;
+        surfaceNormal.xz*=velocity.x;
+        colour=tint*(.87+.16*variation.y);
+        kind=17;
+    } else if(kind>=40){
         surfaceDetail=vec4(tint.xy,float(kind-40)*2.,tint.z);
         if(kind>=43) surfaceDetail.x=(.01+.98*tint.x+velocity.x)*.25;
         colour=vec3(variation.x*.09+.91);
@@ -177,6 +188,7 @@ flat in vec3 colour;
 flat in int kind;
 flat in vec2 particleInfo;
 smooth in vec4 surfaceDetail;
+smooth in float compressed;
 flat in vec3 surfaceNormal;
 
 uniform vec3 eye;
@@ -196,6 +208,7 @@ uniform bool woodland;
 uniform float airDensity;
 uniform float sceneExposure;
 uniform vec3 weatherMap;
+uniform vec3 reliefDepth;
 uniform float overcast;
 uniform vec3 waves;
 uniform vec3 seasonData[24];
@@ -394,8 +407,8 @@ vec3 linearColour(vec3 x){
 // angles and keep the footprint of the unshifted surface throughout the search.
 vec3 groundRelief(inout vec2 pos,vec2 dx,vec2 dy,vec3 v,float dist,float layer,float scale,float depth){
     float strength=1.-smoothstep(5.,15.,dist);
-    if(strength>0.){
-        int steps=int(mix(5.,14.,1.-abs(v.y)));
+    if(strength>0. && depth>0.){
+        int steps=int(mix(3.,10.,(1.-abs(v.y))*strength));
         vec2 stride=v.xz*(strength*depth/max(.28,abs(v.y))/float(steps));
         float previous=1.;
         for(int i=0;i<=steps;++i){
@@ -704,6 +717,9 @@ void main(){
         puddle=1.-foam;
     }
     bool seasonal=weatherMap.z>0.;
+    vec4 weatherHere=vec4(0.);
+    if(seasonal && (kind==13 || (kind>=20 && kind<32) || kind==34 || kind==35 || kind==38))
+        weatherHere=surfaceWeather(world.xz);
     if(kind==13 || kind==38){
         float snow=kind==38 ? smoothstep(.60,.90,n.y)*smoothstep(-.84,.10,world.y) : surfaceDetail.x;
         if(seasonal) snow=0.;
@@ -762,6 +778,10 @@ void main(){
         puddle=seasonal ? 0. : smoothstep(.29,.76,surfaceDetail.y+.42*(.45-mud.r))*(1.-cover);
         albedo*=1.-.48*puddle;
     }
+    if(kind==17 && weatherMap.z>0.){
+        vec4 season=surfaceWeather(world.xz);
+        albedo=mix(albedo*(1.-.24*season.x),vec3(.72,.78,.81),season.y*smoothstep(.12,.88,n.y));
+    }
     if(kind==18) albedo=vec3(.74,.59,.32);
     if(kind==16 || kind==19){
         vec3 cement=groundMap(p,dx,dy,.3,0);
@@ -782,7 +802,44 @@ void main(){
         int k=kind-20;
         float cover=colour.g<0. ? 0. : moss[k];
         materialRoughness=grain[k];
-        albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
+        // Blend depth before marching so roads and habitat boundaries
+        // share one search. Mips use the undisturbed world footprint.
+        float fine=1.-smoothstep(11.,24.,dist);
+        float variation=1.;
+        float feather=max(.018,.55*fwidth(surfaceDetail.x));
+        if(fine>0.){
+            const vec3 weights[12]=vec3[12](vec3(0),vec3(0),vec3(1,0,0),vec3(.8,0,0),
+                vec3(.6,0,0),vec3(.3,.5,0),vec3(0,1,0),vec3(0,.7,0),vec3(.6,0,0),
+                vec3(0,0,1),vec3(0),vec3(.45,0,0));
+            vec3 w=weights[k];
+            if(colour.g>=2.){
+                int id=int(colour.g)-2;
+                vec2 uv=smoothstep(vec2(.08),vec2(.92),surfaceDetail.xy);
+                w=mix(mix(weights[id%16],weights[(id/16)%16],uv.x),
+                      mix(weights[(id/256)%16],weights[(id/4096)%16],uv.x),uv.y);
+            } else if(colour.g<0.){
+                int id=int(surfaceDetail.z+.5)-1;
+                float d=abs(surfaceDetail.x),width=1.+surfaceDetail.y;
+                w=mix(w,weights[id/16],1.-smoothstep(width-feather,width+feather,d));
+                w=mix(w,weights[id%16],1.-smoothstep(1.-feather,1.+feather,d));
+            }
+            w=mix(w,vec3(0,0,1),smoothstep(.04,.7,weatherHere.y-compressed));
+            float depth=dot(w,reliefDepth)*(1.-clamp(weatherHere.w,0.,1.));
+            if(depth>.0001){
+                float layer=w.z>.5 ? 9. : w.y>.5 ? 10. : 11.;
+                vec3 g=groundRelief(p,dx,dy,normalize(view),dist,layer,1.18,depth);
+                float gain=fine*min(1.,depth*50.);
+                if(dist<6.){
+                    vec3 chips=groundMap(vec2(-p.y,p.x),vec2(-dx.y,dx.x),vec2(-dy.y,dy.x),3.7,layer);
+                    float focus=1.-smoothstep(1.,6.,dist);
+                    g.rg+=.52*focus*(chips.rg-.5);
+                    variation+=.26*gain*focus*(chips.b-.5);
+                }
+                n=normalize(n+vec3(g.r-.5,0.,g.g-.5)*(.76*gain));
+                variation+=.32*gain*(g.b-.5);
+            }
+        }
+        if(colour.g<2.) albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
         if(colour.g>=2.) {
             int ids=int(colour.g)-2;
             vec2 uv=smoothstep(vec2(.08),vec2(.92),surfaceDetail.xy);
@@ -803,12 +860,14 @@ void main(){
             int pairId=int(surfaceDetail.z+.5)-1;
             int centre=pairId%16, shoulder=pairId/16;
             float d=abs(surfaceDetail.x);
-            float feather=max(.018,.55*fwidth(surfaceDetail.x));
+
             vec3 road=groundMap(p,dx,dy,.39,float(layers[centre]))*tint[centre];
             vec3 edge=groundMap(p,dx,dy,.39,float(layers[shoulder]))*tint[shoulder];
             float width=1.+surfaceDetail.y;
-            albedo=mix(albedo,edge,1.-smoothstep(width-feather,width+feather,d));
-            albedo=mix(albedo,road,1.-smoothstep(1.-feather,1.+feather,d));
+            float edgeWeight=1.-smoothstep(width-feather,width+feather,d);
+            float roadWeight=1.-smoothstep(1.-feather,1.+feather,d);
+            albedo=mix(mix(albedo,edge,edgeWeight),road,roadWeight);
+            materialRoughness=mix(mix(materialRoughness,grain[shoulder],edgeWeight),grain[centre],roadWeight);
         }
         if(colour.g<2. && k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
         if(colour.g<2. && k==10) albedo=mix(albedo,vec3(.54,.65,.72),.43);
@@ -817,7 +876,7 @@ void main(){
             vec3 mossColour=groundMap(p,dx,dy,.62,3.)*vec3(.89,.93,.52);
             albedo=mix(albedo,mossColour,cover*smoothstep(.22,.62,group));
         }
-        albedo*=1.-surfaceDetail.w;
+        albedo*=variation*(1.-surfaceDetail.w);
     }
     if(kind==1){
         vec3 grass=groundMap(p,dx,dy,.18,3)*vec3(.68,.91,.52);
@@ -835,14 +894,14 @@ void main(){
         albedo*=.77+.23*smoothstep(0.,.5,world.y);
     }
     if(seasonal && (kind==13 || (kind>=20 && kind<32) || kind==34 || kind==35 || kind==38)){
-        vec4 w=surfaceWeather(world.xz);
+        vec4 w=weatherHere;
         float level=smoothstep(.92,.999,n.y);
         // Water highlights low, level patches. A dry regional budget cannot
         // reveal the old fixed wet-road mask after a summer dry spell.
         float basin=(kind==13 || kind==35) ? surfaceDetail.y : 0.;
         float relief=groundMap(p,dx,dy,.27,4.).r;
         float pooled=level*w.z*smoothstep(.26,.68,.67-relief+basin*.57);
-        float printDepth=(kind==13 || kind==35) ? surfaceDetail.x : 0.;
+        float printDepth=(kind==13 || kind==35) ? surfaceDetail.x : (kind>=20 && kind<32 ? compressed : 0.);
         float snow=smoothstep(.02,.86,w.y-printDepth+.42*(.45-relief))*smoothstep(.42,.9,n.y);
         snow*=smoothstep(0.,.14,w.y);
         albedo*=1.-.22*w.x-.22*pooled;

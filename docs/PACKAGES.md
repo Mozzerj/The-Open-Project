@@ -756,6 +756,8 @@ and so on. A habitat definition supports these numeric settings.
 | grass, wood | 0–4 | Understory and deadwood abundance |
 | rocks | 0–8 | Boulder abundance |
 | relief_m | 0–0.6 | Local terrain variation in metres |
+| micro_relief_m | 0–0.15 | Short ridges on the physical 2 m grid. Defaults to 0. |
+| clumps | 0–4 | Close cover density multiplier. Defaults to 1. Zero disables this layer. |
 
 Unbound letters use neutral multipliers and 0.12 m relief. Species
 follow the forest preset unless the habitat supplies spruce, pine,
@@ -764,6 +766,18 @@ clearance_m controls road setback, ground_cover_m controls grass and
 twig distance and rocks_m controls boulders and timber distance.
 The shipped example uses 2.4, 115 and 300 metres respectively.
 Collision and saved ground edits are independent of draw distance.
+
+The vegetation preset also accepts the following optional fields. Use the same preset links for bundled maps and mods. Changing physical relief affects the whole session. Start a fresh mission when changing a map profile.
+
+| Field | Range | Default | Purpose |
+| --- | --- | --- | --- |
+| clutter_m | 0–48 | 22 | Close instance radius in metres. Zero disables it. |
+| recovery_hours | 0–720 | 24 | Time for crushed tufts to rise on the weather clock. Zero disables flattening. |
+| gravel_depth_m | 0–0.06 | 0.018 | Dry relief scale in metres |
+| mud_depth_m | 0–0.06 | 0.033 | Wet relief scale in metres |
+| snow_depth_m | 0–0.06 | 0.012 | Snow relief scale in metres |
+
+Use small depths. These offsets move texture samples and have no collision thickness. For deeper features use the physical surface. The terrain resource accepts eight square RGB8 layers of equal side length, 128, 256, 512 or 1024 texels, in the [stock layer order](../assets/README.md). Both backends derive relief and mip levels at load. Doubling a side multiplies texture memory by four. The shipped source remains 128.
 
 ## Shore and wetland settings
 
