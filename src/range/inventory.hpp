@@ -5,6 +5,7 @@
 
 namespace top::range {
 struct Inventory : Equipment {
+    friend struct StateArchive;
     friend struct lan::Packet;
     static constexpr int none=-1,roundTicks=25;
     InventoryAction work{};

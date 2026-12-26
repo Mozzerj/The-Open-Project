@@ -12,12 +12,13 @@ namespace {
 // Keep scheduling on the simulation clock. Startup handlers can register more
 // timers without mutating the set being dispatched during the current tick.
 constexpr char bootstrap[]=R"JS(
-((saved,initialTick) => {
+((saved,initialTick,campaign) => {
   "use strict";
   for (const key of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"])
     delete globalThis[key];
   delete Math.random;
-  const events = [], timers = [];
+  const events = [], timers = [], handlers=Object.create(null);
+  let registering=true;
   const parse=JSON.parse, stringify=JSON.stringify;
   const data=saved?parse(saved):{values:{},objective:""};
   if (!data || !data.values || typeof data.values!=="object" || Array.isArray(data.values) ||
@@ -31,15 +32,23 @@ constexpr char bootstrap[]=R"JS(
     throw Error("Invalid mission random state");
   let first=true, tick=initialTick, flags=0, objective=data.objective, changed=true, lastVehicle=0, lastScore=0;
   function add(list, event) {
+    if(campaign && list===events && !registering) throw Error("Register campaign events at module load");
     if (typeof event.fn !== "function" || events.length + timers.length >= 1024)
       throw Error("Expected a callback within the 1024 handler limit");
     list.push(event);
   }
-  function timer(seconds, repeat, fn) {
+  function timer(seconds, repeat, callback, argument) {
+    const name=typeof callback==="string"?callback:null;
+    if(campaign && !name) throw Error("Campaign timer requires a named mission.handler");
+    const fn=name?handlers[name]:callback;
+    if(name && !fn) throw Error("Missing mission handler "+name);
+    const payload=argument===undefined?null:parse(stringify(argument));
     if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 31536000)
       throw RangeError("Invalid timer in seconds");
     const ticks = Math.max(1,Math.round(seconds*100));
-    add(timers, {due:tick+ticks, period:repeat?ticks:0, fn});
+    if(campaign && registering && data.resume) return;
+    add(timers, {due:tick+ticks, period:repeat?ticks:0, fn,name,payload});
+    if(campaign) changed=true;
     nextDue=Math.min(nextDue,tick+ticks);
   }
   function set(bit,value) {
@@ -104,8 +113,13 @@ constexpr char bootstrap[]=R"JS(
       if (![x,z,radius].every(Number.isFinite) || radius<=0) throw RangeError("Invalid zone");
       add(events,{type:"zone",x,z,radius,inside:false,fn});
     },
-    every(seconds,fn) { timer(seconds,true,fn); },
-    after(seconds,fn) { timer(seconds,false,fn); },
+    handler(name,fn) {
+      if(!registering || typeof name!=="string" || !name.length || name.length>96 ||
+         typeof fn!=="function" || Object.hasOwn(handlers,name)) throw Error("Invalid or duplicate mission handler");
+      handlers[name]=fn;
+    },
+    every(seconds,fn,arg) { timer(seconds,true,fn,arg); },
+    after(seconds,fn,arg) { timer(seconds,false,fn,arg); },
     setInfantry(value) { set(0,value); },
     setFrozen(value) { set(2,value); },
     objective(text) {
@@ -116,13 +130,28 @@ constexpr char bootstrap[]=R"JS(
   });
   Object.defineProperty(globalThis,"mission",{value:api});
   return (now,x,y,z,score,vehicle) => {
+    if(registering && campaign && data.resume) {
+      const r=data.resume;
+      if(events.length!==r.inside.length) throw Error("Campaign event definitions changed");
+      events.forEach((e,i)=>{if(e.type==="zone") e.inside=r.inside[i];});
+      first=false; lastScore=r.score; lastVehicle=r.vehicle;
+      for(const t of r.timers) {
+        if(!Number.isSafeInteger(t.due) || !Number.isSafeInteger(t.period) || t.period<0 ||
+           !handlers[t.name]) throw Error("Invalid or missing saved timer "+t.name);
+        add(timers,{...t,fn:handlers[t.name]});
+        nextDue=Math.min(nextDue,t.due);
+      }
+    }
+    registering=false;
     tick=now;
+    if(campaign && (score!==lastScore || vehicle!==lastVehicle)) changed=true;
     const state=Object.freeze({seconds:now/100,x,y,z,score,vehicle});
     for(let i=0,n=events.length;i<n;i++) {
       const e=events[i];
       if(e.type==="zone") {
         const inside=(x-e.x)**2+(z-e.z)**2 <= e.radius**2;
         if(inside && !e.inside) e.fn(state);
+        if(campaign && e.inside!==inside) changed=true;
         e.inside=inside;
       } else if((e.type==="start" && first) || (e.type==="score" && score!==lastScore) ||
                 (e.type==="vehicle" && vehicle!==lastVehicle)) e.fn(state);
@@ -140,10 +169,18 @@ constexpr char bootstrap[]=R"JS(
           timer.due+=timer.period;
           nextDue=Math.min(nextDue,timer.due);
         } else { timers.splice(i--,1); n--; }
-        timer.fn(state);
+        if(campaign) changed=true;
+        timer.fn(state,parse(stringify(timer.payload)));
       }
     }
-    const result=[flags,changed?objective:null,changed?stringify(streamCount?{values,objective,streams}:{values,objective}):null,routes];
+    let snapshot=null;
+    if(changed) {
+      const out=streamCount?{values,objective,streams}:{values,objective};
+      if(campaign) out.resume={score,vehicle,inside:events.map(e=>!!e.inside),
+        timers:timers.map(({name,due,period,payload})=>({name,due,period,payload}))};
+      snapshot=stringify(out);
+    }
+    const result=[flags,changed?objective:null,snapshot,routes];
     routes=[];
     flags=0; changed=false;
     return result;
@@ -205,8 +242,8 @@ struct MissionScript::Engine {
         if(JS_IsException(factory.v)) fail(program);
         Value data{ctx,JS_NewStringLen(ctx,saved.data(),saved.size())};
         if(JS_IsException(data.v)) fail(program);
-        JSValue args[]={data.v,JS_NewFloat64(ctx,tick)};
-        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,2,args);
+        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign)};
+        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,3,args);
         if(JS_IsException(dispatch)) fail(program);
         Value module{ctx,JS_Eval(ctx,program.source.c_str(),program.source.size(),"main.js",JS_EVAL_TYPE_MODULE)};
         if(JS_IsException(module.v)) fail(program);

@@ -22,6 +22,7 @@ Input controls;
 int stanceWheel{};
 InventoryMenu inventoryMenu;
 bool review=false, pip=true, muted=false;
+bool manualSave=false;
 bool reloadPreview=false,allowFlight=false,scriptPreview=false;
 FreeCamera flight;
 bool running=true, focused=false, captured=false, restart=true;
@@ -108,6 +109,10 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
         if(!(data&(1L<<30))) { fullscreen=!fullscreen; display(window); restart=true; }
         return 0;
     }
+    if(shell::campaignSlot && msg==WM_KEYDOWN && key==VK_F11) {
+        if(!(data&(1L<<30))) manualSave=true;
+        return 0;
+    }
     if(scriptPreview && (msg==WM_KEYDOWN || msg==WM_SYSKEYDOWN) && key==VK_F10) {
         if(!(data&(1L<<30))) reloadPreview=true;
         return 0;
@@ -173,7 +178,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                     closeInventory();
                 } else if(key==VK_TAB) capture(window,false);
                 else if(key==VK_F8 && !(data&(1L<<30))) controls.testInjury=true;
-                else if(key==VK_F9) { inventoryMenu={}; controls.keys=reset; SetCursor(nullptr); }
+                else if(key==VK_F9 && !shell::campaignSlot) { inventoryMenu={}; controls.keys=reset; SetCursor(nullptr); }
                 return 0;
             case WM_SETCURSOR:
                 if(LOWORD(data)==HTCLIENT) {
@@ -283,7 +288,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                     if (key==VK_F6) controls.toggleFreeze=!controls.toggleFreeze;
                     if (key==VK_F7) controls.toggleInfantry=!controls.toggleInfantry;
                     if (key==VK_F8) controls.testInjury=true;
-                    if (key==VK_F9) controls.keys|=reset;
+                    if (key==VK_F9 && !shell::campaignSlot) controls.keys|=reset;
                 }
             }
             return 0;
@@ -516,11 +521,23 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     allowFlight=FreeCamera::allowed(shell::player,shell::preview,!shell::endpoint.empty(),mission.noclip);
     flight.maximum=FreeCamera::normal*mission.flightMultiplier;
     scriptPreview=shell::preview && bool(mission.script);
-    MissionProgress progress(shell::player && !shell::preview &&
+    const bool host=shell::endpoint=="host";
+    const bool canSave=shell::player && !shell::preview && (shell::endpoint.empty() || host);
+    auto profile=mission.selectCampaign(scene.world,canSave && shell::campaignSlot ?
+        std::to_string(shell::campaignSlot):"",host);
+    Campaign campaign(profile,mission.id);
+    MissionProgress progress(!campaign.enabled() && shell::player && !shell::preview &&
         (shell::endpoint.empty() || shell::endpoint=="host") ? mission.script.get() : nullptr);
     if(!progress.saved().empty()) scene.world.initialProgress=std::make_shared<const std::string>(progress.saved());
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh,interactiveCapture(shell::player,metrics));
     auto& simulation=local.simulation;
+    simulation.resume(campaign);
+    if(shell::duplicateSlot && campaign.enabled()) {
+        auto target=std::to_string(shell::campaignSlot%9+1);
+        simulation.duplicate(campaign,mission.id,(host?"host-":"solo-")+target);
+        MessageBoxW(window,(L"Copied to slot "+shell::wide(target)).c_str(),L"Campaign",MB_OK);
+        return;
+    }
 #ifdef TOP_NETWORK
     if(!shell::endpoint.empty()) simulation.network=std::make_unique<lan::Session>(library,mission,shell::endpoint);
 #endif
@@ -563,6 +580,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
                 auto now=Clock::now();
                 require(simulation.pump(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),idle),"LAN tick");
                 last=now;
+                simulation.save(campaign);
                 progress.publish(simulation.progress(),simulation.ticks()*.01);
                 Sleep(5);
             }
@@ -590,6 +608,8 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
             continue;
         }
         progress.publish(simulation.progress(),simulation.ticks()*.01);
+        simulation.save(campaign,manualSave);
+        manualSave=false;
         bool pending=simulation.actors().pending;
         Viewport view(client.right,client.bottom);
         local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,
@@ -635,6 +655,8 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     std::cout<<"Range score shots="<<simulation.weapon().shots<<" hits="<<simulation.score().count
              <<" points="<<simulation.score().total<<std::endl;
     if(shell::player) {
+        simulation.save(campaign,true);
+        campaign.finish();
         progress.publish(simulation.progress(),simulation.ticks()*.01,true);
         return;
     }
@@ -680,6 +702,13 @@ int main(int argc,char** argv) try {
     std::filesystem::current_path(std::filesystem::path(shell::executable()).parent_path());
     if(argc==1) return shell::Menu{}.run();
     shell::preview=scene=="--preview";
+    if(scene=="--session" && argc>=7 && std::string_view(argv[argc-3])=="--slot") {
+        std::string number=argv[argc-2];
+        if(number.size()!=1 || number[0]<'1' || number[0]>'9') throw std::runtime_error("Invalid campaign slot");
+        shell::campaignSlot=number[0]-'0';
+        shell::duplicateSlot=std::string_view(argv[argc-1])=="copy";
+        argc-=3;
+    }
 #ifdef TOP_NETWORK
     if(scene=="--session" && argc==5) shell::endpoint=argv[4];
 #endif

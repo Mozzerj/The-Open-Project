@@ -331,6 +331,8 @@ public:
     bool enabled{};
     bool operator==(const VehiclePhysics& b) const { return enabled==b.enabled && truck==b.truck && others==b.others; }
     void prepare(const World&);
+    std::string suspensionState() const;
+    void restoreSuspension(const std::string& saved);
     void step(const World&,DriveInput,std::span<const Box> people);
 };
 }

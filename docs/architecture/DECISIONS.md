@@ -83,7 +83,7 @@ All rows are RECOMMENDED for investigation. None selects a permanent dependency.
 | O22, O23, O24 | [§12](../MASTER_DESIGN.md) approved. Embedded JavaScript, direct map queries, editable mission-owned functions, external code editors and local preview only. Exact signatures remain open. |
 | O25 | [§10](../MASTER_DESIGN.md) approved. GameNetworkingSockets is the preferred candidate. Validate release, identity, compensation window and rates |
 | O26 | RESOLVED exclusion of after-action replay, statistics recording and debriefing. Retain diagnostic checks only |
-| O27 | OPEN. Full mission recovery required. No implicit transfer of state between distinct missions |
+| O27 | [M07](M07_REVIEW.md) requires isolated campaign slots, locked dependencies, validated copies and no implicit state transfer across missions. Full recovery remains under verification. |
 | O28 | RESOLVED distribution direction. Personal repositories, conditional Workshop, no mod browser |
 | O29, O30 | OPEN. Specific rosters and variants, assisted climbing, special breaching and radio capture are unselected |
 | O31, O32, O33, O34 | OPEN. Licence, standalone fee, third-party and contributor terms and governance require separate decisions |

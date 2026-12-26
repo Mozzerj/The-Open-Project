@@ -1,8 +1,8 @@
 # M07 · Persistent world
 
-26 December 2026 · Discussion proposal at 3ea986e. [Master §§4.8, 5, 10, 13](../MASTER_DESIGN.md) and the [world review](WORLD_REVIEW.md) establish campaign behaviour. Storage, scheduling and the rollout below await agreement. No save conversion or implementation in this review.
+26 December 2026 · The owner approved the six recommendations and eighteen stages reviewed at b4b7200. [Master §§4.8, 5, 10, 13](../MASTER_DESIGN.md) and the [world review](WORLD_REVIEW.md) establish campaign behaviour. See [implementation limits and evidence](../results/m07.md).
 
-## Current limits
+## Starting point
 
 [Windows](../../src/range/windows.cpp) and [dedicated](../../src/range/server.cpp) publish [mission progress](../../src/range/mission_progress.hpp) by mission and schema. The [script snapshot](../../src/range/mission_script.cpp) can retain declared values, an objective and random streams. The callback queue, zone history, physical world and crew relationships need explicit restoration. Distinguish session credentials from persistent game identity. Never export credentials with a campaign.
 
@@ -30,7 +30,7 @@ A compact file alone cannot prevent a weather hitch. At 100 Hz a single simulati
 5. **Trial SQLite behind the save interface.** One local database per campaign, one bounded writer. Compare [rollback journal transactions](https://sqlite.org/atomiccommit.html) against full files and [WAL](https://sqlite.org/wal.html) with equivalent durability. Start with rollback journalling and full synchronisation. WAL adds checkpoint work and companion files. Measure stalls and physical writes before selection. Bundle a pinned build only if licensing, Windows/Linux builds, recovery and performance pass. Store versioned changed records and tombstones, indexed by identity or region. Retain two verified generations and independent validated backup for file-level loss. Test the [backup API](https://sqlite.org/backup.html) for explicit forks. Never duplicate the database by copying a live main file alone.
 6. **Recover without surprises.** Keep five simulation minutes and clean shutdown as campaign defaults. Coalesce redundant automatic requests, preserve manual requests and expose failures. Keep edits made during a write dirty. Restore a validated previous generation on damage and report its time. A package mismatch needs resolution, never silent downgrade. Migrate copies only. Freeze offline by default. Optional environmental catch-up advances weather and permitted recovery only. Retain mission-defined cleanup and protect live references. Rejoining guests receive only M05-authorised data.
 
-## Proposed order
+## Approved order
 
 1. Freeze current progress, weather, terrain, replay and LAN fixtures. Add a repeatable campaign baseline with timings and byte counts.
 2. Specify public campaign modes, package locks, versioned provider records, IDs and compatibility errors.

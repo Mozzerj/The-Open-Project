@@ -8,6 +8,7 @@
 #include "../changes.hpp"
 #include "../engine/public/queries.hpp"
 
+namespace top::range { struct StateArchive; }
 namespace top::range::infantry {
 // Scenario identities are persistent across resets and diagnostic runs.
 // Handles and derived pose revisions are local to one live world.
@@ -148,6 +149,7 @@ struct Medical {
 using MedicalRoster=std::vector<Medical>;
 
 class Actors {
+    friend struct top::range::StateArchive;
     using Store=Entities<Soldier>;
     std::vector<Placement> cast;
     Store store;

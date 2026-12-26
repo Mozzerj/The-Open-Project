@@ -6,6 +6,8 @@
 
 ![Frame times for M02, M03 and M04 on Windows](frames.svg)
 
+[M07 campaign measurements](results/m07.md) separate cold weather updates, checkpoint capture, disk activity and restore.
+
 [M06 Linux spatial measurements](results/m06.md) cover one guest update, including observer movement. These CPU timings are separate from Windows frame times.
 
 ## Recorded Windows results

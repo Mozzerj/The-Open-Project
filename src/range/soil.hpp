@@ -90,7 +90,21 @@ struct Soil {
     };
     SoilArea area;
     Weather weather;
-    std::set<std::uint64_t> prints;
+    // Group signed snow marks by climate cell, including split border tiles.
+    // The index is derived, rebuilt on load and never saved as history.
+    std::map<int,std::set<std::uint64_t>> prints;
+    std::int64_t environmentTicks{};
+    void indexSnow(int k,int i,int before,int after) {
+        if(!weather.layout || bool(before)==bool(after)) return;
+        auto p=position(k,i);
+        int cell=weather.layout->index(p.x,p.z);
+        auto id=std::uint64_t(k)*side*side+i;
+        if(after) prints[cell].insert(id);
+        else if(auto it=prints.find(cell);it!=prints.end()) {
+            it->second.erase(id);
+            if(it->second.empty()) prints.erase(it);
+        }
+    }
     void start(const SoilArea& source) {
         area=source;
         weather.begin(area.climate);
@@ -141,7 +155,7 @@ struct Soil {
     std::vector<ContactPatch> pending;
     unsigned revision{};
     bool operator==(const Soil& other) const {
-        return area==other.area && weather==other.weather && tiles==other.tiles && revision==other.revision;
+        return environmentTicks==other.environmentTicks && area==other.area && weather==other.weather && tiles==other.tiles && revision==other.revision;
     }
     int key(int x,int z) const { return x/side+(z/side)*area.columns; }
     int index(int x,int z) const { return x%side+side*(z%side); }
@@ -227,7 +241,7 @@ struct Soil {
         }
         auto old=entry(tile,offset);
         if(n==old) return;
-        if(n.snow) prints.insert(std::uint64_t(tile)*side*side+offset);
+        indexSnow(tile,offset,old.snow,n.snow);
         storeNode(tile,offset,n);
         int x=offset%side,z=offset/side;
         if(old.depth!=n.depth && regional()) {
@@ -314,7 +328,7 @@ struct Soil {
         if(!interior(x,z)) return;
         auto old=node(x,z);
         if(value==old) return;
-        if(value.snow) prints.insert(key(x,z)*side*side+index(x,z));
+        indexSnow(key(x,z),index(x,z),old.snow,value.snow);
         int owner=key(x,z);
         storeNode(owner,index(x,z),value);
         for(int dz=0;dz<=(z%side==0);++dz) for(int dx=0;dx<=(x%side==0);++dx) {
@@ -429,27 +443,42 @@ struct Soil {
     void advanceWeather(std::int64_t tick) {
         if(!weather.layout) return;
         auto& m=*weather.layout;
-        auto target=std::int64_t(m.clock.elapsed(tick)*Weather::perHour);
+        auto target=std::int64_t(m.clock.elapsed(tick+environmentTicks)*Weather::perHour);
+        if(weather.step>=target) return;
+        // Keep runoff in chronological order. A mark only shrinks, so summing
+        // each rounded loss is equivalent to applying every intermediate step.
+        struct Loss {int cell; float snow; int mm;};
+        std::vector<Loss> losses;
+        losses.reserve(prints.size());
+        for(auto& group:prints) losses.push_back({group.first,weather.cells[group.first].snow,0});
         while(weather.step<target) {
-            auto old=weather.cells;
             weather.advance();
-            for(auto it=prints.begin();it!=prints.end();) {
-                int k=*it/(side*side),i=*it%(side*side);
-                auto at=position(k,i);
-                int region=m.index(at.x,at.z);
+            for(auto& loss:losses) {
+                auto snow=weather.cells[loss.cell].snow;
+                auto delta=std::abs((snow-loss.snow)*m.snowRatio);
+                loss.mm=snow<.01f ? 4000 : std::min(4000,loss.mm+int(std::round(std::min(4000.f,delta))));
+                loss.snow=snow;
+            }
+        }
+        for(auto loss:losses) if(loss.mm) {
+            // record can erase the last index in this cell.
+            auto group=prints.find(loss.cell);
+            if(group==prints.end()) continue;
+            auto& ids=group->second;
+            for(auto it=ids.begin();it!=ids.end();) {
+                auto id=*it++;
+                bool last=it==ids.end();
+                int k=int(id/(side*side)),i=int(id%(side*side));
                 auto n=entry(k,i);
-                auto& w=weather.cells[region];
-                float delta=(w.snow-old[region].snow)*m.snowRatio;
-                int remaining=w.snow<.01f ? 0 : std::max(0,std::abs(n.snow)-int(std::round(std::abs(delta))));
+                int remaining=std::max(0,std::abs(n.snow)-loss.mm);
                 n.snow=n.snow<0 ? -remaining : remaining;
                 record(k,i,n);
-                if(!remaining) it=prints.erase(it);
-                else ++it;
+                if(last) break;
             }
         }
     }
     // Sparse little-endian records, versioned against the authored layout.
-    std::vector<std::uint8_t> save() const {
+    std::vector<std::uint8_t> saveHeader() const {
         std::vector<std::uint8_t> bytes;
         auto put=[&](unsigned v) { for(unsigned i=0;i<4;++i) bytes.push_back(std::uint8_t(v>>(8*i))); };
         if(weather.layout) {
@@ -461,13 +490,21 @@ struct Soil {
         put(area.x); put(area.z); put(area.columns); put(area.rows);
         for(auto type:area.surfaces) put(unsigned(type));
         put(revision);
-        for(auto& [k,t]:tiles) for(auto& [i,n]:t.nodes) {
+        return bytes;
+    }
+    void saveTile(std::vector<std::uint8_t>& bytes,int k,const Tile& t) const {
+        auto put=[&](unsigned v) { for(unsigned i=0;i<4;++i) bytes.push_back(std::uint8_t(v>>(8*i))); };
+        for(auto& [i,n]:t.nodes) {
             if(regional()) {put(k); put(i);}
             else put(k*side*side+i);
             if(weather.layout) put(unsigned(n.snow+4000));
             put(unsigned(n.depth+110) | (unsigned(n.packing)<<10) | (unsigned(n.churn)<<20));
         }
-        put(0xffffffffu);
+    }
+    std::vector<std::uint8_t> save() const {
+        auto bytes=saveHeader();
+        for(auto& [k,t]:tiles) saveTile(bytes,k,t);
+        bytes.insert(bytes.end(),4,0xff);
         return bytes;
     }
     bool restore(std::span<const std::uint8_t> bytes) {

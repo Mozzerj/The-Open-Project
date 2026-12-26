@@ -9,6 +9,8 @@
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
 #include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/StateRecorderImpl.h>
+#include "../engine/world/coordinates.hpp"
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
@@ -83,6 +85,12 @@ struct RigidWorld {
         auto it=ground.bedEdits.find(key);
         const Soil::BedEdit empty{};
         const auto& edit=it==ground.bedEdits.end() ? empty : it->second;
+        // A fresh, untouched field already has its authored samples. Uploading
+        // them again on restore changes Jolt quantisation on pristine slopes.
+        if(patch.field && !patch.revision && !edit.revision) {
+            patch.epoch=ground.restoreEpoch;
+            return false;
+        }
         bool reset=!patch.field || patch.epoch!=ground.restoreEpoch;
         if(!reset && patch.revision==edit.revision) return false;
         int x=0,z=0,width=size,height=size;
@@ -314,7 +322,7 @@ struct RigidWorld {
         RefConst<Shape> shell;
         Body* chassis{};
         Ref<VehicleConstraint> suspension;
-        float kg{};
+        float kg{},fuelAtWeigh{};
         Vec centre{};
 
         std::array<float,8> grip{};
@@ -333,7 +341,7 @@ struct RigidWorld {
                 }
                 if(id==world.sector) return true;
                 // Streamed cells also contain buildings. Reject their roofs.
-                auto cell=world.groundCells.find({int(std::floor(p.x/64)),int(std::floor(p.z/64))});
+                auto cell=world.groundCells.find(regionAt(p.x,p.z));
                 return cell!=world.groundCells.end() && cell->second==id &&
                        std::abs(world.terrainSource->ground(p.x,p.z)-p.y)<.08f;
             }
@@ -356,6 +364,7 @@ struct RigidWorld {
             if(std::abs(v.mass-kg)<.1f && infantry::length(v.centre-centre)<.0001f) return;
             centre=v.centre;
             kg=v.mass;
+            fuelAtWeigh=float(v.fuel);
             RefConst<Shape> shifted=new OffsetCenterOfMassShape(shell,j(centre)-shell->GetCenterOfMass());
             system.GetBodyInterface().SetShape(chassis->GetID(),shifted,true,EActivation::Activate);
             // Dry shell plus payload point masses about the loaded centre.
@@ -368,7 +377,7 @@ struct RigidWorld {
                 point.Translate(j(p-centre));
                 props.mInertia+=point.mInertia;
             };
-            load(float(v.fuel)*.83f,{0,0,-1});
+            load(fuelAtWeigh*.83f,{0,0,-1});
             if(v.walkingKg) load(v.walkingKg,v.walkingCentre);
             load(v.freightKg,{0,.55f,-1.55f});
             for(int i=0;i<v.spec().capacity;++i) load(v.loads[i],v.spec().seats[i]-Vec{0,.46f,0});
@@ -539,6 +548,60 @@ void VehiclePhysics::prepare(const World& w) {
     if(!enabled || runtime) return;
     static Registry registry;
     runtime=std::make_unique<RigidWorld>(w);
+}
+
+// Record only the stable ordered rigs. Streaming creates transient Jolt IDs,
+// so rebuild the surrounding terrain and proxies from the restored world.
+std::string VehiclePhysics::suspensionState() const {
+    if(!runtime || runtime->rigs.empty()) return {};
+    StateRecorderImpl stream;
+    // Preserve the previous substep duration used for constraint warm starting.
+    runtime->system.SaveState(stream,EStateRecorderState::Global);
+    for(auto& rig:runtime->rigs) {
+        // A small fuel change can be below the mass rebuild threshold.
+        // Recreate the actual mounted inertia before restoring impulses.
+        stream.Write(rig->kg);
+        stream.Write(rig->centre);
+        stream.Write(rig->fuelAtWeigh);
+        rig->chassis->SaveState(stream);
+        rig->suspension->SaveState(stream);
+        stream.Write(rig->stalled);
+        stream.Write(rig->grip);
+    }
+    return stream.GetData();
+}
+void VehiclePhysics::restoreSuspension(const std::string& saved) {
+    if(saved.empty()) return;
+    if(!runtime || !runtime->rigs.empty()) throw std::runtime_error("Expected fresh vehicle physics");
+    for(size_t i=0;i<size();++i) {
+        auto rig=std::make_unique<RigidWorld::Rig>(*runtime);
+        rig->mount(at(i));
+        runtime->rigs.push_back(std::move(rig));
+    }
+    if(saved.size()!=suspensionState().size()) throw std::runtime_error("Vehicle state layout mismatch");
+    StateRecorderImpl stream;
+    stream.WriteBytes(saved.data(),saved.size());
+    stream.Rewind();
+    if(!runtime->system.RestoreState(stream)) throw std::runtime_error("Invalid physics clock");
+    size_t index=0;
+    for(auto& rig:runtime->rigs) {
+        auto mounted=at(index++);
+        float fuel{};
+        stream.Read(mounted.mass);
+        stream.Read(mounted.centre);
+        stream.Read(fuel);
+        mounted.fuel=fuel;
+        rig->kg=0;
+        rig->weigh(mounted);
+        rig->chassis->RestoreState(stream);
+        rig->suspension->RestoreState(stream);
+        stream.Read(rig->stalled);
+        stream.Read(rig->grip);
+        BodyID id=rig->chassis->GetID();
+        runtime->system.GetBodyInterface().NotifyShapeChanged(id,rig->chassis->GetShape()->GetCenterOfMass(),false,EActivation::Activate);
+    }
+    if(stream.IsFailed()) throw std::runtime_error("Invalid suspension state");
+    runtime->system.OptimizeBroadPhase();
 }
 
 void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> people) {

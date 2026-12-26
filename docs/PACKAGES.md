@@ -429,7 +429,7 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-LAN protocol 7 requires matching builds. Rebuild the server and all clients together.
+LAN protocol 8 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.
@@ -749,3 +749,32 @@ moisture potential in ninetieths and exposure in ninetieths. Each encoded
 value ranges from 0 to 90. The renderer and simulation interpolate the
 same four neighbours. A deterministic weighted choice gives each plant
 one species and location. This layer stores no mutable weather or tracks.
+
+## Campaign slots
+
+An official mission and a mod preset use the same fields. Authors can inherit them or override them in their mission definition.
+
+```json
+{
+  "preset": "core.grid",
+  "campaign_slots": true,
+  "campaign_seconds": 300,
+  "campaign_offline_environment": false,
+  "campaign_run_empty": false
+}
+```
+
+Slots default to disabled unless inherited. The interval accepts 1–86400 simulation seconds. Offline catch-up requires a calendar and advances weather on load. The last option lets an empty dedicated server continue simulating. In standard sessions, existing selective script progress remains separate.
+
+From Play, **C** cycles standard play and slots 1–9. **Enter** starts or resumes solo. **H** hosts with separate network slots. **F11** requests a save. Clean shutdown saves again. **B** arms a copy on the next launch into the following slot, wrapping from 9 to 1. An existing destination is refused. Preview and guests have no campaign writer.
+
+For a dedicated host use `Server core.grid first`. After shutdown, `Server core.grid first branch` creates an independent copy and exits. Use `Server core.grid branch` to play the copy. Slot names use lowercase identifiers up to 32 characters. Keep the entire campaign directory and its exact packages. Only open trusted local saves. See [limits and rollback](results/m07.md).
+
+Register callbacks when the module loads. Use named timers in campaign missions. Keep mutable state in mission values and pass JSON data to scheduled handlers. Top-level registration runs on load. The start event runs once.
+
+```js
+mission.handler("report", (state, data) => mission.set("phase", data.phase));
+mission.onStart(() => mission.after(30, "report", {phase: 2}));
+```
+
+The same argument form works with `mission.every`. Anonymous timers cannot resume. The existing 256 KiB script snapshot limit includes timers and zone state. Existing selective progress has no implicit conversion to a campaign.

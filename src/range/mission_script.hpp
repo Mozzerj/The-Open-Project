@@ -13,6 +13,7 @@ struct MissionProgram {
     std::string name,source;
     std::map<std::string,std::string,std::less<>> modules;
     int version{},saveSeconds=30;
+    bool campaign{};
 };
 struct MissionInput {
     double tick,x,y,z;

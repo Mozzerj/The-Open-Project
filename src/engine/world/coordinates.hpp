@@ -1,5 +1,15 @@
-// Keep durable positions independent of local rendering origins.
-// Used by simulation, map queries and campaign services.
-// Survey coordinates and cell keys allow continuous crossings.
-// Verify negative seams and distant aircraft precision.
-// Planned in M07 under Master Design §§4–5, 8, 12–13. See docs/ROADMAP.md.
+// Simulation and campaign storage address the same map-space cells.
+// Never offset these by a presentation camera or truncate negative positions.
+#pragma once
+#include <cmath>
+#include <utility>
+#include <stdexcept>
+namespace top {
+inline std::pair<int,int> regionAt(double x,double z) {
+    auto cell=[](double p){
+        if(!(std::abs(p)<1.e10)) throw std::runtime_error("Invalid campaign coordinate");
+        return int(std::floor(p/64));
+    };
+    return {cell(x),cell(z)};
+}
+}

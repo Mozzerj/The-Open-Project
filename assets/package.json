@@ -1093,6 +1093,10 @@
     "range_script": {"kind":"resource","path":"scripts/range.js"},
     "grid": {
       "kind": "mission",
+      "campaign_slots": true,
+      "campaign_seconds": 300,
+      "campaign_offline_environment": false,
+      "campaign_run_empty": false,
       "name": "Test range",
       "progress_version": 1,
       "save_seconds": 30,
@@ -1151,6 +1155,10 @@
     },
     "island": {
       "kind": "mission",
+      "campaign_slots": true,
+      "campaign_seconds": 300,
+      "campaign_offline_environment": false,
+      "campaign_run_empty": false,
       "name": "Koivu",
       "world": "core.island_world",
       "loadout": "core.kit",

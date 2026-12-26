@@ -17,7 +17,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-7");
+    add("top-lan-8");
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
     for(auto& [id,r]:library.catalog.records) {
@@ -305,7 +305,7 @@ public:
     bool waiting() const { return server && !assigned; }
     int slot() const { return assigned; }
     int time() const { return server?latest:tick; }
-    bool step(const World& w,const Sight& geo,RangeState& state,Input local) {
+    bool step(const World& w,const Sight& geo,RangeState& state,Input local,bool pauseEmpty=false) {
         if(w.preview) throw std::logic_error("Network preview disabled");
         ++tick;
         BindingScope scope(w.definitions());
@@ -388,6 +388,8 @@ public:
                         p.field(point);
                         if(sequence+30>=latest && sequence>=permissions && reports.size()<256) reports.push_back(point);
                     } else if(type==5) {
+                        p.field(state.soil.environmentTicks);
+                        if(state.soil.environmentTicks<0 || state.soil.environmentTicks>36600LL*8640000) throw Invalid{};
                         p.conditions(state.soil.weather);
                     } else if(type==9) {
                         Receipt outcome{};
@@ -412,6 +414,7 @@ public:
                         forecast.pending.clear();
                     } else if(type==7) {
                         if(!rebuilding) throw Invalid{};
+                        rebuilding->environmentTicks=state.soil.environmentTicks;
                         rebuilding->weather=std::move(state.soil.weather);
                         rebuilding->restoreEpoch=state.soil.restoreEpoch+1;
                         state.soil=std::move(*rebuilding);
@@ -553,7 +556,7 @@ public:
                 });
                 if(++peer.age>500) throw Invalid{};
             } catch(Invalid&) {
-                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 7 / content",false);
+                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 8 / content",false);
                 revoke(peer);
                 it=peers.erase(it);
                 continue;
@@ -611,9 +614,13 @@ public:
                 orders.push_back({state.actors.handle(id),release});
             }
         }
+        bool disconnect=!revoked.empty();
         revoked.clear();
         local.keys&=~reset;
         local.toggleInfantry=local.toggleFreeze=false;
+        // Transport continues accepting connections while an empty dedicated
+        // campaign is paused. Drain disconnect actions before sleeping.
+        if(pauseEmpty && !disconnect && std::none_of(peers.begin(),peers.end(),[](auto& p){return p.second.ready;})) return true;
         auto before=state.soil.revision;
         int shots=state.weapon.shots;
         if(!state.tick(w,geo,local,orders)) return false;
@@ -680,6 +687,7 @@ public:
             auto& weather=state.soil.weather;
             if(weather.layout && peer.climateStep!=weather.step) {
                 auto packet=message(5);
+                packet.field(state.soil.environmentTicks);
                 packet.conditions(weather);
                 if(deliver(packet)) peer.climateStep=weather.step;
             }

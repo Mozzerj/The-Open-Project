@@ -45,7 +45,8 @@ with tempfile.TemporaryDirectory() as tmp:
             "weather": {"preset":"core.winter", "calendar_year":2028, "calendar_month":2, "calendar_day":29,
                         "weather_side":4, "initial_snow_mm":25},
             "session": {"preset": "core.grid", "roster": "trial.team", "network_slots": "31 45",
-                        "network_visibility": "friendly", "player_handover": True, "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1}
+                        "network_visibility": "friendly", "player_handover": True, "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1,
+                        "campaign_offline_environment":True}
         }
     }))
     def profile(name):
@@ -102,3 +103,23 @@ with tempfile.TemporaryDirectory() as tmp:
         finally:
             if host.poll() is None:
                 host.terminate()
+
+    # Restart the real authority with a fresh transport. Only simulation
+    # progress survives. A second launch must admit the returning guest.
+    for restart in (False, True):
+        if restart:
+            time.sleep(1.1)  # Cross the whole-second offline clock boundary.
+        with sp.Popen([server, "trial.session", "test"], cwd=work, stdout=sp.PIPE) as host:
+            try:
+                if not select.select([host.stdout], [], [], 30)[0]:
+                    raise RuntimeError("Campaign launch timed out")
+                if restart and b"Resumed campaign host-test" not in host.stdout.readline():
+                    raise RuntimeError("Dedicated checkpoint unavailable")
+                if b"ready" not in host.stdout.readline():
+                    raise RuntimeError("Campaign host failed")
+                sp.run([client, "trial.session"], cwd=work, env=profile("campaign"), timeout=30, check=True)
+            finally:
+                host.terminate()
+                if host.wait(timeout=10):
+                    raise RuntimeError("Campaign shutdown failed")
+    sp.run([server, "trial.session", "test", "duplicate"], cwd=work, check=True, timeout=30)

@@ -1,5 +1,13 @@
 # Open Project follow-ups
 
+## M07 verification · 26 December 2026
+
+- [ ] Check [campaign recovery](results/m07.md) on Windows including host launch, manual save, a returning guest, a full drive and a forced exit. Batch routine performance runs after M08.
+- [ ] Exercise prolonged turn, braking, collision, passenger, casualty and cargo scenarios with moving streamed patches. Test loaded travel, disconnect, crash, recovery and fork together under loss.
+- [ ] Bound retained history on very long routes. Measure changed-cell thaw, cold travel, wake costs, tick debt, process peaks, page readback and physical writes on slow media. Protect live references during compaction.
+- [ ] Give future vegetation removal, authored construction and destruction the same authoritative edit path with mission lifetime policies. Verify collision, navigation and rendering for each. Keep cosmetic effects transient.
+- [ ] Qualify migrations on copies when a second schema exists. Test independent backup recovery after loss of a shared page. Revisit SQLite only after the pinned cross-platform build passes.
+
 ## M06 verification · 26 December 2026
 
 - [ ] Repeat [spatial tests](results/m06.md) with combined hosting, rendering and sustained terrain edits. Measure individual frame tails, tick debt, allocation peaks, large moving rosters, vehicle fleets and simultaneous sensors. Separate observer movement from gameplay cost. Include the scheduled M08 Windows pair.

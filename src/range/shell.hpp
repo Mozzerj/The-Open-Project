@@ -38,6 +38,8 @@ struct Options {
 };
 inline bool player=false,preview=false;
 inline std::string endpoint;
+inline int campaignSlot{};
+inline bool duplicateSlot{};
 inline std::wstring executable() {
     std::wstring file(32768,0);
     auto n=GetModuleFileNameW(nullptr,file.data(),DWORD(file.size()));
@@ -130,6 +132,11 @@ struct Menu {
         auto file=executable();
         auto command=L"\""+file+(editing?L"\" --preview ":L"\" --session ")+wide(ids.at(selected))+L" "+eventName;
         if(!target.empty()) command+=L" "+target;
+        if(!editing && (target.empty() || target==L"host") && campaignSlot &&
+           library->missions.at(ids.at(selected)).campaignSlots) {
+            command+=L" --slot "+std::to_wstring(campaignSlot)+(duplicateSlot?L" copy":L" play");
+            duplicateSlot=false;
+        }
         entering=false;
         STARTUPINFOW startup{}; startup.cb=sizeof(startup);
         PROCESS_INFORMATION pi{};
@@ -232,6 +239,12 @@ struct Menu {
             if(page==play && !library->catalog.lookup(m.id,"mission").get("network_slots").empty())
                 label(412,390,848,16,accent,entering ? L"IPv4    "+address+L"_" : L"H    Host LAN     /     J    Join by IP");
 #endif
+            if(page==play && !entering && m.campaignSlots) {
+                auto status=campaignSlot ? L"Slot "+std::to_wstring(campaignSlot) : std::wstring(L"Standard session");
+                label(412,425,848,16,white,L"C    "+status);
+                if(campaignSlot) label(412,452,848,15,soft,duplicateSlot ?
+                    L"B    Fork into next slot on launch" : L"B    Duplicate    /    F11    Save in game");
+            }
             if(page==loading) {
                 label(412,413,848,18,accent,cancelling?L"Returning to menu":L"Preparing session"+std::wstring(1+GetTickCount64()/350%3,L'.'));
                 if(!cancelling) label(36,507,360,15,soft,L"Esc    Cancel loading");
@@ -269,6 +282,15 @@ struct Menu {
                         if(m.page==home) DestroyWindow(w); else m.show(home);
                         return 0;
                     } else if(key==VK_RETURN) { if(!(l&(1L<<30))) m.choose(); return 0; }
+                    else if((key=='C' || key=='B') && m.page==play && m.selected<int(m.ids.size()) &&
+                            m.library->missions.at(m.ids[m.selected]).campaignSlots) {
+                        if(!(l&(1L<<30))) {
+                            if(key=='C') {campaignSlot=(campaignSlot+1)%10; duplicateSlot=false;}
+                            else if(campaignSlot) duplicateSlot=!duplicateSlot;
+                            InvalidateRect(w,nullptr,FALSE);
+                        }
+                        return 0;
+                    }
                     else if(key=='P' && m.page==play && m.selected<int(m.ids.size())) { m.start(true); return 0; }
                     else if(key==VK_DOWN) ++next;
                     else if(key==VK_UP) --next;

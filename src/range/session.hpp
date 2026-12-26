@@ -2,6 +2,7 @@
 // It uses replay.hpp to verify recorded commands against an independent simulation.
 #pragma once
 #include "replay.hpp"
+#include "../engine/persistence/campaign.hpp"
 #include "../engine/diagnostics/metrics.hpp"
 #ifdef TOP_NETWORK
 #include "lan.hpp"
@@ -24,6 +25,7 @@ class Simulation {
     RangeState state_;
     SessionLifetime life_;
     SessionClock clock_;
+    std::int64_t restored_{};
     std::unique_ptr<ReplayTape> tape_;
 public:
 #ifdef TOP_NETWORK
@@ -41,6 +43,18 @@ public:
     std::uint64_t ticket() const {return life_.ticket();}
     bool accepts(std::uint64_t ticket) const {return life_.accepts(ticket);}
     const Snapshot& definitions() const {return world_.definitions();}
+    void resume(Campaign& campaign) {
+        if(campaign.enabled()) {
+            if(tape_ || clock_.completed()) throw std::logic_error("Resume requires a fresh session");
+            restored_=campaign.resume(state_,world_);
+        }
+    }
+    void save(Campaign& campaign,bool manual=false) {
+        campaign.publish(state_,world_,ticks(),manual);
+    }
+    void duplicate(Campaign& campaign,const std::string& mission,const std::string& slot) {
+        campaign.fork(mission,slot,state_,world_,ticks());
+    }
     bool recording() const { return bool(tape_); }
     bool sameState(const Simulation& other) const {
         return ticks()==other.ticks() && state_==other.state_;
@@ -136,14 +150,14 @@ public:
     const std::string& objective() const { return state_.script.objective; }
     const Score& score() const { return state_.score; }
     float solarHour() const {
-        if(state_.soil.weather.layout) return world_.daylight.sample(state_.contacts.tick);
+        if(state_.soil.weather.layout) return world_.daylight.sample(state_.contacts.tick+state_.soil.environmentTicks);
 #ifdef TOP_NETWORK
-        if(network) return world_.daylight.sample(network->time());
+        if(network) return world_.daylight.sample(state_.contacts.tick);
 #endif
         return world_.daylight.sample(ticks());
     }
     double backlogMs() const { return std::chrono::duration<double,std::milli>(clock_.pending()).count(); }
-    std::int64_t ticks() const { return clock_.completed(); }
+    std::int64_t ticks() const { return restored_+clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input,
               std::span<const infantry::MotionOrder> orders={}) {
         BindingScope scope(world_.definitions());

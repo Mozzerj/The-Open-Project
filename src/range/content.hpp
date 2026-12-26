@@ -2,6 +2,7 @@
 // It uses the catalogue for stable references and Assembly for checked power links.
 #pragma once
 #include "../content/assembly.hpp"
+#include "../engine/persistence/profile.hpp"
 #include "../engine/public/providers.hpp"
 #include "scene.hpp"
 #include "../game/characters/control.hpp"
@@ -523,6 +524,8 @@ inline std::shared_ptr<const MissionProgram> readProgram(const Catalog& c,const 
 }
 struct Mission {
     std::shared_ptr<const PackageLock> lock;
+    CampaignProfile campaign;
+    bool campaignSlots{};
     CharacterProfile people;
     std::string id,name,world;
     Scene::Layout layout{};
@@ -557,6 +560,11 @@ struct Mission {
         if(mission.values.contains("noclip_max_multiplier"))
             flightMultiplier=float(mission.number("noclip_max_multiplier",1,5000));
         script=readProgram(c,mission);
+        if(mission.values.contains("campaign_slots")) campaignSlots=flag(mission,"campaign_slots");
+        if(mission.values.contains("campaign_seconds")) campaign.seconds=mission.integer("campaign_seconds",1,86400);
+        if(mission.values.contains("campaign_offline_environment"))
+            campaign.offlineEnvironment=flag(mission,"campaign_offline_environment");
+        if(mission.values.contains("campaign_run_empty")) campaign.runEmpty=flag(mission,"campaign_run_empty");
         hour=float(mission.number("hour",0,24));
         rate=float(mission.number("hours_per_second",0,24));
         // Each timestamp may set both independent switches. Compile once,
@@ -833,8 +841,33 @@ struct Mission {
             chassis=*fleet.front().config;
         }
     }
-    // Bind gameplay placement only after the terrain exists. Both the
-    // headless simulation and desktop player use this same setup path.
+    // Authoritative launches only. Packaged missions and inherited mod
+    // presets take this same path. Solo and network rosters may differ.
+    CampaignProfile selectCampaign(World& w,std::string slot,bool network) const {
+        auto p=campaign;
+        if(slot.empty()) return p;
+        check(campaignSlots && identifier(slot) && slot.size()<=32,id+" invalid or disabled campaign slot");
+        check(!p.offlineEnvironment || w.soilArea.climate,id+" campaign_offline_environment requires a calendar");
+        p.slot=(network?"host-":"solo-")+slot;
+        p.lock="M07.1/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
+        for(auto& package:lock->order)
+            p.lock+="/"+package.id+"@"+package.version+"#"+std::to_string(package.content);
+        if(script) {
+            auto program=std::make_shared<MissionProgram>(*script);
+            program->campaign=true;
+            w.script=program;
+            std::uint64_t hash=14695981039346656037ull;
+            auto mix=[&](const std::string& text){
+                for(unsigned char b:text) if(b!='\r') hash=(hash^b)*1099511628211ull;
+                hash*=1099511628211ull;
+            };
+            mix(script->source);
+            for(auto& [key,source]:script->modules) {mix(key);mix(source);}
+            p.lock+="/js-"+std::to_string(hash);
+        }
+        return p;
+    }
+    // Both launch paths bind gameplay placement after terrain exists.
     void prepare(Scene& scene) const {
         auto& w=scene.world;
         BindingScope scope(w.definitions());

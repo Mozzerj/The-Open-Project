@@ -6,6 +6,7 @@
 
 namespace top::range {
 class Contacts {
+    friend struct StateArchive;
     std::uint64_t stream=next_world();
     std::uint64_t resets{};
 public:
