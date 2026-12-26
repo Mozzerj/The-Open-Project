@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved product direction through Phase 6
+26 December 2026 · Approved product direction through Phase 7
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -183,6 +183,48 @@ Condition determines recovery and death without a universal countdown. Death end
 
 See the [character review](architecture/CHARACTER_REVIEW.md) for evidence and verification ideas.
 
+## 7. Vehicles, aircraft and mechanical systems
+
+### 7.1 Construction by function
+
+Use the same public components and editable Creator assemblies for ground vehicles, aircraft, drones and future naval mods. Supply working presets for a 4×4, tracked vehicle, eight-wheeled carrier, articulated truck, single-engine propeller aircraft, twin-engine jet, conventional helicopter, tandem-rotor helicopter and quadcopter. Base content excludes boats and ships. Support moving platforms for extensions.
+
+Start with a preset or an empty definition. Connect named, typed inputs and outputs for fuel, power, propulsion, transmission, hydraulics, electrics and cooling. Expose units, limits, ratios, consumption, temperatures, operating curves and damage effects. Validate links, preview under load and show where power stops. Define physical sections, collision, stations, anchors and damage volumes independently of artwork. Bind models later. Account for each component's mass and motion once.
+
+### 7.2 Access and multicrew
+
+Define direct seat access, accessible cabins or fully walkable interiors per vehicle. In a walkable carrier, open a door, enter and reach the station. Require usable paths for changing positions and emergency exit. Apply the same clearance, injury and hand requirements to players and AI. Support independent hatches, exposed positions, personal equipment where feasible, functional simplified interiors, instruments, optics, cameras and equipped intercom. Use rebindable controls and mission camera policy.
+
+Assign control groups to stations, including driving, navigation, observation, communications, mounted systems, loading and custom responsibilities. Give each group one current operator. Support handover and authorised copilot takeover. Reject stale inputs. Missions may allow AI to fill vacancies. Commanders can order individual crew members while remaining at their station. Respect tasks that physically require another crew member.
+
+### 7.3 Ground mobility
+
+Use automatic shifting, configurable drivetrains and differentials, independent suspension, wheel contact and slip. Approximate supported track contact without simulating every link. Terrain history, pressure, weight distribution and changing surface conditions affect movement. Distinguish passable mud from a bog. Support configurable wading, amphibious capability, towing, trailers, winches and recovery. Collisions can injure occupants and damage parts. Preserve accuracy away from observers.
+
+### 7.4 Local damage, separation and repair
+
+Model local armour coverage and simplified internal components. Position and exposure determine crew injury. Damage can impair individual systems, interrupt connections, cause leaks, spread fire or ignite stored ammunition. Support suppression equipment and efficient local body deformation. Failures follow damage or operating conditions. Avoid arbitrary malfunctions.
+
+**Destruction applies to individual parts and sections within a part.** A door, bonnet, wheel, external container, flight control surface or designated span of a wing can break away independently. For example, losing an outer wing section carries away only the surfaces and equipment attached to that section. The remaining wing continues to contribute according to its surviving area, condition and controls. A control surface can also detach while the surrounding wing remains. Define breakable boundaries and attachments through content for official and mod vehicles.
+
+On separation update mass, balance, collision, forces, connections, cargo ownership and available controls together. Preserve the motion and identity of meaningful detached pieces, their contents and the parent's missing sections through saves and late joins. A failed part can stay attached. Routine servicing never requires dismantling.
+
+Show symptoms and warnings first. Inspection identifies a faulty section. Exact internal readings require appropriate instruments or authorised Creator diagnostics. Repair damaged sections in place. Basic repair restores limited function, field work allows more substantial repairs with suitable equipment, and workshops permit major reconstruction. Missions control times, costs, roles, sites and restrictions. Allow optional generic repair materials without mandatory part-specific replacements. Preserve recoverable physical wrecks.
+
+### 7.5 Cargo, configuration and service
+
+Apply §6.3 to dedicated mounts. Ammunition racks, can holders, spare wheel mounts and equipment racks accept compatible items. General storage adds ordinary capacity. Seats add passenger positions. Allow independently accessible inventories and removable external equipment. Secure large cargo and transported vehicles at physical loading positions. Count passengers, cargo, fuel, ammunition and equipment at their actual locations for mass and balance.
+
+Permit in-mission changes at suitable facilities through the same compatible definitions as Creator, including storage, seating, wheels and equipment. Validate before applying changes and preserve occupants and inventory. Support physical servicing and mission-permitted proximity service. Use one fuel resource with individual tanks. Retain compatible ammunition slots, loader roles, constrained mounts, stabilisation, sensors, warnings and protection systems.
+
+### 7.6 Aircraft
+
+Provide simple start and stop, ordinary taxiing, individual landing gear and braking. Preserve separate propulsion types and aircraft-specific onboard stabilisation. Offer selectable input assistance for keyboard, mouse, controllers and HOTAS, with mission and server restrictions. Assistance and AI use the same underlying flight limits and damage.
+
+Model local airflow and forces on individual surfaces, mass distribution, external drag, atmospheric effects, stalls, spins, supersonic effects, structural limits and forced landings. Support different rotor arrangements, ground effect, vortex ring state, autorotation and rotor damage. Include navigation, avionics, displays, autopilot, remote operation, multicrew, drones, transport, sling loads, in-flight refuelling, equipped ejection and controllable parachutes. Retain station compatibility, physical release and bay clearance. Exclude external store jettison and mandatory cockpit or elaborate ground-handling procedures.
+
+See the [vehicle review](architecture/VEHICLE_REVIEW.md) for evidence and implementation gaps. The current seat and placement limits are not product limits.
+
 ## Review sequence
 
-[Phase 7](architecture/VEHICLE_REVIEW.md) covers vehicles, aircraft and mechanical systems. Follow with 8 physics, destruction and terrain, 9 AI, 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+[Phase 8](architecture/PHYSICS_REVIEW.md) covers physics, destruction and terrain. Follow with 9 AI, 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

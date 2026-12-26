@@ -1,6 +1,8 @@
 # Design review · 26 December 2026
 
-[Master Design v2](MASTER_DESIGN.md) covers Phases 1–6, including item-specific pouch capacity under §6.3. [Phase 7](architecture/VEHICLE_REVIEW.md) is open for discussion. Record owner decisions before Phase 8. No gameplay implementation authorised by this review.
+[Master Design v2](MASTER_DESIGN.md) covers Phases 1–7. Section 7.4 requires independent destruction of parts and sub-sections, including flight surfaces and wing sections. [Phase 8](architecture/PHYSICS_REVIEW.md) is open for discussion. Record owner decisions before Phase 9. No gameplay implementation authorised by this review.
+
+At `8c66957a` the existing Linux weather and ground probes against `build/Mods bothnia.explore` and the range regression passed. Source, tests and assets were unchanged from the prior review baseline. These cover existing soil, weather, object and vehicle behaviour. Sectional destruction, building collapse, Windows and minimum hardware remain unverified.
 
 At `4482cd4f` the Linux package parity and mobility tests were rebuilt with the existing QuickJS and Jolt dependencies. Package parity passed for crew, drive, fuel and thermal state. Island mode 0 reached z=456.049 after 10,692 ticks without bogging. This check covers one route. Deep bogs, extended fleets, flight, Windows and minimum hardware remain unverified by this review.
 

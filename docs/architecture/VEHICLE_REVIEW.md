@@ -1,6 +1,6 @@
 # Phase 7 · Vehicles, aircraft and mechanical systems
 
-26 December 2026 · Discussion only. [Master Design v2](../MASTER_DESIGN.md) governs Phases 1–6. Retain the earlier vehicle requirements and corrections pending owner decisions. No implementation or dependency change is authorised.
+26 December 2026 · Research record. [Master Design v2 §7](../MASTER_DESIGN.md) includes all six recommendations, seven follow-up decisions and the owner’s clarification on independent part and section destruction. No implementation or dependency change is authorised.
 
 ## The experience to test
 
