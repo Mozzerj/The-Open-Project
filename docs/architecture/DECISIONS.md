@@ -1,6 +1,6 @@
 # Decision and coverage register
 
-Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 9 discussion](AI_REVIEW.md).
+Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 10 discussion](NETWORK_REVIEW.md).
 
 [Design index](README.md) · 23 December 2026 · R001 · Master v0.3
 
@@ -76,7 +76,7 @@ All rows are RECOMMENDED for investigation. None selects a permanent dependency.
 | O11, O12, O13, O14 | OPEN. General body properties, ground component separation, cargo volume and aircraft towing remain distinct from confirmed requirements |
 | O15, O16 | OPEN. Heavy handling and spare part consumption must preserve physical stock without compulsory specialist equipment |
 | O17, O18 | OPEN. Choose collapse thresholds, consolidation, propagation, particle and debris limits through tests and explicit retention rules |
-| O19, O21 | OPEN. Compare AI algorithms and costs. Extra personality, decay, scavenging and explanation tools are unapproved |
+| O19, O21 | APPROVED in [§9](../MASTER_DESIGN.md). Optional personality, configurable memory decay, opt-in scavenging, explanations and replaceable decision stages. Benchmark implementations before selection. |
 | O20 | RESOLVED inclusion of reconnaissance and attack drones. Detailed behaviour and roster remain open |
 | O22, O23, O24 | JavaScript via embedded QuickJS-NG. The extended API and live logic editing remain open. Required preview and placement tools do not imply a node editor |
 | O25 | OPEN technical selection. Server authority and prediction direction stand. Validate transport, identity, compensation and rates |

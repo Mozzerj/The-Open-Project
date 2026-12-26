@@ -1,6 +1,8 @@
 # Design review · 26 December 2026
 
-[Master Design v2](MASTER_DESIGN.md) covers Phases 1–8, including all six physics recommendations and eight follow-up decisions. [Phase 9](architecture/AI_REVIEW.md) is open for discussion. Record decisions before Phase 10. No gameplay implementation authorised by this review.
+[Master Design v2](MASTER_DESIGN.md) covers Phases 1–9. Section 9.1 requires direct access to replace AI perception, destination scoring, target selection and other decisions. [Phase 10](architecture/NETWORK_REVIEW.md) is open for discussion. Record owner decisions before Phase 11. No gameplay implementation authorised by this review.
+
+At `eea5a70f` the rebuilt Linux participant test passed. The existing server and guest binaries passed the two-guest loopback and reconnect checks across three fixtures and rejected a mismatched mission. These are trusted LAN tests only. Check the transport version, admission and per-player disclosure before public trials. Cross-play, loss and capacity remain unverified.
 
 At `2525d3ae` the existing Linux package parity and range regressions passed, including waypoint movement and group hold. Source, tests and assets were unchanged from `4482cd4f`. Current steering can skip unavailable characters without a task status. Detours, group completion, AI scale and Windows have not been verified by this review.
 

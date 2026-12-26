@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved product direction through Phase 8
+26 December 2026 · Approved product direction through Phase 9
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -263,6 +263,60 @@ Use shared smoke and dust conditions for gameplay visibility with appropriate se
 
 See the [physics review](architecture/PHYSICS_REVIEW.md) for sources and verification scenarios.
 
+## 9. Artificial intelligence
+
+### 9.1 Decision-making and creator control
+
+Use rule-based, event-driven AI by default. Separate perception, memory, decisions, planning, execution and communication. Check permissions, orders and physical feasibility before ranking options. Prefer continuing valid work over repeatedly switching tasks. No external model or learning service is required.
+
+**Mission authors and modders can change how the AI actually thinks.** Expose each decision through the public API. In Creator, a mission author can inspect the inputs and results, copy a working implementation and supply a different rule or script for one stage. A mod can supply new reusable algorithms or replace the whole provider. Official AI uses these same contracts. Support selection by mission, group, role or individual with one effective policy for each decision. Preserve useful defaults for stages the creator leaves alone.
+
+| Stage | What a creator can change |
+| --- | --- |
+| Perception | Which permitted stimuli to sample, how vision, hearing and equipment interpret them, detection thresholds, recognition and uncertainty |
+| Memory and communication | What to retain, how confidence changes, what to report, who receives it and how it affects shared beliefs |
+| Decisions | Goal selection, priorities, initiative, interruption, target selection, whether to fire or withhold fire and when to reconsider |
+| Movement and planning | Candidate destinations, scoring, route costs, path choice, formations, local steering and responses to blocked access |
+| Execution | Action sequences, equipment and vehicle use, completion tests, recovery and failure handling |
+
+Expose inputs early enough to replace the default calculation. A final list of already detected actors cannot support custom vision. Provide bounded queries for candidate stimuli and relevant world conditions before recognition. Keep raw queries scoped to the active simulation authority and granted capabilities. Return ordinary action requests through shared validation. A custom rule cannot grant a client hidden information, fabricate a successful action or bypass physics. Keep mission scripting sandboxed under §4.4. Use mods for new engine-facing systems and their APIs.
+
+### 9.2 Reliable orders
+
+Default to directed tasks. Autonomous AI chooses goals within policy. Directed AI chooses how to reach an assigned goal. Strict AI follows the specified instructions and reports blockers. Scripted AI takes its steps from mission logic. Passive AI initiates no independent tasks. Allow per-task changes. Human players retain direct control.
+
+Give orders stable identities, explicit completion conditions and observable acceptance, progress, interruption, blockage, recovery and final results. Distinguish rejection, cancellation, replacement, completion and failure. Include affected participants, reason and next permitted action. A group collecting six named passengers cannot complete after delivering five.
+
+Support queue, replace, pause, cancel and resume. Creators specify permitted interruptions. Resume interrupted work by default after rechecking validity. Wait for relevant changes, try allowed alternatives or request instructions within a configurable deadline. Never silently drop an order or retry indefinitely without reporting.
+
+### 9.3 Knowledge and communication
+
+Use each character's observations and delivered reports. Account for sight, hearing, speech, equipment, injury, weather, smoke, camouflage and obstruction. Store the source, observation time, estimated position, identity and confidence. Let uncertainty change at configurable rates by observation type. Never follow hidden people through a live reference. Preserve the original observation time across relays.
+
+Share information through available voice, gestures, intercom, sensors and radio paths. Hearing activity does not automatically reveal identity or words. Privileged mission and inspection data stay separate from character knowledge.
+
+### 9.4 Navigation and interaction
+
+Use roads and regions for long journeys and local paths for terrain, buildings, rooms, entrances, doors and stations. Plan according to the character's known world, injuries, load, clearance, permissions and vehicle capabilities. Aircraft need appropriate movement models. Reassess routes on new information. Enforce real collision at execution without revealing unseen changes through route queries.
+
+Reserve scarce interactions such as seats, loading points and treatment tasks. Release reservations on cancellation, invalidation, incapacity or reassignment. Use the same physical controls and checks as players. AI must support every player-operable vehicle and applicable equipment, care and transport actions.
+
+### 9.5 Groups, command and civilians
+
+Leaders assign work, adapt formations, coordinate crews and request assistance or supplies. Replace incapacitated leaders automatically according to configurable succession. Transfer outstanding responsibilities and information available to the successor. Players can command individuals and groups through a friendly-unit commander interface. AI orders to human players are advisory.
+
+Optional higher command coordinates objectives, transport, reserves, reinforcements and logistics using known information and actual resources. Opposing groups can operate without humans. Mission rules govern resources and objectives. Provide editable conventional, irregular and civilian profiles. Support optional initiative, caution, confidence and risk tolerance alongside skill, experience and morale. Use authorised stocks for routine resupply. Wider scavenging requires explicit permission. Civilian routines can use persistent homes, possessions, employment and relationships under §5.2.
+
+### 9.6 Scripting, inspection and performance
+
+Supply editable helpers for area patrols, building searches, group transport, assistance, defence, withdrawal, resupply, crew assignments and civilian routines. Expose named areas, allowed methods, progress and failure events. A building search distinguishes visited rooms from inaccessible ones. Example API names remain provisional.
+
+Give players concise explanations through permitted communication. In Creator, authorised users can inspect an agent's knowledge, order source, current action, reservations, route, decisions, rejected alternatives and reasons. Make official and replacement policies equally inspectable. Keep detailed histories bounded.
+
+Use event-driven updates with scheduled deadlines, spatial filtering, batched queries, shared static data, incremental paths and measured server-local parallel work. Preserve distant accuracy. Save tasks, memory, reports, controller ownership and timers. Recheck routes and reservations on restore. Benchmark response latency, completed tasks, time blocked and unnecessary replanning alongside §2 costs.
+
+See the [AI review](architecture/AI_REVIEW.md) for sources, current gaps and test cases.
+
 ## Review sequence
 
-[Phase 9](architecture/AI_REVIEW.md) covers artificial intelligence. Follow with 10 multiplayer, 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+[Phase 10](architecture/NETWORK_REVIEW.md) covers multiplayer and networking. Follow with 11 graphics, animation and audio, 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

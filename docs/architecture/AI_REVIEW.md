@@ -1,6 +1,6 @@
 # Phase 9 · Artificial intelligence
 
-26 December 2026 · Discussion draft. [Master Design v2](../MASTER_DESIGN.md) governs Phases 1–8. The defaults below await review. No implementation or new dependency is authorised.
+26 December 2026 · Research record. [Master Design v2 §9](../MASTER_DESIGN.md) includes the six recommendations, seven follow-up decisions and direct creator access to individual AI decisions. No implementation or new dependency is authorised.
 
 ## The test for a useful order
 
@@ -56,7 +56,7 @@ Extend the integrated simulation inspector with the current order, issuing autho
 
 Prefer event-triggered reassessment plus scheduled deadlines, following [Epic's event-driven behaviour guidance](https://dev.epicgames.com/documentation/unreal-engine/behavior-tree-in-unreal-engine-overview). Batch spatial queries and share static map data. Keep decisions on the simulation authority, using local workers where measured. Never reduce behavioural accuracy at a distance. Persist tasks, known information, pending reports, controller ownership and timers. Revalidate routes and reservations on restore.
 
-## Decisions for the owner
+## Accepted defaults
 
 1. Default to directed orders, with strict mode available per task.
 2. Let creators specify permitted interruptions and whether to resume. Default to resuming valid interrupted work.
@@ -71,3 +71,5 @@ Prefer event-triggered reassessment plus scheduled deadlines, following [Epic's 
 Repeat the village transport with a detour allowed and forbidden, one missing passenger, an incapacitated driver, a leader change and a save during loading. Test a blocked doorway, a lost report, stale information, competing seat requests, cancellation and direct player takeover. Compare an official helper with an equivalent mod. Check observer knowledge when an unseen person moves. Repeat without graphics, with a distant camera and on a dedicated server.
 
 Profile the §2 workloads with identical accepted inputs and completed work. Record task completion, time stuck, response latency, unnecessary replans, route queries, missed deadlines, CPU time and memory. Compare fixed polling against event-driven updates. A cheaper run that skips distant decisions fails the comparison.
+
+Test a mission that replaces visual recognition before detection while keeping standard memory and navigation. Then change destination scoring and target selection independently. Confirm the default stage no longer prefilters the replacement, the inspector explains the selected policy, and identical checks apply to a mod provider. Verify a guest cannot install its own policy into a running server.
