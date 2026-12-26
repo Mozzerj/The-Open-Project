@@ -2,7 +2,7 @@
 
 The owner accepted the [Phase 14 recommendations](architecture/AUDIT.md). Phase 15 records the [final specification](MASTER_DESIGN.md), [eleven delivery milestones](ROADMAP.md) and [planned source layout](architecture/LAYOUT.md). All 154 new source and test files are comments only. No executable work has begun on M01. Current builds still use the original sources. Audit evidence remains tied to its recorded revision.
 
-**Next is M01.** Reproduce the changing-input memory case, identify recorder and frame-history consumers, and compare explicit diagnostic capture with normal local play. Agree the implementation before changing behaviour. Preserve reset verification, measure instrumentation overhead and keep native hardware results pending until actually tested.
+**M01 research complete.** [Evidence and six recommendations](architecture/M01_REVIEW.md) cover the changing-input control, separate benchmark path, F3 and release map. Await agreement before implementation. Native Windows overhead and the new capture selection remain untested.
 
 [Master Design v2 §12](MASTER_DESIGN.md) records the seven creator decisions. Start blank, query maps directly and automatically include and execute editable mission helper source. See [acceptance checks](architecture/CREATOR_REVIEW.md). This is a design update only.
 
