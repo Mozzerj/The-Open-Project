@@ -16,7 +16,7 @@
 <text x="500" y="99" font-size="17" font-weight="700" fill="#101c2b" text-anchor="middle">M06</text>
 <rect x="548" y="72" width="76.00" height="42" rx="4" fill="#ffbd72"/>
 <text x="586" y="99" font-size="17" font-weight="700" fill="#101c2b" text-anchor="middle">M07</text>
-<rect x="634" y="72" width="76.00" height="42" rx="4" fill="#364960"/>
+<rect x="634" y="72" width="76.00" height="42" rx="4" fill="#285b91"/>
 <text x="672" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M08</text>
 <rect x="720" y="72" width="76.00" height="42" rx="4" fill="#364960"/>
 <text x="758" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M09</text>
@@ -26,7 +26,7 @@
 <text x="930" y="99" font-size="17" font-weight="700" fill="#f3f7fc" text-anchor="middle">M11</text>
 <text x="32" y="148" font-size="18" font-weight="700" fill="#60e1bc" text-anchor="start">4 closed</text>
 <text x="376" y="148" font-size="18" font-weight="700" fill="#ffbd72" text-anchor="start">3 in verification</text>
-<text x="600" y="148" font-size="18" font-weight="700" fill="#aec2d7" text-anchor="start">4 planned</text>
+<text x="600" y="148" font-size="18" font-weight="700" fill="#aec2d7" text-anchor="start">1 in development · 3 planned</text>
 <rect x="32" y="172" width="936.00" height="1" rx="4" fill="#364960"/>
 <text x="32" y="208" font-size="19" font-weight="700" fill="#60e1bc" text-anchor="start">M04   Character authority</text>
 <text x="32" y="242" font-size="18" font-weight="400" fill="#f3f7fc" text-anchor="start">Control, reconnects and handover</text>

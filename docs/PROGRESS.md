@@ -2,7 +2,7 @@
 
 [Home](../README.md) · [Acceptance criteria](ROADMAP.md) · [Performance](PERFORMANCE.md) · [Open tasks](TODO.md) · [Handover](HANDOVER.md)
 
-![Four closed milestones, M05 through M07 in verification and four planned](milestones.svg)
+![Four closed milestones, M05 through M07 in verification with M08 in development and three planned](milestones.svg)
 
 ## What each milestone delivers
 
@@ -17,7 +17,7 @@ The owner closed M01–M04 on 26 December 2026. The milestones differ in scope. 
 | [M05 · Multiplayer disclosure](architecture/M05_REVIEW.md) | In verification | [Linux evidence and open checks](results/m05.md) for revocation, delivery and rejoining. |
 | [M06 · Spatial work](architecture/M06_REVIEW.md) | In verification | [Ordered contacts, sight and moving observers](results/m06.md) with official and modded rosters. |
 | [M07 · Persistent world](architecture/M07_REVIEW.md) | In verification | [Campaign slots, snow and restart tests](results/m07.md). Regional history and platform checks remain open. |
-| [M08 · Shared gameplay](architecture/M08_REVIEW.md) | Proposed | Exercise equipment, injuries, vehicles and damage together. |
+| [M08 · Shared gameplay](architecture/M08_REVIEW.md) | In development | [Shared equipment, vehicle and fleet evidence](results/m08.md). Stress timing remains open. |
 | M09 · Creator and scripts | Planned | Build, export and reload content with the public tools. |
 | M10 · Presentation | Planned | Verify lighting, visibility, audio and frame pacing at fixed settings. |
 | M11 · Integrated game | Planned | Run training and territorial warfare with AI, civilians and aircraft under load. |

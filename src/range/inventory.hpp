@@ -18,12 +18,38 @@ struct Inventory : Equipment {
     // One local authority serialises changes. A version covers both endpoints,
     // including changes to their ancestors. Replay also compares the version.
     std::uint64_t revision=1;
+    // Reuse one pass across all wearers until the next authority mutation.
+    // The derived totals are local to this snapshot, never sent or persisted.
+private:
+    struct Mass { int grams{},penalty{}; };
+    mutable std::vector<Mass> totals;
+    mutable std::uint64_t measured{};
+public:
+    int load(bool distribution=false,int host=Store::player) const {
+        if(host>=0 || size_t(-(host+1))>=hosts.size()) return 0;
+        if(measured!=revision || totals.size()!=hosts.size()) {
+            totals.assign(hosts.size(),{});
+            for(int i=0;i<count();++i) {
+                auto s=location[i];
+                while(s.host>=0) s=location[s.host];
+                if(s==Store::none || s==Store::ground) continue;
+                auto& m=totals.at(-(s.host+1));
+                int weight=ownMass(i);
+                m.grams+=weight;
+                if(pocket(location[i]) && s.slot==Store::ruck) m.penalty+=weight/4;
+            }
+            measured=revision;
+        }
+        const auto& m=totals[-(host+1)];
+        return m.grams+(distribution?m.penalty:0);
+    }
     bool operator==(const Inventory& other) const {
         return static_cast<const Equipment&>(*this)==other && work==other.work;
     }
     // Only the receiving client rebases the replicated inventory for its HUD.
     // Rebase only the two root owners. Nested items retain their instance IDs.
     void rebaseSnapshot(int host) {
+        totals.clear();
         for(auto& s:location) if(s.slot!=Store::none && s.slot!=Store::ground) {
             if(s.host==host) s.host=Store::player;
             else if(s.host==Store::player) s.host=host;
@@ -60,7 +86,7 @@ struct Inventory : Equipment {
         }
         for(int i=0;i<count();++i) {
             auto slot=location[i];
-            if(wouldNest(i,slot) || !accepts(kinds[i],slot) || (limit(slot) ? used(slot)>limit(slot) : first(slot)!=i))
+            if(wouldNest(i,slot) || !accepts(kinds[i],slot) || (limit(slot) ? !room(kinds[i],slot,i) : first(slot)!=i))
                 throw std::logic_error("Invalid range stock");
         }
         for(int i=0;i<actorCount(casualty);++i) {
@@ -114,7 +140,7 @@ struct Inventory : Equipment {
     }
     int addDefinition(int kind,Store destination) {
         if(kind<0 || kind>=int(plan?plan->definitions->size():itemDefaults().size()) || !accepts(kind,destination) ||
-           (limit(destination) ? used(destination)+properties(kind).volume>limit(destination) :
+           (limit(destination) ? !room(kind,destination) :
             destination!=Store::ground && first(destination)!=none)) return none;
         ++revision;
         return append(kind,destination);
@@ -144,6 +170,30 @@ struct Inventory : Equipment {
             (limit(s)>0 || capabilities(s.host).accepts(s.slot));
         return false;
     }
+    // An explicit destination inside a pouch is final. Automatic stowing
+    // considers only fitted pouches and breaks ties by stable item ID.
+    Store preferred(int id,Store to) const {
+        if(!valid(id) || owner(to)<0 || !info(to.host).mounts || !info(id).category) return to;
+        int best=-1;
+        for(int i=0;i<count();++i) if(location[i]==to && i!=id &&
+            info(i).acceptCategory==info(id).category && contentsOf(i)!=location[id] &&
+            accepts(kinds[id],contentsOf(i)) && room(kinds[id],contentsOf(i)) &&
+            (best<0 || info(i).fetchTicks<info(best).fetchTicks)) best=i;
+        return best<0?to:contentsOf(best);
+    }
+    bool room(int handle,Store s,int exclude=-1) const {
+        auto& item=properties(handle);
+        if(owner(s)>=0) {
+            auto& parent=info(s.host);
+            if(parent.mounts && item.acceptCategory) {
+                int n=0;
+                for(int i=0;i<count();++i) if(i!=exclude && location[i]==s && fitted(i)) ++n;
+                return n<parent.mounts;
+            }
+            if(parent.acceptCategory && inside(s)-(exclude>=0)>=parent.pieces) return false;
+        }
+        return used(s)+item.volume-(exclude>=0 && !fitted(exclude)?info(exclude).volume:0)<=limit(s);
+    }
     Result check(Transfer t,bool nearCrate,const Nearby& nearby={}) const {
         if(!current(t) || !valid(t.id)) return Result::stale;
         if((weaponSlot(t.from) || weaponSlot(t.to)) && !hasRifle()) return Result::unreachable;
@@ -162,17 +212,18 @@ struct Inventory : Equipment {
             if(!rounds(t.id)) return Result::empty;
             return rounds(t.target)<info(t.target).rounds ? Result::ok : Result::full;
         }
+        t.to=preferred(t.id,t.to);
         if(t.from==t.to) return Result::stale;
         if(wouldNest(t.id,t.to)) return Result::incompatible;
         if(t.from.slot==Store::well || t.to.slot==Store::well || !accepts(kinds[t.id],t.to))
             return Result::incompatible;
         if(t.to==Store::ground) return Result::ok;
-        if(limit(t.to)) return used(t.to)+info(t.id).volume<=limit(t.to) ? Result::ok : Result::full;
+        if(limit(t.to)) return room(kinds[t.id],t.to) ? Result::ok : Result::full;
         int old=first(t.to);
         if(old==none) return Result::ok;
         if(!exchange(t)) return Result::full;
         if(wouldNest(old,t.from) || !accepts(kinds[old],t.from)) return Result::incompatible;
-        if(limit(t.from) && used(t.from)-info(t.id).volume+info(old).volume>limit(t.from))
+        if(limit(t.from) && !room(kinds[old],t.from,t.id))
             return Result::full;
         return Result::ok;
     }
@@ -181,6 +232,7 @@ struct Inventory : Equipment {
     }
     Result moveFor(InventoryAction& action,Transfer t,bool nearCrate,const GroundAccess& accessNow) {
         if(action.active()) return Result::busy;
+        if(t.target==none) t.to=preferred(t.id,t.to);
         auto result=check(t,nearCrate,accessNow.nearby);
         if(result!=Result::ok) return result;
         if(t.target==none && t.to==Store::ground && !accessNow.placement) return Result::blocked;
@@ -238,7 +290,11 @@ struct Inventory : Equipment {
         for(Store socket:{Store::carrier,Store::jacket,Store::ruck}) {
             socket.host=wearer;
             auto s=contents(socket);
-            if(s!=Store::none && used(s)+(seated()>=0?info(seated()).volume:itemDefaults()[int(Item::mag)].volume)<=limit(s)) return s;
+            int old=seated();
+            if(s==Store::none) continue;
+            if(old<0) {if(used(s)+itemDefaults()[int(Item::mag)].volume<=limit(s)) return s;continue;}
+            auto dest=preferred(old,s);
+            if(accepts(kinds[old],dest) && room(kinds[old],dest)) return dest;
         }
         return Store::none;
     }
@@ -284,6 +340,8 @@ private:
         if(s==Store::ground) return item.droppable;
         auto profile=capabilities(s.host);
         // Only roots may contain garments. This also prevents ownership cycles.
+        if(owner(s)>=0 && info(s.host).acceptCategory)
+            return info(s.host).acceptCategory==item.category && !item.litres10 && !item.equipmentOnly;
         if(owner(s)>=0 && pouch(s.host)) return plan ? item.treatments!=0 : supplyItem(kind);
         if(limit(s)>0) return !item.equipmentOnly && (!wearable(item.socket) || (s.host<0 && profile.acceptsGear));
         if(s.slot==Store::crate || s.slot==Store::cargo || s.slot==Store::none) return false;

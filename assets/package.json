@@ -26,7 +26,11 @@
       "droppable": true,
       "equipment_only": false
     },
+    "grenade": {"kind":"item","name":"Practice grenade","category":"grenade","grams":400,"volume_dl":5},
+    "grenade_pouch": {"kind":"item","name":"Grenade pouch","grams":90,"volume_dl":6,"capacity_dl":5,"access_ticks":6,"pouch_accepts":"grenade","pouch_count":1},
+    "mag_pouch": {"kind":"item","name":"Double magazine pouch","grams":110,"volume_dl":12,"capacity_dl":10,"access_ticks":4,"pouch_accepts":"magazine","pouch_count":2},
     "mag": {
+      "category": "magazine",
       "kind": "item",
       "role": "mag",
       "fits_well": true,
@@ -197,6 +201,7 @@
       "droppable": true
     },
     "vest": {
+      "pouch_mounts": 4,
       "kind": "item",
       "role": "vest",
       "name": "Patrol vest",
@@ -966,6 +971,12 @@
       "max_scale": 1.25,
       "young_scale": 0.38,
       "young_every": 11
+    },
+    "mounted_kit": {
+      "preset":"core.kit",
+      "stock.700":"core.mag_pouch cargo 020",
+      "stock.701":"core.grenade_pouch cargo 020",
+      "stock.702":"core.grenade cargo 701"
     },
     "kit": {
       "kind": "loadout",

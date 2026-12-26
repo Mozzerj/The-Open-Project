@@ -33,6 +33,64 @@ Vec read(Vec3 v) { return {v.GetX(),v.GetY(),v.GetZ()}; }
 infantry::Frame frame(Mat44 t) { return {read(t.GetTranslation()),read(t.GetAxisX()),read(t.GetAxisY()),read(t.GetAxisZ())}; }
 }
 using namespace JPH;
+// A sleeping wheel on the immutable terrain mesh repeats the same cylinder
+// cast four times per tick. Reuse the exact answer only while the entire
+// swept volume is clear of other bodies. Streamed and edited patches always
+// use normal Jolt queries. No pointer survives the collision callback.
+class StaticWheelContacts final : public VehicleCollisionTesterCastCylinder {
+    struct Nearby final : CollideShapeBodyCollector {
+        BodyID own,ground;
+        bool blocked{};
+        void AddHit(const BodyID& id) override {
+            if(id!=own && id!=ground) {blocked=true;ForceEarlyOut();}
+        }
+    };
+    struct Hit {
+        RVec3 origin,point;
+        Vec3 direction,normal;
+        Mat44 rotation;
+        SubShapeID sub;
+        float length;
+        bool valid=false;
+    };
+    BodyID ground;
+    mutable std::vector<Hit> cache;
+public:
+    StaticWheelContacts(BodyID surface,int count) : VehicleCollisionTesterCastCylinder(1),ground(surface),cache(count) {}
+    bool Collide(PhysicsSystem& system,const VehicleConstraint& vehicle,uint i,RVec3Arg origin,
+                 Vec3Arg direction,const BodyID& own,Body*& body,SubShapeID& sub,RVec3& point,
+                 Vec3& normal,float& length) const override {
+        auto& hit=cache[i];
+        if(!vehicle.GetVehicleBody()->IsActive()) {
+            auto rotation=vehicle.GetWheelWorldTransform(i,Vec3::sAxisY(),Vec3::sAxisX()).GetRotation();
+            if(hit.valid && origin==hit.origin && direction==hit.direction && rotation==hit.rotation) {
+                Nearby nearby;
+                nearby.own=own;
+                nearby.ground=ground;
+                auto w=vehicle.GetWheel(i)->GetSettings();
+                float reach=w->mSuspensionMaxLength+w->mWidth*.5f+w->mRadius+.05f;
+                system.GetBroadPhaseQuery().CollideSphere(origin,reach,nearby);
+                if(!nearby.blocked) {
+                    body=system.GetBodyLockInterfaceNoLock().TryGetBody(ground);
+                    if(body) {
+                        sub=hit.sub; point=hit.point; normal=hit.normal; length=hit.length;
+                        return true;
+                    }
+                }
+            }
+            hit.origin=origin; hit.direction=direction; hit.rotation=rotation;
+        }
+        hit.valid=false;
+        if(!VehicleCollisionTesterCastCylinder::Collide(system,vehicle,i,origin,direction,own,body,sub,point,normal,length))
+            return false;
+        if(!vehicle.GetVehicleBody()->IsActive() && body->GetID()==ground) {
+            hit.point=point; hit.normal=normal; hit.sub=sub; hit.length=length;
+            hit.valid=true;
+        }
+        return true;
+    }
+};
+
 struct RigidWorld {
     struct Layers final : BroadPhaseLayerInterface,ObjectVsBroadPhaseLayerFilter,ObjectLayerPairFilter {
         uint GetNumBroadPhaseLayers() const override { return 2; }
@@ -260,7 +318,9 @@ struct RigidWorld {
         }
         if(!a.map || a.map->habitats.empty()) {
             MeshShapeSettings surface(triangles);
-            sector=add(surface.Create().Get(),{},EMotionType::Static)->GetID();
+            auto shape=surface.Create();
+            if(shape.HasError()) throw std::runtime_error("Missing or invalid vehicle collision surface");
+            sector=add(shape.Get(),{},EMotionType::Static)->GetID();
         }
         auto block=[&](Vec p,Vec h){add(new BoxShape(j(h),0),p,EMotionType::Static);};
         for(auto& b:w.solids) block((b.hi+b.lo)*.5f,(b.hi-b.lo)*.5f);
@@ -393,7 +453,9 @@ struct RigidWorld {
                 auto m=v.spec().shell[i];
                 compound.AddShape(j(m.center),Quat::sIdentity(),new BoxShape(j(m.half),.02f));
             }
-            shell=compound.Create().Get();
+            auto shape=compound.Create();
+            if(shape.HasError()) throw std::runtime_error("Invalid vehicle hull");
+            shell=shape.Get();
             chassis=world.add(shell,v.body.pose.o,EMotionType::Dynamic,Quat::sRotation(Vec3::sAxisY(),std::atan2(v.body.pose.z.x,v.body.pose.z.z)));
             weigh(v);
             VehicleConstraintSettings settings;
@@ -406,7 +468,7 @@ struct RigidWorld {
             drive->mTransmission.mReverseGearRatios[0]=-spec->reverse;
             drive->mTransmission.mShiftDownRPM=spec->idleRpm+spec->downshift*(spec->maxRpm-spec->idleRpm);
             drive->mTransmission.mShiftUpRPM=spec->idleRpm+spec->upshift*(spec->maxRpm-spec->idleRpm);
-            drive->mDifferentials.resize(v.spec().count/2);
+            drive->mDifferentials.resize((v.spec().count+1)/2);
             settings.mAntiRollBars.resize(v.spec().count/2);
             for(int i=0;i<v.spec().count;++i) {
                 auto* wheel=new WheelSettingsWV;
@@ -427,14 +489,21 @@ struct RigidWorld {
                 settings.mWheels.push_back(wheel);
                 if(i%2==0) {
                     auto& axle=drive->mDifferentials[i/2];
-                    auto& bar=settings.mAntiRollBars[i/2];
-                    axle.mLeftWheel=bar.mLeftWheel=i;
-                    axle.mRightWheel=bar.mRightWheel=i+1;
+                    // Jolt accepts a single driven wheel with no opposite
+                    // output. Anti-roll bars always require a physical pair.
+                    axle.mLeftWheel=i;
+                    axle.mRightWheel=-1;
+                    if(i+1<v.spec().count) {
+                        auto& bar=settings.mAntiRollBars[i/2];
+                        bar.mLeftWheel=i;
+                        axle.mRightWheel=bar.mRightWheel=i+1;
+                    }
                     axle.mEngineTorqueRatio=spec->authored ? spec->driveWeights[i/2] : 2.f/v.spec().count;
                 }
             }
             suspension=new VehicleConstraint(*chassis,settings);
-            suspension->SetVehicleCollisionTester(new VehicleCollisionTesterCastCylinder(1));
+            if(world.sector.IsInvalid()) suspension->SetVehicleCollisionTester(new VehicleCollisionTesterCastCylinder(1));
+            else suspension->SetVehicleCollisionTester(new StaticWheelContacts(world.sector,spec->count));
             suspension->SetCombineFriction([this](uint i,float& x,float& y,const Body&,const SubShapeID&) {
                 auto wheel=suspension->GetWheel(i);
                 float scale=grip[i]*road(*wheel).grip;

@@ -75,6 +75,31 @@ inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterM
     }
     return options;
 }
+// Index orders and cabin members once. Reverse insertion preserves the
+// original roster order for simultaneous claims on the same seat.
+struct CrewIndex {
+    struct Member { int host,next; const Input* input; };
+    Scratch<int> heads;
+    Scratch<Member> members;
+    void build(size_t size,infantry::Actors& actors,std::span<const infantry::MotionOrder> orders) {
+        auto& first=heads.beginUse();
+        first.assign(size,-1);
+        auto& rows=members.beginUse();
+        auto bodies=actors.view().bodies;
+        for(size_t i=bodies.size();i--;) {
+            auto& body=bodies[i];
+            int aboard=actors.aboardVehicle(body.handle);
+            auto* input=actors.lookup.find(orders,body.handle);
+            int target=aboard ? aboard
+                                      : input ? input->use.target.host : 0;
+            if(target<Truck::id || size_t(target-Truck::id)>=size) continue;
+            auto& head=first[target-Truck::id];
+            rows.push_back({body.host,head,input});
+            head=int(rows.size()-1);
+        }
+    }
+    bool operator==(const CrewIndex&) const { return true; }
+};
 struct CrewStep {
     VehiclePhysics& physics;
     const World& world;
@@ -379,21 +404,22 @@ struct CrewStep {
         m.eye=.78f;
         m.grounded=true;
     }
-    void tick(Input& in,std::span<const infantry::MotionOrder> orders,std::vector<Box>& obstacles,bool busy) {
+    void tick(CrewIndex& index,Input& in,std::span<const infantry::MotionOrder> orders,std::vector<Box>& obstacles,bool busy) {
         auto& controls=physics.beginInputs();
         controls.resize(physics.size());
+        index.build(physics.size(),actors,orders);
         auto crew=[&](size_t i) { return CrewStep{physics,world,sight,player,health,actors,kit,objects,{},physics.at(i)}; };
         for(size_t i=0;i<controls.size();++i) {
             auto one=crew(i);
-            one.prepare(in,orders,busy);
+            one.prepare(in,index,busy);
             controls[i]=one.pedals;
         }
         if(!player.aboard()) obstacles.push_back({player.feet-Vec{.31f,0,.31f},player.feet+Vec{.31f,player.eye+.12f,.31f}});
         for(auto& b:actors.view().bodies) if(!actors.motion(b.host).aboard()) obstacles.push_back(b.hull);
         physics.advance(world,controls,obstacles);
-        for(size_t i=0;i<controls.size();++i) crew(i).finish();
+        for(size_t i=0;i<controls.size();++i) crew(i).finish(index);
     }
-    void prepare(Input& in,std::span<const infantry::MotionOrder> orders,bool busy) {
+    void prepare(Input& in,const CrewIndex& index,bool busy) {
         // Test moving edges against scenery, loose objects and nearby people.
         for(int i=0;i<int(v.panels.size());++i) {
             auto& p=v.panels[i];
@@ -426,27 +452,30 @@ struct CrewStep {
             in.use={};
             in.cancelWork=true;
         }
-        for(auto& body:actors.view().bodies) {
-            int host=body.host;
-            auto it=actors.lookup.find(orders,body.handle);
-            if(!it && !actors.motion(host).aboard()) continue;
-            auto m=actors.motion(host);
-            m.physical=actors.patient(host)->vitals.capabilities();
-            command(m,host,it ? *it : Input{},false);
-            if(m!=actors.motion(host)) actors.relocate(host,m,world);
-        }
-        Loads riders{};
-        for(int i=0;i<v.spec().capacity;++i) if(int host=v.occupants[i]) riders[i]=79+kit.load(false,host)*.001f;
         float walking=0;
         Vec moment{};
         auto weighWalker=[&](const CharacterMotion& m,int id) {
             if(!m.cabin || m.vehicleHost!=v.host) return;
-            float kg=79+kit.load(false,id)*.001f;
+            float kg=infantry::person().massKg+kit.load(false,id)*.001f;
             walking+=kg;
             moment=moment+(m.deck+Vec{0,.44f,0})*kg;
         };
         weighWalker(player,Store::player);
-        for(auto& b:actors.view().bodies) weighWalker(actors.motion(b.host),b.host);
+        auto& members=index.members.values;
+        for(int i=index.heads.values[v.host-Truck::id];i>=0;i=members[i].next) {
+            int host=members[i].host;
+            auto it=members[i].input;
+            auto m=actors.motion(host);
+            m.physical=actors.patient(host)->vitals.capabilities();
+            command(m,host,it ? *it : Input{},false);
+            weighWalker(m,host);
+            if(m!=actors.motion(host)) actors.relocate(host,m,world);
+        }
+        auto& riders=v.loads;
+        for(int i=0;i<v.spec().capacity;++i) {
+            int host=v.occupants[i];
+            riders[i]=host ? infantry::person().massKg+kit.load(false,host)*.001f : 0;
+        }
         v.weigh(riders,v.cargo<0 ? 0 : objectMass(objects[v.cargo],kit),walking,moment);
         if(std::any_of(v.climbing.begin(),v.climbing.end(),[](int h){return h!=0;})) {
             pedals.throttle=0;
@@ -454,7 +483,7 @@ struct CrewStep {
             pedals.brake=1;
         }
     }
-    void finish() {
+    void finish(const CrewIndex& index) {
         if(v.cargo>=0) {
             auto& o=objects[v.cargo];
             o.center=v.body.pose.point({0,.525f+o.half.y,-1.55f});
@@ -462,7 +491,9 @@ struct CrewStep {
         }
         float severity=saturate((v.shock-4)*.09f);
         if(player.cabin && player.vehicleHost==v.host) { attach(player,-1); health.landing(severity,0); }
-        for(auto& b:actors.view().bodies) {
+        auto& members=index.members.values;
+        for(int i=index.heads.values[v.host-Truck::id];i>=0;i=members[i].next) {
+            auto& b=members[i];
             auto m=actors.motion(b.host);
             if(!m.cabin || m.vehicleHost!=v.host) continue;
             attach(m,-1);

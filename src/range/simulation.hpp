@@ -139,6 +139,7 @@ template<bool ReadOnly> struct ActorActions {
             if(t.to.slot!=Store::well && inventory.check(t,crateInReach(world,geometry),
                 accessFor(world,geometry,t).nearby)!=Result::ok) return;
             needs.item=t.id;
+            needs.container=t.target>=0 ? t.to.host : inventory.preferred(t.id,t.to).host;
             needs.other=t.target>=0 ? t.target : inventory.limit(t.to) || t.to==Store::ground ? -1 : inventory.first(t.to);
         } else if(cmd.reload) {
             needs.item=inventory.replacement();
@@ -245,6 +246,7 @@ struct RangeState {
     // and mission routes use the roster directly.
     std::map<PersistentId,Participant> participants;
     Reservations reservations;
+    CrewIndex crewIndex;
     Scratch<Box> vehicleObstacles;
     Scratch<infantry::MotionOrder> requestScratch;
     static bool wants(const Input& cmd) {
@@ -259,7 +261,10 @@ struct RangeState {
         auto keep=[&](int host,const Care& c,const InventoryAction& w,const Rifle& gun) {
             auto& held=reservations.held.values;
             if(c.active()) held.push_back({host,c.supply,-1,c.current.target.host,c.wound});
-            if(w.active()) held.push_back({host,w.transfer.id,w.transfer.target});
+            if(w.active()) {
+                held.push_back({host,w.transfer.id,w.transfer.target});
+                held.back().container=w.transfer.to.host;
+            }
             if(gun.loading) held.push_back({host,gun.incoming,inventory.seated(inventory.first({Store::primary,host}))});
         };
         keep(Store::player,care,inventory.work,weapon);
@@ -289,7 +294,7 @@ struct RangeState {
                 health,actor.flight,actors,objects,vehicles,soil,view,actors.get(id).subject};
             action.submit(reservations,world,geometry,order.intent);
         }
-        reservations.settle(contacts.tick);
+        reservations.settle(contacts.tick,&inventory);
     }
     MissionScript script;
     bool scriptReady=false;
@@ -526,7 +531,7 @@ struct RangeState {
         }
         if(vehicles.enabled && !(in.keys&reset)) {
             if(!paused) CrewStep{vehicles,world,geometry,player,health,actors,inventory,objects}.tick(
-                in,orders,vehicleObstacles.beginUse(),care.active() || inventory.work.active() || weapon.loading);
+                crewIndex,in,orders,vehicleObstacles.beginUse(),care.active() || inventory.work.active() || weapon.loading);
             for(auto& b:actors.view().bodies)
                 if(actors.motion(b.host).aboard()) in.toggleInfantry=false;
             for(int h:vehicles.truck.occupants) if(h && h!=Store::player) in.toggleInfantry=false;

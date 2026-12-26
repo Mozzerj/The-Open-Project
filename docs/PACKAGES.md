@@ -327,6 +327,33 @@ Each extension adds a named front to the selected seasonal environment. Use dist
 
 ### Vehicles and equipment
 
+For a working fitted storage example, inherit a mission and set its loadout to
+`core.mounted_kit`. This preset adds a double magazine pouch, a grenade
+pouch and a practice item. Existing missions keep their chosen loadouts.
+
+- Give a carrier `pouch_mounts` and its usual `capacity_dl`. Give each pouch
+  `pouch_accepts`, `pouch_count`, `capacity_dl` and `access_ticks`. Match
+  `pouch_accepts` to an item's `category`. Counts and volume both apply.
+- Place a pouch in carrier cargo. Fitted pouches use mounts. Loose pouches
+  elsewhere use ordinary storage. Stowing chooses the fastest compatible
+  fitted pouch, then the lowest instance ID on ties. An explicit pouch
+  destination rejects incompatible items. Dropping a pouch retains its cargo.
+- Medical profiles can disable individual procedures with `dress_enabled`,
+  `pressure_enabled`, `tourniquet_enabled`, `splint_enabled` or `seal_enabled`.
+  Each defaults to true. Keep the corresponding duration and supply settings.
+- Vehicle part `parent` names the physical parent within the assembly.
+  `input` names a functional source. Omit it only when exactly one source
+  has the required type. The compiler validates physical trees independently.
+  Part `mass_kg` is metadata. Total dry mass still comes from the chassis.
+  Destructive separation remains under development.
+- Number seats consecutively from zero with the driver first. The ten-seat
+  restriction is removed. Existing walkable portal geometry still applies.
+  Use three to eight wheels with pairs first and any single wheel last.
+  Specify a drive weight on the first slot of a pair or the last single wheel.
+
+Campaigns use the M08.1 compatibility lock. Keep earlier saves with their
+matching executable and content. Use a new slot when testing this build.
+
 A world may use up to 64 vehicles. Each additional placement has a unique
 key such as `vehicle.02.definition` with a qualified vehicle ID and matching
 `vehicle.02.x`, `vehicle.02.z` and optional `vehicle.02.yaw` in radians.
@@ -429,7 +456,7 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-LAN protocol 8 requires matching builds. Rebuild the server and all clients together.
+LAN protocol 9 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.

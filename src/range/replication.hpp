@@ -347,7 +347,7 @@ struct Packet {
             auto level=reading?Detail::hidden:view->cars[i];
             enumeration(level,Detail::owner);
             if(reading) {
-                v.driving={}; v.clearRequest(); v.occupants.fill(0);
+                v.driving={}; v.clearRequest(); std::fill(v.occupants.begin(),v.occupants.end(),0);
                 v.operatorIncapacitated=false; v.rpm=v.steer=0; v.park=false;
                 v.body={}; v.body.pose.o=absent;
                 v.panels={}; v.wheels={}; v.turretYaw=0; v.running=false;

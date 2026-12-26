@@ -1,5 +1,10 @@
 # Open Project follow-ups
 
+## M08 development · 26 December 2026
+
+- [ ] Resolve repeated shared fleet tick misses. Compare serial and budgeted solves under isolated and concurrent loads. Recheck wake, live terrain, network and save behaviour. [Evidence and remaining checks](results/m08.md).
+- [ ] Complete the [ordered checkpoints](architecture/M08_REVIEW.md) including safe migration on independent copies, tracked and articulated fixtures, damage, service, destruction and world effects. Keep the M05–M08 Windows pair for the end.
+
 ## M07 verification · 26 December 2026
 
 - [ ] Check [campaign recovery](results/m07.md) on Windows including host launch, manual save, a returning guest, a full drive and a forced exit. Batch routine performance runs after M08.

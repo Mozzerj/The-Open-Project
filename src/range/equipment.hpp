@@ -65,6 +65,9 @@ struct ItemInfo {
     unsigned treatments{};
     bool medicalOnly{},fitsWell{};
     float attachmentRecoil=1;
+    // Category handles are local to the resolved item table. Ownership stays
+    // in the existing cargo tree, including while a pouch is detached.
+    int category{},acceptCategory{},mounts{},pieces{};
 };
 inline constexpr ItemInfo fixtureItems[]={
     {"Rifle magazine",5,110,Store::none,0,0,true,false,0,20,Calibre::rifle},
@@ -282,6 +285,7 @@ public:
     }
     bool stowed(Store s) const {
         int id=owner(s);
+        if(id>=0 && fitted(id)) id=owner(location[id]);
         return id>=0 && location[id]==Store(info(id).socket.slot,wearer);
     }
     int access(Store s) const {
@@ -289,9 +293,13 @@ public:
         while(owner(s)>=0) { cost+=info(s.host).fetchTicks; s=where(s.host); }
         return cost;
     }
+    bool fitted(int id) const {
+        return valid(id) && info(id).acceptCategory && owner(location[id])>=0 &&
+               info(location[id].host).mounts;
+    }
     int used(Store slot) const {
         int total=0;
-        for(int i=0;i<count();++i) if(location[i]==slot) total+=info(i).volume;
+        for(int i=0;i<count();++i) if(location[i]==slot && !fitted(i)) total+=info(i).volume;
         return total;
     }
     int seated(int id) const { return id<0 ? -1 : first({Store::well,id}); }
@@ -325,16 +333,19 @@ public:
         return offset<m.count ? appearance(m.order[m.count-offset-1]) : Ammo::empty;
     }
     int grams(int id) const {
-        if(pouch(id)) {
+        if(pouch(id) || info(id).acceptCategory) {
             int mass=info(id).grams;
-            for(int i=0;i<count();++i) if(where(i)==contentsOf(id)) mass+=info(i).grams;
+            for(int i=0;i<count();++i) if(where(i)==contentsOf(id)) mass+=ownMass(i);
             return mass;
         }
+        return ownMass(id);
+    }
+    int ownMass(int id) const {
         int mass=info(id).grams;
         if(holdsAmmo(id)) {
             auto& store=ammoStore(id);
             for(int i=0;i<store.count;++i) mass+=roundMass(id,store.order[i]);
-        } else mass+=roundMass(id,chamber(id));
+        } else if(info(id).sockets & bit(Store::well)) mass+=roundMass(id,chamber(id));
         return mass;
     }
     int load(bool distribution=false,int host=Store::player) const {
@@ -342,10 +353,13 @@ public:
         for(int i=0;i<count();++i) {
             auto s=location[i];
             if(s==Store::none || s==Store::ground || (s.host<0 && s.host!=host)) continue;
-            if(s.host>=0 && (location[s.host].host!=host || location[s.host].slot!=info(s.host).socket.slot)) continue;
-            int mass=grams(i);
+            // Follow every level once per leaf. Never sum a container's
+            // aggregate mass again for children in this same inventory.
+            while(s.host>=0) s=location[s.host];
+            if(s.host!=host || s==Store::none || s==Store::ground) continue;
+            int mass=ownMass(i);
             total+=mass;
-            if(distribution && pocket(s) && info(s.host).socket==Store::ruck) total+=mass/4;
+            if(distribution && pocket(location[i]) && s.slot==Store::ruck) total+=mass/4;
         }
         return total;
     }

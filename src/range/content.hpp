@@ -68,8 +68,12 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
         s.count+=p.type=="wheel";
         s.capacity+=p.type=="seat";
     }
-    check(s.count>=4 && s.count<=8 && !(s.count%2),r.id+" needs two to four paired axles");
-    check(s.capacity>=(walkable?2:1) && s.capacity<=maxSeats,r.id+" invalid seat count");
+    check(s.count>=3 && s.count<=8,r.id+" expected 3 to 8 wheels, single wheel last");
+    check(s.capacity>=(walkable?2:1),r.id+" invalid seat count");
+    s.seats.resize(s.capacity);
+    s.roles.resize(s.capacity);
+    s.angles.resize(s.capacity);
+    if(assets) assets->seats.resize(s.capacity);
     if(r.values.contains("alternate_driver")) s.alternateDriver=r.integer("alternate_driver",1,s.capacity-1);
     int axles=0;
     std::set<int> seats,boxes,doors,wheels;
@@ -163,6 +167,7 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     s.modules=int(boxes.size());
     check(axles==1 && int(wheels.size())==s.count && int(seats.size())==s.capacity && s.modules && *boxes.rbegin()==s.modules-1 &&
           (!walkable || doors.size()==4),r.id+" incomplete running gear, seat, panel or hull slots");
+    s.assembly=std::make_shared<const Assembly>(std::move(graph));
     return s;
 }
 inline constexpr const char* roles[]={"mag","helmet","goggles","radio","compass","aid","water","dressing","tools","reflex","brake","grip","rifle","finder","uniform","vest","pack","fielduniform","fieldvest","fieldpack","ammobox","pressure","tourniquet","splint","seal","generic"};
@@ -182,6 +187,12 @@ struct InventoryCompiler {
     std::shared_ptr<const std::vector<ItemDefinition>> definitions;
     explicit InventoryCompiler(const Catalog& c,bool visuals) {
         std::map<std::string,int> feeds;
+        std::map<std::string,int> categories;
+        auto category=[&](const std::string& name) {
+            if(name.empty()) return 0;
+            check(identifier(name),"Invalid equipment category "+name);
+            return categories.try_emplace(name,int(categories.size()+1)).first->second;
+        };
         for(auto& [id,r]:c.records) if(r.get("kind")=="item") {
             auto role=behaviour(r.get("role","generic"));
             auto flag=[&](const char* field) {
@@ -200,6 +211,13 @@ struct InventoryCompiler {
                 prop.litres10=r.integer("capacity_dl",1,10000);
                 prop.fetchTicks=r.integer("access_ticks",0,6000);
             }
+            prop.category=category(r.get("category"));
+            prop.acceptCategory=category(r.get("pouch_accepts"));
+            if(r.values.contains("pouch_mounts")) prop.mounts=r.integer("pouch_mounts",0,256);
+            if(prop.acceptCategory) prop.pieces=r.integer("pouch_count",1,4096);
+            check(!r.values.contains("pouch_count") || prop.acceptCategory,id+" missing pouch_accepts");
+            check(!(prop.mounts || prop.acceptCategory) || prop.litres10,id+" mount or pouch requires storage");
+            check(!(prop.mounts && prop.acceptCategory),id+" nested mounts unsupported");
             if(r.values.contains("rounds")) prop.rounds=r.integer("rounds",1,AmmoStore::capacity);
             // Legacy roles supply defaults. Explicit components also work on plain items.
             prop.fitsWell=r.values.contains("fits_well") ? flag("fits_well") : role==Item::mag;
@@ -373,8 +391,10 @@ struct InventoryCompiler {
         return plan;
     }
 };
+inline bool flag(const Record&,const std::string&);
 struct CharacterProfile {
     infantry::Human human;
+    std::vector<Procedure> procedures;
     std::array<Item,5> supplies{Item::dressing,Item::pressure,Item::tourniquet,Item::splint,Item::seal};
     std::vector<infantry::Placement> cast;
     CharacterProfile(const Catalog& c,const Record& mission) {
@@ -404,6 +424,13 @@ struct CharacterProfile {
             std::string key=times[i]; key.replace(key.size()-5,5,"supply");
             if(med.values.contains(key)) supplies[i]=behaviour(med.require(key));
             check(supplyItem(supplies[i]),med.id+" invalid treatment supply "+key);
+        }
+        Treatments defaults;
+        for(size_t i=0;i<supplies.size();++i) {
+            auto action=defaults.values[i].action;
+            std::string key=times[i]; key.replace(key.size()-5,5,"enabled");
+            if(!med.values.contains(key) || flag(med,key))
+                procedures.push_back({action,supplies[i],human.treatment[i]});
         }
         const auto& motion=c.link(character,"motion","animation");
         human.stride=float(motion.number("stride_m",.05,1));
@@ -849,7 +876,7 @@ struct Mission {
         check(campaignSlots && identifier(slot) && slot.size()<=32,id+" invalid or disabled campaign slot");
         check(!p.offlineEnvironment || w.soilArea.climate,id+" campaign_offline_environment requires a calendar");
         p.slot=(network?"host-":"solo-")+slot;
-        p.lock="M07.1/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
+        p.lock="M08.1/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
         for(auto& package:lock->order)
             p.lock+="/"+package.id+"@"+package.version+"#"+std::to_string(package.content);
         if(script) {
@@ -915,10 +942,7 @@ struct Mission {
         next->assets=files;
         next->person=std::make_shared<infantry::Human>(people.human);
         auto care=std::make_shared<Treatments>();
-        for(size_t i=0;i<people.supplies.size();++i) {
-            care->values[i].supply=people.supplies[i];
-            care->values[i].ticks=people.human.treatment[i];
-        }
+        care->values=people.procedures;
         next->care=care;
         next->ground=std::make_shared<Materials>(Materials{soils});
         if(hasVehicle) next->chassis=std::make_shared<VehicleSpec>(chassis);

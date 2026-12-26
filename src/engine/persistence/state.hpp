@@ -48,6 +48,8 @@ struct StateArchive {
         same(a.size());
         for(auto& v:a) field(v);
     }
+    void field(std::vector<int>& a) {fixed(a);}
+    void field(std::vector<float>& a) {fixed(a);}
     template<class T> void list(std::vector<T>& a,size_t limit) {
         size_t n=a.size();
         field(n);
@@ -154,7 +156,9 @@ struct StateArchive {
         fields(v.position, v.velocity, v.ticks, v.ammo, v.source);
     }
     void field(Projectiles& v) {
-        fields(v.rounds, v.next);
+        list(v.rounds,1u<<20);
+        field(v.next);
+        requireSave(v.next<v.rounds.size(),"Invalid projectile cursor");
     }
     void field(Participant& v) {
         fields(v.weapon, v.flight, v.work, v.care, v.result);
@@ -192,6 +196,7 @@ struct StateArchive {
     }
     void field(Inventory& kit) {
         fields(kit.work,kit.revision);
+        if(reading) kit.totals.clear();
         fixed(kit.location);
         fixed(kit.ground);
         for(auto& mag:kit.ammunition) {

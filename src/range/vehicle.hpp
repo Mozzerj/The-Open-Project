@@ -9,6 +9,7 @@
 #include "profile.hpp"
 #include <memory>
 
+namespace top::content {struct Assembly;}
 namespace top::range {
 inline thread_local double vehicleStepMs{};
 struct World;
@@ -26,9 +27,9 @@ struct Module { Vec center,half; int part; };
 // Compatibility spellings are reserved for diagnostic sources.
 enum class VehicleType { direct,walk,utility4x4=direct,btr80=walk };
 enum class Station { driver,commander,gunner,passenger };
-inline constexpr int maxSeats=10;
-using Loads=std::array<float,maxSeats>;
+using Loads=std::vector<float>;
 struct VehicleSpec {
+    std::shared_ptr<const content::Assembly> assembly;
     struct Hinge { Vec origin; float angle; Vec half; };
     std::array<Hinge,4> hinges{{
         {{1.44f,.54f,.61f},2.25f,{.028f,.37f,.4f}},
@@ -43,12 +44,12 @@ struct VehicleSpec {
     float suspensionMin=.16f,suspensionMax=.51f,sag=.115f,damping=1.5f,maxSteer=.56f;
     float aisleHalf=.955f,aisleRear=-1.4f,aisleFront=1.65f;
     float hullDamage=.0001f,moduleDamage=.00095f,leak=.04f;
-    std::array<float,maxSeats> angles{};
+    std::vector<float> angles;
     bool authored=false;
     int capacity=4;
     bool walkable=false;
     int alternateDriver=-1;
-    std::array<Station,maxSeats> roles{};
+    std::vector<Station> roles;
     Station role(int i) const { return (authored || walkable) ? roles[i] : i==0 ? Station::driver : Station::passenger; }
     float facing(int i) const {
         if(authored) return angles[i];
@@ -74,7 +75,7 @@ struct VehicleSpec {
     }
     bool locking=true,inflation=true,speedAssist=true;
     std::array<Vec,8> mounts{{{.81f,-.08f,1.42f},{-.81f,-.08f,1.42f},{.81f,-.08f,-1.42f},{-.81f,-.08f,-1.42f}}};
-    std::array<Vec,maxSeats> seats{{{.44f,.98f,.45f},{-.44f,.98f,.45f},{.44f,.98f,-.43f},{-.44f,.98f,-.43f}}};
+    std::vector<Vec> seats{{.44f,.98f,.45f},{-.44f,.98f,.45f},{.44f,.98f,-.43f},{-.44f,.98f,-.43f}};
     int modules=8;
     std::array<Module,24> shell{{
         {{0,0,0},{.96f,.23f,2.27f},0},{{0,.375f,1.585f},{.91f,.16f,.655f},1},
@@ -88,7 +89,7 @@ inline const VehicleSpec carrier=[]{
     s.count=8;
     s.capacity=10;
     s.walkable=true;
-    s.roles.fill(Station::passenger);
+    s.roles.resize(s.capacity,Station::passenger);
     s.roles[0]=Station::driver;
     s.roles[1]=Station::commander;
     s.roles[2]=Station::gunner;
@@ -111,9 +112,9 @@ inline const VehicleSpec carrier=[]{
     int i=0;
     for(float z:{2.4f,1.11f,-.69f,-1.98f})
         for(float x:{1.205f,-1.205f}) s.mounts[i++]={x,-.08f,z};
-    s.seats={{{.50f,.94f,2.03f},{-.50f,.94f,2.03f},{0,1.38f,.82f},{-.85f,.89f,1.24f},
+    s.seats={{.50f,.94f,2.03f},{-.50f,.94f,2.03f},{0,1.38f,.82f},{-.85f,.89f,1.24f},
               {.22f,.89f,-.39f},{-.22f,.89f,-.39f},{.22f,.89f,-.89f},{-.22f,.89f,-.89f},
-              {.22f,.89f,-1.39f},{-.22f,.89f,-1.39f}}};
+              {.22f,.89f,-1.39f},{-.22f,.89f,-1.39f}};
     // Leave physical gaps for the side entries and roof hatches.
     s.modules=0;
     auto add=[&](Vec p,Vec h,int part=0) { s.shell[s.modules++]={p,h,part}; };
@@ -186,7 +187,7 @@ struct Truck {
     VehicleType type=VehicleType::direct;
     const VehicleSpec& spec() const { return definition ? *definition : type==VehicleType::walk ? carrier : utility; }
     std::array<WheelState,8> wheels{};
-    std::array<int,maxSeats> occupants{};
+    std::vector<int> occupants;
     ControlGroup driving{};
     int requestedBy{},requestTicks{};
     bool emergencyAllowed{},operatorIncapacitated{};
@@ -245,7 +246,9 @@ struct Truck {
         fuel=spec().fuelLitres;
         chargeAh=spec().initialAh;
         if(spec().walkable) for(int i:{3,7}) panels[i]={1,true};
-        weigh({},0);
+        occupants.resize(spec().capacity);
+        loads.resize(spec().capacity);
+        weigh(loads,0);
         for(int i=0;i<spec().count;++i) wheels[i].pose=body.pose.at(spec().mounts[i]-Vec{0,.395f,0});
     }
     bool operator==(const Truck&) const = default;
@@ -259,17 +262,19 @@ struct Truck {
         steer+=std::clamp(std::clamp(axis,-1.f,1.f)*assist-steer,-.032f,.032f);
     }
     float speed() const { return infantry::length(body.velocity); }
-    void weigh(Loads riders,float freight,float walking=0,Vec moment={}) {
+    void weigh(const Loads& riders,float freight,float walking=0,Vec moment={}) {
         walkingKg=walking;
         walkingCentre=walking>0 ? moment*(1/walking) : Vec{};
-        loads=riders;
+        if(riders.empty()) std::fill(loads.begin(),loads.end(),0.f);
+        else if(riders.size()!=loads.size()) throw std::invalid_argument("Seat load count");
+        else if(&riders!=&loads) loads=riders;
         freightKg=freight;
         float fuelKg=float(fuel)*.83f;
         mass=spec().dryKg+fuelKg+freight+walking;
         moment=moment+Vec{0,.55f*freight,-1.55f*freight-fuelKg};
         for(int i=0;i<spec().capacity;++i) {
-            mass+=riders[i];
-            moment=moment+(spec().seats[i]-Vec{0,.46f,0})*riders[i];
+            mass+=loads[i];
+            moment=moment+(spec().seats[i]-Vec{0,.46f,0})*loads[i];
         }
         centre=moment*(1/mass);
     }

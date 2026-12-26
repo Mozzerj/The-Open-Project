@@ -7,7 +7,8 @@
 namespace top::content {
 struct Part {
     std::string id,type,mesh,role;
-    int input=-1,starter=-1;
+    int input=-1,starter=-1,parent=-1;
+    float massKg{};
     float capacityAh{},initialAh{},startAh{},chargeA{};
     std::array<float,3> centre{},half{};
     float idle{},maximum{},ratio=1,torque{},idleBurn{},burn{},cold{},hot{},seconds{},litres{};
@@ -16,6 +17,16 @@ struct Assembly {
     std::vector<Part> parts; // Fuel and mechanical sources always precede consumers.
     std::map<std::string,int> indices;
     const Part& at(const std::string& key) const {return parts.at(indices.at(key));}
+    // Attachments are independent of energy flow. Only damage events
+    // need to walk this independent ownership tree.
+    std::vector<int> branch(int root) const {
+        check(root>=0 && size_t(root)<parts.size(),"Invalid section");
+        std::vector<int> result;
+        for(int i=0;i<int(parts.size());++i)
+            for(int k=i;k>=0;k=parts[k].parent)
+                if(k==root) {result.push_back(i);break;}
+        return result;
+    }
     static Assembly compile(const Record& record) {
         Assembly result;
         std::map<std::string,Record> nodes;
@@ -29,6 +40,8 @@ struct Assembly {
         }
         check(!nodes.empty() && nodes.size()<=256,record.id+" needs 1 to 256 parts");
         std::set<std::string> active;
+        std::map<std::string,std::vector<std::string>> providers;
+        for(auto& [id,node]:nodes) providers[node.require("type")].push_back(id);
         auto visit=[&](auto& self,const std::string& name)->int {
             if(result.indices.contains(name)) return result.indices.at(name);
             check(nodes.contains(name),record.id+" missing part "+name);
@@ -73,17 +86,24 @@ struct Assembly {
                 {"axle",{"radius_m","width_m","track_pitch_m","wheel_kg","pressure_kpa","reduced_kpa","brake_nm","parking_nm","second_steer_rad","low_ratio"}},
                 {"wheel",{"steer_rad","parking","drive_weight"}},
                 {"transmission",{"ratio","forward","reverse","downshift","upshift"}},{"seat",{"role","facing_rad"}},{"door",{"angle_rad"}},{"box",{"damage","colour"}}};
-            static const std::set<std::string> common{"type","input","slot","mesh","x","y","z","hx","hy","hz"};
+            static const std::set<std::string> common{"type","input","parent","mass_kg","slot","mesh","x","y","z","hx","hy","hz"};
             for(auto& [key,v]:n.values)
                 check(common.contains(key) || (fields.contains(p.type) && fields.at(p.type).contains(key)),n.id+" unknown field "+key);
             if(!source.empty()) {
-                p.input=self(self,n.require("input"));
+                auto input=n.get("input");
+                if(input.empty()) {
+                    auto& choices=providers[source];
+                    check(choices.size()==1,n.id+" needs an explicit "+source+" input");
+                    input=choices.front();
+                }
+                p.input=self(self,input);
                 check(result.parts.at(p.input).type==source,n.id+" expects "+source);
             } else check(!n.values.contains("input"),n.id+" has no power input");
             if(p.type=="engine" && n.values.contains("starter")) {
                 p.starter=self(self,n.require("starter"));
                 check(result.parts.at(p.starter).type=="battery",n.id+" starter expects battery");
             }
+            if(n.values.contains("mass_kg")) p.massKg=value("mass_kg",0,1000000);
             active.erase(name);
             int i=int(result.parts.size());
             result.indices.emplace(name,i);
@@ -91,6 +111,14 @@ struct Assembly {
             return i;
         };
         for(auto& entry:nodes) visit(visit,entry.first);
+        for(auto& [name,n]:nodes) if(n.values.contains("parent")) {
+            auto parent=n.require("parent");
+            check(result.indices.contains(parent),n.id+" missing parent "+parent);
+            int i=result.indices.at(name);
+            result.parts[i].parent=result.indices.at(parent);
+            for(int k=result.parts[i].parent;k>=0;k=result.parts[k].parent)
+                check(k!=i,n.id+" physical parent cycle");
+        }
         return result;
     }
 };

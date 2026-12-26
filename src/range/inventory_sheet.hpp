@@ -166,7 +166,7 @@ class InventorySheet : public KitArt {
                 text(x+213,y+44,std::to_string(s.kit.rounds(id))+" / "+std::to_string(s.kit.info(id).rounds),15,white);
             } else if(s.kit.info(id).litres10) {
                 auto store=contentsOf(id);
-                if((!c && !inside) || (s.kit.pouch(id) && s.opened!=store)) {
+                if((!c && !inside) || ((s.kit.pouch(id) || s.kit.info(id).acceptCategory) && s.opened!=store)) {
                     if(s.column==store) box(x+s.openX,y+14,s.openWidth,37,focus);
                     line(x+282,y+28,x+286,y+32,1.3f,accent);
                     line(x+286,y+32,x+282,y+36,1.3f,accent);

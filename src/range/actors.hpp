@@ -328,6 +328,10 @@ public:
         auto& v=conditions[byHost(host)->slot].patient.vitals;
         v.exertion=saturate(v.exertion+amount);
     }
+    int aboardVehicle(Handle handle) const {
+        const auto& m=store.get(handle)->value.motion;
+        return m && m->aboard() ? (m->vehicleHost ? m->vehicleHost : Truck::id) : 0;
+    }
     CharacterMotion motion(int host) const {
         auto& s=store.get(byHost(host).value())->value;
         if(s.motion) return *s.motion;

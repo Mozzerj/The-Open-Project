@@ -5,13 +5,13 @@
 
 namespace top::range {
 struct Procedure { Action action; Item supply; int ticks; };
-struct Treatments { Procedure values[5]{
+struct Treatments { std::vector<Procedure> values{
     {Action::dress,Item::dressing,250},{Action::pressure,Item::pressure,350},
     {Action::tourniquet,Item::tourniquet,300},{Action::splint,Item::splint,500},
     {Action::seal,Item::seal,300}
 }; };
 inline const auto& treatments() {
-    static constexpr Treatments fixture{};
+    static const Treatments fixture{};
     return installed && installed->care ? installed->care->values : fixture.values;
 }
 
@@ -55,6 +55,7 @@ struct Care {
         for(auto proc:treatments()) if(proc.action==use.action) {
             wound=p.candidate(use.target.site,use.action);
             supply=supplyFor(kit,use.target.host,proc.supply,helper);
+            if(supply<0 || wound<0) {*this={};return;}
             origin=kit.where(supply);
             duration=proc.ticks+kit.access(origin);
         }

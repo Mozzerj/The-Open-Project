@@ -6,13 +6,7 @@
 namespace top::range {
 constexpr int objectBase=10000;
 inline float objectMass(const PhysicalObject& o,const Inventory& kit) {
-    float mass=o.kg;
-    if(o.has(storage)) for(int i=0;i<kit.count();++i) {
-        auto s=kit.where(i);
-        if(kit.parent(s).host==o.host && !(kit.owner(s)>=0 && kit.pouch(s.host)))
-            mass+=kit.grams(i)*.001f;
-    }
-    return mass;
+    return o.kg+(o.has(storage) ? kit.load(false,o.host)*.001f : 0.f);
 }
 inline int gripCount(const PhysicalObject& o,float mass) {
     return o.has(twoHands) || (!o.has(hinged) && mass>5) ? 2 : 1;

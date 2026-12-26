@@ -153,7 +153,7 @@ struct RescueStep {
         m.gripPoints[0]=m.gripPoints[1]={};
     }
     float load(const Rescue& r) const {
-        return 78.f+.001f*(kit.load(false,r.patient)+kit.load(false,r.helper));
+        return infantry::person().massKg+.001f*(kit.load(false,r.patient)+kit.load(false,r.helper));
     }
     void prepare(bool busy) {
         if(!busy && !state.recovery.active()) request(local,input.use);

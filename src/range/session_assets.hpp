@@ -47,7 +47,7 @@ struct SessionAssets {
     std::uint64_t surveyRevision{};
     Structure targets,obstacles;
     std::array<std::string,4> panels{"upper","step","hatch","visor"};
-    std::array<std::string,10> seats{};
+    std::vector<std::string> seats;
     std::array<std::string,8> wheels{};
     Vec turret{0,1.18f,.78f};
     struct Block { float x,y,z,w,h,d; unsigned colour; };

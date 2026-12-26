@@ -19,12 +19,17 @@ struct Round {
 
 struct Projectiles {
     static constexpr int lifetime=80;
-    std::array<Round,7> rounds{};
+    // Keep the usual slots stable. Reuse expired slots before growing on a burst.
+    std::vector<Round> rounds=std::vector<Round>(7);
     std::size_t next{};
     bool operator==(const Projectiles&) const = default;
 
     void launch(Vec position,Vec velocity,Ammo ammo=Ammo::ball,RoundSource source=RoundSource::player) {
-        if(rounds[next].ticks) throw std::logic_error("Occupied projectile slot");
+        if(rounds[next].ticks) {
+            auto free=std::find_if(rounds.begin(),rounds.end(),[](const Round& r){return !r.ticks;});
+            next=size_t(free-rounds.begin());
+            if(free==rounds.end()) rounds.emplace_back();
+        }
         rounds[next]={position,velocity,lifetime,ammo,source};
         next=(next+1)%rounds.size();
     }

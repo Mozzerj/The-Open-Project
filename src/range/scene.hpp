@@ -522,6 +522,8 @@ struct Scene : Shapes<SceneOutput> {
         if(layout!=Layout::grid) placeObjects();
         if(layout!=Layout::grid && layout!=Layout::range) { place(assets().targets); place(assets().obstacles); }
         if(layout==Layout::flat) {
+            world.roadMesh.push_back({Vec{-120,0,-120},Vec{120,0,120},Vec{120,0,-120}});
+            world.roadMesh.push_back({Vec{-120,0,-120},Vec{-120,0,120},Vec{120,0,120}});
             quad({-120,0,-120},{-120,0,120},{120,0,120},{120,0,-120},rgb(0x83888a),16);
             world.rangeActors=false;
             world.vehicles=world.externalCamera=assets().walkable>=0;

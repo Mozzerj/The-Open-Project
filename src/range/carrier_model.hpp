@@ -30,7 +30,7 @@ inline void appendVehicleParts(const RigidAsset& asset,Emit emit,const Truck& v,
     for(int i=0;i<v.spec().capacity;++i) {
         auto mount=f.at(v.spec().seats[i]).turn(v.spec().facing(i));
         if(v.spec().role(i)==Station::gunner) mount=mount.turn(v.turretYaw);
-        draw(resources.seats[i].empty()?"seat":resources.seats[i].c_str(),mount);
+        draw(size_t(i)>=resources.seats.size() || resources.seats[i].empty()?"seat":resources.seats[i].c_str(),mount);
     }
 }
 }

@@ -50,7 +50,9 @@ struct PanelState {
     bool visible(int col,int id) const {
         if(!col && !ground && opened==Store::none && nearby.soldier)
             return kit.where(id).host==nearby.soldier;
-        if(kit.where(id)!=storage(col) || kit.where(id)==Store::none) return false;
+        auto at=kit.where(id);
+        if(at==Store::none || (at!=storage(col) && !(pocket(at) && kit.fitted(at.host) &&
+            kit.where(at.host)==storage(col)))) return false;
         if(col==0 && opened==Store::none) {
             if(ground) return nearby.contains(id);
             if(nearby.sharedPack>=0) return true;
@@ -244,6 +246,9 @@ struct InventoryMenu {
         Transfer t{id,state.kit.where(id),state.column,packing ? state.hover : -1};
         if(!packing && wearable(t.to) && !wearable(state.kit.info(id).socket))
             t.to=state.kit.contents(t.to);
+        if(packing) t.to=state.kit.where(state.hover);
+        else if(state.kit.valid(state.hover) && state.kit.info(state.hover).acceptCategory)
+            t.to=contentsOf(state.hover);
         t.single=packing && single;
         if(state.loading) state.result=Result::busy;
         else if(!packing && t.to==Store::primary && state.kit.stowed(t.from) && state.kit.magazine(id)) {
