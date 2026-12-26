@@ -12,7 +12,7 @@ This is a cross-reference for implementation reviews. It records design coverage
 | --- | --- | --- |
 | §1 Engine | [Runtime](RUNTIME.md), [validation](VALIDATION.md) | Same simulation across modes, measured resources and uninterrupted accurate remote work |
 | §2 World | [World](WORLD.md) | Seamless traversal, retained edits, weather, water, vegetation and usable interiors |
-| §3 Graphics | [Presentation](PRESENTATION.md) | Original low-poly scenes, lights, PiP, atmosphere, sensor limits and equal visibility at low settings |
+| §3 Graphics | [Presentation](PRESENTATION.md) | Original assets with moderate modelling detail, lights, PiP, atmosphere, sensor limits and equal visibility at low settings |
 | §4 Interaction | [Simulation](SIMULATION.md) | Movement, reach, hand occupancy, equipment, posture, vehicles and control devices |
 | §5 Anatomy | [Simulation](SIMULATION.md) | Local injury, treatment, exertion, fatigue and agency with settings varied |
 | §6 Animation | [Presentation](PRESENTATION.md) | One pose across views, adaptable anchors, impact response and contextual physical recovery |
@@ -71,7 +71,7 @@ All rows are RECOMMENDED for investigation. None selects a permanent dependency.
 | O01 | OPEN. Confirm representative load, maximum-battle applicability and acceptance statistic before a performance verdict |
 | O02, O03 | OPEN. C++20 is in use. Final stack and wider reuse audit require comparative evidence. No external source imported by this review |
 | O04, O05 | OPEN. Validate coordinate range and precision. Retain both terrain sources without committing to procedural settlement scope |
-| O06, O07 | OPEN. Anatomical proportions and native benchmark are working interpretations. Do not add upscaling or decide ordinary resolution settings by implication |
+| O06, O07 | See [§11](../MASTER_DESIGN.md). Natural proportions, moderate geometry and native performance targets. Secondary display scaling is separate from full-frame upscaling. |
 | O08, O09, O10 | PARTIAL · 24 December 2026. Owner approved additional abdominal volumes, observation and examination, persistent disability, natural recovery and a black screen during complete unconsciousness or death. No speech while unconscious. Mission controls respawn. Drug choices and detailed non-graphic cues remain open. [Implementation status](../results/ridge-medical.md) |
 | O11, O12, O13, O14 | OPEN. General body properties, ground component separation, cargo volume and aircraft towing remain distinct from confirmed requirements |
 | O15, O16 | OPEN. Heavy handling and spare part consumption must preserve physical stock without compulsory specialist equipment |

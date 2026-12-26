@@ -1,6 +1,6 @@
 # The Open Project · Master Design v2
 
-26 December 2026 · Approved product direction through Phase 10
+26 December 2026 · Approved through Phase 10 and confirmed Phase 11 requirements
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Retain v0.3 with its §§17–20 corrections for subjects still awaiting review. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
 
@@ -359,6 +359,40 @@ Provide integrated player, server, mission, save and mod-profile management plus
 
 See the [network review](architecture/NETWORK_REVIEW.md) for current trusted-LAN limits and verification. Test §2 workloads under real network impairments before claiming capacity.
 
+## 11. Graphics, animation and audio
+
+### 11.1 Art direction and lighting
+
+Aim between stylised low-poly and full realistic modelling. Use natural proportions, recognisable silhouettes, convincing materials and restrained textures. Keep models feasible for small teams and individual modders. Provide reusable material presets, shared components and optional detail maps. Preserve model-free authoring under §4.2.
+
+Prioritise convincing, stable lighting and shadows in motion at the lowest measured cost. Use approximation, reuse and caching wherever they preserve the result. Judge scenes at ground level, from interiors, through optics and from the air. Continue with Vulkan as the primary renderer and OpenGL as a reference. Meet §2 at native resolution. Keep ray tracing outside the baseline.
+
+### 11.2 Volumetrics, weathering and fairness
+
+Volumetric atmosphere, fog, clouds and dense smoke are required. Scale sampling, resolution and cosmetic detail. Keep atmospheric conditions, visible depth and obstruction consistent with §8.6. Preserve meaningful vegetation, shadows, darkness, smoke and other concealment across quality presets. A graphics setting cannot expose a concealed player. Research and measure approximations before choosing techniques.
+
+Vehicles, clothing and equipment accumulate mud, snow, water, dust and other visible contamination according to exposure and world conditions. Drive appearance from the same state across views. Visual wear does not introduce weapon reliability or personal equipment damage.
+
+### 11.3 Shared picture-in-picture views
+
+Use genuine secondary views for magnified optics, vehicle weapon sights, mirrors, reversing cameras, cockpit instruments with camera feeds, security cameras and comparable creator-defined devices. Expose camera position, orientation, projection, sensor mode, display surface, resolution and update policy through the public content system. Respect server permissions, occlusion and sensor limitations. Share work where valid and avoid simulating a second world. Keep primary gameplay views responsive. Allow quality and refresh scaling for secondary displays.
+
+### 11.4 Character and camera presentation
+
+Keep one physical character across first and third person. Use authored animation with procedural contact adjustments for terrain, grips, ladders, equipment and vehicle controls. Preserve free look, natural reload posture, local injury responses, contextual ragdoll recovery and casualty attachments. Support custom rigs and proportions with editable anchors. Preserve meaningful poses and signals while scaling decorative motion.
+
+Players can independently reduce or disable head bob, camera shake, motion blur and secondary equipment motion. Keep physical aiming, viewpoint permissions, injury and handling effects unchanged.
+
+### 11.5 Audio and communication
+
+Provide positional sound with travel time, obstruction, environmental acoustics, changing engine and equipment sounds, surface-dependent footsteps and hearing protection or impairment. Offer speaker and headphone modes and optional reduced dynamic range. Keep simulation and AI hearing independent of playback volume, mute and device availability.
+
+Integrate proximity speech, vehicle intercom and equipment-based radio networks. Default to push-to-talk with optional voice activation and separate bindings. Preserve whisper, normal and shout levels, multiple monitored networks, relays, interference, appropriate AI speech, lip motion and permission-aware accessibility cues. No required external communication software.
+
+### 11.6 Pending decisions
+
+Automatic eye adaptation remains open. Evaluate the [rendering proposals](architecture/VOLUMETRICS.md) against the [Phase 11 review](architecture/PRESENTATION_REVIEW.md) before selecting algorithms, numerical budgets or libraries. No implementation is implied.
+
 ## Review sequence
 
-[Phase 11](architecture/PRESENTATION_REVIEW.md) covers graphics, animation and audio. Follow with 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.
+Finish Phase 11 presentation review. Follow with 12 mission scripting and tools, 13 engine architecture, 14 audit and 15 final specification and roadmap. Classify existing work as keep, refactor, replace, remove or defer before scheduling implementation.

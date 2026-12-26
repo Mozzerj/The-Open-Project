@@ -1,6 +1,6 @@
 # Phase 11 · Graphics, animation and audio
 
-26 December 2026 · Discussion draft. [Master Design v2](../MASTER_DESIGN.md) governs Phases 1–10. These proposals refine the earlier [presentation design](PRESENTATION.md). No gameplay work, dependency or change of visual direction is authorised.
+26 December 2026 · See [Master Design v2 §11](../MASTER_DESIGN.md) for confirmed direction and the [volumetric and lighting study](VOLUMETRICS.md) for pending technical proposals. Automatic exposure remains open. No implementation or dependency change is authorised.
 
 ## Judge the result in motion
 
@@ -52,7 +52,7 @@ Compare the current stereo mixer with optional headphone spatialisation using [S
 
 Provide whisper, normal speech and shouting, vehicle intercom, equipment-based radio networks, simultaneous monitoring, relays, interference and mission-configurable complexity. Preserve faction-appropriate AI speech, lip motion and hand signals. AI receives permitted sound cues without requiring transcription. Authorise recipients on the server. A volume slider, mute or missing audio device cannot change simulation. Offer accessible captions without disclosing unheard or unidentified sources.
 
-## Seven choices for review
+## Original choices and follow-up
 
 1. Restrained realism with simple textures and natural proportions across official and community assets.
 2. Gradual exposure adaptation with a cap that preserves darkness and the usefulness of lights.
@@ -61,6 +61,10 @@ Provide whisper, normal speech and shouting, vehicle intercom, equipment-based r
 5. Keep one visible body. Allow separate player settings for camera bob, shake, blur and decorative gear motion without changing actual aim or posture.
 6. Provide stereo speaker and optional spatial headphone modes, plus a reduced dynamic range option.
 7. Include native push-to-talk proximity, intercom and radios. Make voice activation optional. Keep accessibility cues within the recipient's information rights.
+8. Drive visible contamination of clothing, equipment and vehicles from exposure.
+9. Share genuine picture-in-picture views across mirrors, cameras, vehicle sights and displays.
+
+The owner chose a middle ground for asset complexity, prioritised economical lighting and shadows, required volumetrics, expanded PiP and accepted points 4–9. Point 2 remains open.
 
 ## Evidence before implementation approval
 

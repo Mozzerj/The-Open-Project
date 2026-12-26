@@ -1,6 +1,8 @@
 # Design review · 26 December 2026
 
-[Master Design v2](MASTER_DESIGN.md) covers Phases 1–10, including the six networking recommendations and seven defaults. [Phase 11](architecture/PRESENTATION_REVIEW.md) is open for discussion. Record owner decisions before Phase 12. No gameplay implementation authorised by this review.
+[Master Design v2 §11](MASTER_DESIGN.md) records the confirmed middle-ground art direction, required volumetrics, shared PiP and decisions 4–9. Automatic eye adaptation is still open. Discuss the [lighting and volumetric study](architecture/VOLUMETRICS.md) before choosing techniques. No gameplay implementation authorised.
+
+At `cf110e97` the Linux range regression passed. An isolated SmokeGrid test found that two one-metre-radius particles 200 metres apart produce zero nonempty cells. The study records the reproduction and proposed tests. This remains unfixed. GPU timings and Windows verification remain outstanding.
 
 At `9c7b0d6a` the Linux range regression passed. The previous OpenGL executable rejected a Depot junction. Rebuilding tests/range_gl.cpp against the current source and existing dependencies resolved that mismatch. The full llvmpipe run passed lighting, ground turn, foliage, Koivu camera return, sunset, optics and repeated frames. The Vulkan probe could not initialise a compatible driver. Native Windows, target GPU performance, motion quality and listening tests remain unverified here.
 
