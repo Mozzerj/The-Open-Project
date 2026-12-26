@@ -1,5 +1,7 @@
 # Development handover · 26 December 2026
 
+[M06 research](architecture/M06_REVIEW.md) is ready for discussion. M05 remains in verification. No engine changes or milestone closure in this review.
+
 The owner accepted the [Phase 14 recommendations](architecture/AUDIT.md). Phase 15 records the [final specification](MASTER_DESIGN.md), [eleven delivery milestones](ROADMAP.md) and [planned source layout](architecture/LAYOUT.md). M01 uses the existing runtime and integrates the first two planned files.
 
 **M01 and M02 closed by owner on 26 December 2026.** Both launcher 35 archives passed on `304ac66`. See [measurement](results/m01.md), [memory](results/m02.md) and [outstanding validation and performance work](TODO.md). Protocol 5 was used for those tests. Repeat retention and network checks when changing lifetimes.
