@@ -138,7 +138,7 @@ void main(){
 
     vec3 placed=position;
 #ifdef VULKAN
-    if((mode==0 || mode==1) && style.x<0.){
+    if(kind<40 && (mode==0 || mode==1) && style.x<0.){
         mat3 basis=mat3(variation,velocity,extent);
         placed=centre+basis*position;
         surfaceNormal=sign(determinant(basis))*(basis*faceNormal);
@@ -412,7 +412,9 @@ vec3 groundRelief(inout vec2 pos,vec2 dx,vec2 dy,vec3 v,float dist,float layer,f
         vec2 stride=v.xz*(strength*depth/max(.28,abs(v.y))/float(steps));
         float previous=1.;
         for(int i=0;i<=steps;++i){
-            float gap=1.-groundMap(pos,dx,dy,scale,layer).b-float(i)/float(steps);
+            vec3 tap=groundMap(pos,dx,dy,scale,layer);
+            float gap=1.-tap.b-float(i)/float(steps);
+            if(i==0 && gap<=0.) return tap;
             if(gap<=0.){
                 if(i>0) pos+=stride*clamp(-gap/max(previous-gap,.0001),0.,1.);
                 break;
@@ -475,7 +477,13 @@ vec3 surfaceColour(){
     return mix(paint,colour,smoothstep(.5,1.9,span));
 }
 vec4 plume();
+#ifdef VULKAN
+layout(constant_id=0) const int family=0;
+#else
+const int family=0;
+#endif
 void main(){
+    if(family==0){
     if(mode==18){
         vec2 uv=gl_FragCoord.xy/lens.xy;
         vec4 ui=texture(sheet,vec2(uv.x,1.-uv.y));
@@ -652,6 +660,7 @@ void main(){
         outputColour=vec4(lit ? ink : vec3(.045,.055,.05),1.);
         return;
     }
+    }
     if(lens.z>0.){
         vec2 uv=(gl_FragCoord.xy-lens.xy)/lens.z;
         float radius=length(uv);
@@ -674,11 +683,11 @@ void main(){
     if(dot(n,view)<0.) n=-n;
     float dist=length(view);
     if(kind==15){outputColour=vec4(colour,1.);return;}
-    vec3 albedo=surfaceColour();
+    vec3 albedo=family==0 ? surfaceColour() : colour;
     vec2 p=world.xz,dx=dFdx(p),dy=dFdy(p);
     float puddle=0.;
     // Part-space UVs hold the photographed paint grain and dirt to moving parts.
-    if(kind==32 || kind==33 || kind==36 || kind==37) {
+    if(family==0 && (kind==32 || kind==33 || kind==36 || kind==37)) {
         vec3 q=surfaceDetail.xyz;
         vec2 uv=q.xy+q.z*vec2(.71,.56);
         float grain=texture(terrainMaps,vec3(uv*.79,0.)).r;
@@ -687,7 +696,7 @@ void main(){
         if(kind==32 || kind==33)
             albedo=mix(albedo,grime*.42,clamp(.44-.80*q.y,0.,.44));
     }
-    if(kind==39){
+    if(family!=2 && kind==39){
         float depth=max(0.,surfaceDetail.x),fetch=surfaceDetail.y;
         bool pool=surfaceDetail.z<0.;
         vec4 wet=weatherMap.z>0. ? surfaceWeather(p) : vec4(0.);
@@ -720,7 +729,7 @@ void main(){
     vec4 weatherHere=vec4(0.);
     if(seasonal && (kind==13 || (kind>=20 && kind<32) || kind==34 || kind==35 || kind==38))
         weatherHere=surfaceWeather(world.xz);
-    if(kind==13 || kind==38){
+    if(family==0 && (kind==13 || kind==38)){
         float snow=kind==38 ? smoothstep(.60,.90,n.y)*smoothstep(-.84,.10,world.y) : surfaceDetail.x;
         if(seasonal) snow=0.;
         float dry=kind==38 ? 1. : surfaceDetail.z;
@@ -764,7 +773,7 @@ void main(){
         }
         if(kind==13) albedo*=1.-surfaceDetail.w;
     }
-    if(kind==34 || kind==35){
+    if(family==0 && (kind==34 || kind==35)){
         vec3 frost=groundMap(p,dx,dy,.26,0.);
         vec3 earth=groundMap(p,dx,dy,.32,4.);
         vec3 mud=groundMap(p,dx,dy,.51,5.);
@@ -792,7 +801,7 @@ void main(){
             albedo+=.051*max(x,z);
         }
     }
-    if(kind>=20 && kind<32) {
+    if(family!=2 && kind>=20 && kind<32) {
         const int layers[12]=int[12](0,1,2,3,4,4,5,5,6,0,7,7);
         const vec3 tint[12]=vec3[12](vec3(.7),vec3(.42),vec3(.84),vec3(.65,.86,.54),
             vec3(1.),vec3(.72),vec3(.9),vec3(.57),vec3(.97,.87,.7),vec3(1.),vec3(.7,.85,.99),vec3(.9));
@@ -807,6 +816,10 @@ void main(){
         float fine=1.-smoothstep(11.,24.,dist);
         float variation=1.;
         float feather=max(.018,.55*fwidth(surfaceDetail.x));
+        float width=1.+surfaceDetail.y,d=abs(surfaceDetail.x);
+        float edgeWeight=1.-smoothstep(width-feather,width+feather,d);
+        float roadWeight=1.-smoothstep(1.-feather,1.+feather,d);
+        vec2 uv=smoothstep(vec2(.08),vec2(.92),surfaceDetail.xy);
         if(fine>0.){
             const vec3 weights[12]=vec3[12](vec3(0),vec3(0),vec3(1,0,0),vec3(.8,0,0),
                 vec3(.6,0,0),vec3(.3,.5,0),vec3(0,1,0),vec3(0,.7,0),vec3(.6,0,0),
@@ -814,14 +827,12 @@ void main(){
             vec3 w=weights[k];
             if(colour.g>=2.){
                 int id=int(colour.g)-2;
-                vec2 uv=smoothstep(vec2(.08),vec2(.92),surfaceDetail.xy);
                 w=mix(mix(weights[id%16],weights[(id/16)%16],uv.x),
                       mix(weights[(id/256)%16],weights[(id/4096)%16],uv.x),uv.y);
             } else if(colour.g<0.){
                 int id=int(surfaceDetail.z+.5)-1;
-                float d=abs(surfaceDetail.x),width=1.+surfaceDetail.y;
-                w=mix(w,weights[id/16],1.-smoothstep(width-feather,width+feather,d));
-                w=mix(w,weights[id%16],1.-smoothstep(1.-feather,1.+feather,d));
+                w=mix(w,weights[id/16],edgeWeight);
+                w=mix(w,weights[id%16],roadWeight);
             }
             w=mix(w,vec3(0,0,1),smoothstep(.04,.7,weatherHere.y-compressed));
             float depth=dot(w,reliefDepth)*(1.-clamp(weatherHere.w,0.,1.));
@@ -839,10 +850,9 @@ void main(){
                 variation+=.32*gain*(g.b-.5);
             }
         }
-        if(colour.g<2.) albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
+        if(colour.g<2. && (colour.g>=0. || edgeWeight<1.)) albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
         if(colour.g>=2.) {
             int ids=int(colour.g)-2;
-            vec2 uv=smoothstep(vec2(.08),vec2(.92),surfaceDetail.xy);
             vec3 paint[4];
             vec4 finish,plant;
             for(int i=0;i<4;i++){
@@ -859,13 +869,8 @@ void main(){
         } else if(colour.g<0.) {
             int pairId=int(surfaceDetail.z+.5)-1;
             int centre=pairId%16, shoulder=pairId/16;
-            float d=abs(surfaceDetail.x);
-
-            vec3 road=groundMap(p,dx,dy,.39,float(layers[centre]))*tint[centre];
-            vec3 edge=groundMap(p,dx,dy,.39,float(layers[shoulder]))*tint[shoulder];
-            float width=1.+surfaceDetail.y;
-            float edgeWeight=1.-smoothstep(width-feather,width+feather,d);
-            float roadWeight=1.-smoothstep(1.-feather,1.+feather,d);
+            vec3 road=roadWeight>0. ? groundMap(p,dx,dy,.39,float(layers[centre]))*tint[centre] : vec3(0.);
+            vec3 edge=edgeWeight>0. && roadWeight<1. ? groundMap(p,dx,dy,.39,float(layers[shoulder]))*tint[shoulder] : vec3(0.);
             albedo=mix(mix(albedo,edge,edgeWeight),road,roadWeight);
             materialRoughness=mix(mix(materialRoughness,grain[shoulder],edgeWeight),grain[centre],roadWeight);
         }
@@ -899,7 +904,7 @@ void main(){
         // Water highlights low, level patches. A dry regional budget cannot
         // reveal the old fixed wet-road mask after a summer dry spell.
         float basin=(kind==13 || kind==35) ? surfaceDetail.y : 0.;
-        float relief=groundMap(p,dx,dy,.27,4.).r;
+        float relief=w.z>0. || w.y>0. ? groundMap(p,dx,dy,.27,4.).r : 0.;
         float pooled=level*w.z*smoothstep(.26,.68,.67-relief+basin*.57);
         float printDepth=(kind==13 || kind==35) ? surfaceDetail.x : (kind>=20 && kind<32 ? compressed : 0.);
         float snow=smoothstep(.02,.86,w.y-printDepth+.42*(.45-relief))*smoothstep(.42,.9,n.y);
@@ -913,16 +918,17 @@ void main(){
     if(kind==3 && fract((world.x-world.y)*2.3)<.5) albedo=vec3(.13,.14,.12);
     if(kind==6) albedo=mix(colour,vec3(.99,1.,1.),smoothstep(35.,49.,world.y+noise(p*.15)*12.)*smoothstep(.15,.75,n.y));
     float transmission=0.;
-    if(kind>=40){
+    if(family!=1 && kind>=40){
         vec3 uv=surfaceDetail.xyz;
         vec4 paint=texture(treeMaps,uv);
+        // Preserve implicit mip selection and evaluate derivatives before
+        // discarding. Only covered pixels need the tangent basis and lighting.
         vec4 grain=texture(treeMaps,uv+vec3(0,0,1));
-        // Derive tangent axes from the posed branch, including mirrored cards.
         vec3 x=dFdx(world),y=dFdy(world);
         vec2 s=dFdx(uv.xy),t=dFdy(uv.xy);
+        if(kind>=41 && paint.a<.5) discard;
         vec3 a=x*t.y-y*s.y,b=y*s.x-x*t.x;
         float inv=sign(s.x*t.y-s.y*t.x)*inversesqrt(max(1.e-18,max(dot(a,a),dot(b,b))));
-        if(kind>=41 && paint.a<.5) discard;
         vec2 slope=grain.rg*2.-1.;
         n=normalize(n+inv*(a*slope.x+b*slope.y)*.8);
         albedo=paint.rgb*colour*surfaceDetail.w;

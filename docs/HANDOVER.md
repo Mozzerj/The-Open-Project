@@ -1,5 +1,7 @@
 # Development handover · 26 December 2026
 
+**Terrain and vegetation rendering.** See [the 40-stage review](results/world-rendering.md). Rebuild the player and shaders together. No content, save or network migration. Repeat the scheduled Windows comparison with identical settings and inspect moving treetops, the scope surround, traffic and shadow transitions. Separate shader compilation and streaming from steady rendering. The additional GPU queries run in the benchmark only.
+
 **Regional terrain.** Bothnia package 6 uses the public [habitat settings](PACKAGES.md#regional-vegetation-and-terrain). See [terrain comparisons](results/terrain-detail.md) for test inputs, captures and pending qualification. Rebuild game and server together. Keep older campaign backups separate because older readers reject timestamped marks. Check ground motion, grass transitions and frame times on the next Windows run.
 
 **Tree rendering.** See [forest tests and results](results/forest.md) for the menu and Bothnia comparison. Both backends now share five detail levels and independent sun views. Include movement through close trees, 4× scope changes, shadows and flight in the next scheduled hardware check. No simulation, package schema, campaign or protocol changes.

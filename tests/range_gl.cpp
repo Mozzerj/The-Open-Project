@@ -155,7 +155,7 @@ int main(int argc,char** argv) try {
         CHECK(SurfaceData::treeDetail(80*80,15,4)==SurfaceData::treeDetail(20*20,15,1));
         CHECK(SurfaceData::treeDetail(350*350,15,1)==cardLevel);
         auto shadows=[&](){
-            std::vector<ParticleSprite> result;
+            std::vector<SurfaceData::Plant> result;
             for(auto& g:data.groups) {
                 CHECK(int(g.placements.size())==g.visible+g.casters[0]+g.casters[1]);
                 for(int layer=0;layer<2;++layer) {

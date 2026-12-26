@@ -28,7 +28,8 @@ static void measure(SurfaceData& data,std::string_view name,const Player& p,Vec 
 }
 int main(int argc,char** argv) try {
     if(argc<2) throw std::runtime_error("Expected package manifest and optional capture prefix");
-    data::Library lib(argv[1]);
+    if(argc==5 || argc>6) throw std::runtime_error("Provide both a Mods directory and a mission ID");
+    data::Library lib(argv[1],argc==6 ? argv[4] : "");
     {
         backdrop::Scene preview({lib.catalog,lib.catalog.lookup("core.winter_track","menu_scene")},{});
         BindingScope bind(preview.pin);
@@ -37,7 +38,7 @@ int main(int argc,char** argv) try {
         auto frame=preview.frame(0);
         measure(data,"menu",frame.player,frame.lighting.sunlight());
     }
-    auto& mission=lib.missions.at("bothnia.explore");
+    auto& mission=lib.missions.at(argc==6 ? argv[5] : "bothnia.explore");
     BindingScope selected(mission.resolve());
     Scene scene(mission.layout);
     mission.prepare(scene);
@@ -60,6 +61,7 @@ int main(int argc,char** argv) try {
     if(argc<3) return 0;
     gpu::Device device;
     device.offscreen=true;
+    device.measureWorld=argc>3 && std::string_view(argv[3])=="diagnostic";
     Score score;
     EffectFrame fx;
     RenderFrame frame{p,{},score,false,false,0,0,{},{},0,0,fx,sky};
@@ -76,7 +78,7 @@ int main(int argc,char** argv) try {
         island::Landscape land;
         Soil soil;
         soil.start(scene.world.soilArea);
-        for(std::string label:{"flight","ground","scope","prone","vehicle","travel","verge"}) {
+        for(std::string label:{"flight","ground","scope","prone","vehicle","travel","verge","pip","return"}) {
             if(label=="travel") {
                 for(int j=0;j<45;++j) {
                     float z=.2f*j;
@@ -96,7 +98,12 @@ int main(int argc,char** argv) try {
             if(label=="ground") {p.feet.y-=350; p.pitch=0;}
             if(label=="prone") {p.eye=.29f;p.pitch=-.24f;}
             if(label=="vehicle") {p.eye=2.8f;p.pitch=-.48f;}
-            p.observing=label=="scope";
+            frame.pip=label=="pip";
+            if(frame.pip || label=="return") {
+                p.feet={0,scene.world.terrain.ground(0,0),0};
+                p.pitch=0; p.eye=1.68f;
+            }
+            p.observing=label=="scope" || frame.pip;
             float zoom=p.observing?Player::zoom:1.f;
             auto deadline=ProfileClock::now()+std::chrono::seconds(45);
             do {
@@ -105,6 +112,7 @@ int main(int argc,char** argv) try {
                 if(land.waiting()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
             } while(land.waiting());
             frame.understory=&land.understory();
+            frame.coverRevision=land.coverRevision();
             frame.marks=&soil;
             renderer.draw(frame,1280,720);
             capture(renderer,label);
@@ -112,6 +120,13 @@ int main(int argc,char** argv) try {
             for(auto& [key,page]:*frame.scenery)
                 count[std::clamp(key.layer,0,3)]+=island::drawSize(*frame.scenery,key,*page)/3;
             auto stats=renderer.stats(false);
+            if(label=="travel" && (stats.treesMs!=0 || (stats.clumpTriangles && !stats.instanceBytes)))
+                throw std::runtime_error("Local contacts should refresh only ground cover");
+            if(device.measureWorld) {
+                std::cout<<"UPDATE "<<label<<" "<<stats.treesMs<<" "<<stats.coverMs<<" "<<stats.instanceBytes<<std::endl;
+                // Simulate a world revision with no changes to resident cells.
+                if(label=="vehicle") ++soil.revision;
+            }
             std::cout<<"DRAWN "<<label;
             for(auto v:stats.pageTriangles) std::cout<<" "<<v;
             std::cout<<" "<<stats.clumpTriangles<<std::endl;
@@ -122,7 +137,16 @@ int main(int argc,char** argv) try {
                 auto start=ProfileClock::now();
                 renderer.draw(frame,1280,720);
                 renderer.finishPreview();
-                std::cout<<"DRAW "<<label<<" "<<renderer.stats(false).triangles<<" "<<millisecondsSince(start)<<std::endl;
+                auto elapsed=millisecondsSince(start);
+                auto r=renderer.stats(false);
+                if(r.instanceBytes) throw std::runtime_error("Stationary vegetation was uploaded again");
+                std::cout<<"DRAW "<<label<<" "<<r.triangles<<" "<<elapsed<<std::endl;
+                if(device.measureWorld) {
+                    std::cout<<"COST "<<label<<" "<<r.treesMs<<" "<<r.coverMs<<" "<<r.instanceBytes;
+                    for(auto ms:r.worldMs) std::cout<<" "<<ms;
+                    for(auto value:r.invocations) std::cout<<" "<<value;
+                    std::cout<<std::endl;
+                }
             }
         }
         frame.marks=nullptr;

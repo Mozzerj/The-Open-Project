@@ -332,15 +332,17 @@ class Landscape {
     Scratch<std::pair<float,PatchKey>> requests;
     Pages visible,structures,detail;
     Understory closeCover;
+    uint64_t coverVersion{};
     void nearby(Vec eye) {
         float range=assets().detailRange;
         if(range<=0 || !activeMap().plan.ground.contains(eye.x,eye.z) ||
            std::abs(eye.y-standHeight(eye.x,eye.z))>range+16) {
+            if(!closeCover.empty()) ++coverVersion;
             closeCover.clear();
             return;
         }
         auto distance=[&](int x,int z){return std::hypot(x+4-eye.x,z+4-eye.z);};
-        std::erase_if(closeCover,[&](const auto& row){
+        coverVersion+=std::erase_if(closeCover,[&](const auto& row){
             return distance(row.first.first,row.first.second)>range+14;
         });
         int budget=5;
@@ -351,6 +353,7 @@ class Landscape {
             if(distance(x,z)>range+6 || closeCover.contains({x,z}) ||
                !activeMap().plan.ground.contains(x+4,z+4)) continue;
             if(!budget--) { ++pending; return; }
+            ++coverVersion;
             closeCover.emplace(std::pair{x,z},scatterClumps(x,z));
         }
     }
@@ -488,6 +491,7 @@ public:
         // Visible shared pointers pin meshes through the draw. Count each page once.
         for(auto& [key,page]:visible) stats.visibleMeshBytes+=page->mesh.capacity()*sizeof(Vertex);
     }
+    uint64_t coverRevision() const {return coverVersion;}
     const Understory& understory() const {return closeCover;}
     unsigned waiting() const { return pending; }
     const Pages& update(Vec eye,Vec forward,Vec right,float aspect,float focal,float distance,float pixels,float zoom=1.f,const Soil* soil=nullptr) {

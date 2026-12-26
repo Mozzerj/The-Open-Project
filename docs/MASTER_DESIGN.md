@@ -399,6 +399,8 @@ Prioritise convincing, stable lighting and shadows in motion at the lowest measu
 
 Choose tree detail by apparent size, including altitude, instance scale and optics. Use simpler shadow geometry where the silhouette permits. Keep forest density and physical trees unchanged. Apply this to all supported species in official and mod packages, including live menus. Target an 80% reduction in combined tree and shadow triangles against the original full redraw, with visual checks taking priority.
 
+Optimise terrain and vegetation for total frame cost at fixed user settings. Extra geometry is acceptable when measurements show a net saving without noticeable visual degradation. Start with simple caching, conservative visibility and specialised shading on the shared package path. Preserve surface response, cover, shadow silhouettes and detail inside magnified views. Evaluate the surrounding view at its own projection. Check movement, edits and return trips as well as stills. See the [renderer review](results/world-rendering.md).
+
 Exclude automatic eye adaptation. Keep ordinary camera exposure stable when moving between rooms and outdoors or looking towards a bright sky. Looking away from a light must not trigger a delayed change in brightness. Preserve real changes from weather, time of day, lamps and equipment. Keep night dark and interiors readable through deliberate lighting.
 
 ### 11.2 Volumetrics, weathering and fairness

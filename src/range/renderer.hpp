@@ -17,7 +17,7 @@ using UInt = unsigned;
  F(const Byte*,GetString,UInt) F(UInt,GetError) \
  F(void,Viewport,int,int,int,int) F(void,Enable,UInt) F(void,Disable,UInt) \
  F(void,BlendFunc,UInt,UInt) F(void,DepthMask,Byte) \
- F(void,Clear,UInt) F(void,DrawElements,UInt,int,UInt,const void*) F(void,DrawArrays,UInt,int,int) \
+ F(void,Scissor,int,int,int,int) F(void,Clear,UInt) F(void,DrawElements,UInt,int,UInt,const void*) F(void,DrawArrays,UInt,int,int) \
  F(void,DrawArraysInstanced,UInt,int,int,int) F(void,VertexAttribDivisor,UInt,UInt) \
  F(UInt,CreateShader,UInt) F(void,ShaderSource,UInt,int,const char* const*,const int*) \
  F(void,CompileShader,UInt) F(void,GetShaderiv,UInt,UInt,int*) \
@@ -66,10 +66,10 @@ class Renderer : private SurfaceData {
         for(int i=0;i<instanceGroups;++i) {
             auto& g=groups[i];
             if(!g.instances(cascade)) continue;
-            if(cascade<0 && i>=treeGroups) counters.clumpTriangles+=uint64_t(g.count/3)*g.visible;
+            if(cascade<0 && i>=treeGroups) counters.clumpTriangles+=uint64_t(g.count/3)*g.instances(cascade);
             BindBuffer(0x8892,treeLocations[i]);
             for(UInt j=0;j<3;++j)
-                VertexAttribPointer(4+j,3,0x1406,0,sizeof(ParticleSprite),reinterpret_cast<void*>(g.offset(cascade)*sizeof(ParticleSprite)+j*sizeof(Vec)));
+                VertexAttribPointer(4+j,3,0x1406,0,sizeof(Plant),reinterpret_cast<void*>(g.offset(cascade)*sizeof(Plant)+j*sizeof(Vec)));
             repeated(triangles,g.first,g.count,g.instances(cascade));
         }
         BindVertexArray(vao);
@@ -525,15 +525,10 @@ public:
         counters.pendingTiles=frame.pending;
         Uniform1f(GetUniformLocation(program,"airDensity"),(frame.scenery || assets().overcast>0) ? 3.912f/assets().visibilityMetres : 0);
         auto at=p.camera();
-        if(forest) {
-            place(at,p.gaze(),p.earAxis(),float(width)/height,frame.lighting.sunlight(),p.observing ? Player::zoom : 1.f);
-            placeCover(frame,float(width)/height);
-            for(int i=0;i<instanceGroups;++i) {
-                auto& list=groups[i].placements;
-                BindBuffer(0x8892,treeLocations[i]);
-                BufferData(0x8892,list.size()*sizeof(ParticleSprite),list.data(),0x88E0);
-            }
-        }
+        vegetation(frame,float(width)/height,[&](int i,const Plant* data,size_t bytes) {
+            BindBuffer(0x8892,treeLocations[i]);
+            BufferData(0x8892,bytes,data,0x88E0);
+        });
         Vec sun=frame.lighting.sunlight();
         Uniform1f(GetUniformLocation(program,"overcast"),assets().overcast);
         Uniform1f(GetUniformLocation(program,"sceneExposure"),frame.lighting.exposure);
@@ -613,6 +608,11 @@ public:
         Uniform1f(muzzleFlash,gun.flash);
         Uniform1f(muzzleDepth,gun.fittings.muzzle()+.02f);
         auto view=[&](float zoom,float radius) {
+            if(radius>0) {
+                int x=std::max(0,int(width*.5f-radius)-1),y=std::max(0,int(height*.5f-radius)-1);
+                Enable(0x0C11);
+                Scissor(x,y,width-2*x,height-2*y);
+            }
             Uniform3f(lens,width*.5f,height*.5f,radius);
             Uniform1f(scale,.62f/zoom);
             Disable(depth_test);
@@ -628,7 +628,8 @@ public:
                 drawPage(tile);
             }
             BindVertexArray(vao);
-            drawTrees(-1);
+            drawTrees(radius>0 ? -2 : -1);
+            if(radius>0) Disable(0x0C11);
             if (present) {
                 BindVertexArray(actorVao);
                 Uniform1i(mode,1);

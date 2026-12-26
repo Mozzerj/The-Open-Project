@@ -52,6 +52,9 @@ inline void transition(vk::CommandBuffer cmd,vk::Image image,vk::ImageSubresourc
     cmd.pipelineBarrier(Stage::eAllCommands,Stage::eAllCommands,{},nullptr,nullptr,barrier);
 }
 struct Image {
+    // Vulkan may recycle a handle after resizing an attachment.
+    inline static thread_local uint64_t nextGeneration{};
+    uint64_t generation{};
     vk::UniqueDeviceMemory memory;
     vk::UniqueImage handle;
     vk::UniqueImageView view;
@@ -61,6 +64,7 @@ struct Image {
     Layout layout=Layout::eUndefined;
     void create(Device& host,Format fmt,uint32_t w,uint32_t h,vk::ImageUsageFlags flags={},
                 uint32_t layers=1,uint32_t levels=1,uint32_t z=1) {
+        generation=++nextGeneration;
         view.reset();
         handle.reset();
         auto d=host.device;

@@ -11,6 +11,8 @@
 #include <array>
 #include <cstddef>
 #include <iostream>
+#include <optional>
+#include "profile.hpp"
 #include <fstream>
 #include <stdexcept>
 #include <string>
@@ -29,7 +31,11 @@ struct RenderStats {
     double oldestJobMs{};
     uint64_t triangles{};
     std::array<uint64_t,4> pageTriangles{};
-    uint64_t clumpTriangles{};
+    uint64_t clumpTriangles{},instanceBytes{};
+    double treesMs{},coverMs{};
+    // Ground and plants for each colour view. Optional capture probes only.
+    std::array<double,4> worldMs{};
+    std::array<uint64_t,8> invocations{};
     std::array<double,5> passes{};
     double gpuMs=-1,heapMiB=-1;
     void batch(int count,int instances=1) { ++calls; triangles+=uint64_t(count/3)*instances; }
@@ -63,12 +69,23 @@ struct SurfaceData {
         }
         return result;
     }
+    // Three full precision vectors. Keep crown tilt and atlas sector exact.
+    struct Plant {
+        Vec point,variation,velocity;
+        bool operator==(const Plant&) const=default;
+    };
+    static_assert(sizeof(Plant)==36);
     struct Group {
         int first{},count{},visible{};
         std::array<int,2> casters{};
-        int instances(int layer) const { return layer<0 ? visible : casters[layer]; }
-        int offset(int layer) const { return layer<0 ? 0 : visible+(layer ? casters[0] : 0); }
-        std::vector<ParticleSprite> placements;
+        // The two colour views and both sun cascades share one upload.
+        std::vector<Plant> lens;
+        int instances(int layer) const { return layer==-2 ? int(lens.size()) : layer<0 ? visible : casters[layer]; }
+        int offset(int layer) const {
+            if(layer==-2) return visible+casters[0]+casters[1];
+            return layer<0 ? 0 : visible+(layer ? casters[0] : 0);
+        }
+        std::vector<Plant> placements;
     };
     Forest forest;
     static constexpr int instanceGroups=treeGroups+island::groundForms;
@@ -131,15 +148,15 @@ struct SurfaceData {
     }
     // Keep card faces perpendicular to the line of sight. The atlas sector
     // preserves the original orientation of the model around its trunk.
-    static ParticleSprite crown(const Tree& t,Vec d,float width=1) {
+    static Plant crown(const Tree& t,Vec d,float width=1) {
         float angle=std::atan2(d.x,-d.z);
         float sector=float(int(std::round((angle-t.angle)/.78539816f))&3);
         // From altitude a vertical quad would collapse to a line. Give
         // the top a small depth away from the observer, keeping the foot fixed.
         float tilt=.32f*std::clamp(-d.y/std::sqrt(std::max(.0001f,infantry::dot(d,d))),0.f,1.f);
-        return {t.root,{t.scale,std::cos(angle),std::sin(angle)},{sector,width,tilt},{},{}};
+        return {t.root,{t.scale,std::cos(angle),std::sin(angle)},{sector,width,tilt}};
     }
-    struct Caster {int group; ParticleSprite pose;};
+    struct Caster {int group; Plant pose;};
     std::array<std::vector<Caster>,2> shadowTrees;
     static bool inView(Vec d,Vec forward,Vec right,float tangent,float aspect,float radius) {
         float depth=infantry::dot(d,forward);
@@ -148,16 +165,30 @@ struct SurfaceData {
         };
         return depth>=-radius && inside(right,tangent*aspect) && inside(infantry::cross(right,forward),tangent);
     }
-    void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun,float zoom=1) {
+    void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun,float zoom=1,bool pip=false) {
         auto maps=regions(eye,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
-        for(auto& g:groups) g.placements.clear();
+        for(auto& g:groups) { g.placements.clear(); g.lens.clear(); }
+        float tangent=.62f/(pip ? 1.f : zoom);
+        auto insideLens=[&](Vec centre,float radius){
+            return pip && inView(centre,forward,right,.62f/zoom,aspect,radius);
+        };
+        auto farTree=[&](const Tree& tree,Vec d,float width) {
+            Vec centre=d+Vec{0,9*tree.scale,0};
+            float radius=tree.scale*std::max(11.f,4*width+11);
+            if(!inView(centre,forward,right,.62f,aspect,11*tree.scale)) return;
+            if(!pip && zoom>1 && !inView(centre,forward,right,tangent,aspect,radius)) return;
+            auto& g=groups[cardStart+tree.species];
+            auto pose=crown(tree,d,width);
+            g.placements.push_back(pose);
+            if(insideLens(centre,radius)) g.lens.push_back(pose);
+        };
         for(auto& list:shadowTrees) list.clear();
         const auto& config=assets();
         float individual=std::min(config.canopyRange,400.f*zoom);
         // Shadows follow light-space coverage, never viewing direction or
         // scope magnification. Keep off-camera trees that project into a map.
-        auto placeTree=[&](const Tree& t){
+        auto placeTree=[&](const Tree& t,bool colour=true,unsigned shadows=3){
             Vec d=t.root-eye;
             float r=length2(d.x,d.z);
             if(r>individual*individual) return;
@@ -169,16 +200,23 @@ struct SurfaceData {
             // tall tree should retain near detail when viewing its lower limbs.
             delta.y=std::max(0.f,std::abs(delta.y)-height*.35f);
             float range2=infantry::dot(delta,delta);
-            auto model=[&](){return ParticleSprite{t.root,{t.scale,std::cos(t.angle),std::sin(t.angle)},{},{},{}};};
-            if(inView(d+Vec{0,9*t.scale,0},forward,right,.62f,aspect,11*t.scale)) {
+            auto model=[&](){return Plant{t.root,{t.scale,std::cos(t.angle),std::sin(t.angle)},{}};};
+            Vec bound=d+Vec{0,9*t.scale,0};
+            if(colour && inView(bound,forward,right,.62f,aspect,11*t.scale) &&
+               (pip || zoom<=1 || inView(bound,forward,right,tangent,aspect,15*t.scale))) {
                 float jitter=config.regional ? .88f+.24f*std::abs(std::sin(t.angle*3)) : 1.f;
-                int level=treeDetail(range2,height*jitter,zoom);
-                if(level==cardLevel) groups[cardStart+t.species].placements.push_back(crown(t,d));
-                else groups[level*variants+variant].placements.push_back(model());
+                auto append=[&](float magnification,bool secondary){
+                    int level=treeDetail(range2,height*jitter,magnification);
+                    auto& g=groups[level==cardLevel ? cardStart+t.species : level*variants+variant];
+                    (secondary ? g.lens : g.placements).push_back(level==cardLevel ? crown(t,d) : model());
+                };
+                append(pip ? 1.f : zoom,false);
+                if(insideLens(bound,15*t.scale)) append(zoom,true);
             }
-            if(r>400.f*400.f) return; // Zoom must not extend the sun maps.
+            if(!shadows || r>400.f*400.f) return; // Zoom must not extend the sun maps.
             float x=infantry::dot(center,sx),y=infantry::dot(center,sy);
             for(int i=0;i<2;++i) {
+                if(!(shadows & (1u<<i))) continue;
                 auto& m=maps[i];
                 if(std::abs(x-m[0])>m[2]+4.5f*t.scale || std::abs(y-m[1])>m[2]+11.f*t.scale) continue;
                 int level=i ? 3 : (range2<height*height ? 1 : 2);
@@ -199,7 +237,18 @@ struct SurfaceData {
             for(int j=cz-n;j<=cz+n;++j) for(int i=cx-n;i<=cx+n;++i) {
                 float x=i*64+32-eye.x,z=j*64+32-eye.z;
                 if(x*x+z*z>(individual+46)*(individual+46)) continue;
-                for(auto& tree:island::stand(i,j).trees) placeTree(tree);
+                auto& cell=island::stand(i,j);
+                if(cell.trees.empty()) continue;
+                Vec centre{i*64.f+32,(cell.low+cell.high)*.5f,j*64.f+32};
+                float radius=46+cell.pad+(cell.high-cell.low)*.5f;
+                bool colour=inView(centre-eye,forward,right,tangent,aspect,radius+cell.pad);
+                unsigned shadows=0;
+                if(x*x+z*z<=446.f*446.f) for(int k=0;k<2;++k) {
+                    auto& m=maps[k];
+                    if(std::abs(infantry::dot(centre,sx)-m[0])<=m[2]+radius &&
+                       std::abs(infantry::dot(centre,sy)-m[1])<=m[2]+radius) shadows|=1u<<k;
+                }
+                if(colour || shadows) for(auto& tree:cell.trees) placeTree(tree,colour,shadows);
             }
         }
         if(assets().regional) {
@@ -221,11 +270,15 @@ struct SurfaceData {
                     Vec d=t.root-eye;
                     float r=length2(d.x,d.z);
                     if(r<=individual*individual || r>limit*limit || !inView(d,forward,right,.62f,aspect,52)) continue;
-                    float distance=std::sqrt(r);
-                    float phase=island::grove(t.root.x,t.root.z,60);
-                    if(stride!=(distance<1550+300*phase ? 16 : distance<3700+600*phase ? 32 : 64)) continue;
-                    if(inView(d+Vec{0,9*t.scale,0},forward,right,.62f,aspect,11*t.scale))
-                        groups[cardStart+t.species].placements.push_back(crown(t,d,stride/6.f));
+                    // Most crowns are outside both overlap bands.
+                    int spacing=r<1550.f*1550 ? 16 : r<3700.f*3700 ? 32 : 64;
+                    if((r>=1550.f*1550 && r<1850.f*1850) || (r>=3700.f*3700 && r<4300.f*4300)) {
+                        float distance=std::sqrt(r);
+                        float phase=island::grove(t.root.x,t.root.z,60);
+                        spacing=distance<1550+300*phase ? 16 : distance<3700+600*phase ? 32 : 64;
+                    }
+                    if(stride!=spacing) continue;
+                    farTree(t,d,stride/6.f);
                   }
                 }
             }
@@ -234,8 +287,7 @@ struct SurfaceData {
             Vec d=t.root-eye;
             float r=length2(d.x,d.z);
             if(r<=individual*individual || r>assets().canopyRange*assets().canopyRange) continue;
-            if(inView(d+Vec{0,9*t.scale,0},forward,right,.62f,aspect,11*t.scale))
-                groups[cardStart+t.species].placements.push_back(crown(t,d,assets().canopyGroup/8.f));
+            farTree(t,d,assets().canopyGroup/8.f);
         }
         // The two backends upload each group only once, in draw order.
         for(auto& g:groups) {
@@ -246,6 +298,78 @@ struct SurfaceData {
             auto& g=groups[caster.group];
             ++g.casters[i];
             g.placements.push_back(caster.pose);
+        }
+    }
+    struct View {
+        Vec eye,forward,right,sun;
+        float aspect,zoom;
+        bool pip;
+        bool operator==(const View&) const=default;
+    };
+    struct CoverState {
+        const island::Understory* cells;
+        uint64_t version;
+        const Soil* soil;
+        unsigned revision,epoch;
+        int64_t step;
+        bool operator==(const CoverState&) const=default;
+    };
+    std::optional<View> lastView;
+    std::optional<CoverState> lastCover;
+    bool coverChanged{};
+    std::vector<Caster> coverCasters;
+    // A renderer pins a single immutable forest and package. The 8 m
+    // close cells can still finish streaming while the player stands still.
+    template<class Upload> void vegetation(const RenderFrame& frame,float aspect,Upload upload) {
+        if(!forest) return;
+        auto& p=frame.player;
+        View current{p.camera(),p.gaze(),p.earAxis(),frame.lighting.sunlight(),aspect,p.observing ? Player::zoom : 1.f,p.observing && frame.pip};
+        auto soil=frame.marks;
+        CoverState close{frame.understory,frame.coverRevision,soil,
+                         soil?soil->revision:0,soil?soil->restoreEpoch:0,soil?soil->weather.step:0};
+        bool trees=lastView!=current;
+        coverChanged=lastCover!=close;
+        // A remote tyre track can advance the world revision every tick.
+        // Check only resident cell versions before touching individual plants.
+        if(!trees && coverChanged && lastCover && soil && close.cells &&
+           close.cells==lastCover->cells && close.version==lastCover->version &&
+           soil==lastCover->soil && close.epoch==lastCover->epoch &&
+           close.revision>=lastCover->revision) {
+            coverChanged=false;
+            for(const auto& [key,plants]:*close.cells) {
+                auto local=soil->versionFor(key.first,key.second,8);
+                if(local>lastCover->revision || (local && close.step!=lastCover->step)) {
+                    coverChanged=true;
+                    break;
+                }
+            }
+            if(!coverChanged) lastCover=close;
+        }
+        if(!trees && !coverChanged) return;
+        ScopeTime timer{workStats.visibility};
+        if(trees) {
+            auto started=profileStart();
+            place(current.eye,current.forward,current.right,aspect,current.sun,current.zoom,current.pip);
+            counters.treesMs=millisecondsSince(started);
+            lastView=current;
+        }
+        auto started=profileStart();
+        for(int i=treeGroups;i<instanceGroups;++i) {
+            auto& g=groups[i];
+            g.visible=0; g.casters={}; g.placements.clear(); g.lens.clear();
+        }
+        coverCasters.clear();
+        placeCover(frame,aspect);
+        counters.coverMs=millisecondsSince(started);
+        lastCover=close;
+        for(int i=trees ? 0 : treeGroups;i<instanceGroups;++i) {
+            auto& list=groups[i].placements;
+            auto& lens=groups[i].lens;
+            if(!lens.empty()) list.insert(list.end(),lens.begin(),lens.end());
+            if(list.empty()) continue;
+            auto bytes=list.size()*sizeof(Plant);
+            counters.instanceBytes+=bytes;
+            upload(i,list.data(),bytes);
         }
     }
     void placeCover(const RenderFrame& frame,float aspect) {
@@ -260,7 +384,8 @@ struct SurfaceData {
                 Vec d=plant.base-eye;
                 float r2=infantry::dot(d,d);
                 if(r2>=range*range) continue;
-                bool visible=inView(d,forward,right,.62f,aspect,.65f);
+                bool scope=player.observing && inView(d,forward,right,.62f/Player::zoom,aspect,1.5f);
+                bool visible=inView(d,forward,right,.62f,aspect,.65f) && (!player.observing || frame.pip || scope);
                 bool shadow=r2<64 && plant.form!=island::grit;
                 if(!visible && !shadow) continue;
                 int form=plant.form;
@@ -274,13 +399,14 @@ struct SurfaceData {
                 }
                 Vec pose=plant.rotation;
                 pose.x*=saturate((range-std::sqrt(r2))*5/range);
-                ParticleSprite item{root,pose,{upright,0,0},{},{}};
+                Plant item{root,pose,{upright,0,0}};
                 auto& group=groups[treeGroups+form];
                 if(visible) { group.placements.push_back(item); ++group.visible; }
-                if(shadow) shadowTrees[0].push_back({treeGroups+form,item});
+                if(visible && scope && frame.pip) group.lens.push_back(item);
+                if(shadow) coverCasters.push_back({treeGroups+form,item});
             }
         }
-        for(auto& c:shadowTrees[0]) if(c.group>=treeGroups) {
+        for(auto& c:coverCasters) {
             auto& g=groups[c.group];
             ++g.casters[0];
             g.placements.push_back(c.pose);
@@ -331,7 +457,7 @@ struct SurfaceData {
     // Landscape retains off-camera pages for sun shadows. Each lens and
     // cascade tests the actual mesh bounds independently before submission.
     struct PageBounds {
-        Vec centre{};
+        Vec centre{},half{};
         float radius{};
         void measure(const Mesh& mesh) {
             if(mesh.empty()) return;
@@ -342,11 +468,15 @@ struct SurfaceData {
                 lo.z=std::min(lo.z,v.pos.z); hi.z=std::max(hi.z,v.pos.z);
             }
             centre=(lo+hi)*.5f;
+            half=(hi-lo)*.5f;
             radius=infantry::length(hi-lo)*.5f+.02f;
         }
         template<class Map> bool inSun(Vec sx,Vec sy,const Map& m) const {
-            return std::abs(infantry::dot(centre,sx)-m[0])<=m[2]+radius &&
-                   std::abs(infantry::dot(centre,sy)-m[1])<=m[2]+radius;
+            auto extent=[&](Vec axis){
+                return std::abs(axis.x)*half.x+std::abs(axis.y)*half.y+std::abs(axis.z)*half.z+.02f;
+            };
+            return std::abs(infantry::dot(centre,sx)-m[0])<=m[2]+extent(sx) &&
+                   std::abs(infantry::dot(centre,sy)-m[1])<=m[2]+extent(sy);
         }
     };
     static bool casts(island::PatchKey key,Vec at,int layer) {

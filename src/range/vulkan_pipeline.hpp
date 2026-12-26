@@ -5,7 +5,7 @@
 #include <map>
 
 namespace top::range::gpu {
-enum class Pass { shadow,branches, sky, solid, sprites, flash, smoke, resolve, overlay, portrait };
+enum class Pass { shadow,branches, plants, terrain, sky, solid, sprites, flash, smoke, resolve, overlay, portrait };
 struct Pipelines {
     Device& host;
     vk::Device d;
@@ -62,7 +62,8 @@ struct Pipelines {
         auto& state=states[pass];
         if(state) return *state;
         bool shadow=pass==Pass::shadow || pass==Pass::branches;
-        bool test=shadow || pass==Pass::solid || pass==Pass::portrait;
+        bool plant=pass==Pass::plants || pass==Pass::branches;
+        bool test=pass==Pass::terrain || plant || shadow || pass==Pass::solid || pass==Pass::portrait;
         bool sprite=pass==Pass::sprites;
         bool blend=sprite || pass==Pass::flash || pass==Pass::smoke || pass==Pass::overlay;
         auto format=pass==Pass::resolve || pass==Pass::overlay || pass==Pass::portrait ? rgba : hdr;
@@ -72,16 +73,21 @@ struct Pipelines {
         vk::PipelineShaderStageCreateInfo stages[]={
             {{},vk::ShaderStageFlagBits::eVertex,*vertex,"main"},
             {{},vk::ShaderStageFlagBits::eFragment,pass==Pass::branches ? *cutout : *fragment,"main"}};
+        // Compile the two high-volume families from the common material source.
+        uint32_t family=pass==Pass::terrain ? 1 : pass==Pass::plants ? 2 : 0;
+        vk::SpecializationMapEntry field(0,0,sizeof(family));
+        vk::SpecializationInfo info(1,&field,sizeof(family),&family);
+        if(family) stages[1].pSpecializationInfo=&info;
         // Unused inputs read a single zero record with zero stride.
         bool mesh=test;
         std::array<vk::VertexInputBindingDescription,2> inputs={
             vk::VertexInputBindingDescription(0,mesh ? sizeof(SurfaceData::LitVertex):0,vk::VertexInputRate::eVertex),
-            vk::VertexInputBindingDescription(1,sizeof(ParticleSprite),vk::VertexInputRate::eInstance)};
+            vk::VertexInputBindingDescription(1,plant ? sizeof(SurfaceData::Plant) : sizeof(ParticleSprite),vk::VertexInputRate::eInstance)};
         static_assert(sizeof(SurfaceData::LitVertex)==52 && sizeof(ParticleSprite)==60);
         constexpr uint32_t offsets[]={0,12,24,28,0,12,24,36,48,40};
         std::array<vk::VertexInputAttributeDescription,10> attrs;
         for(uint32_t i=0;i<10;++i)
-            attrs[i]={i,uint32_t(i>=4 && i<9),i==2 ? Format::eR32Sfloat:Format::eR32G32B32Sfloat,offsets[i]};
+            attrs[i]={i,uint32_t(i>=4 && i<9),i==2 ? Format::eR32Sfloat:Format::eR32G32B32Sfloat,plant && (i==7 || i==8) ? 0u : offsets[i]};
         vk::PipelineVertexInputStateCreateInfo vi({},inputs,attrs);
         vk::PipelineInputAssemblyStateCreateInfo ia({},vk::PrimitiveTopology::eTriangleList);
         vk::PipelineViewportStateCreateInfo viewport({},1,nullptr,1,nullptr);
@@ -101,24 +107,40 @@ struct Pipelines {
         state=d.createGraphicsPipelineUnique(*host.cache,ci).value;
         return *state;
     }
-    void reset() { d.resetDescriptorPool(*pool); index=0; }
+    // FrameCommands waits on its fence before reusing these slots. Uniform
+    // contents change independently of the texture bindings.
+    struct Slot {
+        vk::DescriptorSet set;
+        std::array<uint64_t,9> images{};
+        bool linearResolve{};
+    };
+    std::array<Slot,draws> slots{};
+    void reset() { index=0; }
     void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,9>& maps) {
         if(index>=draws) throw std::runtime_error("Range Vulkan draw capacity exceeded");
+        auto& slot=slots[index];
         uint32_t offset=index++*stride;
         std::memcpy(static_cast<Byte*>(params.mapped)+offset,&values,sizeof(values));
-        auto set=d.allocateDescriptorSets({*pool,*bindings}).front();
-        vk::DescriptorBufferInfo block(*params.handle,offset,sizeof(Params));
-        std::array<vk::WriteDescriptorSet,10> writes;
-        writes[0]={set,0,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&block};
-        std::array<vk::DescriptorImageInfo,9> textures;
-        vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*clamp,*linear,*linear,values.mode==18 ? *clamp : *nearest,*linear};
-        for(uint32_t i=0;i<9;++i) {
-            textures[i]={samplers[i],*maps[i]->view,read};
-            writes[i+1]={set,i+1,0,1,vk::DescriptorType::eCombinedImageSampler,&textures[i]};
+        std::array<uint64_t,9> images;
+        for(size_t i=0;i<images.size();++i) images[i]=maps[i]->generation;
+        if(!slot.set || images!=slot.images || slot.linearResolve!=(values.mode==18)) {
+            if(!slot.set) slot.set=d.allocateDescriptorSets({*pool,*bindings}).front();
+            slot.images=images;
+            slot.linearResolve=values.mode==18;
+            auto set=slot.set;
+            vk::DescriptorBufferInfo block(*params.handle,offset,sizeof(Params));
+            std::array<vk::WriteDescriptorSet,10> writes;
+            writes[0]={set,0,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&block};
+            std::array<vk::DescriptorImageInfo,9> textures;
+            vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*clamp,*linear,*linear,values.mode==18 ? *clamp : *nearest,*linear};
+            for(uint32_t i=0;i<9;++i) {
+                textures[i]={samplers[i],*maps[i]->view,read};
+                writes[i+1]={set,i+1,0,1,vk::DescriptorType::eCombinedImageSampler,&textures[i]};
+            }
+            d.updateDescriptorSets(writes,nullptr);
         }
-        d.updateDescriptorSets(writes,nullptr);
         cmd.bindPipeline(vk::PipelineBindPoint::eGraphics,pipeline(pass));
-        cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,*layout,0,set,nullptr);
+        cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics,*layout,0,slot.set,nullptr);
     }
 };
 } // namespace top::range::gpu

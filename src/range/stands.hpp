@@ -8,6 +8,8 @@
 
 namespace top::range::island {
 struct StandCell {
+    // Enclose every existing colour and sun test, including scaled saplings.
+    float low=1e9f,high=-1e9f,pad{};
     std::vector<Tree> trees;
     std::vector<Landmark> solids;
 };
@@ -105,6 +107,10 @@ inline StandCell grow(int i,int j) {
         if(!stem(x,z,t)) continue;
         auto plant=[&](Tree tree){
             out.trees.push_back(tree);
+            float margin=12*tree.scale;
+            out.low=std::min(out.low,tree.root.y-margin);
+            out.high=std::max(out.high,tree.root.y+margin+tree.scale*std::max(9.f,assets().heights[tree.species]*.5f));
+            out.pad=std::max(out.pad,margin);
             float r=assets().radius[tree.species]*tree.scale,h=assets().heights[tree.species]*tree.scale;
             out.solids.push_back({{tree.root-Vec{r,.35f,r},tree.root+Vec{r,h,r}},Form::pine,0});
         };

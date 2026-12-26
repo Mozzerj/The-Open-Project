@@ -16,6 +16,21 @@ protected:
     vk::UniqueSemaphore acquired;
     vk::UniqueFence fence;
     vk::UniqueQueryPool timer;
+    vk::UniqueQueryPool worldTimer,statistics;
+    unsigned sections{};
+    std::array<double,4> worldMs{};
+    std::array<uint64_t,8> invocations{};
+    void worldBegin() {
+        if(!worldTimer && !statistics) return;
+        if(worldTimer) cmd.writeTimestamp(Stage::eBottomOfPipe,*worldTimer,2*sections);
+        if(statistics) cmd.beginQuery(*statistics,sections,{});
+    }
+    void worldEnd() {
+        if(!worldTimer && !statistics) return;
+        if(statistics) cmd.endQuery(*statistics,sections);
+        if(worldTimer) cmd.writeTimestamp(Stage::eBottomOfPipe,*worldTimer,2*sections+1);
+        ++sections;
+    }
     uint32_t timerBits{};
     double lastGpu=-1,period{};
     uint64_t submittedFrame{};
@@ -51,6 +66,13 @@ protected:
         period=h.physical.getProperties().limits.timestampPeriod/1e6;
         if(h.surface) acquired=d.createSemaphoreUnique({});
         timerBits=h.physical.getQueueFamilyProperties()[h.family].timestampValidBits;
+        if(h.measureWorld) {
+            if(timerBits) worldTimer=d.createQueryPoolUnique({{},vk::QueryType::eTimestamp,8});
+            using P=vk::QueryPipelineStatisticFlagBits;
+            if(h.physical.getFeatures().pipelineStatisticsQuery)
+                statistics=d.createQueryPoolUnique({{},vk::QueryType::ePipelineStatistics,4,
+                            P::eVertexShaderInvocations|P::eFragmentShaderInvocations});
+        }
         if(timerBits) timer=d.createQueryPoolUnique({{},vk::QueryType::eTimestamp,7});
         for(auto& ext:h.physical.enumerateDeviceExtensionProperties())
             if(std::string_view(ext.extensionName.data())=="VK_EXT_memory_budget") budget=true;
@@ -72,6 +94,18 @@ protected:
                         (UINT64_MAX>>(64-timerBits)))*period;
                 }
             }
+            if(sections) {
+                worldMs.fill(-1);
+                invocations.fill(0);
+                uint64_t ticks[8]{};
+                if(worldTimer && d.getQueryPoolResults(*worldTimer,0,2*sections,sizeof(ticks),ticks,8,
+                        vk::QueryResultFlagBits::e64)==vk::Result::eSuccess)
+                    for(unsigned i=0;i<sections;++i)
+                        worldMs[i]=double((ticks[2*i+1]-ticks[2*i]) & (UINT64_MAX>>(64-timerBits)))*period;
+                if(statistics && d.getQueryPoolResults(*statistics,0,sections,sizeof(invocations),invocations.data(),
+                        16,vk::QueryResultFlagBits::e64)!=vk::Result::eSuccess) invocations.fill(0);
+                sections=0;
+            }
             d.resetFences(*fence);
             pending=false;
         }
@@ -83,6 +117,8 @@ protected:
         pipes.reset();
         transferCount=0;
         cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+        if(worldTimer) cmd.resetQueryPool(*worldTimer,0,8);
+        if(statistics) cmd.resetQueryPool(*statistics,0,4);
         marks=0;
         if(profiling && timer) {
             marks=1;

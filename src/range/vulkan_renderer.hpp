@@ -10,14 +10,6 @@ class Renderer : public FrameCommands, private SurfaceData {
     Buffer fixedStore,treesStore;
     Buffer &fixed,&trees;
     std::array<Buffer,instanceGroups> locations;
-    // A forest is immutable for the renderer lifetime. Regional pages have
-    // independent residency and must still be evaluated when streaming.
-    struct View {
-        Vec eye,forward,right,sun;
-        float aspect,zoom;
-        bool operator==(const View&) const=default;
-    };
-    std::optional<View> lastView;
     Buffer actors,local,sprites,portraitMesh,zero;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
@@ -136,6 +128,7 @@ class Renderer : public FrameCommands, private SurfaceData {
     struct PageBuffer { PageBounds bounds; Buffer mesh; bool indexed{}; uint32_t count{}; std::weak_ptr<const island::Patch> source; };
     std::map<island::PatchKey,PageBuffer> scenery;
     bool sceneryChanged{};
+    std::array<std::vector<PageBuffer*>,8> groundBands;
     void stream(const RenderFrame& f) {
         if(!f.scenery) return;
         counters.pendingTiles=f.pending;
@@ -218,6 +211,7 @@ class Renderer : public FrameCommands, private SurfaceData {
     }
     void world(Pass pass) {
         int mode=pass==Pass::shadow ? 0 : 1;
+        if(pass==Pass::solid) worldBegin();
         drawBatch(pass,mode,&fixed,vertices);
         bool bindGround=!vertices;
         for(auto& region:regionsToDraw) {
@@ -230,23 +224,43 @@ class Renderer : public FrameCommands, private SurfaceData {
             bindGround=false;
         }
         Vec sx=infantry::unit(infantry::cross({0,1,0},u.sun)),sy=infantry::cross(u.sun,sx);
+        // Coarse distance bands retain the page order inside each band.
+        // Only regional terrain has the restricted surface palette.
+        for(auto& band:groundBands) band.clear();
         for(auto& [key,buffer]:scenery) {
             if(pass==Pass::shadow) {
                 if(!casts(key,u.eye,u.layer) || !buffer.bounds.inSun(sx,sy,u.maps[u.layer])) continue;
             } else {
                 if(!inView(buffer.bounds.centre-u.eye,u.forwardDir,u.rightDir,u.halfFovTan,u.aspect,buffer.bounds.radius)) continue;
                 counters.pageTriangles[key.width ? key.layer : 3]+=buffer.count/3;
+                if(!key.layer && key.width && assets().regional) {
+                    auto delta=buffer.bounds.centre-u.eye;
+                    float front=infantry::dot(delta,u.forwardDir)-buffer.bounds.radius;
+                    auto band=std::clamp(std::ilogb(std::max(front,32.f))-5,0,7);
+                    groundBands[band].push_back(&buffer);
+                    continue;
+                }
             }
             drawBatch(pass,mode,&buffer.mesh,buffer.count,0,nullptr,1,nullptr,0,bindGround,buffer.indexed);
             bindGround=false;
         }
+        bool bindTerrain=true;
+        for(auto& band:groundBands) for(auto* tile:band) {
+            drawBatch(Pass::terrain,mode,&tile->mesh,tile->count,0,nullptr,1,nullptr,0,bindTerrain,tile->indexed);
+            bindTerrain=false;
+        }
+        if(pass==Pass::solid) {worldEnd();worldBegin();}
+        bool bindTrees=true;
         if(forest) for(int i=0;i<instanceGroups;++i) {
             auto& g=groups[i];
-            int cascade=pass==Pass::shadow ? u.layer : -1;
-            if(cascade<0 && i>=treeGroups) counters.clumpTriangles+=uint64_t(g.count/3)*g.visible;
-            drawBatch(pass==Pass::shadow ? Pass::branches : pass,mode,&trees,g.count,g.first,
-                      nullptr,g.instances(cascade),&locations[i],g.offset(cascade));
+            int cascade=pass==Pass::shadow ? u.layer : u.lens.z>0 ? -2 : -1;
+            if(cascade<0 && i>=treeGroups) counters.clumpTriangles+=uint64_t(g.count/3)*g.instances(cascade);
+            if(!g.instances(cascade)) continue;
+            drawBatch(pass==Pass::shadow ? Pass::branches : Pass::plants,mode,&trees,g.count,g.first,
+                      nullptr,g.instances(cascade),&locations[i],g.offset(cascade),bindTrees);
+            bindTrees=false;
         }
+        if(pass==Pass::solid) worldEnd();
         drawBatch(pass,mode,&actors,actorCount);
         for(auto& b:batches)
             drawBatch(pass,mode,&b.part->mesh,b.part->count,0,nullptr,b.count,&transforms,b.first);
@@ -275,7 +289,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         changed|=ground(f);
         for(int i=0;i<2;++i) u.maps[i]=maps[i];
         mark();
-        if(!changed && !sceneryChanged && maps==lastMaps && lastSun==u.sun) { mark(); mark(); return; }
+        if(!changed && !coverChanged && !sceneryChanged && maps==lastMaps && lastSun==u.sun) { mark(); mark(); return; }
         lastMaps=maps;
         lastSun=u.sun;
         shadow.change(cmd,depthTarget);
@@ -350,7 +364,8 @@ public:
         submit();
         for(auto pass:{Pass::shadow,Pass::sky,Pass::solid,Pass::sprites,Pass::resolve,Pass::overlay})
             pipes.pipeline(pass);
-        if(forest) pipes.pipeline(Pass::branches);
+        if(assets().regional) pipes.pipeline(Pass::terrain);
+        if(forest) { pipes.pipeline(Pass::branches); pipes.pipeline(Pass::plants); }
         // Drop the large one-time transfer sources before play starts.
         wait();
         transfers.clear();
@@ -373,17 +388,9 @@ public:
         u.airDensity=(f.scenery || u.overcast>0) ? 3.912f/assets().visibilityMetres : 0;
         stream(f);
         u.eye=p.camera();
-        View current{u.eye,p.gaze(),p.earAxis(),f.lighting.sunlight(),float(width)/height,p.observing?Player::zoom:1.f};
-        if(forest && (assets().regional || lastView!=current)) {
-            lastView=current;
-            ScopeTime timerScope{workStats.visibility};
-            place(current.eye,current.forward,current.right,current.aspect,current.sun,current.zoom);
-            placeCover(f,current.aspect);
-            for(int i=0;i<instanceGroups;++i) {
-                auto& list=groups[i].placements;
-                if(!list.empty()) locations[i].upload(host,list.data(),list.size()*sizeof(ParticleSprite));
-            }
-        }
+        vegetation(f,float(width)/height,[&](int i,const Plant* data,size_t bytes){
+            locations[i].upload(host,data,bytes);
+        });
         u.rightDir=p.earAxis();
         u.forwardDir=p.gaze();
         u.aspect=float(width)/height;
@@ -440,8 +447,16 @@ public:
             u.lens={width*.5f,height*.5f,radius};
             u.halfFovTan=.62f/zoom;
             if(!baked) {
+                // Preserve the full viewport and texture derivatives. Only
+                // the square outside the existing circular mask is rejected.
+                if(radius>0) {
+                    int x=std::max(0,int(width*.5f-radius)-1);
+                    int y=std::max(0,int(height*.5f-radius)-1);
+                    cmd.setScissor(0,vk::Rect2D({x,y},{uint32_t(width-2*x),uint32_t(height-2*y)}));
+                }
                 drawBatch(Pass::sky,2);
                 world(Pass::solid);
+                if(radius>0) cmd.setScissor(0,vk::Rect2D({},size));
             }
             if(fixedPreview) {
                 endPass();
@@ -525,6 +540,8 @@ public:
         auto result=totals();
         result.gpuMs=lastGpu;
         result.passes=passTimes;
+        result.worldMs=worldMs;
+        result.invocations=invocations;
         if(memory) result.heapMiB=deviceMiB();
         return result;
     }

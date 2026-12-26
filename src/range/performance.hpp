@@ -84,7 +84,9 @@ public:
                 "allocations,bytes,soilBytes,sections,patches,gpuFrame,backlog_ms,"
               <<(benchmarking ? "frame_ms" : "previous_interval_ms")
               <<",simulation_ms,vehicle_physics_ms,client_ms,present_ms,gpu_ms,near_ms,far_ms,"
-                "world_ms,local_ms,finish_ms,over_33ms,mode,acquire_ms,submit_ms,queue_present_ms,submitted,present_queued,landscape_tiles,pending_tiles,landscape_buffer_bytes,landscape_upload_bytes,height_sampling_ms,height_upload_ms,shape_notify_ms,height_samples,tick1_ms,tick2_ms,tick3_ms,tick4_ms,tick5_ms,tick6_ms,tick7_ms,tick8_ms\n";
+                "world_ms,local_ms,finish_ms,over_33ms,mode,acquire_ms,submit_ms,queue_present_ms,submitted,present_queued,landscape_tiles,pending_tiles,landscape_buffer_bytes,landscape_upload_bytes,height_sampling_ms,height_upload_ms,shape_notify_ms,height_samples,tick1_ms,tick2_ms,tick3_ms,tick4_ms,tick5_ms,tick6_ms,tick7_ms,tick8_ms,"
+                "tree_prepare_ms,cover_prepare_ms,plant_upload_bytes,ground_gpu_ms,plant_gpu_ms,lens_ground_gpu_ms,lens_plant_gpu_ms,"
+                "ground_vs,ground_fs,plant_vs,plant_fs,lens_ground_vs,lens_ground_fs,lens_plant_vs,lens_plant_fs\n";
         if(!file || !frames || !traction) {
             throw std::runtime_error("Cannot open performance logs");
         }
@@ -131,6 +133,9 @@ public:
                 frames<<',';
                 if(i<s.timed) frames<<s.tickMs[i];
             }
+            frames<<','<<stats.treesMs<<','<<stats.coverMs<<','<<stats.instanceBytes;
+            for(double ms:stats.worldMs) frames<<','<<(stats.gpuMs<0 ? -1 : ms);
+            for(auto n:stats.invocations) frames<<','<<n;
             frames<<'\n';
             if(truck && frame%5==0) for(int i=0;i<s.wheelCount;++i) {
                 const auto& v=*truck;

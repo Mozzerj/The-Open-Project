@@ -319,6 +319,7 @@ PROC resolve(const char* symbol) {
 #endif
 #ifdef TOP_VULKAN
 void benchmark(HWND window,gpu::Device& device,const data::Library& library,const data::Mission* release) {
+    device.measureWorld=true;
     Performance metricsLog(Capture::benchmark);
     std::ofstream results("Benchmark.csv");
     if(!results) throw std::runtime_error("Cannot write Benchmark.csv");

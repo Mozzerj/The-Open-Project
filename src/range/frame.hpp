@@ -108,5 +108,6 @@ struct RenderFrame {
     unsigned pending{};
     const island::Understory* understory{};
     const Soil* marks{};
+    uint64_t coverRevision{};
 };
 } // namespace top::range

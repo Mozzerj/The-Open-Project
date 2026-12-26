@@ -29,7 +29,7 @@ struct Device {
     using Mode=vk::PresentModeKHR;
     std::vector<Mode> modes;
     Mode mode=Mode::eFifo;
-    bool offscreen{};
+    bool offscreen{},measureWorld{};
     PFN_vkGetPastPresentationTimingGOOGLE past{};
     uint64_t previousDisplay{};
     bool supports(Mode candidate) const {
@@ -137,6 +137,9 @@ struct Device {
             std::cout<<"Vulkan FIFO="<<supports(Mode::eFifo)<<" mailbox="<<supports(Mode::eMailbox)
                      <<" immediate="<<supports(Mode::eImmediate)<<'\n';
         }
+        vk::PhysicalDeviceFeatures diagnostics;
+        diagnostics.pipelineStatisticsQuery=physical.getFeatures().pipelineStatisticsQuery;
+        create.pEnabledFeatures=&diagnostics;
         create.pNext=&enabled;
         owner=physical.createDeviceUnique(create);
         device=*owner;
