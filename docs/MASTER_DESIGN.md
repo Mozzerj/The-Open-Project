@@ -10,6 +10,8 @@ Build a complete, free, source-available military simulation sandbox for single-
 
 When goals compete, prioritise smooth, stable and scalable play, then a complete enjoyable game, creator freedom, a consistent persistent world, realism that changes decisions, presentation and finally content quantity. Keep complexity proportionate to the benefit. Prove the platform with a simple training or free-roam mission and a combined-arms territorial warfare mission towards the end. No mandatory campaign.
 
+Simulate the behaviour that matters to gameplay using the least computationally expensive method that achieves the required result. Define the outcomes first, then verify them and measure total cost on representative workloads. Apply this across the engine, game and public systems. Preserve fairness, persistence and shared authority. Discuss changes to agreed behaviour before implementation.
+
 | Owner | Responsibility |
 | --- | --- |
 | Engine | Reusable simulation, authority, storage, presentation and public interfaces. Deeper native changes use separate source builds. |

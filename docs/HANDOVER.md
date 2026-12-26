@@ -1,5 +1,7 @@
 # Development handover · 26 December 2026
 
+The permanent [simulation rule](../AGENTS.md#permanent-design-rules) applies across systems. Full mechanical simulation is optional. The [hybrid ground vehicle review](architecture/M08_HYBRID_REVIEW.md) is a proposal pending agreement. The current production solver stays in place.
+
 **M08 in development.** All [24 stages](architecture/M08_REVIEW.md) approved. Read [checkpoint evidence](results/m08.md) before continuing. Resolve shared fleet tick misses and remaining A–C checks before progressing to structural damage. Use protocol 9 peers and fresh M08.1 campaign slots. Keep M07 builds, packages and saves together. No Windows benchmark request yet.
 
 Read the [vehicle optimisation results](results/m08-vehicles.md) before resuming stage 16. Keep the serial solver. Large active fleets still miss repeated ticks. Hold stage 17 and the Windows pair.
