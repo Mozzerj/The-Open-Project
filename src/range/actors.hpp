@@ -6,6 +6,7 @@
 #include "collapse.hpp"
 #include "player_pose.hpp"
 #include "../changes.hpp"
+#include "../engine/public/queries.hpp"
 
 namespace top::range::infantry {
 // Scenario identities are persistent across resets and diagnostic runs.
@@ -41,7 +42,7 @@ struct Medical {
     bool advanceStride(int phase) {
         if(patient.wounds.empty()) return true;
         const auto& v=patient.vitals;
-        stride+=v.capabilities().pace((phase/strideTicks)%2);
+        stride+=v.capabilities().pace((phase/strideTicks())%2);
         if(stride<1) return false;
         stride-=1;
         return true;
@@ -52,10 +53,10 @@ struct Medical {
         if(s.motion || s.role!=Role::patrol || !fall.settled || fall.rising) return false;
         float speed=patient.vitals.capabilities().crawlSpeed();
         if(!speed) return false;
-        stride+=speed/(human.stride*100/strideTicks);
+        stride+=speed/(person().stride*100/strideTicks());
         if(stride<1) return false;
         stride-=1;
-        int phase=(s.phase+1)%cycleTicks;
+        int phase=(s.phase+1)%cycleTicks();
         Vec delta=anchor(s.role,phase,s.path)-s.feet();
         Box dest{hull.lo+delta,hull.hi+delta};
         auto touches=[&](const Box& b) {
@@ -85,8 +86,8 @@ struct Medical {
         float response=ease(onset/12.f);
         const auto& v=patient.vitals;
         auto limits=v.capabilities();
-        float support=limits.leg[(s.phase/strideTicks)%2];
-        float dip=response*(1-support)*.084f*std::sin(pi*float(s.phase%strideTicks)/strideTicks);
+        float support=limits.leg[(s.phase/strideTicks())%2];
+        float dip=response*(1-support)*.084f*std::sin(pi*float(s.phase%strideTicks())/strideTicks());
         for(auto* f:{&p.pelvis,&p.chest,&p.head,&p.weapon}) f->o.y-=dip;
         float weakness=limits.instability(false);
         if(limits.trigger()==1) p.weapon.o=p.weapon.o+p.chest.x*(response*.22f);
@@ -106,7 +107,7 @@ struct Medical {
             if(fall.settled && !fall.rising && !canStand() && limits.crawl() && s.role==Role::patrol) {
                 for(int i:{0,1}) if(limits.grip(i)) {
                     float side=i ? 1.f : -1.f;
-                    float stroke=side*std::sin(pi*s.phase/strideTicks);
+                    float stroke=side*std::sin(pi*s.phase/strideTicks());
                     Vec shoulder=p.chest.point({side*.202f,.443f,0});
                     Vec target=shoulder+p.chest.x*(side*.22f)+p.chest.y*(.28f*stroke);
                     target.y=fall.ground+.09f+.06f*std::max(0.f,stroke);
@@ -130,6 +131,7 @@ class Actors {
     using Store=Entities<Soldier>;
     std::vector<Placement> cast;
     Store store;
+    std::vector<Handle> external;
     std::vector<Body> published,scratch;
     std::vector<Box> bodies,obstacles;
     std::uint64_t revision{};
@@ -141,7 +143,8 @@ class Actors {
 
     void publish() {
         if(store.dirty().empty()) return;
-        auto derive=[this](const Store::Row& row,Body& body) {
+        auto derive=[this,&snapshot=installed](const Store::Row& row,Body& body) {
+            BindingScope scope(snapshot);
             const auto& s=row.value;
             const auto& state=conditions[row.handle.slot];
             Pose pose=state.pose(s);
@@ -172,6 +175,36 @@ public:
         published.resize(count); scratch.resize(count);
         bodies.resize(count); obstacles.resize(count);
         restart(inventory);
+    }
+    // All domains share one generation check. Their compact typed records
+    // stay with their owners and need no Soldier or Medical storage.
+    void bindOwners(size_t vehicles,size_t objects,size_t equipment) {
+        const auto total=1+vehicles+objects+equipment;
+        if(vehicles>UINT32_MAX || objects>UINT32_MAX || equipment>UINT32_MAX)
+            throw std::length_error("Session owner indices exhausted");
+        external.reserve(total);
+        store.reserveIdentities(count+total);
+        for(auto it=external.rbegin();it!=external.rend();++it) store.erase(*it);
+        external.clear();
+        auto bind=[&](Domain domain,size_t size) {
+            for(size_t i=0;i<size;++i)
+                external.push_back(store.bind(componentKey(domain,std::uint32_t(i))).value());
+        };
+        bind(Domain::player,1);
+        bind(Domain::vehicle,vehicles);
+        bind(Domain::object,objects);
+        bind(Domain::equipment,equipment);
+    }
+    std::optional<Handle> resolve(PersistentId id) const {return store.resolve(id);}
+    template<class Filter>
+    Page query(Cursor& cursor,std::span<EntityTarget> out,std::uint64_t grant,const Filter& visible) const {
+        if(!active) return {Admission::disabled};
+        return readTargets(published,store.world(),revision,grant,cursor,out,visible);
+    }
+    Admission admit(EntityTarget target,const Input& input,bool permitted) const {
+        if(!active) return Admission::disabled;
+        if(input.keys&~validKeys) return Admission::invalidInput;
+        return target.check(store,revision,permitted);
     }
     const Placement& placement(size_t i) const { return cast.at(i); }
     const Soldier& at(size_t i) const { return get(placement(i).id); }
@@ -206,21 +239,21 @@ public:
     }
     std::size_t size() const { return count; }
     PersistentId identity(Handle h) const {
-        auto row=store.get(h);
-        return row ? row->id : 0;
+        return store.identity(h);
     }
     Handle handle(PersistentId id) const { return store.resolve(id).value(); }
     const Soldier& get(PersistentId id) const { return store.get(handle(id))->value; }
     const Patient* patient(int host) const {
-        for(auto& body:view().bodies) if(body.host==host) return &conditions[body.handle.slot].patient;
+        if(active) if(auto h=byHost(host)) return &conditions[h->slot].patient;
         return nullptr;
     }
     void crash(int host,float severity) {
         if(auto h=byHost(host)) conditions[h->slot].patient.landing(severity,0);
     }
     bool treat(Use use,int wound,Inventory& inventory,int supply,range::Store origin) {
-        for(auto& body:view().bodies) if(body.host==use.target.host) {
-            auto& p=conditions[body.handle.slot].patient;
+        if(auto h=byHost(use.target.host);active && h) {
+            auto& body=published[h->slot];
+            auto& p=conditions[h->slot].patient;
             if(wound<0 || p.vitals.life==Life::dead || p.candidate(use.target.site,use.action)!=wound ||
                !inventory.consume(supply,origin)) return false;
             p.apply(use.target.site,use.action,wound);
@@ -231,11 +264,14 @@ public:
         }
         return false;
     }
-    // Host IDs are stable for the duration of the scenario. Always resolve
-    // the live handle again before changing the motion or pose.
+    // RangeStock issues descending host IDs in placement order. Recheck
+    // the stored owner and generation before returning the live handle.
     std::optional<Handle> byHost(int host) const {
-        for(std::size_t i=0;i<count;++i) if(published[i].host==host) return published[i].handle;
-        return {};
+        auto index=std::int64_t(RangeStock::host(0))-host;
+        if(index<0 || std::size_t(index)>=count) return {};
+        const auto& body=published[std::size_t(index)];
+        if(body.host!=host || !store.get(body.handle)) return {};
+        return body.handle;
     }
     void rescueDrill(const World& world,const Player& player) {
         if(!active || frozen) return;
@@ -269,7 +305,7 @@ public:
         if(s.motion) return *s.motion;
         CharacterMotion m;
         m.feet=s.feet();
-        m.yaw=s.role==Role::guard ? s.path.yaw : s.path.yaw+(s.phase<cycleTicks/2 ? pi : 0.f);
+        m.yaw=s.role==Role::guard ? s.path.yaw : s.path.yaw+(s.phase<cycleTicks()/2 ? pi : 0.f);
         m.physical=conditions[byHost(host)->slot].patient.vitals.capabilities();
         return m;
     }
@@ -368,6 +404,7 @@ public:
             active=world.rangeActors;
             return world.tick(p,in,{},loadKg);
         }
+        if(world.rangeActors && in.toggleInfantry) ++revision;
         if(in.toggleFreeze) frozen=!frozen;
         if(world.rangeActors && in.toggleInfantry) {
             pending=!active && !pending;
@@ -429,7 +466,7 @@ public:
                 auto& m=next.motion.emplace(current.motion.value_or(CharacterMotion{}));
                 if(!current.motion) {
                     m.feet=current.feet();
-                    m.yaw=current.role==Role::guard ? current.path.yaw : current.path.yaw+(current.phase<cycleTicks/2 ? pi : 0.f);
+                    m.yaw=current.role==Role::guard ? current.path.yaw : current.path.yaw+(current.phase<cycleTicks()/2 ? pi : 0.f);
                 }
                 m.physical=patient.vitals.capabilities();
                 m.packed=next.kit.bag>=0;
@@ -482,14 +519,14 @@ public:
                     if(other.handle!=body.handle && World::overlaps(feet,other.hull)) return true;
                 return false;
             };
-            int phase=(next.phase+1)%cycleTicks;
+            int phase=(next.phase+1)%cycleTicks();
             if(next.role==Role::patrol) {
                 next.waiting=blocked(phase);
-                if(!next.waiting && next.phase%strideTicks==0)
-                    next.waiting=blocked((next.phase+strideTicks)%cycleTicks);
+                if(!next.waiting && next.phase%strideTicks()==0)
+                    next.waiting=blocked((next.phase+strideTicks())%cycleTicks());
             }
-            if(next.waiting && next.role==Role::patrol && next.phase%strideTicks==0 &&
-               !world.clear(anchor(next.role,(next.phase+strideTicks)%cycleTicks,next.path),1.86f)) {
+            if(next.waiting && next.role==Role::patrol && next.phase%strideTicks()==0 &&
+               !world.clear(anchor(next.role,(next.phase+strideTicks())%cycleTicks(),next.path),1.86f)) {
                 Input attempt;
                 attempt.traverse=true;
                 if(drive(attempt,true)) { store.set(body.handle,next); continue; }

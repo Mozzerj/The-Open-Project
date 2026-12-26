@@ -5,11 +5,15 @@
 
 namespace top::range {
 struct Procedure { Action action; Item supply; int ticks; };
-inline Procedure procedures[]{
+struct Treatments { Procedure values[5]{
     {Action::dress,Item::dressing,250},{Action::pressure,Item::pressure,350},
     {Action::tourniquet,Item::tourniquet,300},{Action::splint,Item::splint,500},
     {Action::seal,Item::seal,300}
-};
+}; };
+inline const auto& treatments() {
+    static constexpr Treatments fixture{};
+    return installed && installed->care ? installed->care->values : fixture.values;
+}
 
 // Treatment permission permits use in place, never transfer to the helper.
 inline int supplyFor(const Inventory& kit,int host,Item kind,int helper=Store::player) {
@@ -48,7 +52,7 @@ struct Care {
         *this={};
         current=use;
         duration=use.action==Action::response ? 80 : 160;
-        for(auto proc:procedures) if(proc.action==use.action) {
+        for(auto proc:treatments()) if(proc.action==use.action) {
             wound=p.candidate(use.target.site,use.action);
             supply=supplyFor(kit,use.target.host,proc.supply,helper);
             origin=kit.where(supply);

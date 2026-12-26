@@ -55,12 +55,12 @@ struct Pose {
 // Their target frames can be in camera space or world space.
 inline void solveLeg(Pose& pose,int i,Vec hip,Vec pole,Vec axis) {
     Vec ankle=pose.boot[i].o;
-    Vec knee=hinge(hip,ankle,pole,human.leg);
+    Vec knee=hinge(hip,ankle,pole,person().leg);
     pose.thigh[i]=limb(hip,knee,axis);
     pose.shin[i]=limb(knee,ankle,axis);
 }
 inline void solveArm(Pose& pose,int i,Vec shoulder,Vec wrist,Vec pole,Vec axis) {
-    Vec elbow=hinge(shoulder,wrist,pole,human.arm);
+    Vec elbow=hinge(shoulder,wrist,pole,person().arm);
     pose.sleeve[i]=limb(shoulder,elbow,axis);
     pose.forearm[i]=limb(elbow,wrist,axis);
 }

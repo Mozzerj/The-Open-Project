@@ -38,6 +38,7 @@ public:
         append({at,surface,soldierId,tick,incident});
     }
     void append(Impact hit) {
+        if(total()==UINT64_MAX) throw std::overflow_error("Impact sequence exhausted");
         if(entries.size()==limit) {
             entries.erase(entries.begin(),entries.begin()+limit/2);
             first+=limit/2;

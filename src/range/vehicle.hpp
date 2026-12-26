@@ -1,6 +1,7 @@
 // VehiclePhysics and crew actions share chassis settings, occupant state and component condition.
 // Soil supplies contact properties. Physical objects provide obstacles and cargo.
 #pragma once
+#include "bindings.hpp"
 #include "../engine/core/memory.hpp"
 #include "physical_objects.hpp"
 #include "soil.hpp"
@@ -79,8 +80,8 @@ struct VehicleSpec {
         {{.92f,.42f,.04f},{.04f,.19f,.93f},0},{{-.92f,.42f,.04f},{.04f,.19f,.93f},0},
         {{0,.87f,-.87f},{.9f,.36f,.04f},0},{{0,.54f,.89f},{.89f,.12f,.07f},0}}};
 };
-inline VehicleSpec utility{};
-inline VehicleSpec carrier=[]{
+inline const VehicleSpec utility{};
+inline const VehicleSpec carrier=[]{
     VehicleSpec s;
     s.count=8;
     s.capacity=10;
@@ -144,9 +145,9 @@ struct PanelMotion {
     bool operator==(const PanelMotion&) const = default;
     bool moving() const { return amount!=float(opened); }
 };
-inline infantry::Frame panelMount(infantry::Frame f,int index,float amount) {
+inline infantry::Frame panelMount(infantry::Frame f,int index,float amount,const VehicleSpec& config) {
     float s=index<panelsPerSide ? 1.f : -1.f;
-    const auto& hinge=carrier.hinges[index%panelsPerSide];
+    const auto& hinge=config.hinges[index%panelsPerSide];
     auto o=hinge.origin;
     f=f.at({o.x*s,o.y,o.z});
     float angle=hinge.angle*amount;
@@ -166,7 +167,7 @@ struct Truck {
         Vec d=point-body.pose.o;
         return {infantry::dot(d,body.pose.x),infantry::dot(d,body.pose.y),infantry::dot(d,body.pose.z)};
     }
-    infantry::Frame panel(int i) const { return panelMount(body.pose,i,panels[i].amount); }
+    infantry::Frame panel(int i) const { return panelMount(body.pose,i,panels[i].amount,spec()); }
     infantry::Frame panelBox(int i) const {
         auto f=panel(i);
         switch(i%panelsPerSide) {
@@ -206,7 +207,8 @@ struct Truck {
     int gear{},direction=1,cargo=-1;
     bool running{},low{},locked{},soft{},park=true,external{};
     Truck() : Truck(VehicleType::direct,{1,.89f,23}) {}
-    Truck(VehicleType model,Vec origin,std::shared_ptr<const VehicleSpec> config={},float yaw=0) : definition(std::move(config)),type(model) {
+    Truck(VehicleType model,Vec origin,std::shared_ptr<const VehicleSpec> config={},float yaw=0) : definition(config ? std::move(config) :
+        installed && installed->chassis && installed->chassis->walkable==(model==VehicleType::walk) ? installed->chassis : nullptr),type(model) {
         body.pose=body.pose.turn(yaw);
         body.pose.o=origin;
         temperatureC=spec().ambientC;

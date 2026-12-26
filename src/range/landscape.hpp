@@ -115,7 +115,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
             }
             // Each transition quad carries four atlas indices and local UVs.
             // Keep road coordinates separate and leave uniform soil on one tap.
-            if(resources.regional && c.x>a.x && c.z>a.z) {
+            if(assets().regional && c.x>a.x && c.z>a.z) {
                 float pitch=2.f*ground.half/(ground.side-1);
                 float u=std::floor(x/pitch)*pitch,v=std::floor(z/pitch)*pitch;
                 auto& l=ground.baseAt(u,v);
@@ -204,7 +204,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     }
     // A patch owns only centres inside its half-open bounds. Distant
     // stands share a crown and distant lots share a skyline per cell.
-    if(key.width<=2048 && map.plan.populated && !resources.regional) {
+    if(key.width<=2048 && map.plan.populated && !assets().regional) {
         MeshBuilder out;
         out.mesh.swap(page->mesh);
         int lastX=0,lastZ=0;
@@ -308,7 +308,7 @@ class Landscape {
     Scratch<std::pair<float,PatchKey>> requests;
     Pages visible,structures,detail;
     void cover(Vec eye) {
-        int cells=int(std::ceil(std::max(resources.coverRange,resources.rockRange)/64))+1;
+        int cells=int(std::ceil(std::max(assets().coverRange,assets().rockRange)/64))+1;
         int x=Landmarks::index(eye.x),z=Landmarks::index(eye.z);
         int budget=12;
         for(int ring=0;ring<=cells;++ring)
@@ -318,7 +318,7 @@ class Landscape {
                 if(!activeMap().plan.ground.contains(u,v)) continue;
                 float distance=std::hypot(eye.x-u,eye.z-v);
                 for(int layer:{1,2}) {
-                    float limit=layer==1 ? resources.rockRange : resources.coverRange;
+                    float limit=layer==1 ? assets().rockRange : assets().coverRange;
                     if(distance>limit+46) continue;
                     PatchKey key{i*64,j*64,64,layer};
                     if(!detail.contains(key)) {
@@ -333,7 +333,7 @@ class Landscape {
             }
         std::erase_if(detail,[&](const auto& row){
             auto key=row.first;
-            return std::hypot(key.x+32-eye.x,key.z+32-eye.z)>(key.layer==1 ? resources.rockRange : resources.coverRange)+80;
+            return std::hypot(key.x+32-eye.x,key.z+32-eye.z)>(key.layer==1 ? assets().rockRange : assets().coverRange)+80;
         });
     }
     Vec previous{};
@@ -346,7 +346,7 @@ class Landscape {
     void seed(PatchKey p) {
         int endX=p.x+p.width,endZ=p.z+p.width;
         constexpr int r=koivu::radius;
-        if(resources.regional) {
+        if(assets().regional) {
             // Even coarse fallback across the map. Keep the root budget bounded.
             if(p.width>std::max(2048,activeMap().plan.half/8))
                 for(auto child:children(p)) seed(child);
@@ -364,14 +364,14 @@ class Landscape {
         // One disposable, versioned coarse cache per installation. The input
         // includes every world setting used by the forestry height generator.
         std::uint64_t version=plan.revision^0x54504c0000000005ull;
-        if(resources.regional) {
-            version^=resources.seed+1u;
-            for(auto& rule:resources.habitats)
+        if(assets().regional) {
+            version^=assets().seed+1u;
+            for(auto& rule:assets().habitats)
                 for(float v:{rule.relief,rule.hummock,rule.spacing})
                     version=(version^std::bit_cast<std::uint32_t>(v))*1099511628211ull;
         }
-        for(float v:{resources.channel,resources.streamWidth,resources.roadStart,resources.bend,
-                     resources.secondary,resources.extension,resources.ditch,resources.rut})
+        for(float v:{assets().channel,assets().streamWidth,assets().roadStart,assets().bend,
+                     assets().secondary,assets().extension,assets().ditch,assets().rut})
             version=(version^std::bit_cast<std::uint32_t>(v))*1099511628211ull;
         const char* path="build/landscape.cache";
         std::vector<Lattice> samples(roots.size());
@@ -412,7 +412,7 @@ public:
         // Group immutable authored structures only. Interactive and damaged
         // objects retain their own render and collision state.
         std::map<PatchKey,MeshBuilder> groups;
-        for(auto b:resources.blocks) {
+        for(auto b:assets().blocks) {
             PatchKey k{int(std::floor(b.x/edge))*edge,int(std::floor(b.z/edge))*edge,0};
             groups[k].box(b.x,b.y-b.h/2,b.z,b.w,b.h,b.d,b.colour);
         }
@@ -426,7 +426,7 @@ public:
         warm(plan);
         // Warm only the coarse cover during loading. Never wait inside a frame.
         for(auto p:roots) cache.at(p).job.get();
-        capacity=std::min<size_t>(1200,roots.size()+size_t(resources.landscapeBudget)*1024*1024/(patchVertices*sizeof(Vertex)));
+        capacity=std::min<size_t>(1200,roots.size()+size_t(assets().landscapeBudget)*1024*1024/(patchVertices*sizeof(Vertex)));
     }
     template<class Stats> void sample(Stats& stats) {
         auto work=workers.load();
@@ -445,7 +445,7 @@ public:
         soilEpoch=soil ? soil->restoreEpoch : 0;
         ++tick;
         pending=0;
-        if(resources.regional) cover(eye);
+        if(assets().regional) cover(eye);
         Vec ahead=moving ? (eye-previous)*12 : Vec{};
         if(infantry::length(ahead)>256) ahead={};
         auto eyeX=Axis::split(eye.x),eyeZ=Axis::split(eye.z);

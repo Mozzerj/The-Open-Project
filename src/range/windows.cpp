@@ -323,17 +323,17 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
     uint64_t frame=0;
     for(int pass=0;pass<(release ? 1 : 3) && running;++pass) {
         const auto& mission=release ? *release : library.missions.at(library.diagnostic(pass==0?"default":"benchmark"));
-        mission.install();
+        auto loadStart=Clock::now();
+        BindingScope selected(mission.resolve());
         auto layout=mission.layout;
         bool assisted=pass==1;
-        auto loadStart=Clock::now();
         Scene scene(layout);
         mission.prepare(scene);
         Benchmark run(scene);
         auto& state=run.state;
         auto& v=state.vehicles.truck;
         Presentation view(&device,scene.world,scene.collision,scene.mesh);
-        std::cout<<"Scene ready mission="<<mission.id<<" survey="<<resources.surveyRevision
+        std::cout<<"Scene ready mission="<<mission.id<<" survey="<<assets().surveyRevision
                  <<" setup_ms="<<millisecondsSince(loadStart)<<" render=1920x1080"<<std::endl;
         bool flying=false;
         auto phase=[&](const char* name,int count,auto advance,auto camera,bool stopAtFinish=false) {
@@ -399,7 +399,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
                    <<','<<mission.id<<','<<requested<<','<<ticks.size()<<','<<(state.actors.active?state.actors.size():0)
                    <<','<<state.vehicles.size()<<','<<state.objects.size()<<','<<q(.50)<<','<<worst
                    <<','<<(stopAtFinish ? (v.body.pose.o.z>=170?"finish":"limit") : "complete")
-                   <<','<<resources.surveyRevision<<','<<tq(.5)<<','<<tq(.95)<<','<<tq(.99)<<std::endl;
+                   <<','<<assets().surveyRevision<<','<<tq(.5)<<','<<tq(.95)<<','<<tq(.99)<<std::endl;
             std::cout<<"Benchmark "<<name<<" mode="<<device.modeName()<<" mean_ms="<<mean<<" p99_ms="<<q(.99)<<" z="<<v.body.pose.o.z<<std::endl;
         };
         auto player=[&](int){return state.player;};
@@ -696,8 +696,7 @@ int main(int argc,char** argv) try {
     if(test) std::cout<<"Catalogue ms="<<millisecondsSince(loadStart)<<std::endl;
     auto id=release ? std::string(argv[3]) : shell::player ? std::string(argv[2]) : library.diagnostic(scene);
     auto& mission=library.missions.at(id);
-    mission.install();
-    if(options.landscape) resources.landscapeRange=float(shell::Options::distances[options.landscape]);
+    BindingScope selected(test ? Snapshot{} : mission.resolve(options.landscape ? float(shell::Options::distances[options.landscape]) : 0));
     WNDCLASSW wc{};
     wc.style=CS_OWNDC;
     wc.hInstance=GetModuleHandleW(nullptr);

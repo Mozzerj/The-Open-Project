@@ -501,7 +501,7 @@ public:
         }
         stream(frame.scenery);
         counters.pendingTiles=frame.pending;
-        Uniform1f(GetUniformLocation(program,"airDensity"),frame.scenery ? 3.912f/resources.visibilityMetres : 0);
+        Uniform1f(GetUniformLocation(program,"airDensity"),frame.scenery ? 3.912f/assets().visibilityMetres : 0);
         auto at=p.camera();
         if(forest) {
             place(at,p.gaze(),p.earAxis(),float(width)/height,frame.lighting.sunlight(),p.observing ? Player::zoom : 1.f);

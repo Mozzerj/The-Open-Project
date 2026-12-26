@@ -1,6 +1,7 @@
 // animation.hpp uses this file to share body dimensions and medical tuning across characters.
 // The shared Vec type expresses each hit region relative to its joint in the animated pose.
 #pragma once
+#include "bindings.hpp"
 #include "math.hpp"
 #include <array>
 
@@ -29,5 +30,8 @@ struct Human {
     int strideTicks=50,steps=12;
     Vec patrol{-2.35f,0,6.6f},guard{2.35f,0,13.55f},casualty{1.94f,0,17.53f};
 };
-inline Human human;
+inline const Human& person() {
+    static const Human fixture{};
+    return installed && installed->person ? *installed->person : fixture;
+}
 }

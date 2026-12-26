@@ -13,7 +13,7 @@ struct GroundItems {
     static float radius(Item k) {
         // Both versions of a garment reserve the same footprint, so an
         // exchange can safely reuse the exact support point.
-        if(wearable(items[int(k)].socket)) return .44f;
+        if(wearable(itemDefaults()[int(k)].socket)) return .44f;
         switch(k) {
             case Item::rifle: return .43f;
             case Item::helmet: case Item::tools: return .20f;

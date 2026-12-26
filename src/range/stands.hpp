@@ -14,7 +14,7 @@ struct StandCell {
 struct Scatter {
     unsigned state;
     Scatter(int x,int z,unsigned stream) :
-        state(scatter(resources.seed^scatter(unsigned(x))^scatter(unsigned(z)+stream))) {}
+        state(scatter(assets().seed^scatter(unsigned(x))^scatter(unsigned(z)+stream))) {}
     float next() {state=1664525u*state+1013904223u; return float(state>>8)/16777216;}
 };
 inline const SessionAssets::Habitat* habitat(float x,float z,float margin) {
@@ -30,11 +30,11 @@ inline const SessionAssets::Habitat* habitat(float x,float z,float margin) {
     }
     // Blueprints for clear strips are hard exclusions. Elsewhere select
     // one parent with bilinear probability, stable for each candidate.
-    auto& primary=resources.habitats[m.habitat(x,z)];
+    auto& primary=assets().habitats[m.habitat(x,z)];
     if(m.environment.empty() || primary.exclusion) return &primary;
     Scatter select(int(std::floor(x*8)),int(std::floor(z*8)),802);
     float u=select.next(),v=select.next();
-    auto& selected=resources.habitats[m.habitats[m.blend(x,z).pick(u,v)]];
+    auto& selected=assets().habitats[m.habitats[m.blend(x,z).pick(u,v)]];
     return selected.exclusion ? &primary : &selected;
 }
 inline float standHeight(float x,float z) {
@@ -60,31 +60,32 @@ inline float grove(float x,float z,float metres) {
 inline bool stem(int x,int z,Tree& t) {
     Scatter random(x,z,127);
     float a=x+1+random.next()*6,b=z+1+random.next()*6;
-    auto rule=habitat(a,b,resources.clearing);
+    auto rule=habitat(a,b,assets().clearing);
     if(!rule || !rule->trees) return false;
-    float density=resources.density*rule->trees;
+    float density=assets().density*rule->trees;
     float canopy=grove(a,b,43)*.7f+grove(a,b,15)*.3f;
     float stand=std::lerp(1.f,saturate((canopy-.24f)*3.1f)*1.35f,rule->cluster);
     if(random.next()>=density*stand) return false;
     Vec p{a,standHeight(a,b),b};
     if(!dry(p)) return false;
-    float size=std::lerp(resources.minScale,resources.maxScale,random.next())*resources.scale*rule->scale;
-    auto& mix=rule->mix[3]>0 ? rule->mix : resources.threshold;
+    float size=std::lerp(assets().minScale,assets().maxScale,random.next())*assets().scale*rule->scale;
+    auto& mix=rule->mix[3]>0 ? rule->mix : assets().threshold;
     float chance=random.next();
     int species=0;
     while(species<3 && chance>=mix[species]) ++species;
     unsigned v=scatter(random.state);
-    if(species<2 && v%resources.youngEvery==0) size*=resources.youngScale;
+    if(species<2 && v%assets().youngEvery==0) size*=assets().youngScale;
     t={p,size,random.next()*6.283185f,species,int(v%(species==2 ? 3 : species==3 ? 1 : 5))};
     return true;
 }
 // Far crowns are deterministic subsamples of the very same candidate grid.
 // Cache a bounded number of 512 m blocks rather than millions of instances.
 inline const std::vector<Tree>& crowns(int i,int j,int stride) {
-    using Key=std::array<int,3>;
+    using Key=std::pair<std::uint64_t,std::array<int,3>>;
     thread_local std::map<Key,std::vector<Tree>> cache;
     thread_local std::deque<Key> fifo;
-    Key key{i,j,stride};
+    const auto current=installed ? installed->revision : 0;
+    Key key{current,{i,j,stride}};
     if(auto it=cache.find(key);it!=cache.end()) return it->second;
     if(fifo.size()>=2048) {cache.erase(fifo.front());fifo.pop_front();}
     fifo.push_back(key);
@@ -104,7 +105,7 @@ inline StandCell grow(int i,int j) {
         if(!stem(x,z,t)) continue;
         auto plant=[&](Tree tree){
             out.trees.push_back(tree);
-            float r=resources.radius[tree.species]*tree.scale,h=resources.heights[tree.species]*tree.scale;
+            float r=assets().radius[tree.species]*tree.scale,h=assets().heights[tree.species]*tree.scale;
             out.solids.push_back({{tree.root-Vec{r,.35f,r},tree.root+Vec{r,h,r}},Form::pine,0});
         };
         plant(t);
@@ -112,7 +113,7 @@ inline StandCell grow(int i,int j) {
         auto h=habitat(t.root.x,t.root.z,0);
         if(t.species>=3 || !h || young.next()>=h->saplings) continue;
         float u=t.root.x+young.next()*7-3.5f,v=t.root.z+young.next()*7-3.5f;
-        auto rule=habitat(u,v,resources.clearing);
+        auto rule=habitat(u,v,assets().clearing);
         if(!rule || !rule->saplings || Landmarks::index(u)!=i || Landmarks::index(v)!=j ||
            std::hypot(u-t.root.x,v-t.root.z)<1.4f) continue;
         t.root={u,standHeight(u,v),v};
@@ -141,12 +142,13 @@ inline StandCell grow(int i,int j) {
     return out;
 }
 inline const StandCell& stand(int i,int j) {
-    // Session resources are immutable for the process lifetime. Independent
+    // Session resources are immutable for the session lifetime. Independent
     // bounded caches keep headless queries free of renderer locks.
-    using Key=Landmarks::Cell;
+    using Key=std::pair<std::uint64_t,Landmarks::Cell>;
     thread_local std::map<Key,StandCell> cache;
     thread_local std::deque<Key> fifo;
-    Key k{i,j};
+    const auto current=installed ? installed->revision : 0;
+    Key k{current,{i,j}};
     if(auto it=cache.find(k);it!=cache.end()) return it->second;
     if(fifo.size()>=1024) {cache.erase(fifo.front()); fifo.pop_front();}
     fifo.push_back(k);

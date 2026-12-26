@@ -7,9 +7,7 @@
 namespace top::range {
 inline void validateRoutes(const MissionScript& script,const infantry::Actors& actors,const World& world) {
     for(auto& [id,route]:script.routes) {
-        size_t i=0;
-        while(i<actors.size() && actors.placement(i).id!=id) ++i;
-        if(i==actors.size()) throw std::runtime_error("Unknown roster ID "+std::to_string(id));
+        if(!actors.resolve(id)) throw std::runtime_error("Unknown roster ID "+std::to_string(id));
         for(auto [x,z]:route.points)
             if(!world.terrain.contains(x,z,.001f))
                 throw std::runtime_error("Waypoint outside terrain");
@@ -36,6 +34,8 @@ inline void steer(MissionScript& script,const infantry::Actors& actors,
             }
         }
         // A zero intent holds the position instead of resuming the fixture patrol.
+        if(actors.admit({target,actors.view().revision},input,true)!=Admission::accepted)
+            throw std::runtime_error("Invalid mission motion target "+std::to_string(id));
         orders.push_back({target,input});
     }
 }

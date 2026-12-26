@@ -215,8 +215,8 @@ void checkFirstPerson() {
     stationary.armed=true;
     auto start=rig::handling(p,weaponView(gun,kit).reload);
     auto previous=start;
-    for(int i=0;i<=Rifle::reloadTime;++i) {
-        gun.loading=Rifle::reloadTime-i;
+    for(int i=0;i<=Rifle{}.reloadTime;++i) {
+        gun.loading=Rifle{}.reloadTime-i;
         auto h=rig::handling(p,weaponView(gun,kit).reload);
         for(float low:{0.f,1.f}) {
             stationary.lowered=low;
@@ -1537,7 +1537,7 @@ void checkEquipmentWork() {
         for(int i=0;i<n;++i) {
             Input shot;
             shot.fire=true;
-            pump(Rifle::interval,shot);
+            pump(Rifle{}.interval,shot);
         }
         Input load;
         load.reload=true;
@@ -2516,14 +2516,14 @@ int main() {
     reload.reload=true;
     range.fireStep(world,distant,reload);
     CHECK(cues(beforeReload,gun).empty());
-    for(int i=1;i<Rifle::reloadTime;++i) {
+    for(int i=1;i<Rifle{}.reloadTime;++i) {
         Rifle previous=gun;
         range.fireStep(world,distant,trigger);
         CHECK(gun.shots==1 && gun.ammo(kit)+kit.carried()==79);
-        if(gun.loading==Rifle::removeAt) {
+        if(gun.loading==Rifle{}.removeAt) {
             CHECK(cues(previous,gun)==std::vector{Cue::release});
             CHECK(gun.ammo(kit)==1 && kit.carried()==78);
-        } else if(gun.loading==Rifle::insertAt) {
+        } else if(gun.loading==Rifle{}.insertAt) {
             CHECK(cues(previous,gun)==std::vector{Cue::insert});
             CHECK(kit.seated()==1 && kit.ammoStore(0).count==18);
         } else CHECK(cues(previous,gun).empty());
@@ -2542,7 +2542,7 @@ int main() {
     range.fireStep(world,distant,trigger);
     CHECK(gun.shots==1 && cues(emptyMag,gun)==std::vector{Cue::click});
     range.fireStep(world,distant,reload);
-    for(int i=0;i<Rifle::reloadTime;++i) range.fireStep(world,distant,{});
+    for(int i=0;i<Rifle{}.reloadTime;++i) range.fireStep(world,distant,{});
     CHECK(gun.ammo(kit)==3 && kit.carried()==0);
     // Retain a partial mag, exhaust the three others and recover it.
     {
@@ -2561,11 +2561,11 @@ int main() {
                 int shots=rifle.shots;
                 step(trigger);
                 CHECK(rifle.shots==shots+1);
-                for(int j=1;j<Rifle::interval;++j) step({});
+                for(int j=1;j<Rifle{}.interval;++j) step({});
             }
             step(reload);
             if(count==14) CHECK(!rifle.loading);
-            for(int i=0;i<Rifle::reloadTime;++i) step({});
+            for(int i=0;i<Rifle{}.reloadTime;++i) step({});
         }
         step(trigger);
         CHECK(rifle.shots==80 && rifle.emptyClicks==1 && stock.seated()==0);
@@ -2638,12 +2638,12 @@ int main() {
             CHECK(!weaponView(rifle,stock).showMagazine && rifle.ammo(stock)==1);
             action.selectRifle=action.fire=true;
             CHECK(swap.pump(10ms,action) && rifle.shots==1 && !stock.chamber());
-            for(int i=0;i<Rifle::interval;++i) CHECK(swap.pump(10ms,action));
+            for(int i=0;i<Rifle{}.interval;++i) CHECK(swap.pump(10ms,action));
             action.fire=true;
             CHECK(swap.pump(10ms,action) && rifle.emptyClicks==1);
             action.reload=true;
-            CHECK(swap.pump(10ms,action) && rifle.loading==Rifle::resumeAt);
-            for(int i=0;i<Rifle::resumeAt;++i) CHECK(swap.pump(10ms,action));
+            CHECK(swap.pump(10ms,action) && rifle.loading==Rifle{}.resumeAt);
+            for(int i=0;i<Rifle{}.resumeAt;++i) CHECK(swap.pump(10ms,action));
             CHECK(rifle.ammo(stock)==20 && stock.carried()==59 && stock.seated()==1);
             CHECK(rifle.removals==1 && rifle.insertions==1 && weaponView(rifle,stock).showMagazine);
         }

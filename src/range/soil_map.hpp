@@ -2,6 +2,7 @@
 // Simulation and terrain meshes sample this immutable survey in world metres.
 // Only the session loader writes the material table, before workers start.
 #pragma once
+#include "bindings.hpp"
 #include "road_network.hpp"
 #include <algorithm>
 #include <array>
@@ -17,12 +18,16 @@ enum class SurfaceType { concrete,asphalt,gravel,grass,dirt,wet,mud,deep,sand,sn
 struct SoilProfile {
     float depth,moisture,strength,grip,drag; // metres, saturation, kPa, friction scale, rolling coefficient
 };
-inline std::array<SoilProfile,12> profiles{{
+struct Materials { std::array<SoilProfile,12> values; };
+inline const auto& materials() {
+    static constexpr std::array<SoilProfile,12> fixture{{
     {0,0,0,1,.008f},{0,0,0,.94f,.012f},{.04f,.1f,180,.76f,.035f},
     {.07f,.3f,120,.8f,.03f},{.09f,.1f,145,.82f,.024f},{.16f,.65f,90,.68f,.05f},
     {.24f,.8f,60,.55f,.068f},{.91f,.99f,24,.43f,.11f},{.36f,.04f,52,.66f,.08f},
     {.29f,.4f,35,.51f,.07f},{0,1,0,.22f,.012f},{0,0,0,.97f,.022f}
 }};
+    return installed && installed->ground ? installed->ground->values : fixture;
+}
 
 inline constexpr std::array<const char*,12> surfaceNames{
     "concrete","asphalt","gravel","grass","dirt","wet","mud","deep","sand","snow","ice","rock"};
@@ -40,7 +45,7 @@ struct SoilColumn {
     // Water fills a fraction of remaining pore space. Preserve the calibrated
     // preset at zero additional saturation. Rigid materials retain their support.
     SoilProfile layer(SurfaceType id) const {
-        auto p=profiles[int(id)];
+        auto p=materials()[int(id)];
         float added=(1-p.moisture)*wetness;
         p.moisture+=added;
         if(p.depth>0) {

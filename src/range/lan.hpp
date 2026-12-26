@@ -73,9 +73,15 @@ class Session {
     bool predict;
     bool connected{},lost{};
     int tick{},latest{},assigned{};
-    inline static Session* active{};
+    // GNS dispatches synchronously inside RunCallbacks. Hold no world pointer
+    // between dispatches. Stamp both listener and outbound connections at creation.
+    inline static std::atomic_flag endpointBusy=ATOMIC_FLAG_INIT;
+    inline static thread_local Session* dispatch{};
+    SessionLifetime life;
     static void status(SteamNetConnectionStatusChangedCallback_t* event) {
-        auto& self=*active;
+        if(!dispatch || !dispatch->life.accepts(std::uint64_t(event->m_info.m_nUserData))) return;
+        auto& self=*dispatch;
+        if(self.listen ? event->m_info.m_hListenSocket!=self.listen : event->m_hConn!=self.server) return;
         auto h=event->m_hConn;
         switch(event->m_info.m_eState) {
         case k_ESteamNetworkingConnectionState_Connecting:
@@ -117,34 +123,38 @@ public:
     Session(const data::Library& library,const data::Mission& mission,const std::string& endpoint)
         : slots(mission.slots),compatibility(fingerprint(library,mission)),
           interval(mission.snapshotTicks),smoothing(mission.smoothingTicks),predict(mission.prediction) {
-        if(active || slots.empty()) throw std::runtime_error("No available network roster");
+        if(slots.empty() || endpointBusy.test_and_set()) throw std::runtime_error("No available network roster");
         SteamDatagramErrMsg error{};
-        if(!GameNetworkingSockets_Init(nullptr,error)) throw std::runtime_error(error);
-        active=this;
+        if(!GameNetworkingSockets_Init(nullptr,error)) {
+            endpointBusy.clear();
+            throw std::runtime_error(error);
+        }
         net=SteamNetworkingSockets();
-        SteamNetworkingConfigValue_t opt;
-        opt.SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,(void*)status);
+        SteamNetworkingConfigValue_t opt[2];
+        opt[1].SetInt64(k_ESteamNetworkingConfig_ConnectionUserData,int64_t(life.ticket()));
+        opt[0].SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,(void*)status);
         SteamNetworkingIPAddr ip;
         ip.Clear();
         if(endpoint=="host") {
             ip.m_port=27020;
-            listen=net->CreateListenSocketIP(ip,1,&opt);
+            listen=net->CreateListenSocketIP(ip,2,opt);
         } else if(ip.ParseString(endpoint.c_str())) {
             if(!ip.m_port) ip.m_port=27020;
-            server=net->ConnectByIPAddress(ip,1,&opt);
+            server=net->ConnectByIPAddress(ip,2,opt);
         }
         if(!server && !listen) {
             GameNetworkingSockets_Kill();
-            active=nullptr;
+            endpointBusy.clear();
             throw std::runtime_error("Cannot open LAN session. Check IP and UDP port 27020");
         }
     }
     Session(const Session&)=delete;
     ~Session() {
+        life.retire();
         if(listen) net->CloseListenSocket(listen);
         if(server) net->CloseConnection(server,0,nullptr,false);
         GameNetworkingSockets_Kill();
-        active=nullptr;
+        endpointBusy.clear();
     }
     template<class Play> void drainReports(Play play) {
         for(auto point:reports) play(point);
@@ -156,7 +166,14 @@ public:
     bool step(const World& w,const Sight& geo,RangeState& state,Input local) {
         if(w.preview) throw std::logic_error("Network preview disabled");
         ++tick;
-        net->RunCallbacks();
+        BindingScope scope(w.definitions());
+        {
+            struct Dispatch {
+                explicit Dispatch(Session* owner) {dispatch=owner;}
+                ~Dispatch() {dispatch=nullptr;}
+            } current(this);
+            net->RunCallbacks();
+        }
         if(server) {
             if(lost || tick-latestArrival>1000) throw std::runtime_error("Connection lost. Check server, free slots and matching packages");
             if(!connected) return true;

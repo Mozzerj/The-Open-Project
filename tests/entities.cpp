@@ -33,6 +33,17 @@ void lifecycle() {
     auto restored = b.create(91, 1).value();
     CHECK(!b.get(x) && b.resolve(91) == restored);
     CHECK(!a.get({x.world, 999, 1}));
+    CHECK(!b.grow(4,3) && !b.create(92,2) && b.get(restored));
+    CHECK(b.grow(4,4));
+    auto aux=b.bind(top::componentKey(top::Domain::vehicle,0)).value();
+    CHECK(!b.get(aux) && b.identity(aux) && b.get(restored));
+    CHECK(b.erase(aux) && !b.identity(aux));
+    auto fresh=b.create(92,2).value();
+    CHECK(!b.get(aux) && b.get(fresh)->value==2);
+    top::WorkerBudget reserve(SIZE_MAX);
+    top::Batch inlineOnly(1,2);
+    CHECK(inlineOnly.run(2,[](auto){return true;}).success);
+    CHECK(!inlineOnly.run(2,[](auto i){return i==0;}).success);
 }
 
 void failures() {

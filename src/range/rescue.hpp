@@ -341,7 +341,7 @@ struct RescueStep {
             int wound=p.candidate(use.target.site,use.action);
             if(wound<0 || (task.active() && task.wound!=wound)) { task={}; continue; }
             if(!task.active()) {
-                for(auto proc:procedures) if(proc.action==use.action &&
+                for(auto proc:treatments()) if(proc.action==use.action &&
                     supplyFor(kit,pair->patient,proc.supply,b.host)>=0) task.begin(use,p,kit,b.host);
                 continue;
             }

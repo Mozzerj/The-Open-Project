@@ -339,7 +339,7 @@ public:
         u=Params{};
         u.gridRange=grid;
         u.woodland=forest!=nullptr;
-        u.airDensity=f.scenery ? 3.912f/resources.visibilityMetres : 0;
+        u.airDensity=f.scenery ? 3.912f/assets().visibilityMetres : 0;
         stream(f);
         u.eye=p.camera();
         if(forest) {

@@ -13,7 +13,7 @@ int main(int argc,char** argv) try {
     profiling=false;
     data::Library library("assets/package.json","Mods",false,{},argv[1]);
     auto& m=library.missions.at(argv[1]);
-    m.install();
+    BindingScope selected(m.resolve());
     Scene scene(m.layout,false);
     m.prepare(scene);
     MissionProgress progress(m.script.get());
@@ -25,12 +25,20 @@ int main(int argc,char** argv) try {
     std::signal(SIGINT,[](int){stopping=1;});
     std::signal(SIGTERM,[](int){stopping=1;});
     std::cout<<m.id<<" ready on UDP 27020"<<std::endl;
-    auto next=std::chrono::steady_clock::now();
+    using Clock=std::chrono::steady_clock;
+    top::SessionClock clock;
+    auto last=Clock::now()-top::tickDuration;
     while(!stopping) {
-        if(!session.step(world,scene.collision,state,{})) throw std::runtime_error("Simulation stopped");
+        auto now=Clock::now();
+        auto elapsed=std::chrono::duration_cast<std::chrono::nanoseconds>(now-last);
+        last=now;
+        if(!clock.pump(elapsed,[&](auto) {return session.step(world,scene.collision,state,{});}))
+            throw std::runtime_error("Simulation stopped");
         progress.publish(state.script.snapshot,session.time()*.01);
-        next+=std::chrono::milliseconds(10);
-        std::this_thread::sleep_until(next);
+        if(clock.pending()<top::tickDuration)
+            std::this_thread::sleep_until(now+(top::tickDuration-clock.pending()));
+        else std::this_thread::yield();
     }
+    clock.stop();
     progress.publish(state.script.snapshot,session.time()*.01,true);
 } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }

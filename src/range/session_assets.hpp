@@ -1,6 +1,7 @@
 // carrier_model.hpp and gear_models.hpp use this file to hold the selected visual resources and starting object data.
 // It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
+#include "bindings.hpp"
 #include <string>
 #include <cstdint>
 #include "structure.hpp"
@@ -9,8 +10,7 @@
 #include <vector>
 
 namespace top::range {
-// The bootstrap binds these once before any scene or worker exists. A
-// new session gets a fresh process, including all static render caches.
+// A world and its streaming jobs pin the same immutable resource selection.
 struct SessionAssets {
     std::vector<SessionAssets> fleet;
     std::string terrain="assets/terrain.rgb",trees="assets/trees/",survey="assets/maps/meridia.map";
@@ -53,5 +53,8 @@ struct SessionAssets {
     struct Block { float x,y,z,w,h,d; unsigned colour; };
     std::vector<Block> blocks;
 };
-inline SessionAssets resources;
+inline const SessionAssets& assets() {
+    static const SessionAssets fixture{};
+    return installed ? *installed->assets : fixture;
+}
 }

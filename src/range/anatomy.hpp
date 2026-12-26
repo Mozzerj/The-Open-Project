@@ -23,7 +23,7 @@ struct Section {
 template<class Visit>
 void anatomy(const Pose& p,Visit visit) {
     auto section=[&](Part part,Region region,int side,const Frame& joint) {
-        const auto& box=human.hit[int(part)];
+        const auto& box=person().hit[int(part)];
         visit(Section{part,region,side,joint,box.centre,box.radius});
     };
     section(Part::head,Region::head,0,p.head);
@@ -132,7 +132,7 @@ struct WoundPath {
             float loss=severity*(.001f+depth*.006f);
             if(mask&vessel) loss+=severity*.014f;
             if(mask&(liver|spleen|kidney|heart)) loss+=severity*.007f;
-            add(Wound{s.part,s.side,entry,entry+delta,mask,severity,loss*human.bloodLoss,tick});
+            add(Wound{s.part,s.side,entry,entry+delta,mask,severity,loss*person().bloodLoss,tick});
             energy-=depth/.62f+((mask&bone) ? .19f : 0.f);
         }
     }

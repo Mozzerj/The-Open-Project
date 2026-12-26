@@ -19,7 +19,7 @@ int main(int argc,char** argv) {
     auto& terrain=scene.world.terrain;
     auto& plan=activeMap().plan;
     auto& m=plan.ground;
-    check(m.environment.size()==m.cells.size() && resources.regional && m.side && terrain.landmarks->stream,"Missing streamed habitats");
+    check(m.environment.size()==m.cells.size() && assets().regional && m.side && terrain.landmarks->stream,"Missing streamed habitats");
     Soil soil;
     soil.start(scene.world.soilArea);
     terrain.soil=&soil;
@@ -61,7 +61,7 @@ int main(int argc,char** argv) {
                 auto p=t.root;
                 check(Landmarks::index(p.x)==i && Landmarks::index(p.z)==j,"Tree crossed ownership edge");
                 auto code=m.habitat(p.x+m.originX,p.z+m.originZ);
-                check(resources.habitats[code].trees>0 && dry(p),"Tree in exclusion zone");
+                check(assets().habitats[code].trees>0 && dry(p),"Tree in exclusion zone");
                 if(trees%211==0) check(std::abs(terrain.ground(p.x,p.z)-p.y)<.001f,"Floating tree");
                 ++trees; ++stems[code];
             }

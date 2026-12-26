@@ -51,7 +51,7 @@ struct Physiology {
         if(life==Life::dead) return;
         float amount=w.severity;
         bleeding+=w.loss;
-        pain=saturate(pain+amount*(w.has(bone) ? human.fracturePain : human.tissuePain));
+        pain=saturate(pain+amount*(w.has(bone) ? person().fracturePain : person().tissuePain));
         trauma=saturate(trauma+amount*(w.has(brain) ? 1.f :
                           w.part==Part::head ? .74f : .18f));
         if(w.has(heart)) cardiac=saturate(cardiac-amount);
@@ -92,7 +92,7 @@ struct Physiology {
             pulse=circulation=0;
             life=Life::arrest;
             stableTicks=0;
-        } else if(oxygen<human.collapse || trauma>.67f || pain>.96f) {
+        } else if(oxygen<person().collapse || trauma>.67f || pain>.96f) {
             life=Life::unconscious;
             stableTicks=0;
         }
@@ -114,11 +114,11 @@ struct Physiology {
         breathPhase=std::fmod(breathPhase+.016f+.026f*(strain+exertion),2*pi);
         oxygen+=(delivery-oxygen)*.006f;
         oxygenDebt=std::max(0.f,oxygenDebt+(.38f-oxygen)*.01f);
-        if(oxygenDebt>=human.debtLimit) { die(); return; }
-        if(oxygen<human.collapse && awake()) life=Life::unconscious;
+        if(oxygenDebt>=person().debtLimit) { die(); return; }
+        if(oxygen<person().collapse && awake()) life=Life::unconscious;
         if(!awake()) {
-            if(oxygen>human.recover && delivery>human.recover && trauma<.42f && pain<.76f) {
-                if(++stableTicks>=human.recoveryTicks) { life=Life::conscious; stableTicks=0; }
+            if(oxygen>person().recover && delivery>person().recover && trauma<.42f && pain<.76f) {
+                if(++stableTicks>=person().recoveryTicks) { life=Life::conscious; stableTicks=0; }
             } else stableTicks=0;
         }
     }

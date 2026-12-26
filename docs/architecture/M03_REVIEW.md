@@ -1,6 +1,6 @@
 # M03 · Sessions and entities
 
-Proposal for discussion, 26 December 2026. Reviewed `304ac66` against [Master §§2 and 13](../MASTER_DESIGN.md), [roadmap](../ROADMAP.md), [layout](LAYOUT.md) and [audit](AUDIT.md). No implementation in this review.
+Approved by the owner, 26 December 2026. Reviewed `304ac66` against [Master §§2 and 13](../MASTER_DESIGN.md), [roadmap](../ROADMAP.md), [layout](LAYOUT.md) and [audit](AUDIT.md). The evidence below predates the migration. See [M03 results](../results/m03.md) for the implementation.
 
 A creator should be able to preview a changed weapon on a different map, discard the preview and resume the original mission with its own time, equipment and terrain intact. A failed load must leave the running session usable. A dedicated host must work without graphics. No changes to controls, gameplay rules, mod installation or graphics settings are proposed.
 

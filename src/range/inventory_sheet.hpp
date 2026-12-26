@@ -8,8 +8,8 @@
 
 namespace top::range {
 class InventorySheet : public KitArt {
-    unsigned white=resources.palette[0],dim=resources.palette[1],accent=resources.palette[2],edge=resources.palette[3],
-        base=resources.palette[4],row=resources.palette[5],over=resources.palette[6],focus=resources.palette[7];
+    unsigned white=assets().palette[0],dim=assets().palette[1],accent=assets().palette[2],edge=assets().palette[3],
+        base=assets().palette[4],row=assets().palette[5],over=assets().palette[6],focus=assets().palette[7];
     static std::string decimal(int n) { return std::to_string(n/10)+"."+std::to_string(n%10); }
     void outline(int x,int y,int w,int h,unsigned colour,unsigned alpha=132) {
         box(x,y,w,1,colour,alpha);
@@ -76,7 +76,7 @@ class InventorySheet : public KitArt {
         return first==Ammo::ball ? "Ball" : first==Ammo::tracer ? "Tracer" : "Empty";
     }
     void equipment(const PanelState& s) {
-        for(int i=0;i<4;++i) slot(s,16+i*77,32,71,s.sockets[i],resources.labels[i].c_str());
+        for(int i=0;i<4;++i) slot(s,16+i*77,32,71,s.sockets[i],assets().labels[i].c_str());
         auto surface=[&](Store slot) {
             int id=s.kit.first(slot);
             if(id>=0 && id==s.selected) return focus;
@@ -125,7 +125,7 @@ class InventorySheet : public KitArt {
         } else if(worn>=0) {
             icon(x+30,289,s.kit.kind(worn),s.kit,false,worn);
             text(x+57,282,std::string(s.kit.info(worn).name),18,white,true);
-        } else text(x+15,295,ground ? "Ground" : c ? resources.labels[c+3].c_str() : s.label(),18,white,true);
+        } else text(x+15,295,ground ? "Ground" : c ? assets().labels[c+3].c_str() : s.label(),18,white,true);
         if(!c && !ground && !inside && !s.nearby.hasSource()) {
             text(x+85,295,s.filters[s.filter],14,accent,true);
             line(x+152,288,x+156,292,1.5f,accent);line(x+156,292,x+160,288,1.5f,accent);

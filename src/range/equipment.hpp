@@ -1,6 +1,7 @@
 // range_stock.hpp uses this file to track item instances, ownership, ammunition and carried mass.
 // It uses compact definition indices for lookup and vectors for append-only instance state.
 #pragma once
+#include "bindings.hpp"
 #include "math.hpp"
 #include <memory>
 #include <string>
@@ -83,9 +84,11 @@ inline constexpr ItemInfo fixtureItems[]={
     {"Pressure dressing",3,110},{"Tourniquet",2,75},{"Splint",3,125},{"Chest seal",1,30},{"Item",1,1}
 };
 static_assert(std::size(fixtureItems)==int(Item::count));
-inline auto items=std::to_array(fixtureItems);
-inline std::array<int,3> cartridgeGrams{0,12,12};
-inline std::array<float,3> launchSpeed{0,420,420};
+struct EquipmentDefaults {decltype(std::to_array(fixtureItems)) items=std::to_array(fixtureItems);};
+inline const auto& itemDefaults() {
+    static const EquipmentDefaults fixture{};
+    return installed && installed->equipment ? installed->equipment->items : fixture.items;
+}
 struct ItemDefinition {
     std::string key,name,model;
     Item role;
@@ -114,7 +117,7 @@ struct StockPlan {
     std::map<int,std::array<int,int(Item::count)>> issue;
     Capabilities crate{0,240,true};
 };
-inline std::shared_ptr<const StockPlan> stockPlan;
+inline std::shared_ptr<const StockPlan> issuePlan() {return installed ? installed->stock : nullptr;}
 struct Transfer {
     int id=-1;
     Store from=Store::none,to=Store::none;
@@ -187,7 +190,7 @@ struct Equipment {
     friend struct lan::Packet;
 protected:
     std::vector<Capabilities> hosts;
-    std::shared_ptr<const StockPlan> plan=stockPlan;
+    std::shared_ptr<const StockPlan> plan=issuePlan();
     std::vector<int> kinds;
     int resolveRole(Item role,int owner=Store::player) const {
         if(!plan) return int(role);
@@ -196,7 +199,7 @@ protected:
     }
     Item roleOf(int handle) const { return plan?plan->definitions->at(handle).role:Item(handle); }
     const ItemInfo& properties(int handle) const {
-        return plan?plan->definitions->at(handle).data:items.at(handle);
+        return plan?plan->definitions->at(handle).data:itemDefaults().at(handle);
     }
     std::vector<Store> location;
     std::vector<Vec> ground;

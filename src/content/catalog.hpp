@@ -160,7 +160,14 @@ struct Package {
 };
 // Compile a single inheritance chain once. Never inspect a package origin to
 // choose behaviour. Access to foreign definitions requires a declared dependency.
+struct PackageLock {
+    struct Entry {std::string id,version; std::uint64_t content; bool operator==(const Entry&) const=default;};
+    std::vector<Entry> order;
+    bool operator==(const PackageLock&) const=default;
+};
 struct Catalog {
+    PackageLock resolved;
+    std::map<std::string,std::uint64_t> identities;
     std::map<std::string,Package> packages;
     std::map<std::string,Record> records;
     std::set<std::string> visiting,done;
@@ -173,8 +180,13 @@ struct Catalog {
             auto p=Package::parse(file,src);
             auto id=p.id;
             // A previous preview may still be installed in Mods. Keep its files untouched.
-            if(!bundled.contains(id))
+            if(!bundled.contains(id)) {
                 check(packages.emplace(id,std::move(p)).second,"Duplicate package "+id);
+                // A content change detector for mounted manifests, independent of root and CRLF.
+                std::uint64_t hash=14695981039346656037ull;
+                for(unsigned char b:src) if(b!='\r') hash=(hash^b)*1099511628211ull;
+                identities.emplace(id,hash);
+            }
             return id;
         } catch(const std::exception& e) {throw std::runtime_error(file.filename().string()+": "+e.what());}
     }
@@ -187,6 +199,7 @@ struct Catalog {
         }
         visiting.erase(id);
         done.insert(id);
+        resolved.order.push_back({id,packages.at(id).version,identities.at(id)});
     }
     static std::string owner(const std::string& id) {return id.substr(0,id.find('.'));}
     void reference(const std::string& from,const std::string& to) const {

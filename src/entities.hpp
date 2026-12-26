@@ -2,6 +2,7 @@
 // It uses dense arrays for iteration and generation counters for stale handles.
 #pragma once
 
+#include "engine/public/components.hpp"
 #include <atomic>
 #include <cstdint>
 #include <limits>
@@ -30,7 +31,8 @@ inline std::uint64_t next_world() {
     return id;
 }
 
-// Single writer. One packed component per live entity in this first store.
+// Single writer. The primary pool is packed. Secondary owners keep their own
+// typed storage and register stable keys without allocating a primary row.
 // Views expire on mutation. Workers may only read a frozen store.
 template<class T>
 class Entities {
@@ -40,6 +42,7 @@ class Entities {
         std::uint64_t generation = 1;
         std::size_t row = none;
         std::size_t dirty = none;
+        PersistentId id{};
     };
 public:
     struct Row {
@@ -48,18 +51,38 @@ public:
         T value;
     };
 
-    explicit Entities(std::size_t capacity) : slots_(capacity) {
+    explicit Entities(std::size_t capacity) {
         rows_.reserve(capacity);
         dirty_.reserve(capacity);
+        reserveIdentities(capacity);
+    }
+    // Only at a structural boundary. Reserve all potentially throwing allocations
+    // before exposing new slots. Keep the hot primary buffers independent.
+    void reserveIdentities(std::size_t capacity) {
+        if(capacity<=slots_.size()) return;
+        auto old=slots_.size();
         free_.reserve(capacity);
         ids_.reserve(capacity);
-        while (capacity)
-            free_.push_back(--capacity);
+        slots_.resize(capacity);
+        while(capacity>old) free_.push_back(--capacity);
+    }
+    bool grow(std::size_t capacity,std::size_t budget) {
+        if(capacity>budget) return false;
+        rows_.reserve(capacity);
+        dirty_.reserve(capacity);
+        reserveIdentities(capacity);
+        return true;
+    }
+    std::uint64_t world() const noexcept {return world_;}
+    PersistentId identity(Handle h) const noexcept {
+        if(h.world!=world_ || h.slot>=slots_.size()) return 0;
+        const auto& slot=slots_[h.slot];
+        return slot.generation==h.generation ? slot.id : 0;
     }
     Entities(const Entities&) = delete;
     Entities& operator=(const Entities&) = delete;
 
-    std::optional<Handle> create(PersistentId id, const T& value) {
+    std::optional<Handle> bind(PersistentId id) {
         if (!id || free_.empty())
             return {};
         const auto index = free_.back();
@@ -68,6 +91,15 @@ public:
         if (!ids_.emplace(id, handle).second)
             return {};
         free_.pop_back();
+        slot.id=id;
+        return handle;
+    }
+    std::optional<Handle> create(PersistentId id, const T& value) {
+        if(rows_.size()>=rows_.capacity()) return {};
+        auto allocated=bind(id);
+        if(!allocated) return {};
+        auto handle=*allocated;
+        auto& slot=slots_[handle.slot];
         slot.row = rows_.size();
         rows_.push_back({id, handle, value});
         mark(handle);
@@ -98,10 +130,9 @@ public:
     }
 
     bool erase(Handle h) {
-        const auto* row = get(h);
-        if (!row)
-            return false;
-        ids_.erase(row->id);
+        auto id=identity(h);
+        if(!id) return false;
+        ids_.erase(id);
         auto& slot = slots_[h.slot];
         if (slot.dirty != none) {
             dirty_[slot.dirty] = dirty_.back();
@@ -109,10 +140,13 @@ public:
             dirty_.pop_back();
             slot.dirty = none;
         }
-        rows_[slot.row] = rows_.back();
-        slots_[rows_.back().handle.slot].row = slot.row;
-        rows_.pop_back();
-        slot.row = none;
+        if(slot.row!=none) {
+            rows_[slot.row]=rows_.back();
+            slots_[rows_.back().handle.slot].row=slot.row;
+            rows_.pop_back();
+            slot.row=none;
+        }
+        slot.id=0;
         if (++slot.generation != 0)
             free_.push_back(h.slot); // retire on wrap
         return true;

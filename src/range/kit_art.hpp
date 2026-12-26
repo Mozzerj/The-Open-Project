@@ -77,7 +77,7 @@ class KitArt : public PanelCanvas {
                     }
                 }
                 Vec pigment=ink[index];
-                if(wearable(items[int(item)].socket) || item==Item::helmet) {
+                if(wearable(itemDefaults()[int(item)].socket) || item==Item::helmet) {
                     auto dye=[](unsigned a,unsigned b) {
                         unsigned v=(a*73856093u)^(b*19349663u);
                         v^=v>>13;

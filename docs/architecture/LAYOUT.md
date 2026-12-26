@@ -2,7 +2,7 @@
 
 [Delivery milestones](../ROADMAP.md) · [Master design](../MASTER_DESIGN.md) · [Existing implementation inventory](AUDIT_SCOPE.md)
 
-The layout began with 154 comment-only files. M01 implements metrics.hpp and baseline.cpp and reuses the existing session, renderer and launcher. M02 implements [memory.hpp](../../src/engine/core/memory.hpp), [delivery.hpp](../../src/range/delivery.hpp) and retention.cpp alongside the existing worker and streaming owners. Each remaining placeholder describes a responsibility, consumer, dependency, verification goal and first milestone. The references beside each group are working code or earlier examples to inspect before moving anything. A location in this layout does not imply a new library, dedicated thread or independent executable.
+The layout began with 154 comment-only files. M01 implements metrics.hpp and baseline.cpp and reuses the existing session, renderer and launcher. M02 implements [memory.hpp](../../src/engine/core/memory.hpp), [delivery.hpp](../../src/range/delivery.hpp) and retention.cpp alongside the existing worker and streaming owners. M03 integrates [lifetime and clock](../../src/engine/runtime/session.hpp), [session bindings](../../src/range/bindings.hpp), [worker limits](../../src/engine/core/worker_budget.hpp), the four public headers and isolation.cpp. The [stage record](../results/m03.md) maps the remaining responsibilities to existing owners. Each remaining placeholder describes a responsibility, consumer, dependency, verification goal and first milestone. The references beside each group are working code or earlier examples to inspect before moving anything. A location in this layout does not imply a new library, dedicated thread or independent executable.
 
 ## How to read the boundaries
 

@@ -93,14 +93,14 @@ inline Ears spatialise(const Player& listener,Vec source,float level) {
     float pan=std::clamp(dotAudio(unit,listener.earAxis()),-1.f,1.f);
     float behind=std::max(0.f,-dotAudio(unit,listener.gaze()));
     float below=std::max(0.f,-dotAudio(unit,listener.viewUp()));
-    float gain=level*(1-.22f*behind)/(1+resources.rolloff*distance);
+    float gain=level*(1-.22f*behind)/(1+assets().rolloff*distance);
     Ears result;
     for (int ch=0;ch<2;++ch) {
         float side=ch ? pan : -pan;
         float shadow=std::max(0.f,-side);
         result.gain[ch]=gain*std::sqrt(.5f+.445f*side);
         result.lag[ch]=int(std::round(shadow*.00063f*sampleRate));
-        result.filter[ch]=1/(1+3.8f*shadow+2.4f*behind+.7f*below+resources.absorption*distance);
+        result.filter[ch]=1/(1+3.8f*shadow+2.4f*behind+.7f*below+assets().absorption*distance);
     }
     return result;
 }
@@ -127,7 +127,7 @@ public:
     std::size_t droppedVoices() const { return dropped; }
     void clear() { voices={}; }
     bool start(Cue cue,float level,Vec source,const Player& listener,float extraPath=0) {
-        level*=resources.levels.at(size_t(cue));
+        level*=assets().levels.at(size_t(cue));
         for (auto& v:voices) if (!v.active) {
             float path=distanceTo(source-listener.camera())+extraPath;
             v={true,cue,source,level,-int(path*sampleRate/343.f),spatialise(listener,source,level)};

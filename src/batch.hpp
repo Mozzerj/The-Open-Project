@@ -1,6 +1,7 @@
 // changes.hpp and soil_view.hpp use this file to partition bounded work across the host's worker pool.
 // It uses standard threads and condition variables to join each batch.
 #pragma once
+#include "engine/core/worker_budget.hpp"
 
 #include <algorithm>
 #include <condition_variable>
@@ -16,6 +17,7 @@ namespace top {
 // One synchronous batch at a time. A returned success is a publication barrier.
 // Callbacks must be thread-safe and write only to their own scratch output.
 class Batch {
+    WorkerBudget budget_;
 public:
     struct Result {
         bool accepted;
@@ -23,9 +25,10 @@ public:
         bool success;
     };
     std::size_t capacity() const { return capacity_; }
-    Batch(std::size_t workers, std::size_t capacity) : capacity_(capacity) {
+    Batch(std::size_t workers, std::size_t capacity) : budget_(workers),capacity_(capacity) {
         if (!workers || !capacity)
             throw std::invalid_argument("positive workers and capacity required");
+        workers=budget_.count();
         threads_.reserve(workers);
         try {
             for (std::size_t i = 0; i < workers; ++i)
@@ -44,6 +47,15 @@ public:
         if (!count)
             return {true, 0, true};
         busy_ = true;
+        if(threads_.empty()) {
+            lock.unlock();
+            std::size_t completed=0;
+            try {while(completed<count && task(completed)) ++completed;}
+            catch(...) {} // Same rejection and scratch semantics as a worker failure.
+            lock.lock();
+            busy_=false;
+            return {true,completed,completed==count};
+        }
         task_ = std::move(task);
         next_ = completed_ = 0;
         count_ = count;

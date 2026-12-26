@@ -257,11 +257,11 @@ struct Soil {
         auto id=area.material(p.x,p.z);
         if(weather.layout && id==SurfaceType::snow) id=weather.layout->thaw;
         auto result=c && (!weather.layout || c->cover!=SurfaceType::snow) ?
-            c->resolve(.001f*sample(p).depth,pressure) : profiles[int(id)];
+            c->resolve(.001f*sample(p).depth,pressure) : materials()[int(id)];
         if(c && c->cover==SurfaceType::grass) {
             float wear=sample(p).wear();
-            result.grip=std::lerp(result.grip,profiles[int(SurfaceType::dirt)].grip,wear);
-            result.drag=std::lerp(result.drag,profiles[int(SurfaceType::dirt)].drag,wear);
+            result.grip=std::lerp(result.grip,materials()[int(SurfaceType::dirt)].grip,wear);
+            result.drag=std::lerp(result.drag,materials()[int(SurfaceType::dirt)].drag,wear);
         }
         if(!weather.layout) return result;
         auto& m=*weather.layout;
@@ -283,10 +283,10 @@ struct Soil {
             result.drag*=1+1.6f*wet*(1-w.frost);
         }
         result.drag+=water*.045f;
-        result.grip=std::lerp(result.grip,profiles[int(SurfaceType::ice)].grip,saturate(w.ice/5));
+        result.grip=std::lerp(result.grip,materials()[int(SurfaceType::ice)].grip,saturate(w.ice/5));
         float snow=std::max(0.f,w.snow*m.snowRatio-sample(p).snow);
         if(snow>0) {
-            auto cover=profiles[int(SurfaceType::snow)];
+            auto cover=materials()[int(SurfaceType::snow)];
             float fraction=saturate(snow/60);
             result.grip=std::lerp(result.grip,cover.grip,fraction);
             result.drag+=cover.drag*saturate(snow/300);
@@ -545,7 +545,7 @@ struct Road {
         return {road.grip*.2f,road.resistance*.2f};
     }
     static Road sample(Vec p,const Soil* soil=nullptr,float pressure=0) {
-        auto material=soil ? soil->profile(p,pressure) : profiles[0];
+        auto material=soil ? soil->profile(p,pressure) : materials()[0];
         if(!soil || !material.depth) return {material.grip,material.drag};
         auto n=soil->sample(p);
         float sink=saturate(n.depth*.001f/material.depth);

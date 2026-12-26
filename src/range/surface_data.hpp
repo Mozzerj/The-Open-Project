@@ -46,7 +46,7 @@ struct SurfaceData {
         std::array<std::ifstream,treeLayers> files;
         int index=0;
         for(auto name:{"bark","spruce","pine","crown0","crown1","crown2","crown3"}) for(auto type:{".rgba",".nrsm"}) {
-            std::string path=resources.trees+name+type;
+            std::string path=assets().trees+name+type;
             auto& f=files[index++];
             f.open(path,std::ios::binary);
             if(!f) f.open("../"+path,std::ios::binary);
@@ -84,15 +84,15 @@ struct SurfaceData {
         // Keep one actual crown per occupied group, preserving gaps and
         // species. The terrain and the physical trees are never merged.
         auto crowns=std::make_shared<std::vector<Tree>>();
-        if(resources.canopyRange>400) {
+        if(assets().canopyRange>400) {
             std::map<std::pair<int,int>,unsigned> tallest;
             for(unsigned i=0;i<forest->size();++i) {
                 auto& t=(*forest)[i];
-                auto key=std::pair{int(std::floor(t.root.x/resources.canopyGroup)),
-                                   int(std::floor(t.root.z/resources.canopyGroup))};
+                auto key=std::pair{int(std::floor(t.root.x/assets().canopyGroup)),
+                                   int(std::floor(t.root.z/assets().canopyGroup))};
                 auto [it,added]=tallest.emplace(key,i);
                 auto& prev=(*forest)[it->second];
-                if(!added && t.scale*resources.heights[t.species]>prev.scale*resources.heights[prev.species])
+                if(!added && t.scale*assets().heights[t.species]>prev.scale*assets().heights[prev.species])
                     it->second=i;
             }
             for(auto& [key,id]:tallest) crowns->push_back((*forest)[id]);
@@ -122,13 +122,13 @@ struct SurfaceData {
         auto maps=regions(eye,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         for(auto& g:groups) g.placements.clear();
-        float individual=std::min(resources.canopyRange,400.f*zoom);
+        float individual=std::min(assets().canopyRange,400.f*zoom);
         auto placeTree=[&](const Tree& t){
                 Vec d=t.root-eye;
                 float r=length2(d.x,d.z);
                 if(r>individual*individual) return;
                 // Stagger silhouette changes so an entire row never flips together.
-                float jitter=resources.regional ? .88f+.24f*std::abs(std::sin(t.angle*3)) : 1.f;
+                float jitter=assets().regional ? .88f+.24f*std::abs(std::sin(t.angle*3)) : 1.f;
                 r/=zoom*zoom*jitter*jitter;
                 int lod=r<20*20 ? 0 : r<60*60 ? 1 : r<150*150 ? 2 : 3;
                 int variant=t.species==3 ? 13 : t.species*5+t.variant;
@@ -146,7 +146,7 @@ struct SurfaceData {
             if(x*x+z*z>(individual+46)*(individual+46)) continue;
             for(auto index:indices) placeTree((*forest)[index]);
         }
-        if(resources.regional) {
+        if(assets().regional) {
             individual=std::min(individual,768.f);
             int cx=Landmarks::index(eye.x),cz=Landmarks::index(eye.z);
             int n=int(std::ceil(individual/64))+1;
@@ -156,8 +156,8 @@ struct SurfaceData {
                 for(auto& tree:island::stand(i,j).trees) placeTree(tree);
             }
         }
-        if(resources.regional) {
-            float limit=std::min(resources.canopyRange,resources.landscapeRange>0 ? resources.landscapeRange : 100000.f);
+        if(assets().regional) {
+            float limit=std::min(assets().canopyRange,assets().landscapeRange>0 ? assets().landscapeRange : 100000.f);
             int cx=int(std::floor(eye.x/512)),cz=int(std::floor(eye.z/512));
             int n=int(std::ceil(limit/512))+1;
             auto& plan=island::activeMap().plan;
@@ -188,11 +188,11 @@ struct SurfaceData {
         for(auto& t:*canopy) {
             Vec d=t.root-eye;
             float r=length2(d.x,d.z);
-            if(r<=individual*individual || r>resources.canopyRange*resources.canopyRange) continue;
+            if(r<=individual*individual || r>assets().canopyRange*assets().canopyRange) continue;
             auto& group=groups[3*variants+t.species];
             float angle=std::atan2(d.x,-d.z);
             group.placements.push_back({t.root,{t.scale,std::cos(angle),std::sin(angle)},
-                                        {0,resources.canopyGroup/8.f,0},{},{}});
+                                        {0,assets().canopyGroup/8.f,0},{},{}});
         }
         for(auto& g:groups) {
             auto visible=[&](const ParticleSprite& p){
@@ -258,8 +258,8 @@ struct SurfaceData {
     }
     static constexpr int terrainLayers=12;
     static std::vector<Byte> terrainPixels() {
-        std::ifstream file(resources.terrain,std::ios::binary);
-        if(!file) file.open("../"+resources.terrain,std::ios::binary);
+        std::ifstream file(assets().terrain,std::ios::binary);
+        if(!file) file.open("../"+assets().terrain,std::ios::binary);
         std::vector<Byte> bytes(128*128*3*8);
         if(!file.read(reinterpret_cast<char*>(bytes.data()),bytes.size()))
             throw std::runtime_error("Missing or incomplete assets/terrain.rgb");

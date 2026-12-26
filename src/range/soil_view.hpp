@@ -97,7 +97,8 @@ struct SoilView {
                 dirty=true;
             }
         }
-        auto buildSection=[&](size_t j) {
+        auto buildSection=[&,&snapshot=installed](size_t j) {
+            BindingScope scope(snapshot);
             int i=rebuild[j];
             build(sections[i],*soil,i,sections[i].coarse);
             return true;

@@ -49,7 +49,7 @@ struct Particle {
         if(kind==ParticleKind::flash) fade=1-life;
         if(kind==ParticleKind::smoke || kind==ParticleKind::dust || kind==ParticleKind::soil)
             fade*=saturate(float(age+1)/8.f);
-        return {position,variation,velocity,{radius*aspect*resources.sizeScale,radius*resources.sizeScale,opacity*fade*resources.opacityScale},
+        return {position,variation,velocity,{radius*aspect*assets().sizeScale,radius*assets().sizeScale,opacity*fade*assets().opacityScale},
                 {float(kind),age*.01f,blast ? 1.f : 0.f}};
     }
 };
@@ -69,7 +69,7 @@ public:
     void blast(std::vector<Particle>& out,Vec point,Vec outward) {
         out.reserve(284);
         Vec ground{point.x,.18f,point.z};
-        for(int i=0;i<resources.particles[0];++i) {
+        for(int i=0;i<assets().particles[0];++i) {
             Vec r{sample(),sample(),sample()};
             float heat=r.z*r.z;
             Vec v=radial(r.x)*(.25f+5.75f*sample());
@@ -78,7 +78,7 @@ public:
                 .27f,2.2f+2.5f*r.y,1.8f,.3f+1.65f*heat,1.06f,.56f+.32f*heat,
                 i==0 ? 600 : 370+int(230*r.y)});
         }
-        for(int i=0;i<resources.particles[1];++i) {
+        for(int i=0;i<assets().particles[1];++i) {
             Vec r{sample(),sample(),sample()};
             Vec dir=radial(r.x);
             Vec v=dir*(5.f+27.f*r.z)+outward*2.f;
@@ -86,7 +86,7 @@ public:
             out.push_back({ParticleKind::dust,ground,v,r,.08f,3.2f+2.5f*r.y,
                            4.2f,.45f,2.3f,.66f,175+int(130*r.y)});
         }
-        for(int i=0;i<resources.particles[2];++i) {
+        for(int i=0;i<assets().particles[2];++i) {
             Vec r{sample(),sample(),sample()};
             Vec v=radial(r.x)*(1.4f+9*r.z)+outward*1.35f;
             v.y=2.1f+11*r.y;
@@ -126,7 +126,7 @@ public:
         out.reserve(27);
         point=point+outward*.035f;
         out.push_back({ParticleKind::mark,point,{},{},.032f,0,0,0,1,1,90});
-        for(int i=1;i<resources.particles[3]+1;++i) {
+        for(int i=1;i<assets().particles[3]+1;++i) {
             Vec r{sample(),sample(),sample()};
             Vec dir=radial(r.x);
             if(i<16 && !metal) {

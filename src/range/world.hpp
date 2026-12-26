@@ -1,6 +1,7 @@
 // actors.hpp and collapse.hpp use this file to resolve movement and terrain queries against static and live obstacles.
 // It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
+#include "bindings.hpp"
 #include "physical_objects.hpp"
 #include "mission_script.hpp"
 #include "traversal.hpp"
@@ -17,7 +18,10 @@ struct Terrain {
     int originX{},originZ{};
     bool streamed{};
     const Landmarks* landmarks{};
+    Snapshot snapshot{};
+
     template<class F> void nearby(Vec p,F emit) const {
+        BindingScope scope(snapshot ? snapshot : installed);
         if(landmarks) landmarks->nearby(p,emit);
     }
     bool contains(float x,float z,float margin=0) const {
@@ -30,6 +34,7 @@ struct Terrain {
                 (ground(p.x,p.z+d)-ground(p.x,p.z-d))/(2*d)};
     }
     float ground(float x, float z) const {
+        BindingScope scope(snapshot ? snapshot : installed);
         if(soil && soil->area.contains(x,z)) return soil->ground(x,z);
         int i = int(std::floor(x/2))*2, j = int(std::floor(z/2))*2;
         float a = (x-i)/2, b = (z-j)/2;
@@ -80,7 +85,10 @@ struct World {
     bool casualty{};
     Terrain terrain;
     SoilArea soilArea;
-    explicit World(Terrain surface) : terrain(surface) {}
+    const Snapshot& definitions() const {return terrain.snapshot;}
+    explicit World(Terrain surface) : terrain(std::move(surface)) {
+        if(!terrain.snapshot) terrain.snapshot=installed;
+    }
     std::vector<Box> solids;
     std::vector<std::array<Vec,3>> roadMesh;
     // Large immutable terrain stays shared when a tick binds dynamic objects.
@@ -272,8 +280,8 @@ struct World {
         if (f && s) speed*=.70710678f;
         float c=std::cos(p.yaw), t=std::sin(p.yaw);
         float accel=p.grounded ? .29f : .035f;
-        float supportedKg=infantry::human.massKg+loadKg+p.grasp.load+(p.rescuing ? (p.lowCarry ? 34.f : 85.f) : 0.f);
-        ContactPatch footprint{p.feet,p.ahead(),crawling ? .45f : infantry::human.bootLength,crawling ? .32f : infantry::human.bootWidth,
+        float supportedKg=infantry::person().massKg+loadKg+p.grasp.load+(p.rescuing ? (p.lowCarry ? 34.f : 85.f) : 0.f);
+        ContactPatch footprint{p.feet,p.ahead(),crawling ? .45f : infantry::person().bootLength,crawling ? .32f : infantry::person().bootWidth,
                                supportedKg*9.81f*(running ? 1.43f : 1.f),0,.20f};
         if(terrain.soil && p.grounded && std::abs(p.feet.y-terrain.ground(p.feet.x,p.feet.z))<.055f) {
             auto soil=terrain.soil->profile(p.feet);

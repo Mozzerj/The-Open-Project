@@ -290,6 +290,7 @@ synchronously before simulation inputs for the next tick.
 | onEnter(x, z, radius, fn) | On entering a circle, including an initial spawn inside |
 | after(seconds, fn) | Once after the delay |
 | every(seconds, fn) | Repeatedly at the interval |
+| random(system, subject) | Draw a reproducible number from zero up to but excluding one. Use a name of 1–64 characters and a nonnegative safe integer subject, default zero. |
 | setInfantry(boolean) | Request the roster activation state |
 | setFrozen(boolean) | Request the simulation freeze state |
 | objective(text) | Set up to 64 characters of inventory footer text. An empty string clears it |
@@ -304,6 +305,25 @@ The interpreter limits source to 1 MiB across the entry and up to 64 modules,
 with a 16 MiB VM heap budget and 1,024 handlers including scheduled timers.
 An interrupt checks a 250 ms startup budget and a 10 ms callback budget per
 tick. These checks are cooperative. They do not provide process isolation.
+
+Use a separate stream per purpose and persistent subject, for example `mission.random("patrol", 42)`. Unrelated draws and rendering leave this sequence alone. A new mission starts the same sequences. Opted-in progress preserves their positions in the optional streams field. At most 1,024 distinct streams fit in a session and their state counts against the progress byte budget. Older builds do not preserve this new field. Timers still start afresh on reload.
+
+### Session weather selection
+
+Without an override the mission uses its environment as before. Set `provider.weather` to `disabled` for static conditions with zero wind and no wetness adjustment. To select a different environment use its qualified ID. The selected environment supplies its light settings too. It must include the usual wind, exposure and sun azimuth fields. A seasonal environment also needs a valid calendar date.
+
+These entries belong in a package's definitions object. The example uses package ID `trial` with a dependency on `core` version `1`.
+
+```json
+{
+  "season": {"preset":"core.winter","calendar_year":2028,"calendar_month":2,"calendar_day":29},
+  "shower": {"kind":"weather_front","x":0,"z":0,"vx":1,"vz":2,"radius_m":320,
+             "mm_h":4,"cooling_c":3,"repeat_h":0,"start_h":1},
+  "wet": {"preset":"core.grid","provider.weather":"trial.season","extend.weather.01":"trial.shower"}
+}
+```
+
+Each extension adds a named front to the selected seasonal environment. Use distinct zero-padded names for lexical order. Overlapping names, missing fields and extensions on disabled weather fail during loading. This contract selects data for the current solver. It does not load executable plugins.
 
 ### Vehicles and equipment
 

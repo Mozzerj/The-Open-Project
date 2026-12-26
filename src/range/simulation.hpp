@@ -158,6 +158,7 @@ struct RangeState {
     Contacts contacts;
     size_t nextOrder{};
     void initialise(const World& w) {
+        BindingScope scope(w.definitions());
         if(w.initialProgress) script.snapshot=*w.initialProgress;
         objects=w.initial;
         soil.start(w.soilArea);
@@ -167,6 +168,7 @@ struct RangeState {
         vehicles.enabled=w.vehicles;
         vehicles.truck=w.initialVehicle;
         if(w.spawns) vehicles.others=*w.spawns;
+        actors.bindOwners(vehicles.size(),objects.size(),inventory.count());
         vehicles.prepare(w);
     }
     explicit RangeState(Batch* workers=nullptr,bool casualty=false) : inventory(casualty),actors(workers,casualty,inventory) {}
@@ -274,6 +276,7 @@ struct RangeState {
     }
     bool tick(const World& scene,const Sight& geometry,Input in,
               std::span<const infantry::MotionOrder> orders={}) {
+        BindingScope scope(scene.definitions());
         if(in.keys&~validKeys) return false;
         if(in.keys&reset) { nextOrder=0; script={}; scriptReady=false; }
         else if(scene.script) {
@@ -312,6 +315,7 @@ struct RangeState {
         }
         if(in.keys&reset) {
             inventory.resetStock(world.casualty);
+            actors.bindOwners(vehicles.size(),objects.size(),inventory.count());
             rescues={};
             health={};
             drillStep=0;

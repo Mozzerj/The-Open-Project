@@ -2,6 +2,7 @@
 // It uses the catalogue for stable references and Assembly for checked power links.
 #pragma once
 #include "../content/assembly.hpp"
+#include "../engine/public/providers.hpp"
 #include "scene.hpp"
 #include "rifle.hpp"
 #include "vehicle.hpp"
@@ -447,13 +448,7 @@ struct CharacterProfile {
             if(count==2 && casualties) cast.push_back({3,Role::casualty,Subject::dead,{point("casualty"),0},2});
         }
     }
-    void install() const {
-        infantry::human=human;
-        infantry::strideTicks=human.strideTicks;
-        infantry::cycleTicks=infantry::stepsPerCycle()*human.strideTicks;
-        for(size_t i=0;i<supplies.size();++i) procedures[i].supply=supplies[i];
-        for(size_t i=0;i<human.treatment.size();++i) procedures[i].ticks=human.treatment[i];
-    }
+
 };
 inline bool flag(const Record& r,const std::string& key) {
     auto v=r.require(key);
@@ -524,6 +519,7 @@ inline std::shared_ptr<const MissionProgram> readProgram(const Catalog& c,const 
     return {};
 }
 struct Mission {
+    std::shared_ptr<const PackageLock> lock;
     CharacterProfile people;
     std::string id,name,world;
     Scene::Layout layout{};
@@ -533,7 +529,7 @@ struct Mission {
     bool actors{},casualty{},noclip{};
     float flightMultiplier=25;
     std::shared_ptr<const std::vector<World::Order>> timeline;
-    decltype(profiles) soils{};
+    std::array<SoilProfile,12> soils{};
     VehicleSpec chassis;
     bool hasVehicle=false;
     struct Placement {
@@ -621,7 +617,7 @@ struct Mission {
             auto get=[&](std::string k,double hi){return float(ground.number(std::string(surfaceNames[i])+"."+k,0,hi));};
             soils[i]={get("depth_m",4),get("moisture",1),get("strength_kpa",100000),get("grip",5),get("drag",5)};
         }
-        auto& sky=c.link(mission,"environment","environment");
+        const auto sky=weatherProvider(c,mission);
         float rain=0;
         setting(sky,"wetness",rain,0,1);
         if(rain>0) for(auto& soil:soils) {
@@ -828,6 +824,7 @@ struct Mission {
     // headless simulation and desktop player use this same setup path.
     void prepare(Scene& scene) const {
         auto& w=scene.world;
+        BindingScope scope(w.definitions());
         auto position=[&](float px,float pz,float lift) {
             check(w.terrain.contains(px,pz,.001f),id+" spawn outside terrain");
             float y=w.terrain.ground(px,pz);
@@ -862,20 +859,38 @@ struct Mission {
         }
         w.daylight={hour,rate,azimuth}; w.timeline=timeline; w.script=script;
     }
-    void install() const {
-        people.install();
-        profiles=soils;
-        resources=paths;
-        if(hasVehicle) (chassis.walkable?carrier:utility)=chassis;
-        stockPlan=stock;
-        // Diagnostic role fallbacks are never issued by the public loader.
-        items=std::to_array(fixtureItems);
-        for(size_t i=0;i<items.size();++i) if(stock->defaults[i]>=0) items[i]=stock->definitions->at(stock->defaults[i]).data;
-        const auto& rifle=items[int(Item::rifle)];
-        cartridgeGrams=rifle.mass; launchSpeed=rifle.speed;
-        Rifle::interval=rifle.interval; Rifle::reloadTime=rifle.reload;
-        Rifle::removeAt=rifle.reload*74/100; Rifle::resumeAt=rifle.reload/2; Rifle::insertAt=rifle.reload*26/100;
+    Snapshot resolve(float range=0) const {
+        auto next=std::make_shared<Bindings>();
+        auto files=std::make_shared<SessionAssets>(paths);
+        if(range>0) files->landscapeRange=range;
+        next->packages=lock;
+        next->assets=files;
+        next->person=std::make_shared<infantry::Human>(people.human);
+        auto care=std::make_shared<Treatments>();
+        for(size_t i=0;i<people.supplies.size();++i) {
+            care->values[i].supply=people.supplies[i];
+            care->values[i].ticks=people.human.treatment[i];
+        }
+        next->care=care;
+        next->ground=std::make_shared<Materials>(Materials{soils});
+        if(hasVehicle) next->chassis=std::make_shared<VehicleSpec>(chassis);
+        auto defaults=std::make_shared<EquipmentDefaults>();
+        for(size_t i=0;i<defaults->items.size();++i) if(stock->defaults[i]>=0)
+            defaults->items[i]=stock->definitions->at(stock->defaults[i]).data;
+        next->stock=stock;
+        next->equipment=defaults;
+        if(layout==Scene::Layout::island) {
+            BindingScope candidate(next);
+            if(paths.forestry) next->sector=std::make_shared<koivu::Sector>();
+            auto survey=std::make_shared<island::Meridia>();
+            check(!paths.surveyRevision || survey->plan.revision==paths.surveyRevision,id+" map changed during load");
+            next->survey=survey;
+        }
+        return next;
     }
+    // Single-scene harnesses retain the explicit install entry point.
+    void install() const {installed=resolve();}
+
 };
 struct Library {
     Catalog catalog;
@@ -919,6 +934,7 @@ struct Library {
             catalog.reference(ns,target);
             check(catalog.records.contains(target),ns+" invalid authoring target "+name);
         }
+        auto lock=std::make_shared<const PackageLock>(catalog.resolved);
         InventoryCompiler equipment(catalog,visuals);
         for(auto& [id,r]:catalog.records) {
             auto kind=r.get("kind");
@@ -930,12 +946,12 @@ struct Library {
                     config.origins["roster"]=r.source("network_roster");
                     config.values["actors"]="true";
                 }
-                missions.try_emplace(id,catalog,config,equipment,visuals);
+                missions.try_emplace(id,catalog,config,equipment,visuals).first->second.lock=lock;
             }
             else if(kind=="assembly") assemblies.emplace(id,Assembly::compile(r));
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
             else if(kind=="structure") (void)structure(r);
-            else check(kind=="object" || kind=="tree" || kind=="environment" || kind=="surfaces" ||
+            else check(kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||
                        kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
                        kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
                        kind=="loadout" || kind=="vegetation" || kind=="habitat",id+" unknown kind "+kind);

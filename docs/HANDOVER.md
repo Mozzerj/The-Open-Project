@@ -4,7 +4,7 @@ The owner accepted the [Phase 14 recommendations](architecture/AUDIT.md). Phase 
 
 **M01 and M02 closed by owner on 26 December 2026.** Both launcher 35 archives passed on `304ac66`. See [measurement](results/m01.md), [memory](results/m02.md) and [outstanding validation and performance work](TODO.md). Keep protocol 5 peers matched. Repeat retention and network checks when changing lifetimes.
 
-**M03 under discussion.** The [session and entity review](architecture/M03_REVIEW.md) includes an isolated reproduction of mission configuration leaking across installations. No implementation approved yet. Keep the shipping runtime and existing fixtures intact during review.
+**M03 in verification.** The owner approved all six recommendations and three decisions. See the [stage record](results/m03.md) and [Windows instructions](WINDOWS.md#automatic-benchmark). Use `python tests/build.py --m03` for isolation, timers, identity and equivalent publication work. Rebuild both native adapters after header changes. Run the same-build LAN tests separately. Keep the old fixtures and the one-endpoint limit. M04 still requires research and discussion.
 
 [Master Design v2 §12](MASTER_DESIGN.md) records the seven creator decisions. Start blank, query maps directly and automatically include and execute editable mission helper source. See [acceptance checks](architecture/CREATOR_REVIEW.md). This is a design update only.
 

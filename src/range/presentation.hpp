@@ -49,25 +49,31 @@ class Presentation {
 public:
     template<class Resolver>
     Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh)
+        : Presentation(resolve,level,sight,mesh,BindingScope(level.definitions())) {}
+private:
+    template<class Resolver>
+    Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh,BindingScope&&)
         : world(level),geometry(sight),primary(resolve,mesh,level.forest) {
         if(level.terrain.streamed) landscape=std::make_unique<island::Landscape>();
         if(level.vehicles) {
             modelType=level.initialVehicle.type;
-            vehicleModel.emplace(modelType,resources,&level.initialVehicle.spec());
+            vehicleModel.emplace(modelType,assets(),&level.initialVehicle.spec());
             if(level.spawns) for(auto& v:*level.spawns)
-                extraModels.emplace_back(v.type,resources.fleet.at(extraModels.size()),&v.spec());
+                extraModels.emplace_back(v.type,assets().fleet.at(extraModels.size()),&v.spec());
         }
 #ifdef TOP_VULKAN
         if(resolve->surface) secondary=std::make_unique<Renderer>(resolve,mesh,level.forest,&primary);
 #endif
     }
 
+public:
     void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
               bool showBody=true,ContactView contacts={},
               const Inventory* kit=nullptr,const Projectiles* flight=nullptr,ObjectView objects={},const Truck* vehicle=nullptr,const Soil* soil=nullptr,
               Lighting lighting={},std::span<const Truck> extras={}) {
         if(width<=0 || height<=0) return;
+        BindingScope scope(world.definitions());
         if(rotate) {
             active=active==&primary ? secondary.get() : &primary;
             rotate=false;
@@ -153,21 +159,21 @@ public:
                 [&](auto a,auto b){return distanceToEye(a)<distanceToEye(b);});
         }
         for(size_t i=0;i<count;++i) lamps.add(*sources[i]);
-        Vec flow=resources.wind;
+        Vec flow=assets().wind;
         if(soil && soil->weather.layout) {
             lighting.conditions(soil->weather);
             auto air=soil->weather.air(p.camera().x,p.camera().z);
             flow={air.windX,0,air.windZ};
             lighting.exposure*=1-.2f*air.cloud;
         }
-        lighting.waves={float(std::fmod(contacts.tick*.01*resources.ripple,2*std::numbers::pi)),resources.waterAbsorption,resources.foam};
+        lighting.waves={float(std::fmod(contacts.tick*.01*assets().ripple,2*std::numbers::pi)),assets().waterAbsorption,assets().foam};
         lighting.azimuth=world.daylight.azimuth;
-        lighting.exposure*=resources.exposure;
+        lighting.exposure*=assets().exposure;
         const island::Pages* scenery=nullptr;
         if(landscape) {
             float zoom=p.observing ? Player::zoom : 1+p.sightAlignment()*.55f;
             scenery=&landscape->update(p.camera(),p.gaze(),p.earAxis(),float(width)/height,
-                                      height/1.24f,resources.landscapeRange,resources.landscapePixels,zoom,soil);
+                                      height/1.24f,assets().landscapeRange,assets().landscapePixels,zoom,soil);
         }
         workStats.prepare=millisecondsSince(beginPrepare);
         ScopeTime timer{workStats.record};
@@ -183,6 +189,7 @@ public:
     }
     void blackout() { active->blackout(); }
     void inventory(const PanelState& state,const SelfView& view,const infantry::Patient& patient,const Care& care) {
+        BindingScope scope(world.definitions());
         active->inventory(state);
         auto& pose=inspectionPose();
         bool changed=portrait.empty() || portraitVersion!=state.kit.revision || supports!=patient.applied;

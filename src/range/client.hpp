@@ -29,6 +29,7 @@ public:
 #ifdef TOP_NETWORK
         if(simulation.network) flight=nullptr;
 #endif
+        BindingScope scope(simulation.definitions());
         bool detached=flight && flight->active;
         Input neutral;
         if(detached) {

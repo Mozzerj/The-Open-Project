@@ -12,7 +12,7 @@ struct UtilityModel {
     Mesh hull,tyre,controls,needle,seat;
     std::array<Mesh,panelsPerSide> panels;
     const SessionAssets* art;
-    UtilityModel(VehicleType type=VehicleType::direct,const SessionAssets& resources=top::range::resources,
+    UtilityModel(VehicleType type=VehicleType::direct,const SessionAssets& resources=top::range::assets(),
                  const VehicleSpec* config=nullptr) : art(&resources) {
         const auto& utility=config?*config:top::range::utility;
         const auto& carrier=config?*config:top::range::carrier;

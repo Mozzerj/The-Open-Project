@@ -7,7 +7,12 @@ namespace top::range {
 // Orthographic inspection pose. Both selection and drawing use the same
 // joint frames. Positive rig X is the wearer's left, facing the viewer.
 inline const infantry::Pose& inspectionPose() {
-    static const auto pose=[] {
+    thread_local std::uint64_t revision=UINT64_MAX;
+    thread_local infantry::Pose pose{};
+    const auto current=installed ? installed->revision : 0;
+    if(current==revision) return pose;
+    revision=current;
+    pose=[] {
         using namespace infantry;
         Motion motion{};
         for(int i:{0,1}) motion.boots[i]=Frame{{i ? .14f : -.14f,.105f,0}}.turn(i ? .11f : -.11f);

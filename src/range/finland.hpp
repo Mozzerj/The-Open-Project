@@ -8,8 +8,8 @@ namespace top::range::finland {
 // The central 32 m corridor is deformable. Return to the static mesh
 // elevation at every outer edge, including the two turning clearings.
 inline float track(float z) {
-    float t=z-resources.roadStart;
-    return (resources.bend*std::sin(.038f*t)+resources.secondary*std::sin(.088f*t))*saturate((t-10)/30);
+    float t=z-assets().roadStart;
+    return (assets().bend*std::sin(.038f*t)+assets().secondary*std::sin(.088f*t))*saturate((t-10)/30);
 }
 inline float verge(float x,float z) { return std::abs(x-track(z)); }
 inline float section(int i,int j) {

@@ -3,7 +3,7 @@
 void checkSoil() {
     SoilColumn shallow{SurfaceType::grass,SurfaceType::dirt,.02f,.03f,0,true};
     auto dry=shallow.resolve(0,80);
-    CHECK(dry.depth<=.05f && dry.strength>profiles[int(SurfaceType::grass)].strength);
+    CHECK(dry.depth<=.05f && dry.strength>materials()[int(SurfaceType::grass)].strength);
     shallow.wetness=1;
     auto soaked=shallow.resolve(0,80);
     CHECK(soaked.moisture==1 && soaked.strength<dry.strength && soaked.grip<dry.grip && soaked.drag>dry.drag);

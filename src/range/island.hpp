@@ -1,6 +1,7 @@
 // koivu.hpp uses this file to read the world survey and sample its terrain features.
 // It uses session_assets.hpp to hold the selected visual resources and starting object data.
 #pragma once
+#include "../engine/core/worker_budget.hpp"
 #include "session_assets.hpp"
 #include "soil_map.hpp"
 #include <algorithm>
@@ -87,7 +88,7 @@ struct Plan {
     std::vector<Point> outliers;
     bool forestry=true;
     std::vector<float> grid;
-    explicit Plan(const std::string& file=resources.survey) {
+    explicit Plan(const std::string& file=assets().survey) {
         std::ifstream in(file);
         if(!in) in.open("../"+file);
         if(!in) throw std::runtime_error("Missing survey "+file);
@@ -381,11 +382,12 @@ class Workers {
     size_t queuedBytes{};
     static constexpr size_t byteBudget=2*1024*1024;
     bool done=false;
+    WorkerBudget budget{2};
     std::vector<std::thread> threads;
 public:
     Workers() {
         try {
-            for(int i=0;i<2;++i) threads.emplace_back([this]{
+            for(size_t i=0;i<budget.count();++i) threads.emplace_back([this]{
                 for(;;) {
                     std::unique_lock guard(lock);
                     wake.wait(guard,[&]{return done || !queue.empty();});
@@ -417,10 +419,16 @@ public:
         return false;
     }
     template<class F> auto submit(F fn,uint64_t ticket=0) {
-        auto task=std::make_shared<std::packaged_task<decltype(fn())()>>(std::move(fn));
+        // A queued job owns its inputs until completion, even after its submitter retires.
+        auto task=std::make_shared<std::packaged_task<decltype(fn())()>>(
+            [snapshot=installed,work=std::move(fn)]() mutable {
+                BindingScope guard(snapshot);
+                return work();
+            });
         auto result=task->get_future().share();
-        constexpr size_t bytes=sizeof(Task)+sizeof(F)+sizeof(decltype(fn()));
+        constexpr size_t bytes=sizeof(Task)+sizeof(F)+sizeof(Snapshot)+sizeof(decltype(fn()));
         std::unique_lock guard(lock);
+        if(threads.empty()) {guard.unlock(); (*task)(); return result;}
         if(queue.size()>=32 || queuedBytes+bytes>byteBudget) {
             // Required loads apply backpressure to their producer. Refinements retry next view.
             guard.unlock();

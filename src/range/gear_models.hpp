@@ -127,7 +127,10 @@ inline Mesh looseModel(Item item) {
 inline const Mesh& gearModel(Item item,const Inventory& kit,int id=-1) {
     if(id<0 && item==Item::rifle) id=kit.primary();
     if(auto def=kit.record(id);def && !def->model.empty()) {
-        static std::map<std::string,Mesh> models;
+        thread_local std::map<std::string,Mesh> models;
+        thread_local std::uint64_t revision{};
+        auto current=installed ? installed->revision : 0;
+        if(current!=revision) {models.clear(); revision=current;}
         auto it=models.find(def->model);
         if(it==models.end()) it=models.emplace(def->model,RigidAsset(def->model).parts.at("body")).first;
         return it->second;

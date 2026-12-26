@@ -28,7 +28,7 @@ inline Options careOptions(const infantry::Patient& patient,const Inventory& kit
                            [site](const auto& wound){return infantry::siteOf(wound)==site;})) return out;
     out.target={host,site};
     bool reachable=canReach(helper,self ? site : Site::none);
-    if(reachable) for(auto proc:procedures) {
+    if(reachable) for(auto proc:treatments()) {
         if(patient.candidate(site,proc.action)>=0 && supplyFor(kit,host,proc.supply)>=0)
             out.add(proc.action);
     }

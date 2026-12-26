@@ -1,5 +1,11 @@
 # Open Project follow-ups
 
+## M03 verification
+
+- [ ] Profile the [paired loop slowdowns](results/m03.md) against 11516b5 with matched release builds. Record time in bindings, commands and publication before choosing any optimisation.
+- [ ] Collect both Windows benchmarks, then compare solo, hosted, dedicated and preview load, p50/p95/p99 ticks and frames, allocation counts, waits, peak overlap and post-teardown retention under sustained graphics and streaming load.
+- [ ] Test dynamic owner insertion and removal before extending roster and equipment bindings. Remove scoped compatibility paths only after all consumers have explicit ownership.
+
 ## M01 and M02 carry-over · 26 December 2026
 
 Owner closed both engineering milestones on `304ac66`. These tasks remain open. Follow [§2 and §13](MASTER_DESIGN.md) and record matched settings, completed work, tail times and peak memory. [Windows measurements](results/m01.md) identify starting points. Investigate causes before changing behaviour.

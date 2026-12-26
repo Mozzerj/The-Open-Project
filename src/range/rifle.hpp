@@ -10,9 +10,10 @@ struct Discharge { Vec position,velocity; Ammo ammo; };
 
 struct Rifle {
     static constexpr int minimumInterval=12;
-    static inline int reloadTime=150, interval=minimumInterval;
+    int reloadTime=installed ? itemDefaults()[int(Item::rifle)].reload : 150;
+    int interval=installed ? itemDefaults()[int(Item::rifle)].interval : minimumInterval;
     // Remaining ticks at the two hand-offs in the existing low reload.
-    static inline int removeAt=111, resumeAt=75, insertAt=39;
+    int removeAt=reloadTime*74/100, resumeAt=reloadTime/2, insertAt=reloadTime*26/100;
     int duration=reloadTime,spacing=interval;
     int removal() const {return duration*74/100;}
     int fetching{},incoming=Inventory::none;

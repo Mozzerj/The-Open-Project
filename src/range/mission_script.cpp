@@ -24,6 +24,11 @@ constexpr char bootstrap[]=R"JS(
       typeof data.objective!=="string" || data.objective.length>64)
     throw Error("Invalid mission progress");
   const values=Object.assign(Object.create(null),data.values);
+  // Optional progress field keeps previous saves valid and unused streams free.
+  const streams=Object.assign(Object.create(null),data.streams);
+  let streamCount=Object.keys(streams).length, nextDue=Infinity;
+  if(streamCount>1024 || Object.values(streams).some(v=>!Number.isInteger(v) || v<1 || v>4294967295))
+    throw Error("Invalid mission random state");
   let first=true, tick=initialTick, flags=0, objective=data.objective, changed=true, lastVehicle=0, lastScore=0;
   function add(list, event) {
     if (typeof event.fn !== "function" || events.length + timers.length >= 1024)
@@ -35,6 +40,7 @@ constexpr char bootstrap[]=R"JS(
       throw RangeError("Invalid timer in seconds");
     const ticks = Math.max(1,Math.round(seconds*100));
     add(timers, {due:tick+ticks, period:repeat?ticks:0, fn});
+    nextDue=Math.min(nextDue,tick+ticks);
   }
   function set(bit,value) {
     if (typeof value !== "boolean") throw TypeError("Expected true or false");
@@ -57,6 +63,23 @@ constexpr char bootstrap[]=R"JS(
     }
   }
   const api = Object.freeze({
+    random(system,subject=0) {
+      if(typeof system!=="string" || !system.length || system.length>64 ||
+         !Number.isSafeInteger(subject) || subject<0) throw Error("Invalid random stream");
+      const key=subject+":"+system;
+      let x=streams[key];
+      if(x===undefined) {
+        if(streamCount>=1024) throw RangeError("Mission random stream limit");
+        streamCount++;
+        x=2166136261;
+        for(let i=0;i<key.length;i++) x=Math.imul(x^key.charCodeAt(i),16777619);
+        if(!x) x=1;
+      }
+      x^=x<<13; x^=x>>>17; x^=x<<5;
+      streams[key]=x>>>0;
+      changed=true;
+      return streams[key]/4294967296;
+    },
     move(group,points) { order(group,points,false); },
     patrol(group,points) { order(group,points,true); },
     hold(group) { order(group,[],false); },
@@ -107,14 +130,20 @@ constexpr char bootstrap[]=R"JS(
     first=false;
     lastScore=score;
     lastVehicle=vehicle;
-    for(let i=0,n=timers.length;i<n;i++) {
-      const timer=timers[i];
-      if(timer.due>tick) continue;
-      if(timer.period) timer.due+=timer.period;
-      else { timers.splice(i--,1); n--; }
-      timer.fn(state);
+    // Keep registration order on ties and defer timers created inside callbacks.
+    if(tick>=nextDue) {
+      nextDue=Infinity;
+      for(let i=0,n=timers.length;i<n;i++) {
+        const timer=timers[i];
+        if(timer.due>tick) {nextDue=Math.min(nextDue,timer.due);continue;}
+        if(timer.period) {
+          timer.due+=timer.period;
+          nextDue=Math.min(nextDue,timer.due);
+        } else { timers.splice(i--,1); n--; }
+        timer.fn(state);
+      }
     }
-    const result=[flags,changed?objective:null,changed?stringify({values,objective}):null,routes];
+    const result=[flags,changed?objective:null,changed?stringify(streamCount?{values,objective,streams}:{values,objective}):null,routes];
     routes=[];
     flags=0; changed=false;
     return result;

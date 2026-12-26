@@ -12,9 +12,9 @@ namespace top::range {
 template<class Play>
 void footfalls(int before,int now,Play play,infantry::Path path=infantry::defaultPath()) {
     using namespace infantry;
-    if(before<0 || now<0 || before/strideTicks==now/strideTicks ||
-       (now-before+cycleTicks)%cycleTicks>8) return;
-    auto at=footprint(now/strideTicks,path).o;
+    if(before<0 || now<0 || before/strideTicks()==now/strideTicks() ||
+       (now-before+cycleTicks())%cycleTicks()>8) return;
+    auto at=footprint(now/strideTicks(),path).o;
     play(Cue::step,.46f,at);
 }
 

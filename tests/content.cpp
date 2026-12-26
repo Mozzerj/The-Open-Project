@@ -23,12 +23,12 @@ int main() try {
     check(official.missions.size()==2 && official.diagnostic("")=="core.grid" && official.diagnostic("benchmark")=="core.island","Stock mission count");
     auto& grid=official.missions.at("core.grid");
     grid.install();
-    for(size_t i=0;i<items.size();++i) {
-        auto& a=items[i]; auto& b=fixtureItems[i];
+    for(size_t i=0;i<itemDefaults().size();++i) {
+        auto& a=itemDefaults()[i]; auto& b=fixtureItems[i];
         check(a.name==std::string(b.name) && a.grams==b.grams && a.volume==b.volume &&
               a.litres10==b.litres10 && a.fetchTicks==b.fetchTicks,"Stock item mismatch");
     }
-    check(Rifle::reloadTime==150 && Rifle::removeAt==111 && Rifle::insertAt==39,"Stock weapon timing");
+    check(Rifle{}.reloadTime==150 && Rifle{}.removeAt==111 && Rifle{}.insertAt==39,"Stock weapon timing");
     auto& heli=official.assemblies.at("core.helicopter");
     Bench a(heli),b(heli);
     for(int i=0;i<60;++i) a.step(heli,.5,1);
@@ -99,7 +99,7 @@ int main() try {
                 std::ofstream(bad)<<"World 2\nhalf_extent 2048\nfocus 0 0\n"<<fragment<<"\n";
                 island::Plan rejected(bad.string());
             });
-        check(!plain->world.forest && !resources.landscapeRange && plain->world.start.y==1 &&
+        check(!plain->world.forest && !assets().landscapeRange && plain->world.start.y==1 &&
               !plain->world.terrain.contains(2100,0),"Mod grid height, extent or settings");
     }
     auto& workshop=alternate.missions.at("third.session");
@@ -180,7 +180,7 @@ int main() try {
     demo.install();
     Truck truck(VehicleType::btr80,{});
     check(truck.fuel==99 && truck.spec().maxRpm==5100 && truck.spec().finalDrive==9 &&
-          truck.spec().mounts[0].z==2.37f && truck.spec().brake==9990 && truck.spec().seats[0].x==.39f && truck.spec().hinges[0].angle==2 && resources.vehicle.empty(),"Vehicle");
+          truck.spec().mounts[0].z==2.37f && truck.spec().brake==9990 && truck.spec().seats[0].x==.39f && truck.spec().hinges[0].angle==2 && assets().vehicle.empty(),"Vehicle");
     check(truck.spec().gears.size()==3 && truck.spec().steering[2]==.1f &&
           truck.spec().driveWeights[0]==0 && truck.spec().driveWeights[1]>.32f,"Drive overrides");
     Inventory custom;
@@ -193,9 +193,9 @@ int main() try {
     std::vector<infantry::BodyVertex> output;
     fallback.append(output,truck,false);
     check(!output.empty() && !fallback.seat.empty() && !fallback.panels[0].empty(),"Missing fallback parts");
-    check(demo.hour==7 && resources.seed==15 && resources.density==.32f,"World");
-    check(items[int(Item::helmet)].grams==1250 && std::string(items[int(Item::helmet)].name)=="Patrol helmet" &&
-          launchSpeed[1]==530 && cartridgeGrams[1]==14 && Rifle::interval==15,"Kit");
+    check(demo.hour==7 && assets().seed==15 && assets().density==.32f,"World");
+    check(itemDefaults()[int(Item::helmet)].grams==1250 && std::string(itemDefaults()[int(Item::helmet)].name)=="Patrol helmet" &&
+          itemDefaults()[int(Item::rifle)].speed[1]==530 && itemDefaults()[int(Item::rifle)].mass[1]==14 && Rifle{}.interval==15,"Kit");
     loaded.missions.at("north.practice").install();
     auto yard=std::make_unique<Scene>(grid.layout,false);
     grid.install();

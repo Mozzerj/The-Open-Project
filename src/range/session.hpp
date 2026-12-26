@@ -22,18 +22,25 @@ class Simulation {
     const World& world_;
     const Sight& geometry_;
     RangeState state_;
-    FixedStep clock_{std::chrono::milliseconds(10),8};
+    SessionLifetime life_;
+    SessionClock clock_;
     std::unique_ptr<ReplayTape> tape_;
 public:
 #ifdef TOP_NETWORK
     std::unique_ptr<lan::Session> network;
 #endif
     Simulation(const World& world,const Sight& geometry,Capture capture=Capture::play,Batch* workers=nullptr)
+        : Simulation(world,geometry,capture,workers,BindingScope(world.definitions())) {}
+private:
+    Simulation(const World& world,const Sight& geometry,Capture capture,Batch* workers,BindingScope&&)
         : world_(world),geometry_(geometry),state_(workers,world.casualty) {
         if(capture==Capture::diagnostic && !world.preview) tape_=std::make_unique<ReplayTape>();
         state_.initialise(world);
-        clock_.start();
     }
+public:
+    std::uint64_t ticket() const {return life_.ticket();}
+    bool accepts(std::uint64_t ticket) const {return life_.accepts(ticket);}
+    const Snapshot& definitions() const {return world_.definitions();}
     bool recording() const { return bool(tape_); }
     bool sameState(const Simulation& other) const {
         return ticks()==other.ticks() && state_==other.state_;
@@ -53,6 +60,7 @@ public:
     const Inventory& inventory() const { return state_.inventory; }
     const Projectiles& flight() const { return state_.flight; }
     InteractionFocus interactionFocus(bool browsing) const {
+        BindingScope scope(world_.definitions());
         InteractionFocus result;
         result.hit=state_.interactionHit(world_,geometry_);
         result.nearby=state_.loose(world_,geometry_).nearby();
@@ -111,16 +119,18 @@ public:
         return result;
     }
     const infantry::Patient& health() const { return state_.health; }
-    Options selfOptions(Site site) const { return state_.selfOptions(world_,site); }
+    Options selfOptions(Site site) const { BindingScope scope(world_.definitions()); return state_.selfOptions(world_,site); }
     const Care& care() const { return state_.care; }
     Nearby nearby() const { return interactionFocus(true).nearby; }
     Result lastTransfer() const { return state_.lastTransfer; }
-    bool crateInReach() const { return state_.crateInReach(world_,geometry_); }
+    bool crateInReach() const { BindingScope scope(world_.definitions()); return state_.crateInReach(world_,geometry_); }
     const BufferUsage& impactMemory() const {return state_.contacts.memory;}
     ContactView contacts() const { return state_.contacts.view(); }
     void reloadPreview(World& world,std::shared_ptr<const MissionProgram> replacement) {
+        BindingScope scope(world_.definitions());
         if(&world!=&world_) throw std::logic_error("Preview world mismatch");
         state_.reloadPreview(world,std::move(replacement));
+        life_.restart();
     }
     const std::string& progress() const { return state_.script.snapshot; }
     const std::string& objective() const { return state_.script.objective; }
@@ -136,6 +146,7 @@ public:
     std::int64_t ticks() const { return clock_.completed(); }
     bool pump(std::chrono::nanoseconds elapsed, Input& input,
               std::span<const infantry::MotionOrder> orders={}) {
+        BindingScope scope(world_.definitions());
         workStats.timed=0;
         return clock_.pump(elapsed,[&](auto) {
             const auto beginTick=profileStart();
@@ -145,6 +156,7 @@ public:
             } else
 #endif
             {
+                if(input.keys&reset) life_.restart();
                 if(tape_ && (input.keys&reset)) tape_->beforeReset(state_.actors,state_.health);
                 if(!state_.tick(world_,geometry_,input,orders)) return false;
                 if(tape_) tape_->record(input,state_,orders);
@@ -166,6 +178,7 @@ public:
         });
     }
     bool verify() {
+        BindingScope scope(world_.definitions());
 #ifdef TOP_NETWORK
         if(network) return false;
 #endif

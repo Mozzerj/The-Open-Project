@@ -164,8 +164,11 @@ int main(int argc,char** argv) try {
         std::cout<<"PASS foliage cutout coverage, distance detail and off-camera casters"<<std::endl;
     }
     {
-        auto previousRange=resources.canopyRange;
-        resources.canopyRange=10000;
+        auto files=std::make_shared<SessionAssets>(assets());
+        files->canopyRange=10000;
+        auto config=std::make_shared<Bindings>();
+        config->assets=files;
+        BindingScope scope(config);
         Scene sector(Scene::Layout::island);
         Simulation sim(sector.world,sector.collision,Capture::diagnostic);
         Presentation demo(backend,sector.world,sector.collision,sector.mesh);
@@ -198,7 +201,6 @@ int main(int argc,char** argv) try {
         auto far=settled(3.14159f);
         CHECK(far!=close && demo.stats().landscapeBytes>0);
         CHECK(frame(3.14159f)==far && demo.stats().landscapeUpload==0);
-        resources.canopyRange=previousRange;
         std::cout<<"PASS Koivu close relief, camera return, stream bank and resident horizon"<<std::endl;
     }
     {
@@ -503,7 +505,7 @@ int main(int argc,char** argv) try {
         Player hipPlayer;
         hipPlayer.armed=true;
         Rifle flash;
-        flash.cooldown=Rifle::interval;
+        flash.cooldown=Rifle{}.interval;
         render.draw(hipPlayer,w,h,true,weaponView(flash,Inventory{}));
         auto burst=render.capture(w,h);
         if (argc>=12) save(argv[11],burst);

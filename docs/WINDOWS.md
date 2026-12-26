@@ -54,6 +54,10 @@ The launcher runs the retention regression automatically before packaging. Look 
 
 See [M02](results/m02.md) for the additional Performance.csv memory columns and the scope of each measurement. LAN builds must match on both ends.
 
+## Session isolation
+
+Launcher regressions include the headless M03 test. Look for `PASS session isolation, replay, retirement and providers` in Windows-Test.log. The isolated test uses temporary packages. The optional `python tests/build.py --m03` command from an x64 Visual Studio developer shell also compares publication strategies. Timing differences alone do not fail a run.
+
 ## Automatic benchmark
 
 From PowerShell in the repo root, run `git pull --ff-only` and then

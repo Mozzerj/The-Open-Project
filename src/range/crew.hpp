@@ -343,7 +343,7 @@ struct CrewStep {
             auto& p=v.panels[i];
             if(!p.moving()) continue;
             float next=std::clamp(p.amount+(p.opened ? .02f : -.02f),0.f,1.f);
-            auto f=panelMount(v.body.pose,i,next);
+            auto f=panelMount(v.body.pose,i,next,v.spec());
             constexpr Vec tips[]={{-.14f,.24f,-.76f},{.24f,.52f,0},{0,.03f,.68f},{0,-.39f,.38f}};
             Vec tip=f.point(tips[i%panelsPerSide]);
             bool blocked=false;

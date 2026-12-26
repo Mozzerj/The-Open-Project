@@ -8,12 +8,12 @@
 namespace top::range::koivu {
 constexpr int radius=512;
 inline float channel(float z) {
-    return resources.channel+24*std::sin(z*.021f)+9*std::sin(z*.047f)+2*std::cos(z*.13f);
+    return assets().channel+24*std::sin(z*.021f)+9*std::sin(z*.047f)+2*std::cos(z*.13f);
 }
-inline float bank(float x,float z) {return std::abs(x-channel(z))*(24.f/resources.streamWidth);}
+inline float bank(float x,float z) {return std::abs(x-channel(z))*(24.f/assets().streamWidth);}
 inline float road(float z) {
     float extension=std::max(std::abs(z)-166.f,0.f);
-    return finland::track(z)+resources.extension*std::sin(.028f*extension)*saturate(extension/40);
+    return finland::track(z)+assets().extension*std::sin(.028f*extension)*saturate(extension/40);
 }
 inline float verge(float x,float z) {return std::abs(x-road(z));}
 inline float bed(int x,int z) {
@@ -22,13 +22,13 @@ inline float bed(int x,int z) {
     float rut=std::max(0.f,1-std::abs(d-1.18f)*1.18f);
     float slope=.115f*std::sin(.061f*z)+.063f*std::cos(.13f*z);
     return saturate((16-std::abs(x))*.5f)*saturate((480-std::abs(z))*.5f)*
-        (slope+.18f*saturate((d-2.7f)*.7f)-resources.ditch*ditch-resources.rut*rut);
+        (slope+.18f*saturate((d-2.7f)*.7f)-assets().ditch*ditch-assets().rut*rut);
 }
 inline SurfaceType material(float x,float z) {
     auto d=verge(x,z);
     if(d>3.3f+.38f*std::sin(.52f*z+x)) return SurfaceType::snow;
     if(d>2.48f) return SurfaceType::dirt;
-    if(std::abs(z-resources.roadStart)<13 || std::abs(z)>456) return SurfaceType::gravel;
+    if(std::abs(z-assets().roadStart)<13 || std::abs(z)>456) return SurfaceType::gravel;
     if(std::abs(d-1.18f)<.56f && std::sin(.29f*z)>.84f) return SurfaceType::deep;
     return d<.6f || std::cos(.112f*z)>.52f ? SurfaceType::wet : SurfaceType::mud;
 }
@@ -81,6 +81,7 @@ struct Sector {
     }
 };
 inline float node(int x,int z) {
+    if(installed && installed->sector) return installed->sector->at(x,z);
     static const Sector sector;
     return sector.at(x,z);
 }

@@ -37,7 +37,7 @@ struct Inventory : Equipment {
     }
     // Range setup uses a second pass because magazines precede their owners.
     Inventory(Capabilities wearer,Capabilities supply) { hosts={wearer,supply}; }
-    Inventory(bool casualty=false) : Inventory(stockPlan,casualty) {}
+    Inventory(bool casualty=false) : Inventory(issuePlan(),casualty) {}
     Inventory(std::shared_ptr<const StockPlan> selected,bool casualty) : Inventory(loadout,RangeStock::supply) {
         plan=std::move(selected);
         if(plan) {
@@ -106,7 +106,7 @@ struct Inventory : Equipment {
         return addDefinition(resolveRole(role,host),destination);
     }
     int addDefinition(int kind,Store destination) {
-        if(kind<0 || kind>=int(plan?plan->definitions->size():items.size()) || !accepts(kind,destination) ||
+        if(kind<0 || kind>=int(plan?plan->definitions->size():itemDefaults().size()) || !accepts(kind,destination) ||
            (limit(destination) ? used(destination)+properties(kind).volume>limit(destination) :
             destination!=Store::ground && first(destination)!=none)) return none;
         ++revision;
@@ -224,7 +224,7 @@ struct Inventory : Equipment {
     Store returnSlot() const {
         for(Store socket:{Store::carrier,Store::jacket,Store::ruck}) {
             auto s=contents(socket);
-            if(s!=Store::none && used(s)+(seated()>=0?info(seated()).volume:items[int(Item::mag)].volume)<=limit(s)) return s;
+            if(s!=Store::none && used(s)+(seated()>=0?info(seated()).volume:itemDefaults()[int(Item::mag)].volume)<=limit(s)) return s;
         }
         return Store::none;
     }
