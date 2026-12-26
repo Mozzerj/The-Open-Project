@@ -1,6 +1,8 @@
 # Design review · 26 December 2026
 
-[Master Design v2 §11](MASTER_DESIGN.md) excludes automatic eye adaptation. [Mobile rendering study](architecture/MOBILE_RENDERING.md) compares terrain caching, per-view detail and buffer traffic. These are proposed tests. The next design topic is Phase 12, mission scripting and tools. No gameplay work authorised.
+[Phase 12 creator research](architecture/CREATOR_REVIEW.md) is open for discussion under [Master Design v2 §§4, 5, 9 and 10](MASTER_DESIGN.md). No implementation authorised. Record owner decisions before Phase 13.
+
+At `2b149f72` the rebuilt Linux content regression and existing package parity executable passed. The bundled Creator remains an offline browser page. The proposed integrated editor, generated API guide and multi-client test workflow have not been built or tested.
 
 At `e25414a3`, ordinary exposure uses package and weather inputs. No camera brightness adaptation loop was found in the reviewed path. This was a source and documentation review only.
 
