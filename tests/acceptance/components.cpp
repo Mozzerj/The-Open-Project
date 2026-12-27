@@ -218,6 +218,8 @@ int main() try {
             fleet.step(world,reverse,{});
         }
         check(lead.direction<0 && lead.body.velocity.z<0 && fleet.at(2).body.velocity.z<0,"Trailer reverse");
+        fleet.step(world,{1},{});
+        check(lead.gear==0,"Tracked reverse clutch stayed engaged under braking");
         fleet.couple(2,-1);
         check(fleet.at(2).park && fleet.at(2).tow<0,"Trailer release");
     };

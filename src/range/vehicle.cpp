@@ -1051,7 +1051,16 @@ struct RigidWorld {
                 diff.mLimitedSlipRatio=bias;
             }
             engine.mMaxTorque=v.running ? v.spec().torque*v.driveOutput() : 0;
-            bool engaged=v.running && v.direction && (belt[0]>0 || belt[1]>0);
+            // Reverse uses a manual clutch. Leave it open when coasting or
+            // braking for forward, otherwise idle RPM drives the wheels.
+            bool drive=v.direction>0 || (v.direction<0 && in.reverse && in.throttle>0);
+            // The automatic shift timer can hold first gear after a short
+            // tap. Open the clutch below idle road speed, just as at a stop.
+            if(v.direction>0 && !in.throttle && gearbox.GetCurrentGear()==1) {
+                float ratio=spec->gears.front()*spec->finalDrive*(v.low ? spec->reduction : 1);
+                drive=infantry::dot(v.body.velocity,v.body.pose.z)*ratio > spec->idleRpm*(infantry::pi/30)*spec->radius;
+            }
+            bool engaged=v.running && drive && (belt[0]>0 || belt[1]>0);
             gearbox.mMode=engaged && v.direction>0 ? ETransmissionMode::Auto : ETransmissionMode::Manual;
             if(!engaged || v.direction<0) gearbox.Set(engaged ? -1 : 0,engaged ? 1.f : 0.f);
             else if(gearbox.GetCurrentGear()<0) gearbox.Set(1,1);
@@ -1352,7 +1361,12 @@ static void controls(const World& w,Truck& v,DriveInput& in) {
         if(in.reverse && in.throttle>0) { in.brake=1; in.throttle=0; v.reversing=0; }
         else if(requested!=v.direction) {
             if(v.speed()>.25f) v.reversing=0;
-            else if(++v.reversing>=32) { v.direction=requested; v.reversing=0; }
+            // Keep the hold to distinguish braking from a request to back
+            // up. Returning from reverse to forward needs no second hold.
+            else if((requested>0 && v.direction<0) || ++v.reversing>=32) {
+                v.direction=requested;
+                v.reversing=0;
+            }
             in.throttle=0;
             in.brake=1;
         } else {

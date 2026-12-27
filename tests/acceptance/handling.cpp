@@ -69,6 +69,35 @@ static void drive(const World& world,VehicleType type,int mode) {
     checkReplay(world,fleet);
 }
 
+static void changeDirection(const World& world,VehicleType type) {
+    VehiclePhysics fleet;
+    fleet.enabled=true;
+    auto& v=fleet.truck;
+    v=Truck(type,{0,type==VehicleType::walk?1.033f:.89f,-40});
+    auto step=[&](DriveInput in){fleet.step(world,in,{});};
+    step(start());
+    DriveInput back{};
+    back.reverse=true;
+    for(int i=0;i<300 && v.speed()<2;++i) step(back);
+    if(v.gear!=-1 || infantry::dot(v.body.velocity,v.body.pose.z)>-1)
+        throw std::runtime_error("Reverse drive");
+    step({});
+    if(v.gear) throw std::runtime_error("Reverse clutch stayed engaged");
+    step(back);
+    step({1});
+    if(v.gear || v.direction!=-1) throw std::runtime_error("Unsafe direction change");
+    for(int i=0;i<200 && v.speed()>.25f;++i) step({1});
+    step({1});
+    if(v.direction!=1) throw std::runtime_error("Forward shift delayed after stop");
+    for(int i=0;i<10;++i) step({1});
+    step({});
+    if(v.gear) throw std::runtime_error("First gear drove after release");
+    for(int i=0;i<300;++i) step({});
+    if(v.speed()>.1f) throw std::runtime_error("Powered creep on level ground");
+    for(int i=0;i<200;++i) step({1});
+    if(infantry::dot(v.body.velocity,v.body.pose.z)<1) throw std::runtime_error("Forward drive");
+}
+
 static void support() {
     Scene scene(Scene::Layout::flat,false);
     auto& world=scene.world;
@@ -84,6 +113,9 @@ static void support() {
     auto at=parked.truck.body.pose.o;
     for(int i=0;i<300;++i) parked.step(world,{},{});
     if(infantry::length(parked.truck.body.pose.o-at)>.02f) throw std::runtime_error("Slope creep");
+    parked.step(world,start(),{});
+    for(int i=0;i<300;++i) parked.step(world,{},{});
+    if(parked.truck.body.pose.o.z>=at.z-.1f) throw std::runtime_error("Coasting blocked on slope");
     for(auto& tri:world.roadMesh) for(auto& p:tri) {
         p.y=0;
         if(p.z>0) p.z=0;
@@ -149,6 +181,7 @@ int main() try {
     parked.step(scene.world,go,{});
     for(int i=0;i<200;++i) parked.step(scene.world,{1},{});
     if(parked.truck.speed()<1) throw std::runtime_error("Neutral wake");
+    for(auto type:{VehicleType::direct,VehicleType::walk}) changeDirection(scene.world,type);
     support();
     movingSupport();
 } catch(const std::exception& e) {
