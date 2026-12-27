@@ -2,6 +2,14 @@
 
 ## Permanent design rules
 
+- Prioritise functionality, performance and moddability. Unless the owner
+  explicitly requests art work, use very low-detail placeholder models and
+  leave visual refinement to artists. Keep usable dimensions, rig bindings,
+  sockets, clearance and collision. Define gameplay independently of art.
+  Artists and modders must be able to replace assets through the public
+  package tools without engine edits. Preserve rendering and animation
+  capabilities. Retain current models as placeholders where usable.
+
 - Before making an asset from scratch, check for suitable CC0 or equivalent
   sources permitting modification, commercial use and redistribution of
   editable files without mandatory attribution. Prefer reuse when it improves

@@ -15,8 +15,8 @@ diagnostic launchers and benchmark fixtures separate from distribution.
 reference world in the shared package catalogue. Keep Meridia available.
 Provide fixed neutral daylight, a metre grid, scale references, walls, stairs,
 ramps and local free flight. Use this setting to evaluate one original woodland
-infantryman first. Aim for natural proportions, smooth joints and restrained
-geometry with detailed materials. Defer the endless combat mission until the
+infantryman first. Use simple placeholders with correct dimensions,
+joint bindings and attachment points. Leave model refinement to artists. Defer the endless combat mission until the
 character foundation is ready.
 
 **Menu presentation.** Support both still images and live local package scenes.
@@ -625,3 +625,9 @@ items. Author visual coverage and fitted substitutes independently from
 protection. Use shared geometry, cached selections, compatible rig bindings
 and view-dependent detail. The first reference is a fictional northern
 European woodland kit. Official assets and mods use the same declarations.
+
+**Art scope for all systems.** Keep existing C06 assets as placeholders.
+Use minimal replacement geometry when needed to test functionality.
+Prioritise simulation, performance and public authoring. Keep visual
+quality capabilities in the renderer and animation system. Art direction
+and final asset production belong to artists unless explicitly requested.

@@ -1,5 +1,10 @@
 # Development handover · 27 December 2026
 
+**Owner direction after C06.** Retain the current kit as placeholder art.
+Use minimal geometry for functional work and leave final models to artists.
+C07 movement, animation and weapon handling is in research and discussion.
+No gameplay or asset changes authorised in this step.
+
 **C06 · Northern infantry.** The owner approved the six recommendations
 and B/B/C. See the [authoring notes](authoring/sandbox/Equipment.md).
 Koivu and Sandbox - Northern infantry use the public fit and wearable
