@@ -110,7 +110,7 @@ int main(int argc,char** argv) try {
     }
     // Place one opaque label in the upper left of the native UI. The world
     // is bottom-up, while the native sheet starts at the top.
-    int mw=w+32,mh=h+18;
+    int mw=w+32,mh=std::max(66,h+18);
     std::vector<Byte> labels(4*mw*mh);
     for(int y=0;y<16;++y) for(int x=0;x<16;++x) {
         int i=4*(y*mw+x);
@@ -122,6 +122,27 @@ int main(int argc,char** argv) try {
     auto screen=live.renderer->captureMenu(mw,mh);
     int i=4*((mh-8)*mw+8);
     if(screen[i]!=255 || screen[i+1] || screen[i+2]) throw std::runtime_error("Menu overlay misplaced");
+    // Hover can present several sheets between two world draws. Every
+    // exposed pixel must still match the original scene after each upload.
+    for(int row:{1,2,1,0}) {
+        std::fill(labels.begin(),labels.end(),0);
+        for(int y=row*24;y<row*24+16;++y) for(int x=0;x<16;++x) {
+            int at=4*(y*mw+x);
+            labels[at]=labels[at+3]=255;
+        }
+        live.renderer->menu(mw,mh,labels.data());
+        live.renderer->finishPreview();
+        auto changed=live.renderer->captureMenu(mw,mh);
+        int marker=4*((mh-8-row*24)*mw+8);
+        if(changed[marker]!=255 || changed[marker+1] || changed[marker+2])
+            throw std::runtime_error("Highlight failed to move");
+        for(int y=0;y<mh;++y) {
+            int start=4*(y*mw+(row && y>=mh-66?18:0));
+            if(!std::equal(screen.begin()+start,screen.begin()+4*(y+1)*mw,changed.begin()+start))
+                throw std::runtime_error("Hover changed the background");
+        }
+    }
+    std::cout<<"PASS repeated highlight changes preserve background\n";
     if(argc<=3 && n>1) {
         auto cached=live.renderer->capture(w,h);
         live.reuse=false;

@@ -388,6 +388,14 @@ struct Menu {
                 if(next!=m.selected && !m.rows.empty()) {
                     m.selected=std::clamp(next,0,int(m.rows.size())-1);
                     m.scroll=std::clamp(m.scroll,m.selected-visible+1,m.selected);
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+                    // The live menu owns the window. Recompose the highlight
+                    // over the last resolved frame without a native paint.
+                    if((m.page==home || m.page==settings) && m.background.visible) {
+                        m.background.dirty=true;
+                        return 0;
+                    }
+#endif
                     InvalidateRect(w,nullptr,FALSE);
                 }
             }

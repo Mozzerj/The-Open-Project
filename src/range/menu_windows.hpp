@@ -142,17 +142,13 @@ struct Background {
     }
     void paint(HDC dc,int w,int h,const std::vector<std::wstring>& rows,int scroll,int index,bool settings) {
         if(w<=0 || h<=0) return;
-        HomeLayout layout(w,h,settings);
-        if(!visible) {
-            RECT area{0,0,w,h};
-            FillRect(dc,&area,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-            still.draw(dc,w,h);
-            layout.draw(dc,rows,scroll,index,settings);
-        }
+        if(!visible) makeSheet(dc,w,h,rows,scroll,index,settings);
         dirty=true;
     }
     void makeSheet(HDC dc,int w,int h,const std::vector<std::wstring>& rows,int scroll,int index,bool settings) {
-        labels.resize(size_t(w)*h*4);
+        // A destination DC requests a complete still frame. With no DC,
+        // generate only the transparent overlay consumed by Vulkan.
+        if(!dc) labels.resize(size_t(w)*h*4);
         BITMAPINFO b{};
         b.bmiHeader={sizeof(BITMAPINFOHEADER),w,-h,1,32,BI_RGB};
         void* pixels{};
@@ -164,13 +160,18 @@ struct Background {
             throw std::runtime_error("Menu surface allocation failed");
         }
         auto prev=SelectObject(mem,bmp);
-        std::memset(pixels,0,labels.size());
+        std::memset(pixels,0,size_t(w)*h*4);
+        if(dc) still.draw(mem,w,h);
         HomeLayout(w,h,settings).draw(mem,rows,scroll,index,settings);
-        GdiFlush();
-        auto src=static_cast<const Byte*>(pixels);
-        for(size_t i=0;i<labels.size();i+=4) {
-            labels[i]=src[i+2]; labels[i+1]=src[i+1]; labels[i+2]=src[i];
-            labels[i+3]=(src[i]|src[i+1]|src[i+2]) ? 255 : 0;
+        if(dc) {
+            BitBlt(dc,0,0,w,h,mem,0,0,SRCCOPY);
+        } else {
+            GdiFlush();
+            auto src=static_cast<const Byte*>(pixels);
+            for(size_t i=0;i<labels.size();i+=4) {
+                labels[i]=src[i+2]; labels[i+1]=src[i+1]; labels[i+2]=src[i];
+                labels[i+3]=(src[i]|src[i+1]|src[i+2]) ? 255 : 0;
+            }
         }
         SelectObject(mem,prev); DeleteObject(bmp); DeleteDC(mem);
     }

@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**Windows menu hover.** Home and Settings now request a label update directly while Vulkan is visible. During loading and still playback a single buffered copy presents the picture and controls. Check rapid mouse and keyboard selection with Live scene on and off, including Motion off. Native Windows confirmation pending.
+
 **Winter Ambush.** [Playback, mod authoring and cost](MENU_SCENES.md). Build normally to ship the new shader layout, scene, audio bindings and matching 1080p still together. The core scene ID is unchanged. The preparation worker records a 16 s drive on the rendered track using gameplay physics. The 20 s loop replays it with the solver released. Check the forward pass from behind the viewer, the stop under fire and the reverse past the viewer when changing the vehicle or physics. Re-export the still if the shot moves. Next Windows check should compare idle playback, moving vehicle and flare time separately and check focus, audio and the transition to Play.
 
 **Raycast vehicles.** [Measurements, contact changes and remaining costs](results/vehicle-rays.md). Rebuild both LAN endpoints together. The fingerprint changed and the native builds now use unpatched Jolt. The first rebuild recompiles it. During the next Windows batch check the muddy launch, braking, wheel lift over short steps, stationary fleets and frame times with fixed graphics. Keep the previous build and a pre-change save for rollback.
