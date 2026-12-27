@@ -29,6 +29,8 @@ struct SessionAssets {
     };
     std::array<Habitat,26> habitats{};
     bool regional=false,layered=false;
+    Vec wetLook{.22f,.16f,0};
+    float rutDetail=0,stoneSize=1,leafWidth=1,grainStrength=0;
     float waterAbsorption=1,foam=0,ripple=1;
     float clearing=2,coverRange=115,rockRange=300;
     float detailRange=22,recoveryHours=24;

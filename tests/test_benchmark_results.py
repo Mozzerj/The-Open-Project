@@ -6,11 +6,18 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 import unittest
 
-from benchmark_results import compare, load
+from benchmark_results import compare, load, spikes
+from io import StringIO
 from package_results import package
 
 
 class Packaging(unittest.TestCase):
+    def test_spike(self):
+        trace = StringIO("frame,frame_ms,gpuFrame,gpu_ms\n1,8,0,-1\n2,55,1,6\n3,7,2,40\n")
+        window = list(spikes(trace))
+        self.assertEqual(len(window), 3)
+        self.assertEqual(window[1], ("spike","2",{"frame_ms":"55"},{"gpu_ms":"40"}))
+
     def test_capture(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

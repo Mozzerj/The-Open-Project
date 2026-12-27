@@ -287,7 +287,7 @@ struct RoadCuts {
 };
 // Re-tessellate touched 2 m quads only. Each source quad has six vertices.
 // Preserve the ground diagonal, road coordinates and shared 10 cm boundary.
-inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil,bool detail=true,const RoadCuts* baked=nullptr) {
+inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil,bool detail=true,const RoadCuts* baked=nullptr,Vec focus={},float detailRadius=0) {
     uint16_t touched[16][16]{};
     bool any=false;
     for(int z=0;z<=32;z+=8) for(int x=0;x<=32;x+=8) {
@@ -353,8 +353,14 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             q.material=a.material+std::clamp(n.snow,0,900)*.001f;
             q.colour.x*=1-.32f*wear;
             if(q.colour.y<0) q.colour.x*=1-std::clamp(5.f*groove,-.09f,.48f);
+            // Preserve whole millimetres in the unused integer range.
+            // Both backends unpack this before interpolating brightness.
+            if(q.material>=20 && q.material<32 && soil.weather.layout && soil.weather.layout->rutFill>0)
+                q.colour.x+=2*std::clamp(int(std::round(groove*1000))+n.depth,0,255);
             return q;
         };
+        float dx=a.pos.x+1-focus.x,dz=a.pos.z+1-focus.z;
+        bool fine=road && detailRadius>0 && dx*dx+dz*dz<detailRadius*detailRadius;
         for(int by=0;by<4;++by) for(int bx=0;bx<4;++bx) {
             int steps=(touched[z/2][x/2] & (1u<<(by*4+bx))) ? 5 : road ? 2 : 1;
             if(roadOnly) {
@@ -362,9 +368,19 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
                 for(int j=2*by;j<=2*by+2;++j) for(int i=2*bx;i<=2*bx+2;++i)
                     if(road->depth[j][i]!=0) steps=2;
             }
+            // A 12.5 cm inner grid shares every 25 cm anchor. Preserve
+            // the original outer cells at transitions to coarse pages.
+            if(fine && steps==2 && bx>0 && bx<3 && by>0 && by<3) steps=4;
             Vertex grid[6][6];
             for(int j=0;j<=steps;++j) for(int i=0;i<=steps;++i)
                 grid[j][i]=sample(5*bx+i*5.f/steps,5*by+j*5.f/steps);
+            if(steps==4) {
+                // Odd boundary vertices lie on the neighbouring coarse edges.
+                for(int k:{1,3}) for(int end:{0,4}) {
+                    grid[k][end].pos.y=.5f*(grid[k-1][end].pos.y+grid[k+1][end].pos.y);
+                    grid[end][k].pos.y=.5f*(grid[end][k-1].pos.y+grid[end][k+1].pos.y);
+                }
+            }
             for(int j=0;j<steps;++j) for(int i=0;i<steps;++i) {
                 auto& row=grid[j]; auto& next=grid[j+1];
                 page->mesh.insert(page->mesh.end(),{row[i],next[i+1],row[i+1],row[i],next[i],next[i+1]});
@@ -396,7 +412,7 @@ class Landscape {
     struct Entry { Job job; unsigned used; bool refined=false; uint64_t ticket{}; };
     uint64_t serial{},cancelled{};
     std::map<PatchKey,Entry> cache;
-    struct Wear { unsigned revision; std::shared_ptr<const Patch> page; std::unique_ptr<RoadCuts> cuts{}; };
+    struct Wear { unsigned revision; std::shared_ptr<const Patch> page; std::unique_ptr<RoadCuts> cuts{}; Vec focus{}; };
     std::map<PatchKey,Wear> traffic;
     std::vector<PatchKey> roots;
     Scratch<std::pair<float,PatchKey>> requests;
@@ -583,6 +599,9 @@ public:
             float dx=eye.x-(key.x+edge/2),dz=eye.z-(key.z+edge/2);
             if(!distance || std::hypot(dx,dz)<=distance+2*edge) visible.emplace(key,page);
         }
+        // Publish complete sibling groups. Retain their parent while a
+        // large batch becomes visible, without delaying authoritative edits.
+        unsigned promotions=4;
         auto& wanted=requests.beginUse();
         const Vec up=infantry::cross(right,forward);
         const float horizontal=.62f*aspect,sidePad=std::hypot(1.f,horizontal);
@@ -623,7 +642,12 @@ public:
                         }
                     }
                 }
+                if(ready && !item.refined && !promotions) {
+                    ready=false;
+                    ++pending;
+                }
                 if(ready) {
+                    if(!item.refined) --promotions;
                     item.refined=true;
                     // Preserve a normal-resolution parent only when the
                     // additional refinement was requested by the optic.
@@ -643,13 +667,24 @@ public:
                 bool nearRoad=soil->area.map->routes.worn && range<=assets().detailRange;
                 if(version || nearRoad) {
                     auto& edit=traffic[p];
-                    if(!edit.page || edit.revision!=version || bool(edit.cuts)!=nearRoad) {
+                    float radius=nearRoad ? assets().rutDetail : 0;
+                    Vec focus=radius>0 ? Vec{4*std::floor(eye.x/4)+2,0,4*std::floor(eye.z/4)+2} : Vec{};
+                    // A focus change cannot affect pages outside both footprints.
+                    // Use the page corner as a stable sentinel beyond the radius.
+                    if(radius>0 && (focus.x<p.x-radius || focus.x>p.x+32+radius ||
+                                    focus.z<p.z-radius || focus.z>p.z+32+radius)) {
+                        focus={float(p.x),0,float(p.z)};
+                        radius=0;
+                    }
+                    bool moved=edit.cuts && !edit.cuts->quads.empty() && edit.focus!=focus;
+                    if(!edit.page || edit.revision!=version || bool(edit.cuts)!=nearRoad || moved) {
+                        edit.focus=focus;
                         if(!nearRoad) edit.cuts.reset();
                         else if(!edit.cuts) {
                             edit.cuts=std::make_unique<RoadCuts>();
                             edit.cuts->build(p,*soil->area.map);
                         }
-                        edit.page=rutMesh(p,patch,*soil,nearRoad,edit.cuts.get());
+                        edit.page=rutMesh(p,patch,*soil,nearRoad,edit.cuts.get(),focus,radius);
                         edit.revision=version;
                     }
                     patch=edit.page;
@@ -669,7 +704,6 @@ public:
         };
         for(auto p:roots) visit(visit,p);
         std::erase_if(traffic,[&](const auto& pair){return !visible.contains(pair.first);});
-        std::sort(wanted.begin(),wanted.end());
         if(cache.size()+16>capacity) {
             for(auto i=cache.begin();i!=cache.end();) {
                 if(i->second.used!=tick && i->second.job.wait_for(std::chrono::seconds(0))==std::future_status::ready)
@@ -691,6 +725,8 @@ public:
             }
             ++it;
         }
+        // Jobs past the remaining budget cannot be submitted this frame.
+        std::partial_sort(wanted.begin(),wanted.begin()+std::min<size_t>(16,wanted.size()),wanted.end());
         for(auto [priority,k]:wanted) {
             if(cache.size()>=capacity) break;
             if(outstanding>=16) { ++pending; continue; }

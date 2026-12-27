@@ -306,7 +306,9 @@ struct Soil {
             retention=area.map->site(p.x+area.map->originX,p.z+area.map->originZ).wet;
         float sat=saturate(w.soil/m.capacity*(1-drainage+.55f*retention));
         float hollow=c && drainage>0 ? std::max(0.f,area.map->routes.cut(hit,x,z))*1000 : 0;
-        float water=saturate((w.pond*(1-drainage)+.4f*(std::max(0,state().depth)+hollow)*sat)/30);
+        float depression=std::max(0,state().depth)+hollow;
+        auto film=w.film(depression,drainage,m.rutFill);
+        float water=saturate((m.rutFill>0 ? film.liquid : w.pond*(1-drainage)+.4f*depression*sat)/30);
         if(result.depth) {
             float wet=saturate(sat+water*.35f);
             result.moisture=std::lerp(result.moisture,1.f,wet);
@@ -316,7 +318,7 @@ struct Soil {
             result.drag*=1+1.6f*wet*(1-w.frost);
         }
         result.drag+=water*.045f;
-        result.grip=std::lerp(result.grip,materials()[int(SurfaceType::ice)].grip,saturate(w.ice/5));
+        result.grip=std::lerp(result.grip,materials()[int(SurfaceType::ice)].grip,saturate((m.rutFill>0 ? film.frozen : w.ice)/5));
         float load=c && w.snow>0 ? area.map->loose(x,z,hit) : 1;
         float snow=std::max(0.f,load*w.snow*m.snowRatio-state().snow);
         if(snow>0) {

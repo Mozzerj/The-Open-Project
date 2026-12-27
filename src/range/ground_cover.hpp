@@ -15,8 +15,16 @@ inline Mesh clumpModel(int form) {
         float angle=2.4f*i+.65f*rng.next();
         Vec d{std::cos(angle),0,std::sin(angle)},s{d.z,0,-d.x};
         if(form==grit) {
-            auto point=[](int j){float a=(j%5)*1.256637f;return Vec{.12f*std::cos(a),-.018f,.079f*std::sin(a)};};
-            out.tri(point(i),{.013f,.055f,.018f},point(i+1),rgb(0x736e65)*(.76f+.31f*rng.next()));
+            auto point=[](int j){
+                float a=(j%5)*1.256637f;
+                return Vec{.12f*std::cos(a),-.018f,.079f*std::sin(a)};
+            };
+            Vec p=point(i),q=point(i+1),top{.013f,.046f,.018f};
+            Vec colour=rgb(0x736e65)*(.76f+.31f*rng.next());
+            Vec a=top+(p-top)*.67f,b=top+(q-top)*.67f;
+            a.y+=.022f; b.y+=.022f;
+            out.quad(p,a,b,q,colour);
+            out.tri(a,top,b,colour*1.07f);
         } else if(form==root) {
             Vec tip=d*(.16f+.23f*rng.next());
             out.tri(s*.034f,{0,.057f,0},tip,rgb(0x665238));
@@ -26,7 +34,7 @@ inline Mesh clumpModel(int form) {
             auto base=d*(wide ? .02f : .11f*rng.next());
             auto end=base+d*(.08f+.15f*rng.next())+Vec{0,.11f+.17f*rng.next(),0};
             // Taper bent leaves without extra triangles or alpha textures.
-            auto side=s*(wide ? .021f : form==shortTuft ? .014f : .009f);
+            auto side=s*((wide ? .021f : form==shortTuft ? .014f : .009f)*assets().leafWidth);
             if(wide) {
                 Vec mid=(base+end)*.5f+Vec{0,.026f+.052f*rng.next(),0};
                 out.tri(base-side,base+side,mid-side,rgb(0x59612b));
@@ -65,6 +73,9 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
             auto road=m.routes.at(wx,wz);
             if(road.span>=0) {
                 auto& s=m.routes.sections[m.routes.spans[road.span].section];
+                // Loose stones are displaced towards the margins. Keep the
+                // wheel lanes clear of floating, snow-covered grit.
+                if(s.tread>0 && m.routes.cut(road,wx,wz)>.008f) continue;
                 if(s.grass && (road.distance<s.gauge*.25f || road.distance>s.width*.45f)) {
                     grass=s.grass*(.48f+.52f*grove(a,b,3));
                     if(road.distance>s.width*.45f) size*=1.6f;
@@ -89,6 +100,7 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
             if(form==tuft && choice<shade) form=root;
             if(form==tuft) size*=1-.42f*shade;
         }
+        if(form==grit) size*=assets().stoneSize;
         float density=form==tuft ? rule->cover : 1.f;
         if((track && roll>std::max(grass,rule->rocks*.27f)) || roll*4>rule->clumps*density*(.14f+1.3f*patch*patch)) continue;
         int i=int(u*.5f),j=int(v*.5f);

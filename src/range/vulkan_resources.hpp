@@ -46,6 +46,15 @@ struct Buffer {
 };
 inline void transition(vk::CommandBuffer cmd,vk::Image image,vk::ImageSubresourceRange range,Layout before,Layout after) {
     using A=vk::AccessFlagBits;
+    // Texture uploads and mip copies have known consumers. Keep the
+    // conservative dependency for attachment reuse and presentation.
+    if(before==dst && (after==read || after==src)) {
+        vk::ImageMemoryBarrier upload(A::eTransferWrite,after==read ? A::eShaderRead : A::eTransferRead,
+            before,after,VK_QUEUE_FAMILY_IGNORED,VK_QUEUE_FAMILY_IGNORED,image,range);
+        cmd.pipelineBarrier(Stage::eTransfer,after==read ? Stage::eFragmentShader|Stage::eVertexShader :
+                            vk::PipelineStageFlags(Stage::eTransfer),{},nullptr,nullptr,upload);
+        return;
+    }
     auto access=A::eMemoryRead|A::eMemoryWrite;
     vk::ImageMemoryBarrier barrier(before==Layout::eUndefined ? vk::AccessFlags{} : access,access,before,after,
         VK_QUEUE_FAMILY_IGNORED,VK_QUEUE_FAMILY_IGNORED,image,range);

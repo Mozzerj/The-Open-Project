@@ -37,6 +37,7 @@ struct Climate {
     float mean=5,annual=13,daily=3,lapse=.0065f,gradient{},breezeX{},breezeZ{};
     float interception=1,capacity=60,infiltration=6,drain=.6f,evaporation=.15f,pool=12;
     float snowRatio=10,melt=.18f,freeze=.25f,drift=.005f,initialSnow{},initialWater{},initialMoisture=.4f;
+    float rutFill=0; // fraction of local depression available for retained water
     float freezingPoint{},daySwing=4,packPressure=65;
     SurfaceType thaw=SurfaceType::grass;
     std::array<float,12> canopy{},permeability{};
@@ -105,6 +106,18 @@ struct Water {
     float canopy{},soil{},pond{},snow{},ice{},frost{};
     bool operator==(const Water&) const=default;
     float total() const {return canopy+soil+pond+snow+ice;}
+    // Sub-cell water-equivalent depth (mm) for contacts. The regional
+    // reservoir and sparse bed are persisted already. Never create water
+    // from saturated soil or debit the reservoir on a read.
+    struct Film { float liquid, frozen; };
+    Film film(float depression,float drain,float fill) const {
+        float supply=pond+ice;
+        if(supply<=0) return {};
+        float gain=std::max(0.f,1-drain);
+        float held=std::max(0.f,depression)*fill*std::min(1.f,supply*gain/4);
+        float scale=gain+held/supply;
+        return {pond*scale,ice*scale};
+    }
 };
 struct Weather {
     std::shared_ptr<const WeatherLayout> layout{};

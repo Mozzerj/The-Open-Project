@@ -106,6 +106,30 @@ def load(path):
         return validate(source("Windows-Test.log").read(), source("Benchmark.csv"), source("Frames.csv"))
 
 
+def spikes(stream, limit=3):
+    """Keep the full CSV off the game thread. Join delayed GPU timings to their submit frame."""
+    rows = list(csv.DictReader(stream))
+    gpu = {r.get("gpuFrame"): r for r in rows if r.get("gpuFrame") not in (None, "", "0")}
+    ranked = sorted(range(len(rows)), key=lambda i: float(rows[i]["frame_ms"]), reverse=True)
+    chosen = []
+    for i in ranked:
+        if len(chosen) >= limit or float(rows[i]["frame_ms"]) <= 1000/60:
+            break
+        if any(abs(i-j) <= 4 for j in chosen):
+            continue
+        chosen.append(i)
+        for j in range(max(0,i-2), min(len(rows),i+3)):
+            r = rows[j]
+            timing = gpu.get(r["frame"], {})
+            fields = ("frame_ms", "simulation_ms", "backlog_ms", "prepare", "record", "wait",
+                      "acquire_ms", "present_ms", "allocations", "bytes", "landscape_upload_bytes",
+                      "pending_tiles", "tree_prepare_ms", "cover_prepare_ms")
+            passes = ("gpu_ms","near_ms","far_ms","ground_gpu_ms","plant_gpu_ms",
+                      "lens_ground_gpu_ms","lens_plant_gpu_ms")
+            yield ("spike" if j == i else "nearby", r["frame"],
+                   {k:r[k] for k in fields if k in r}, {k:timing[k] for k in passes if k in timing})
+
+
 def compare(before, after):
     left, a, first = load(before)
     right, b, second = load(after)
@@ -113,6 +137,10 @@ def compare(before, after):
     for label, (frames, ticks, worst, samples, count) in (("Before", first), ("After", second)):
         print(label, "all phases p50/p95/p99 ms", "frames", frames, "steps", ticks,
               "longest streak over 60 Hz budget", worst, "GPU samples", f"{samples}/{count}")
+    for path in (before, after):
+        with ZipFile(path) as z, z.open("Frames.csv") as data:
+            for record in spikes(io.TextIOWrapper(data,encoding="utf-8")):
+                print(path.name, *record)
     for x, y in zip(a, b):
         delta = 100 * (float(y["wall_ms"]) / float(x["wall_ms"]) - 1)
         print(x["phase"], x["mode"], f"wall time {delta:+.2f}%", "p99 ms", x["p99_ms"], "->", y["p99_ms"])

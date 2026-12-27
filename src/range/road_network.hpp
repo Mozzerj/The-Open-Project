@@ -15,7 +15,7 @@ struct RoadNetwork {
         float width,shoulder,crown,blend,ditch,drain;
         int centre,edge,bank;
         float snow=1,trunks=-1,young{},regrowth{},strip{};
-        float rut{},gauge{},tyre{},verge{},grass{},wave{};
+        float rut{},gauge{},tyre{},verge{},grass{},wave{},tread{};
     };
     struct Span {int section; float x,z,y,dx,dz,rise,inv;};
     struct Sample {
@@ -60,8 +60,13 @@ struct RoadNetwork {
         if(s.rut || !(row>>s.rut>>s.gauge>>s.tyre>>s.verge>>s.grass))
             throw std::runtime_error("Invalid route wear");
         row>>std::ws;
-        if((!row.eof() && (!(row>>s.wave) || !(s.wave>=1 && s.wave<=100) || row>>extra)) ||
-           !(s.rut>0 && s.rut<=.25f && s.tyre>=.1f && s.tyre<=2 && s.gauge>s.tyre &&
+        if(!row.eof()) {
+            if(!(row>>s.wave) || !(s.wave>=1 && s.wave<=100)) throw std::runtime_error("Invalid bank wavelength");
+            row>>std::ws;
+            if(!row.eof() && (!(row>>s.tread) || !(s.tread>=0 && s.tread<=.03f) || row>>extra))
+                throw std::runtime_error("Invalid tread relief");
+        }
+        if(!(s.rut>0 && s.rut<=.25f && s.tyre>=.1f && s.tyre<=2 && s.gauge>s.tyre &&
              s.gauge+s.tyre<s.width && s.verge>=0 && s.verge<=1 && s.grass>=0 && s.grass<=1))
             throw std::runtime_error("Invalid route wear");
         worn=true;
@@ -139,7 +144,12 @@ struct RoadNetwork {
         float track=std::max(0.f,1-2.25f*d*d);
         float lip=std::max(0.f,1-3*std::abs(d-.81f));
         float pressure=.76f+.18f*std::sin(x*.31f-z*.54f)+.12f*std::sin(z*2.6f+x*1.7f);
-        return s.rut*(track*pressure-.26f*lip)*std::min(1.f,(s.width*.5f-hit.distance)*4);
+        float depth=s.rut*(track*pressure-.26f*lip);
+        // Continuous across survey spans. Taper the broken ridges to the
+        // rut edges so authored relief never changes a neighbouring road.
+        if(s.tread && track>0)
+            depth+=s.tread*track*(.6f*std::sin(x*12+z*15)+.4f*std::sin(z*8-x*5));
+        return depth*std::min(1.f,(s.width*.5f-hit.distance)*4);
     }
 };
 }

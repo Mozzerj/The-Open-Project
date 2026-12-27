@@ -42,6 +42,39 @@ struct RenderStats {
 };
 struct SurfaceData {
     RenderStats counters;
+    // Four world-anchored sky visibility probes. Only immutable vegetation
+    // enters these lobes. No extra camera, characters or network visibility.
+    struct SkyProbe { int x{},z{}; bool valid{}; std::array<float,8> horizon{}; };
+    std::array<SkyProbe,4> probes{};
+    std::array<float,8> reflectedCanopy(const RenderFrame& frame) {
+        std::array<float,8> result{};
+        if(!assets().regional || !frame.scenery || !assets().wetLook.z) return result;
+        auto eye=frame.player.camera();
+        float u=eye.x/24,v=eye.z/24;
+        int i=int(std::floor(u)),j=int(std::floor(v));
+        for(int b=j;b<=j+1;++b) for(int a=i;a<=i+1;++a) {
+            auto& probe=probes[(a&1)+2*(b&1)];
+            if(!probe.valid || probe.x!=a || probe.z!=b) {
+                probe={a,b,true,{}};
+                float x=24.f*a,z=24.f*b;
+                if(!island::activeMap().plan.ground.contains(x,z)) continue;
+                float base=island::standHeight(x,z);
+                for(int y=Landmarks::index(z-40);y<=Landmarks::index(z+40);++y)
+                    for(int k=Landmarks::index(x-40);k<=Landmarks::index(x+40);++k)
+                        for(auto& t:island::stand(k,y).trees) {
+                            float dx=t.root.x-x,dz=t.root.z-z,r=dx*dx+dz*dz;
+                            if(r<1 || r>1600) continue;
+                            int sector=int(std::round(std::atan2(dz,dx)*1.27323954f))&7;
+                            float h=std::max(0.f,t.root.y-base+t.scale*assets().heights[t.species]);
+                            float elevation=h/std::sqrt(h*h+r);
+                            probe.horizon[sector]=std::max(probe.horizon[sector],elevation);
+                        }
+            }
+            float weight=(1-std::abs(u-a))*(1-std::abs(v-b));
+            for(int n=0;n<8;++n) result[n]+=weight*probe.horizon[n];
+        }
+        return result;
+    }
     RenderStats totals() const {
         auto result=counters;
         for(int i=0;i<treeGroups;++i) result.trees+=groups[i].visible;
@@ -500,7 +533,7 @@ struct SurfaceData {
         // Reuse the existing pattern attribute on regional terrain. Send
         // retention once at page upload, never per pixel or weather tick.
         auto& map=island::activeMap().plan.ground;
-        if((map.localSnow || map.routes.hasMargins) && key.width<=256) {
+        if(key.width==32 || ((map.localSnow || map.routes.hasMargins) && key.width<=256)) {
             // Evaluate the road section once per quad. Use the signed
             // road coordinate in the shader even when both ends of a coarse
             // triangle lie in snowy verges on opposite sides of a track.
@@ -509,13 +542,14 @@ struct SurfaceData {
             for(size_t i=0;i<staging.size();i+=stride) {
                 auto& first=staging[i].source;
                 if(first.material<20 || first.material>=32) continue;
-                float road=0,gauge=0;
+                float road=0,gauge=0,drain=0;
                 if(first.colour.y<0 && stride>1) {
                     Vec p=(first.pos+staging[i+1].source.pos)*.5f;
                     auto hit=map.routes.at(p.x+map.originX,p.z+map.originZ);
                     if(hit.span>=0) {
                         auto& section=map.routes.sections[map.routes.spans[hit.span].section];
                         road=section.snow-1;
+                        drain=hit.drain;
                         if(section.rut) gauge=section.gauge/section.width;
                     }
                 }
@@ -523,7 +557,11 @@ struct SurfaceData {
                     auto& v=staging[j].source;
                     v.pattern.x=map.loose(v.pos.x+map.originX,v.pos.z+map.originZ,{})-1;
                     v.pattern.y=road;
-                    v.pattern.z=gauge;
+                    // Decode rut millimetres before interpolating colour.
+                    // The gauge occupies [0,1). Integer bits carry drainage.
+                    float mm=std::floor(v.colour.x*.5f);
+                    v.colour.x-=mm*2;
+                    v.pattern.z=gauge+2*mm+512*std::round(32*drain);
                 }
             }
         }
@@ -595,8 +633,10 @@ struct SurfaceData {
         auto size=file.tellg();
         file.seekg(0);
         int side=128;
-        while(side<1024 && size>side*side*3*8) side*=2;
-        if(size!=side*side*3*8) throw std::runtime_error("Expected eight square RGB terrain layers");
+        while(side<1024 && size>side*side*3*11) side*=2;
+        // Optional packed relief triplet after the eight photographic layers.
+        bool packed=size==side*side*3*11;
+        if(!packed && size!=side*side*3*8) throw std::runtime_error("Expected eight RGB layers and optionally three packed relief layers");
         std::vector<Byte> bytes(side*side*3*8);
         if(!file.read(reinterpret_cast<char*>(bytes.data()),bytes.size()))
             throw std::runtime_error("Missing or incomplete assets/terrain.rgb");
@@ -608,6 +648,13 @@ struct SurfaceData {
             stripe[x*3+channel]=stripe[(side-1-x)*3+channel]=edge[x*128/side];
         bytes.reserve(terrainLayers*stripe.size()*side);
         for(int y=0;y<side;++y) bytes.insert(bytes.end(),stripe.begin(),stripe.end());
+        if(packed) {
+            auto offset=bytes.size();
+            bytes.resize(offset+3*side*side*3);
+            if(!file.read(reinterpret_cast<char*>(bytes.data()+offset),bytes.size()-offset))
+                throw std::runtime_error("Incomplete snow, mud and gravel relief layers");
+            return bytes;
+        }
         // Proxy relief from existing CC0 photos. Wrap gradients before mip generation.
         for(int source:{0,5,4}) {
             auto sample=[&](int x,int y) {

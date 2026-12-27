@@ -897,7 +897,7 @@ The same argument form works with `mission.every`. Anonymous timers cannot resum
 
 ## Winter forests and road margins
 
-Use [Bothnia 9](authoring/bothnia/package.json) as a working example. Editing
+Use [Bothnia 10](authoring/bothnia/package.json) as a working example. Editing
 the vegetation preset changes growth without editing the baked survey. Separate
 seeds protect established trees when changing infill. Every generated stem
 uses the same solid placement in the simulation and both renderers. Setting
@@ -911,7 +911,30 @@ Use `search_m` of zero to follow the guide with normal smoothing. The
 manual option also disables horizontal smoothing. A worn route may add
 `bank_wave_m` (1–100 m) to vary piles of soil along the verge. This writes
 a sixth value on `route_wear`. Omit it for the original bank profile.
-Rebuild clients and servers together before using the extended record.
+Add optional `tread_m` (0–0.03 m) after `bank_wave_m` for broken physical tread relief. Both apply to worn routes. Rebuild clients and servers together before using either extended record.
+
+### Surface settings
+
+Use the same [package](authoring/bothnia/package.json) fields for a world supplied by a mod.
+The environment owns the physical rule. The other settings affect presentation only.
+
+| Owner | Setting | Range and default | Purpose |
+| --- | --- | --- | --- |
+| Environment | rut_fill | 0–1, default 0 | Fraction of depression depth available locally. Zero keeps the previous wet-soil response. Positive values require actual surface liquid or ice. |
+| World | wet_darkening | 0–1, default 0.22 | Maximum moisture darkening |
+| World | water_roughness | 0.04–1, default 0.16 | Roughness at full liquid coverage |
+| World | canopy_reflection | 0–1, default 0 | Strength of local forest occlusion in reflected sky |
+| World | rut_detail_m | 0–16, default 0 | Inner road refinement radius around a position snapped to 4 m |
+| World | grain_strength | 0–2, default 0 | Short-range photographed grain on tracks |
+| World | stone_size | 0.25–3, default 1 | Scale of small decorative stones |
+| World | leaf_width | 0.25–3, default 1 | Width of ground foliage |
+
+The world terrain resource accepts eight RGB8 square layers at 128, 256,
+512 or 1024 pixels per side. Optionally append three equally sized RGB8
+layers for snow, mud and gravel in that order. Red and green encode the
+two slope components with neutral 128, blue encodes height. Keep the edges
+tileable. With eight layers the renderer still derives these channels from
+the source photographs. Both paths have the same runtime texture count.
 
 For changing atmospheric depth, set `visibility_m` on the world and
 optionally `storm_visibility_m` (10–1,000,000 m) on the environment.

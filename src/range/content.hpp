@@ -721,6 +721,7 @@ struct Mission {
             setting(sky,"intake_mm_h",m.infiltration,0,500);
             setting(sky,"drain_mm_h",m.drain,0,500);
             setting(sky,"evap_mm_h",m.evaporation,0,50);
+            setting(sky,"rut_fill",m.rutFill,0,1);
             setting(sky,"pond_mm",m.pool,0,500);
             setting(sky,"snow_ratio",m.snowRatio,1,40);
             setting(sky,"melt_mm_c_h",m.melt,0,20);
@@ -798,6 +799,13 @@ struct Mission {
         if(key=="island") {
             paths.survey=resource(c,w,"survey");
             setting(w,"water_absorption",paths.waterAbsorption,.05,10);
+            setting(w,"wet_darkening",paths.wetLook.x,0,1);
+            setting(w,"water_roughness",paths.wetLook.y,.04,1);
+            setting(w,"canopy_reflection",paths.wetLook.z,0,1);
+            setting(w,"rut_detail_m",paths.rutDetail,0,16);
+            setting(w,"stone_size",paths.stoneSize,.25,3);
+            setting(w,"leaf_width",paths.leafWidth,.25,3);
+            setting(w,"grain_strength",paths.grainStrength,0,2);
             setting(w,"foam",paths.foam,0,1);
             setting(w,"ripple_rate",paths.ripple,0,5);
             setting(w,"view_m",paths.landscapeRange,0,1000000);

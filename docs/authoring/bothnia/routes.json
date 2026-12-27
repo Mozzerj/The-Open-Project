@@ -48,7 +48,7 @@
     "rut_m": 0.088,
     "wheel_spacing_m": 1.96,
     "wheel_width_m": 0.5,
-    "bank_m": 0.58, "bank_wave_m": 15.3,
+    "bank_m": 0.58, "bank_wave_m": 15.3, "tread_m": 0.012,
     "encroachment": 0.76,
     "station_m": 28, "lateral_m": 8,
     "search_m": 64,

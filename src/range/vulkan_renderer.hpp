@@ -144,13 +144,26 @@ class Renderer : public FrameCommands, private SurfaceData {
     Buffer quadIndex,treeIndex;
     struct PageBuffer { island::ViewUse use{}; PageBounds bounds; Buffer mesh; bool indexed{}; uint32_t count{},wide{}; std::weak_ptr<const island::Patch> source; };
     std::map<island::PatchKey,PageBuffer> scenery;
+    // Only recycle after this renderer's fence. Exact 4 KiB size classes
+    // prevent a small distant page from pinning a large edited mesh.
+    std::vector<Buffer> sparePages;
+    vk::DeviceSize spareBytes{};
     bool sceneryChanged{};
     std::array<std::vector<PageBuffer*>,8> groundBands;
     void stream(const RenderFrame& f) {
         if(!f.scenery) return;
         counters.pendingTiles=f.pending;
         sceneryChanged=scenery.size()!=f.scenery->size();
-        std::erase_if(scenery,[&](auto& item){return !f.scenery->contains(item.first);});
+        auto budget=vk::DeviceSize(assets().landscapeBudget)*65536;
+        for(auto it=scenery.begin();it!=scenery.end();) {
+            if(f.scenery->contains(it->first)) { ++it; continue; }
+            auto& mesh=it->second.mesh;
+            if(mesh.capacity && sparePages.size()<64 && spareBytes+mesh.capacity<=budget) {
+                spareBytes+=mesh.capacity;
+                sparePages.push_back(std::move(mesh));
+            }
+            it=scenery.erase(it);
+        }
         for(auto& [key,page]:*f.scenery) {
             auto [it,added]=scenery.try_emplace(key);
             if(added || it->second.source.lock()!=page) {
@@ -164,6 +177,18 @@ class Renderer : public FrameCommands, private SurfaceData {
                     counters.landscapeUpload+=indices.size()*2;
                 }
                 auto bytes=staging.size()*sizeof(LitVertex);
+                if(added && spareBytes) {
+                    auto size=(bytes+4095)&~size_t(4095);
+                    auto free=std::find_if(sparePages.begin(),sparePages.end(),
+                                           [size](const Buffer& b){return b.capacity==size;});
+                    if(free!=sparePages.end()) {
+                        spareBytes-=size;
+                        it->second.mesh=std::move(*free);
+                        if(free!=sparePages.end()-1) *free=std::move(sparePages.back());
+                        sparePages.pop_back();
+                        ++workStats.terrainReuses;
+                    }
+                }
                 it->second.mesh.upload(host,staging.data(),bytes);
                 counters.landscapeUpload+=bytes;
             }
@@ -175,7 +200,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             ++counters.landscapeTiles;
             counters.landscapeBytes+=it->second.mesh.capacity;
         }
-        counters.landscapeBytes+=quadIndex.capacity;
+        counters.landscapeBytes+=quadIndex.capacity+spareBytes;
     }
     // Split regular 2 m ground into 64 m draws. Keep incomplete cells (road
     // cuts) at native resolution. Always retain every outer edge sample.
@@ -398,7 +423,10 @@ public:
         submit();
         for(auto pass:{Pass::shadow,Pass::sky,Pass::solid,Pass::sprites,Pass::resolve,Pass::overlay})
             pipes.pipeline(pass);
-        if(assets().regional) pipes.pipeline(Pass::terrain);
+        if(assets().regional) {
+            pipes.pipeline(Pass::terrain);
+            if(!host.offscreen) for(auto pass:{Pass::smoke,Pass::flash,Pass::portrait}) pipes.pipeline(pass);
+        }
         if(forest) { pipes.pipeline(Pass::branches); pipes.pipeline(Pass::plants); }
         // Drop the large one-time transfer sources before play starts.
         wait();
@@ -434,6 +462,11 @@ public:
         u.weatherMap=f.lighting.weatherMap;
         u.foliageSnow=f.lighting.foliageSnow();
         u.reliefDepth=assets().reliefDepth;
+        u.wetLook=assets().wetLook;
+        u.grainStrength=assets().grainStrength;
+        u.rutFill=f.marks && f.marks->weather.layout ? f.marks->weather.layout->rutFill : 0;
+        auto canopySample=reflectedCanopy(f);
+        for(int n=0;n<8;++n) u.canopySky[n/4][n%4]=canopySample[n];
         for(size_t i=0;i<f.lighting.seasons.size();++i) {
             auto sample=f.lighting.seasons[i];
             u.seasonData[i]={sample.x,sample.y,sample.z,0};

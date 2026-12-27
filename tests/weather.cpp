@@ -25,6 +25,14 @@ int main(int argc,char** argv) {
     auto& climate=ground.weather;
     check(climate.layout && climate.layout->fronts.size()>=2,"Missing climate");
     auto& m=*climate.layout;
+    Water hollow{};
+    hollow.soil=m.capacity;
+    check(hollow.film(80,0,.6f).liquid==0,"Saturation created standing water");
+    hollow.pond=2;
+    auto filled=hollow.film(80,0,.6f);
+    check(filled.liquid>hollow.film(0,0,.6f).liquid && hollow.film(80,1,.6f).liquid==0,"Rut drainage");
+    hollow.ice=hollow.pond; hollow.pond=0;
+    check(hollow.film(80,0,.6f).frozen==filled.liquid && !hollow.film(80,0,.6f).liquid,"Frozen rut");
     Lighting display;
     display.conditions(climate);
     check(display.foliageSnow()>=0,"Uniform snow missed the foliage fast path");

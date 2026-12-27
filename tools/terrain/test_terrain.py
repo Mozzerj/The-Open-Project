@@ -65,8 +65,10 @@ class TerrainTests(unittest.TestCase):
             wear = dict(rut_m=.08,wheel_spacing_m=1.8,wheel_width_m=.45,bank_m=.4,encroachment=.2)
             self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2\n',export(**wear))
             self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2 12\n',export(**wear,bank_wave_m=12))
-            with self.assertRaises(ValueError):
-                export(**wear,bank_wave_m=0)
+            self.assertIn(b'0.2 12 0.012\n',export(**wear,bank_wave_m=12,tread_m=.012))
+            for invalid in [dict(bank_wave_m=0),dict(tread_m=.01),dict(bank_wave_m=12,tread_m=.04)]:
+                with self.assertRaises(ValueError):
+                    export(**wear,**invalid)
             for change in [dict(young_clearance_m=3),dict(snow_hold=-1),dict(strip_m=9),dict(regrowth=2)]:
                 with self.assertRaises(ValueError):
                     export(**change)

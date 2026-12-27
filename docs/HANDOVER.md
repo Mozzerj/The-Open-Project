@@ -1,6 +1,8 @@
 # Development handover · 27 December 2026
 
-**Winter optics and forest.** Build.bat stages Bothnia 9. Rebuild client, shaders, server and island together. Use a new mission for the regenerated alignments and tree positions. Keep old sessions with their original executable and assets. No migration is provided. See [review and outstanding checks](results/optics-and-forest.md). Keep the separate menu pending visual sign-off. Batch the moving-camera and hardware checks with the next scheduled Windows run.
+**Frame pacing and wet terrain.** Build.bat stages Bothnia 10. Rebuild shaders, island, client and server together and start a fresh mission. The weather and authored contact data changed. Preserve older saves with their matching build. See [measurements, capture comparison and pending acceptance](results/wet-surfaces.md). Keep the winter menu reference. At the next scheduled Windows benchmark, check frame spikes during streaming and repeated PiP transitions alongside wet tracks in motion.
+
+**Winter optics and forest.** Bothnia 9 introduced the winter forest settings. Rebuild client, shaders, server and island together. Use a new mission for the regenerated alignments and tree positions. Keep old sessions with their original executable and assets. No migration is provided. See [review and outstanding checks](results/optics-and-forest.md). Keep the separate menu pending visual sign-off. Batch the moving-camera and hardware checks with the next scheduled Windows run.
 
 **Meridia winter pass.** Bothnia 8 introduced the winter profile. Rebuild shaders, executables and map together. See [the winter field review](results/winter-island.md) for evidence and pending checks. Use a fresh mission. Keep the reference menu until the owner approves a playable replacement.
 

@@ -61,6 +61,7 @@ struct Pipelines {
     vk::Pipeline pipeline(Pass pass) {
         auto& state=states[pass];
         if(state) return *state;
+        ++workStats.pipelineBuilds;
         bool shadow=pass==Pass::shadow || pass==Pass::branches;
         bool plant=pass==Pass::plants || pass==Pass::branches;
         bool test=pass==Pass::terrain || plant || shadow || pass==Pass::solid || pass==Pass::portrait;

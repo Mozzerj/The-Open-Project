@@ -537,6 +537,12 @@ public:
         Uniform1f(GetUniformLocation(program,"sceneExposure"),frame.lighting.exposure);
         auto waves=frame.lighting.waves;
         Uniform3f(GetUniformLocation(program,"waves"),waves.x,waves.y,waves.z);
+        auto wet=assets().wetLook;
+        Uniform3f(GetUniformLocation(program,"wetLook"),wet.x,wet.y,wet.z);
+        Uniform1f(GetUniformLocation(program,"grainStrength"),assets().grainStrength);
+        Uniform1f(GetUniformLocation(program,"rutFill"),frame.marks && frame.marks->weather.layout ? frame.marks->weather.layout->rutFill : 0);
+        auto canopySample=reflectedCanopy(frame);
+        Uniform4fv(GetUniformLocation(program,"canopySky[0]"),2,canopySample.data());
         auto depth=assets().reliefDepth;
         Uniform3f(GetUniformLocation(program,"reliefDepth"),depth.x,depth.y,depth.z);
         Uniform1f(GetUniformLocation(program,"foliageSnow"),frame.lighting.foliageSnow());

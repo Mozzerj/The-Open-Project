@@ -142,6 +142,10 @@ def write(target, folder, bed, water, step):
                 if not 1 <= style['bank_wave_m'] <= 100:
                     raise ValueError('Bank wavelength must be 1 to 100 metres')
                 values.append(style['bank_wave_m'])
+            if 'tread_m' in style:
+                if 'bank_wave_m' not in style or not 0 <= style['tread_m'] <= .03:
+                    raise ValueError('Provide bank_wave_m and 0 to 0.03 metres of tread relief')
+                values.append(style['tread_m'])
             target.write(('route_wear '+' '.join(map(str,values))+'\n').encode('ascii'))
     shore = np.asarray(Image.open(folder/'shore.png'))
     for kind, points in fit(source, config, bed, water, step):
