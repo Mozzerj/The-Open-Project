@@ -7,17 +7,35 @@ using namespace top::range;
 int main(int argc,char** argv) try {
     int w=argc>1 ? std::stoi(argv[1]):960,h=w*9/16;
     int n=argc>2 ? std::stoi(argv[2]):3;
-    if(sceneTracks("track('motor',[[0,1],[2,0]])")!=R"({"motor":"0 1 2 0"})")
-        throw std::runtime_error("Scene script returned incorrect keys");
-    bool stopped=false;
-    try { (void)sceneTracks("while(true){}"); } catch(const std::runtime_error&){stopped=true;}
-    if(!stopped) throw std::runtime_error("Unbounded script");
     backdrop::Clock clock;
     if(clock.advance(13,true,10)!=3 || clock.advance(2,false,10)!=3)
         throw std::runtime_error("Incorrect playback clock");
     data::Library library("assets/package.json","Mods");
-    auto& c=library.catalog;
-    backdrop::Definition spec(c,c.lookup("core.winter_track","menu_scene"));
+    backdrop::Definition spec(library,"core.winter_track");
+    if(library.missions.contains(spec.id)) throw std::runtime_error("Menu listed in Play");
+    {
+        // Two adjacent cells with different slopes must agree at both
+        // shared corners. Keep this independent of art and camera position.
+        SurfaceData test;
+        Mesh cells;
+        auto quad=[&](Vec a,Vec b,Vec c,Vec d) {
+            for(auto p:{a,b,c,a,c,d}) cells.push_back({p,{},13.5f});
+        };
+        quad({0,0,1},{1,0,1},{1,0,0},{0,0,0});
+        quad({1,0,1},{2,1,1},{2,1,0},{1,0,0});
+        test.prepare(std::span<const Vertex>(cells));
+        auto& v=test.staging;
+        if(v[1].normal!=v[6].normal || v[2].normal!=v[11].normal || v[1].normal.x>=0)
+            throw std::runtime_error("Track shading split at shared corner");
+        EffectFrame fx;
+        fx.brightestFlare={{2,10,-5},2,{1,1,1},1};
+        fx.lights.push_back(fx.brightestFlare);
+        Lighting sky{21};
+        sky.finish(fx,{},1,true);
+        if(sky.nightCaster.y<=0) throw std::runtime_error("Night shadow missing");
+        sky.finish(fx,{},1,false);
+        if(sky.nightCaster.y!=0) throw std::runtime_error("Disabled shadows retained");
+    }
     gpu::Device device;
     device.offscreen=true;
     bool capture=argc>3 && std::string_view(argv[3])=="capture";
@@ -88,7 +106,7 @@ int main(int argc,char** argv) try {
         auto stopped=s.prop.body.pose;
         auto wheel=s.prop.wheels.front().pose;
         check(stopped.o.z<-10 && s.drive.samples[s.lastTick].contacts==8 &&
-              s.drive.samples[s.lastTick].brake>0 && s.spec.terrain.edge(stopped.o.x,stopped.o.z)<.5f,"Brake in ruts");
+              s.drive.samples[s.lastTick].brake>0 && s.spec.art.track->edge(stopped.o.x,stopped.o.z)<.5f,"Brake in ruts");
         auto moving=s.frame(12);
         check(moving.rigidRevision!=strike.rigidRevision && s.prop.body.pose.o.z>stopped.o.z && s.prop.wheels.front().pose!=wheel,"Reverse");
         auto end=s.frame(19);

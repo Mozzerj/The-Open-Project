@@ -31,7 +31,7 @@ int main(int argc,char** argv) try {
     if(argc==5 || argc>6) throw std::runtime_error("Provide both a Mods directory and a mission ID");
     data::Library lib(argv[1],argc==6 ? argv[4] : "");
     {
-        backdrop::Scene preview({lib.catalog,lib.catalog.lookup("core.winter_track","menu_scene")},{});
+        backdrop::Scene preview({lib,"core.winter_track"},{});
         BindingScope bind(preview.pin);
         SurfaceData data;
         data.prototypes(preview.forest);
@@ -48,7 +48,7 @@ int main(int argc,char** argv) try {
     bool published=mode=="staged" || edges || mode=="survey" || mode=="published" || mode=="published-diagnostic";
     Lighting sky{15};
     if(matched) {
-        backdrop::Definition reference(lib.catalog,lib.catalog.lookup("core.winter_track","menu_scene"));
+        backdrop::Definition reference(lib,"core.winter_track");
         mission.paths.visibilityMetres=reference.art.visibilityMetres;
         mission.paths.overcast=reference.art.overcast;
         sky=reference.sky;

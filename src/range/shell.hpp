@@ -79,7 +79,7 @@ struct Menu {
     void refresh() {
         auto next=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled);
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
-        background.discover(next->catalog,device.get());
+        background.discover(*next,device.get());
 #endif
         library=std::move(next);
         ids.clear();

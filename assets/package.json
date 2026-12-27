@@ -79,19 +79,22 @@
       "preset":"core.trace_light","green":0.018,"blue":0.004,
       "radius_m":0.048,"halo":3.8,"radiance":3,"light":0.07,"range_m":1.3
     },
-    "winter_track": {
-      "kind":"menu_scene","name":"Winter Ambush","preview":"core.winter_still",
-      "terrain":"core.atlas","trees":"core.trees","vehicle":"core.carrier",
+    "ambush_script":{"kind":"resource","path":"scripts/winter_ambush.js"},
+    "ambush_sky":{"preset":"core.climate","exposure":2.4,"azimuth_rad":-1.20,
+      "overcast":0.45,"snowflakes":440,"wind_x":0.64,"wind_z":0.15},
+    "winter_road":{
+      "kind":"world","layout":"track","terrain":"core.atlas","forest":"core.spruce","surfaces":"core.surfaces",
+      "vehicle":"core.carrier","vehicle_x":1.2,"vehicle_z":10,"vehicle_yaw":3.25,
       "seed":417,"extent_m":96,"bend_m":2,"road_half_m":2.44,"rut_m":0.088,
-      "snow":0.94,"relief_m":0.53,"flakes":440,
-      "hour":21,"exposure":2.4,"sun_rotation":-1.20,"overcast":0.45,
-      "visibility_m":520,"loop_s":20,"wind":0.32,"idle":0.48,
-      "wind_x":0.64,"wind_z":0.15,"headlights":true,"flare_shadows":true,"still_s":8.19,
-      "effects":"core.impacts","audio":"core.levels","flare.01":"core.road_flare",
+      "snow":0.94,"relief_m":0.53,"visibility_m":520
+    },
+    "winter_track": {
+      "preset":"core.grid","background":true,"name":"Winter Ambush","preview":"core.winter_still",
+      "script":"core.ambush_script","world":"core.winter_road","environment":"core.ambush_sky",
+      "campaign_slots":false,"actors":false,"network_slots":"","hour":21,"hours_per_second":0,
+      "loop_s":20,"record_s":16,"wind":0.32,"idle":0.48,"headlights":true,"flare_shadows":true,"still_s":8.19,
+      "flare.01":"core.road_flare",
       "burst.01":"core.incoming","burst.02":"core.incoming_two","burst.03":"core.incoming_three",
-      "track.camera":"0 -3.04 1.49 0 0.13 -0.048",
-      "track.vehicle":"0 1.2 1.2 10 3.25 0",
-      "track.drive":"0 0 0 1  0.61 0.55 0 0  4.61 0.55 0.205 0  6.65 0.55 0 0  6.85 0 0 1  10 -1 0 0  11.41 -1 0.195 0  13 -1 0 0  13.8 0 0 1  16 0 0 1",
       "tail":"core.rear_marker","tail_x":1.16,"tail_y":0.66,"tail_z":-3.85,"brake_gain":3,
       "exhaust_x":1.27,"exhaust_y":1,"exhaust_z":-3.34,
       "track.lamps":"0 0 1.4 1 14 1 16 0",

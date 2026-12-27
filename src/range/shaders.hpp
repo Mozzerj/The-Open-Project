@@ -957,7 +957,8 @@ void main(){
     vec2 plane=(gl_FragCoord.xy-lens.xy)*(halfFovTan/lens.y);
     vec3 ray=forwardDir+rightDir*plane.x+cross(rightDir,forwardDir)*plane.y;
     vec3 world=eye+ray/gl_FragCoord.w;
-    bool terrainFace=kind>=20 && kind<32 && surfaceNormal.y>0.;
+    // Track grids (13.5) encode their fractional material in compressed.x.
+    bool terrainFace=((kind>=20 && kind<32) || (kind==13 && compressed.x>5.)) && surfaceNormal.y>0.;
     vec3 groundNormal=normalize(terrainFace ? terrainNormal : surfaceNormal);
     vec3 n=groundNormal;
     vec3 view=eye-world;

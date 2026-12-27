@@ -1003,6 +1003,7 @@ struct Mission {
         if(sky.values.contains("overcast")) paths.overcast=float(sky.number("overcast",0,1));
         paths.exposure=float(sky.number("exposure",.01,10));
         azimuth=float(sky.number("azimuth_rad",-6.29,6.29));
+        if(mission.values.contains("flare_shadows")) paths.flareShadows=flag(mission,"flare_shadows");
         presentationProfiles(c,mission,paths,*stock);
         auto& ui=c.link(mission,"interface","interface");
         constexpr const char* labels[]={"head","eyes","radio","compass","jacket","carrier","ruck"};
@@ -1016,7 +1017,7 @@ struct Mission {
         x=float(mission.number("spawn_x",-100000,100000)); z=float(mission.number("spawn_z",-100000,100000));
         heading=float(mission.number("heading_rad",-6.29,6.29));
         static const std::map<std::string,Scene::Layout> layouts{
-            {"flat",Scene::Layout::flat},{"grid",Scene::Layout::grid},{"depot",Scene::Layout::depot},{"range",Scene::Layout::range},
+            {"track",Scene::Layout::track},{"flat",Scene::Layout::flat},{"grid",Scene::Layout::grid},{"depot",Scene::Layout::depot},{"range",Scene::Layout::range},
             {"finland",Scene::Layout::finland},{"island",Scene::Layout::island}};
         auto key=w.require("layout");
         check(layouts.contains(key),world+" unsupported layout "+key);
@@ -1057,7 +1058,13 @@ struct Mission {
             paths.surveyRevision=plan.revision;
             if(paths.forestry) paths.channel=float(w.number("channel_x",-450,450));
         }
-        bool winter=(key=="island" && (paths.forestry || paths.regional)) || key=="finland";
+        if(key=="track") {
+            auto n=[&](const char* k,float lo,float hi){return float(w.number(k,lo,hi));};
+            paths.track=std::make_shared<Track>(Track{n("road_half_m",1,10),n("bend_m",-15,15),
+                n("rut_m",0,.4f),n("snow",0,1),n("relief_m",0,2),w.integer("extent_m",32,160),unsigned(paths.seed)});
+            setting(w,"visibility_m",paths.visibilityMetres,10,1000000);
+        }
+        bool winter=key=="track" || (key=="island" && (paths.forestry || paths.regional)) || key=="finland";
         if(winter) {
             auto& forest=c.link(w,"forest","vegetation");
             constexpr const char* species[]={"spruce_tree","pine_tree","birch_tree","snag"};
@@ -1280,6 +1287,7 @@ struct Mission {
 struct Library {
     Catalog catalog;
     std::map<std::string,Mission> missions;
+    std::map<std::string,std::shared_ptr<const Mission>> backgrounds;
     std::map<std::string,Assembly> assemblies;
     // Bench-only assemblies exercise damage before a mobility provider exists.
     std::map<std::string,std::shared_ptr<const VehicleSpec>> benches;
@@ -1327,6 +1335,17 @@ struct Library {
             auto kind=r.get("kind");
             if(kind=="mission") {
                 if(r.get("preset_only")=="true" && r.source("preset_only")==id) continue;
+                if(r.values.contains("background") && flag(r,"background")) {
+                    if(visuals) {
+                        auto m=std::make_shared<Mission>(catalog,r,equipment,visuals);
+                        check(!m->campaignSlots && !m->actors && r.get("network_slots").empty() &&
+                              m->layout==Scene::Layout::track && m->fleet.size()<=1,
+                              id+" background requires a local track, at most one vehicle, no actors, network slots or saves");
+                        m->lock=lock;
+                        backgrounds.emplace(id,std::move(m));
+                    }
+                    continue;
+                }
                 auto config=r;
                 if(id==online && !r.get("network_roster").empty()) {
                     config.values["roster"]=r.require("network_roster");

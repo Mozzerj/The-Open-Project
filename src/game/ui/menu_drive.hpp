@@ -4,6 +4,7 @@
 #include "sequence.hpp"
 #include "../../range/vehicle.hpp"
 #include <stop_token>
+#include <chrono>
 
 namespace top::range::backdrop {
 struct Drive {
@@ -11,29 +12,41 @@ struct Drive {
     std::vector<infantry::Frame> poses;
     std::vector<Sample> samples;
 
-    void record(Truck& prop,const Key& spawn,const Path& controls,std::vector<std::array<Vec,3>> triangles,std::stop_token stop) {
-        World road{flatTerrain};
-        road.roadMesh=std::move(triangles);
+    void record(const World& road,int ticks,Path& camera,std::stop_token stop) {
+        content::check(bool(road.script),"Background mission needs a script");
+        MissionScript script;
+        PresentationInput controls{};
+        controls.mounted=road.vehicles;
         VehiclePhysics fleet;
-        fleet.enabled=true;
+        fleet.enabled=road.vehicles;
         auto& v=fleet.truck;
-        v=Truck(prop.type,spawn.position,prop.definition,spawn.yaw);
-        v.body.pose=v.body.pose.pitch(spawn.pitch);
-        v.panels={};
-        int ticks=int(std::round(controls.keys.back().time*100));
-        poses.reserve((ticks+1)*(1+v.wheels.size()));
-        samples.reserve(ticks+1);
-        size_t j=0;
+        if(road.vehicles) {
+            v=road.initialVehicle;
+            v.panels={};
+            poses.reserve((ticks+1)*(1+v.wheels.size()));
+            samples.reserve(ticks+1);
+        }
+        auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
         for(int i=0;i<=ticks;++i) {
+            if((i&31)==0 && std::chrono::steady_clock::now()>deadline)
+                throw std::runtime_error("Background mission exceeded preparation budget");
             if(stop.stop_requested()) return;
-            while(j+1<controls.keys.size() && std::round(controls.keys[j+1].time*100)<=i) ++j;
-            auto p=controls.keys[j].position;
+            auto p=road.vehicles?v.body.pose.o:road.start;
+            script.advance(*road.script,{double(i),p.x,p.y,p.z,0,road.vehicles?v.host:0,
+                                         road.vehicles?&fleet:nullptr,nullptr,&controls});
+            content::check(!script.commands && script.routes.empty(),"Background mission cannot issue gameplay orders");
+            if(controls.cameraChanged) {
+                camera.keys.push_back({i*.01f,{controls.x,controls.y,controls.z},controls.yaw,controls.pitch});
+                controls.cameraChanged=false;
+            }
+            if(!i) content::check(!camera.keys.empty(),"Call mission.camera on start");
+            if(!road.vehicles) continue;
             DriveInput input{};
             input.ignition=input.parking=i==0;
-            input.reverse=p.x<0;
-            input.throttle=std::max(0.f,p.x);
-            input.steer=p.y;
-            input.brake=p.z;
+            input.reverse=controls.throttle<0;
+            input.throttle=std::max(0.f,controls.throttle);
+            input.steer=controls.steer;
+            input.brake=controls.brake;
             fleet.step(road,input,{});
             poses.push_back(v.body.pose);
             int contacts=0;

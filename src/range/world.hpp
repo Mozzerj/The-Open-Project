@@ -6,6 +6,7 @@
 #include "mission_script.hpp"
 #include "traversal.hpp"
 #include "forest.hpp"
+#include "track_world.hpp"
 #include "landmarks.hpp"
 #include <span>
 #include <vector>
@@ -20,6 +21,7 @@ struct Terrain {
     const Landmarks* landmarks{};
     Snapshot snapshot{};
     const SoilMap* surveyBed{};
+    const Track* track{};
 
     template<class F> void nearby(Vec p,F emit) const {
         BindingScope scope(snapshot ? snapshot : installed);
@@ -35,6 +37,7 @@ struct Terrain {
     }
     float ground(float x, float z) const {
         BindingScope scope(snapshot ? snapshot : installed);
+        if(track) return track->sample(x,z).y;
         if(soil && soil->area.contains(x,z)) return soil->ground(x,z);
         int i = int(std::floor(x/2))*2, j = int(std::floor(z/2))*2;
         float a = (x-i)/2, b = (z-j)/2;

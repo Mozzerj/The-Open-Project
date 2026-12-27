@@ -18,79 +18,69 @@ scene, live playback, motion on, 83% per dimension, 30 updates/s and 30%
 ambience. The sheet of controls stays at window resolution. Turn Live scene
 off for the still alone. Disable Motion to hold the authored still_s pose. The global
 mute also silences the menu. Returning from a browser resumes the same view. Switching scenes or launching a mission releases it.
-No preview owns a session, mission scripts, save or AI.
+The local worker runs the mission script while recording. It never starts
+networking, a playable character, AI, a campaign or persistent storage.
 
-## Authoring
+## Authoring a background mission
 
-Copy winter_track from [the stock manifest](../assets/package.json) into the
-definitions of a normal local package. Use a distinct ID, declare the core
-dependency for borrowed resources and enable the package in Content. Reload
-packages and select the ID in Settings. A scene uses the same record links
-as other package definitions. Use a resource for the preview (WIC-readable,
-up to 4096 pixels per dimension), terrain atlas and tree set. For an empty road omit the vehicle, its tracks, tail and bursts. The included JPEG is a Vulkan frame
-without UI. No frame readback runs during normal menu playback.
+Start with [the manifest](../assets/package.json) and
+[Winter Ambush](../assets/scripts/winter_ambush.js). Use an enabled local
+package with a unique ID. Put this manifest and a watch.js file together.
 
-This first environment is a bounded track preset. Its surface is presentation
-geometry, independent of a playable map. Trees, tyre placement and vegetation
-sample the same height function. Road width is a half-width in metres.
-The seed controls distribution. Extent spans 32–160 m forward. Snow, wind,
-overcast and idle are fractions. Flakes are limited to 4096. The optional
-overcast field on game environments also enables the cloud shader. The
-stock scenery does not alter Meridia, gameplay contact or persistent ruts.
-
-Tracks are whitespace-separated keys in seconds. Start at zero, increase
-strictly and stay within loop_s. A maximum of 64 keys per track is allowed.
-Camera, vehicle and person keys use time, x, y, z, yaw and pitch in metres
-and radians. The person uses a root position and yaw. The vehicle uses a
-body position. Its wheels follow the terrain. Light multiplies exposure.
-Wind and motor drive audio, motor also controls exhaust. These three tracks
-use time and a fraction. Playback interpolates linearly, holds the last key
-then wraps. Repeat the opening pose at the end for a seamless moving shot.
-
-### Recorded driving
-
-Set one track.vehicle key for the spawn, with the chassis facing local +Z.
-Give track.drive two to 64 rows of four values. These can also come from
-the same sequence script as any other track.
-
-| Value | Meaning |
-|---|---|
-| Seconds | Start at zero. Use distinct 10 ms ticks up to the lesser of 60 s and loop_s. |
-| Pedal | 0 to 1 for throttle, or −1 to hold the standard reverse control |
-| Steering | −1 to 1 |
-| Brake | 0 to 1 |
-
-Hold each input until the next row. The last row ends recording and its pose
-holds until the loop restarts. Allow time to settle, stop and clear the camera.
-For example, this starts on the brake, drives straight and stops.
-
-```js
-track("drive", [[0,0,0,1],[1,.4,0,0],[4,0,0,1],[6,0,0,1]])
+```json
+{
+  "id":"watch","version":"1","requires":{"core":"1"},
+  "definitions":{
+    "program":{"kind":"resource","path":"watch.js"},
+    "dawn":{"preset":"core.winter_track","name":"Daybreak","hour":7,
+            "script":"watch.program","burst.01":"","burst.02":"","burst.03":""}
+  }
+}
 ```
 
-The loader starts the selected vehicle with closed doors and releases the
-parking brake. VehiclePhysics steps at 100 Hz on the track triangles, including
-the shoulders and an 18 m run-up behind the camera. Stay on the track.
-Trees, loose scenery and the appearance of snow and mud supply no obstacle
-or soft-soil simulation here. No mission or persistent map is loaded.
-Wheel motion, suspension and steering replay from the same samples used to
-locate the body for impact tests. Recheck the drive after changing the chassis,
-terrain or solver. Without track.drive, ordinary pose tracks still work.
-
-Optional track.lamps scales headlamp and rear lamp power. Link tail to a
-streak emitter and set tail_x, tail_y, tail_z in local metres, mirrored at
-±X. Set brake_gain from 1 to 10. Set exhaust_x, exhaust_y, exhaust_z to
-the outlet. Recorded RPM scales the motor envelope for audio and exhaust.
-
-An optional sequence resource links a local JavaScript file. It runs once
-in a separate QuickJS context with no game or host bindings. It emits keys
-that replace matching tracks, with the same validation. Limits are 64 KiB
-of source and output each, 8 MiB heap and a 100 ms interrupt deadline.
-
 ```js
-track("motor", [[0, .4], [50, .65], [100, .4]])
-track("wind", [[0, .2], [60, .5], [100, .2]])
+mission.onStart(() => {
+    mission.camera(-3, 1.6, 0, 0.13, -0.05);
+    mission.drive(0, 0, 1);
+    mission.after(1, () => mission.drive(0.4, 0, 0));
+    mission.after(6, () => mission.drive(0, 0, 1));
+});
 ```
+
+Reload packages and select watch.dawn in Settings. Replace the preview
+resource with a matching still. Old menu_scene records and standalone track()
+scripts need migration. Inherit the new mission preset, move world properties
+to a world record, lighting to an environment and use mission callbacks for
+the camera and driver. The source files are never converted in place.
+
+- A mission with background enabled uses the ordinary loadout, character,
+  environment, world and script links. The browser lists it only as a
+  background. Disable campaign_slots, actors and network_slots. The first
+  supported world layout is track with zero or one vehicle. A playable mission
+  can use the same world. The local track is independent of Meridia.
+- Declare a loop of 1–60 seconds in loop_s. Optional record_s ends simulation
+  earlier and holds the last pose. Recording runs at 100 Hz with a five-second
+  worker budget for script and driving. Script modules, event handlers, timers
+  and limits use the regular MissionScript VM. Unsupported controls throw.
+  No AI routes, atmosphere commands, saved variables or gameplay orders.
+- Call mission.camera(x,y,z,yaw,pitch) on start. Coordinates use metres,
+  angles use radians. Further camera samples interpolate between timestamps.
+  Call mission.drive(pedal,steering,brake) to hold controls. Use 0–1 throttle
+  or −1 for reverse, −1 to 1 steering and 0–1 brake. Both methods require a
+  recording host. The vehicle starts with closed doors and the brake held.
+- The world selects the vehicle, X/Z spawn, yaw, vegetation, materials and road
+  profile. The road has 18 m of run-up behind the camera. Stay on the road.
+  The collision strip includes shoulders. Decorative rocks and trees lack
+  collision. Mud appearance alone does not create a deformable soil simulation.
+- The environment supplies exposure, azimuth, wind, cloud and snow. Calendar
+  profiles sample their initial conditions. The background does not advance
+  seasonal water storage. For fixed weather, snowflakes sets a repeating shower.
+  Optional track.light, track.lamps, track.motor and track.wind envelopes use
+  seconds and a fraction. Start at zero and increase up to 64 keys. track.person
+  uses seconds, XYZ, yaw and pitch for a presentation figure.
+- Link tail to a streak emitter. Set tail_x, tail_y, tail_z in local metres
+  mirrored at ±X and brake_gain from 1 to 10. Set exhaust_x, exhaust_y and
+  exhaust_z at the outlet. RPM scales the engine and exhaust envelope.
 
 ## Timed lighting and fire
 
@@ -122,9 +112,10 @@ These fields use the same catalogue compiler as the stock scene.
   speed_mps for travel and a streak emitter for the tracer. Set tick to the
   first target arrival and interval_ticks to the spacing. Both use 100 ticks/s.
   Each XYZ triple in aim is a vehicle-local target in metres. Positive Z
-  points forward. One ray per round at load time tests the vehicle's shape
-  at arrival. A miss continues 20 m. Choose clear lines of fire as scenery
-  only occludes the rendered streak. No ballistics, AI, damage or saves run.
+  points forward. The regular projectile integrator tests the vehicle and road
+  at 100 Hz until contact or expiry. Gravity and the body's actual movement
+  can shift the hit time. Impacts emit sounds and effects without persistent
+  damage. Decorative foliage does not intercept shots.
 - Set volume from 0 to 2 and echo_m from 0 to 500 for the extra reflected
   sound path. Zero disables the echo. The regular mixer handles stereo
   location, propagation delay, air absorption and impact sounds.
@@ -161,6 +152,20 @@ Disable a faulty local package through Content. Existing saves are unaffected.
 Use `build/menu_vulkan 1920 1 capture 0 5.85 6.84 8.05 8.19 12.3 19 20`
 to capture the loop in increasing time order. Frame numbers start at zero in
 build/shot-*.ppm. Frame 4 supplies the still. The player never runs this tool.
+
+### Mission recorder versus 290ae65
+
+Two local runs per version, 640×360, GCC -O1, Mesa llvmpipe LLVM 19.1.7.
+Same eight sample times listed above. For the five lit samples per run the
+median waited render time was 362.7 ms before and 353.0 ms after. Readiness
+ranged from 2.34–2.89 s before and 2.35–2.41 s after. Peak process RSS was
+473–474 MiB before and 474–490 MiB after. These short software-renderer runs
+do not establish a hardware speedup. The 1080p impact used 72 calls in both
+versions, with 1,083,482 and 1,083,484 triangles respectively. The new loop
+retained seven contacts from eleven rounds. Compare 14.05 s for the smooth
+track under headlights. Mesh silhouettes and angular stones are unchanged.
+
+### Previous input recording
 
 On the recorded drive based on adf22a2, the Linux GCC -O1 scene constructor
 including scenery and physics took 266 ms in one local run before renderer

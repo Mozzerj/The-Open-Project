@@ -1,11 +1,10 @@
-// Presentation and Creator previews use the same bounded, metre-scale terrain.
-// The stock terrain atlas supplies snow, dirt and wetness. No collision world,
-// player, survey pages or gameplay random stream is needed to build the mesh.
+// Scene builds bounded track worlds for playable and background missions.
+// Wheel contact triangles and the visible road use identical samples.
 #pragma once
-#include "../../range/forest.hpp"
+#include "forest.hpp"
 #include <stop_token>
 
-namespace top::range::backdrop {
+namespace top::range {
 struct Track {
     float width,bend,rut,snow,relief;
     int distance;

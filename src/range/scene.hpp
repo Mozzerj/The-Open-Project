@@ -199,7 +199,7 @@ struct Scene : Shapes<SceneOutput> {
     }
     struct Empty {};
     explicit Scene(Empty) {}
-    enum class Layout { depot,range,grid,finland,island,flat };
+    enum class Layout { depot,range,grid,finland,island,flat,track };
     // A clear firing line. Only the striped plate has the effects material.
     void rangeBay() {
         // A physical supply case just left of the firing line.
@@ -509,9 +509,20 @@ struct Scene : Shapes<SceneOutput> {
         }
         world.forest=trees;
     }
-    explicit Scene(Layout layout=Layout::depot,bool draw=true)
-        : world(layout==Layout::flat ? flatTerrain : layout==Layout::island ? island::surface() : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
-        populate(layout,draw);
+    explicit Scene(Layout layout=Layout::depot,bool draw=true,std::stop_token stop={})
+        : world(layout==Layout::flat || layout==Layout::track ? flatTerrain : layout==Layout::island ? island::surface() : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
+        if(layout==Layout::track) {
+            if(!assets().track) throw std::runtime_error("Missing track world profile");
+            auto track=*assets().track;
+            auto trees=std::make_shared<std::vector<Tree>>();
+            world.terrain.track=assets().track.get();
+            world.terrain.limit=float(track.distance);
+            track.build(mesh,*trees,stop,&world.roadMesh);
+            if(stop.stop_requested()) return;
+            world.forest=trees;
+            for(auto& t:world.roadMesh) collision.triangle(t[0],t[1],t[2]);
+            if(!draw) Mesh{}.swap(mesh);
+        } else populate(layout,draw);
         collision.seal();
     }
     void populate(Layout layout,bool draw) {

@@ -583,6 +583,29 @@ struct SurfaceData {
                 else staging[j]={v,n};
             }
         }
+        if constexpr(std::is_same_v<V,Vertex>) smoothTrack();
+    }
+    // Graded track grids share the same smooth shading as regional pages.
+    // Accumulate once per grid corner during upload, never on a redraw.
+    void smoothTrack() {
+        if(staging.empty() || staging.front().source.material!=13.5f) return;
+        size_t end=0,width=0;
+        while(end+5<staging.size() && staging[end].source.material==13.5f) {
+            if(staging[end].source.pos.z==staging.front().source.pos.z) ++width;
+            end+=6;
+        }
+        if(!width || end%(6*width)) return;
+        std::vector<Vec> sums((width+1)*(1+end/(6*width)));
+        auto visit=[&](auto action) {
+            for(size_t i=0;i<end;i+=6) {
+                size_t a=i/6+i/(6*width),b=a+1,c=b+width+1,d=c-1;
+                size_t j=i;
+                for(size_t k:{a,b,c,a,c,d}) action(staging[j++],sums[k]);
+            }
+        };
+        visit([](const LitVertex& v,Vec& sum){sum=sum+v.normal;});
+        for(auto& n:sums) n=infantry::unit(n);
+        visit([](LitVertex& v,Vec n){v.normal=n;});
     }
     // Regional terrain emits ACB, ADC. Only B and D need distinct flat
     // normals. Rotate triangles so the correct corner provokes each face.

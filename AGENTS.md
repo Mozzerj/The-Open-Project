@@ -11,6 +11,14 @@ Read [Master Design v2](docs/MASTER_DESIGN.md) first. Latest explicit owner corr
 - Simulate the behaviour that matters to gameplay using the least computationally expensive method that achieves the required result. Define the outcomes first, then verify them and measure total cost on representative workloads. Apply this across the engine, game and public systems. Preserve fairness, persistence and shared authority. Discuss changes to agreed behaviour before implementation.
 - Examine performance down to small recurring costs. Start with redundant work, allocation, copying, data locality, compact sparse state, shared definitions, incremental updates and streaming. Measure before adding parallelism, SIMD, GPU work or complexity. Check total cost including contention, spikes, memory and I/O against the workloads in §2. Report equivalent completed work, settings, revision, hardware and regressions. Preserve correctness and fairness. Never infer target hardware performance from a proxy.
 
+## Background missions
+
+Use the public mission compiler, sandboxed mission API, world builders,
+lighting, vehicle physics and projectile queries for background missions.
+No separate menu implementations of simulation, terrain, scripting or
+lighting. Keep the menu host limited to presentation, bounded recording and
+playback. Never connect a background to a session, save or network endpoint.
+
 ## GPU residency
 
 Keep reusable resources resident within measured budgets. Upload only new or changed information where practical. Reconstruct predictable data when it reduces measured total cost. Distinguish CPU writes, device copies, GPU reads and waits. Preserve identical content paths for stock and mod packages and keep authoritative simulation independent of rendering hardware.

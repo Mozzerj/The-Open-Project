@@ -50,7 +50,7 @@ struct Playback {
         auto& seq=scene->sequence;
         auto frame=scene->frame(t,motion);
         float power=frame.lamps.count?frame.lamps.vectors[0][3]:0;
-        bool fixed=reuse && seq.camera.keys.size()==1 && seq.light.keys.size()<=1 && power==cachedPower && !scene->person &&
+        bool fixed=reuse && scene->spec.mission->rate==0 && seq.camera.keys.size()==1 && seq.light.keys.size()<=1 && power==cachedPower && !scene->person &&
                    frame.fx.lights.empty() && (!cachedPose || cachedPose==frame.rigidRevision);
         renderer->draw(frame,w,h,fixed);
         cachedPose=frame.rigidRevision;

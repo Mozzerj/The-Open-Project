@@ -143,10 +143,10 @@ struct Background {
         else for(size_t i=0;i<choices.size();++i) if(choices[i].id==prefs.scene) selected=i;
         still.read(choices[selected].preview);
     }
-    void discover(const content::Catalog& catalog,gpu::Device* device) {
+    void discover(const data::Library& library,gpu::Device* device) {
         choices.clear();
-        for(auto& [id,r]:catalog.records) if(r.get("kind")=="menu_scene") {
-            try {choices.emplace_back(catalog,r);}
+        for(auto& [id,r]:library.backgrounds) {
+            try {choices.emplace_back(library,id);}
             catch(const std::exception& e){std::ofstream("build/menu.log",std::ios::app)<<id<<": "<<e.what()<<'\n';}
         }
         select(device);

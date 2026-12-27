@@ -229,16 +229,9 @@ public:
             count=Headlamps::capacity;
         }
         for(size_t i=0;i<count;++i) lamps.add(*sources[i].car);
-        Vec flow=assets().wind;
-        if(soil && soil->weather.layout) {
-            lighting.conditions(soil->weather);
-            auto air=soil->weather.air(eye.x,eye.z);
-            flow={air.windX,0,air.windZ};
-            lighting.exposure*=1-.2f*air.cloud;
-        }
+        Vec flow=lighting.environment(soil?&soil->weather:nullptr,eye,assets().wind);
         lighting.waves={float(std::fmod(contacts.tick*.01*assets().ripple,2*std::numbers::pi)),assets().waterAbsorption,assets().foam};
         lighting.azimuth=world.daylight.azimuth;
-        lighting.exposure*=assets().exposure;
         const island::Pages* scenery=nullptr;
         if(landscape) {
             float zoom=p.observing ? Player::zoom : 1+p.sightAlignment()*.55f;
@@ -253,7 +246,9 @@ public:
         if(flight) flight->streaks(streak);
         for(auto& t:others) streak(t);
         drawAir(particles,contacts,eye,flow,vehicle,extras);
-        if(soil) particles.snowfall(soil->weather,eye,contacts.tick,assets().snowflakes);
+        if(soil && soil->weather.layout) particles.snowfall(soil->weather,eye,contacts.tick,assets().snowflakes);
+        else if(contacts.stream && assets().snowflakes) particles.ambientSnow(p,contacts.tick*.01f,20,assets().snowflakes);
+        lighting.finish(particles,eye,assets().exposure,assets().flareShadows);
         workStats.prepare=millisecondsSince(beginPrepare);
         ScopeTime timer{workStats.record};
         active->draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,

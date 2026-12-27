@@ -15,7 +15,7 @@ namespace {
 // Keep scheduling on the simulation clock. Startup handlers can register more
 // timers without mutating the set being dispatched during the current tick.
 constexpr char bootstrap[]=R"JS(
-((saved,initialTick,campaign,inspect,air) => {
+((saved,initialTick,campaign,inspect,air,present) => {
   "use strict";
   for (const key of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"])
     delete globalThis[key];
@@ -109,6 +109,8 @@ constexpr char bootstrap[]=R"JS(
       values[key]=parse(copy);
       changed=true;
     },
+    camera(x,y,z,yaw,pitch) { return present(x,y,z,yaw,pitch); },
+    drive(pedal,steer,brake) { return present(pedal,steer,brake); },
     onStart(fn) { add(events,{type:"start",fn}); },
     onScore(fn) { add(events,{type:"score",fn}); },
     emitSmoke(x,y,z,type="smoke") {
@@ -240,6 +242,26 @@ struct MissionScript::Engine {
     const VehiclePhysics* fleet{};
     const AirState* atmosphere{};
     std::vector<AirCommand>* pending{};
+    PresentationInput* presentation{};
+    static JSValue present(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
+        auto p=static_cast<Engine*>(JS_GetContextOpaque(ctx))->presentation;
+        if(!p || (argc!=3 && argc!=5)) return JS_ThrowTypeError(ctx,"Requires a background mission update");
+        double v[5]{};
+        for(int i=0;i<argc;++i)
+            if(!JS_IsNumber(argv[i]) || JS_ToFloat64(ctx,v+i,argv[i])<0 || !std::isfinite(v[i]) || std::abs(v[i])>100000)
+                return JS_ThrowRangeError(ctx,"Expected finite presentation controls");
+        if(argc==3) {
+            if(!p->mounted) return JS_ThrowTypeError(ctx,"No vehicle in background mission");
+            if((v[0]<0 && v[0]!=-1) || v[0]>1 || std::abs(v[1])>1 || v[2]<0 || v[2]>1)
+                return JS_ThrowRangeError(ctx,"Invalid pedal, steering or brake");
+            p->throttle=float(v[0]); p->steer=float(v[1]); p->brake=float(v[2]);
+        } else {
+            if(std::abs(v[4])>1.55) return JS_ThrowRangeError(ctx,"Invalid camera pitch");
+            p->x=float(v[0]); p->y=float(v[1]); p->z=float(v[2]);
+            p->yaw=float(v[3]); p->pitch=float(v[4]); p->cameraChanged=true;
+        }
+        return JS_TRUE;
+    }
     static JSValue air(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
         auto& vm=*static_cast<Engine*>(JS_GetContextOpaque(ctx));
         auto& r=assets().emitters.air;
@@ -337,8 +359,9 @@ struct MissionScript::Engine {
         JS_SetContextOpaque(ctx,this);
         Value inspectFn{ctx,JS_NewCFunction(ctx,inspect,"vehiclePart",2)};
         Value airFn{ctx,JS_NewCFunction(ctx,air,"atmosphere",4)};
-        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v,airFn.v};
-        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,5,args);
+        Value presentFn{ctx,JS_NewCFunction(ctx,present,"presentation",5)};
+        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v,airFn.v,presentFn.v};
+        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,6,args);
         if(JS_IsException(dispatch)) fail(program);
         Value module{ctx,JS_Eval(ctx,program.source.c_str(),program.source.size(),"main.js",JS_EVAL_TYPE_MODULE)};
         if(JS_IsException(module.v)) fail(program);
@@ -365,10 +388,12 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     JSValue args[]={JS_NewFloat64(ctx,in.tick),JS_NewFloat64(ctx,in.x),JS_NewFloat64(ctx,in.y),
                     JS_NewFloat64(ctx,in.z),JS_NewInt32(ctx,in.score),JS_NewInt32(ctx,in.vehicle)};
     vm.fleet=in.fleet;
+    vm.presentation=in.presentation;
     pendingAir.clear();
     vm.atmosphere=in.air; vm.pending=&pendingAir;
     Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,6,args)};
     vm.fleet=nullptr;
+    vm.presentation=nullptr;
     vm.atmosphere=nullptr; vm.pending=nullptr;
     if(JS_IsException(result.v)) vm.fail(program);
     if(JS_IsJobPending(vm.rt)) throw std::runtime_error(program.name+" - unsupported asynchronous callback");
@@ -417,43 +442,5 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
         routes[uint32_t(id)]=std::move(route);
     }
     commands=flags;
-}
-}
-
-namespace top::range {
-// Evaluate only once on the loading worker. No native callbacks, module
-// loader, clock, gameplay bindings or storage. Parse the resulting tracks
-// through the same range checks as authored data before showing anything.
-std::string sceneTracks(const std::string& source) {
-    if(source.size()>65536) throw std::runtime_error("Scene script too large");
-    std::unique_ptr<JSRuntime,decltype(&JS_FreeRuntime)> runtime(JS_NewRuntime(),JS_FreeRuntime);
-    auto rt=runtime.get();
-    if(!rt) throw std::bad_alloc();
-    JS_SetMemoryLimit(rt,8*1024*1024);
-    JS_SetMaxStackSize(rt,256*1024);
-    JS_SetCanBlock(rt,false);
-    auto deadline=Clock::now()+std::chrono::milliseconds(100);
-    JS_SetInterruptHandler(rt,[](JSContext*,void* data){
-        return int(Clock::now()>*static_cast<Clock::time_point*>(data));
-    },&deadline);
-    std::unique_ptr<JSContext,decltype(&JS_FreeContext)> context(JS_NewContext(rt),JS_FreeContext);
-    auto ctx=context.get();
-    if(!ctx) throw std::bad_alloc();
-    auto code=std::string(R"JS((function(){
-        "use strict";
-        for(const name of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"]) delete globalThis[name];
-        delete Math.random;
-        const tracks=Object.create(null);
-        function track(name,keys){tracks[name]=keys.flat().join(" ");}
-)JS")+source+"\nreturn JSON.stringify(tracks);})()";
-    Value result{ctx,JS_Eval(ctx,code.data(),code.size(),"scene.js",JS_EVAL_TYPE_GLOBAL)};
-    if(!JS_IsString(result.v)) throw std::runtime_error("Scene script failed or exceeded budget");
-    size_t len=0;
-    auto text=JS_ToCStringLen(ctx,&len,result.v);
-    if(!text) throw std::runtime_error("Invalid scene track result");
-    std::string out(text,std::min<size_t>(len,65536));
-    JS_FreeCString(ctx,text);
-    if(len>65536) throw std::runtime_error("Too much scene data");
-    return out;
 }
 }

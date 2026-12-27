@@ -17,8 +17,11 @@ Loading. Keep controls at native resolution, independent of background quality
 and rate. Use the same bounds for selection and drawing.
 A fixed camera is the default. Allow authored movement and a motion switch.
 Continue behind small pages, pause behind large browsers and when inactive.
-Keep scene playback separate from simulation and release it before starting a
-mission. The first [live composition](MENU_SCENES.md) is Winter Ambush.
+Compile backgrounds as local missions with the same public packages,
+world builders, mission scripting runtime, environment, vehicle solver and
+projectile queries as gameplay. Record only what presentation needs, release
+the simulation before playback and retire the recorder before launch.
+Keep backgrounds out of Play, multiplayer, campaigns and persistent state. The first [live composition](MENU_SCENES.md) is Winter Ambush.
 Use a fixed roadside view of a blue-grey winter night. The carrier passes
 from behind the camera towards the bend under headlights. A distant white
 flare lights the forest. Short bursts strike and miss the armour. The carrier

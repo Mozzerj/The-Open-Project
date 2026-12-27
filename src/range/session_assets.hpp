@@ -12,7 +12,9 @@
 
 namespace top::range {
 // A world and its streaming jobs pin the same immutable resource selection.
+struct Track;
 struct SessionAssets {
+    std::shared_ptr<const Track> track;
     std::vector<SessionAssets> fleet;
     std::string terrain="assets/terrain.rgb",trees="assets/trees/",survey="assets/maps/meridia.map";
     std::string vehicle="assets/vehicles/btr80.mesh";
@@ -49,6 +51,7 @@ struct SessionAssets {
     std::array<std::string,7> labels{"Helmet","Goggles","Radio","Compass","Uniform","Vest","Backpack"};
     std::array<unsigned,8> palette{0xf3f4ee,0xced1ca,0xe5e8d9,0xa6aaa6,0x101518,0x121718,0x384044,0x49564e};
     Vec wind{.94f,0,.21f};
+    bool flareShadows=true;
     float exposure=1,rolloff=.035f,absorption=.012f,sizeScale=1,opacityScale=1;
     float roadStart=-166,bend=5.6f,secondary=2.1f,extension=3,ditch=.41f,rut=.085f,streamWidth=24;
     float minScale=.68f,maxScale=1.25f,youngScale=.38f;

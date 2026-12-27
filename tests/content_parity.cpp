@@ -42,9 +42,12 @@ int main() {
         fs::path root;
         ~Cleanup(){std::error_code error; fs::remove_all(root,error);}
     } cleanup{dir};
+    std::ofstream(dir/"park.js")<<"mission.onStart(()=>{mission.camera(2,2,1,0,0);mission.drive(0,0,1);});";
     std::ofstream(dir/"copy.json")<<R"({
         "id":"copy","version":"1","requires":{"core":"1"},
         "definitions":{
+            "parkcode":{"kind":"resource","path":"park.js"},
+            "park":{"preset":"core.winter_track","script":"copy.parkcode"},
             "salvo":{"preset":"core.incoming","tick":1812,"aim":"0 0 0"},
             "preview":{"preset":"core.winter_track","burst.01":"copy.salvo","burst.02":"","burst.03":"","headlights":false},
             "team":{"preset":"core.team","member.03.id":77,"member.03.behaviour":"guard",
@@ -156,24 +159,26 @@ int main() {
     data::Library library("assets/package.json",dir);
     {
         auto& catalog=library.catalog;
-        backdrop::Definition demo(catalog,catalog.lookup("copy.preview","menu_scene"));
+        backdrop::Definition demo(library,"copy.preview");
         check(!demo.headlights && demo.bursts.size()==1 && demo.bursts[0].targets.size()==1 &&
               demo.bursts[0].tick==1812 && demo.art.emitters.launches.size()==1,"Inherited menu events");
         backdrop::Scene preview(demo);
         {BindingScope scope(preview.pin); preview.frame(8.5f);}
         check(preview.prop.body.pose.o.z<-10 && preview.drive.samples.size()==1601,"Mod drive recording");
-        auto tracks=demo.tracks;
-        tracks["drive"]="0 0 0 1  1 0 0 1";
-        demo.tracks=tracks;
-        backdrop::Scene parked(demo);
+        check(!library.missions.contains("copy.preview"),"Background visible in Play");
+        backdrop::Scene parked({library,"copy.park"});
         {BindingScope scope(parked.pin); parked.frame(8.5f);}
-        check(parked.prop.body.pose.o.z>8,"Override must control physics");
-        for(auto invalid:{"0 2 0 0 1 0 0 0","0 0 0 1 0.001 0 0 0","0 0 0 0","0 0 0 1 1 0 0 -1"}) {
-            tracks["drive"]=invalid;
+        check(parked.prop.body.pose.o.z>8 && parked.view.camera().x==2,"Package override ignored");
+        for(auto code:{"mission.drive(2,0,0)","mission.drive(0,0,-1)","mission.camera(0,0,0,0,8)"}) {
+            PresentationInput target{};
+            target.mounted=true;
             bool rejected=false;
-            try {backdrop::Sequence sequence(tracks,"",demo.duration);}
-            catch(const std::runtime_error&) {rejected=true;}
-            check(rejected,"Invalid drive accepted");
+            try {
+                MissionScript vm;
+                vm.advance({"invalid","mission.onStart(()=>"+std::string(code)+");",{}},
+                           {0,0,0,0,0,0,nullptr,nullptr,&target});
+            } catch(const std::runtime_error&) {rejected=true;}
+            check(rejected,"Invalid presentation command accepted");
         }
         auto bad=catalog.lookup("copy.salvo","scene_burst");
         bad.values["aim"]="0 1";

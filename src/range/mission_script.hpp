@@ -8,7 +8,11 @@
 #include <string>
 
 namespace top::range {
-std::string sceneTracks(const std::string& source);
+// A recording host grants these controls for one mission dispatch only.
+struct PresentationInput {
+    bool mounted{},cameraChanged{};
+    float throttle{},steer{},brake=1,x{},y{},z{},yaw{},pitch{};
+};
 inline constexpr size_t maxProgressBytes=256*1024;
 struct MissionProgram {
     std::string name,source;
@@ -23,6 +27,7 @@ struct MissionInput {
     int score,vehicle;
     const VehiclePhysics* fleet{};
     const AirState* air{};
+    PresentationInput* presentation{};
 };
 struct MissionScript {
     struct Route {

@@ -83,6 +83,25 @@ struct EffectFrame {
     bool soft{};
     Vec flow{};
     std::vector<Light> lights;
+    // Environments without a calendar can author a repeating snow shower.
+    void ambientSnow(const Player& view,float time,float period,int budget) {
+        if(!budget) return;
+        auto frac=[](float v){return v-std::floor(v);};
+        // Integer cycle counts keep the flake pattern continuous at wrap.
+        float phase=time/period;
+        float fall=phase*std::max(1.f,std::round(period*.088f));
+        float drift=phase*std::round(period*.011f);
+        float sway=phase*6.283185f*std::round(period/6.283185f);
+        auto camera=infantry::Frame{view.camera()}.turn(view.yaw).pitch(view.pitch);
+        for(int i=1;i<=budget;++i) {
+            float depth=.8f+frac(i*.381966f)*23;
+            float a=frac(i*.7821f-fall);
+            float x=(frac(i*.32713f+drift)-.5f)*2.45f;
+            float r=.0035f+.0013f*depth;
+            Vec p=camera.point({x*depth+.26f*std::sin(i+sway), (a-.5f)*1.65f*depth,-depth});
+            particles.push_back({p,{},{},{r,r,.56f},{9,0,0}});
+        }
+    }
     // A world-aligned repeating volume stays stationary through camera
     // rotation. One bounded sprite stream serves both the lens and main view.
     void snowfall(const Weather& weather,Vec eye,std::int64_t tick,int budget) {
@@ -173,6 +192,24 @@ struct Lighting {
     }
     // At night a distant light may borrow the idle directional shadow maps.
     Vec nightCaster{};
+    Vec environment(const Weather* weather,Vec eye,Vec wind) {
+        if(!weather || !weather->layout) return wind;
+        conditions(*weather);
+        auto air=weather->air(eye.x,eye.z);
+        exposure*=1-.2f*air.cloud;
+        return {air.windX,0,air.windZ};
+    }
+    // Slot zero owns the directional shadow map on nights with a dominant flare.
+    void finish(const EffectFrame& fx,Vec eye,float gain,bool shadows) {
+        exposure*=gain;
+        nightCaster={};
+        if(!shadows || fx.brightestFlare.intensity<=0 || fx.lights.empty() || sunlight().y>=0) return;
+        auto& first=*std::max_element(fx.lights.begin(),fx.lights.end(),
+            [](auto& a,auto& b){return a.intensity<b.intensity;});
+        Vec d=first.point-eye;
+        if(first.point==fx.brightestFlare.point && d.y>0 && d.x*d.x+d.z*d.z>.01f)
+            nightCaster=infantry::unit(d);
+    }
     Vec caster() const { return nightCaster.y>0 ? nightCaster : sunlight(); }
     Vec sunlight() const {
         float a=(hour-12)*infantry::pi/12;

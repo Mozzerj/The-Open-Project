@@ -1,8 +1,8 @@
-// The preview loader samples vehicle collision once per authored round.
+// The preview loader records projectile flight against the prepared world.
 // Playback then reads immutable streaks, sound cues and normal impact events.
 #pragma once
 #include "sequence.hpp"
-#include "scenic_track.hpp"
+#include "../../range/projectiles.hpp"
 #include "../../range/effects.hpp"
 #include "../../range/sound.hpp"
 
@@ -34,19 +34,30 @@ struct Burst {
 
 struct Events {
     struct Round {
-        Vec from,to;
-        float start,end;
-        const Emission* emitter;
+        float start{},end{};
+        const Emission* emitter{};
+        std::vector<Vec> path;
+        Vec at(float time) const {
+            if(time<=start) return path.front();
+            if(time>=end) return path.back();
+            float tick=(time-start)*100;
+            size_t i=std::min(size_t(tick),path.size()-2);
+            float dt=std::min(.01f,end-start-i*.01f);
+            return infantry::blend(path[i],path[i+1],saturate((tick-i)*.01f/dt));
+        }
     };
     struct Sound { float time; Cue cue; Vec at; float level,echo; };
     std::vector<Round> rounds;
     std::vector<Impact> contacts;
     std::vector<Sound> sounds;
     Effects effects;
+    Vec flow{};
     std::uint64_t stream=1;
     int previous=-1;
     float lastAudio=-1;
-    void prepare(std::span<const Burst> bursts,Truck& prop,auto place) {
+    void prepare(std::span<const Burst> bursts,Truck& prop,const top::range::Scene& stage,auto place) {
+        Queries queries{stage.world,stage.collision,{},{},&prop};
+        Projectiles shots;
         for(auto& b:bursts) {
             int tick=b.tick;
             for(auto aim:b.targets) {
@@ -55,23 +66,34 @@ struct Events {
                 float distance=infantry::length(delta);
                 content::check(distance>.01f,"Scene shot starts at its target");
                 auto dir=delta*(1/distance);
-                Vec normal;
-                int part=0;
-                float hit=prop.trace(b.source,dir,distance+20,0,part,&normal);
-                float end=tick*.01f,start=end-distance/b.speed;
-                content::check(start>=0,"Scene shot starts before loop");
-                float length=hit<0 ? distance+20 : hit;
-                Vec target=b.source+dir*length;
-                if(hit>=0) {
-                    start=end-hit/b.speed;
-                    content::check(start>=0,"Impact before loop");
-                    ContactFace face;
-                    bool metal=vehicleContact(face,prop,part,target,normal);
-                    contacts.push_back({target,metal?Surface::steel:Surface::ordinary,0,tick,dir*b.speed,normal,face});
-                    sounds.push_back({end,metal?Cue::ring:Cue::thud,target,b.volume,0});
+                auto& r=rounds.emplace_back();
+                r.emitter=&b.tracer;
+                r.start=tick*.01f-distance/b.speed;
+                content::check(r.start>=0,"Scene shot starts before loop");
+                sounds.push_back({r.start,Cue::shot,b.source,b.volume,b.echo});
+                // Replay the actual 100 Hz flight. The moving armour and
+                // road participate in the same nearest-contact query as play.
+                auto index=shots.next;
+                shots.launch(b.source,dir*b.speed,Ammo::tracer,RoundSource::incoming);
+                auto& shot=shots.rounds[index];
+                r.path.push_back(b.source);
+                while(shot.ticks) {
+                    float time=r.start+(r.path.size()-1)*.01f;
+                    place(time+.01f);
+                    bool impact=false;
+                    shots.tick(queries,[&](Hit hit,Vec target,Vec velocity,Vec) {
+                        impact=true;
+                        r.end=time+std::min(.01f,hit.distance/infantry::length(velocity));
+                        r.path.push_back(target);
+                        ContactFace face{};
+                        bool metal=hit.vehiclePart>=0 && vehicleContact(face,prop,hit.vehiclePart,target,hit.normal);
+                        contacts.push_back({target,metal?Surface::steel:hit.surface,0,int(std::round(r.end*100)),velocity,hit.normal,face});
+                        sounds.push_back({r.end,metal?Cue::ring:Cue::thud,target,b.volume,0});
+                    },[](Vec,Vec,Vec,float){return false;});
+                    if(impact) break;
+                    r.path.push_back(shot.position);
+                    r.end=time+.01f;
                 }
-                rounds.push_back({b.source,target,start,start+length/b.speed,&b.tracer});
-                sounds.push_back({start,Cue::shot,b.source,b.volume,b.echo});
                 tick+=b.interval;
             }
         }
@@ -82,13 +104,12 @@ struct Events {
         if(tick<previous) ++stream;
         previous=tick;
         auto end=std::upper_bound(contacts.begin(),contacts.end(),tick,[](int a,const Impact& b){return a<b.born;});
-        auto& fx=effects.update({std::span<const Impact>(contacts.begin(),end),tick,stream},nullptr,assets().wind,{},&prop);
+        auto& fx=effects.update({std::span<const Impact>(contacts.begin(),end),tick,stream},nullptr,flow,{},&prop);
         for(auto& r:rounds) {
             auto& e=*r.emitter;
             if(!e.enabled || t<r.start || t>r.end+e.shutter) continue;
-            float dt=r.end-r.start;
-            float head=saturate((t-r.start)/dt),tail=saturate((t-r.start-e.shutter)/dt);
-            fx.luminous(infantry::blend(r.from,r.to,head),(r.to-r.from)*(head-tail),e,1);
+            Vec head=r.at(t);
+            fx.luminous(head,head-r.at(t-e.shutter),e,1);
         }
         return fx;
     }
