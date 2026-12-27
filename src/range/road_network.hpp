@@ -15,9 +15,9 @@ struct RoadNetwork {
         float width,shoulder,crown,blend,ditch,drain;
         int centre,edge,bank;
         float snow=1,trunks=-1,young{},regrowth{},strip{};
-        float rut{},gauge{},tyre{},verge{},grass{},wave{},tread{};
+        float rut{},gauge{},tyre{},verge{},grass{},wave{},tread{},variation{};
     };
-    struct Span {int section; float x,z,y,dx,dz,rise,inv;};
+    struct Span {int section; float x,z,y,dx,dz,rise,inv,drain0{},drain1{};};
     struct Sample {
         float height{},weight{},drain{};
         int column=-1,span=-1;
@@ -63,8 +63,11 @@ struct RoadNetwork {
         if(!row.eof()) {
             if(!(row>>s.wave) || !(s.wave>=1 && s.wave<=100)) throw std::runtime_error("Invalid bank wavelength");
             row>>std::ws;
-            if(!row.eof() && (!(row>>s.tread) || !(s.tread>=0 && s.tread<=.03f) || row>>extra))
+            if(!row.eof() && (!(row>>s.tread) || !(s.tread>=0 && s.tread<=.03f)))
                 throw std::runtime_error("Invalid tread relief");
+            row>>std::ws;
+            if(!row.eof() && (!(row>>s.variation) || !(s.variation>=0 && s.variation<=1) || row>>extra))
+                throw std::runtime_error("Invalid rut variation");
         }
         if(!(s.rut>0 && s.rut<=.25f && s.tyre>=.1f && s.tyre<=2 && s.gauge>s.tyre &&
              s.gauge+s.tyre<s.width && s.verge>=0 && s.verge<=1 && s.grass>=0 && s.grass<=1))
@@ -75,7 +78,7 @@ struct RoadNetwork {
         Span p{};
         float x,z,y;
         std::string extra;
-        if(!(row>>p.section>>p.x>>p.z>>p.y>>x>>z>>y) || row>>extra ||
+        if(!(row>>p.section>>p.x>>p.z>>p.y>>x>>z>>y) ||
            spans.size()>=150000 || unsigned(p.section)>=sections.size() ||
            !(std::max({std::abs(p.x),std::abs(p.z),std::abs(x),std::abs(z)})<=half &&
              std::abs(y)<=10000 && std::abs(p.y)<=10000)) throw std::runtime_error("Invalid route span");
@@ -84,6 +87,11 @@ struct RoadNetwork {
         if(!(d>.001f && d<=128*128)) throw std::runtime_error("Invalid route length");
         p.inv=1/d;
         auto& s=sections[p.section];
+        p.drain0=p.drain1=s.drain;
+        if(s.variation && (!(row>>p.drain0>>p.drain1) ||
+            !(p.drain0>=0 && p.drain0<=1 && p.drain1>=0 && p.drain1<=1)))
+            throw std::runtime_error("Invalid road station drainage");
+        if(row>>extra) throw std::runtime_error("Unexpected route span field");
         float r=s.width*.5f+s.shoulder+s.blend;
         for(int j=cell(std::min(z,p.z)-r);j<=cell(std::max(z,p.z)+r);++j)
             for(int i=cell(std::min(x,p.x)-r);i<=cell(std::max(x,p.x)+r);++i)
@@ -119,7 +127,7 @@ struct RoadNetwork {
                 hit.height+=s.verge*rough*4*t*(1-t);
             }
             hit.column=edge<=0 ? s.centre : bank<=0 ? s.edge : -1;
-            hit.drain=bank<=0 ? s.drain : 0;
+            hit.drain=bank<=0 ? (s.variation ? std::lerp(p.drain0,p.drain1,t) : s.drain) : 0;
             if(s.ditch>0 && bank>0 && bank<4) {
                 float cut=1-std::abs(bank-2)*.5f;
                 hit.height-=cut*s.ditch;
@@ -141,6 +149,14 @@ struct RoadNetwork {
         if(!s.rut || hit.distance>=s.width*.5f) return 0;
         float drift=.09f*std::sin(x*.62f+z*.47f)+.035f*std::sin(z*2.1f-x);
         float d=std::abs(hit.distance-s.gauge*.5f-drift)/s.tyre;
+        // Break up sustained wear without changing the route alignment.
+        // The two tyres sample different phases of the same continuous bed.
+        float wear=1;
+        if(s.variation && d<1.6f) {
+            float patch=.5f+.31f*std::sin(.67f*x+.38f*z)+.19f*std::sin(1.7f*z-1.1f*x);
+            wear=1-s.variation*patch;
+            d*=1+s.variation*(patch-.45f)*.65f;
+        }
         float track=std::max(0.f,1-2.25f*d*d);
         float lip=std::max(0.f,1-3*std::abs(d-.81f));
         float pressure=.76f+.18f*std::sin(x*.31f-z*.54f)+.12f*std::sin(z*2.6f+x*1.7f);
@@ -149,7 +165,7 @@ struct RoadNetwork {
         // rut edges so authored relief never changes a neighbouring road.
         if(s.tread && track>0)
             depth+=s.tread*track*(.6f*std::sin(x*12+z*15)+.4f*std::sin(z*8-x*5));
-        return depth*std::min(1.f,(s.width*.5f-hit.distance)*4);
+        return wear*depth*std::min(1.f,(s.width*.5f-hit.distance)*4);
     }
 };
 }

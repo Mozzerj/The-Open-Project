@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import numpy as np
@@ -66,7 +67,19 @@ class TerrainTests(unittest.TestCase):
             self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2\n',export(**wear))
             self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2 12\n',export(**wear,bank_wave_m=12))
             self.assertIn(b'0.2 12 0.012\n',export(**wear,bank_wave_m=12,tread_m=.012))
-            for invalid in [dict(bank_wave_m=0),dict(tread_m=.01),dict(bank_wave_m=12,tread_m=.04)]:
+            self.assertIn(b'0.012 0.7\n',export(**wear,bank_wave_m=12,tread_m=.012,rut_variation=.7))
+            with self.assertRaises(ValueError):
+                export(rut_variation=.8)
+            # A trough at the join must drain less than its shoulders.
+            # Both spans must encode exactly the same endpoint.
+            profile=np.array([[-16.,0.,1.],[0.,0.,0.],[16.,0.,1.]])
+            with patch.object(roads,'fit',return_value=[('tracks',profile)]):
+                survey=export(**wear,bank_wave_m=12,tread_m=.01,rut_variation=.8)
+            spans=[row.split() for row in survey.splitlines() if row.startswith(b'route_span ')]
+            self.assertEqual(spans[0][-1],spans[1][-2])
+            self.assertLess(float(spans[0][-1]),float(spans[0][-2]))
+            self.assertLess(float(spans[1][-2]),float(spans[1][-1]))
+            for invalid in [dict(rut_variation=.5),dict(bank_wave_m=12,tread_m=.01,rut_variation=1.1),dict(bank_wave_m=0),dict(tread_m=.01),dict(bank_wave_m=12,tread_m=.04)]:
                 with self.assertRaises(ValueError):
                     export(**wear,**invalid)
             for change in [dict(young_clearance_m=3),dict(snow_hold=-1),dict(strip_m=9),dict(regrowth=2)]:

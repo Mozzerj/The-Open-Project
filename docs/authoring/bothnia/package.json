@@ -1,11 +1,11 @@
 {
   "id": "bothnia",
-  "version": "10",
+  "version": "11",
   "requires": {"core": "1"},
   "definitions": {
     "survey": {"kind":"resource", "path":"bothnia.map"},
     "world": {"preset":"core.island_world", "survey":"bothnia.survey", "forest":"bothnia.woods",
-              "wet_darkening":0.39,"water_roughness":0.105,"canopy_reflection":0.67,
+              "wet_darkening":0.27,"water_roughness":0.15,"canopy_reflection":0.56,
               "rut_detail_m":7,"grain_strength":0.83,"stone_size":1.34,"leaf_width":0.78,
               "visibility_m":4200,"water_absorption":1.4,"foam":0.68,"ripple_rate":1.65},
     "taiga": {"kind":"habitat", "grove_m":36, "openings":0.28, "infill":0.43, "secondary_scale":0.73, "spruce":0.84, "pine":0.11, "birch":0.04, "snag":0.01, "channel_m":0.12, "shade":0.74, "edge_growth":0.86, "micro_relief_m":0.057, "clumps":3.9, "cluster":0.95, "saplings":0.84, "shrubs":0.42, "litter":0.76, "stocking":1.25, "size":1, "grass":1.1, "rocks":1.36, "wood":1.2, "relief_m":0.27},
@@ -30,7 +30,7 @@
       "weather_side":12, "warmest_day":202, "daylight_swing_h":6.5,
       "mean_c":5, "annual_c":12, "diurnal_c":4.5, "south_c":1.8, "lapse_c_m":0.0065,
       "wind_x":3.2, "wind_z":0.9,
-      "initial_snow_mm":240, "initial_saturation":0.62, "initial_pond_mm":2.4, "rut_fill":0.66,
+      "initial_snow_mm":240, "initial_saturation":0.62, "initial_pond_mm":2.4, "rut_fill":0.48, "rain_softening":0.82,
       "canopy_mm":1.4, "canopy.grass":0.65, "canopy.dirt":0.3, "canopy.wet":0.4,
       "storage_mm":46, "intake_mm_h":5, "intake.sand":2.4, "intake.mud":0.3,
       "intake.deep":0.15, "drain_mm_h":0.9, "evap_mm_h":0.24, "pond_mm":18,

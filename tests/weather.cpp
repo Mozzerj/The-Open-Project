@@ -47,6 +47,31 @@ int main(int argc,char** argv) {
     auto clock=[&](int steps){return std::int64_t(std::ceil(steps*100./(Weather::perHour*m.clock.rate)));};
     auto step=[&](Soil& s,int steps){s.advanceWeather(clock(steps)); s.commit();};
     Vec p={0,0,-166};
+    if(m.rainSoftening>0) {
+        // Keep the installed world and authority intact while changing
+        // only water and frost on a second copy of this exact wheel track.
+        Soil trial=ground;
+        auto& water=trial.weather.cells[m.index(p.x,p.z)];
+        water={};
+        water.soil=m.capacity;
+        water.pond=12;
+        auto fresh=trial.profile(p);
+        for(int i=0;i<10;++i) {
+            trial.submit({p,{0,0,1},.4f,.4f,18000,3,.14f});
+            trial.commit();
+        }
+        auto soaked=trial.profile(p);
+        auto rut=trial.sample(p);
+        water={};
+        auto dry=trial.profile(p);
+        water.frost=1;
+        auto hard=trial.profile(p);
+        std::cout<<"Traffic drag fresh "<<fresh.drag<<" wet "<<soaked.drag<<" dry "<<dry.drag
+                 <<" frozen "<<hard.drag<<" churn "<<rut.churn<<std::endl;
+        check(rut.churn>0 && soaked.drag>fresh.drag && soaked.drag>dry.drag &&
+              soaked.grip<dry.grip && hard.strength>soaked.strength &&
+              trial.sample(p)==rut,"Wet traffic response or recovery");
+    }
     auto press=[&]{
         ground.submit({p,{0,0,1},.25f,.26f,5000,3,.16f});
         ground.commit();

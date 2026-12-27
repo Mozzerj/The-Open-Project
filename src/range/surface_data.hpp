@@ -42,12 +42,12 @@ struct RenderStats {
 };
 struct SurfaceData {
     RenderStats counters;
-    // Four world-anchored sky visibility probes. Only immutable vegetation
+    // Four world-anchored sky visibility probes. Only static scenery
     // enters these lobes. No extra camera, characters or network visibility.
-    struct SkyProbe { int x{},z{}; bool valid{}; std::array<float,8> horizon{}; };
+    struct SkyProbe { int x{},z{}; bool valid{}; std::array<float,32> horizon{}; };
     std::array<SkyProbe,4> probes{};
-    std::array<float,8> reflectedCanopy(const RenderFrame& frame) {
-        std::array<float,8> result{};
+    std::array<float,32> reflectedCanopy(const RenderFrame& frame) {
+        std::array<float,32> result{};
         if(!assets().regional || !frame.scenery || !assets().wetLook.z) return result;
         auto eye=frame.player.camera();
         float u=eye.x/24,v=eye.z/24;
@@ -59,19 +59,41 @@ struct SurfaceData {
                 float x=24.f*a,z=24.f*b;
                 if(!island::activeMap().plan.ground.contains(x,z)) continue;
                 float base=island::standHeight(x,z);
+                // Match the shader's diamond projection. Use the same
+                // static placements as the world, never live units.
+                auto occlude=[&](Vec p,float top,float radius) {
+                    float dx=p.x-x,dz=p.z-z,r=dx*dx+dz*dz;
+                    if(r<1 || r>1600 || top<=base) return;
+                    float direction=8*std::abs(dz)/(std::abs(dx)+std::abs(dz));
+                    if(dx<0) direction=16-direction;
+                    if(dz<0) direction=32-direction;
+                    int sector=int(direction+.5f);
+                    float h=top-base, elevation=h/std::sqrt(h*h+r);
+                    int spread=std::min(8,int(5*radius/std::sqrt(r)));
+                    for(int n=-spread;n<=spread;++n) {
+                        auto& edge=probe.horizon[(sector+n)&31];
+                        edge=std::max(edge,elevation);
+                    }
+                };
+                auto& map=island::activeMap();
+                for(int n=0;n<16;++n) {
+                    float angle=n*.39269908f;
+                    float tx=x+39*std::cos(angle),tz=z+39*std::sin(angle);
+                    if(map.plan.ground.contains(tx,tz))
+                        occlude({tx,0,tz},island::standHeight(tx,tz),8);
+                }
                 for(int y=Landmarks::index(z-40);y<=Landmarks::index(z+40);++y)
                     for(int k=Landmarks::index(x-40);k<=Landmarks::index(x+40);++k)
-                        for(auto& t:island::stand(k,y).trees) {
-                            float dx=t.root.x-x,dz=t.root.z-z,r=dx*dx+dz*dz;
-                            if(r<1 || r>1600) continue;
-                            int sector=int(std::round(std::atan2(dz,dx)*1.27323954f))&7;
-                            float h=std::max(0.f,t.root.y-base+t.scale*assets().heights[t.species]);
-                            float elevation=h/std::sqrt(h*h+r);
-                            probe.horizon[sector]=std::max(probe.horizon[sector],elevation);
-                        }
+                        for(auto& t:island::stand(k,y).trees)
+                            occlude(t.root,t.root.y+t.scale*assets().heights[t.species],t.scale);
+                map.landmarks.visit(x-40,z-40,x+40,z+40,[&](const Landmark& item){
+                    if(!item.solid() || item.form==Form::pine || item.form==Form::broad) return;
+                    Vec extent=item.bounds.hi-item.bounds.lo;
+                    occlude(item.centre(),item.bounds.hi.y,.5f*std::max(extent.x,extent.z));
+                });
             }
             float weight=(1-std::abs(u-a))*(1-std::abs(v-b));
-            for(int n=0;n<8;++n) result[n]+=weight*probe.horizon[n];
+            for(int n=0;n<32;++n) result[n]+=weight*probe.horizon[n];
         }
         return result;
     }
@@ -128,6 +150,7 @@ struct SurfaceData {
     std::shared_ptr<const Stand> clusters;
     Forest canopy;
     Mesh prototypes(Forest source) {
+        probes={};
         forest=std::move(source);
         auto index=std::make_shared<Stand>();
         for(unsigned i=0;i<forest->size();++i) {

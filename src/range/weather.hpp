@@ -37,6 +37,7 @@ struct Climate {
     float mean=5,annual=13,daily=3,lapse=.0065f,gradient{},breezeX{},breezeZ{};
     float interception=1,capacity=60,infiltration=6,drain=.6f,evaporation=.15f,pool=12;
     float snowRatio=10,melt=.18f,freeze=.25f,drift=.005f,initialSnow{},initialWater{},initialMoisture=.4f;
+    float rainSoftening=0; // opt-in loss of bearing capacity in churned wet soil
     float rutFill=0; // fraction of local depression available for retained water
     float freezingPoint{},daySwing=4,packPressure=65;
     SurfaceType thaw=SurfaceType::grass;

@@ -897,7 +897,7 @@ The same argument form works with `mission.every`. Anonymous timers cannot resum
 
 ## Winter forests and road margins
 
-Use [Bothnia 10](authoring/bothnia/package.json) as a working example. Editing
+Use [Bothnia 11](authoring/bothnia/package.json) as a working example. Editing
 the vegetation preset changes growth without editing the baked survey. Separate
 seeds protect established trees when changing infill. Every generated stem
 uses the same solid placement in the simulation and both renderers. Setting
@@ -913,6 +913,14 @@ manual option also disables horizontal smoothing. A worn route may add
 a sixth value on `route_wear`. Omit it for the original bank profile.
 Add optional `tread_m` (0–0.03 m) after `bank_wave_m` for broken physical tread relief. Both apply to worn routes. Rebuild clients and servers together before using either extended record.
 
+A worn route with both fields may also specify `rut_variation` (0–1,
+default 0). This varies groove width and depth across the bed. When
+positive the map compiler writes two drainage coefficients after the
+six coordinates of each route span. They follow the downslope outlet
+at each station, interpolating continuously between stations. The
+section drainage still controls the ditch. Old records without these
+fields remain readable. Build both endpoints with the same compiler.
+
 ### Surface settings
 
 Use the same [package](authoring/bothnia/package.json) fields for a world supplied by a mod.
@@ -921,9 +929,10 @@ The environment owns the physical rule. The other settings affect presentation o
 | Owner | Setting | Range and default | Purpose |
 | --- | --- | --- | --- |
 | Environment | rut_fill | 0–1, default 0 | Fraction of depression depth available locally. Zero keeps the previous wet-soil response. Positive values require actual surface liquid or ice. |
+| Environment | rain_softening | 0–1, default 0 | Maximum extra weakening from traffic churn in wet deformable ground. Drying or ground frost suppresses the extra loss. |
 | World | wet_darkening | 0–1, default 0.22 | Maximum moisture darkening |
 | World | water_roughness | 0.04–1, default 0.16 | Roughness at full liquid coverage |
-| World | canopy_reflection | 0–1, default 0 | Strength of local forest occlusion in reflected sky |
+| World | canopy_reflection | 0–1, default 0 | Strength of static terrain, structure and forest occlusion in reflected sky |
 | World | rut_detail_m | 0–16, default 0 | Inner road refinement radius around a position snapped to 4 m |
 | World | grain_strength | 0–2, default 0 | Short-range photographed grain on tracks |
 | World | stone_size | 0.25–3, default 1 | Scale of small decorative stones |

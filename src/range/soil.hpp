@@ -305,8 +305,8 @@ struct Soil {
         if(c && regional() && drainage<=0)
             retention=area.map->site(p.x+area.map->originX,p.z+area.map->originZ).wet;
         float sat=saturate(w.soil/m.capacity*(1-drainage+.55f*retention));
-        float hollow=c && drainage>0 ? std::max(0.f,area.map->routes.cut(hit,x,z))*1000 : 0;
-        float depression=std::max(0,state().depth)+hollow;
+        float hollow=c && (drainage>0 || m.rutFill>0) ? std::max(0.f,area.map->routes.cut(hit,x,z))*1000 : 0;
+        float depression=m.rutFill>0 ? std::max(0.f,state().depth+hollow) : std::max(0,state().depth)+hollow;
         auto film=w.film(depression,drainage,m.rutFill);
         float water=saturate((m.rutFill>0 ? film.liquid : w.pond*(1-drainage)+.4f*depression*sat)/30);
         if(result.depth) {
@@ -316,6 +316,14 @@ struct Soil {
             result.depth*=1-.95f*w.frost;
             result.grip*=1-.32f*wet*(1-w.frost);
             result.drag*=1+1.6f*wet*(1-w.frost);
+            // Churn survives in existing sparse tracks. The extra penalty
+            // requires wet ground and recedes on drying or freezing.
+            if(m.rainSoftening>0 && state().churn>0) {
+                float loss=m.rainSoftening*(state().churn*.001f)*saturate((sat+water*.35f-.54f)*2.5f)*(1-w.frost);
+                result.strength*=1-.65f*loss;
+                result.grip*=1-.56f*loss;
+                result.drag*=1+2.4f*loss;
+            }
         }
         result.drag+=water*.045f;
         result.grip=std::lerp(result.grip,materials()[int(SurfaceType::ice)].grip,saturate((m.rutFill>0 ? film.frozen : w.ice)/5));
@@ -428,14 +436,15 @@ struct Soil {
         int radius=int(std::ceil(5*(p.length+p.width)))+1;
         for(int z=cz-radius;z<=cz+radius;++z) for(int x=cx-radius;x<=cx+radius;++x) {
             Vec at={area.x+x*.1f,0,area.z+z*.1f};
-            if(!interior(x,z) && !(regional() && area.column(at.x,at.z))) continue;
-            auto soil=profile(at);
-            if(!soil.depth && !weather.layout) continue;
             Vec d=at-p.at;
             float u=infantry::dot(d,r),v=infantry::dot(d,f);
             float coverage=saturate((.5f*p.width+.055f-std::abs(u))*10)*
                            saturate((.5f*p.length+.055f-std::abs(v))*10);
+            // Reject the empty corners before route, weather and bed queries.
             if(!coverage) continue;
+            if(!interior(x,z) && !(regional() && area.column(at.x,at.z))) continue;
+            auto soil=profile(at);
+            if(!soil.depth && !weather.layout) continue;
             auto n=sample(at);
             int previous=n.snow;
             float transmitted=pack(at,n,pressure,coverage*p.seconds,p.sliding);

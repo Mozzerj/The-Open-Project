@@ -721,6 +721,7 @@ struct Mission {
             setting(sky,"intake_mm_h",m.infiltration,0,500);
             setting(sky,"drain_mm_h",m.drain,0,500);
             setting(sky,"evap_mm_h",m.evaporation,0,50);
+            setting(sky,"rain_softening",m.rainSoftening,0,1);
             setting(sky,"rut_fill",m.rutFill,0,1);
             setting(sky,"pond_mm",m.pool,0,500);
             setting(sky,"snow_ratio",m.snowRatio,1,40);

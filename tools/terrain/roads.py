@@ -132,6 +132,8 @@ def write(target, folder, bed, water, step):
             if not (0<=snow<=1 and .25<=young<=mature<=reach and 0<=growth<=1 and 0<=strip<=reach):
                 raise ValueError('Check tree clearances, regrowth probability and verge width')
             target.write(('route_margin '+' '.join(map(str,limits))+'\n').encode('ascii'))
+        if 'rut_variation' in style and not style.get('rut_m',0):
+            raise ValueError('Rut variation requires a worn route')
         if style.get('rut_m',0):
             values = [style[k] for k in ('rut_m','wheel_spacing_m','wheel_width_m','bank_m','encroachment')]
             depth,gauge,width,bank,grass = values
@@ -146,6 +148,10 @@ def write(target, folder, bed, water, step):
                 if 'bank_wave_m' not in style or not 0 <= style['tread_m'] <= .03:
                     raise ValueError('Provide bank_wave_m and 0 to 0.03 metres of tread relief')
                 values.append(style['tread_m'])
+            if 'rut_variation' in style:
+                if 'tread_m' not in style or not 0 <= style['rut_variation'] <= 1:
+                    raise ValueError('Provide tread_m and rut variation from 0 to 1')
+                values.append(style['rut_variation'])
             target.write(('route_wear '+' '.join(map(str,values))+'\n').encode('ascii'))
     shore = np.asarray(Image.open(folder/'shore.png'))
     for kind, points in fit(source, config, bed, water, step):
@@ -155,6 +161,18 @@ def write(target, folder, bed, water, step):
         if np.any(nodes<0) or np.any(nodes>=len(bed)) or np.any(shore[nodes[:,1],nodes[:,0]] != 1):
             raise ValueError(f'{kind} enters a lake or sea')
         index = list(config).index(kind)
-        for a,b in zip(points, points[1:]):
+        style = config[kind]
+        drainage = None
+        if style.get('rut_variation',0):
+            # Store a shared coefficient at each station. Flat bottoms hold
+            # water and steep outlets drain faster, including at span seams.
+            grades = np.diff(points[:,2])/np.maximum(.01,np.linalg.norm(np.diff(points[:,:2],axis=0),axis=1))
+            left, right = np.r_[grades[0], grades], np.r_[grades, grades[-1]]
+            outlet = np.maximum(0,np.maximum(left,-right))
+            change = np.clip(outlet*6-.10,-.1,.55)
+            drainage = np.clip(style['drain']+style['rut_variation']*change,0,1)
+        for i,(a,b) in enumerate(zip(points, points[1:])):
             values = ' '.join(f'{v:.3f}' for v in (*a,*b))
+            if drainage is not None:
+                values += f' {drainage[i]:.4f} {drainage[i+1]:.4f}'
             target.write(f'route_span {index} {values}\n'.encode('ascii'))

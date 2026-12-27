@@ -111,7 +111,8 @@ struct Lighting {
             // snow without enlarging the shared weather uniform.
             float mm=w.snow*m.snowRatio;
             int cover=std::min(15,int(std::min(mm*.1f,9.f)+std::max(0.f,mm-90)*.02f+.5f));
-            int pool=int(saturate(std::max(w.pond,w.ice)/12)*7+.5f)+(w.ice>w.pond ? 8 : 0);
+            // Give shallow water more of the existing three bits.
+            int pool=int(std::sqrt(saturate(std::max(w.pond,w.ice)/12))*7+.5f)+(w.ice>w.pond ? 8 : 0);
             return wet+16*cover+256*pool;
         };
         auto pair=[&](int i){return float(code(i)+4096*code(i+1));};
