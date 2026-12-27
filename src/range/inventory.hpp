@@ -262,6 +262,23 @@ public:
         if(!t.single && rounds(t.id) && receiver.count<info(t.target).rounds) action={request(t),roundTicks,duration};
         return Result::ok;
     }
+    int serviceTool(int host,unsigned tool) const {
+        for(int i=0;i<count();++i) {
+            auto* d=record(i);
+            if(!d || !(d->serviceTools & (1u<<tool))) continue;
+            auto s=where(i);
+            while(valid(s.host)) s=where(s.host);
+            if(s.host==host && s!=Store::none && s!=Store::ground) return i;
+        }
+        return -1;
+    }
+    bool useMaterial(int host,unsigned capability) {
+        int id=serviceTool(host,capability);
+        if(id<0) return false;
+        location[id]=Store::none;
+        ++revision;
+        return true;
+    }
     bool consume(int id,Store expected) {
         if(!valid(id) || !treatments(id) || where(id)!=expected || !pocket(expected)) return false;
         location[id]=Store::none;

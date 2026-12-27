@@ -109,6 +109,11 @@ constexpr char bootstrap[]=R"JS(
     },
     onStart(fn) { add(events,{type:"start",fn}); },
     onScore(fn) { add(events,{type:"score",fn}); },
+    vehicleService(host) {
+      if(!Number.isSafeInteger(host) || host<1 || host>2147483647)
+        throw TypeError("Expected vehicle host");
+      return Object.freeze(inspect(host));
+    },
     vehiclePart(host,name) {
       if(!Number.isSafeInteger(host) || host<1 || host>2147483647 || typeof name!=="string" || !name)
         throw TypeError("Expected vehicle host and part name");
@@ -221,10 +226,25 @@ struct MissionScript::Engine {
     static JSValue inspect(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
         auto* vm=static_cast<Engine*>(JS_GetContextOpaque(ctx));
         int32_t host{};
-        if(!vm->fleet || argc!=2 || JS_ToInt32(ctx,&host,argv[0])<0)
+        if(!vm->fleet || (argc!=1 && argc!=2) || JS_ToInt32(ctx,&host,argv[0])<0)
             return JS_ThrowTypeError(ctx,"Vehicle query outside mission update");
         auto v=vm->fleet->find(host);
         if(!v) return JS_ThrowRangeError(ctx,"Unknown vehicle host");
+        if(argc==1) {
+            auto& a=v->service;
+            auto result=JS_NewObjectProto(ctx,JS_NULL);
+            if(JS_IsException(result)) return result;
+            JS_SetPropertyStr(ctx,result,"enabled",JS_NewBool(ctx,v->spec().service.enabled));
+            JS_SetPropertyStr(ctx,result,"working",JS_NewBool(ctx,a.job.actor!=0));
+            JS_SetPropertyStr(ctx,result,"progress",JS_NewFloat64(ctx,a.job.duration>0?a.job.elapsed/a.job.duration:0));
+            JS_SetPropertyStr(ctx,result,"connected",JS_NewBool(ctx,a.line.point>=0 && !a.line.porter));
+            JS_SetPropertyStr(ctx,result,"target",JS_NewInt32(ctx,a.line.target));
+            JS_SetPropertyStr(ctx,result,"tensionN",JS_NewFloat64(ctx,a.line.tension));
+            JS_SetPropertyStr(ctx,result,"materials",JS_NewInt32(ctx,a.kits));
+            JS_SetPropertyStr(ctx,result,"fuelStock",JS_NewFloat64(ctx,a.fuel));
+            JS_SetPropertyStr(ctx,result,"cargoLayout",JS_NewBool(ctx,a.cargoLayout));
+            return result;
+        }
         size_t size{};
         auto name=JS_ToCStringLen(ctx,&size,argv[1]);
         if(!name) return JS_EXCEPTION;

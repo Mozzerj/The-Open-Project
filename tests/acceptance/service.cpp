@@ -1,0 +1,207 @@
+// The M08 runner uses production package loading, repair requests, two Jolt
+// rigs, service stock and the archive to catch duplicates across recovery.
+#include "../../src/range/content.hpp"
+#include "../../src/range/replication.hpp"
+#include "../../src/engine/persistence/state.hpp"
+#include <iostream>
+using namespace top::range;
+using top::content::check;
+int main(int argc,char** argv) try {
+    data::Library lib("assets/package.json",{},false);
+    auto record=lib.catalog.lookup("core.support","vehicle");
+    auto mission=lib.catalog.lookup("core.grid","mission");
+    mission.values["service.time_scale"]="0.001";
+    mission.values["service.require_materials"]="true";
+    record.id="trial.breakdown";
+    record.values.erase("model");
+    record.values["service.level"]="3";
+    auto build=[&](const auto& r) {
+        auto sp=std::make_shared<VehicleSpec>(data::vehicle(r,false));
+        data::serviceProfile(r,*sp,&mission);
+        return sp;
+    };
+    auto sp=build(record);
+    auto bad=record;
+    bad.values["recovery.front.part"]="missing";
+    bool rejected=false;
+    try {build(bad);} catch(const std::runtime_error&) {rejected=true;}
+    check(rejected,"Unchecked point parent");
+    auto point=[](auto& car,std::string name) {
+        int n=0;
+        for(auto& p:car.spec().service.points) {if(p.id==name) return n;++n;}
+        throw std::runtime_error("Missing socket "+name);
+    };
+    auto invalid=record;
+    invalid.values["repair.engine.field"]="0.1";
+    rejected=false;
+    try {build(invalid);} catch(const std::runtime_error&) {rejected=true;}
+    check(rejected,"Inverted repair limits");
+    VehiclePhysics fleet;
+    fleet.enabled=true;
+    fleet.truck=Truck(VehicleType::direct,{1,.89f,23},sp);
+    auto& v=fleet.truck;
+    Inventory kit;
+    Player m;
+    m.feet={1,0,20};
+    ServiceAccess access{fleet,kit,v,Store::player};
+    auto work=[&](Action a,int part) {
+        requestWork(v,access,a,part);
+        check(v.service.job.actor==Store::player,"Work refused");
+        for(int n=0;n<35;++n) advanceWork(fleet,v,kit,m,false);
+        check(v.service.job.action==Action::none,"Work failed to commit");
+    };
+    v.impact(1,1);
+    check(!access.allowed(Action::patch,1),"Burning engine repaired");
+    work(Action::putOut,1);
+    int stock=v.service.kits;
+    requestWork(v,access,Action::patch,1);
+    advanceWork(fleet,v,kit,m,false);
+    advanceWork(fleet,v,kit,m,true);
+    check(!v.service.job.actor && v.service.job.elapsed>0 && v.service.kits==stock,"Interrupted job");
+    Bytes paused;
+    StateArchive{paused,false}.field(v);
+    auto copy=Truck(VehicleType::direct,{},sp);
+    StateArchive{paused,true}.field(copy);
+    check(copy==v,"Paused work restore");
+    work(Action::patch,1);
+    check(v.condition[1]==sp->service.parts[1].basic && v.service.kits==stock-1,"Basic cap");
+    work(Action::fieldRepair,1);
+    check(v.condition[1]==sp->service.parts[1].field && !access.allowed(Action::patch,1),"Field cap");
+    work(Action::rebuild,1);
+    check(v.condition[1]==1 && v.service.kits==stock-3,"Workshop cap");
+    v.fuel-=7;
+    float litres=v.service.fuel;
+    work(Action::refuel,2);
+    check(v.fuel==sp->fuelLitres && v.service.fuel==litres-7,"Fuel balance");
+    requestWork(v,access,Action::configure,0);
+    v.occupants[3]=Store::player;
+    advanceWork(fleet,v,kit,m,false);
+    check(!v.service.cargoLayout && !v.service.job.actor,"Occupied seat removed");
+    v.occupants[3]=0;
+    work(Action::configure,0);
+    v.cargo=1;
+    check(!v.seatEnabled(3) && !access.allowed(Action::configure,0),"Loaded rack removed");
+    v.cargo=-1;
+    Scene scene(Scene::Layout::grid,false);
+    v.impact(3,4);
+    fleet.step(scene.world,{},{});
+    check(!v.loose.empty(),"No detached wheel");
+    work(Action::fieldRepair,3);
+    check(v.validPieces() && v.loose.empty() && !v.missing(3),"Wheel replacement");
+    for(int t=0;t<120;++t) fleet.step(scene.world,{},{});
+    check(v.wheels[0].contact,"Repaired wheel has no ground contact");
+    VehiclePhysics tow;
+    tow.enabled=true;
+    tow.truck=Truck(VehicleType::direct,{1,.89f,23},sp);
+    tow.others.emplace_back(VehicleType::direct,Vec{1,.89f,33},sp);
+    auto& tractor=tow.at(1);
+    tractor.host=Truck::id+1;
+    auto& target=tow.at(0);
+    int rear=point(tractor,"rear"),front=point(target,"front");
+    Hit one,two;
+    one.distance=two.distance=1;
+    one.vehicleHost=tractor.host;two.vehicleHost=target.host;
+    one.vehiclePart=two.vehiclePart=0;
+    Sight sight;
+    recoveryUse(tow,tractor,Store::player,one,tractor.attachment(rear),Action::takeCable,sight);
+    check(tow.carriedLine(Store::player)==&tractor,"Carrying cable");
+    recoveryUse(tow,target,Store::player,two,target.attachment(front),Action::hook,sight);
+    auto& line=tractor.service.line;
+    check(line.target==target.host && !line.porter,"Tow order");
+    Bytes bytes;
+    StateArchive{bytes,false}.field(tractor);
+    auto restored=Truck(VehicleType::direct,{},sp);
+    restored.host=tractor.host;
+    StateArchive{bytes,true}.field(restored);
+    check(restored==tractor,"Connection restore");
+    // This connection runs backwards through the placement list.
+    for(int t=0;t<20;++t) tow.step(scene.world,{},{});
+    check(line.target==target.host,"Connection lost in solver");
+    line={};
+    target.park=false;
+    auto& winch=target.service.line;
+    winch.point=front;
+    winch.fixed=target.attachment(front)+Vec{0,0,8};
+    winch.length=8;winch.reeling=true;
+    float start=target.body.pose.o.z;
+    for(int t=0;t<220;++t) tow.step(scene.world,{},{});
+    std::cout<<"Winch travel "<<target.body.pose.o.z-start<<" m\n";
+    check(winch.point>=0 && target.body.pose.o.z>start+.4f,"Winch force");
+    winch.length=.3f;
+    for(int t=0;t<5;++t) tow.step(scene.world,{},{});
+    check(winch.point<0,"No overload release");
+    // A deck must reject excess mass before it can lock. A separate pair
+    // exercises the fixed constraint without touching the existing winch.
+    auto hauler=record;
+    hauler.values["service.deck_width"]="3";
+    hauler.values["service.deck_length"]="6";
+    hauler.values["service.deck_y"]="3";
+    hauler.values["service.deck_kg"]="4000";
+    VehiclePhysics transport;
+    transport.enabled=true;
+    transport.truck=Truck(VehicleType::direct,{1,.89f,23},build(hauler));
+    transport.others.emplace_back(VehicleType::direct,Vec{1,3.89f,23},sp);
+    auto& cargo=transport.at(1);
+    cargo.host=Truck::id+1;
+    auto& bed=transport.truck;
+    cargo.weigh({},4000);
+    check(!deckFits(bed,cargo),"Overloaded deck");
+    cargo.weigh({},0);
+    check(deckFits(bed,cargo),"Compatible deck");
+    recoveryUse(transport,bed,Store::player,two,bed.attachment(front),Action::takeCable,sight);
+    recoveryUse(transport,cargo,Store::player,one,cargo.attachment(rear),Action::secureLoad,sight);
+    check(bed.service.line.secured,"No tiedown");
+    for(int i=0;i<40;++i) transport.step(scene.world,{},{});
+    check(std::abs(infantry::length(cargo.body.pose.o-bed.body.pose.o)-3)<.08f,"Load shifted");
+    recoveryUse(transport,bed,Store::player,two,bed.attachment(front),Action::releaseLoad,sight);
+    check(bed.service.line.point<0,"Tiedown stuck");
+    cargo.impact(3,4);
+    one.vehiclePart=-5;
+    recoveryUse(transport,bed,Store::player,two,bed.attachment(front),Action::takeCable,sight);
+    recoveryUse(transport,cargo,Store::player,one,cargo.sectionFrame(3).o,Action::hook,sight);
+    check(bed.service.line.socket==-5 && bed.service.line.target==cargo.host,"Detached target");
+    transport.step(scene.world,{},{});
+    check(cargo.missing(3),"Recovered wheel changed ownership");
+    MissionProgram js;
+    js.name="Recovery";
+    js.source=R"(mission.onStart(s=>{const a=mission.vehicleService(s.vehicle);
+        if(!a.enabled || a.connected || !Object.isFrozen(a)) throw Error("bad service snapshot");});)";
+    MissionScript{}.advance(js,{0,0,0,0,0,target.host,&tow});
+    if(argc==3) {
+        data::Library staged(argv[1],"",false);
+        auto& setup=staged.missions.at(argv[2]);
+        BindingScope scope(setup.resolve());
+        Scene map(setup.layout,false);
+        setup.prepare(map);
+        RangeState state(nullptr,false);
+        state.initialise(map.world);
+        auto& cars=state.vehicles;
+        check(cars.size()>=2 && cars.at(1).spec().service.level>=2,"Missing support vehicle");
+        auto& main=cars.truck;
+        auto& support=cars.at(1);
+        main.impact(3,4);
+        ServiceAccess local{cars,state.inventory,main,Store::player};
+        check(local.site(),"Meridia workshop");
+        check(local.allowed(Action::fieldRepair,3),"Field truck beyond reach");
+        requestWork(main,local,Action::fieldRepair,3);
+        auto& job=main.service.job;
+        advanceWork(cars,main,state.inventory,state.player,false);
+        check(!job.actor && main.missing(3),"Repair from distant spawn");
+        auto wheel=servicePoint(main,3);
+        state.player.feet=wheel+Vec{1,0,0};
+        state.player.feet.y=map.world.terrain.ground(state.player.feet.x,state.player.feet.z);
+        state.player.yaw=-infantry::pi*.5f;
+        state.player.pitch=-.5f;
+        auto hit=state.interactionHit(map.world,map.collision);
+        check(hit.vehicleHost==main.host,"Meridia wheel not visible");
+        Input begin;
+        begin.use={{main.host},Action::fieldRepair,state.inventory.revision};
+        check(state.tick(map.world,map.collision,begin),"Meridia input");
+        check(job.actor==Store::player && job.part==3,"No service job on selected wheel");
+        job.elapsed=job.duration-.005f;
+        check(state.tick(map.world,map.collision,{}),"Meridia work tick");
+        check(!main.missing(3),"Meridia repair");
+        std::cout<<setup.id<<" support distance "<<infantry::length(support.body.pose.o-main.body.pose.o)<<" m\n";
+    }
+    std::cout<<"PASS service permissions, interruption, stock, wheel restoration, towing, winch and JS\n";
+} catch(const std::exception& e) {std::cerr<<e.what()<<std::endl;return 1;}

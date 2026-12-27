@@ -4,7 +4,8 @@
   "requires": {"core": "1"},
   "definitions": {
     "survey": {"kind":"resource", "path":"bothnia.map"},
-    "world": {"preset":"core.island_world", "survey":"bothnia.survey", "forest":"bothnia.woods",
+    "world": {"preset":"core.island_world",
+              "vehicle.01.definition":"core.support","vehicle.01.x":0,"vehicle.01.z":-177, "survey":"bothnia.survey", "forest":"bothnia.woods",
               "wet_darkening":0.27,"water_roughness":0.12,"canopy_reflection":0.48,
               "rut_detail_m":9,"grain_strength":0.83,"stone_size":1.34,"leaf_width":0.78,
               "visibility_m":4200,"water_absorption":1.4,"foam":0.68,"ripple_rate":1.65},
@@ -44,6 +45,7 @@
       "front.south.mm_h":9, "front.south.cooling_c":-6, "front.south.start_h":3, "front.south.repeat_h":53
     },
     "explore": {"preset":"core.island", "world":"bothnia.world", "name":"Meridia / Free Roam",
+               "service.workshop_x":0,"service.workshop_z":-177,"service.workshop_radius":14,
                "noclip":true, "noclip_max_multiplier":5000,
                "environment":"bothnia.maritime", "hour":14.32, "hours_per_second":0.016666667}
   }

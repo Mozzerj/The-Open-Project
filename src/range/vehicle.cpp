@@ -24,6 +24,8 @@
 #include <Jolt/Physics/Vehicle/WheeledVehicleController.h>
 #include <Jolt/Physics/Vehicle/TrackedVehicleController.h>
 #include <Jolt/Physics/Constraints/SwingTwistConstraint.h>
+#include <Jolt/Physics/Constraints/DistanceConstraint.h>
+#include <Jolt/Physics/Constraints/FixedConstraint.h>
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 #include <stdexcept>
 #if defined(TOP_HYBRID_VEHICLES) && !defined(TOP_HYBRID_CONTACTS)
@@ -678,7 +680,28 @@ struct RigidWorld {
         RefConst<Shape> shell;
         Ref<WheelContacts> tester;
         std::vector<Body*> pieces;
+        Ref<TwoBodyConstraint> cable;
+        Body *endA{},*endB{};
+        bool bar{},deck{};
+        Vec anchor{};
+        int origin{},socket{};
+        void disconnect() {
+            if(cable) {system.RemoveConstraint(cable);cable=nullptr;}
+        }
         void split(const Truck& v) {
+            if(pieces.size()>v.loose.size()) {
+                for(auto& rig:world.rigs) rig->disconnect();
+                auto& api=system.GetBodyInterface();
+                for(auto b:pieces) {
+                    auto id=b->GetID();
+                    api.RemoveBody(id);
+                    api.DestroyBody(id);
+                }
+                pieces.clear();
+                tester->absent.assign(spec->count,false);
+                rebuild(v);
+                kg=0;
+            }
             if(pieces.size()==v.loose.size()) return;
             tester->absent.resize(spec->count);
             for(int i=0;i<spec->count;++i) tester->absent[i]=v.missing(3+i);
@@ -957,6 +980,7 @@ struct RigidWorld {
             bodies.ActivateBody(parent->chassis->GetID());
         }
         ~Rig() {
+            disconnect();
             if(!suspension) return;
             if(link) system.RemoveConstraint(link);
             system.RemoveStepListener(listener);
@@ -1120,6 +1144,73 @@ struct RigidWorld {
         }
     };
     std::vector<std::unique_ptr<Rig>> rigs;
+    // Physical endpoints are resolved afresh when a branch separates. Remove
+    // obsolete constraints before freeing a reconstructed piece.
+    void recover(VehiclePhysics& fleet) {
+        for(size_t i=0;i<rigs.size();++i) {
+            auto& rig=*rigs[i];
+            auto& v=fleet.at(i);
+            auto& c=v.service.line;
+            if(c.point<0 || c.porter) {rig.disconnect();continue;}
+            auto& p=v.spec().service.points.at(c.point);
+            auto source=v.attachment(c.point);
+            auto endpoint=[](Rig& r,Truck& car,int index) {
+                return car.missing(index)?r.pieces.at(car.sections[index].detached):r.chassis;
+            };
+            auto* first=endpoint(rig,v,p.part);
+            Body* second=&Body::sFixedToWorld;
+            Vec dest=c.fixed;
+            float limit=p.limit;
+            if(c.target) {
+                auto* other=fleet.find(c.target);
+                if(!other || other==&v) {rig.disconnect();c={};continue;}
+                auto& target=*rigs.at(other->host-Truck::id);
+                if(c.socket>=0) {
+                    auto& socket=other->spec().service.points.at(c.socket);
+                    second=endpoint(target,*other,socket.part);
+                    limit=std::min(limit,socket.limit);
+                    dest=other->attachment(c.socket);
+                } else {
+                    int root=-2-c.socket;
+                    if(!other->missing(root)) {rig.disconnect();c={};continue;}
+                    second=endpoint(target,*other,root);
+                    dest=other->sectionFrame(root).o;
+                }
+                c.fixed=dest;
+            }
+            if(rig.cable && (rig.endA!=first || rig.endB!=second || rig.bar!=c.bar || rig.deck!=c.secured ||
+                rig.origin!=c.point || rig.socket!=c.socket || (second==&Body::sFixedToWorld && rig.anchor!=dest))) rig.disconnect();
+            if(!rig.cable) {
+                rig.endA=first;rig.endB=second;rig.bar=c.bar;rig.deck=c.secured;
+                rig.origin=c.point;rig.socket=c.socket;rig.anchor=dest;
+                if(c.secured) {
+                    FixedConstraintSettings fixed;
+                    fixed.mAutoDetectPoint=true;
+                    rig.cable=fixed.Create(*first,*second);
+                } else {
+                    DistanceConstraintSettings d;
+                    d.mPoint1=j(source);d.mPoint2=j(dest);
+                    d.mMinDistance=c.bar?c.length:0;d.mMaxDistance=c.length;
+                    d.mLimitsSpringSettings.mFrequency=c.bar?8.f:3.f;
+                    d.mLimitsSpringSettings.mDamping=1;
+                    rig.cable=d.Create(*first,*second);
+                }
+                system.AddConstraint(rig.cable);
+                system.GetBodyInterface().ActivateBody(first->GetID());
+                if(c.target) system.GetBodyInterface().ActivateBody(second->GetID());
+            }
+            if(c.secured) continue;
+            auto* distance=static_cast<DistanceConstraint*>(rig.cable.GetPtr());
+            c.tension=std::abs(distance->GetTotalLambdaPosition())*collisionSteps/tickSeconds;
+            if(c.tension>limit) {rig.disconnect();c={};continue;}
+            if(c.reeling && c.tension<p.pull && c.length>.25f) {
+                c.length=std::max(.25f,c.length-p.speed*tickSeconds);
+                system.GetBodyInterface().ActivateBody(first->GetID());
+                if(c.target) system.GetBodyInterface().ActivateBody(second->GetID());
+            }
+            distance->SetDistance(c.bar?c.length:0,c.length);
+        }
+    }
     void links(VehiclePhysics& fleet) {
         for(size_t i=0;i<rigs.size();++i) {
             int parent=fleet.at(i).tow;
@@ -1297,7 +1388,7 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
         }
         v.damageStep(tickSeconds);
         controls(w,v,inputs[i]);
-        awake|=!v.loose.empty() || v.tow>=0 || !v.park || v.running || v.condition[2]!=1;
+        awake|=v.service.line.point>=0 || !v.loose.empty() || v.tow>=0 || !v.park || v.running || v.condition[2]!=1;
     }
     if(!awake) return;
     prepare(w);
@@ -1325,6 +1416,7 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
             TOP_FLEET_TIME(input);
             for(size_t i=size();i--;) runtime->rigs[i]->input(at(i),inputs[i]);
             runtime->links(*this);
+            runtime->recover(*this);
         }
         {
             TOP_FLEET_TIME(update);

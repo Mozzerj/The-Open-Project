@@ -4,6 +4,7 @@
 #include "actors.hpp"
 #include "object_physics.hpp"
 #include "cabin.hpp"
+#include "recovery.hpp"
 
 namespace top::range {
 // Rendering and the replication authority must use the same active mount.
@@ -61,7 +62,7 @@ inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterM
     auto f=v.body.pose;
     Vec d=m.feet-f.o;
     float side=infantry::dot(d,f.x),along=infantry::dot(d,f.z);
-    if(along<-1.25f && v.type==VehicleType::direct && v.function(v.spec().damage.rack)>0) {
+    if(along<-1.25f && v.type==VehicleType::direct && v.rackEnabled() && v.function(v.spec().damage.rack)>0) {
         if(v.cargo>=0) options.add(Action::unloadCase);
         else for(auto& o:objects) if(o.has(storage) && !o.secured && !o.owner && o.sleeping &&
             infantry::length(o.center-f.point({0,-.48f,-3}))<1.65f) {
@@ -295,6 +296,17 @@ struct CrewStep {
         auto use=input.use;
         int seat=v.seat(host);
         bool current=!input.remoteDrive || input.driveGeneration==v.driving.generation;
+        if(use.action>=Action::inspectVehicle && use.target.host==v.host && !busy &&
+           use.revision==kit.revision && !m.occupied() && m.physical.hands() && m.physical.conscious) {
+            auto hit=Queries{world,sight,actors.view(),objects,&physics.truck,nullptr,physics.others}.trace(m.camera(),m.gaze(),2.15f,0,host);
+            ServiceAccess access{physics,kit,v,host};
+            auto point=m.camera()+m.gaze()*hit.distance;
+            if(!nearService(v,m.feet,v.spec().service.reach) &&
+               (use.action<Action::takeCable || use.action==Action::configure)) return;
+            if(use.action>=Action::takeCable && use.action!=Action::configure) recoveryUse(physics,v,host,hit,point,use.action,sight);
+            else if(hit.vehicleHost==v.host) requestWork(v,access,use.action,access.focus(hit,point));
+            return;
+        }
         if(!busy && (use.action<Action::requestDrive || current) && use.target.host==v.host && use.revision==kit.revision) {
             auto hit=Queries{world,sight,actors.view(),objects}.trace(m.camera(),m.gaze(),2.15f,0,host);
             auto available=vehicleOptions(v,objects,m,hit);
@@ -312,7 +324,7 @@ struct CrewStep {
                    use.action==Action::commander || use.action==Action::gunner) {
                     bool leftSide=infantry::dot(m.feet-f.o,f.x)>0;
                     seat=v.spec().walkable ? use.target.mount : use.action==Action::drive ? 0 : v.passenger(leftSide);
-                    if(seat<0 || seat>=v.spec().capacity || v.occupants[seat]) return;
+                    if(seat<0 || seat>=v.spec().capacity || !v.seatEnabled(seat) || v.occupants[seat]) return;
                     v.occupants[seat]=host;
                     m.cabin=false;
                     m.aisle=m.deck;
@@ -438,6 +450,41 @@ struct CrewStep {
             if(obstructs(player)) blocked=true;
             for(auto& b:actors.view().bodies) if(obstructs(actors.motion(b.host))) blocked=true;
             if(!blocked) p.amount=next;
+        }
+        auto& state=v.service;
+        if(int porter=state.line.porter) {
+            bool local=porter==Store::player;
+            bool lost=local?in.emergency || in.fire || busy:!actors.patient(porter);
+            if(!lost) {
+                auto m=local?CharacterMotion(player):actors.motion(porter);
+                auto hand=m.camera()+m.gaze()*.4f-Vec{0,.35f,0};
+                lost=m.occupied() || !m.physical.hands() || !m.physical.conscious ||
+                     infantry::length(hand-v.attachment(state.line.point))>v.spec().service.points[state.line.point].length;
+                state.line.fixed=hand;
+            }
+            if(lost) state.line={};
+        }
+        if(state.line.point>=0 && !state.line.porter && !state.line.secured) {
+            auto a=v.attachment(state.line.point),d=state.line.fixed-a;
+            float distance=infantry::length(d);
+            if(distance>.25f && sight.trace(a,infantry::unit(d),distance-.12f,.08f)>=0) state.line={};
+        }
+        if(state.reportTicks && !--state.reportTicks) state.inspected=-1;
+        if(int worker=state.job.actor) {
+            if(worker==Store::player) advanceWork(physics,v,kit,player,busy || in.fire || in.emergency || in.cancelWork);
+            else if(auto patient=actors.patient(worker)) {
+                auto m=actors.motion(worker);
+                m.physical=patient->vitals.capabilities();
+                bool stop=false;
+                for(int k=index.heads.values[v.host-Truck::id];k>=0;k=index.members.values[k].next) {
+                    const auto& member=index.members.values[k];
+                    if(member.host==worker && member.input) {
+                        auto& cmd=*member.input;
+                        stop=cmd.cancelWork || cmd.emergency || cmd.fire || cmd.reload;
+                    }
+                }
+                advanceWork(physics,v,kit,m,stop);
+            } else state.job.actor=0;
         }
         v.reconcileDriver();
         if(v.requestTicks && !--v.requestTicks) v.clearRequest();

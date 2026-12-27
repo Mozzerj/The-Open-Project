@@ -42,6 +42,8 @@ struct Audience {
     int host{};
     Nearby nearby;
     bool crate{};
+    int serviceHost{},servicePart=-1;
+    unsigned allowedService{};
     std::vector<Detail> actors,cars,objects;
     std::vector<unsigned char> items;
     bool sameGrants(const Audience& b) const {
@@ -100,6 +102,15 @@ struct Audience {
         auto focus=q;
         focus.actors=bodies;
         auto hit=awake && !m.aboard()?focus.trace(m.camera(),m.gaze(),2.15f):Hit{};
+        serviceHost=0;servicePart=-1;allowedService=0;
+        if(auto* v=s.vehicles.find(hit.vehicleHost);hit.vehicleHost && v && m.physical.hands()) {
+            ServiceAccess access{s.vehicles,s.inventory,*v,host};
+            serviceHost=v->host;
+            servicePart=access.focus(hit,m.camera()+m.gaze()*hit.distance);
+            Options options;
+            access.offer(options,servicePart);
+            for(int i=0;i<options.size;++i) allowedService|=1u<<(int(options.entries[i])-int(Action::inspectVehicle));
+        }
         crate=hit.distance>=0 && hit.surface==Surface::crate;
         nearby.ids.clear(); nearby.soldier=0; nearby.sharedPack=-1;
         if(hit.object>=0 && crate) nearby.add(s.objects[hit.object].host);

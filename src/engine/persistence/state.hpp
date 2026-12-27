@@ -239,6 +239,20 @@ struct StateArchive {
         for(auto& wheel:v.wheels) field(wheel);
         for(size_t i=v.wheels.size();i<8;++i) { WheelState pad{}; field(pad); }
         fields(v.occupants,v.driving,v.requestedBy,v.requestTicks,v.emergencyAllowed,v.operatorIncapacitated,v.lastOverride);
+        auto& a=v.service;
+        auto& p=v.spec().service;
+        auto& j=a.job;
+        auto& line=a.line;
+        fields(a.inspected,a.reportTicks,a.observer,a.fuel,a.supply,a.charge,a.foam,a.kits,a.cargoLayout);
+        fields(j.actor,j.part,j.action,j.elapsed,j.duration);
+        fields(line.point,line.porter,line.target,line.socket,line.fixed,line.length,line.tension,line.reeling,line.bar,line.secured);
+        requireSave(a.fuel>=0 && a.fuel<=p.fuel && a.charge>=0 && a.charge<=p.charge &&
+                    a.foam>=0 && a.foam<=p.foam && a.kits>=0 && a.kits<=p.kits && a.supply>=0 && a.supply<=p.supply);
+        requireSave((j.action==Action::none && !j.actor && j.part==-1) ||
+                    (((j.action>=Action::patch && j.action<=Action::foam) || j.action==Action::configure) &&
+                     j.part>=0 && size_t(j.part)<p.parts.size() && j.elapsed>=0 && j.duration>0 && j.elapsed<=j.duration));
+        requireSave(line.point>=-1 && line.point<int(p.points.size()) && line.length>=0 && line.length<=200 &&
+                    line.tension>=0 && std::isfinite(line.tension) && !(line.porter && line.target));
         same(v.sections.size());
         field(v.condition);
         for(float health:v.condition) requireSave(health>=0 && health<=1);
@@ -303,6 +317,18 @@ struct StateArchive {
         if(fleet.enabled) {
             field(fleet.truck);
             fixed(fleet.others);
+            for(size_t i=0;i<fleet.size();++i) {
+                auto& car=fleet.at(i);
+                auto& c=car.service.line;
+                if(car.service.cargoLayout) requireSave(car.spec().service.foldSeat>=0 && car.cargo<0 &&
+                    !car.occupants[car.spec().service.foldSeat]);
+                if(c.target) {
+                    auto* other=fleet.find(c.target);
+                    requireSave(c.point>=0 && other && other!=&car);
+                    requireSave(c.socket>=0 ? c.socket<int(other->spec().service.points.size()):
+                        c.socket<=-2 && c.socket>=-1-int(other->sections.size()) && other->missing(-2-c.socket));
+                }
+            }
             auto physics=reading?std::string{}:fleet.suspensionState();
             field(physics);
             if(reading) fleet.restoreSuspension(physics);

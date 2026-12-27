@@ -2,6 +2,7 @@
 // It uses small value types so input and replay share a stable command format.
 #pragma once
 #include <algorithm>
+#include <string>
 #include <array>
 #include <cstdint>
 
@@ -12,7 +13,9 @@ enum class Action : std::uint8_t {
     open,close,locked,grab,carry,drag,place,drop,toss,release,
     dragPerson,liftPerson,setDown,acceptHelp,refuseHelp,drive,ride,leave,loadCase,unloadCase,
     swing,shut,lowerStep,raiseStep,openHatch,closeHatch,climbIn,climbOut,
-    commander,gunner,standUp,openShield,closeShield,requestDrive,grantDrive,takeDrive,count
+    commander,gunner,standUp,openShield,closeShield,requestDrive,grantDrive,takeDrive,
+    inspectVehicle,patch,fieldRepair,rebuild,putOut,refuel,recharge,resupply,foam,
+    stopWork,takeCable,hook,attachAnchor,reel,payOut,unhook,towBar,secureLoad,releaseLoad,configure,count
 };
 struct Target {
     int host{};
@@ -30,6 +33,7 @@ struct Options {
     Target target{};
     std::array<Action,int(Action::count)> entries{};
     int size{};
+    std::string detail{};
     void add(Action a) { entries.at(size++)=a; }
     int index(Action a) const {
         for(int i=0;i<size;++i) if(entries[i]==a) return i;

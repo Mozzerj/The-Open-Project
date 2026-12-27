@@ -30,6 +30,92 @@ inline std::string resource(const Catalog& c,const Record& r,const std::string& 
 inline Vec vector3(const std::array<float,3>& a) {return {a[0],a[1],a[2]};}
 // Keep legacy channel numbers at the import boundary. Repeated hit boxes
 // can address one named component without contributing mass a second time.
+// Resolve service policies at load time. No vehicle names or mesh lookups
+// enter the fixed step. A mission may restrict the same inherited definitions.
+inline void serviceProfile(const Record& r,VehicleSpec& s,const Record* mission=nullptr) {
+    auto& a=s.service;
+    auto number=[&](std::string key,float def,double lo=0,double hi=1e6) {
+        return r.values.contains(key)?float(r.number(key,lo,hi)):def;
+    };
+    a.parts.clear();
+    a.points.clear();
+    for(auto& z:s.damage.zones) {
+        auto k="repair."+z.id+".";
+        RepairRule b;
+        b.basic=number(k+"basic",b.basic,0,1);
+        b.field=number(k+"field",std::max(b.basic,b.field),0,1);
+        check(b.field>=b.basic,r.id+" field limit below basic limit");
+        b.seconds=number(k+"seconds",b.seconds,.01f);
+        b.replace=z.kind=="wheel";
+        if(r.values.contains(k+"replace")) {
+            auto value=r.get(k+"replace");
+            check(value=="true" || value=="false",r.id+" invalid replace flag");
+            b.replace=value=="true";
+        }
+        a.parts.push_back(b);
+    }
+    for(auto& [key,val]:r.values) {
+        if(key.starts_with("repair.")) {
+            auto cut=key.rfind('.');
+            check(cut>7 && s.damage.index(key.substr(7,cut-7))>=0,r.id+" unknown repair part "+key);
+        }
+        if(!key.starts_with("recovery.")) continue;
+        auto cut=key.rfind('.');
+        check(cut>9 && r.values.contains(key.substr(0,cut)+".limit_kn"),r.id+" missing recovery rating "+key);
+        if(!key.ends_with(".limit_kn")) continue;
+        auto k=key.substr(0,key.size()-8);
+        RecoveryPoint p;
+        p.id=k.substr(9,k.size()-10);
+        p.at={number(k+"x",0,-100,100),number(k+"y",0,-100,100),number(k+"z",0,-100,100)};
+        p.part=s.damage.index(r.get(k+"part","hull"));
+        check(!p.id.empty() && p.part>=0,r.id+" invalid recovery point "+key);
+        p.limit=number(key,0,.01f,100000)*1000;
+        p.pull=number(k+"pull_kn",0,0,100000)*1000;
+        p.length=number(k+"length_m",15,.5f,200);
+        p.speed=number(k+"speed_mps",.65f,.01f,5);
+        a.points.push_back(p);
+    }
+    if(r.values.contains("service.fold_seat")) {
+        check(s.capacity>1,r.id+" cannot remove driver");
+        a.foldSeat=r.integer("service.fold_seat",1,s.capacity-1);
+        check(s.role(a.foldSeat)==Station::passenger && s.alternateDriver!=a.foldSeat,r.id+" requires a passenger seat");
+    }
+    a.reach=number("service.reach_m",2.6f,.1,10);
+    a.level=r.values.contains("service.level")?r.integer("service.level",0,3):0;
+    a.kits=r.values.contains("service.materials")?r.integer("service.materials",0,100000):0;
+    a.fuel=number("service.fuel_l",0);
+    a.supply=number("service.ammo",0);
+    a.charge=number("service.charge_ah",0);
+    a.foam=number("service.foam",0);
+    a.radius=number("service.radius_m",8,.1f,100);
+    a.deckKg=number("service.deck_kg",0);
+    if(a.deckKg) {
+        a.deckHeight=number("service.deck_y",1,-10,20);
+        a.deckLength=number("service.deck_length",0,.1f,100);
+        a.deckWidth=number("service.deck_width",0,.1f,30);
+        check(a.deckWidth && a.deckLength,r.id+" missing transport deck dimensions");
+    }
+    if(!mission) return;
+    auto value=[&](std::string name,float def,double lo=0,double hi=1e6) {
+        auto key="service."+name;
+        return mission->values.contains(key)?float(mission->number(key,lo,hi)):def;
+    };
+    auto flag=[&](std::string name,bool fallback=false) {
+        auto v=mission->get("service."+name,fallback?"true":"false");
+        check(v=="true" || v=="false",mission->id+" invalid service flag "+name);
+        return v=="true";
+    };
+    a.enabled=flag("enabled",true);
+    a.qualified=flag("require_mechanic");
+    a.materials=flag("require_materials");
+    a.mobileRebuild=flag("field_rebuild");
+    a.proximity=flag("proximity");
+    a.scale=value("time_scale",1,.001,100);
+    a.fieldSeconds=value("field_seconds",120,.01f);
+    a.shopSeconds=value("workshop_seconds",240,.01f);
+    a.siteRadius=value("workshop_radius",0,0,1000);
+    a.site={value("workshop_x",0,-1e6f),value("workshop_y",0,-1e6f),value("workshop_z",0,-1e6f)};
+}
 inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,bool bench=false) {
     auto& d=s.damage;
     auto mode=r.get("damage_mode","components");
@@ -135,7 +221,7 @@ inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,b
         check(fixed,r.id+" needs at least one permanent hull box");
     }
 }
-inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=nullptr) {
+inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=nullptr,const Record* mission=nullptr) {
     check(r.require("entry")== (walkable?"walk":"direct"),r.id+" invalid entry mode");
     // Always start clean. A previously installed mission cannot supply
     // optional component settings to the next vehicle.
@@ -300,6 +386,7 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     check(axles==1 && int(wheels.size())==s.count && int(seats.size())==s.capacity && s.modules && *boxes.rbegin()==s.modules-1 &&
           (!walkable || doors.size()==4),r.id+" incomplete running gear, seat, panel or hull slots");
     compileDamage(r,graph,s);
+    serviceProfile(r,s,mission);
     s.assembly=std::make_shared<const Assembly>(std::move(graph));
     return s;
 }
@@ -397,7 +484,18 @@ struct InventoryCompiler {
                 }
             }
             auto art=visuals && !r.get("model").empty()?resource(c,r,"model"):"";
-            table.insert(id,{id,r.require("name"),art,role,prop});
+            unsigned tools=0;
+            std::istringstream capabilities(r.get("service_tools"));
+            for(std::string name;capabilities>>name;) {
+                constexpr std::string_view names[]={"","toolkit","field","materials","extinguisher","jack","mechanic"};
+                auto it=std::find(std::begin(names),std::end(names),name);
+                check(it!=std::end(names),id+" invalid service tool "+name);
+                tools|=1u<<(it-std::begin(names));
+            }
+            check(!(tools&(1u<<unsigned(Tool::materials))) ||
+                  (tools==(1u<<unsigned(Tool::materials)) && !prop.litres10 && !prop.rounds && prop.socket==Store::none),
+                  id+" repair material must be a loose consumable");
+            table.insert(id,{id,r.require("name"),art,role,prop,tools});
         }
         auto rows=std::make_shared<std::vector<ItemDefinition>>(std::move(table.rows));
         for(auto& d:*rows) d.data.name=d.name.c_str();
@@ -1013,7 +1111,7 @@ struct Mission {
             check(fleet.size()<64,w.id+" too many vehicles");
             auto& v=c.link(w,field,"vehicle");
             auto& art=fleet.empty()?paths:paths.fleet.emplace_back();
-            auto spec=std::make_shared<VehicleSpec>(vehicle(v,v.get("entry")=="walk",&art));
+            auto spec=std::make_shared<VehicleSpec>(vehicle(v,v.get("entry")=="walk",&art,&mission));
             if(!policy.empty()) spec->damage.mode=policy=="disabled" ? DamageMode::disabled :
                 policy=="threshold" ? DamageMode::threshold : DamageMode::components;
             float lift=v.values.contains("spawn_height_m") ? float(v.number("spawn_height_m",0,10)) :
@@ -1055,7 +1153,7 @@ struct Mission {
         check(campaignSlots && identifier(slot) && slot.size()<=32,id+" invalid or disabled campaign slot");
         check(!p.offlineEnvironment || w.soilArea.climate,id+" campaign_offline_environment requires a calendar");
         p.slot=(network?"host-":"solo-")+slot;
-        p.lock="M08.2/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
+        p.lock="M08.3/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
         for(auto& package:lock->order)
             p.lock+="/"+package.id+"@"+package.version+"#"+std::to_string(package.content);
         if(script) {
@@ -1214,6 +1312,7 @@ struct Library {
                 bench->shell.clear();
                 if(r.values.contains("mass_kg")) bench->dryKg=float(r.number("mass_kg",1,1e6));
                 compileDamage(r,graph,*bench,true);
+                serviceProfile(r,*bench);
                 benches.emplace(id,std::move(bench));
             }
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");

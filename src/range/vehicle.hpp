@@ -7,7 +7,7 @@
 #include "physical_objects.hpp"
 #include "soil.hpp"
 #include "profile.hpp"
-#include "../game/vehicles/damage.hpp"
+#include "../game/vehicles/service.hpp"
 #include <memory>
 
 namespace top::content {struct Assembly;}
@@ -28,6 +28,7 @@ enum class Station { driver,commander,gunner,passenger };
 using Loads=std::vector<float>;
 struct VehicleSpec {
     DamageProfile damage;
+    ServiceProfile service;
     std::shared_ptr<const content::Assembly> assembly;
     struct Hinge { Vec origin; float angle; Vec half; };
     std::array<Hinge,4> hinges{{
@@ -224,7 +225,12 @@ struct Truck {
     std::vector<SectionState> sections;
     std::vector<LooseSection> loose;
     float suppressant{};
+    ServiceState service;
     int panelSlot(int i) const {return 3+spec().count+i;}
+    Vec attachment(int n) const {
+        auto& p=spec().service.points.at(n);
+        return missing(p.part)?sectionFrame(p.part).point(p.at-spec().damage.zones[p.part].centre):body.pose.point(p.at);
+    }
     bool missing(int i) const {return !sections.empty() && sections.at(i).detached>=0;}
     float function(int i) const {return i<0 ? 1.f : missing(i) ? 0.f : condition.at(i);}
     bool validPieces() const {
@@ -295,9 +301,11 @@ struct Truck {
         chargeAh-=spec().startAh;
         running=true;
     }
+    bool seatEnabled(int i) const {return !service.cargoLayout || i!=spec().service.foldSeat;}
+    bool rackEnabled() const {return spec().service.foldSeat<0 || service.cargoLayout;}
     int passenger(bool left) const {
         for(int i=1;i<spec().capacity;++i)
-            if(!occupants[i] && (spec().seats[i].x>0)==left) return i;
+            if(seatEnabled(i) && !occupants[i] && (spec().seats[i].x>0)==left) return i;
         return -1;
     }
     float mass=0,rpm{},steer{},shock{};
@@ -323,6 +331,8 @@ struct Truck {
         sections.resize(profile.zones.size());
         for(size_t i=0;i<sections.size();++i) sections[i].resource=profile.zones[i].capacity;
         suppressant=profile.suppression;
+        auto& a=spec().service;
+        service={{},-1,0,0,{},a.fuel,a.supply,a.charge,a.foam,a.kits};
         occupants.resize(spec().capacity);
         loads.resize(spec().capacity);
         weigh(loads,0);
@@ -379,7 +389,7 @@ struct Truck {
             const auto& z=spec().damage.zones[i];
             if(z.half.x && !missing(i)) test(body.pose.at(z.centre),z.half,i);
         }
-        for(auto& piece:loose) test(piece.body.pose,spec().damage.zones[piece.root].half,-1);
+        for(auto& piece:loose) test(piece.body.pose,spec().damage.zones[piece.root].half,-2-piece.root);
         return best;
     }
     infantry::Frame sectionFrame(int i) const {
@@ -509,9 +519,15 @@ public:
     std::size_t size() const { return enabled ? 1+others.size() : 0; }
     Truck& at(std::size_t i) { return i ? others.at(i-1) : truck; }
     const Truck* find(int host) const {
-        if(!enabled) return nullptr;
+        if(!enabled || !host) return nullptr;
         if(truck.host==host) return &truck;
         for(auto& other:others) if(other.host==host) return &other;
+        return nullptr;
+    }
+    Truck* find(int host) {return const_cast<Truck*>(static_cast<const VehiclePhysics&>(*this).find(host));}
+    const Truck& at(size_t i) const {return i?others.at(i-1):truck;}
+    const Truck* carriedLine(int host) const {
+        if(host) for(size_t i=0;i<size();++i) if(at(i).service.line.porter==host) return &at(i);
         return nullptr;
     }
     void couple(size_t child,int parent);

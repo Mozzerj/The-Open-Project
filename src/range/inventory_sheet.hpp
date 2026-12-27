@@ -237,7 +237,10 @@ public:
             "Drag casualty","Shoulder carry","Set down","Accept help","Decline help",
             "Drive","Ride","Get out","Secure case","Unload case",
             "Open door","Close door","Lower step","Raise step","Open hatch","Close hatch",
-            "Climb in","Climb out","Commander","Gunner","Leave seat","Open visor","Close visor","Request controls","Give controls","Emergency takeover"};
+            "Climb in","Climb out","Commander","Gunner","Leave seat","Open visor","Close visor","Request controls","Give controls","Emergency takeover",
+            "Inspect","Basic repair","Field repair","Reconstruct / repair","Extinguish","Refuel","Charge battery","Restock","Refill extinguisher",
+            "Stop work","Take cable","Attach cable","Anchor cable","Winch / stop","Pay out","Disconnect","Fit tow bar","Secure load","Release load","Swap seat / rack"};
+        static_assert(std::size(labels)==int(Action::count));
         constexpr const char* sites[]{"","head","torso","left arm","right arm","left leg","right leg"};
         constexpr const char* reports[]{"","No visible wound","Bleeding","Possible fracture","Treated",
             "Responsive","Unresponsive","Absent","Weak","Rapid","Steady","Laboured","Regular"};
@@ -252,6 +255,7 @@ public:
                 title=action==Action::pulse ? "Pulse" : action==Action::breathing ? "Breathing" : sites[int(p.site)];
                 title+="  /  "+std::string(reports[int(p.result)]);
             } else if(action<Action::open) title+="  /  "+std::string(sites[int(p.site)]);
+            if(i==2 && action>=Action::inspectVehicle && !p.detail.empty()) title+=" / "+p.detail;
             text(8,32*i+21,title,15,white,true);
             int end=0;
             for(int y=32*i;y<32*i+32;++y)

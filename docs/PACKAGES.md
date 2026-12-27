@@ -352,7 +352,7 @@ pouch and a practice item. Existing missions keep their chosen loadouts.
   Contacts count against the assembly budget of 256 parts.
   Specify a drive weight on the first slot of a pair or the last single wheel.
 
-Campaigns use the M08.2 compatibility lock. Keep earlier saves with their
+Campaigns use the M08.3 compatibility lock. Keep earlier saves with their
 matching executable and content. Use a new slot when testing this build.
 
 A world may use up to 64 vehicles. Each additional placement has a unique
@@ -486,7 +486,7 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-LAN protocol 10 requires matching builds. Rebuild the server and all clients together.
+LAN protocol 11 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.
@@ -1071,3 +1071,76 @@ The existing wheel keeps its original geometry and mass.
   diagnostics to players through mission UI.
 
 See [verification and outstanding work](results/m08-damage.md).
+
+## Vehicle service and recovery
+
+Stock vehicles and mod presets go through the same assembly compiler. A name
+such as `engine` below refers to an existing local component ID. No mesh is
+required. This example inherits the utility's existing recovery points and
+adds a powered side point.
+
+```json
+{
+  "preset": "core.utility",
+  "service.level": 2,
+  "service.radius_m": 10,
+  "service.fuel_l": 80,
+  "service.materials": 8,
+  "service.foam": 6,
+  "repair.engine.basic": 0.35,
+  "repair.engine.field": 0.8,
+  "repair.engine.seconds": 45,
+  "recovery.side.part": "hull",
+  "recovery.side.x": 0.95,
+  "recovery.side.y": 0.4,
+  "recovery.side.limit_kn": 90,
+  "recovery.side.pull_kn": 50,
+  "recovery.side.length_m": 20,
+  "recovery.side.speed_mps": 0.6
+}
+```
+
+### Vehicle fields
+
+- `service.level` ranges from 0 to 3. Level 1 includes an onboard basic kit,
+  2 provides nearby field support, and 3 is a mobile workshop. The default
+  support radius is 8 m from the target envelope. `service.reach_m` limits
+  continued work. Starting work requires the usual physical interaction.
+- `repair.<part>.basic` and `.field` are condition ceilings between zero and
+  one. `.seconds` sets basic duration. `.replace` permits field replacement,
+  true by default for wheel stations, including tracked running gear.
+- `service.fuel_l`, `.charge_ah`, `.ammo`, `.foam` and `.materials` are finite
+  service stores. Ammunition goes to declared component stores. Cargo and
+  carried ammunition remain separate. `service.fold_seat` identifies a passenger
+  seat that a workshop can exchange for use of a cargo rack. Park, vacate the
+  seat and unload the rack before switching.
+- Each `recovery.<name>` needs `.limit_kn`. Set local `.x`, `.y`, `.z` in metres
+  and an optional `.part` to follow a breakable component. Positive `.pull_kn`
+  enables winching. Default length is 15 m and speed is 0.65 m/s. Author the
+  sockets on accessible surfaces. The solver supports a single outgoing
+  connection on each host and multiple recovery vehicles on distinct points.
+- Transport decks require `service.deck_kg`, `.deck_length`, `.deck_width`
+  and a suitable `.deck_y` for the cargo vehicle centre. Provide physical
+  deck geometry and accessible attachments in the assembly. Park the load in
+  alignment before securing it. There is no automatic loading or teleport.
+
+### Items, missions and scripts
+
+An item can supply space-separated `service_tools` capabilities from
+`toolkit field jack mechanic extinguisher`. Use `materials` alone on a loose
+consumable. Examples include `core.tools`, `core.fieldkit`, `core.extinguisher`
+and `core.repair_stock`. Issue them through normal inventory definitions.
+
+Mission flags are `service.enabled` (default true), `service.require_mechanic`,
+`service.require_materials`, `service.field_rebuild` and `service.proximity`
+(default false). Proximity relaxes which part can receive fuel and charge.
+The worker must still interact with the vehicle. Set `service.time_scale`
+as a duration multiplier, or override `service.field_seconds` and
+`service.workshop_seconds`. Set `service.workshop_x`, `service.workshop_z`
+and `service.workshop_radius` for a circular maintenance area in metres.
+
+In authority callbacks, `mission.vehicleService(host)` returns a frozen record
+with `enabled`, `working`, `progress`, `connected`, `target`, `tensionN`,
+`materials`, `fuelStock` and `cargoLayout`. Use `mission.vehiclePart(host,name)`
+for individual faults. Scripts can query these records. Workers use ordinary
+character commands with the same checks for ownership, permissions and stock.

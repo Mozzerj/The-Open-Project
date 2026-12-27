@@ -130,6 +130,32 @@ public:
                 lastVehicle=*vehicle;
             } else lastVehicle.reset();
             for(size_t i=0;i<extras.size();++i) extraModels.at(i).append(actors,extras[i],false,draws);
+            // Draw a light ribbon for slack. The solver only needs the two ends.
+            auto cable=[&](const Truck& car) {
+                auto& c=car.service.line;
+                if(c.point<0 || c.secured) return;
+                Vec a=car.attachment(c.point),d=c.fixed-a;
+                float length=infantry::length(d);
+                if(length<.01f) return;
+                float sag=c.bar?0:std::clamp(c.length-length,0.f,.65f);
+                Vec side=infantry::cross(d,Vec{0,1,0});
+                if(infantry::length(side)<.001f) side={1,0,0};
+                side=infantry::unit(side)*(c.bar?.046f:.014f);
+                auto add=[&](Vec p){actors.push_back({p,{.11f,.105f,.09f},0,p});};
+                auto seg=[&](Vec from,Vec to,Vec width) {
+                    for(auto p:{from-width,from+width,to+width,to+width,to-width,from-width}) add(p);
+                };
+                Vec start=a;
+                for(int n=1;n<=8;++n) {
+                    float t=n/8.f;
+                    Vec end=a+d*t-Vec{0,4*sag*t*(1-t),0};
+                    seg(start,end,side);
+                    seg(start,end,infantry::cross(side,infantry::unit(d)));
+                    start=end;
+                }
+            };
+            if(vehicle) cable(*vehicle);
+            for(auto& other:extras) cable(other);
             previousExtras.assign(extras.begin(),extras.end());
             if(moved) lastObjects.assign(objects.begin(),objects.end());
             if(!draws) for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());

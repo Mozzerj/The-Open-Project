@@ -96,6 +96,7 @@ struct ItemDefinition {
     std::string key,name,model;
     Item role;
     ItemInfo data;
+    unsigned serviceTools{};
 };
 enum class Ammo { empty,ball,tracer };
 struct RoundProfile {

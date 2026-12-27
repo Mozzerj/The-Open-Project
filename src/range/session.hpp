@@ -83,6 +83,22 @@ public:
         if(vehicle() && !browsing && !care().active() && !inventory().work.active() && !actors().frozen) {
             Vec anchor=player().camera()+player().gaze()*result.hit.distance;
             result.choices=vehicleOptions(*currentVehicle(result.hit.vehicleHost,result.hit.object),objects(),player(),result.hit,&anchor);
+            if(!player().occupied() && player().physical.hands() && player().physical.conscious) {
+                auto* held=state_.vehicles.carriedLine(Store::player);
+                auto* v=state_.vehicles.find(result.hit.vehicleHost);
+                if(held || v) {
+                    auto at=player().camera()+player().gaze()*result.hit.distance;
+                    auto choices=recoveryOptions(state_.vehicles,v?*v:*held,Store::player,result.hit,at);
+                    if(held) {
+                        if(choices.size) {result.choices=choices;result.anchor=at;return result;}
+                    } else for(int i=0;i<choices.size;++i) result.choices.add(choices.entries[i]);
+                }
+                if(v && !held) {
+                    ServiceAccess access{state_.vehicles,inventory(),*v,Store::player};
+                    result.choices.target.host=v->host;
+                    access.offer(result.choices,access.focus(result.hit,player().camera()+player().gaze()*result.hit.distance));
+                }
+            }
             if(result.choices.size || player().aboard()) {
                 result.anchor=player().seated ? player().camera()+player().gaze()-player().gazeUp()*.38f
                     : anchor;

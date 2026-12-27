@@ -129,10 +129,17 @@
       "equipment_only": false,
       "droppable": true
     },
+    "fieldkit": {"kind":"item", "name":"Field maintenance kit", "grams":5200, "volume_dl":32,
+      "service_tools":"toolkit field jack"},
+    "repair_stock": {"kind":"item", "name":"Repair materials", "grams":1000, "volume_dl":8,
+      "service_tools":"materials"},
+    "extinguisher": {"kind":"item", "name":"Fire extinguisher", "grams":2300, "volume_dl":16,
+      "service_tools":"extinguisher"},
     "tools": {
       "kind": "item",
       "role": "tools",
       "name": "Tool kit",
+      "service_tools": "toolkit",
       "grams": 2400,
       "volume_dl": 24,
       "socket": "none",
@@ -344,7 +351,17 @@
       "name": "Tracer",
       "visible": true
     },
+    "support": {
+      "preset":"core.utility", "name":"Maintenance utility",
+      "service.level":2, "service.radius_m":10, "service.materials":8,
+      "service.fuel_l":80, "service.charge_ah":80, "service.ammo":6, "service.foam":6,
+      "service.fold_seat":3
+    },
     "utility": {
+      "recovery.front.limit_kn":95, "recovery.front.pull_kn":55,
+      "recovery.front.z":2.3, "recovery.front.length_m":24,
+      "recovery.rear.limit_kn":95, "recovery.rear.z":-2.3,
+      "repair.engine.basic":0.35, "repair.engine.field":0.8,
       "kind": "vehicle",
       "name": "Utility",
       "mass_kg": 1940,
@@ -551,6 +568,12 @@
       "part.wheel3.parking": true
     },
     "carrier": {
+      "service.level":1, "service.foam":2,
+      "recovery.front.limit_kn":230, "recovery.front.pull_kn":145,
+      "recovery.front.z":3.65, "recovery.front.length_m":30,
+      "recovery.rear.limit_kn":230, "recovery.rear.z":-3.65,
+      "recovery.side.limit_kn":200, "recovery.side.x":1.4, "recovery.side.y":1,
+      "repair.engine.basic":0.35, "repair.engine.field":0.8,
       "kind": "vehicle",
       "name": "Carrier",
       "mass_kg": 13450,

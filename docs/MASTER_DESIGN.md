@@ -237,6 +237,10 @@ On separation update mass, balance, collision, forces, connections, cargo owners
 
 Show symptoms and warnings first. Inspection identifies a faulty section. Exact internal readings require appropriate instruments or authorised Creator diagnostics. Repair damaged sections in place. Basic repair restores limited function, field work allows more substantial repairs with suitable equipment, and workshops permit major reconstruction. Missions control times, costs, roles, sites and restrictions. Allow optional generic repair materials without mandatory part-specific replacements. Preserve recoverable physical wrecks.
 
+Default to balanced repair times, generally 20 seconds to five minutes. Permit field replacement of wheels and track running gear with suitable equipment. Reserve major reconstruction for authorised workshops unless the mission allows it elsewhere. Preserve completed work on interruption. Optional generic materials, technician qualifications and servicing rules belong to content. Use the same capabilities for any character, vehicle and package.
+
+For physical recovery a character collects the line at a rated point, walks it to the attachment, connects it and operates the winch. Apply loads at those points. Allow slack, overload, towing, self-recovery, rollover recovery and transport. Use a simple constraint for each connection and inexpensive cable geometry. Share recovery state with the simulation authority, saves and eligible observers.
+
 ### 7.5 Cargo, configuration and service
 
 Apply §6.3 to dedicated mounts. Ammunition racks, can holders, spare wheel mounts and equipment racks accept compatible items. General storage adds ordinary capacity. Seats add passenger positions. Allow independently accessible inventories and removable external equipment. Secure large cargo and transported vehicles at physical loading positions. Count passengers, cargo, fuel, ammunition and equipment at their actual locations for mass and balance.

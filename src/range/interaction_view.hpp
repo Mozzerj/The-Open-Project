@@ -71,10 +71,12 @@ struct InteractionPrompt {
     InteractionAnchor::Source source{};
     Finding result{};
     bool working{},self{};
+    std::string detail{};
     bool operator==(const InteractionPrompt&) const = default;
 };
 inline InteractionPrompt promptFor(const Selector& selector,const Care& care,InteractionAnchor::Source source) {
     InteractionPrompt prompt;
+    prompt.detail=selector.options.detail;
     prompt.site=selector.options.target.site;
     prompt.self=selector.options.target.host==Store::player;
     prompt.source=source;

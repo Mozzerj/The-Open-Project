@@ -59,7 +59,7 @@ inline Options cabinOptions(const Truck& v,const CharacterMotion& m,const Hit& h
     };
     if(m.cabin) for(int i=0;i<v.spec().capacity;++i) {
         Vec p=v.spec().seats[i];
-        if(v.occupants[i] || length2(local.x-p.x,local.z-p.z)>.94f*.94f) continue;
+        if(!v.seatEnabled(i) || v.occupants[i] || length2(local.x-p.x,local.z-p.z)>.94f*.94f) continue;
         if(aim(p-Vec{0,.36f,0},.34f,1.15f)) seat=i;
     }
     for(int i=0;i<4;++i) {

@@ -77,7 +77,7 @@ struct Packet {
     void field(Use& use) {
         fields(use.target.host,use.target.mount,use.revision);
         enumeration(use.target.site,Site::rightLeg);
-        enumeration(use.action,Action::takeDrive);
+        enumeration(use.action,Action::configure);
     }
     void intent(Input& in) {
         auto& d=in.drive;
@@ -106,7 +106,7 @@ struct Packet {
                m.rescuing,m.riding,m.lowCarry,m.passenger,m.rescueSpeed,m.gripPoints[0],m.gripPoints[1]);
         auto& g=m.grasp;
         fields(g.id,g.ticks,g.hands,g.load,g.yaw,g.side,g.point[0],g.point[1]);
-        enumeration(g.action,Action::takeDrive);
+        enumeration(g.action,Action::configure);
         auto& boarding=m.boarding;
         fields(boarding.portal,boarding.ticks,boarding.leaving,boarding.outside,boarding.inside,boarding.step);
         if(boarding.portal<-1 || boarding.portal>=4) throw Invalid{};
@@ -367,6 +367,7 @@ struct Packet {
             auto level=reading?Detail::hidden:view->cars[i];
             enumeration(level,Detail::owner);
             if(reading) {
+                v.service={};
                 v.loose.clear();
                 std::fill(v.sections.begin(),v.sections.end(),SectionState{});
                 std::fill(v.condition.begin(),v.condition.end(),1.f);
@@ -382,6 +383,48 @@ struct Packet {
             for(auto& p:v.panels) fields(p.amount,p.opened);
             for(int j=0;j<v.spec().count;++j) field(v.wheels[j].pose);
             damage(v,level==Detail::owner);
+            auto& a=v.service;
+            field(a.cargoLayout);
+            int part=reading || view->serviceHost!=v.host?-1:view->servicePart;
+            field(part);
+            if(part>=0) {
+                if(part>=int(v.sections.size())) throw Invalid{};
+                unsigned mask=reading?0:view->allowedService;
+                field(mask);
+                if(reading) {a.offered=part;a.mask=mask;}
+            }
+            // A cable never reveals a hidden second vehicle or another worker.
+            bool connected=a.line.point>=0 && (!a.line.porter || a.line.porter==host);
+            if(!reading && connected && a.line.target)
+                connected=view->cars.at(a.line.target-Truck::id)>=Detail::exterior;
+            field(connected);
+            if(connected) {
+                auto& c=a.line;
+                fields(c.point,c.porter,c.target,c.socket,c.fixed,c.length,c.reeling,c.bar,c.secured);
+                if(c.point<0 || size_t(c.point)>=v.spec().service.points.size() || c.length<0 || c.length>200) throw Invalid{};
+                if(reading && c.porter) c.porter=Store::player;
+            }
+            bool worker=a.job.actor==host;
+            field(worker);
+            if(worker) {
+                fields(a.job.elapsed,a.job.duration,a.job.part);
+                if(a.job.duration<=0 || a.job.elapsed<0 || a.job.elapsed>a.job.duration) throw Invalid{};
+                if(reading) a.job.actor=Store::player;
+            }
+            bool inspecting=a.observer==host && a.reportTicks>0;
+            field(inspecting);
+            if(inspecting) {
+                fields(a.inspected,a.reportTicks);
+                if(a.inspected<0 || a.inspected>=int(v.sections.size())) throw Invalid{};
+                if(reading) a.observer=Store::player;
+                if(level!=Detail::owner) {
+                    float& health=v.condition[a.inspected];
+                    int severity=health<=0?0:health<.5f?1:health<1?2:3;
+                    field(severity);
+                    if(reading) health=severity/3.f;
+                }
+            }
+            if(level==Detail::owner) fields(a.fuel,a.supply,a.charge,a.foam,a.kits);
             if(level!=Detail::owner) continue;
             fields(v.driving.owner,v.driving.generation,v.requestedBy,v.requestTicks,v.operatorIncapacitated,v.rpm,v.park,v.steer);
             if(reading) {

@@ -17,7 +17,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-10");
+    add("top-lan-11");
     if(*vehicleModel()) add(vehicleModel());
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
@@ -558,7 +558,7 @@ public:
                 });
                 if(++peer.age>500) throw Invalid{};
             } catch(Invalid&) {
-                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 10 / content",false);
+                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 11 / content",false);
                 revoke(peer);
                 it=peers.erase(it);
                 continue;
@@ -593,6 +593,12 @@ public:
         // Revocation is processed once, even while roster movement is frozen.
         for(int id:revoked) {
             auto& actor=participants.at(id);
+            int worker=state.actors.get(id).host;
+            for(size_t i=0;i<state.vehicles.size();++i) {
+                auto& service=state.vehicles.at(i).service;
+                if(service.line.porter==worker) service.line={};
+                if(service.job.actor==worker) service.job.actor=0;
+            }
             actor.connected=false;
             actor.intent={};
             actor.interrupt();

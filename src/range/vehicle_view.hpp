@@ -142,7 +142,7 @@ struct UtilityModel {
         if(v.type==VehicleType::walk) {
             for(int i=0;i<int(v.panels.size());++i) emit(panels[i%panelsPerSide],v.missing(v.panelSlot(i))?v.sectionFrame(v.panelSlot(i)):v.panelBox(i));
             if(!distant) for(int i=0;i<v.spec().capacity;++i)
-                emit(seat,f.at(v.spec().seats[i]).turn(v.spec().facing(i)));
+                if(v.seatEnabled(i)) emit(seat,f.at(v.spec().seats[i]).turn(v.spec().facing(i)));
             return;
         }
         emit(controls,f.at({.44f,.55f,.647f}).pitch(-1.2f).turn(v.steer*2));
