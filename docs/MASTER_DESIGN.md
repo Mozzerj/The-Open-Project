@@ -611,3 +611,8 @@ C05 · Head review. Prioritise one unmasked male MakeHuman head, shown
 from multiple angles in the existing fitted clothing. Keep it available
 through an optional public Sandbox package during review. The reference
 does not change the default playable character.
+
+C05 · Appearance review. Compare additional male faces, hairstyles and
+fitted balaclavas through character presets in the same Sandbox package.
+Select a single head_style per character. Keep cosmetic choices separate
+from equipment behaviour and protection.

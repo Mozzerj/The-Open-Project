@@ -1,5 +1,17 @@
 # Development handover · 27 December 2026
 
+**C05 · appearance review.** [Sandbox mod v2](authoring/head_study/README.md)
+adds three faces with different hair and two fitted balaclavas. Select
+Sandbox - Faces and headwear. Each preset selects one complete head through
+head_style. No independent hair swapping, equip action or playable override.
+Linux checks covered both missions, visual and headless loading, PNG decode,
+dressed draw ranges and animated 53-joint palettes. Four uncovered subjects
+draw 11,152 triangles each and two masked subjects draw 10,842 each.
+The single-subject Linux debug smoke test median increased from 231 to
+349 ms across seven warm runs each. It loads both modes and decodes every
+image, including unused variants. This is a load cost, not frame timing.
+Review Windows lighting and fit before adopting the set for live characters.
+
 **C05 · unmasked head review.** The owner prioritised one male head
 before the rest of C04. [Optional Sandbox mod](authoring/head_study/README.md)
 uses the public model, character, material and standing clip contracts.
@@ -8,7 +20,7 @@ loading, colour and roughness PNG decode, indexed mesh packing and
 time-varying 53-joint clip sampling passed. The head including eyes uses
 4,932 triangles out of 11,152 in fitted clothing. No in-game screenshot,
 Windows GPU measurement, facial animation or live body substitution.
-Review the silhouette and eyes before expanding scope.
+The owner approved the first likeness for the appearance review.
 
 **C04 · reference comparison.** The owner accepted the first proportions
 and approved trying a CC0 base. See [optional Sandbox study](authoring/body_study/README.md)

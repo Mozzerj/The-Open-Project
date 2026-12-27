@@ -1,26 +1,46 @@
-# C05 unmasked head study
+# C05 faces and fitted headwear
 
-Extract the head_study folder into Mods, restart and select **Sandbox - Unmasked head**.
-Use F2 to examine the standing sample. This optional package depends on
-Sandbox 1, loads without the body study and leaves the playable character
-and all collision and injury settings unchanged.
+Replace the old head_study folder in Mods with this one. Restart and select
+**Sandbox - Faces and headwear**. Use F2 to move along the row. The original
+**Sandbox - Unmasked head** mission still shows the first subject alone.
+Both require Sandbox 1. They leave playable characters and gameplay unchanged.
+
+## Choosing a look
+
+The six character records below appear in increasing world X order. Point
+a world prop's character field at one of them, or inherit the subject and
+set head_style in your own package with a dependency on head_study version 2.
+
+| Character | head_style | Appearance |
+| --- | --- | --- |
+| head_study.subject | face | Original close crop |
+| head_study.sweep | sweep | Broad jaw, swept brown hair |
+| head_study.curl | curl | Short textured top, faded sides |
+| head_study.shaved | shaved | Shaved scalp and beard shadow |
+| head_study.carbon | carbon | Charcoal, higher nose coverage |
+| head_study.olive | olive | Olive, wider vertical opening |
+
+Example definition inside your package
+
+```json
+"observer": {"preset": "head_study.subject", "head_style": "olive"}
+```
 
 ## Editing
 
-The model record loads unmasked.glb through the standard model compiler.
-Edit it in Blender and keep UV0, the joint names and material slots.
-The character maps the face material to the head slot and selects it with
-head_style. The eyes and face share that slot so they hide together.
-The fitted garment uses the uniform slot. The standing clips move the head.
-The expression and gaze are fixed. Hair, brows and stubble are textured.
-No facial controls or additional engine code are required.
+The public model compiler reads unmasked.glb. All variants share one
+fitted body, UV0 convention, skeleton and standing clips. In Blender isolate
+a single head material alongside body, hands and undersuit to inspect a look.
+The full mesh contains overlapping alternatives. Keep joint names intact.
+Map any new head material with wear.<material> set to head on the common
+subject. Each character selects one material including eyes and hair or
+cloth. These are fixed appearances. The masks have no equipment effects,
+inventory items or separate equip action. Facial expression and gaze are fixed.
 
-The close mesh contains 4,932 head and eye triangles and 11,152 total
-including clothing. These counts exclude weapons and load-bearing gear.
-The 1024 × 1536 colour atlas contains a cropped skin, eye detail and hair.
-The GLB also carries a 128 × 192 roughness map for authoring. The current
-game prop shader uses base colour and its own lighting, so highlights differ
-from the Blender review.
+A dressed subject draws 11,152 triangles with exposed face or 10,842 with
+mask, excluding weapons and load-bearing gear. Hidden alternatives still cost
+asset storage and load time. Base colour is used in game. The embedded
+roughness map is for authoring and studio highlights can differ.
 
 ## Sources and permissions
 
@@ -46,3 +66,9 @@ names young_lightskinned_male_diffuse.png, SHA-256
 862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963.
 Only head and neck islands were retained and recoloured. No MakeHuman
 application code ships with the study. CC0 applies to the identified inputs.
+
+Version 2 reuses these same inputs. Additional faces reshape the cranium,
+jaw, cheeks, mouth and nose and rebake colour and scalp details. The two
+cloth shells, hems, seam and knit patterns are original project work.
+Only the eye region of the underlying head is retained under each shell.
+No external hair or mask assets or runtime dependencies were added.

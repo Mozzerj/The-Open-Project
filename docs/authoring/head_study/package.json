@@ -1,20 +1,90 @@
 {
   "id": "head_study",
-  "version": "1",
-  "requires": {"sandbox": "1"},
+  "version": "2",
+  "requires": {
+    "sandbox": "1"
+  },
   "definitions": {
-    "unmasked": {"kind": "model", "source": "unmasked.glb"},
+    "unmasked": {
+      "kind": "model",
+      "source": "unmasked.glb"
+    },
     "subject": {
-      "preset": "sandbox.infantry", "model": "head_study.unmasked",
-      "wear.undersuit": "uniform", "wear.face": "head", "head_style": "face"
+      "preset": "sandbox.infantry",
+      "model": "head_study.unmasked",
+      "wear.undersuit": "uniform",
+      "wear.face": "head",
+      "head_style": "face",
+      "wear.sweep": "head",
+      "wear.curl": "head",
+      "wear.shaved": "head",
+      "wear.carbon": "head",
+      "wear.olive": "head"
     },
     "floor": {
       "preset": "sandbox.floor",
       "prop.sample.character": "head_study.subject"
     },
     "play": {
-      "preset": "sandbox.test", "name": "Sandbox - Unmasked head",
-      "world": "head_study.floor", "spawn_z": 1.75
+      "preset": "sandbox.test",
+      "name": "Sandbox - Unmasked head",
+      "world": "head_study.floor",
+      "spawn_z": 1.75
+    },
+    "sweep": {
+      "preset": "head_study.subject",
+      "head_style": "sweep"
+    },
+    "curl": {
+      "preset": "head_study.subject",
+      "head_style": "curl"
+    },
+    "shaved": {
+      "preset": "head_study.subject",
+      "head_style": "shaved"
+    },
+    "carbon": {
+      "preset": "head_study.subject",
+      "head_style": "carbon"
+    },
+    "olive": {
+      "preset": "head_study.subject",
+      "head_style": "olive"
+    },
+    "lineup": {
+      "preset": "head_study.floor",
+      "prop.sample.x": -2.5,
+      "prop.sweep.character": "head_study.sweep",
+      "prop.sweep.x": -1.5,
+      "prop.sweep.y": 0,
+      "prop.sweep.z": 0,
+      "prop.sweep.phase": 0.17,
+      "prop.curl.character": "head_study.curl",
+      "prop.curl.x": -0.5,
+      "prop.curl.y": 0,
+      "prop.curl.z": 0,
+      "prop.curl.phase": 0.34,
+      "prop.shaved.character": "head_study.shaved",
+      "prop.shaved.x": 0.5,
+      "prop.shaved.y": 0,
+      "prop.shaved.z": 0,
+      "prop.shaved.phase": 0.51,
+      "prop.carbon.character": "head_study.carbon",
+      "prop.carbon.x": 1.5,
+      "prop.carbon.y": 0,
+      "prop.carbon.z": 0,
+      "prop.carbon.phase": 0.68,
+      "prop.olive.character": "head_study.olive",
+      "prop.olive.x": 2.5,
+      "prop.olive.y": 0,
+      "prop.olive.z": 0,
+      "prop.olive.phase": 0.8500000000000001
+    },
+    "compare": {
+      "preset": "head_study.play",
+      "world": "head_study.lineup",
+      "name": "Sandbox - Faces and headwear",
+      "spawn_z": 5.5
     }
   }
 }
