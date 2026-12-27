@@ -566,12 +566,14 @@ struct SurfaceData {
                 auto& first=staging[i].source;
                 if(first.material<20 || first.material>=32) continue;
                 float road=0,gauge=0,drain=0;
+                const RoadNetwork::Section* bank=nullptr;
                 if(first.colour.y<0 && stride>1) {
                     Vec p=(first.pos+staging[i+1].source.pos)*.5f;
                     auto hit=map.routes.at(p.x+map.originX,p.z+map.originZ);
                     if(hit.span>=0) {
                         auto& section=map.routes.sections[map.routes.spans[hit.span].section];
                         road=section.snow-1;
+                        if(section.snowEdge>0 && section.snow<1) bank=&section;
                         drain=hit.drain;
                         if(section.rut) gauge=section.gauge/section.width;
                     }
@@ -580,6 +582,14 @@ struct SurfaceData {
                     auto& v=staging[j].source;
                     v.pattern.x=map.loose(v.pos.x+map.originX,v.pos.z+map.originZ,{})-1;
                     v.pattern.y=road;
+                    if(bank) {
+                        // Pack edge offset and slush in the existing attribute.
+                        // The vertex shader decodes before interpolation. No
+                        // route lookup or wave evaluation on a weather change.
+                        float shift=bank->snowOffset(v.pos.x+map.originX,v.pos.z+map.originZ);
+                        float code=128+std::round(256*shift/bank->width);
+                        v.pattern.y=512*(1+std::round(15*bank->slush))+code+.5f+.375f*road;
+                    }
                     // Decode rut millimetres before interpolating colour.
                     // The gauge occupies [0,1). Integer bits carry drainage.
                     float mm=std::floor(v.colour.x*.5f);

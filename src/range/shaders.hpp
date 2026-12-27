@@ -11,7 +11,7 @@ layout(location=3) in vec3 pattern;
 // material ID and the posed normal stay constant.
 smooth out vec4 surfaceDetail;
 smooth out vec4 compressed;
-smooth out vec2 filmDetail;
+smooth out vec4 filmDetail;
 layout(location=9) in vec3 faceNormal;
 flat out vec3 surfaceNormal;
 
@@ -128,11 +128,17 @@ void main(){
     colour=tint;
     kind=int(material);
     compressed=vec4(fract(material)/.09,pattern);
-    filmDetail=vec2(0.);
+    filmDetail=vec4(0.);
     if(kind>=20 && kind<32){
         float drain=floor(pattern.z/512.);
         float packedDepth=pattern.z-512.*drain;
-        filmDetail=vec2(floor(packedDepth*.5),drain/32.);
+        filmDetail.xy=vec2(floor(packedDepth*.5),drain/32.);
+        if(pattern.y>=512.){
+            float packIndex=floor(pattern.y/512.);
+            filmDetail.z=(floor(pattern.y)-packIndex*512.-128.)/128.;
+            filmDetail.w=1.+(packIndex-1.)/15.;
+            compressed.z=(fract(pattern.y)-.5)/.375;
+        }
         compressed.w=packedDepth-2.*filmDetail.x;
     }
     if(kind==39) surfaceDetail.xyz=tint;
@@ -197,7 +203,7 @@ flat in int kind;
 flat in vec2 particleInfo;
 smooth in vec4 surfaceDetail;
 smooth in vec4 compressed;
-smooth in vec2 filmDetail;
+smooth in vec4 filmDetail;
 flat in vec3 surfaceNormal;
 
 uniform vec3 eye;
@@ -828,7 +834,7 @@ void main(){
     }
     bool terrain=kind>=20 && kind<32;
     // Use one filtered, world-anchored break line for snow and gravel.
-    float margin=0.;
+    float margin=0.,slush=0.;
     if(family!=2 && terrain){
         if(colour.g<0. && compressed.w>0. && dist<64.)
             margin=(groundMap(p,dx,dy,.27,4.).r-.5)*.34*(1.-smoothstep(32.,64.,dist));
@@ -836,8 +842,22 @@ void main(){
         if(colour.g<0. && compressed.z<0.){
             float d=abs(surfaceDetail.x)-1.+margin;
             float shoulder=max(.1,surfaceDetail.y);
-            float bank=max(0.,1.-abs(d-shoulder)/shoulder);
-            hold=mix(1.+compressed.z,hold,smoothstep(-.08,shoulder,d))-.32*compressed.z*bank;
+            if(filmDetail.w>0.) {
+                // Allow snow to cross onto the road independently of gravel.
+                // Fine breakup is filtered in world space, including in PiP.
+                float edge=d+filmDetail.z;
+                // Feather only the visible fringe. Keep the centre of
+                // the transition aligned with the contact profile.
+                float feather=.10*(filmDetail.w-1.);
+                float t=smoothstep(-.4*shoulder-feather,.6*shoulder+feather,edge);
+                float bank=max(0.,1.-abs(edge-shoulder)/shoulder);
+                hold=mix(1.+compressed.z,hold,t)-.32*compressed.z*bank*(1.+.5*filmDetail.z);
+                slush=(filmDetail.w-1.)*max(0.,1.-abs(edge)/max(.35,1.65*shoulder));
+                margin+=.28*filmDetail.z;
+            } else {
+                float bank=max(0.,1.-abs(d-shoulder)/shoulder);
+                hold=mix(1.+compressed.z,hold,smoothstep(-.08,shoulder,d))-.32*compressed.z*bank;
+            }
         }
         weatherHere.y*=hold;
     }
@@ -1018,7 +1038,10 @@ void main(){
         if(terrain && compressed.z<-.1 && w.y>0.)
             exposed+=.5*(.5-relief)*(1.-hollow);
         exposed-=clods*.58*min(1.,w.y*4.);
-        float snow=smoothstep(.04,.81,exposed)*smoothstep(.42,.9,n.y);
+        // Reuse the sampled relief and mud grain to interrupt the
+        // wet line. Covered banks and compacted prints retain their shapes.
+        exposed+=slush*(.85*(.44-relief)-.7*gritHeight);
+        float snow=smoothstep(.04,.81+.78*slush,exposed)*smoothstep(.42,.9,n.y);
         snow*=smoothstep(0.,.14,w.y);
         // Wet grains darken once. Water reflection is added in linear light.
         float dampness=terrain && rutFill>0. ? max(w.x,.85*pooled) : w.x;
@@ -1031,6 +1054,10 @@ void main(){
         albedo=mix(albedo,vec3(.50,.62,.72),level*w.w*.72);
         vec3 frost=vec3(.82,.88,.94)*(.88+.17*albedo.r);
         if(snow>0. && dist<46.) frost*=.86+.28*groundMap(p,dx,dy,.68,0.).r;
+        // Mud stains the fringe of melting or compressed snow. Deep
+        // undisturbed cover stays clean and bare soil gets no white film.
+        float stain=slush*min(1.,w.x+printDepth)*4.*snow*(1.-snow);
+        frost=mix(frost,vec3(.42,.36,.31),stain);
         albedo=mix(albedo,frost,snow);
         puddle=max(puddle,pooled)*(1.-snow);
         float waterFinish=max(wetLook.y,.085+.15*smoothstep(8.,48.,dist));

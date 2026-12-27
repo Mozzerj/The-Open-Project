@@ -63,6 +63,12 @@ class TerrainTests(unittest.TestCase):
                 roads.write(out,root,bed,bed-300,16)
                 return out.getvalue()
             self.assertIn(b'route_margin 2 0.5 0.6 3 0.2',export())
+            edge=dict(snow_edge_m=1.8,snow_wave_m=12,slush=.7)
+            self.assertIn(b'route_margin 2 0.5 0.6 3 0.2 1.8 12 0.7',export(**edge))
+            for invalid in [dict(snow_edge_m=.4),dict(edge,slush=1.1),
+                            dict(edge,snow_wave_m=0),dict(edge,snow_edge_m=2.1)]:
+                with self.assertRaises(ValueError):
+                    export(**invalid)
             wear = dict(rut_m=.08,wheel_spacing_m=1.8,wheel_width_m=.45,bank_m=.4,encroachment=.2)
             self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2\n',export(**wear))
             self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2 12\n',export(**wear,bank_wave_m=12))

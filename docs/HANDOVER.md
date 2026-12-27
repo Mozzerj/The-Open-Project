@@ -1,6 +1,8 @@
 # Development handover · 27 December 2026
 
-**Wet track blending.** Build.bat stages Bothnia 11. Rebuild the island, shaders, game and server together. Start a fresh mission and retain older campaigns with their matching builds. The new route records, weather profile and reflection uniform require matching consumers. See [track checks](results/track-blending.md) for visual and timing limitations. Keep the menu reference and batch the native comparison with the next scheduled hardware checks.
+**Snow edges.** Build.bat stages Bothnia 12. Rebuild both endpoints and shaders together, then start a new mission. Retain previous campaigns with their original packages and builds. See [snow edge checks](results/snow-edges.md) for the camera loop, authoring controls and pending native checks. Include motion along both shoulders in the next scheduled Windows comparison.
+
+**Wet track blending.** Bothnia 11 introduced the wet track settings. Rebuild the island, shaders, game and server together. Start a fresh mission and retain older campaigns with their matching builds. The new route records, weather profile and reflection uniform require matching consumers. See [track checks](results/track-blending.md) for visual and timing limitations. Keep the menu reference and batch the native comparison with the next scheduled hardware checks.
 
 **Frame pacing and wet terrain.** Bothnia 10 introduced the wet profile. Rebuild shaders, island, client and server together and start a fresh mission. The weather and authored contact data changed. Preserve older saves with their matching build. See [measurements, capture comparison and pending acceptance](results/wet-surfaces.md). Keep the winter menu reference. At the next scheduled Windows benchmark, check frame spikes during streaming and repeated PiP transitions alongside wet tracks in motion.
 

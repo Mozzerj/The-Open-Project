@@ -185,6 +185,16 @@ struct SoilMap {
         if(s.snow==1) return factor;
         float edge=hit.distance-s.width*.5f;
         float shoulder=std::max(.35f,s.shoulder);
+        if(s.snowEdge>0) {
+            if(edge>2*shoulder+s.snowEdge) return factor;
+            if(edge< -s.snowEdge-.4f*shoulder) return s.snow;
+            float shift=s.snowOffset(x,z);
+            edge+=shift;
+            float t=std::clamp(edge/shoulder+.4f,0.f,1.f);
+            float bank=std::max(0.f,1-std::abs(edge-shoulder)/shoulder);
+            return std::lerp(s.snow,factor,t*t*(3-2*t))+
+                   .32f*(1-s.snow)*bank*(1+shift/s.width);
+        }
         float t=std::clamp((edge+.25f)/shoulder,0.f,1.f);
         float drift=std::max(0.f,1-std::abs(edge-shoulder)/shoulder);
         return std::lerp(s.snow,factor,t)+.32f*(1-s.snow)*drift;

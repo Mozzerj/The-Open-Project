@@ -25,6 +25,26 @@ int main(int argc,char** argv) {
     auto& climate=ground.weather;
     check(climate.layout && climate.layout->fronts.size()>=2,"Missing climate");
     auto& m=*climate.layout;
+    // Sample opposing edges at fixed survey coordinates, independent of the
+    // viewer. Check the optional fields without requiring an official map.
+    SoilMap verge;
+    auto& routes=verge.routes;
+    auto& style=routes.sections.emplace_back();
+    style.width=4; style.shoulder=.6f; style.blend=8;
+    std::istringstream margin("2 .5 .6 3 .1 1.95 12 .76");
+    routes.margin(margin);
+    std::istringstream span("0 0 -60 0 0 60 0");
+    routes.span(span,1024);
+    auto retained=[&](float x,float z){ return verge.loose(x,z,routes.at(x,z)); };
+    int different=0,spill=0,bare=0;
+    for(int z=-59;z<=59;++z) {
+        different+=std::abs(retained(-2,z)-retained(2,z))>.4f;
+        spill+=retained(1,z)>.5f;
+        bare+=retained(-2.4f,z)<.3f;
+        check(retained(6,z)==1 && retained(-6,z)==1,"Snow bank leaked past its reach");
+    }
+    check(different>20 && spill && bare,"Missing asymmetric snow, spill or exposed shoulders");
+    std::cout<<"Snow edges "<<different<<" asymmetric samples, "<<spill<<" spills, "<<bare<<" bare"<<std::endl;
     Water hollow{};
     hollow.soil=m.capacity;
     check(hollow.film(80,0,.6f).liquid==0,"Saturation created standing water");

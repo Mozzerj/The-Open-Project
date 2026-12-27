@@ -897,7 +897,7 @@ The same argument form works with `mission.every`. Anonymous timers cannot resum
 
 ## Winter forests and road margins
 
-Use [Bothnia 11](authoring/bothnia/package.json) as a working example. Editing
+Use [Bothnia 12](authoring/bothnia/package.json) as a working example. Editing
 the vegetation preset changes growth without editing the baked survey. Separate
 seeds protect established trees when changing infill. Every generated stem
 uses the same solid placement in the simulation and both renderers. Setting
@@ -965,7 +965,23 @@ Distances start at the edge of the road surface. Each preset has its own mix.
 
 The shared writer emits an optional `route_margin` after its section, in
 the order trunk, young, regrowth, strip, snow. Omitting the group preserves
-legacy clearance. In [habitats.json](authoring/bothnia/habitats.json), the
+legacy clearance. Optionally append all three snow fields in the order below.
+Omit the trio to keep the previous profile.
+
+| Route field | Range | Meaning |
+| --- | --- | --- |
+| snow_edge_m | 0 to the smaller of 4 m and half the road width | Maximum sideways snow reach. Zero disables the variation. |
+| snow_wave_m | 5–40 m | Broad pattern wavelength across the survey |
+| slush | 0–1 | Intensity of the dirty wet transition |
+
+Use a snow hold below 1 for the road treatment. Snow depth follows the
+current climate and local compression. The slush control changes
+presentation only. This does not shift the surveyed road or clear more
+trees. Rebuild the map after editing [routes.json](authoring/bothnia/routes.json).
+Bothnia uses 1.95 m reach on forestry tracks, 0.32 m on maintained
+tracks and 0.24 m on local roads.
+
+In [habitats.json](authoring/bothnia/habitats.json), the
 optional `snow_hold` object maps habitat letters to loose depth multipliers
 from 0.05 to 2. Unspecified habitats use 1. The writer emits one
 `snow_hold A 0.72` style record per entry. Rebuild the map when changing

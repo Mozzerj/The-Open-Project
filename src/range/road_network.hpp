@@ -16,6 +16,16 @@ struct RoadNetwork {
         int centre,edge,bank;
         float snow=1,trunks=-1,young{},regrowth{},strip{};
         float rut{},gauge{},tyre{},verge{},grass{},wave{},tread{},variation{};
+        float snowEdge{},snowFrequency{},slush{};
+        // Sample in survey metres. Oblique waves spaced across the road
+        // give opposite banks distinct profiles without a route-side seam.
+        float snowOffset(float x,float z) const {
+            if(!snowEdge) return 0;
+            float u=x*snowFrequency,v=z*snowFrequency;
+            float broad=.55f*std::sin(u+.48f*v)+.45f*std::sin(v-.73f*u);
+            float patch=.55f*std::sin(1.13f*x+.67f*z)+.45f*std::sin(1.42f*z-.52f*x);
+            return snowEdge*std::clamp(.94f*broad+.68f*patch,-1.f,1.f);
+        }
     };
     struct Span {int section; float x,z,y,dx,dz,rise,inv,drain0{},drain1{};};
     struct Sample {
@@ -46,10 +56,19 @@ struct RoadNetwork {
         if(sections.empty()) throw std::runtime_error("Missing section for forest margin");
         auto& s=sections.back();
         std::string extra;
-        if(s.trunks>=0 || !(row>>s.trunks>>s.young>>s.regrowth>>s.strip>>s.snow) || row>>extra ||
+        if(s.trunks>=0 || !(row>>s.trunks>>s.young>>s.regrowth>>s.strip>>s.snow) ||
            !(s.snow>=0 && s.snow<=1 && s.trunks>=s.young && s.trunks<=s.blend+s.shoulder && s.young>=.25f &&
              s.regrowth>=0 && s.regrowth<=1 && s.strip>=0 && s.strip<=s.blend+s.shoulder))
             throw std::runtime_error("Invalid route forest margin");
+        row>>std::ws;
+        if(!row.eof()) {
+            float wave;
+            if(!(row>>s.snowEdge>>wave>>s.slush) || row>>extra ||
+               !(s.snowEdge>=0 && s.snowEdge<=std::min(4.f,s.width*.5f) &&
+                 wave>=5 && wave<=40 && s.slush>=0 && s.slush<=1))
+                throw std::runtime_error("Invalid route snow edge");
+            s.snowFrequency=6.2831853f/wave;
+        }
         hasMargins=true;
     }
     bool worn{};

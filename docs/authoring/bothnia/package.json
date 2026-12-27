@@ -1,6 +1,6 @@
 {
   "id": "bothnia",
-  "version": "11",
+  "version": "12",
   "requires": {"core": "1"},
   "definitions": {
     "survey": {"kind":"resource", "path":"bothnia.map"},

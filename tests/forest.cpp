@@ -43,7 +43,8 @@ int main(int argc,char** argv) try {
     // physical weather. This comparison never changes the published mission.
     std::string_view mode=argc>3 ? argv[3] : "";
     bool matched=mode=="matched" || mode=="matched-diagnostic";
-    bool published=mode=="survey" || mode=="published" || mode=="published-diagnostic";
+    bool edges=mode=="edges";
+    bool published=edges || mode=="survey" || mode=="published" || mode=="published-diagnostic";
     Lighting sky{15};
     if(matched) {
         backdrop::Definition reference(lib.catalog,lib.catalog.lookup("core.winter_track","menu_scene"));
@@ -97,7 +98,28 @@ int main(int argc,char** argv) try {
         }
         std::vector<std::string> views{"flight","ground","scope","prone","vehicle","travel","verge","pip","return"};
         if(mode=="survey") views={"ahead","right","back","left","start","bend","rise"};
+        // Revisit the same bank after crossing pages and rotating the eye.
+        // Select the milder track from authored spans so mods can run this too.
+        if(edges) views={"edge","step","turnback","maintained","again"};
         for(auto& label:views) {
+            if(edges) {
+                float x=0,z=label=="step" ? -5.f : 0;
+                p.yaw=label=="turnback" ? 0.f : infantry::pi;
+                if(label=="maintained") {
+                    auto& map=island::activeMap().plan.ground;
+                    auto& routes=map.routes;
+                    auto line=std::find_if(routes.spans.begin(),routes.spans.end(),[&](const auto& span){
+                        auto& s=routes.sections[span.section];
+                        return s.rut && s.snowEdge>0 && s.snowEdge<s.width*.1f;
+                    });
+                    if(line==routes.spans.end()) throw std::runtime_error("No narrow snow margin in survey");
+                    x=line->x+.5f*line->dx-map.originX;
+                    z=line->z+.5f*line->dz-map.originZ;
+                    p.yaw=std::atan2(line->dx,line->dz);
+                }
+                p.feet={x,scene.world.terrain.ground(x,z),z};
+                p.pitch=-.30f;
+            }
             if(mode=="survey") {
                 float z=label=="start" ? -166 : label=="bend" ? 450 : label=="rise" ? -420 : 0;
                 p.feet={0,scene.world.terrain.ground(0,z),z};
@@ -165,7 +187,7 @@ int main(int argc,char** argv) try {
             frame.marks=&soil;
             renderer.draw(frame,1280,720);
             capture(renderer,label);
-            if(mode=="survey") continue;
+            if(edges || mode=="survey") continue;
             std::array<uint64_t,4> count{};
             for(auto& [key,page]:*frame.scenery)
                 count[std::clamp(key.layer,0,3)]+=island::drawSize(*frame.scenery,key,*page)/3;
@@ -204,7 +226,7 @@ int main(int argc,char** argv) try {
         frame.scenery=nullptr;
         p.observing=false;
     }
-    if(mode=="survey") return 0;
+    if(edges || mode=="survey") return 0;
     fx.particles.clear();
     auto grove=std::make_shared<std::vector<Tree>>();
     for(int i=0;i<4;++i) grove->push_back({{(i-1.5f)*7,0,-19},1,0,i});
