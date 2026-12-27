@@ -259,7 +259,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
 // Retain only the authored samples near the road. Traffic and camera
 // changes cannot write into the immutable bed or the saved survey.
 struct RoadCuts {
-    struct Quad { float depth[9][9]{}; bool shaped{}; };
+    struct Quad { float depth[9][9]{}; bool shaped{},wheelSnow{}; };
     std::vector<Quad> quads;
     int indices[16][16]{};
     void build(PatchKey key,const SoilMap& map) {
@@ -277,6 +277,7 @@ struct RoadCuts {
             auto& s=map.routes.sections[map.routes.spans[hit.span].section];
             if(!s.rut || hit.distance>=s.width*.5f+1.42f) continue;
             auto& q=quads.emplace_back();
+            q.wheelSnow=s.rutSnow<1;
             indices[j][i]=int(quads.size());
             for(int v=0;v<=8;++v) for(int u=0;u<=8;++u) {
                 q.depth[v][u]=map.initialWear(x+u*.25f,z+v*.25f);
@@ -357,6 +358,10 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             // Both backends unpack this before interpolating brightness.
             if(q.material>=20 && q.material<32 && soil.weather.layout && soil.weather.layout->rutFill>0)
                 q.colour.x+=2*std::clamp(int(std::round(groove*1000))+n.depth,0,255);
+            // Encode the authored cut separately from live compression.
+            // Snowfall can cover old traffic without erasing the mineral bed.
+            if(road && road->wheelSnow && groove>0)
+                q.colour.x+=512*std::clamp(int(std::round(groove*1000))-2,0,16);
             return q;
         };
         float dx=a.pos.x+1-focus.x,dz=a.pos.z+1-focus.z;

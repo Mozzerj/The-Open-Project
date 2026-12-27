@@ -834,9 +834,9 @@ void main(){
     }
     bool terrain=kind>=20 && kind<32;
     // Use one filtered, world-anchored break line for snow and gravel.
-    float margin=0.,slush=0.;
+    float margin=0.,slush=0.,pixel=fwidth(surfaceDetail.x);
     if(family!=2 && terrain){
-        if(colour.g<0. && compressed.w>0. && dist<64.)
+        if(colour.g<0. && compressed.z<0. && compressed.w>0. && dist<64.)
             margin=(groundMap(p,dx,dy,.27,4.).r-.5)*.34*(1.-smoothstep(32.,64.,dist));
         float hold=1.+compressed.y;
         if(colour.g<0. && compressed.z<0.){
@@ -859,12 +859,19 @@ void main(){
                 hold=mix(1.+compressed.z,hold,smoothstep(-.08,shoulder,d))-.32*compressed.z*bank;
             }
         }
+        // Past the detailed bed use the same filtered wheel centres as
+        // the distant mud. Leave the verge and median on the habitat snow.
+        if(colour.g<0. && compressed.z>=1. && compressed.w>0. && dist>15.){
+            float lane=1.-smoothstep(.045,.14+pixel*.5,abs(abs(surfaceDetail.x)-compressed.w));
+            float fade=smoothstep(15.,32.,dist)*(1.-smoothstep(.035,.25,pixel));
+            hold=mix(hold,compressed.z-1.,lane*fade);
+        }
         weatherHere.y*=hold;
     }
     float loose=terrain ? max(0.,weatherHere.y-compressed.x) : 0.;
     // Deep unbroken cover hides the underlying soil. Avoid searching the
     // gravel, mud and moss layers under a visibly opaque snow surface.
-    bool blanket=family!=2 && terrain && loose>1.24 && n.y>.92 && colour.g>=0.;
+    bool blanket=family!=2 && terrain && loose>1.24 && n.y>.92 && (colour.g>=0. || compressed.z>=0.);
     if(blanket){
         float grain=groundMap(p,dx,dy,.68,0.).r;
         albedo=vec3(.82,.88,.94)*(.84+.28*grain);
@@ -888,10 +895,18 @@ void main(){
         // share one search. Mips use the undisturbed world footprint.
         float fine=1.-smoothstep(11.,24.,dist);
         float variation=1.;
-        float feather=max(.018+.10*fine*min(1.,grainStrength),.55*fwidth(surfaceDetail.x));
+        float feather=max(.018+.10*fine*min(1.,grainStrength),.55*pixel);
         float width=1.+surfaceDetail.y,d=abs(surfaceDetail.x);
         float edgeWeight=1.-smoothstep(width-feather,width+feather,d+margin);
         float roadWeight=1.-smoothstep(1.-feather,1.+feather,d+margin);
+        // During a thaw use the habitat beneath undisturbed snow.
+        // Reveal the surveyed material where wheels have cut through it.
+        if(colour.g<0. && compressed.z>=0. && weatherHere.y>0.){
+            float reveal=1.-smoothstep(0.,.5,loose);
+            roadWeight*=reveal;
+            edgeWeight*=reveal;
+            cover=moss[k]*(1.-reveal);
+        }
         vec2 uv=smoothstep(vec2(.08),vec2(.92),surfaceDetail.xy);
         if(fine>0.){
             const vec3 weights[12]=vec3[12](vec3(0),vec3(0),vec3(1,0,0),vec3(.8,0,0),

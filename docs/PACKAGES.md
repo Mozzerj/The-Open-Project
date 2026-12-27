@@ -897,7 +897,7 @@ The same argument form works with `mission.every`. Anonymous timers cannot resum
 
 ## Winter forests and road margins
 
-Use [Bothnia 12](authoring/bothnia/package.json) as a working example. Editing
+Use [Bothnia 13](authoring/bothnia/package.json) as a working example. Editing
 the vegetation preset changes growth without editing the baked survey. Separate
 seeds protect established trees when changing infill. Every generated stem
 uses the same solid placement in the simulation and both renderers. Setting
@@ -978,8 +978,14 @@ Use a snow hold below 1 for the road treatment. Snow depth follows the
 current climate and local compression. The slush control changes
 presentation only. This does not shift the surveyed road or clear more
 trees. Rebuild the map after editing [routes.json](authoring/bothnia/routes.json).
-Bothnia uses 1.95 m reach on forestry tracks, 0.32 m on maintained
-tracks and 0.24 m on local roads.
+Bothnia 13 leaves the optional edge trio off all roads. Use `snow_hold`
+of 1 to inherit surrounding snow. With a worn route you can also set
+`rut_snow_hold` (0–1) to reduce retention only in existing wheel grooves.
+The writer appends `ruts` and this value to the five margin values.
+The setting requires `rut_m` above zero and excludes the side treatment.
+With no wheel setting only fresh traffic disturbs the inherited snow.
+The forestry track example uses 0.105, local roads 0.16 and maintained
+tracks 0.22. The underlying materials still apply when the snow melts.
 
 In [habitats.json](authoring/bothnia/habitats.json), the
 optional `snow_hold` object maps habitat letters to loose depth multipliers

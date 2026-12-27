@@ -110,7 +110,7 @@ int main(int argc,char** argv) try {
                     auto& routes=map.routes;
                     auto line=std::find_if(routes.spans.begin(),routes.spans.end(),[&](const auto& span){
                         auto& s=routes.sections[span.section];
-                        return s.rut && s.snowEdge>0 && s.snowEdge<s.width*.1f;
+                        return s.rut && ((s.snowEdge>0 && s.snowEdge<s.width*.1f) || (s.rutSnow<1 && !s.variation));
                     });
                     if(line==routes.spans.end()) throw std::runtime_error("No narrow snow margin in survey");
                     x=line->x+.5f*line->dx-map.originX;

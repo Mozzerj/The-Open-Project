@@ -1,6 +1,8 @@
 # Development handover · 27 December 2026
 
-**Snow edges.** Build.bat stages Bothnia 12. Rebuild both endpoints and shaders together, then start a new mission. Retain previous campaigns with their original packages and builds. See [snow edge checks](results/snow-edges.md) for the camera loop, authoring controls and pending native checks. Include motion along both shoulders in the next scheduled Windows comparison.
+**Wheel-only snow.** Build.bat stages Bothnia 13. Use matching game, server, shaders and map with a fresh mission. Preserve older campaigns with their original builds. The road-wide treatment below has been superseded. See [checks](results/wheel-snow.md).
+
+**Snow edges.** Bothnia 12 introduced the opt-in side treatment. Rebuild both endpoints and shaders together, then start a new mission. Retain previous campaigns with their original packages and builds. See [snow edge checks](results/snow-edges.md) for the camera loop, authoring controls and pending native checks. Include motion along both shoulders in the next scheduled Windows comparison.
 
 **Wet track blending.** Bothnia 11 introduced the wet track settings. Rebuild the island, shaders, game and server together. Start a fresh mission and retain older campaigns with their matching builds. The new route records, weather profile and reflection uniform require matching consumers. See [track checks](results/track-blending.md) for visual and timing limitations. Keep the menu reference and batch the native comparison with the next scheduled hardware checks.
 

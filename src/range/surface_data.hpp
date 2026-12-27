@@ -572,7 +572,9 @@ struct SurfaceData {
                     auto hit=map.routes.at(p.x+map.originX,p.z+map.originZ);
                     if(hit.span>=0) {
                         auto& section=map.routes.sections[map.routes.spans[hit.span].section];
-                        road=section.snow-1;
+                        // Positive values opt into wheel-only cover. Zero
+                        // inherits habitat snow and negatives denote clearing.
+                        road=section.rutSnow<1 ? 1+section.rutSnow : section.snow-1;
                         if(section.snowEdge>0 && section.snow<1) bank=&section;
                         drain=hit.drain;
                         if(section.rut) gauge=section.gauge/section.width;
@@ -592,6 +594,12 @@ struct SurfaceData {
                     }
                     // Decode rut millimetres before interpolating colour.
                     // The gauge occupies [0,1). Integer bits carry drainage.
+                    if(v.colour.x>=512) {
+                        float groove=std::floor(v.colour.x/512);
+                        v.colour.x-=512*groove;
+                        float t=groove/16;
+                        if(road>=1) v.pattern.x=std::lerp(v.pattern.x,road-2,t*t*(3-2*t));
+                    }
                     float mm=std::floor(v.colour.x*.5f);
                     v.colour.x-=mm*2;
                     v.pattern.z=gauge+2*mm+512*std::round(32*drain);

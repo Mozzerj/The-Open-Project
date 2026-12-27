@@ -16,7 +16,7 @@ struct RoadNetwork {
         int centre,edge,bank;
         float snow=1,trunks=-1,young{},regrowth{},strip{};
         float rut{},gauge{},tyre{},verge{},grass{},wave{},tread{},variation{};
-        float snowEdge{},snowFrequency{},slush{};
+        float snowEdge{},snowFrequency{},slush{},rutSnow=1;
         // Sample in survey metres. Oblique waves spaced across the road
         // give opposite banks distinct profiles without a route-side seam.
         float snowOffset(float x,float z) const {
@@ -61,7 +61,12 @@ struct RoadNetwork {
              s.regrowth>=0 && s.regrowth<=1 && s.strip>=0 && s.strip<=s.blend+s.shoulder))
             throw std::runtime_error("Invalid route forest margin");
         row>>std::ws;
-        if(!row.eof()) {
+        if(row.peek()=='r') {
+            std::string mode;
+            if(!(row>>mode>>s.rutSnow) || mode!="ruts" || s.snow!=1 ||
+               !(s.rutSnow>=0 && s.rutSnow<=1) || row>>extra)
+                throw std::runtime_error("Invalid rut snow retention");
+        } else if(!row.eof()) {
             float wave;
             if(!(row>>s.snowEdge>>wave>>s.slush) || row>>extra ||
                !(s.snowEdge>=0 && s.snowEdge<=std::min(4.f,s.width*.5f) &&

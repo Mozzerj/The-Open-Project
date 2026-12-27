@@ -127,6 +127,9 @@ def write(target, folder, bed, water, step):
         target.write(('route_section '+' '.join(map(str, fields))+'\n').encode('ascii'))
         edge_keys=('snow_edge_m','snow_wave_m','slush')
         varied=any(k in style for k in edge_keys)
+        if 'rut_snow_hold' in style and (varied or 'trunk_clearance_m' not in style or
+                style.get('snow_hold')!=1 or not style.get('rut_m') or not 0<=style['rut_snow_hold']<=1):
+            raise ValueError('Rut-only snow needs a worn route, snow_hold 1, no edge group and rut_snow_hold in [0,1]')
         if varied and ('trunk_clearance_m' not in style or not all(k in style for k in edge_keys)):
             raise ValueError('Snow edges require a route margin, snow_edge_m, snow_wave_m and slush')
         if 'trunk_clearance_m' in style:
@@ -140,6 +143,8 @@ def write(target, folder, bed, water, step):
                 if not (0<=reach<=min(4,style['width_m']/2) and 5<=wave<=40 and 0<=slush<=1):
                     raise ValueError('Check snow edge reach, wavelength and slush fraction')
                 limits.extend((reach,wave,slush))
+            if 'rut_snow_hold' in style:
+                limits.extend(('ruts',style['rut_snow_hold']))
             target.write(('route_margin '+' '.join(map(str,limits))+'\n').encode('ascii'))
         if 'rut_variation' in style and not style.get('rut_m',0):
             raise ValueError('Rut variation requires a worn route')

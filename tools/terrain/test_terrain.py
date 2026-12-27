@@ -70,6 +70,12 @@ class TerrainTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     export(**invalid)
             wear = dict(rut_m=.08,wheel_spacing_m=1.8,wheel_width_m=.45,bank_m=.4,encroachment=.2)
+            lanes=dict(wear,snow_hold=1,rut_snow_hold=.12)
+            self.assertIn(b'route_margin 2 0.5 0.6 3 1 ruts 0.12',export(**lanes))
+            for invalid in [dict(lanes,snow_hold=.3),dict(lanes,rut_snow_hold=1.1),
+                            dict(lanes,**edge),dict(snow_hold=1,rut_snow_hold=.1)]:
+                with self.assertRaises(ValueError):
+                    export(**invalid)
             self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2\n',export(**wear))
             self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2 12\n',export(**wear,bank_wave_m=12))
             self.assertIn(b'0.2 12 0.012\n',export(**wear,bank_wave_m=12,tread_m=.012))

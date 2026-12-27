@@ -172,7 +172,7 @@ struct SoilMap {
         snowCover[c-'A']=amount;
         localSnow=true;
     }
-    float loose(float x,float z,const RoadNetwork::Sample& hit) const {
+    float loose(float x,float z,const RoadNetwork::Sample& hit,float cutMm=-1) const {
         float factor=1;
         if(localSnow && !habitats.empty()) {
             factor=blend(x,z).sample([&](int k) {
@@ -182,6 +182,13 @@ struct SoilMap {
         }
         if(hit.span<0) return factor;
         auto& s=routes.sections[routes.spans[hit.span].section];
+        // Only depressions in the authored wheel bed displace loose snow.
+        // Live traffic is already represented separately by SoilNode::snow.
+        if(s.rutSnow<1) {
+            if(cutMm<0) cutMm=routes.cut(hit,x,z)*1000;
+            float t=std::clamp((cutMm-2.f)/16.f,0.f,1.f);
+            return std::lerp(factor,s.rutSnow,t*t*(3-2*t));
+        }
         if(s.snow==1) return factor;
         float edge=hit.distance-s.width*.5f;
         float shoulder=std::max(.35f,s.shoulder);

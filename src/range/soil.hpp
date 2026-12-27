@@ -327,7 +327,7 @@ struct Soil {
         }
         result.drag+=water*.045f;
         result.grip=std::lerp(result.grip,materials()[int(SurfaceType::ice)].grip,saturate((m.rutFill>0 ? film.frozen : w.ice)/5));
-        float load=c && w.snow>0 ? area.map->loose(x,z,hit) : 1;
+        float load=c && w.snow>0 ? area.map->loose(x,z,hit,(drainage>0 || m.rutFill>0) ? hollow : -1.f) : 1;
         float snow=std::max(0.f,load*w.snow*m.snowRatio-state().snow);
         if(snow>0) {
             auto cover=materials()[int(SurfaceType::snow)];

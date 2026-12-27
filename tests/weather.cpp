@@ -45,6 +45,19 @@ int main(int argc,char** argv) {
     }
     check(different>20 && spill && bare,"Missing asymmetric snow, spill or exposed shoulders");
     std::cout<<"Snow edges "<<different<<" asymmetric samples, "<<spill<<" spills, "<<bare<<" bare"<<std::endl;
+    // Wheel-only roads retain habitat snow across both shoulders and
+    // the median. The aged groove is independent of seasonal live prints.
+    style=RoadNetwork::Section{};
+    style.width=4; style.shoulder=.6f; style.blend=8;
+    std::istringstream lanes("2 .5 .6 3 1 ruts .12"),wear(".088 2 .5 .4 .3");
+    routes.margin(lanes);
+    routes.wear(wear);
+    for(int z=-59;z<=59;++z) {
+        for(float x:{-2.5f,-2.f,-1.6f,0.f,1.6f,2.f,2.5f})
+            check(retained(x,z)==1,"Undriven road cleared snow");
+        for(float x:{-1.f,1.f})
+            check(std::abs(retained(x,z)-.12f)<.001f,"Missing wheel track");
+    }
     Water hollow{};
     hollow.soil=m.capacity;
     check(hollow.film(80,0,.6f).liquid==0,"Saturation created standing water");
@@ -106,6 +119,7 @@ int main(int argc,char** argv) {
     check(replay.restore(save) && replay==ground,"Snow checkpoint");
     save.pop_back();
     check(!replay.restore(save) && replay==ground,"Truncation");
+    auto initialRevision=ground.revision;
     step(ground,8);
     check(climate.air(0,0).precip!=a.precip,"Front did not move");
     auto w=climate.at(0,0);
@@ -125,10 +139,18 @@ int main(int argc,char** argv) {
     Soil resumed;
     resumed.start(ground.area);
     check(resumed.restore(before),"Mid-storm restore");
+    bool split=ground.revision!=initialRevision && !ground.prints.empty();
     step(ground,120);
     step(replay,120);
     step(resumed,120);
-    check(ground==replay && ground==resumed,"Catch-up mismatch");
+    // Deeper snow may need both commits to erase the marks. One
+    // catch-up commit publishes just once. Compare the complete state
+    // after checking the two publication counts independently.
+    check(ground==resumed && ground.prints==resumed.prints,"Mid-storm replay mismatch");
+    check(replay.revision==initialRevision+1 && ground.revision==replay.revision+unsigned(split),
+          "Catch-up publication mismatch");
+    check(ground.weather==replay.weather && ground.tiles==replay.tiles && ground.prints==replay.prints &&
+          ground.environmentTicks==replay.environmentTicks && ground.area==replay.area,"Catch-up mismatch");
     check(!ground.sample(p).snow && ground.sample(p).depth==n.depth,"Thaw changed permanent ruts");
     auto wet=climate.at(0,0);
     // A January mission can remain frozen through the second front.
