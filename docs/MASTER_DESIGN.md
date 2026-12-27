@@ -606,3 +606,8 @@ hit regions. Do not derive strength or stamina from body composition.
 Allow roughly 12,000 triangles for the closest equipped character before
 separate weapons. Review the front, side and rear at stage 30 before the
 deformation and gameplay integration pass.
+
+C05 · Head review. Prioritise one unmasked male MakeHuman head, shown
+from multiple angles in the existing fitted clothing. Keep it available
+through an optional public Sandbox package during review. The reference
+does not change the default playable character.

@@ -1,0 +1,20 @@
+{
+  "id": "head_study",
+  "version": "1",
+  "requires": {"sandbox": "1"},
+  "definitions": {
+    "unmasked": {"kind": "model", "source": "unmasked.glb"},
+    "subject": {
+      "preset": "sandbox.infantry", "model": "head_study.unmasked",
+      "wear.undersuit": "uniform", "wear.face": "head", "head_style": "face"
+    },
+    "floor": {
+      "preset": "sandbox.floor",
+      "prop.sample.character": "head_study.subject"
+    },
+    "play": {
+      "preset": "sandbox.test", "name": "Sandbox - Unmasked head",
+      "world": "head_study.floor", "spawn_z": 1.75
+    }
+  }
+}

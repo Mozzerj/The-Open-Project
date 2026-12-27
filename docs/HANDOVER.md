@@ -1,5 +1,15 @@
 # Development handover · 27 December 2026
 
+**C05 · unmasked head review.** The owner prioritised one male head
+before the rest of C04. [Optional Sandbox mod](authoring/head_study/README.md)
+uses the public model, character, material and standing clip contracts.
+Six Blender views use the exported mesh. Linux headless and visual mod
+loading, colour and roughness PNG decode, indexed mesh packing and
+time-varying 53-joint clip sampling passed. The head including eyes uses
+4,932 triangles out of 11,152 in fitted clothing. No in-game screenshot,
+Windows GPU measurement, facial animation or live body substitution.
+Review the silhouette and eyes before expanding scope.
+
 **C04 · reference comparison.** The owner accepted the first proportions
 and approved trying a CC0 base. See [optional Sandbox study](authoring/body_study/README.md)
 for provenance and setup. Both previews load via the mod catalogue. Linux
