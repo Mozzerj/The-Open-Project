@@ -1,5 +1,22 @@
 # Development handover · 27 December 2026
 
+**C01 Sandbox.** Play → Sandbox loads sandbox.test. The portable build copies
+manifest-only packages from docs/authoring alongside baked survey packages.
+Meridia remains the benchmark and Winter Convoy remains the live background.
+The flat world uses two triangles per slab with local 2 m cells only on the
+bank. Geometry, sight queries and support share the same surface diagonal.
+The grid uses filtered world coordinates with no line meshes. The authored
+floor and fixtures total 228 static triangles. See docs/PACKAGES.md for
+overrides. C02 model import is next for discussion. No character replacement
+or combat mission in C01.
+
+C01 checks passed for distribution, mod overrides, headless geometry, movement,
+collision and offscreen Vulkan. At 960×540 on llvmpipe the five redraws from
+spawn measured 30–35 ms including readback. Windows hardware is unmeasured.
+TODO investigate the separate Meridia ground regression "Trail lost on mesh".
+Reproduced with the same staged Bothnia survey on the pre-C01 7cd2ce1 sources
+without Sandbox. The original wear assertion remains in tests/ground.cpp.
+
 **Lunar lighting.** Both renderers and live missions use the same lunar
 sample. The mission calendar and coordinates drive direction and phase.
 Weather attenuates the light. See docs/MENU_SCENES.md for package fields.

@@ -26,6 +26,7 @@ inline float levelNode(int x,int z) {
     return height*std::min(1.f,std::min(x+32,-20-x)*.5f);
 }
 inline float flatNode(int,int) {return 0;}
+inline float bankNode(int x,int z) {return assets().floor.elevation(x,z);}
 inline const Terrain flatTerrain{flatNode,114.f};
 inline const Terrain gridTerrain{levelNode,114.f};
 inline const Terrain ridgeTerrain{height_node,114.f};
@@ -293,6 +294,25 @@ struct Scene : Shapes<SceneOutput> {
         cargo({15,.22f,17},{.34f,.22f,.26f},13,lift|twoHands);
         box(22,0,17,1.7f,.72f,.84f,0x505d63,true);
     }
+    void flatFloor() {
+        const auto& f=assets().floor;
+        // Material 19 carries the two world-space grid frequencies in its unused tint.
+        Vec tint=f.minor>0 ? Vec{-1/f.minor,1/f.major,0} : rgb(0x83888a);
+        auto patch=[&](float x,float z,float u,float v) {
+            auto point=[&](float a,float b){return Vec{a,f.elevation(int(a),int(b)),b};};
+            auto a=point(x,z),b=point(x,v),c=point(u,v),d=point(u,z);
+            quad(a,b,c,d,tint,f.minor>0 ? 19 : 16);
+            world.roadMesh.push_back({a,b,c});
+            world.roadMesh.push_back({a,c,d});
+        };
+        float e=f.extent;
+        if(!f.height) { patch(-e,-e,e,e); return; }
+        // Only the sloped patch needs terrain cells. Keep surrounding slabs intact.
+        int l=f.x-f.width/2,r=f.x+f.width/2,n=f.z-f.top/2-f.run,s=f.z+f.top/2+f.run;
+        patch(-e,-e,l,e); patch(r,-e,e,e);
+        patch(l,-e,r,n); patch(l,s,r,e);
+        for(int z=n;z<s;z+=2) for(int x=l;x<r;x+=2) patch(x,z,x+2,z+2);
+    }
     void gridBay() {
         world.vehicles=world.externalCamera=true;
         if(assets().walkable==1) world.initialVehicle=Truck(VehicleType::walk,{1,1.033f,23});
@@ -509,8 +529,18 @@ struct Scene : Shapes<SceneOutput> {
         }
         world.forest=trees;
     }
+    static Terrain terrainFor(Layout layout) {
+        switch(layout) {
+            case Layout::flat: return {assets().floor.height ? bankNode : flatNode,assets().floor.extent};
+            case Layout::track: return flatTerrain;
+            case Layout::island: return island::surface();
+            case Layout::finland: return {finland::node,250};
+            case Layout::grid: return gridTerrain;
+            default: return ridgeTerrain;
+        }
+    }
     explicit Scene(Layout layout=Layout::depot,bool draw=true,std::stop_token stop={})
-        : world(layout==Layout::flat || layout==Layout::track ? flatTerrain : layout==Layout::island ? island::surface() : layout==Layout::finland ? Terrain{finland::node,250} : layout==Layout::grid ? gridTerrain : ridgeTerrain) {
+        : world(terrainFor(layout)) {
         if(layout==Layout::track) {
             if(!assets().track) throw std::runtime_error("Missing track world profile");
             auto track=*assets().track;
@@ -533,9 +563,7 @@ struct Scene : Shapes<SceneOutput> {
         if(layout!=Layout::grid) placeObjects();
         if(layout!=Layout::grid && layout!=Layout::range) { place(assets().targets); place(assets().obstacles); }
         if(layout==Layout::flat) {
-            world.roadMesh.push_back({Vec{-120,0,-120},Vec{120,0,120},Vec{120,0,-120}});
-            world.roadMesh.push_back({Vec{-120,0,-120},Vec{-120,0,120},Vec{120,0,120}});
-            quad({-120,0,-120},{-120,0,120},{120,0,120},{120,0,-120},rgb(0x83888a),16);
+            flatFloor();
             world.rangeActors=false;
             world.vehicles=world.externalCamera=assets().walkable>=0;
             if(assets().walkable==1) world.initialVehicle=Truck(VehicleType::walk,{1,1.033f,23});

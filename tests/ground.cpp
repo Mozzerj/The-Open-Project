@@ -12,7 +12,7 @@ int main(int argc,char** argv) {
     data::Library library("assets/package.json",argv[1]);
     auto& mission=library.missions.at(argv[2]);
     if(std::string(argv[1]).empty()) {
-        check(library.missions.size()==1 && mission.noclip && mission.flightMultiplier==5000,
+        check(library.missions.contains("sandbox.test") && mission.noclip && mission.flightMultiplier==5000,
               "Expected the release free-roam mission");
     }
     mission.install();

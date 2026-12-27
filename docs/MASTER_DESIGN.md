@@ -11,6 +11,14 @@ preferences and retain one window through menus, loading and play. Keep
 diagnostic launchers and benchmark fixtures separate from distribution.
 
 
+**Character development.** Begin with Sandbox, a playable 1 km square flat
+reference world in the shared package catalogue. Keep Meridia available.
+Provide fixed neutral daylight, a metre grid, scale references, walls, stairs,
+ramps and local free flight. Use this setting to evaluate one original woodland
+infantryman first. Aim for natural proportions, smooth joints and restrained
+geometry with detailed materials. Defer the endless combat mission until the
+character foundation is ready.
+
 **Menu presentation.** Support both still images and live local package scenes.
 Use one layout and visual style across Home, Play, Content, Settings and
 Loading. Keep controls at native resolution, independent of background quality

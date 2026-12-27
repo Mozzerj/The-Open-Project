@@ -25,10 +25,11 @@ def terrain_python(build):
 
 
 def bake_maps(root, destination):
-    """Turn each official survey into the same two files a mod author exports."""
+    """Stage manifest-only worlds directly and compile surveyed terrain offline."""
     for manifest in sorted((root / "docs/authoring").glob("*/package.json")):
         design = manifest.parent
         if not (design / "design.json").is_file():
+            shutil.copytree(design, destination / design.name)
             continue
         compiler = root / "tools/terrain/build_world.py"
         subprocess.run([sys.executable, compiler, design, destination / design.name,

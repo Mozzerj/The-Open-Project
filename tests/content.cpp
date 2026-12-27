@@ -21,6 +21,55 @@ struct Workspace {
 int main() try {
     data::Library official;
     check(official.missions.size()==2 && official.diagnostic("")=="core.grid" && official.diagnostic("island")=="core.island","Stock mission count");
+    // Load the shipped manifest as an ordinary external mod, without baking a survey.
+    {
+        data::Library lib("assets/package.json","docs/authoring/sandbox");
+        Workspace variant;
+        auto file=variant.path/"package.json";
+        auto overrideWorld=[&](const char* fields) {
+            std::ofstream(file)<<R"({"id":"mod","version":"1","requires":{"sandbox":"1"},"definitions":{
+              "map":{"preset":"sandbox.floor",)"<<fields<<R"(},"test":{"preset":"sandbox.test","world":"mod.map"}}})";
+        };
+        fs::copy_file("docs/authoring/sandbox/package.json",variant.path/"base.json");
+        overrideWorld(R"("grid_major_m":0.5)");
+        rejects([&]{data::Library invalid("assets/package.json",variant.path);});
+        overrideWorld(R"("bank_x":499)");
+        rejects([&]{data::Library invalid("assets/package.json",variant.path);});
+        overrideWorld(R"("extent_m":100,"bank_height_m":2,"grid_minor_m":2)");
+        data::Library mod("assets/package.json",variant.path);
+        auto& altered=mod.missions.at("mod.test");
+        auto& mission=lib.missions.at("sandbox.test");
+        BindingScope pin(mission.resolve());
+        Scene scene(mission.layout);
+        mission.prepare(scene);
+        auto& w=scene.world;
+        check(mission.noclip && !w.vehicles && !w.rangeActors && !w.forest && !mission.script &&
+              w.daylight.sample(100000)==12 && w.clear(w.start,1.8f),"Sandbox setup");
+        check(w.clear({499,0,499},1.8f) && !w.clear({501,0,0},1.8f) && scene.mesh.size()<1000,
+              "Sandbox bounds or unexpected floor tessellation");
+        check(!w.clear({-9,0,-6},1.8f) && !w.clear({-5,0,3},1.8f),"Solid fixtures");
+        auto walk=[&](float x,float dest,float expected) {
+            CharacterMotion p;
+            p.feet={x,0,6};
+            for(int i=0;i<1000 && p.feet.z>dest;++i) check(w.tick(p,{forward}),"Movement");
+            check(p.feet.z<=dest && std::abs(p.feet.y-expected)<.03f,"Sandbox traversal");
+        };
+        walk(4,-1,1.44f);
+        walk(12,-4,1.5f);
+        walk(12,-13,0);
+        {
+            BindingScope other(altered.resolve());
+            Scene server(altered.layout,false);
+            altered.prepare(server);
+            check(server.mesh.empty() && server.world.terrain.limit==100 &&
+                  server.world.terrain.ground(12,-4)==2 && w.terrain.ground(12,-4)==1.5f,
+                  "Independent headless mod terrain");
+        }
+        for(float z=-13;z<=5;z+=.25f) {
+            float y=w.terrain.ground(12,z);
+            check(std::abs(scene.collision.trace({12,4,z},{0,-1,0},6)-(4-y))<.001f,"Ramp trace mismatch");
+        }
+    }
     auto& grid=official.missions.at("core.grid");
     grid.install();
     for(size_t i=0;i<itemDefaults().size();++i) {

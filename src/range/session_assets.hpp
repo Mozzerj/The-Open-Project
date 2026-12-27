@@ -59,6 +59,16 @@ struct SessionAssets {
     bool packaged=false,forestry=true;
     std::uint64_t surveyRevision{};
     Structure targets,obstacles;
+    // Flat worlds use an optional local bank on the same 2 m lattice as Terrain.
+    struct Floor {
+        float extent=114,minor{},major{},height{};
+        int x{},z{},width{},run{},top{};
+        float elevation(int i,int j) const {
+            if(!height) return 0;
+            float side=saturate((width/2-std::abs(i-x))*.5f);
+            return height*side*saturate(1.f-float(std::abs(j-z)-top/2)/run);
+        }
+    } floor;
     std::array<std::string,4> panels{"upper","step","hatch","visor"};
     std::vector<std::string> seats;
     std::vector<std::string> wheels;

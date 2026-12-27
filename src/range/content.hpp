@@ -1027,6 +1027,30 @@ struct Mission {
         auto key=w.require("layout");
         check(layouts.contains(key),world+" unsupported layout "+key);
         layout=layouts.at(key);
+        if(layout==Scene::Layout::flat) {
+            auto& f=paths.floor;
+            setting(w,"extent_m",f.extent,4,5000);
+            if(w.values.contains("grid_minor_m") || w.values.contains("grid_major_m")) {
+                f.minor=float(w.number("grid_minor_m",.1,100));
+                f.major=float(w.number("grid_major_m",.1,1000));
+                check(f.major>f.minor,w.id+" grid_major_m must exceed grid_minor_m");
+            }
+            if(w.values.contains("bank_height_m")) {
+                auto aligned=[&](const char* name,int lo,int hi,int step) {
+                    int n=w.integer(name,lo,hi);
+                    check(n%step==0,w.id+" "+name+" must be a multiple of "+std::to_string(step));
+                    return n;
+                };
+                f.x=aligned("bank_x",-5000,5000,2);
+                f.z=aligned("bank_z",-5000,5000,2);
+                f.width=aligned("bank_width_m",8,128,4);
+                f.top=aligned("bank_top_m",4,128,4);
+                f.run=aligned("bank_run_m",2,128,2);
+                f.height=float(w.number("bank_height_m",.01,100));
+                check(std::abs(f.x)+f.width/2<f.extent && std::abs(f.z)+f.run+f.top/2<f.extent,
+                      w.id+" bank must fit inside extent_m");
+            }
+        }
         // Validate against the live transfer rules without changing the active mission.
         if(mission.values.contains("casualty")) (void)flag(mission,"casualty");
         casualty=std::any_of(people.cast.begin(),people.cast.end(),[](const auto& a){return a.role==infantry::Role::casualty;});

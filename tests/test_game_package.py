@@ -20,7 +20,7 @@ class Distribution(unittest.TestCase):
             root = Path(tmp)
             build = root / "build"
             game = build / "Game"
-            for path in ("assets", "tools/templates"):
+            for path in ("assets", "tools/templates", "docs/authoring/sandbox"):
                 shutil.copytree(ROOT / path, root / path)
             for path in ("tools/portable.json", "tools/Creator.html", "docs/PACKAGES.md",
                          "third_party/quickjs-LICENSE.txt"):
@@ -70,6 +70,8 @@ class Distribution(unittest.TestCase):
                              "Templates/NightSignals/package.json", "assets/Packages/bothnia/bothnia.map"):
                     self.assertIn(path, archive.namelist())
                 self.assertNotIn("Ridge.exe", archive.namelist())
+                sandbox = "assets/Packages/sandbox/package.json"
+                self.assertEqual(archive.read(sandbox), (root / "docs/authoring/sandbox/package.json").read_bytes())
                 entries = json.loads(archive.read("assets/package.json"))["definitions"]
                 effects = json.loads(archive.read("Templates/NightSignals/package.json"))["definitions"]
                 self.assertEqual(effects["mission"]["preset"], "bothnia.explore")

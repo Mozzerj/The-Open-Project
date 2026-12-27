@@ -11,6 +11,36 @@ paths in the profile. Re-enable dependencies before loading their dependants.
 A standalone replacement can supply its own complete package in Mods when
 assets/package.json is absent. Keep all of its referenced resources beside it.
 
+## Sandbox
+
+Choose **Play → Sandbox**. The centre lane is clear. On the left are a
+one-metre cube, a 1.8 m marker and two wall heights. On the right are
+eight 18 cm rises and a bank with two ramps. F2 toggles local free flight.
+F3 toggles telemetry. The mission starts at noon with a fixed clock.
+
+For a separate range, create `Mods/MyRange/package.json` and restart.
+
+```json
+{
+  "id":"myrange","version":"1","requires":{"sandbox":"1"},
+  "definitions":{
+    "floor":{"preset":"sandbox.floor","extent_m":250,"grid_major_m":5,"bank_height_m":1},
+    "test":{"preset":"sandbox.test","world":"myrange.floor","name":"My range"}
+  }
+}
+```
+
+On a `flat` world, `extent_m` sets the distance from the centre to each edge
+(4–5000 m). Omit both grid spacings for bare concrete. Set `grid_minor_m`
+and `grid_major_m` together for a grey grid. The major interval must be larger.
+A bank is optional. Use even metre values for its centre (`bank_x`, `bank_z`)
+and the length of each incline (`bank_run_m`). Set `bank_width_m` and
+`bank_top_m` in multiples of four metres to align with the terrain lattice.
+Set `bank_height_m` for the rise. Keep the entire bank inside the floor.
+The `obstacles` field references a normal structure. In a `place.*` box row
+the fields are centre X, base Y, centre Z, width, height, depth, RGB integer,
+solid flag, material and surface. See `assets/Packages/sandbox/package.json`.
+
 ## Flares, sparks and tracers
 
 Copy the entire `Templates/NightSignals` folder into `Missions/NightSignals` beside the game executable and restart. Select **Meridia night signals**. Look slightly up from spawn. A red signal rises at 3 seconds, the illumination flare appears at 9 seconds and an aircraft pair crosses the sky around 16 seconds. Restart the mission to replay. Remove or disable the copied package to remove the example. The normal Meridia mission stays unchanged.
@@ -474,7 +504,7 @@ Preview ignores disk progress. Live hosts and guests cannot hot reload.
 
 ### Free camera
 
-In Meridia / Free Roam, a local preview or an interactive Windows diagnostic run, press **F2**
+In Sandbox, Meridia / Free Roam, a local preview or an interactive Windows diagnostic run, press **F2**
 to fly from the current view. Press **F2** again to return to your
 character. This also works on community maps. Use `"noclip":true` to opt a mission into local flight.
 Hosted games, guests and automated benchmarks do not expose flight.

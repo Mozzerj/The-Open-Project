@@ -1106,7 +1106,22 @@ void main(){
         albedo=mix(albedo*(1.-.24*season.x),vec3(.72,.78,.81),min(1.,season.y)*smoothstep(.12,.88,n.y));
     }
     if(kind==18) albedo=vec3(.74,.59,.32);
-    if(kind==16 || kind==19){
+    if(kind==19 && colour.r<0.){
+        // Integrate narrow lines across the pixel footprint. Fade unresolved
+        // frequencies independently to keep the grid fixed at grazing angles.
+        vec2 footprint=max(abs(dx)+abs(dy),vec2(.00001));
+        vec2 spacing=vec2(-colour.r,colour.g);
+        float ink=0.;
+        for(int i=0;i<2;i++){
+            vec2 width=footprint*spacing[i];
+            vec2 d=abs(fract(p*spacing[i]+.5)-.5);
+            float halfLine=(i==0 ? .009 : .024)*spacing[i];
+            vec2 line=clamp((halfLine-d)/width+.5,0.,1.)*min(vec2(1.),2.*halfLine/width)
+                      *(1.-smoothstep(.15,.55,width));
+            ink=max(ink,max(line.x,line.y)*(i==0 ? .067 : .145));
+        }
+        albedo=vec3(.49,.50,.51)+ink;
+    } else if(kind==16 || kind==19){
         vec3 cement=groundMap(p,dx,dy,.3,0);
         albedo=vec3(.407,.446,.484)+.055*cement;
         if(kind==19){
