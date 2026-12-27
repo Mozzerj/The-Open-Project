@@ -163,7 +163,8 @@ if __name__ == "__main__":
         run(sys.executable, "tests/vulkan_shaders.py")
         vk = build("range_vk", "tests/range_gl.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
         subprocess.run([vk, out / "ridge-vk.ppm"], cwd=root, check=True, timeout=480)
-        menu = build("menu_vulkan", "tests/menu_vulkan.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
+        # Exercise the Windows SDK empty near and far macros on the Linux Vulkan build.
+        menu = build("menu_vulkan", "tests/menu_vulkan.cpp", "-DTOP_VULKAN", "-Dnear=", "-Dfar=", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
         subprocess.run([menu], cwd=root, check=True, timeout=180)
         if args.island:
             sweep = build("landscape_vk", "tests/landscape.cpp", "-DTOP_VULKAN", "-Ibuild",

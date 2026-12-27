@@ -104,9 +104,9 @@ public:
         bool nextDistant=vehicle && vehicle->spec().walkable && !p.observing && p.aim<.1f &&
             infantry::length(eye-vehicle->body.pose.o)>(distant ? 48.f : 56.f);
         bool rebuild=false;
-        auto update=[&](VehicleVisual& cache,const Truck& car,const UtilityModel& model,bool far) {
+        auto update=[&](VehicleVisual& cache,const Truck& car,const UtilityModel& model,bool useDistantModel) {
             bool cable=cache.body.anchor>=0;
-            if(!cache.update(car,far,model.model.has_value())) return;
+            if(!cache.update(car,useDistantModel,model.model.has_value())) return;
 #ifdef TOP_VULKAN
             // Deformed sections and cables still share the CPU actor stream.
             // A rigid-only pose change never republishes soldiers or pickups.
@@ -114,7 +114,7 @@ public:
             moved|=cable || cache.body.anchor>=0 || !cache.deformed.empty();
             cache.parts.clear();
             cache.deformed.clear();
-            model.append(cache.deformed,car,far,&cache.parts);
+            model.append(cache.deformed,car,useDistantModel,&cache.parts);
             moved|=!cache.deformed.empty();
 #else
             (void)cable;

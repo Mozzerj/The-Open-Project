@@ -6,9 +6,9 @@
 namespace top::range {
 inline bool ignite(AirState& air,Vec p,const AirProfiles& rules,int generation=0,int object=-1) {
     if(!rules.enabled) return false;
-    auto near=[&](Vec q){return infantry::length(q-p)<.45f;};
-    for(auto& f:air.fires) if((object>=0 && f.object==object) || near(f.p)) return false;
-    if(std::any_of(air.scars.begin(),air.scars.end(),near)) return false;
+    auto withinIgnitionRadius=[&](Vec q){return infantry::length(q-p)<.45f;};
+    for(auto& f:air.fires) if((object>=0 && f.object==object) || withinIgnitionRadius(f.p)) return false;
+    if(std::any_of(air.scars.begin(),air.scars.end(),withinIgnitionRadius)) return false;
     if(air.fires.size()>=AirState::fireLimit || air.scars.size()+air.fires.size()>=AirState::scarLimit) {
         ++air.rejected;
         return false;
