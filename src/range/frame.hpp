@@ -196,7 +196,7 @@ struct RenderFrame {
     unsigned pending{};
     const island::Understory* understory{};
     const Soil* marks{};
-    uint64_t coverRevision{};
+    uint64_t coverRevision{},rigidRevision{};
     // Both projections share the eye's extinction. Sample the moving
     // front at the eye instead of snapping between weather cell centres.
     float airDensity() const {

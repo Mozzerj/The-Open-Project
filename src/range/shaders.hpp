@@ -1334,13 +1334,17 @@ void main(){
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);
     vec3 base=linearColour(albedo);
-    vec3 c=base*(ambient+transmission*sunlight()*lit)+reflectance(base,n,normalize(view),sun)*sunlight()*lit;
+    vec3 viewDir=normalize(view);
+    vec3 c=base*(ambient+transmission*sunlight()*lit)+reflectance(base,n,viewDir,sun)*sunlight()*lit;
     for(int i=0;i<lampCount;++i){
         vec3 lampLeft=lampData[i*3].xyz,lampRight=lampData[i*3+1].xyz,lampAxis=lampData[i*3+2].xyz;
         vec3 profile=vec3(lampData[i*3].w,lampData[i*3+1].w,lampData[i*3+2].w);
         vec3 delta=world-(lampLeft+lampRight)*.5;
         if(dot(delta,delta)>2916.) continue;
-        c+=beam(profile,lampAxis,world,lampLeft,base,n,normalize(view))+beam(profile,lampAxis,world,lampRight,base,n,normalize(view));
+        // Both outer angles are below 90 degrees. Reject the back half
+        // before normalising either beam. Keep the physical lens glow.
+        if(kind!=32 && max(dot(world-lampLeft,lampAxis),dot(world-lampRight,lampAxis))<=0.) continue;
+        c+=beam(profile,lampAxis,world,lampLeft,base,n,viewDir)+beam(profile,lampAxis,world,lampRight,base,n,viewDir);
         if(kind==32 && dot(n,lampAxis)>.2 && min(distance(world,lampLeft),distance(world,lampRight))<.15)
             c+=vec3(5.,4.,3.);
     }

@@ -84,6 +84,8 @@ if __name__ == "__main__":
             run(build("damage","tests/acceptance/damage.cpp"))
             run(build("service","tests/acceptance/service.cpp"))
             run(build("fleet","tests/acceptance/fleet.cpp"))
+            run(build("vehicle_visual","tests/acceptance/vehicle_visual.cpp"))
+            run(build("vehicle_draw","tests/acceptance/vehicle_draw.cpp"))
             run(build("content_parity","tests/content_parity.cpp"))
             run(build("range_test","tests/range.cpp"))
             run(build("campaign","tests/acceptance/campaign.cpp"))

@@ -43,7 +43,27 @@ class Renderer : public FrameCommands, private SurfaceData {
     Image meterImage,foliage,shadow,terrain,blank,noise,density,curl,inventoryImage,cardImage,promptImage;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
-    Vec lastSun{};
+    Vec lastSun{},shadowEye{};
+    std::array<bool,2> casterChanges{};
+    std::array<std::array<int,2>,instanceGroups> casterCounts{};
+    std::array<int,instanceGroups> casterStarts{};
+    // Colour visibility can move the caster suffix without changing its
+    // contents. Compare against the existing upload mirror before overwriting.
+    void compareCasters() {
+        for(int i=0;i<instanceGroups;++i) {
+            auto& g=groups[i];
+            int start=casterStarts[i];
+            for(int layer=0;layer<2;++layer) {
+                int old=casterCounts[i][layer],n=g.casters[layer];
+                if(old!=n || (n && !casterChanges[layer] &&
+                   std::memcmp(lastPlants[i].data()+start,g.placements.data()+g.offset(layer),n*sizeof(Plant))))
+                    casterChanges[layer]=true;
+                start+=old;
+            }
+            casterStarts[i]=g.visible;
+            casterCounts[i]=g.casters;
+        }
+    }
     SmokeGrid smoke;
     InventorySheet panel;
     PanelState panelState{};
@@ -113,30 +133,48 @@ class Renderer : public FrameCommands, private SurfaceData {
     std::vector<Tile> tiles;
     std::map<const Mesh*,Part> parts;
     std::vector<GroupDraw> batches;
-    std::vector<ParticleSprite> poses;
+    std::vector<ParticleSprite> poses,lastPoses;
+    std::vector<const Mesh*> meshOrder;
+    uint64_t rigidRevision{};
     Buffer transforms;
     unsigned modelVersion{};
-    void vehicle(const RenderFrame& f) {
+    bool vehicle(const RenderFrame& f) {
+        if(rigidRevision==f.rigidRevision && modelVersion==f.modelVersion && poses.size()==f.rigid.size()) return false;
         ScopeTime timer{workStats.rigid};
+        rigidRevision=f.rigidRevision;
         if(modelVersion!=f.modelVersion) {
             parts.clear();
+            meshOrder.clear();
+            batches.clear();
             modelVersion=f.modelVersion;
         }
-        batches.clear();
-        poses.clear();
-        for(auto& draw:f.rigid) {
-            auto& part=parts[draw.mesh];
-            if(!part.count) {
-                immutable(part.mesh,*draw.mesh,true);
-                part.count=uint32_t(draw.mesh->size());
-            }
-            if(batches.empty() || batches.back().part!=&part)
-                batches.push_back({&part,uint32_t(poses.size()),0});
-            ++batches.back().count;
+        // Keep draw order stable. Resolve mesh handles only on topology changes.
+        bool rebuild=meshOrder.size()!=f.rigid.size();
+        poses.resize(f.rigid.size());
+        for(size_t i=0;i<f.rigid.size();++i) {
+            auto& draw=f.rigid[i];
+            rebuild=rebuild || meshOrder[i]!=draw.mesh;
             auto& p=draw.pose;
-            poses.push_back({p.o,p.x,p.y,p.z,{-1,0,0}});
+            poses[i]={p.o,p.x,p.y,p.z,{-1,0,0}};
         }
-        transforms.upload(host,poses.data(),poses.size()*sizeof(ParticleSprite));
+        if(rebuild) {
+            batches.clear();
+            meshOrder.clear();
+            for(auto& draw:f.rigid) {
+                auto& part=parts[draw.mesh];
+                if(!part.count) {
+                    immutable(part.mesh,*draw.mesh,true);
+                    part.count=uint32_t(draw.mesh->size());
+                }
+                if(batches.empty() || batches.back().part!=&part)
+                    batches.push_back({&part,uint32_t(meshOrder.size()),0});
+                ++batches.back().count;
+                meshOrder.push_back(draw.mesh);
+            }
+        }
+        size_t sent=updateRange(transforms,lastPoses,std::span<const ParticleSprite>(poses));
+        workStats.rigidBytes+=sent;
+        return rebuild || sent;
     }
     bool ground(const RenderFrame& f) {
         ScopeTime timer{workStats.terrain};
@@ -451,23 +489,34 @@ class Renderer : public FrameCommands, private SurfaceData {
             firstTile=false;
         }
     }
-    void sunlight(const RenderFrame& f) {
+    void sunlight(const RenderFrame& f,bool rigidMoved) {
         auto maps=regions(u.eye,u.sun);
         bool changed=actorCount!=f.actors.size() || revision!=f.actorRevision;
         if(changed) {
             actorCount=uint32_t(f.actors.size());
             revision=f.actorRevision;
             geometry(actors,f.actors);
-            vehicle(f);
         }
+        changed|=rigidMoved;
         changed|=ground(f);
         for(int i=0;i<2;++i) u.maps[i]=maps[i];
         mark();
-        if(!changed && !coverChanged && !sceneryChanged && maps==lastMaps && lastSun==u.sun) { mark(); mark(); return; }
+        std::array<bool,2> dirty{};
+        for(int i=0;i<2;++i) {
+            dirty[i]=changed || casterChanges[i] || sceneryChanged || lastSun!=u.sun || maps[i]!=lastMaps[i];
+            // Terrain caster cutoffs use the unsnapped eye.
+            if(!dirty[i] && shadowEye!=u.eye)
+                for(auto& [key,page]:scenery) if(page.use!=island::ViewUse::surround &&
+                    casts(key,shadowEye,i)!=casts(key,u.eye,i)) {dirty[i]=true;break;}
+        }
+        shadowEye=u.eye;
+        if(!dirty[0] && !dirty[1]) { mark(); mark(); return; }
         lastMaps=maps;
         lastSun=u.sun;
         shadow.change(cmd,depthTarget);
         for(int i=0;i<2;++i) {
+            if(!dirty[i]) {mark();continue;}
+            ++workStats.shadowLayers;
             u.layer=i;
             beginPass({resolution,resolution},*layers[i]);
             world(Pass::shadow);
@@ -595,6 +644,8 @@ public:
         u.airDensity=f.airDensity();
         stream(f);
         u.eye=p.camera();
+        casterChanges={};
+        if(lastView!=oldView || coverChanged) compareCasters();
         for(int i=0;i<instanceGroups;++i) if(!pendingPlants[i].empty()) {
             auto sent=updateRange(locations[i],lastPlants[i],pendingPlants[i]);
             auto saved=pendingPlants[i].size_bytes()-sent;
@@ -609,6 +660,7 @@ public:
             counters.instanceBytes+=sent;
             workStats.plantSaved+=roots.size_bytes()-sent;
         }
+        bool rigidMoved=vehicle(f);
         publishCopies();
         if(project) crowns->prepare(host,cmd,*this);
         u.rightDir=p.earAxis();
@@ -646,7 +698,7 @@ public:
         u.pose={p.aim,p.kick,std::sin(3.14159265f*gun.reload)};
         u.status={float(gun.ammo),float(gun.reserve),gun.fittings.reflex ? 1.f:0.f};
         lights(f.fx);
-        sunlight(f);
+        sunlight(f,rigidMoved);
         if(f.fx.soft) smoke.build(f.fx.particles);
         bool volume=f.fx.soft && !smoke.cells.empty();
         if(volume) {

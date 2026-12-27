@@ -564,7 +564,9 @@ public:
                                        frame.lamps.count*3,frame.lamps.vectors.front().data());
         Regions maps=regions(at,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
-        if(counters.landscapeUpload || upload || present!=movingShadow || cachedMaps!=maps || cachedSun!=sun) {
+        bool refresh=counters.landscapeUpload || upload || present!=movingShadow || cachedSun!=sun || coverChanged;
+        if(refresh || cachedMaps!=maps) {
+            auto previous=cachedMaps;
             movingShadow=present;
             cachedSun=sun;
             cachedMaps=maps;
@@ -575,6 +577,9 @@ public:
             Enable(depth_test);
             Uniform1i(mode,0);
             for(int i=0;i<2;++i) {
+                // The reference path does not retain plant or terrain caster lists.
+                if(!refresh && !forest && scenery.empty() && previous[i]==maps[i]) continue;
+                ++workStats.shadowLayers;
                 FramebufferTextureLayer(framebuffer,0x8D00,shadow,0,i);
                 Uniform1i(GetUniformLocation(program,"layer"),i);
                 Clear(depth_bit);

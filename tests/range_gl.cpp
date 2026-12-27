@@ -155,6 +155,44 @@ int main(int argc,char** argv) try {
             if(both[i]>first[i]+10 && second[i]>off[i]+10) ++rightGain;
         }
         CHECK(leftGain>100 && rightGain>100);
+#ifdef TOP_VULKAN
+        // Hold terrain and casters fixed to isolate each cache. The camera
+        // moves far enough to change only the near sun projection.
+        RenderFrame test{observer,{},score,false,false,0,-1,{},{},1,0,fx,{0}};
+        auto render=[&] {
+            resetWorkStats();
+            lights.draw(test,320,180);
+            lights.capture(320,180);
+        };
+        render();
+        CHECK(!workStats.shadowLayers);
+        auto initial=SurfaceData::regions(observer.camera(),test.lighting.sunlight());
+        auto start=observer.feet;
+        for(int n=1;n<=100;++n) {
+            observer.feet.x=start.x+n*.001f;
+            auto maps=SurfaceData::regions(observer.camera(),test.lighting.sunlight());
+            if(maps[0]!=initial[0] && maps[1]==initial[1]) break;
+        }
+        render();
+        CHECK(workStats.shadowLayers==1);
+        std::array<RigidDraw,3> parts{{{&floor.mesh,{}},{&floor.mesh,{}},{&floor.mesh,{}}}};
+        test.rigid=parts;
+        ++test.rigidRevision;
+        render();
+        CHECK(workStats.rigidBytes==3*sizeof(ParticleSprite) && workStats.shadowLayers==2);
+        parts[1].pose.o.y+=.1f;
+        ++test.rigidRevision;
+        render();
+        CHECK(workStats.rigidBytes==sizeof(ParticleSprite) && workStats.shadowLayers==2);
+        ++test.rigidRevision;
+        render();
+        CHECK(!workStats.rigidBytes && !workStats.shadowLayers);
+        test.rigid={};
+        ++test.rigidRevision;
+        render();
+        CHECK(!workStats.rigidBytes && workStats.shadowLayers==2);
+        std::cout<<"PASS independent cascades and partial rigid transfers"<<std::endl;
+#endif
         std::cout<<"PASS two independent headlight pairs "<<leftGain<<" / "<<rightGain<<std::endl;
     }
     {

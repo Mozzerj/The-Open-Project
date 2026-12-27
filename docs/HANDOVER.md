@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**Vehicle presentation V06–V10.** [Reference comparisons and limitations](results/vehicle-v10.md). Rebuild shaders and client with the current effects changes. Frames.csv now includes shadow_layers and rigid_upload_bytes. Compare a fixed view before entry, stationary driver, first drive and repeat on the next Windows run. Keep camera, optics and quality fixed within each comparison. Check GPU timings by gpuFrame. Vehicle presentation adds no LAN or save fields.
+
 **Reverse to forward.** [Reproduction and checks](results/vehicle-direction.md). Rebuild the client and server together. The direction selector and actual gear can differ while coasting. Forward input brakes out of reverse without a second hold. No package, save or protocol changes. Check pedal feel and slopes in the next Windows batch.
 
 **E03 and E04.** [Materials, checks and limits](results/material-impacts.md). Rebuild the shaders and both LAN endpoints together for protocol 13. On the next Meridia batch check oblique marks, detached panels, close fragments and overlapping sprays under magnification.

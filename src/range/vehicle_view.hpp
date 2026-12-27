@@ -7,6 +7,80 @@
 #include "carrier_model.hpp"
 
 namespace top::range {
+// The geometry cache follows only inputs used by UtilityModel and the cable.
+// Headlamps and fires use live state separately on every frame.
+struct VehicleVisual {
+    std::vector<RigidDraw> parts;
+    std::vector<infantry::BodyVertex> deformed;
+    struct Body {
+        const VehicleSpec* spec{};
+        VehicleType type{};
+        infantry::Frame pose{};
+        float turret{},steer{},rpm{},speed{};
+        bool distant{},cargo{};
+        unsigned lights{};
+        int anchor=-1;
+        Vec endpoint{};
+        float length{};
+        bool bar{};
+        bool operator==(const Body&) const = default;
+    } body;
+    struct Damage {
+        int detached;
+        bool working;
+        float dent;
+        Vec mark;
+        bool operator==(const Damage&) const = default;
+    };
+    std::vector<infantry::Frame> wheels;
+    std::array<float,panelsPerSide*2> panels{};
+    std::vector<Damage> sections;
+    struct Piece { int root; infantry::Frame pose; bool operator==(const Piece&) const = default; };
+    std::vector<Piece> loose;
+    bool update(const Truck& v,bool distant,bool authored) {
+        Body next{};
+        next.spec=&v.spec();
+        next.type=v.type;
+        next.pose=v.body.pose;
+        next.turret=v.turretYaw;
+        next.distant=distant;
+        next.cargo=v.service.cargoLayout;
+        if(authored ? v.spec().walkable && !distant : v.type==VehicleType::direct) {
+            next.steer=v.steer;
+            next.rpm=v.rpm;
+            next.speed=v.speed();
+            if(!authored) next.lights=v.running | v.park<<1 | v.low<<2 | v.locked<<3 |
+                v.soft<<4 | (v.direction==0)<<5 | (v.direction<0)<<6;
+        }
+        auto& line=v.service.line;
+        if(line.point>=0 && !line.secured) {
+            next.anchor=line.point;
+            next.endpoint=line.fixed;
+            next.length=line.length;
+            next.bar=line.bar;
+        }
+        bool changed=body!=next;
+        if(changed) body=next;
+        auto remember=[&](auto& old,const auto& value) {
+            if(old!=value) {old=value;changed=true;}
+        };
+        auto size=[&](auto& values,size_t n) {
+            if(values.size()!=n) {values.resize(n);changed=true;}
+        };
+        size(wheels,v.wheels.size());
+        for(size_t i=0;i<wheels.size();++i) remember(wheels[i],v.wheels[i].pose);
+        for(size_t i=0;i<panels.size();++i) remember(panels[i],v.panels[i].amount);
+        size(sections,v.sections.size());
+        for(size_t i=0;i<sections.size();++i) {
+            auto& s=v.sections[i];
+            remember(sections[i],Damage{s.detached,v.condition[i]>0,s.dent,s.dent>0?s.mark:Vec{}});
+        }
+        size(loose,v.loose.size());
+        for(size_t i=0;i<loose.size();++i) remember(loose[i],Piece{v.loose[i].root,v.loose[i].body.pose});
+        return changed;
+    }
+};
+
 struct UtilityModel {
     std::optional<RigidAsset> model;
     Mesh hull,tyre,controls,needle,seat;

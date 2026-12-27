@@ -545,6 +545,8 @@ M08 owner decision · 26 December 2026. Approve the [shared gameplay plan](archi
 
 Automatic direction changes · 27 December 2026. When the driver requests forward while reversing, disengage reverse immediately and use the service brakes until the existing safe shift speed. Select forward without another hold. Keep the deliberate hold for entering reverse. Releasing the pedals must allow rolling under gravity without engine-driven creep. Apply the same rule to stock and mod drivetrains.
 
+Vehicle presentation · 27 December 2026. Approved [V06–V10](results/vehicle-v10.md) in order. Separate mechanical updates from geometry, retain valid sun cascades and rigid parts, bound headlight work and compare identical fleets. Preserve full contacts, graphical quality, shared package inputs and simulation authority.
+
 Vehicle activation · 27 December 2026. Approved [V01–V05](results/vehicle-v05.md) in order. Preserve full cylinder contacts, 100 Hz and four substeps. Share field selection, query pruning, incremental collision preparation, sleep and soil work across validated stock and mod vehicles. Never defer required contact or wake-up work. Rendering and further stages remain separate decisions.
 
 Vehicle soil verification · 27 December 2026. Compare the effect of load on equivalent, unpowered ground contacts. Verify surface churn separately at controlled slip and during powered driving. Equal throttle can produce different slip distances. Keep the check common to wheel and belt contacts, including package-defined vehicles. See [test evidence](results/vehicle-soil-checks.md).

@@ -31,10 +31,11 @@ class Presentation {
     SoilView soilView;
     std::vector<RigidDraw> rigid;
     unsigned modelVersion{};
-    std::optional<Truck> lastVehicle;
+    uint64_t rigidRevision{};
+    std::optional<VehicleVisual> lastVehicle;
     std::optional<UtilityModel> vehicleModel;
     std::vector<UtilityModel> extraModels;
-    std::vector<Truck> previousExtras;
+    std::vector<VehicleVisual> previousExtras;
     std::vector<Mesh> models;
     DynamicMesh portrait;
     std::uint64_t portraitVersion{};
@@ -98,22 +99,55 @@ public:
             bodyVertices=actors.size();
         }
         bool moved=!std::equal(objects.begin(),objects.end(),lastObjects.begin(),lastObjects.end());
-        bool vehicleChanged=vehicle ? !lastVehicle || *vehicle!=*lastVehicle : lastVehicle.has_value();
         bool nextDistant=vehicle && vehicle->spec().walkable && !p.observing && p.aim<.1f &&
             infantry::length(p.camera()-vehicle->body.pose.o)>(distant ? 48.f : 56.f);
-        moved|=!std::equal(extras.begin(),extras.end(),previousExtras.begin(),previousExtras.end());
-        moved|=vehicleChanged || nextDistant!=distant;
-        distant=nextDistant;
-        std::vector<RigidDraw>* draws=nullptr;
+        bool rebuild=false;
+        auto update=[&](VehicleVisual& cache,const Truck& car,const UtilityModel& model,bool far) {
+            bool cable=cache.body.anchor>=0;
+            if(!cache.update(car,far,model.model.has_value())) return;
 #ifdef TOP_VULKAN
-        draws=&rigid;
+            // Deformed sections and cables still share the CPU actor stream.
+            // A rigid-only pose change never republishes soldiers or pickups.
+            rebuild=true;
+            moved|=cable || cache.body.anchor>=0 || !cache.deformed.empty();
+            cache.parts.clear();
+            cache.deformed.clear();
+            model.append(cache.deformed,car,far,&cache.parts);
+            moved|=!cache.deformed.empty();
+#else
+            (void)cable;
+            moved=true;
 #endif
+        };
+        if(vehicle) {
+            if(!vehicleModel || modelType!=vehicle->type) {
+                modelType=vehicle->type;
+                vehicleModel.emplace(modelType,assets(),&vehicle->spec());
+                ++modelVersion;
+            }
+            if(!lastVehicle) lastVehicle.emplace();
+            update(*lastVehicle,*vehicle,*vehicleModel,nextDistant);
+        } else if(lastVehicle) {lastVehicle.reset();moved=rebuild=true;}
+        if(previousExtras.size()!=extras.size()) {previousExtras.resize(extras.size());moved=rebuild=true;}
+        for(size_t i=0;i<extras.size();++i)
+            update(previousExtras[i],extras[i],extraModels.at(i),false);
+        distant=nextDistant;
+        if(rebuild) {
+            rigid.clear();
+            auto collect=[&](const VehicleVisual& v){rigid.insert(rigid.end(),v.parts.begin(),v.parts.end());};
+            if(lastVehicle) collect(*lastVehicle);
+            for(auto& v:previousExtras) collect(v);
+            ++rigidRevision;
+        }
         {
             ScopeTime timer{workStats.soil};
-            if(soilView.update(soil,p.camera()) && !draws) moved=true;
+#ifdef TOP_VULKAN
+            soilView.update(soil,p.camera());
+#else
+            moved|=soilView.update(soil,p.camera());
+#endif
         }
         if(changed || moved || gearChanged) {
-            rigid.clear();
             actors.resize(bodyVertices);
             if(kit) groundModels(actors,*kit);
             if(models.size()!=objects.size()) {
@@ -121,16 +155,14 @@ public:
                 for(auto& o:objects) models.push_back(objectModel(o));
             }
             for(std::size_t i=0;i<objects.size();++i) infantry::appendSection(actors,models[i],objects[i].frame());
-            if(vehicle) {
-                if(!vehicleModel || modelType!=vehicle->type) {
-                    modelType=vehicle->type;
-                    vehicleModel.emplace(modelType);
-                    ++modelVersion;
-                }
-                vehicleModel->append(actors,*vehicle,distant,draws);
-                lastVehicle=*vehicle;
-            } else lastVehicle.reset();
-            for(size_t i=0;i<extras.size();++i) extraModels.at(i).append(actors,extras[i],false,draws);
+#ifdef TOP_VULKAN
+            auto append=[&](const VehicleVisual& v){actors.insert(actors.end(),v.deformed.begin(),v.deformed.end());};
+            if(lastVehicle) append(*lastVehicle);
+            for(auto& v:previousExtras) append(v);
+#else
+            if(vehicle) vehicleModel->append(actors,*vehicle,distant);
+            for(size_t i=0;i<extras.size();++i) extraModels.at(i).append(actors,extras[i]);
+#endif
             // Draw a light ribbon for slack. The solver only needs the two ends.
             auto cable=[&](const Truck& car) {
                 auto& c=car.service.line;
@@ -157,9 +189,10 @@ public:
             };
             if(vehicle) cable(*vehicle);
             for(auto& other:extras) cable(other);
-            previousExtras.assign(extras.begin(),extras.end());
             if(moved) lastObjects.assign(objects.begin(),objects.end());
-            if(!draws) for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());
+#ifndef TOP_VULKAN
+            for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());
+#endif
             lastKit=current;
         }
         if(changed || moved || gearChanged) ++revision;
@@ -171,16 +204,24 @@ public:
         using Vertices=std::span<const infantry::BodyVertex>;
         EffectFrame empty;
         Headlamps lamps;
-        std::array<const Truck*,64> sources{};
+        // Only rank crowded frames. Compute each distance once, including
+        // for mod vehicles, and never let a disabled lamp consume a slot.
+        struct Source {const Truck* car; float range;};
+        std::array<Source,64> sources;
         size_t count=0;
-        if(vehicle && vehicle->running) sources[count++]=vehicle;
-        for(auto& v:extras) if(v.running && count<sources.size()) sources[count++]=&v;
+        auto collectLamp=[&](const Truck& v) {
+            if(v.running && v.spec().lampPower>0 && count<sources.size()) sources[count++]={&v,0};
+        };
+        if(vehicle) collectLamp(*vehicle);
+        for(auto& v:extras) collectLamp(v);
         if(count>Headlamps::capacity) {
-            auto distanceToEye=[&](auto v){return infantry::length(v->body.pose.o-p.camera());};
+            Vec eye=p.camera();
+            for(size_t i=0;i<count;++i) sources[i].range=infantry::length(sources[i].car->body.pose.o-eye);
             std::partial_sort(sources.begin(),sources.begin()+Headlamps::capacity,sources.begin()+count,
-                [&](auto a,auto b){return distanceToEye(a)<distanceToEye(b);});
+                [](auto& a,auto& b){return a.range<b.range;});
+            count=Headlamps::capacity;
         }
-        for(size_t i=0;i<count;++i) lamps.add(*sources[i]);
+        for(size_t i=0;i<count;++i) lamps.add(*sources[i].car);
         Vec flow=assets().wind;
         if(soil && soil->weather.layout) {
             lighting.conditions(soil->weather);
@@ -225,7 +266,7 @@ public:
                        Vertices(actors),local,revision,lower,
                        particles,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0,
                        landscape ? &landscape->understory() : nullptr,soil,
-                       landscape ? landscape->coverRevision() : 0},width,height);
+                       landscape ? landscape->coverRevision() : 0,rigidRevision},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {

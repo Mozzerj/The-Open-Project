@@ -33,6 +33,7 @@ struct FrameWork {
     uint64_t bytes{},soilBytes{},allocations{},sections{},patches{},gpuFrame{},frame{};
     double heightSampling{},heightUpload{},shapeNotify{};
     uint64_t mappedLocal{},mappedHost{},deviceCopies{},uniformWrites{},pageHits{},pageSaved{},partialSaved{},plantSaved{},gridSaved{},fenceReady{};
+    uint64_t shadowLayers{},rigidBytes{};
     uint64_t heightSamples{},terrainReuses{},pipelineBuilds{};
     // A pump advances at most eight steps. A held-camera benchmark has none.
     int ticks{},timed{};
