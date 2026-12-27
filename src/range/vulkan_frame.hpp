@@ -55,6 +55,44 @@ protected:
     bool recording{},pending{},rendering{};
     std::vector<Buffer> transfers;
     std::size_t transferCount{};
+    // One fenced upload arena per renderer. Coalesce page copies into
+    // reusable source blocks and publish them with one vertex input barrier.
+    std::vector<Buffer> blocks;
+    size_t block{},used{};
+    bool copying{};
+    void resident(Buffer& target,const void* data,size_t bytes,size_t total,size_t offset=0,vk::BufferUsageFlags usage=vk::BufferUsageFlagBits::eVertexBuffer) {
+        if(!bytes) return;
+        ScopeTime timer{workStats.uploads};
+        using B=vk::BufferUsageFlagBits;
+        auto capacity=(total+4095)&~size_t(4095);
+        if(!host.discrete) {
+            target.allocate(host,capacity,usage);
+            target.write(data,bytes,offset);
+            return;
+        }
+        target.allocate(host,capacity,usage|B::eTransferDst,true);
+        if(used && used+bytes>blocks[block].capacity) { ++block; used=0; }
+        if(block==blocks.size()) blocks.emplace_back();
+        auto& source=blocks[block];
+        source.allocate(host,std::max<size_t>(bytes,1<<20),B::eTransferSrc);
+        source.write(data,bytes,used);
+        cmd.copyBuffer(*source.handle,*target.handle,vk::BufferCopy(used,offset,bytes));
+        workStats.deviceCopies+=bytes;
+        used+=bytes;
+        copying=true;
+    }
+    void publishCopies() {
+        if(!copying) return;
+        auto target=vk::PipelineStageFlags(Stage::eVertexInput);
+        auto access=vk::AccessFlags(vk::AccessFlagBits::eVertexAttributeRead);
+        if(host.indirect) {
+            target|=Stage::eComputeShader;
+            access|=vk::AccessFlagBits::eShaderRead;
+        }
+        vk::MemoryBarrier barrier(vk::AccessFlagBits::eTransferWrite,access);
+        cmd.pipelineBarrier(Stage::eTransfer,target,{},barrier,nullptr,nullptr);
+        copying=false;
+    }
     Image colour,scene,z,opaque;
     Buffer readback;
     vk::Extent2D size;
@@ -81,7 +119,8 @@ protected:
         lastGpu=-1;
         if(pending) {
             auto before=profileStart();
-            if(d.waitForFences(*fence,true,UINT64_MAX)!=vk::Result::eSuccess)
+            if(profiling && d.getFenceStatus(*fence)==vk::Result::eSuccess) ++workStats.fenceReady;
+            else if(d.waitForFences(*fence,true,UINT64_MAX)!=vk::Result::eSuccess)
                 throw std::runtime_error("Vulkan frame wait failed");
             workStats.wait+=millisecondsSince(before);
             if(profiling && timer && marks==7) {
@@ -115,8 +154,14 @@ protected:
         wait();
         d.resetCommandPool(*pool);
         pipes.reset();
+        if(!blocks.empty() && block+1<blocks.size()) blocks.resize(block+1);
+        block=used=0;
         transferCount=0;
         cmd.begin({vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+        // The common vertex shader statically references the lattice
+        // origin even in non-grid specialisations (Vulkan maintenance4 off).
+        constexpr Four origin{0,0,1,16};
+        cmd.pushConstants(*pipes.layout,vk::ShaderStageFlagBits::eVertex,0,sizeof(origin),origin.data());
         if(worldTimer) cmd.resetQueryPool(*worldTimer,0,8);
         if(statistics) cmd.resetQueryPool(*statistics,0,4);
         marks=0;
@@ -153,6 +198,7 @@ protected:
         if(transferCount==transfers.size()) transfers.emplace_back();
         auto& b=transfers[transferCount++];
         b.upload(host,data,bytes,vk::BufferUsageFlagBits::eTransferSrc);
+        workStats.deviceCopies+=bytes;
         image.upload(cmd,*b.handle,mipChain);
     }
     void targets(uint32_t w,uint32_t h) {

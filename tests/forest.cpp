@@ -45,7 +45,7 @@ int main(int argc,char** argv) try {
     bool matched=mode=="matched" || mode=="matched-diagnostic";
     bool films=mode=="films";
     bool edges=mode=="edges" || films;
-    bool published=edges || mode=="survey" || mode=="published" || mode=="published-diagnostic";
+    bool published=mode=="staged" || edges || mode=="survey" || mode=="published" || mode=="published-diagnostic";
     Lighting sky{15};
     if(matched) {
         backdrop::Definition reference(lib.catalog,lib.catalog.lookup("core.winter_track","menu_scene"));
@@ -75,7 +75,9 @@ int main(int argc,char** argv) try {
     if(argc<3) return 0;
     gpu::Device device;
     device.offscreen=true;
-    device.measureWorld=mode.ends_with("diagnostic");
+    // Exercise discrete copy/barrier handling on a unified software device.
+    if(mode=="staged") device.discrete=true;
+    device.measureWorld=mode.ends_with("diagnostic") || mode=="staged";
     Score score;
     EffectFrame fx;
     RenderFrame frame{p,{},score,false,false,0,0,{},{},0,0,fx,sky};
@@ -197,8 +199,17 @@ int main(int argc,char** argv) try {
             frame.understory=&land.understory();
             frame.coverRevision=land.coverRevision();
             frame.marks=&soil;
+            resetWorkStats();
             renderer.draw(frame,1280,720);
             capture(renderer,label);
+            if(device.measureWorld) {
+                auto& w=workStats;
+                if(w.mappedLocal+w.mappedHost!=w.bytes || !w.uniformWrites)
+                    throw std::runtime_error("Vulkan write accounting mismatch");
+                std::cout<<"TRANSFER "<<label<<" "<<w.bytes<<" "<<w.deviceCopies<<" "<<w.uniformWrites
+                         <<" "<<w.pageHits<<" "<<w.pageSaved<<" "<<w.partialSaved<<" "
+                         <<w.plantSaved<<" "<<w.gridSaved<<std::endl;
+            }
             if(edges || mode=="survey") continue;
             std::array<uint64_t,4> count{};
             for(auto& [key,page]:*frame.scenery)
@@ -223,6 +234,7 @@ int main(int argc,char** argv) try {
                 renderer.finishPreview();
                 auto elapsed=millisecondsSince(start);
                 auto r=renderer.stats(false);
+                if(r.landscapeUpload) throw std::runtime_error("Stationary terrain uploaded again");
                 if(r.instanceBytes) throw std::runtime_error("Stationary vegetation was uploaded again");
                 std::cout<<"DRAW "<<label<<" "<<r.triangles<<" "<<elapsed<<std::endl;
                 if(device.measureWorld) {
@@ -232,6 +244,32 @@ int main(int argc,char** argv) try {
                     std::cout<<std::endl;
                 }
             }
+        }
+        if(mode=="staged") {
+            // Return to the exact same patch, then replace a single quad
+            // without changing its topology. Check transfer accounting.
+            island::PatchKey key{0,-192,32};
+            auto original=island::compilePatch(key,island::samplePatch(key));
+            island::Pages pages;
+            frame.scenery=&pages;
+            auto render=[&] {
+                resetWorkStats();
+                renderer.draw(frame,320,180);
+                renderer.finishPreview();
+                return renderer.stats(false).landscapeUpload;
+            };
+            pages[key]=original;
+            render();
+            pages.clear();
+            render();
+            pages[key]=original;
+            if(render() || workStats.pageHits!=1) throw std::runtime_error("Lost retired terrain page");
+            auto edit=std::make_shared<island::Patch>(*original);
+            edit->mesh[30].colour.x*=.75f;
+            pages[key]=edit;
+            auto bytes=render();
+            if(!bytes || !workStats.partialSaved) throw std::runtime_error("Missing partial ground update");
+            std::cout<<"PATCH updated "<<bytes<<" skipped "<<workStats.partialSaved<<std::endl;
         }
         frame.marks=nullptr;
         frame.understory=nullptr;

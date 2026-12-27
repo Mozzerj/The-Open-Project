@@ -29,7 +29,7 @@ struct Device {
     using Mode=vk::PresentModeKHR;
     std::vector<Mode> modes;
     Mode mode=Mode::eFifo;
-    bool offscreen{},measureWorld{};
+    bool offscreen{},measureWorld{},discrete{},indirect{};
     PFN_vkGetPastPresentationTimingGOOGLE past{};
     uint64_t previousDisplay{};
     bool supports(Mode candidate) const {
@@ -119,6 +119,11 @@ struct Device {
         if(!physical) throw std::runtime_error("No Vulkan 1.3 graphics device with dynamic rendering");
         std::cout<<"Vulkan 1.3 device="<<physical.getProperties().deviceName.data()
                  <<" driver="<<physical.getProperties().driverVersion<<std::endl;
+        discrete=physical.getProperties().deviceType==vk::PhysicalDeviceType::eDiscreteGpu;
+        auto mem=physical.getMemoryProperties();
+        for(unsigned i=0;i<mem.memoryTypeCount;++i)
+            std::cout<<"Vulkan memory type="<<i<<" heap="<<mem.memoryTypes[i].heapIndex
+                     <<" flags="<<uint32_t(mem.memoryTypes[i].propertyFlags)<<'\n';
         float priority=1;
         vk::DeviceQueueCreateInfo qi({},family,1,&priority);
         vk::PhysicalDeviceVulkan13Features enabled;
@@ -139,6 +144,10 @@ struct Device {
         }
         vk::PhysicalDeviceFeatures diagnostics;
         diagnostics.pipelineStatisticsQuery=physical.getFeatures().pipelineStatisticsQuery;
+        auto support=physical.getFeatures();
+        indirect=support.multiDrawIndirect && support.drawIndirectFirstInstance &&
+                 bool(physical.getQueueFamilyProperties()[family].queueFlags & vk::QueueFlagBits::eCompute);
+        diagnostics.multiDrawIndirect=diagnostics.drawIndirectFirstInstance=indirect;
         create.pEnabledFeatures=&diagnostics;
         create.pNext=&enabled;
         owner=physical.createDeviceUnique(create);

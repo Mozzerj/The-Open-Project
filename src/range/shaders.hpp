@@ -13,6 +13,27 @@ smooth out vec4 surfaceDetail;
 smooth out vec4 compressed;
 smooth out vec4 filmDetail;
 layout(location=9) in vec3 faceNormal;
+#ifdef VULKAN
+layout(constant_id=1) const uint pageLayout=0u;
+layout(push_constant) uniform GridOrigin { vec4 gridOrigin; };
+// The regular survey page and four edge skirts share one index pattern.
+// The x/z lattice is implicit. Heights, tint and normals stay per corner.
+vec3 lattice(float height){
+    int q=gl_VertexIndex/4,c=gl_VertexIndex%4,n=int(gridOrigin.w);
+    ivec2 cell;
+    if(q<n*n) cell=ivec2(q%n,q/n)+ivec2(c==1 || c==2,c==1 || c==3);
+    else {
+        int edge=(q-n*n)%4,i=(q-n*n)/4;
+        bool b=c==1 || c==2;
+        if(edge==0) cell=ivec2(i+int(b),0);
+        else if(edge==1) cell=ivec2(i+int(!b),n);
+        else if(edge==2) cell=ivec2(0,i+int(!b));
+        else cell=ivec2(n,i+int(b));
+    }
+    vec2 xz=gridOrigin.xy+vec2(cell)*gridOrigin.z;
+    return vec3(xz.x,height,xz.y);
+}
+#endif
 flat out vec3 surfaceNormal;
 smooth out vec3 terrainNormal;
 
@@ -48,7 +69,11 @@ uniform vec3 sun;
 uniform vec4 maps[2];
 void main(){
     vec3 up=cross(rightDir,forwardDir);
-    surfaceDetail=vec4(pattern,1.-tint.r);
+    vec3 attributes=pattern;
+#ifdef VULKAN
+    if(pageLayout==2u) attributes=vec3(0.);
+#endif
+    surfaceDetail=vec4(attributes,1.-tint.r);
     if(mode==14){
         float unit=min(lens.x/800.,lens.y/450.);
         vec3 d=position-vec3(0,.9,0);
@@ -126,19 +151,28 @@ void main(){
         return;
     }
     surfaceNormal=faceNormal;
+#ifdef VULKAN
+    if(pageLayout!=0u){
+        vec2 e=faceNormal.xy;
+        surfaceNormal=vec3(e.x,1.-abs(e.x)-abs(e.y),e.y);
+        float t=max(0.,-surfaceNormal.y);
+        surfaceNormal.xz+=mix(vec2(t),vec2(-t),greaterThanEqual(e,vec2(0.)));
+        surfaceNormal=normalize(surfaceNormal);
+    }
+#endif
     colour=tint;
     kind=int(material);
-    compressed=vec4(fract(material)/.09,pattern);
+    compressed=vec4(fract(material)/.09,attributes);
     filmDetail=vec4(0.);
     if(kind>=20 && kind<32){
-        float drain=floor(pattern.z/512.);
-        float packedDepth=pattern.z-512.*drain;
+        float drain=floor(attributes.z/512.);
+        float packedDepth=attributes.z-512.*drain;
         filmDetail.xy=vec2(floor(packedDepth*.5),drain/32.);
-        if(pattern.y>=512.){
-            float packIndex=floor(pattern.y/512.);
-            filmDetail.z=(floor(pattern.y)-packIndex*512.-128.)/128.;
+        if(attributes.y>=512.){
+            float packIndex=floor(attributes.y/512.);
+            filmDetail.z=(floor(attributes.y)-packIndex*512.-128.)/128.;
             filmDetail.w=1.+(packIndex-1.)/15.;
-            compressed.z=(fract(pattern.y)-.5)/.375;
+            compressed.z=(fract(attributes.y)-.5)/.375;
         }
         compressed.w=packedDepth-2.*filmDetail.x;
     }
@@ -153,6 +187,7 @@ void main(){
 
     vec3 placed=position;
 #ifdef VULKAN
+    if(pageLayout==2u) placed=lattice(position.x);
     if(kind<40 && (mode==0 || mode==1) && style.x<0.){
         mat3 basis=mat3(variation,velocity,extent);
         placed=centre+basis*position;

@@ -44,20 +44,39 @@ def extract(match):
 
 
 vertex, fragment = (uniform.sub(extract, src) for src in (vertex, fragment))
-block = "layout(std140,binding=0) uniform Frame {\n"
+# Bind frame arrays once across lenses, view fields across batches and
+# the two small draw selectors independently. One generator owns both ABIs.
+block = ""
 header = ["#pragma once", "namespace top::range::gpu {", "struct Params {"]
-offset = 0
-for name, typ in fields.items():
-    block += f"layout(offset={offset}) {typ} {name};\n"
-    cpp = {"bool": "int", "int": "int", "float": "float", "vec3": "Vec", "vec4": "Four"}[typ]
+total = 0
+sizes = []
+def group(name):
+    if name in ("mode", "layer"):
+        return 2
     if "[" in name:
-        offset += 16 * int(name.split("[")[1][:-1])
-        cpp = "Four"
-    else:
-        offset += 16
-    header.append(f"    alignas(16) {cpp} {name}{{}};")
-header += ["};", f"static_assert(sizeof(Params)=={offset});", "}"]
-block += "};\n"
+        return 0
+    return 1
+
+
+for part, binding in enumerate((0, 10, 11)):
+    block += f"layout(std140,binding={binding}) uniform Region{part} {{\n"
+    offset = 0
+    for name, typ in fields.items():
+        if group(name) != part:
+            continue
+        block += f"layout(offset={offset}) {typ} {name};\n"
+        cpp = {"bool": "int", "int": "int", "float": "float", "vec3": "Vec", "vec4": "Four"}[typ]
+        if "[" in name:
+            offset += 16 * int(name.split("[")[1][:-1])
+            cpp = "Four"
+        else:
+            offset += 16
+        header.append(f"    alignas(16) {cpp} {name}{{}};")
+    total += offset
+    sizes.append(str(offset))
+    block += "};\n"
+header += ["};", f"static_assert(sizeof(Params)=={total});",
+           "inline constexpr std::array<uint32_t,3> paramBytes{" + ",".join(sizes) + "};", "}"]
 for stage, src in [("vert", vertex), ("frag", fragment)]:
     src = src.replace("#version 330 core", "#version 450\n" + block)
     for i, name in enumerate(varyings):
@@ -78,4 +97,6 @@ path.write_text("#version 450\nlayout(location=0) in vec4 surfaceDetail;\n"
                 "layout(binding=9) uniform sampler2DArray treeMaps;\n"
                 "void main(){if(kind>=41 && texture(treeMaps,surfaceDetail.xyz).a<.5) discard;}\n")
 subprocess.run([compiler, "-V", "--target-env", "vulkan1.3", str(path), "-o", str(path)+".spv"], check=True)
+path = root / "src/range/crowns.comp"
+subprocess.run([compiler, "-V", "--target-env", "vulkan1.3", str(path), "-o", str(out / "crowns.comp.spv")], check=True)
 (out / "ridge_params.hpp").write_text("\n".join(header)+"\n")

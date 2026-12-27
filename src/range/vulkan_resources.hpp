@@ -22,6 +22,12 @@ struct Buffer {
     vk::UniqueBuffer handle;
     vk::DeviceSize capacity{};
     void* mapped{};
+    bool onDevice{};
+    void write(const void* data,size_t bytes,size_t offset=0) {
+        workStats.bytes+=bytes;
+        (onDevice ? workStats.mappedLocal : workStats.mappedHost)+=bytes;
+        std::memcpy(static_cast<Byte*>(mapped)+offset,data,bytes);
+    }
     void allocate(Device& host,vk::DeviceSize bytes,vk::BufferUsageFlags flags,bool local=false) {
         if(capacity>=bytes) return;
         if(!local) bytes=(bytes+4095)&~vk::DeviceSize(4095);
@@ -31,7 +37,9 @@ struct Buffer {
         handle=d.createBufferUnique({{},bytes,flags});
         auto req=d.getBufferMemoryRequirements(*handle);
         using M=vk::MemoryPropertyFlagBits;
-        memory=d.allocateMemoryUnique({req.size,host.memory(req.memoryTypeBits,local ? vk::MemoryPropertyFlags(M::eDeviceLocal) : M::eHostVisible|M::eHostCoherent)});
+        auto type=host.memory(req.memoryTypeBits,local ? vk::MemoryPropertyFlags(M::eDeviceLocal) : M::eHostVisible|M::eHostCoherent);
+        onDevice=bool(host.physical.getMemoryProperties().memoryTypes[type].propertyFlags&M::eDeviceLocal);
+        memory=d.allocateMemoryUnique({req.size,type});
         d.bindBufferMemory(*handle,*memory,0);
         if(!local) mapped=d.mapMemory(*memory,0,bytes);
         capacity=bytes;
@@ -39,9 +47,8 @@ struct Buffer {
     void upload(Device& host,const void* data,std::size_t bytes,vk::BufferUsageFlags flags=vk::BufferUsageFlagBits::eVertexBuffer) {
         if(!bytes) return;
         ScopeTime timer{workStats.uploads};
-        workStats.bytes+=bytes;
         allocate(host,bytes,flags);
-        std::memcpy(mapped,data,bytes);
+        write(data,bytes);
     }
 };
 inline void transition(vk::CommandBuffer cmd,vk::Image image,vk::ImageSubresourceRange range,Layout before,Layout after) {

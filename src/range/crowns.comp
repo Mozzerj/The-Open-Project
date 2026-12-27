@@ -1,0 +1,55 @@
+// Vulkan far canopy only. The survey supplies immutable root, scale,
+// orientation and spacing. Compact each 64-tree batch in traversal order
+// so depth ties and replay captures remain stable without CPU readback.
+#version 450
+layout(local_size_x=64) in;
+layout(std430,binding=0) readonly buffer Candidates { float roots[]; };
+layout(std430,binding=1) writeonly buffer Poses { float poses[]; };
+layout(std430,binding=2) writeonly buffer Commands { uint args[]; };
+layout(push_constant) uniform View {
+    vec4 eye,forwardDir,rightDir;
+    uvec4 draw;
+};
+shared uint prefix[64];
+bool inside(vec3 d,float tangent,float aspect,float radius) {
+    float z=dot(d,forwardDir.xyz);
+    vec2 slope=vec2(tangent*aspect,tangent);
+    vec2 p=vec2(dot(d,rightDir.xyz),dot(d,cross(rightDir.xyz,forwardDir.xyz)));
+    return z>=-radius && all(lessThanEqual(abs(p),z*slope+radius*sqrt(1.+slope*slope)));
+}
+void main(){
+    uint i=gl_GlobalInvocationID.x,l=gl_LocalInvocationID.x,k=6*i;
+    bool lens=gl_WorkGroupID.y!=0u;
+    bool show=i<draw.x;
+    vec3 root=vec3(0.),d=vec3(0.);
+    float scale=0.,width=0.,yaw=0.;
+    if(show){
+        root=vec3(roots[k],roots[k+1],roots[k+2]);
+        scale=roots[k+3];yaw=roots[k+4];width=roots[k+5];
+        d=root-eye.xyz;
+        vec3 centre=d+vec3(0.,9.*scale,0.);
+        show=inside(centre,.62,eye.w,11.*scale);
+        if(lens || forwardDir.w>0.) show=show && inside(centre,rightDir.w,1.,scale*(4.*width+11.));
+    }
+    prefix[l]=show ? 1u : 0u;
+    barrier();
+    for(uint shift=1;shift<64;shift*=2){
+        uint add=l>=shift ? prefix[l-shift] : 0u;
+        barrier();
+        prefix[l]+=add;
+        barrier();
+    }
+    uint batch=gl_WorkGroupID.x+gl_WorkGroupID.y*gl_NumWorkGroups.x;
+    if(l==63u){
+        uint a=batch*5;
+        args[a]=draw.y;args[a+1]=prefix[l];args[a+2]=0;
+        args[a+3]=draw.z;args[a+4]=batch*64;
+    }
+    if(!show) return;
+    float angle=atan(d.x,-d.z);
+    uint p=9*(batch*64+prefix[l]-1);
+    poses[p]=root.x;poses[p+1]=root.y;poses[p+2]=root.z;
+    poses[p+3]=scale;poses[p+4]=cos(angle);poses[p+5]=sin(angle);
+    poses[p+6]=float(int(round((angle-yaw)/.78539816))&3);
+    poses[p+7]=width;poses[p+8]=.32*clamp(-d.y/sqrt(max(.0001,dot(d,d))),0.,1.);
+}

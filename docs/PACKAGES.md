@@ -598,7 +598,15 @@ height_grid 3
   visual refinement, with smaller values requesting more detail.
 * `terrain_cache_mib` sets the extra CPU mesh allowance from 32 to 512 MiB.
   A safety ceiling of 1,200 cached patches applies. Pinned terrain, worker
-  scratch, GPU resources, physics and soil use separate memory.
+  scratch, GPU resources, physics and soil use separate memory. Vulkan also
+  reserves up to one sixteenth of this setting per renderer for previously
+  visible page buffers, with at most 128 retired pages. Active pages, worker
+  storage, CPU edit comparisons and staging are additional. A replacement
+  at the same coordinates invalidates the corresponding cached contents.
+  Regular survey pages use the compact grid when no extra material channels
+  or water geometry are needed. Adaptive pages keep their explicit corners.
+  Far canopy cards follow the same species and range settings with either
+  compute or CPU projection. No additional asset format is required.
 * Vegetation records support `canopy_m` and `cluster_m`. Beyond the individual
   range the tallest member represents its group. The actual trunks remain
   in simulation. Authored static box parts are grouped by 256 m cell.

@@ -105,7 +105,7 @@ def package(root):
             dest = folder / "Licenses" / license_file.parent.name
             dest.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(license_file, dest / "copyright")
-        for shader in ("ridge.vert.spv", "ridge.frag.spv", "branches.frag.spv"):
+        for shader in ("ridge.vert.spv", "ridge.frag.spv", "branches.frag.spv", "crowns.comp.spv"):
             shutil.copyfile(build / shader, folder / "build" / shader)
         shutil.copyfile(build / "jolt-5.3.0/LICENSE", folder / "Jolt-LICENSE.txt")
         template = (root / "tools/Creator.html").read_text(encoding="utf-8")

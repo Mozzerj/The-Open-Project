@@ -176,6 +176,13 @@ struct SurfaceData {
         }
         std::vector<Plant> placements;
     };
+    // Vulkan can keep compact, view-independent far crown records.
+    // The reference backend retains the CPU projection and culling path.
+    struct Root { Vec point; float scale,angle,width; };
+    static_assert(sizeof(Root)==24);
+    bool indirectCrowns{};
+    unsigned diagnosticCrowns{},diagnosticLens{};
+    std::array<std::vector<Root>,treeGroups-cardStart> farRoots;
     Forest forest;
     static constexpr int instanceGroups=treeGroups+island::groundForms;
     std::array<Group,instanceGroups> groups;
@@ -271,6 +278,8 @@ struct SurfaceData {
         return depth>=-radius && inside(right,tangent*aspect) && inside(infantry::cross(right,forward),tangent);
     }
     void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun,float zoom=1,bool pip=false) {
+        diagnosticCrowns=diagnosticLens=0;
+        for(auto& roots:farRoots) roots.clear();
         auto maps=regions(eye,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         for(auto& g:groups) { g.placements.clear(); g.lens.clear(); }
@@ -394,7 +403,20 @@ struct SurfaceData {
                         spacing=distance<1550+300*phase ? 16 : distance<3700+600*phase ? 32 : 64;
                     }
                     if(stride!=spacing) continue;
-                    farTree(t,d,stride/6.f);
+                    if(!indirectCrowns) farTree(t,d,stride/6.f);
+                    else {
+                        farRoots[t.species].push_back({t.root,t.scale,t.angle,stride/6.f});
+                        // Profiling mirrors the final GPU tests for HUD counts.
+                        // No query, readback or authority depends on these.
+                        if(profiling) {
+                            Vec centre=d+Vec{0,9*t.scale,0};
+                            float radius=t.scale*(4*(stride/6.f)+11);
+                            if(inView(centre,forward,right,.62f,aspect,11*t.scale)) {
+                                diagnosticCrowns+=pip || zoom<=1 || inView(centre,forward,right,lensSlope,1,radius);
+                                diagnosticLens+=insideLens(centre,radius);
+                            }
+                        }
+                    }
                   }
                 }
             }

@@ -2,14 +2,36 @@
 // It uses vulkan_frame.hpp to record and synchronise Vulkan frame work.
 #pragma once
 #include "vulkan_frame.hpp"
+#include "vulkan_crowns.hpp"
 #include <map>
+#include <deque>
 
 namespace top::range::gpu {
 class Renderer : public FrameCommands, private SurfaceData {
     Params u;
+    std::unique_ptr<CrownPass> crowns;
     Buffer fixedStore,treesStore;
     Buffer &fixed,&trees;
     std::array<Buffer,instanceGroups> locations;
+    std::array<std::vector<Plant>,instanceGroups> lastPlants;
+    // Persistent buffers preserve both colour and caster ordering. A moved
+    // suffix must be re-sent when its offset changes.
+    template<class T> size_t updateRange(Buffer& buffer,std::vector<T>& previous,std::span<const T> next,
+                                         vk::BufferUsageFlags usage=vk::BufferUsageFlagBits::eVertexBuffer) {
+        size_t begin=0,end=next.size();
+        if(buffer.capacity>=next.size_bytes()) {
+            auto equal=[&](size_t i){return std::memcmp(&previous[i],&next[i],sizeof(T))==0;};
+            size_t common=std::min(previous.size(),end);
+            while(begin<common && equal(begin)) ++begin;
+            if(end==previous.size()) while(end>begin && equal(end-1)) --end;
+        }
+        if(end>begin) {
+            resident(buffer,next.data()+begin,(end-begin)*sizeof(T),next.size_bytes(),begin*sizeof(T),usage);
+            previous.resize(next.size());
+            std::copy(next.begin()+begin,next.begin()+end,previous.begin()+begin);
+        } else previous.resize(next.size());
+        return (end-begin)*sizeof(T);
+    }
     Buffer actors,local,sprites,portraitMesh,zero;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
@@ -59,6 +81,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         if(transferCount==transfers.size()) transfers.emplace_back();
         auto& source=transfers[transferCount++];
         source.upload(host,staging.data(),bytes,B::eTransferSrc);
+        workStats.deviceCopies+=bytes;
         cmd.copyBuffer(*source.handle,*target.handle,vk::BufferCopy(0,0,bytes));
         vk::MemoryBarrier barrier(vk::AccessFlagBits::eTransferWrite,vk::AccessFlagBits::eVertexAttributeRead);
         cmd.pipelineBarrier(Stage::eTransfer,Stage::eVertexInput,{},barrier,nullptr,nullptr);
@@ -142,11 +165,30 @@ class Renderer : public FrameCommands, private SurfaceData {
     // Each in-flight renderer owns its buffers. start() waits on that
     // renderer's fence before retiring pages or writing any replacement.
     Buffer quadIndex,treeIndex;
-    struct PageBuffer { island::ViewUse use{}; PageBounds bounds; Buffer mesh; bool indexed{}; uint32_t count{},wide{}; std::weak_ptr<const island::Patch> source; };
+    struct Compact {
+        infantry::BodyVertex source;
+        int16_t x,z;
+        static Compact pack(const LitVertex& v) {
+            auto n=v.normal;
+            float scale=1/(std::abs(n.x)+std::abs(n.y)+std::abs(n.z));
+            auto encode=[&](float a,float b) {
+                float f=n.y<0 ? std::copysign(1-std::abs(b)*scale,a) : a*scale;
+                return int16_t(std::round(f*32767));
+            };
+            return {v.source,encode(n.x,n.z),encode(n.z,n.x)};
+        }
+    };
+    static_assert(sizeof(Compact)==44);
+    std::vector<Compact> packedGround;
+    struct GridVertex { float y; Vec tint; float material; int16_t x,z; };
+    static_assert(sizeof(GridVertex)==24);
+    std::vector<GridVertex> gridStaging;
+    struct PageBuffer { Four origin{}; bool ground{}; std::vector<Compact> previous; size_t payload{}; island::ViewUse use{}; PageBounds bounds; Buffer mesh; bool indexed{}; uint32_t count{},wide{}; std::weak_ptr<const island::Patch> source; };
     std::map<island::PatchKey,PageBuffer> scenery;
-    // Only recycle after this renderer's fence. Exact 4 KiB size classes
-    // prevent a small distant page from pinning a large edited mesh.
-    std::vector<Buffer> sparePages;
+    // Keep page identity while retired. A weak reference cannot pin a
+    // survey in CPU memory or alias a replacement with the same coordinates.
+    struct Retired { island::PatchKey key; PageBuffer page; };
+    std::deque<Retired> retired;
     vk::DeviceSize spareBytes{};
     bool sceneryChanged{};
     std::array<std::vector<PageBuffer*>,8> groundBands;
@@ -158,15 +200,32 @@ class Renderer : public FrameCommands, private SurfaceData {
         for(auto it=scenery.begin();it!=scenery.end();) {
             if(f.scenery->contains(it->first)) { ++it; continue; }
             auto& mesh=it->second.mesh;
-            if(mesh.capacity && sparePages.size()<64 && spareBytes+mesh.capacity<=budget) {
+            if(mesh.capacity && mesh.capacity<=budget) {
                 spareBytes+=mesh.capacity;
-                sparePages.push_back(std::move(mesh));
+                retired.push_back({it->first,std::move(it->second)});
+                while(retired.size()>128 || spareBytes>budget) {
+                    spareBytes-=retired.front().page.mesh.capacity;
+                    retired.pop_front();
+                }
             }
             it=scenery.erase(it);
         }
         for(auto& [key,page]:*f.scenery) {
             auto [it,added]=scenery.try_emplace(key);
-            if(added || it->second.source.lock()!=page) {
+            if(added) {
+                sceneryChanged=true;
+                auto hit=std::find_if(retired.begin(),retired.end(),[&](auto& r){
+                    return r.key==key && r.page.source.lock()==page;
+                });
+                if(hit!=retired.end()) {
+                    spareBytes-=hit->page.mesh.capacity;
+                    it->second=std::move(hit->page);
+                    retired.erase(hit);
+                    ++workStats.pageHits;
+                    workStats.pageSaved+=it->second.payload;
+                }
+            }
+            if(it->second.source.lock()!=page) {
                 it->second.source=page;
                 sceneryChanged=true;
                 it->second.bounds.measure(page->mesh);
@@ -176,21 +235,52 @@ class Renderer : public FrameCommands, private SurfaceData {
                     quadIndex.upload(host,indices.data(),indices.size()*2,vk::BufferUsageFlagBits::eIndexBuffer);
                     counters.landscapeUpload+=indices.size()*2;
                 }
-                auto bytes=staging.size()*sizeof(LitVertex);
+                auto& tile=it->second;
+                tile.ground=!key.layer && key.width && assets().regional;
+                if(tile.ground) {
+                    packedGround.resize(staging.size());
+                    std::transform(staging.begin(),staging.end(),packedGround.begin(),Compact::pack);
+                }
+                // Extra water quads, edits and packed road data require
+                // explicit attributes. Never infer a grid from size alone.
+                bool regular=tile.ground && page->boundary && tile.indexed &&
+                     page->mesh.size()==island::patchVertices && key.width>32 &&
+                     std::all_of(staging.begin(),staging.end(),[](auto& v){return v.source.pattern==Vec{};});
+                tile.origin={};
+                if(regular) {
+                    tile.origin={float(key.x),float(key.z),float(key.width/island::patchSide),float(island::patchSide)};
+                    gridStaging.clear();
+                    for(auto& v:packedGround)
+                        gridStaging.push_back({v.source.pos.y,v.source.colour,v.source.material,v.x,v.z});
+                    workStats.gridSaved+=staging.size()*(sizeof(Compact)-sizeof(GridVertex));
+                }
+                auto bytes=staging.size()*(regular ? sizeof(GridVertex) : tile.ground ? sizeof(Compact) : sizeof(LitVertex));
+                it->second.payload=bytes;
                 if(added && spareBytes) {
                     auto size=(bytes+4095)&~size_t(4095);
-                    auto free=std::find_if(sparePages.begin(),sparePages.end(),
-                                           [size](const Buffer& b){return b.capacity==size;});
-                    if(free!=sparePages.end()) {
+                    auto free=std::find_if(retired.begin(),retired.end(),[&](auto& r){
+                        return r.page.mesh.capacity==size && r.page.source.expired();
+                    });
+                    if(free!=retired.end()) {
                         spareBytes-=size;
-                        it->second.mesh=std::move(*free);
-                        if(free!=sparePages.end()-1) *free=std::move(sparePages.back());
-                        sparePages.pop_back();
+                        it->second.mesh=std::move(free->page.mesh);
+                        retired.erase(free);
                         ++workStats.terrainReuses;
                     }
                 }
-                it->second.mesh.upload(host,staging.data(),bytes);
-                counters.landscapeUpload+=bytes;
+                // Retain a CPU comparison copy only on editable pages.
+                // Variable topology and replacement allocations force new tails.
+                if(tile.ground && key.width==32 && f.marks) {
+                    auto sent=updateRange(tile.mesh,tile.previous,std::span<const Compact>(packedGround));
+                    workStats.partialSaved+=bytes-sent;
+                    counters.landscapeUpload+=sent;
+                } else {
+                    tile.previous.clear();
+                    if(regular) resident(tile.mesh,gridStaging.data(),bytes,bytes);
+                    else if(tile.ground) resident(tile.mesh,packedGround.data(),bytes,bytes);
+                    else resident(tile.mesh,staging.data(),bytes,bytes);
+                    counters.landscapeUpload+=bytes;
+                }
             }
             auto use=f.scenery->use(key);
             sceneryChanged|=it->second.use!=use;
@@ -291,12 +381,25 @@ class Renderer : public FrameCommands, private SurfaceData {
                     continue;
                 }
             }
+            if(buffer.ground) {
+                groundBands[0].push_back(&buffer);
+                continue;
+            }
             drawBatch(pass,mode,&buffer.mesh,buffer.count,0,nullptr,1,nullptr,0,bindGround,buffer.indexed);
             bindGround=false;
         }
         bool bindTerrain=true;
+        Pass current=pass;
         for(auto& band:groundBands) for(auto* tile:band) {
-            drawBatch(Pass::terrain,mode,&tile->mesh,lens ? tile->count : tile->wide,0,nullptr,1,nullptr,0,bindTerrain,tile->indexed);
+            bool regular=tile->origin[3]>0;
+            Pass next=pass==Pass::shadow ? (regular ? Pass::gridDepth : Pass::groundDepth)
+                                         : (regular ? Pass::gridColour : Pass::terrain);
+            // All page formats use compatible descriptor and push layouts.
+            if(!bindTerrain && next!=current)
+                cmd.bindPipeline(vk::PipelineBindPoint::eGraphics,pipes.pipeline(next));
+            if(regular) cmd.pushConstants(*pipes.layout,vk::ShaderStageFlagBits::eVertex,0,sizeof(Four),tile->origin.data());
+            drawBatch(next,mode,&tile->mesh,lens ? tile->count : tile->wide,0,nullptr,1,nullptr,0,bindTerrain,tile->indexed);
+            current=next;
             bindTerrain=false;
         }
         if(pass==Pass::solid) {worldEnd();worldBegin();}
@@ -309,6 +412,26 @@ class Renderer : public FrameCommands, private SurfaceData {
             drawBatch(pass==Pass::shadow ? Pass::branches : Pass::plants,mode,&trees,g.count,g.first,
                       nullptr,g.instances(cascade),&locations[i],g.offset(cascade),bindTrees,i<treeGroups);
             bindTrees=false;
+        }
+        if(crowns && pass==Pass::solid) {
+            unsigned visible=lens ? diagnosticLens : diagnosticCrowns;
+            counters.triangles+=uint64_t(visible)*(groups[cardStart].count/3);
+            if(!lens) counters.trees+=int(visible);
+        }
+        if(crowns && pass==Pass::solid) for(auto& batch:crowns->batches) {
+            if(!batch.count) continue;
+            if(bindTrees) {
+                u.mode=mode;
+                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,&density,&curl,&terrain,&blank,&foliage});
+                bindTrees=false;
+            }
+            std::array buffers={*trees.handle,*batch.poses.handle};
+            std::array<vk::DeviceSize,2> offsets{};
+            cmd.bindVertexBuffers(0,buffers,offsets);
+            cmd.bindIndexBuffer(*treeIndex.handle,0,vk::IndexType::eUint16);
+            constexpr auto stride=sizeof(vk::DrawIndexedIndirectCommand);
+            cmd.drawIndexedIndirect(*batch.commands.handle,lens ? batch.count*stride : 0,batch.count,stride);
+            ++counters.calls;
         }
         if(pass==Pass::solid) worldEnd();
         drawBatch(pass,mode,&actors,actorCount);
@@ -425,7 +548,14 @@ public:
             pipes.pipeline(pass);
         if(assets().regional) {
             pipes.pipeline(Pass::terrain);
+            pipes.pipeline(Pass::groundDepth);
+            pipes.pipeline(Pass::gridDepth);
+            pipes.pipeline(Pass::gridColour);
             if(!host.offscreen) for(auto pass:{Pass::smoke,Pass::flash,Pass::portrait}) pipes.pipeline(pass);
+        }
+        if(forest && assets().regional && host.indirect) {
+            crowns=std::make_unique<CrownPass>(pipes);
+            indirectCrowns=true;
         }
         if(forest) { pipes.pipeline(Pass::branches); pipes.pipeline(Pass::plants); }
         // Drop the large one-time transfer sources before play starts.
@@ -438,8 +568,26 @@ public:
     uint64_t omittedLightFrames() const { return skipped; }
     void draw(const RenderFrame& f,int width,int height,bool fixedPreview=false) {
         if(width<=0 || height<=0) return;
-        start();
+        // Prepare CPU lists while the preceding submission owns GPU buffers.
+        // No descriptor, transfer, or mapped write may precede start's fence.
+        if(recording) submit();
         counters={};
+        auto oldView=lastView;
+        std::array<std::span<const Plant>,instanceGroups> pendingPlants{};
+        auto collect=[&](int i,const Plant* data,size_t bytes){
+            pendingPlants[i]=std::span(data,bytes/sizeof(Plant));
+        };
+        vegetation(f,float(width)/height,collect);
+        start();
+        // Large modded surveys must never truncate plants to a device limit.
+        if(crowns && std::any_of(farRoots.begin(),farRoots.end(),[&](auto& v){return v.size()>64*crowns->maxBatches;})) {
+            crowns.reset();
+            indirectCrowns=false;
+            pendingPlants={};
+            counters={};
+            lastView.reset();
+            vegetation(f,float(width)/height,collect);
+        }
         targets(width,height);
         const auto& p=f.player;
         auto& gun=f.gun;
@@ -450,9 +598,22 @@ public:
         u.airDensity=f.airDensity();
         stream(f);
         u.eye=p.camera();
-        vegetation(f,float(width)/height,[&](int i,const Plant* data,size_t bytes){
-            locations[i].upload(host,data,bytes);
-        });
+        for(int i=0;i<instanceGroups;++i) if(!pendingPlants[i].empty()) {
+            auto sent=updateRange(locations[i],lastPlants[i],pendingPlants[i]);
+            auto saved=pendingPlants[i].size_bytes()-sent;
+            counters.instanceBytes-=saved;
+            workStats.plantSaved+=saved;
+        }
+        bool project=crowns && lastView!=oldView;
+        if(project) for(unsigned i=0;i<farRoots.size();++i) {
+            auto& b=crowns->batches[i];
+            std::span<const Root> roots(farRoots[i]);
+            auto sent=updateRange(b.input,b.last,roots,vk::BufferUsageFlagBits::eStorageBuffer);
+            counters.instanceBytes+=sent;
+            workStats.plantSaved+=roots.size_bytes()-sent;
+        }
+        publishCopies();
+        if(project) crowns->prepare(host,cmd,*this);
         u.rightDir=p.earAxis();
         u.forwardDir=p.gaze();
         u.aspect=float(width)/height;

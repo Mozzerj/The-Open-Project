@@ -449,6 +449,8 @@ Integrate proximity speech, vehicle intercom and equipment-based radio networks.
 
 ### 11.6 Performance research
 
+Keep useful GPU resources resident within budget and transfer only changed ranges when that reduces total cost. Reconstruct predictable geometry from shared layouts. Preserve the same controls for stock and community worlds. Never depend on GPU visibility or readback for simulation authority. Compare memory placement, mapped writes, device copies, waits, image differences and full frame time separately. See [GPU transfer results](results/gpu-transfers.md).
+
 Consider mobile rendering techniques alongside desktop methods. Prefer reusing stable work, limiting unnecessary pixel shading and controlling memory traffic. Verify costs, motion quality and fairness on §2 hardware. See the [mobile study](architecture/MOBILE_RENDERING.md), [volumetrics study](architecture/VOLUMETRICS.md) and [presentation review](architecture/PRESENTATION_REVIEW.md). Algorithms, budgets and libraries require measurement.
 
 ## 12. Mission scripting, modding and development tools

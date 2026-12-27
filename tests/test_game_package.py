@@ -27,7 +27,7 @@ class Distribution(unittest.TestCase):
                 (root / path).parent.mkdir(exist_ok=True)
                 shutil.copyfile(ROOT / path, root / path)
             for path in ("assets/Packages/bothnia/bothnia.map", "build/jolt-5.3.0/LICENSE",
-                         "build/ridge.vert.spv", "build/ridge.frag.spv", "build/branches.frag.spv",
+                         "build/ridge.vert.spv", "build/ridge.frag.spv", "build/branches.frag.spv", "build/crowns.comp.spv",
                          "build/TheOpenProject.exe", "build/Server.exe", "build/Ridge.exe",
                          "build/lan/x64-windows/share/gns/copyright"):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)

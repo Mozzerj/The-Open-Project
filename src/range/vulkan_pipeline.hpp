@@ -5,7 +5,7 @@
 #include <map>
 
 namespace top::range::gpu {
-enum class Pass { shadow,branches, plants, terrain, sky, solid, sprites, flash, smoke, resolve, overlay, portrait };
+enum class Pass { shadow,gridDepth,gridColour,groundDepth,branches, plants, terrain, sky, solid, sprites, flash, smoke, resolve, overlay, portrait };
 struct Pipelines {
     Device& host;
     vk::Device d;
@@ -18,6 +18,8 @@ struct Pipelines {
     vk::UniqueDescriptorPool pool;
     Buffer params;
     uint32_t stride{},index{};
+    std::array<uint32_t,3> start{},current{};
+    Params previous{};
 
     vk::UniqueShaderModule shader(const char* path) {
         std::ifstream file(path,std::ios::binary|std::ios::ate);
@@ -32,15 +34,20 @@ struct Pipelines {
         fragment=shader("build/ridge.frag.spv");
         cutout=shader("build/branches.frag.spv");
         using T=vk::DescriptorType;
-        std::array<vk::DescriptorSetLayoutBinding,10> defs;
+        std::array<vk::DescriptorSetLayoutBinding,12> defs;
         defs[0]={0,T::eUniformBuffer,1,vk::ShaderStageFlagBits::eAllGraphics};
-        for(uint32_t i=1;i<defs.size();++i) defs[i]={i,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
+        for(uint32_t i=1;i<=9;++i) defs[i]={i,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
+        for(uint32_t i:{10u,11u}) defs[i]={i,T::eUniformBuffer,1,vk::ShaderStageFlagBits::eAllGraphics};
         bindings=d.createDescriptorSetLayoutUnique({{},defs});
-        layout=d.createPipelineLayoutUnique({{},*bindings});
-        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,9*draws)};
+        vk::PushConstantRange grid(vk::ShaderStageFlagBits::eVertex,0,sizeof(Four));
+        layout=d.createPipelineLayoutUnique({{},*bindings,grid});
+        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,3*draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,9*draws)};
         pool=d.createDescriptorPoolUnique({{},draws,sizes});
         auto alignment=h.physical.getProperties().limits.minUniformBufferOffsetAlignment;
-        stride=uint32_t((sizeof(Params)+alignment-1)/alignment*alignment);
+        for(unsigned i=0;i<3;++i) {
+            start[i]=stride;
+            stride+=uint32_t((paramBytes[i]+alignment-1)/alignment*alignment);
+        }
         params.allocate(h,stride*draws,vk::BufferUsageFlagBits::eUniformBuffer);
         vk::SamplerCreateInfo info;
         info.magFilter=info.minFilter=vk::Filter::eLinear;
@@ -62,9 +69,11 @@ struct Pipelines {
         auto& state=states[pass];
         if(state) return *state;
         ++workStats.pipelineBuilds;
-        bool shadow=pass==Pass::shadow || pass==Pass::branches;
+        bool grid=pass==Pass::gridDepth || pass==Pass::gridColour;
+        bool ground=grid || pass==Pass::terrain || pass==Pass::groundDepth;
+        bool shadow=pass==Pass::gridDepth || pass==Pass::shadow || pass==Pass::groundDepth || pass==Pass::branches;
         bool plant=pass==Pass::plants || pass==Pass::branches;
-        bool test=pass==Pass::terrain || plant || shadow || pass==Pass::solid || pass==Pass::portrait;
+        bool test=ground || plant || shadow || pass==Pass::solid || pass==Pass::portrait;
         bool sprite=pass==Pass::sprites;
         bool blend=sprite || pass==Pass::flash || pass==Pass::smoke || pass==Pass::overlay;
         auto format=pass==Pass::resolve || pass==Pass::overlay || pass==Pass::portrait ? rgba : hdr;
@@ -75,7 +84,7 @@ struct Pipelines {
             {{},vk::ShaderStageFlagBits::eVertex,*vertex,"main"},
             {{},vk::ShaderStageFlagBits::eFragment,pass==Pass::branches ? *cutout : *fragment,"main"}};
         // Compile the two high-volume families from the common material source.
-        uint32_t family=pass==Pass::terrain ? 1 : pass==Pass::plants ? 2 : 0;
+        uint32_t family=ground ? 1 : pass==Pass::plants ? 2 : 0;
         vk::SpecializationMapEntry field(0,0,sizeof(family));
         vk::SpecializationInfo info(1,&field,sizeof(family),&family);
         if(family) stages[1].pSpecializationInfo=&info;
@@ -89,6 +98,23 @@ struct Pipelines {
         std::array<vk::VertexInputAttributeDescription,10> attrs;
         for(uint32_t i=0;i<10;++i)
             attrs[i]={i,uint32_t(i>=4 && i<9),i==2 ? Format::eR32Sfloat:Format::eR32G32B32Sfloat,plant && (i==7 || i==8) ? 0u : offsets[i]};
+        // Packed ground uses the same 40-byte material record with a
+        // two-component octahedral normal. Other meshes stay unchanged.
+        uint32_t packed=grid ? 2u : unsigned(ground);
+        vk::SpecializationMapEntry vertexField(1,0,sizeof(packed));
+        vk::SpecializationInfo vertexInfo(1,&vertexField,sizeof(packed),&packed);
+        if(ground) {
+            stages[0].pSpecializationInfo=&vertexInfo;
+            inputs[0].stride=grid ? 24 : 44;
+            if(grid) {
+                attrs[0].format=Format::eR32Sfloat;
+                attrs[1].offset=4;
+                attrs[2].offset=16;
+                attrs[3].offset=4;
+                attrs[9].offset=20;
+            }
+            attrs[9].format=Format::eR16G16Snorm;
+        }
         vk::PipelineVertexInputStateCreateInfo vi({},inputs,attrs);
         vk::PipelineInputAssemblyStateCreateInfo ia({},vk::PrimitiveTopology::eTriangleList);
         vk::PipelineViewportStateCreateInfo viewport({},1,nullptr,1,nullptr);
@@ -103,7 +129,7 @@ struct Pipelines {
         if(!shadow) colour.setAttachments(attachment);
         std::array dynamic={vk::DynamicState::eViewport,vk::DynamicState::eScissor};
         vk::PipelineDynamicStateCreateInfo dyn({},dynamic);
-        vk::GraphicsPipelineCreateInfo ci({},pass==Pass::shadow?1:2,stages,&vi,&ia,nullptr,&viewport,&raster,&samples,&ds,&colour,&dyn,*layout);
+        vk::GraphicsPipelineCreateInfo ci({},shadow && !plant ? 1:2,stages,&vi,&ia,nullptr,&viewport,&raster,&samples,&ds,&colour,&dyn,*layout);
         ci.pNext=&render;
         state=d.createGraphicsPipelineUnique(*host.cache,ci).value;
         return *state;
@@ -113,6 +139,7 @@ struct Pipelines {
     struct Slot {
         vk::DescriptorSet set;
         std::array<uint64_t,9> images{};
+        std::array<uint32_t,3> offsets{};
         bool linearResolve{};
     };
     std::array<Slot,draws> slots{};
@@ -120,18 +147,35 @@ struct Pipelines {
     void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,9>& maps) {
         if(index>=draws) throw std::runtime_error("Range Vulkan draw capacity exceeded");
         auto& slot=slots[index];
-        uint32_t offset=index++*stride;
-        std::memcpy(static_cast<Byte*>(params.mapped)+offset,&values,sizeof(values));
+        uint32_t src=0;
+        for(unsigned i=0;i<3;++i) {
+            auto data=reinterpret_cast<const Byte*>(&values)+src;
+            auto old=reinterpret_cast<Byte*>(&previous)+src;
+            auto bytes=paramBytes[i];
+            if(!index || std::memcmp(old,data,bytes)!=0) {
+                current[i]=index*stride+start[i];
+                std::memcpy(old,data,bytes);
+                std::memcpy(static_cast<Byte*>(params.mapped)+current[i],data,bytes);
+                workStats.uniformWrites+=bytes;
+            }
+            src+=bytes;
+        }
+        ++index;
         std::array<uint64_t,9> images;
         for(size_t i=0;i<images.size();++i) images[i]=maps[i]->generation;
-        if(!slot.set || images!=slot.images || slot.linearResolve!=(values.mode==18)) {
+        if(!slot.set || slot.offsets!=current || images!=slot.images || slot.linearResolve!=(values.mode==18)) {
             if(!slot.set) slot.set=d.allocateDescriptorSets({*pool,*bindings}).front();
             slot.images=images;
             slot.linearResolve=values.mode==18;
             auto set=slot.set;
-            vk::DescriptorBufferInfo block(*params.handle,offset,sizeof(Params));
-            std::array<vk::WriteDescriptorSet,10> writes;
-            writes[0]={set,0,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&block};
+            slot.offsets=current;
+            std::array<vk::DescriptorBufferInfo,3> blocks;
+            std::array<vk::WriteDescriptorSet,12> writes;
+            for(unsigned i=0;i<3;++i) {
+                unsigned binding=i ? i+9 : 0;
+                blocks[i]=vk::DescriptorBufferInfo(*params.handle,current[i],paramBytes[i]);
+                writes[binding]={set,binding,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&blocks[i]};
+            }
             std::array<vk::DescriptorImageInfo,9> textures;
             vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*clamp,*linear,*linear,values.mode==18 ? *clamp : *nearest,*linear};
             for(uint32_t i=0;i<9;++i) {
