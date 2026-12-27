@@ -21,15 +21,19 @@ struct ParticleSprite {
 // Reserve three vectors per pair in the same order in both graphics backends.
 struct Headlamps {
     static constexpr int capacity=32;
-    std::array<Vec,3*capacity> vectors{};
+    std::array<std::array<float,4>,3*capacity> vectors{};
     int count{};
     void add(const Truck& vehicle) {
         if(!vehicle.running || count==capacity) return;
         const auto& f=vehicle.body.pose;
-        auto l=vehicle.spec().lamp;
-        vectors[3*count]=f.point({-l.x,l.y,l.z});
-        vectors[3*count+1]=f.point(l);
-        vectors[3*count+2]=infantry::unit(f.z-f.y*.095f);
+        const auto& spec=vehicle.spec();
+        if(spec.lampPower<=0) return;
+        auto l=spec.lamp;
+        auto left=f.point({-l.x,l.y,l.z}),right=f.point(l);
+        auto axis=infantry::unit(f.z-f.y*spec.lampDip);
+        vectors[3*count]={left.x,left.y,left.z,spec.lampPower};
+        vectors[3*count+1]={right.x,right.y,right.z,spec.lampOuter};
+        vectors[3*count+2]={axis.x,axis.y,axis.z,spec.lampInner};
         ++count;
     }
 };

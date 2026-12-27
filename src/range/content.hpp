@@ -236,6 +236,11 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     s.inflation=toggle("inflation",true);
     s.speedAssist=toggle("speed_assist",true);
     if(r.values.contains("lamp_x")) s.lamp={float(r.number("lamp_x",-10,10)),float(r.number("lamp_y",-10,10)),float(r.number("lamp_z",-20,20))};
+    if(r.values.contains("lamp_power")) s.lampPower=float(r.number("lamp_power",0,5000));
+    if(r.values.contains("lamp_dip_deg")) s.lampDip=std::tan(float(r.number("lamp_dip_deg",-20,45))*infantry::pi/180);
+    if(r.values.contains("lamp_inner_deg")) s.lampInner=std::cos(float(r.number("lamp_inner_deg",0,85))*infantry::pi/180);
+    if(r.values.contains("lamp_outer_deg")) s.lampOuter=std::cos(float(r.number("lamp_outer_deg",1,89))*infantry::pi/180);
+    check(s.lampInner>s.lampOuter,r.id+" lamp_inner_deg must be smaller than lamp_outer_deg");
     s.authored=true;
     s.halfWidth=float(r.number("half_width_m",.3,10));
     s.halfLength=float(r.number("half_length_m",.5,20));

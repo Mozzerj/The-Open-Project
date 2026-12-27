@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**Terrain lighting.** [Reference tests and remaining checks](results/terrain-lighting.md). Rebuild the shaders and client together. Check beams across wet and snowy tracks, moving page boundaries and the magnified view in the next Windows batch.
+
 **M08 vehicle service.** [Stage 18 checks and limits](results/m08-service.md). Use matching LAN 11 clients and server and a fresh M08.3 campaign. Keep existing saves with the build that wrote them. Meridia now includes a maintenance utility and a workshop area by the spawn. The release scene has one additional vehicle. Record the changed workload for later benchmark comparisons. Native verification stays in the scheduled batch.
 
 **M08 vehicle damage.** [Implementation and limits](results/m08-damage.md). Rebuild server and clients together for LAN 10. Start a fresh M08.2 campaign and keep old slots with their old builds. The shared damage path now covers stock and mod assemblies. Recovery interactions, full aircraft behaviour and native visual checks remain open.

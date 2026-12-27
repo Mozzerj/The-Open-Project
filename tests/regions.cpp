@@ -23,6 +23,23 @@ int main(int argc,char** argv) {
     Soil soil;
     soil.start(scene.world.soilArea);
     terrain.soil=&soil;
+    {
+        // A wheel one sample outside the west edge changes its shading.
+        Soil marked;
+        marked.start(scene.world.soilArea);
+        auto [tile,offset]=marked.address({-.1f,0,-180});
+        marked.record(tile,offset,SoilNode{40});
+        PatchKey key{0,-192,32};
+        auto base=compilePatch(key,samplePatch(key));
+        auto edit=rutMesh(key,base,marked,false);
+        check(marked.versionFor(0,-192,32,8) && edit!=base && edit->boundary==base->boundary,
+              "Missing wheel normal across page seam");
+        auto west=compilePatch({-32,-192,32},samplePatch({-32,-192,32}));
+        for(unsigned i=0;i<=patchSide;++i) {
+            auto a=west->boundary->side[3][i],b=base->boundary->side[2][i];
+            check(a.x==b.x && a.z==b.z,"Boundary slope mismatch");
+        }
+    }
     if(m.routes.worn) {
         float residual=0,depth=0;
         for(int x:{-32,0}) {

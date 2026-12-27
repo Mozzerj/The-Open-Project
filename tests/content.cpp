@@ -152,6 +152,7 @@ int main() try {
                "item.mag":"north.drum","feed.0":"ball north.marker"},
 
         "truck":{"preset":"core.carrier","model":"","part.engine.max_rpm":5100,"part.tank.litres":99,
+                 "lamp_power":123,"lamp_inner_deg":12,"lamp_outer_deg":30,
                  "part.gearbox.ratio":9,"part.wheel0.z":2.37,"part.drive.brake_nm":9990,"part.gearbox.forward":"4 2 1",
                  "part.wheel0.drive_weight":0,"part.wheel2.steer_rad":0.1,"part.upper.angle_rad":2,"part.seat0.x":0.39},
         "forest":{"preset":"core.spruce","density":0.32},
@@ -181,6 +182,8 @@ int main() try {
     Truck truck(VehicleType::btr80,{});
     check(truck.fuel==99 && truck.spec().maxRpm==5100 && truck.spec().finalDrive==9 &&
           truck.spec().mounts[0].z==2.37f && truck.spec().brake==9990 && truck.spec().seats[0].x==.39f && truck.spec().hinges[0].angle==2 && assets().vehicle.empty(),"Vehicle");
+    check(truck.spec().lampPower==123 && std::abs(truck.spec().lampOuter-.8660254f)<.00001f &&
+          truck.spec().lampInner>truck.spec().lampOuter,"Package beam profile");
     check(truck.spec().gears.size()==3 && truck.spec().steering[2]==.1f &&
           truck.spec().driveWeights[0]==0 && truck.spec().driveWeights[1]>.32f,"Drive overrides");
     Inventory custom;
@@ -228,6 +231,8 @@ int main() try {
              "demo":{"preset":"core.grid","roster":"b.team"}}})",
         R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
              "test":{"preset":"core.grid","at.20":"infantry on infantry off"}}})",
+        R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
+             "bad":{"preset":"core.utility","lamp_inner_deg":25,"lamp_outer_deg":25}}})",
         R"({"id":"b","version":"1","requires":{"core":"1"},"definitions":{
              "bad":{"preset":"core.utility","part.gearbox.forward":"1 2 3"}}})",
         R"({"id":"b","version":"1","definitions":{"bad":{"kind":"structure","place.0":"box 1 2"}}})",

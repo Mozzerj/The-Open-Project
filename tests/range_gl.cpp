@@ -101,6 +101,31 @@ int main(int argc,char** argv) try {
 #endif
     CHECK(lightingProbe(backend));
     {
+        // A sharp fold at x=4 must shade continuously in both index modes.
+        Mesh m;
+        auto quad=[&](Vec a,Vec b,Vec c,Vec d,float material){
+            for(Vec p:{a,c,b,a,d,c}) m.push_back({p,{},material});
+        };
+        quad({2,0,2},{4,-1,2},{4,-1,4},{2,0,4},21);
+        quad({4,-1,2},{6,0,2},{6,0,4},{4,-1,4},22);
+        quad({0,0,2},{2,0,2},{2,0,4},{0,0,4},21);
+        SurfaceData data;
+        island::Boundary boundary{};
+        boundary.side[2][1]={.25f,0};
+        for(int stride:{4,6}) {
+            data.prepare(std::span<const Vertex>(m));
+            CHECK(data.staging[0].normal.x>.4f);
+            if(stride==4) {
+                for(int i=0;i<3;++i) for(int j=0;j<4;++j)
+                    data.staging[4*i+j]=data.staging[6*i+(j==3 ? 4 : j)];
+                data.staging.resize(12);
+            }
+            data.smoothGround({0,0,32},boundary,nullptr,stride);
+            CHECK(data.staging[2].normal.y>.999f && data.staging[stride].normal.y>.999f);
+            CHECK(std::abs(data.staging[2*stride].normal.x-.2425356f)<.0001f);
+        }
+    }
+    {
         // Isolate the two beams from moving meshes and sun shadows.
         Scene floor(Scene::Empty{});
         floor.quad({-50,0,-50},{50,0,-50},{50,0,50},{-50,0,50},{.55f,.55f,.55f});

@@ -27,7 +27,7 @@ def sources(name):
 
 vertex, fragment = sources("shaders.hpp")
 fragment += sources("smoke_shader.hpp")[0]
-varyings = ["surfaceDetail", "surfaceNormal", "particleInfo", "passCoord", "colour", "kind", "compressed", "filmDetail"]
+varyings = ["surfaceDetail", "surfaceNormal", "particleInfo", "passCoord", "colour", "kind", "compressed", "filmDetail", "terrainNormal"]
 textures = ["shadowMap", "sheet", "opaqueDepth", "turbulence", "medium", "curlField", "terrainMaps", "radiance", "treeMaps"]
 fields = {}
 uniform = re.compile(r'^uniform (\w+) ([^;]+);', re.M)

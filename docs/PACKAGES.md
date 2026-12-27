@@ -519,6 +519,19 @@ Terrain changes use reliable regional patches. Joining waits for local collision
 
 These rules apply to runtime packets. Guests can read installed source, map data, authored spawns and item definitions. Do not include secrets in shared files. Host processes are trusted. See [M05 limitations](results/m05.md) before testing.
 
+## Vehicle headlights
+
+Both stock vehicles and mod presets use the same fields. Lamp positions use the existing mirrored local offsets in metres. Positive dip aims down. Angles are measured from the beam axis. The inner angle must be strictly smaller than the outer angle.
+
+| Field | Stock value | Accepted range |
+| --- | ---: | --- |
+| lamp_power | 215 | 0–5000 relative output per lamp, zero disables the pair |
+| lamp_dip_deg | 5.4 | −20 to 45 |
+| lamp_inner_deg | 10 | 0–85 |
+| lamp_outer_deg | 33 | 1–89 |
+
+A running vehicle supplies one pair. Omitted fields inherit their preset. No model or custom shader is required.
+
 ## Current boundaries
 
 Package definitions compile in memory per process. Simulation algorithms

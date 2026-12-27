@@ -573,7 +573,64 @@ struct SurfaceData {
                 order.push_back(uint16_t(i+k));
         return order;
     }
-    bool preparePage(island::PatchKey key,const Mesh& mesh) {
+    // Sum the two axis slopes at each corner instead of weighting one
+    // diagonal twice. Only the refined 32 m pages need a sparse lookup.
+    struct Corner { unsigned id{}; Vec sum{}; };
+    std::vector<Corner> corners;
+    void smoothGround(island::PatchKey key,const island::Boundary& edges,const Soil* soil,size_t stride) {
+        constexpr int n=island::patchSide;
+        const float step=float(key.width)/n;
+        bool fine=key.width==32 && staging.size()>(n*n+4*n)*stride;
+        size_t slots=fine ? std::bit_ceil(2*staging.size()) : (n+1)*(n+1);
+        corners.assign(slots,{});
+        auto corner=[&](Vec p)->Vec& {
+            float x=p.x-key.x,z=p.z-key.z;
+            if(!fine) return corners[int(z/step)*(n+1)+int(x/step)].sum;
+            // 25 mm is the common divisor of live and authored grids.
+            unsigned id=1+unsigned(x*40+.5f)+1281*unsigned(z*40+.5f);
+            size_t k=(id*2654435761u)&(slots-1);
+            while(corners[k].id && corners[k].id!=id) k=(k+1)&(slots-1);
+            corners[k].id=id;
+            return corners[k].sum;
+        };
+        for(size_t i=0;i<staging.size();i+=stride) {
+            auto& v=staging[i].source;
+            if(v.material<20 || v.material>=32) continue;
+            Vec a=v.pos,c=staging[i+1].source.pos,b=staging[i+2].source.pos,d=staging[i+(stride==4 ? 3 : 4)].source.pos;
+            if(c.x<=a.x || c.z<=a.z) continue; // skirts
+            float left=(a.y-d.y)/(c.z-a.z),right=(b.y-c.y)/(c.z-a.z);
+            float top=(a.y-b.y)/(c.x-a.x),bottom=(d.y-c.y)/(c.x-a.x);
+            auto add=[&](Vec p,float x,float z) {
+                auto& s=corner(p);
+                if(s.y<0) return;
+                float u=p.x-key.x,v=p.z-key.z;
+                if(u==0 || v==0 || u==key.width || v==key.width) {
+                    int side=v==0 ? 0 : v==key.width ? 1 : u==0 ? 2 : 3;
+                    float k=(side<2 ? u : v)/step;
+                    int l=std::min(int(k),n-1);
+                    auto a0=edges.side[side][l],a1=edges.side[side][l+1];
+                    x=std::lerp(a0.x,a1.x,k-l);
+                    z=std::lerp(a0.z,a1.z,k-l);
+                    if(key.width==32 && soil && soil->regional() && (fine || !soil->tiles.empty())) {
+                        auto cut=[&](float dx,float dz){
+                            Vec q=p+Vec{dx,0,dz};
+                            return soil->area.map->initialWear(q.x,q.z)+.001f*soil->sample(q).depth;
+                        };
+                        x+=5*(cut(.1f,0)-cut(-.1f,0));
+                        z+=5*(cut(0,.1f)-cut(0,-.1f));
+                    }
+                    s={x,-1,z}; // already resolved
+                } else s=s+Vec{x,1,z};
+            };
+            add(a,top,left); add(b,top,right); add(c,bottom,right); add(d,bottom,left);
+        }
+        for(auto& v:staging) if(v.source.material>=20 && v.source.material<32 && v.normal.y>0) {
+            Vec s=corner(v.source.pos);
+            if(s.y!=0) v.normal=infantry::unit({s.x,std::abs(s.y),s.z});
+        }
+    }
+    bool preparePage(island::PatchKey key,const island::Patch& page,const Soil* soil) {
+        const auto& mesh=page.mesh;
         prepare(std::span<const Vertex>(mesh));
         if(!assets().regional || key.layer || !key.width) return false;
         bool indexed=mesh.size()%6==0 && mesh.size()<=quadLimit*6;
@@ -586,6 +643,7 @@ struct SurfaceData {
             }
             staging.resize(mesh.size()/6*4);
         }
+        if(page.boundary && mesh.size()%6==0) smoothGround(key,*page.boundary,soil,indexed ? 4 : 6);
         // Reuse the existing pattern attribute on regional terrain. Send
         // retention once at page upload, never per pixel or weather tick.
         auto& map=island::activeMap().plan.ground;

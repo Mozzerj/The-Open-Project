@@ -414,9 +414,9 @@ struct Soil {
         auto it=changed.find(address({x,0,z}).first);
         return it==changed.end()?0:it->second.revision;
     }
-    unsigned versionFor(int x,int z,int width) const {
+    unsigned versionFor(int x,int z,int width,int halo=0) const {
         unsigned value=0;
-        for(int j=z;j<=z+width;j+=8) for(int i=x;i<=x+width;i+=8)
+        for(int j=z-halo;j<=z+width;j+=8) for(int i=x-halo;i<=x+width;i+=8)
             value=std::max(value,versionAt(float(i),float(j)));
         return value;
     }

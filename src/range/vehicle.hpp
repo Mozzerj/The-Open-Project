@@ -59,6 +59,8 @@ struct VehicleSpec {
     int count=4;
     float secondSteer=0,brake=3200,parking=4300,halfWidth=.97f,halfLength=2.27f;
     Vec lamp{.75f,.41f,2.3f};
+    // Compile the package angles once. Frame extraction only rotates the axis.
+    float lampPower=215, lampDip=.095f, lampInner=.985f, lampOuter=.84f;
     float idleRpm=1000,maxRpm=6000,idleLph=1.152f,loadedLph=17.568f;
     float ambientC=15,operatingC=92,thermalSeconds=180,fuelLitres=74;
     float dryKg=1940,torque=470,radius=.415f,width=.285f,finalDrive=4.1f,reduction=2.3f;

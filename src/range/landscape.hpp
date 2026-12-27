@@ -17,7 +17,14 @@ struct PatchKey {
     auto operator<=>(const PatchKey&) const=default;
 };
 inline constexpr unsigned patchSide=16,patchVertices=(patchSide*patchSide+4*patchSide)*6;
+// Worker-built edge gradients let adjacent uploads agree even if only one
+// page is resident. Traffic edits share these immutable base slopes.
+struct Boundary {
+    struct Slope { float x,z; };
+    Slope side[4][patchSide+1]{};
+};
 struct Patch {
+    std::shared_ptr<const Boundary> boundary{};
     Mesh mesh;
     float error{},low=1e9f,high=-1e9f;
 };
@@ -102,6 +109,19 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         points[j][i]={float(key.x+i*step),y,float(key.z+j*step)};
         page->low=std::min(page->low,y);
         page->high=std::max(page->high,y);
+    }
+    if(assets().regional) {
+        auto edges=std::make_shared<Boundary>();
+        for(int side=0;side<4;++side) for(int k=0;k<=n;++k) {
+            int i=side<2 ? k : (side-2)*n,j=side<2 ? side*n : k;
+            auto height=[&](int u,int v){
+                if(u>=0 && v>=0 && u<=n && v<=n) return grid.y[v][u];
+                return localNode(key.x+u*step,key.z+v*step);
+            };
+            edges->side[side][k]={(height(i-1,j)-height(i+1,j))/(2*step),
+                                  (height(i,j-1)-height(i,j+1))/(2*step)};
+        }
+        page->boundary=std::move(edges);
     }
     page->mesh.reserve((n*n+4*n)*6);
     auto& map=activeMap();
@@ -291,12 +311,17 @@ struct RoadCuts {
 inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil,bool detail=true,const RoadCuts* baked=nullptr,Vec focus={},float detailRadius=0) {
     uint16_t touched[16][16]{};
     bool any=false;
-    for(int z=0;z<=32;z+=8) for(int x=0;x<=32;x+=8) {
+    // A normal on the seam also reads one 10 cm sample beyond the page.
+    // Refine the adjacent half-metre cell when only that sample changed.
+    for(int z=-8;z<=32;z+=8) for(int x=-8;x<=32;x+=8) {
         int k=soil.address({float(key.x+x),0,float(key.z+z)}).first;
         auto it=soil.tiles.find(k);
         if(it==soil.tiles.end()) continue;
         for(auto& [index,n]:it->second.nodes) {
             int u=x*10+index%80,v=z*10+index/80;
+            if(u < -1 || v < -1 || u>321 || v>321) continue;
+            u=std::clamp(u,0,320);
+            v=std::clamp(v,0,320);
             // Mark both owners of boundary samples. An unrefined edge
             // therefore always lies on the original plane.
             for(int i=u/5-(u%5==0);i<=u/5;++i) for(int j=v/5-(v%5==0);j<=v/5;++j)
@@ -315,6 +340,7 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
     any|=!profile.quads.empty();
     if(!any) return base;
     auto page=std::make_shared<Patch>();
+    page->boundary=base->boundary;
     page->mesh.reserve(base->mesh.size()+2400);
     page->error=base->error; page->low=base->low-1; page->high=base->high+.12f;
     for(size_t pos=0;pos<base->mesh.size();pos+=6) {
@@ -668,7 +694,7 @@ public:
             }
             item.refined=false;
             if(p.width==32 && soil && soil->regional()) {
-                unsigned version=soil->versionFor(p.x,p.z,32);
+                unsigned version=soil->versionFor(p.x,p.z,32,8);
                 bool nearRoad=soil->area.map->routes.worn && range<=assets().detailRange;
                 if(version || nearRoad) {
                     auto& edit=traffic[p];

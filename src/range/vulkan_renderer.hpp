@@ -170,7 +170,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                 it->second.source=page;
                 sceneryChanged=true;
                 it->second.bounds.measure(page->mesh);
-                it->second.indexed=preparePage(key,page->mesh);
+                it->second.indexed=preparePage(key,*page,f.marks);
                 if(it->second.indexed && !quadIndex.capacity) {
                     auto indices=quadOrder(true);
                     quadIndex.upload(host,indices.data(),indices.size()*2,vk::BufferUsageFlagBits::eIndexBuffer);
@@ -474,7 +474,7 @@ public:
         u.lampCount=f.lamps.count;
         for(int i=0;i<3*u.lampCount;++i) {
             auto v=f.lamps.vectors[i];
-            u.lampData[i]={v.x,v.y,v.z,0};
+            u.lampData[i]={v[0],v[1],v[2],v[3]};
         }
         u.hitCount=f.score.count;
         for(int i=0;i<u.hitCount;++i) {

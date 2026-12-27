@@ -122,7 +122,7 @@ class Renderer : private SurfaceData {
             counters.batch(count);
         } else batch(triangles,0,count);
     }
-    void stream(const island::Pages* pages) {
+    void stream(const island::Pages* pages,const Soil* soil=nullptr) {
         std::erase_if(scenery,[&](auto& item){
             if(pages && pages->contains(item.first) && item.second.source.lock()==pages->at(item.first)) return false;
             DeleteVertexArrays(1,&item.second.array);
@@ -136,7 +136,7 @@ class Renderer : private SurfaceData {
                 auto& target=it->second;
                 target.source=page;
                 target.bounds.measure(page->mesh);
-                target.indexed=preparePage(key,page->mesh);
+                target.indexed=preparePage(key,*page,soil);
                 GenVertexArrays(1,&target.array);
                 BindVertexArray(target.array);
                 GenBuffers(1,&target.data);
@@ -524,7 +524,7 @@ public:
             uploadSurface(animated,0x88E0);
             uploadedRevision=frame.actorRevision;
         }
-        stream(frame.scenery);
+        stream(frame.scenery,frame.marks);
         counters.pendingTiles=frame.pending;
         Uniform1f(GetUniformLocation(program,"airDensity"),frame.airDensity());
         auto at=p.camera();
@@ -551,8 +551,8 @@ public:
         if(region.z>0) Uniform4fv(GetUniformLocation(program,"seasonData[0]"),24,frame.lighting.seasons[0].data());
         Uniform3f(GetUniformLocation(program,"sun"),sun.x,sun.y,sun.z);
         Uniform1i(GetUniformLocation(program,"lampCount"),frame.lamps.count);
-        if(frame.lamps.count) Uniform3fv(GetUniformLocation(program,"lampData[0]"),
-                                       frame.lamps.count*3,&frame.lamps.vectors.front().x);
+        if(frame.lamps.count) Uniform4fv(GetUniformLocation(program,"lampData[0]"),
+                                       frame.lamps.count*3,frame.lamps.vectors.front().data());
         Regions maps=regions(at,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         if(counters.landscapeUpload || upload || present!=movingShadow || cachedMaps!=maps || cachedSun!=sun) {

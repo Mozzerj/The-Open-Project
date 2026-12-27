@@ -14,6 +14,7 @@ smooth out vec4 compressed;
 smooth out vec4 filmDetail;
 layout(location=9) in vec3 faceNormal;
 flat out vec3 surfaceNormal;
+smooth out vec3 terrainNormal;
 
 uniform bool gridRange;
 uniform bool woodland;
@@ -180,6 +181,7 @@ void main(){
         placed=centre+variation.x*placed;
         surfaceNormal.xz=rotation*surfaceNormal.xz;
     }
+    terrainNormal=surfaceNormal;
     vec3 sx=normalize(cross(vec3(0,1,0),sun));
     vec3 sy=cross(sun,sx);
     if(mode==0){
@@ -205,6 +207,7 @@ smooth in vec4 surfaceDetail;
 smooth in vec4 compressed;
 smooth in vec4 filmDetail;
 flat in vec3 surfaceNormal;
+smooth in vec3 terrainNormal;
 
 uniform vec3 eye;
 uniform int mode;
@@ -480,13 +483,18 @@ vec3 reflectance(vec3 base,vec3 n,vec3 v,vec3 l){
     return nl*((1.-f)*base+f*mask*a2/(d*d));
 }
 uniform int lampCount;
-uniform vec3 lampData[96];
-vec3 beam(vec3 lampAxis,vec3 world,vec3 point,vec3 base,vec3 n,vec3 v){
+uniform vec4 lampData[96];
+vec3 beam(vec3 profile,vec3 lampAxis,vec3 world,vec3 point,vec3 base,vec3 n,vec3 v){
     vec3 d=point-world;
     float r2=max(.0001,dot(d,d));
     vec3 l=d*inversesqrt(r2);
-    float cone=smoothstep(.90,.986,-dot(l,lampAxis));
-    return reflectance(base,n,v,l)*vec3(345.,313.,251.)*cone*(1.-smoothstep(900.,2500.,r2))/(2.+r2);
+    float aim=-dot(l,lampAxis);
+    if(aim<=profile.y || r2>=2500.) return vec3(0.);
+    // Concentrate the centre with a soft fringe. Finite near-field
+    // attenuation keeps overlapping emitters additive on reflective snow.
+    float cone=smoothstep(profile.y,profile.z,aim);
+    float power=profile.x*cone*(.30+.70*cone)*(1.-smoothstep(900.,2500.,r2))/(9.+r2);
+    return reflectance(base,n,v,l)*vec3(1.,.91,.75)*power;
 }
 vec3 surfaceColour(){
     if(kind!=10 && kind!=11) return colour;
@@ -523,7 +531,8 @@ void main(){
     if(mode==16){
         vec3 x=max(vec3(0.),sceneExposure*texelFetch(radiance,ivec2(gl_FragCoord.xy),0).rgb);
         // Linear midtones, continuous shoulder for highlights.
-        x=min(x,vec3(.55))+.45*(1.-exp(-max(x-.55,vec3(0.))/.45));
+        vec3 high=max(x-.55,vec3(0.));
+        x=min(x,vec3(.55))+.45*high/(.45+high);
         outputColour=vec4(mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x)),1.);
         return;
     }
@@ -707,9 +716,11 @@ void main(){
     vec2 plane=(gl_FragCoord.xy-lens.xy)*(halfFovTan/lens.y);
     vec3 ray=forwardDir+rightDir*plane.x+cross(rightDir,forwardDir)*plane.y;
     vec3 world=eye+ray/gl_FragCoord.w;
-    vec3 n=normalize(surfaceNormal);
+    bool terrainFace=kind>=20 && kind<32 && surfaceNormal.y>0.;
+    vec3 groundNormal=normalize(terrainFace ? terrainNormal : surfaceNormal);
+    vec3 n=groundNormal;
     vec3 view=eye-world;
-    if(dot(n,view)<0.) n=-n;
+    if(!terrainFace && dot(n,view)<0.) n=-n;
     float dist=length(view);
     if(kind==15){outputColour=vec4(colour,1.);return;}
     vec3 albedo=family==0 ? surfaceColour() : colour;
@@ -1033,7 +1044,7 @@ void main(){
         vec4 w=weatherHere;
         // Water rests on the physical slope. Grain and parallax do not
         // change the drainage or tilt a puddle towards the camera.
-        float level=smoothstep(.88,.992,abs(normalize(surfaceNormal).y));
+        float level=smoothstep(.88,.992,abs(groundNormal.y));
         // Water highlights low, level patches. A dry regional budget cannot
         // reveal the old fixed wet-road mask after a summer dry spell.
         float basin=(kind==13 || kind==35) ? surfaceDetail.y : 0.;
@@ -1051,7 +1062,7 @@ void main(){
             // shallow film a narrow transition without wetting dry soil.
             float surface=smoothstep(0.,3.5,liquid-sill);
             float floorWeight=smoothstep(4.,42.,filmDetail.x);
-            float basinLevel=smoothstep(.92,.996,abs(surfaceNormal.y));
+            float basinLevel=smoothstep(.92,.996,abs(groundNormal.y));
             pooled=mix(level,basinLevel,floorWeight)*surface;
             w.w=clamp(w.w*scale*2.4,0.,1.);
             hollow=max(hollow,smoothstep(6.,48.,filmDetail.x));
@@ -1128,10 +1139,11 @@ void main(){
     vec3 base=linearColour(albedo);
     vec3 c=base*(ambient+transmission*sunlight()*lit)+reflectance(base,n,normalize(view),sun)*sunlight()*lit;
     for(int i=0;i<lampCount;++i){
-        vec3 lampLeft=lampData[i*3],lampRight=lampData[i*3+1],lampAxis=lampData[i*3+2];
+        vec3 lampLeft=lampData[i*3].xyz,lampRight=lampData[i*3+1].xyz,lampAxis=lampData[i*3+2].xyz;
+        vec3 profile=vec3(lampData[i*3].w,lampData[i*3+1].w,lampData[i*3+2].w);
         vec3 delta=world-(lampLeft+lampRight)*.5;
         if(dot(delta,delta)>2916.) continue;
-        c+=beam(lampAxis,world,lampLeft,base,n,normalize(view))+beam(lampAxis,world,lampRight,base,n,normalize(view));
+        c+=beam(profile,lampAxis,world,lampLeft,base,n,normalize(view))+beam(profile,lampAxis,world,lampRight,base,n,normalize(view));
         if(kind==32 && dot(n,lampAxis)>.2 && min(distance(world,lampLeft),distance(world,lampRight))<.15)
             c+=vec3(5.,4.,3.);
     }
