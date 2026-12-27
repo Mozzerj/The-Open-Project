@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**Raycast vehicles.** [Measurements, contact changes and remaining costs](results/vehicle-rays.md). Rebuild both LAN endpoints together. The fingerprint changed and the native builds now use unpatched Jolt. The first rebuild recompiles it. During the next Windows batch check the muddy launch, braking, wheel lift over short steps, stationary fleets and frame times with fixed graphics. Keep the previous build and a pre-change save for rollback.
+
 **Vehicle and scenery work.** [Replay and limits](results/vehicle-sampling.md). Rebuild both endpoints normally. Existing packages and saves work unchanged. Check entry, idle and sustained driving frame times in the scheduled Windows batch, with one vehicle and the full Meridia scene. Compare collision preparation against total simulation, GPU and present waits. Track resident memory on long drives because edited collision fields retain exact borders until eviction.
 
 **E05 and E06.** [Implementation, measurements and open checks](results/atmosphere.md). Rebuild shaders and both LAN endpoints for protocol 14. The optional NightSignals template exercises the same air sources available to community packages. Check graphics on Windows at the next combined Meridia run. Keep the earlier records below as historical results.

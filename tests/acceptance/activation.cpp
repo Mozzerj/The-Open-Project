@@ -43,7 +43,6 @@ int main(int argc,char** argv) {
                  <<" p99="<<times[n*99/100]<<" max="<<times.back()<<" vehicle="<<physics/n
                  <<" collision="<<collision/n<<" samples="<<samples<<" patches="<<patches
                  <<" wheel_ms="<<fleetProbe.wheels/n<<" casts="<<fleetProbe.casts
-                 <<" direct="<<fleetProbe.direct<<" reuse="<<fleetProbe.reuse
                  <<" state="<<signature<<" distance="<<infantry::length(v.body.pose.o-start)<<std::endl;
     };
     phase("parked",300,[&](int){run.step();});

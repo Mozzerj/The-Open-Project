@@ -29,8 +29,7 @@ struct Terrain {
         return std::max(std::abs(x+originX),std::abs(z+originZ))+margin<=limit;
     }
     // Match the two triangles emitted per two-metre cell, including negative cells.
-    Vec gradient(Vec p) const {
-        constexpr float d=.08f;
+    Vec gradient(Vec p,float d=.08f) const {
         return {(ground(p.x+d,p.z)-ground(p.x-d,p.z))/(2*d),0,
                 (ground(p.x,p.z+d)-ground(p.x,p.z-d))/(2*d)};
     }

@@ -18,7 +18,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         hash*=16777619u;
     };
     add("top-lan-14");
-    if(*vehicleModel()) add(vehicleModel());
+    add("ray-spring-1");
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
     for(auto& [id,r]:library.catalog.records) {

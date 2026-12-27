@@ -1,5 +1,7 @@
 # Vehicle activation V01–V05 · 27 December 2026
 
+Historical benchmark. Use revision `1559307` to reproduce the retired cylinder and hybrid tools. See the [raycast comparison](vehicle-rays.md) for the current model.
+
 The [original investigation](vehicle-activation.md) identified repeated cylinder sweeps and a burst of collision preparation. The approved work keeps 100 Hz, four substeps, full tyres and the same vehicle and terrain definitions for stock and mod packages. It adds no content switch or new save or network field.
 
 ## Meridia CPU measurements

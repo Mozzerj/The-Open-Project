@@ -14,8 +14,6 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
-#include <Jolt/Physics/Collision/ShapeCast.h>
-#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
@@ -27,12 +25,6 @@
 #include <Jolt/Physics/Constraints/FixedConstraint.h>
 #include <Jolt/Physics/Vehicle/VehicleCollisionTester.h>
 #include <stdexcept>
-#if defined(TOP_HYBRID_VEHICLES) && !defined(TOP_HYBRID_CONTACTS)
-#define TOP_HYBRID_CONTACTS
-#endif
-#ifdef TOP_HYBRID_CONTACTS
-#include "wheel_plane.hpp"
-#endif
 
 namespace top::range {
 namespace {
@@ -49,316 +41,36 @@ Vec read(Vec3 v) { return {v.GetX(),v.GetY(),v.GetZ()}; }
 infantry::Frame frame(Mat44 t) { return {read(t.GetTranslation()),read(t.GetAxisX()),read(t.GetAxisY()),read(t.GetAxisZ())}; }
 }
 using namespace JPH;
-// One tester per chassis. Share broad-phase work only when every wheel
-// can reach at most one static surface. Jolt still solves each cylinder.
-class WheelContacts final : public VehicleCollisionTesterCastCylinder {
-    CylinderShape cylinder;
-    AABox footprint;
-    mutable BodyID target;
-#ifdef TOP_HYBRID_CONTACTS
-    mutable WheelPlane plane;
-    mutable bool smooth{};
-    mutable uint supported{};
-#endif
-    mutable bool multiple{};
-    struct Candidates final : CollideShapeBodyCollector {
-        BodyID own,surface;
-        bool multiple{};
-        void AddHit(const BodyID& id) override {
-            if(id==own) return;
-            if(surface.IsInvalid()) surface=id;
-            else if(id!=surface) { multiple=true; ForceEarlyOut(); }
-        }
-    };
-    void gather(PhysicsSystem& system,const Body& chassis) const {
-        TOP_FLEET_TIME(support);
-        TOP_FLEET_COUNT(groups);
-        Candidates nearby;
-        nearby.own=chassis.GetID();
-        auto bounds=footprint.Transformed(chassis.GetWorldTransform());
-        system.GetBroadPhaseQuery().CollideAABox(bounds,nearby);
-        target=BodyID{};
-        multiple=nearby.multiple;
-#ifdef TOP_HYBRID_CONTACTS
-        smooth=false;
-#endif
-        if(nearby.multiple || nearby.surface.IsInvalid()) return;
-        auto* surface=system.GetBodyLockInterfaceNoLock().TryGetBody(nearby.surface);
-        if(!surface || !surface->IsInBroadPhase() || !surface->IsStatic() || surface->IsSensor()) return;
-        auto type=surface->GetShape()->GetSubType();
-        if(type==EShapeSubType::Mesh || type==EShapeSubType::HeightField) target=nearby.surface;
-#ifdef TOP_HYBRID_CONTACTS
-        smooth=plane.prepare(*surface,bounds);
-#endif
-    }
-    AABox sweep(Vec3Arg origin,Vec3Arg direction,float travel) const {
-        AABox bounds(origin,origin);
-        bounds.Encapsulate(origin+travel*direction);
-        bounds.ExpandBy(Vec3::sReplicate(cylinder.GetRadius()+cylinder.GetHalfHeight()+.005f));
-        return bounds;
-    }
-    // Same convex radius, deepest-hit policy and contact frame as Jolt 5.3
-    // VehicleCollisionTesterCastCylinder. Only skip the repeated tree walk.
-    bool terrainCast(Body& surface,const VehicleConstraint& vehicle,uint i,RVec3Arg origin,
-                     Vec3Arg direction,Body*& body,SubShapeID& sub,RVec3& point,
-                     Vec3& normal,float& length) const {
-        TOP_FLEET_COUNT(direct);
-        auto* w=vehicle.GetWheel(i)->GetSettings();
-        auto pose=vehicle.GetWheelWorldTransform(i,Vec3::sAxisY(),Vec3::sAxisX());
-#ifdef TOP_HYBRID_CONTACTS
-        // Only a footprint wholly inside one cooked field can use its plane.
-        WheelPlane local;
-        bool bed=surface.GetShape()->GetSubType()==EShapeSubType::HeightField;
-        auto& support=bed ? local : plane;
-        bool eligible=bed ? local.prepareBed(surface,sweep(origin,direction,w->mSuspensionMaxLength)) : smooth;
-        if(eligible && support.support(surface,cylinder,pose.GetAxisY(),origin,direction,
-                                   w->mSuspensionMaxLength,sub,point,normal,length)) {
-            TOP_FLEET_COUNT(planar);
-            ++supported;
-            body=&surface;
-            return true;
-        }
-#endif
-        pose.SetTranslation(origin);
-        RShapeCast cast(&cylinder,Vec3::sOne(),pose,direction*w->mSuspensionMaxLength);
-        ShapeCastSettings settings;
-        settings.mUseShrunkenShapeAndConvexRadius=true;
-        settings.mReturnDeepestPoint=true;
-        ClosestHitCollisionCollector<CastShapeCollector> hits;
-        surface.GetTransformedShape().CastShape(cast,settings,origin,hits);
-        if(!hits.HadHit()) return false;
-        body=&surface;
-        sub=hits.mHit.mSubShapeID2;
-        point=origin+hits.mHit.mContactPointOn2;
-        normal=-hits.mHit.mPenetrationAxis.Normalized();
-        length=w->mSuspensionMaxLength*hits.mHit.mFraction;
-        return true;
-    }
-    struct Nearby final : CollideShapeBodyCollector {
-        BodyID own,ground;
-        bool blocked{};
-        void AddHit(const BodyID& id) override {
-            if(id!=own && id!=ground) {blocked=true;ForceEarlyOut();}
-        }
-    };
-    struct Hit {
-        RVec3 origin,point;
-        Vec3 direction,normal;
-        Mat44 rotation;
-        SubShapeID sub;
-        float length;
-        BodyID surface;
-        bool valid=false;
-    };
-    BodyID ground;
-    mutable std::vector<Hit> cache;
+// Jolt casts one ray down each suspension axis per step. A detached
+// wheel no longer supports the chassis, even when its hub is over ground.
+class WheelContacts final : public VehicleCollisionTesterRay {
 public:
-#ifdef TOP_HYBRID_CONTACTS
-    bool stillOnSector(PhysicsSystem& system,const Body& chassis) const {
-        if(ground.IsInvalid() || target!=ground) return false;
-        gather(system,chassis);
-        return target==ground;
-    }
-    bool fullySupported(size_t count) const { return supported==count; }
-#endif
-    void invalidate(BodyID field) {
-        for(auto& hit:cache) if(hit.valid && hit.surface==field) hit.valid=false;
-    }
+    WheelContacts() : VehicleCollisionTesterRay(1) {}
+    const Terrain* terrain{};
+    std::span<const WheelState> previous;
+    float rebound{};
     std::vector<unsigned char> absent;
-    WheelContacts(BodyID surface,const VehicleSpec& spec)
-        : VehicleCollisionTesterCastCylinder(1),
-          cylinder(.5f*spec.width,spec.radius,.1f*std::min(.5f*spec.width,spec.radius)),
-          ground(surface),cache(spec.count) {
-        cylinder.SetEmbedded();
-        for(int i=0;i<spec.count;++i) footprint.Encapsulate(j(spec.mounts[i]));
-        // Include full travel, all steering angles and a margin for rounding.
-        footprint.ExpandBy(Vec3::sReplicate(spec.suspensionMax+spec.radius+.5f*spec.width+.05f));
-    }
     bool Collide(PhysicsSystem& system,const VehicleConstraint& vehicle,uint i,RVec3Arg origin,
                  Vec3Arg direction,const BodyID& own,Body*& body,SubShapeID& sub,RVec3& point,
                  Vec3& normal,float& length) const override {
-        // Jolt 5.3 visits wheels in order. Disable sharing if casts are staggered.
-        // Only IDs survive the query. Recheck streaming, edits and proxies
-        // on every substep. Bed writes invalidate sleeping hits before solving.
-        const bool shared=vehicle.GetNumStepsBetweenCollisionTestActive()==1 &&
-                          vehicle.GetNumStepsBetweenCollisionTestInactive()==1;
-#ifdef TOP_HYBRID_CONTACTS
-        if(i==0 || !shared) supported=0;
-#endif
-        if(shared && i==0) gather(system,*vehicle.GetVehicleBody());
         if(!absent.empty() && absent[i]) return false;
-        auto& hit=cache[i];
-        const bool asleep=!vehicle.GetVehicleBody()->IsActive();
-        if(asleep) {
-            auto rotation=vehicle.GetWheelWorldTransform(i,Vec3::sAxisY(),Vec3::sAxisX()).GetRotation();
-            if(hit.valid && origin==hit.origin && direction==hit.direction && rotation==hit.rotation) {
-                Nearby nearby;
-                nearby.own=own;
-                nearby.ground=hit.surface;
-                auto w=vehicle.GetWheel(i)->GetSettings();
-                float reach=w->mSuspensionMaxLength+w->mWidth*.5f+w->mRadius+.05f;
-                if(!shared || target!=hit.surface) system.GetBroadPhaseQuery().CollideSphere(origin,reach,nearby);
-                if(!nearby.blocked) {
-                    body=system.GetBodyLockInterfaceNoLock().TryGetBody(hit.surface);
-                    if(body) {
-                        TOP_FLEET_COUNT(reuse);
-                        sub=hit.sub; point=hit.point; normal=hit.normal; length=hit.length;
-                        return true;
-                    }
-                }
-            }
-            hit.origin=origin; hit.direction=direction; hit.rotation=rotation;
-        }
-        hit.valid=false;
         TOP_FLEET_COUNT(casts);
         TOP_FLEET_TIME(wheels);
-        Body* surface=shared && !target.IsInvalid() ? system.GetBodyLockInterfaceNoLock().TryGetBody(target) : nullptr;
-        // A chassis often spans several 8 m fields. Resolve a unique field
-        // for the individual tyre, retaining Jolt ordering for mixed hits.
-        if(shared && multiple) {
-            Candidates local;
-            local.own=own;
-            system.GetBroadPhaseQuery().CollideAABox(sweep(origin,direction,vehicle.GetWheel(i)->GetSettings()->mSuspensionMaxLength),local);
-            if(!local.multiple && !local.surface.IsInvalid()) {
-                auto* field=system.GetBodyLockInterfaceNoLock().TryGetBody(local.surface);
-                if(field && field->IsStatic() && !field->IsSensor() &&
-                   field->GetShape()->GetSubType()==EShapeSubType::HeightField) surface=field;
-            }
-        }
-        if(surface) {
-            if(!terrainCast(*surface,vehicle,i,origin,direction,body,sub,point,normal,length)) return false;
-        } else if(!VehicleCollisionTesterCastCylinder::Collide(system,vehicle,i,origin,direction,own,body,sub,point,normal,length))
-            return false;
-        if(asleep && (body->GetID()==ground ||
-                      (body->IsStatic() && body->GetShape()->GetSubType()==EShapeSubType::HeightField))) {
-            hit.surface=body->GetID();
-            hit.point=point; hit.normal=normal; hit.sub=sub; hit.length=length;
-            hit.valid=true;
+        if(!VehicleCollisionTesterRay::Collide(system,vehicle,i,origin,direction,own,body,sub,point,normal,length)) return false;
+        // A ray can reach the floor immediately past a ledge. The spring
+        // still needs time to extend the wheel from its previous position.
+        if(previous[i].contact && length>previous[i].travel+rebound) return false;
+        // A single 10 cm rut face can be steeper than the whole tyre.
+        // Keep the ray depth but measure the slope across the contact area.
+        if(body->GetShape()->GetSubType()==EShapeSubType::HeightField && terrain && terrain->soil) {
+            float radius=vehicle.GetWheel(i)->GetSettings()->mRadius;
+            // Sample at least one terrain interval either side of the ray.
+            Vec slope=terrain->gradient(read(point),std::max(.1f,radius*.2f));
+            normal=Vec3(-slope.x,1,-slope.z).Normalized();
         }
         return true;
     }
 };
-
-#ifdef TOP_HYBRID_VEHICLES
-// A single force evaluation replaces the iterative constraint pass only on
-// static planar support. Jolt handles braking to rest and all other contacts.
-class HybridSuspension final : public VehicleConstraint {
-    const WheelContacts& contacts;
-    bool selected=false,pending=false;
-    std::vector<float> forces;
-public:
-    HybridSuspension(Body& b,const VehicleConstraintSettings& s,const WheelContacts& tester)
-        : VehicleConstraint(b,s),contacts(tester),forces(s.mWheels.size()) { SetVehicleCollisionTester(&tester); }
-    void SaveState(StateRecorder& stream) const override {
-        VehicleConstraint::SaveState(stream);
-        stream.Write(selected);
-        for(float value:forces) stream.Write(value);
-    }
-    void RestoreState(StateRecorder& stream) override {
-        VehicleConstraint::RestoreState(stream);
-        stream.Read(selected);
-        for(float& value:forces) stream.Read(value);
-        pending=false;
-    }
-    float load(const Wheel& wheel,uint index) const {
-        return selected ? forces[index] : wheel.GetSuspensionLambda()/(tickSeconds/collisionSteps);
-    }
-    struct Listener final : PhysicsStepListener {
-        HybridSuspension& rig;
-        explicit Listener(HybridSuspension& r):rig(r) {}
-        bool resting{};
-        void OnStep(const PhysicsStepListenerContext& context) override {
-            auto& body=*rig.GetVehicleBody();
-            if(resting && !body.IsActive() && !rig.IsActive() &&
-               rig.contacts.stillOnSector(*context.mPhysicsSystem,body)) {
-                TOP_FLEET_COUNT(idleTicks);
-                return;
-            }
-            static_cast<PhysicsStepListener&>(rig).OnStep(context);
-        }
-    } listener{*this};
-    void SetupVelocityConstraint(float dt) override {
-        auto& b=*GetVehicleBody();
-        auto* ctrl=static_cast<WheeledVehicleController*>(GetController());
-        [[maybe_unused]] bool prior=selected;
-        selected=contacts.fullySupported(GetWheels().size()) && b.GetLinearVelocity().LengthSq()>9.f &&
-                 !ctrl->GetBrakeInput() && !ctrl->GetHandBrakeInput();
-        if(selected) for(auto* w:GetWheels()) {
-            if(!w->HasContact() || w->GetSuspensionLength()<=w->GetSettings()->mSuspensionMinLength ||
-               w->GetContactNormal().GetY()<.9f) {
-                selected=false;
-                break;
-            }
-        }
-        if(prior!=selected) TOP_FLEET_COUNT(switches);
-        if(!selected) {
-            std::fill(forces.begin(),forces.end(),0.f);
-            VehicleConstraint::SetupVelocityConstraint(dt);
-            return;
-        }
-        ResetWarmStart();
-        pending=true;
-    }
-    void WarmStartVelocityConstraint(float ratio) override {
-        if(!selected) VehicleConstraint::WarmStartVelocityConstraint(ratio);
-    }
-    bool SolvePositionConstraint(float dt,float beta) override {
-        return !selected && VehicleConstraint::SolvePositionConstraint(dt,beta);
-    }
-    bool SolveVelocityConstraint(float dt) override {
-        if(!selected) return VehicleConstraint::SolveVelocityConstraint(dt);
-        if(!pending) return false;
-        pending=false;
-        TOP_FLEET_TIME(forces);
-        TOP_FLEET_COUNT(forceSteps);
-        auto& b=*GetVehicleBody();
-        Vec3 total=Vec3::sZero(),torque=Vec3::sZero();
-        const float inverseMass=b.GetMotionProperties()->GetInverseMass();
-        const auto inertia=b.GetInverseInertia();
-        std::fill(forces.begin(),forces.end(),0.f);
-        for(auto& bar:GetAntiRollBars()){
-            auto l=bar.mLeftWheel,r=bar.mRightWheel;
-            float reaction=bar.mStiffness*(GetWheel(r)->GetSuspensionLength()-GetWheel(l)->GetSuspensionLength());
-            forces[l]+=reaction;
-            forces[r]-=reaction;
-        }
-        for(uint i=0;i<GetWheels().size();++i){
-            auto& w=*static_cast<WheelWV*>(GetWheel(i));
-            auto& s=*w.GetSettings();
-            auto p=w.GetContactPosition(),n=w.GetContactNormal(),f=w.GetContactLongitudinal(),r=w.GetContactLateral();
-            auto v=b.GetPointVelocity(p);
-            float x=s.mSuspensionMaxLength+s.mSuspensionPreloadLength-w.GetSuspensionLength();
-            forces[i]=std::max(0.f,forces[i]+s.mSuspensionSpring.mStiffness*x-s.mSuspensionSpring.mDamping*v.Dot(n));
-            float norm=forces[i]*dt;
-            float cap=norm*w.mCombinedLongitudinalFriction;
-            float side=norm*w.mCombinedLateralFriction;
-            // Match contact speed without exceeding the combined tyre grip.
-            // Point response includes the angular velocity from an off-centre impulse.
-            auto lever=(p-b.GetCenterOfMassPosition()).Cross(f);
-            float inverseResponse=inverseMass+lever.Dot(inertia*lever);
-            float mass=1.f/(inverseMass*GetWheels().size());
-            float drive=(s.mRadius*w.GetAngularVelocity()-v.Dot(f))/(inverseResponse+s.mRadius*s.mRadius/s.mInertia);
-            float forward=std::clamp(drive,-cap,cap);
-            float lateral=std::clamp(-v.Dot(r)*mass,-side,side);
-            float scale=1/std::sqrt(std::max(1.f,forward*forward/(cap*cap+1e-9f)+lateral*lateral/(side*side+1e-9f)));
-#ifdef TOP_FLEET_PROFILE
-            if(i==0) {
-                fleetProbe.load=forces[i];
-                fleetProbe.slip=w.mLongitudinalSlip;
-                fleetProbe.driveImpulse=forward*scale;
-            }
-#endif
-            w.ApplyTorque(-forward*scale*s.mRadius/dt,dt);
-            Vec3 impulse=n*norm+(f*forward+r*lateral)*scale;
-            total+=impulse;
-            torque+=(p-b.GetCenterOfMassPosition()).Cross(impulse);
-        }
-        b.AddImpulse(total);
-        b.AddAngularImpulse(torque);
-        return true;
-    }
-};
-#endif
 
 struct RigidWorld {
     struct Layers final : BroadPhaseLayerInterface,ObjectVsBroadPhaseLayerFilter,ObjectLayerPairFilter {
@@ -386,9 +98,6 @@ struct RigidWorld {
         Ref<HeightFieldShape> field;
         BodyID id;
         unsigned revision{},epoch{};
-#ifdef TOP_HYBRID_CONTACTS
-        BedSupport support{};
-#endif
         // Exact samples only for edited, resident regional fields. Jolt's
         // compressed copy cannot provide the border without rounding drift.
         std::vector<float> samples{};
@@ -408,14 +117,9 @@ struct RigidWorld {
         }
         ScopeTime timer{workStats.shapeNotify};
         system.GetBodyInterface().NotifyShapeChanged(patch.id,com,false,EActivation::DontActivate);
-#ifdef TOP_HYBRID_CONTACTS
-        int halo=int(patch.field->GetBlockSize());
-        patch.support.invalidate(x-halo,z-halo,width+2*halo,height+2*halo);
-#endif
         // Wake every suspension that can reach the edited bed, including seams.
         auto base=system.GetBodyInterface().GetPosition(patch.id);
         for(auto& r:rigs) {
-            r->tester->invalidate(patch.id);
             if(r->chassis->IsActive()) continue;
             auto pos=r->chassis->GetPosition()-base;
             float margin=r->reach+.1f*patch.field->GetBlockSize();
@@ -508,7 +212,6 @@ struct RigidWorld {
         std::erase_if(rolling,[&](const auto& pair){
             if(std::binary_search(needed.begin(),needed.end(),pair.first)) return false;
             if(pair.second.id.IsInvalid()) return true;
-            for(auto& r:rigs) r->tester->invalidate(pair.second.id);
             api.RemoveBody(pair.second.id);
             api.DestroyBody(pair.second.id);
             return true;
@@ -557,9 +260,6 @@ struct RigidWorld {
             if(!warming && patch.id.IsInvalid()) {
                 auto* body=add(patch.field,{float(x),0,float(z)},EMotionType::Static);
                 patch.id=body->GetID();
-#ifdef TOP_HYBRID_CONTACTS
-                body->SetUserData(reinterpret_cast<uint64>(&patch.support));
-#endif
             }
         }
         if(warming) preparedFields=true;
@@ -642,9 +342,6 @@ struct RigidWorld {
             Ref<HeightFieldShape> field=static_cast<HeightFieldShape*>(config.Create().Get().GetPtr());
             auto b=add(field,{float(a.x+x*8),0,float(a.z+z*8)},EMotionType::Static);
             patches.push_back({field,b->GetID(),0});
-#ifdef TOP_HYBRID_CONTACTS
-            b->SetUserData(reinterpret_cast<uint64>(&patches.back().support));
-#endif
         }
         float borderHeight=w.terrain.streamed ? 22000.f : 5.f;
         bool sectorMesh=!a.map || a.map->habitats.empty();
@@ -783,15 +480,10 @@ struct RigidWorld {
             kg=0;
         }
         Body* chassis{};
-#ifdef TOP_HYBRID_VEHICLES
-        HybridSuspension* hybrid{};
-#endif
         Ref<VehicleConstraint> suspension;
         WheeledVehicleController* wheels{};
         TrackedVehicleController* tracks{};
         float belt[2]{1,1};
-        enum class Activity { driving,settling,powered,asleep };
-        Activity activity=Activity::settling;
         float reach{};
         float kg{},fuelAtWeigh{};
         Vec centre{};
@@ -828,15 +520,11 @@ struct RigidWorld {
             return Road::footprint({read(wheel.GetContactPosition()),read(wheel.GetContactLongitudinal()),
                                     spec->patchLength(force,soft),spec->width,force,0,tickSeconds},soil);
         }
-        Road road(const Wheel& wheel,uint i) const {
-            return onSoil(wheel) ? contact(wheel,load(wheel,i)) : world.firm;
+        Road road(const Wheel& wheel) const {
+            return onSoil(wheel) ? contact(wheel,load(wheel)) : world.firm;
         }
-        float load(const Wheel& wheel,[[maybe_unused]] uint i) const {
-#ifdef TOP_HYBRID_VEHICLES
-            float normal=hybrid ? hybrid->load(wheel,i) : wheel.GetSuspensionLambda()/(tickSeconds/collisionSteps);
-#else
+        float load(const Wheel& wheel) const {
             float normal=wheel.GetSuspensionLambda()/(tickSeconds/collisionSteps);
-#endif
             return std::clamp(normal,0.f,kg*9.81f);
         }
         void weigh(const Truck& v) {
@@ -943,7 +631,7 @@ struct RigidWorld {
                 wheel->mWidth=v.spec().width;
                 wheel->mSuspensionMinLength=spec->suspensionMin;
                 wheel->mSuspensionMaxLength=spec->suspensionMax;
-                // Size each spring for 115 mm static sag at dry weight.
+                // Size each spring for the package target sag at dry weight.
                 // Payload and COM changes then compress individual corners.
                 float mass=v.spec().dryKg/v.spec().count;
                 float stiffness=mass*9.81f/spec->sag;
@@ -969,33 +657,25 @@ struct RigidWorld {
                     axle.mEngineTorqueRatio=spec->authored ? spec->driveWeights[i/2] : 2.f/v.spec().count;
                 }
             }
-            tester=new WheelContacts(world.sector,*spec);
-#ifdef TOP_HYBRID_VEHICLES
-            if(!belts) {
-                hybrid=new HybridSuspension(*chassis,settings,*tester);
-                suspension=hybrid;
-                listener=&hybrid->listener;
-            } else
-#endif
-            {
-                suspension=new VehicleConstraint(*chassis,settings);
-                suspension->SetVehicleCollisionTester(tester);
-                listener=suspension;
-            }
+            tester=new WheelContacts;
+            // Nominal spring energy at static sag gives the free rebound speed.
+            tester->rebound=tickSeconds*std::sqrt(spec->dryKg*9.81f*spec->sag/(spec->count*spec->wheelKg));
+            suspension=new VehicleConstraint(*chassis,settings);
+            suspension->SetVehicleCollisionTester(tester);
+            // Sleeping wheels still check for new supports once every tick.
+            suspension->SetNumStepsBetweenCollisionTestInactive(collisionSteps);
             if(belts) tracks=static_cast<TrackedVehicleController*>(suspension->GetController());
             else wheels=static_cast<WheeledVehicleController*>(suspension->GetController());
             suspension->SetCombineFriction([this](uint i,float& x,float& y,const Body&,const SubShapeID&) {
                 auto wheel=suspension->GetWheel(i);
-                float scale=grip[i]*road(*wheel,i).grip;
+                float scale=grip[i]*road(*wheel).grip;
                 // A broken belt still supports weight but cannot transmit drive.
                 x*=scale*belt[i%2];
                 y*=scale;
             });
             system.AddConstraint(suspension);
-            system.AddStepListener(listener);
-
+            system.AddStepListener(suspension);
         }
-        PhysicsStepListener* listener{};
         Ref<TwoBodyConstraint> link;
         Rig* towing{};
         Vec parentCentre{},childCentre{};
@@ -1029,30 +709,18 @@ struct RigidWorld {
             disconnect();
             if(!suspension) return;
             if(link) system.RemoveConstraint(link);
-            system.RemoveStepListener(listener);
+            system.RemoveStepListener(suspension);
             system.RemoveConstraint(suspension);
         }
         void input(Truck& v,DriveInput in) {
             in.camera=false; // controls() handles the view. It cannot wake the chassis.
+            tester->terrain=world.terrainSource;
+            tester->previous=v.wheels;
             split(v);
             weigh(v);
-            activity=!v.park ? Activity::driving : v.running ? Activity::powered : Activity::settling;
             // In neutral an idling engine cannot apply torque. Fuel, battery
             // and temperature still advance through consume() every tick.
-            bool idle=activity==Activity::powered && !v.direction && v.rpm==spec->idleRpm;
-#ifdef TOP_HYBRID_VEHICLES
-            if(hybrid) hybrid->listener.resting=false;
-            if(hybrid && !soil && !chassis->IsActive() && (activity==Activity::settling || idle) && !v.steer && in==DriveInput{} &&
-               !suspension->IsActive() && v.gear==0 && v.soft==soft) {
-                bool same=true;
-                for(int i=0;i<spec->count;++i) same&=grip[i]==.18f+.82f*v.condition[i+3];
-                if(same) {
-                    hybrid->listener.resting=true;
-                    activity=idle ? Activity::powered : Activity::asleep;
-                    return;
-                }
-            }
-#endif
+            bool idle=v.park && v.running && !v.direction && v.rpm==spec->idleRpm;
             auto& engine=tracks ? tracks->GetEngine() : wheels->GetEngine();
             auto& gearbox=tracks ? tracks->GetTransmission() : wheels->GetTransmission();
             // Bias towards the slower wheels progressively, avoiding a near
@@ -1105,7 +773,7 @@ struct RigidWorld {
                 grip[i]=.18f+.82f*v.condition[3+i];
                 auto& wheel=*suspension->GetWheel(i);
                 if(wheel.HasContact()) {
-                    float force=load(wheel,i);
+                    float force=load(wheel);
                     auto surface=onSoil(wheel) ? contact(wheel,force) : world.firm;
                     resistance+=surface.resistance*force/(kg*9.81f);
                 }
@@ -1147,13 +815,6 @@ struct RigidWorld {
                     transform=transform*Mat44::sRotationZ(-.5f*JPH_PI);
                 v.loose[i].body={frame(transform),read(b.GetLinearVelocity()),read(b.GetAngularVelocity())};
             }
-#ifdef TOP_HYBRID_VEHICLES
-            if(hybrid && hybrid->listener.resting && !chassis->IsActive()) {
-                v.shock=0;
-                workStats.wheelCount=0; // No new primary samples this tick.
-                return;
-            }
-#endif
             auto& engine=tracks ? tracks->GetEngine() : wheels->GetEngine();
             auto& gearbox=tracks ? tracks->GetTransmission() : wheels->GetTransmission();
             auto previous=v.body.velocity;
@@ -1186,7 +847,7 @@ struct RigidWorld {
                     Vec at=read(wheel->GetContactPosition());
                     bool ground=onSoil(*wheel);
                     auto n=ground ? soil->sample(at) : SoilNode{};
-                    float force=load(*wheel,i);
+                    float force=load(*wheel);
                     float patch=spec->patchLength(force,soft);
                     Vec forward=read(wheel->GetContactLongitudinal());
                     auto surface=ground ? Road::footprint({at,forward,patch,spec->width,force,0,tickSeconds},soil) : world.firm;
@@ -1281,15 +942,6 @@ struct RigidWorld {
         }
     }
 };
-const char* vehicleModel() {
-#if defined(TOP_HYBRID_VEHICLES)
-    return "hybrid-force-2";
-#elif defined(TOP_HYBRID_CONTACTS)
-    return "hybrid-contact-2";
-#else
-    return "";
-#endif
-}
 VehiclePhysics::VehiclePhysics()=default;
 VehiclePhysics::~VehiclePhysics()=default;
 VehiclePhysics::VehiclePhysics(VehiclePhysics&&) noexcept=default;
@@ -1321,7 +973,6 @@ std::string VehiclePhysics::suspensionState() const {
         for(size_t i=rig->grip.size();i<8;++i) stream.Write(0.f);
     }
     for(auto& rig:runtime->rigs) if(rig->link) rig->link->SaveState(stream);
-    if(*vehicleModel()) return vehicleModel()+stream.GetData();
     return stream.GetData();
 }
 void VehiclePhysics::restoreSuspension(const std::string& saved) {
@@ -1342,9 +993,7 @@ void VehiclePhysics::restoreSuspension(const std::string& saved) {
     runtime->links(*this);
     if(saved.size()!=suspensionState().size()) throw std::runtime_error("Vehicle state layout mismatch");
     StateRecorderImpl stream;
-    const std::string_view model=vehicleModel();
-    if(!saved.starts_with(model)) throw std::runtime_error("Vehicle model mismatch");
-    stream.WriteBytes(saved.data()+model.size(),saved.size()-model.size());
+    stream.WriteBytes(saved.data(),saved.size());
     stream.Rewind();
     if(!runtime->system.RestoreState(stream)) throw std::runtime_error("Invalid physics clock");
     size_t index=0;

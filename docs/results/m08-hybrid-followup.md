@@ -1,5 +1,7 @@
 # M08 · Hybrid vehicle follow-up
 
+Historical benchmark. Use revision `1559307` to reproduce the retired cylinder and hybrid tools. See the [raycast comparison](vehicle-rays.md) for the current model.
+
 26 December 2026 · Based on `63e2698` and the [first experiment](m08-hybrid.md).
 **Keep stock as the default.** The owner approved conditional promotion after
 all gates pass. The fleet still misses deadlines. M08 stage 17 stays on hold.

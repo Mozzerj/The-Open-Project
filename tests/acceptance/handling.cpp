@@ -25,15 +25,15 @@ static void checkReplay(const World& world,VehiclePhysics& source) {
         if(!(source==copy)) throw std::runtime_error("Moving restore diverged");
     }
     if(source.suspensionState()!=copy.suspensionState()) throw std::runtime_error("Suspension replay");
-    if(*vehicleModel()) {
+    {
         VehiclePhysics bad;
         bad.enabled=true;
         bad.truck=copy.truck;
         bad.prepare(world);
-        saved[0]^=1;
+        saved.pop_back();
         try { bad.restoreSuspension(saved); }
         catch(const std::runtime_error&) {return;}
-        throw std::runtime_error("Mismatched model accepted");
+        throw std::runtime_error("Truncated suspension state accepted");
     }
 }
 
@@ -164,15 +164,15 @@ int main() try {
     double fuel=parked.truck.fuel;
     float heat=parked.truck.temperatureC;
     for(int i=0;i<600;++i) parked.step(scene.world,{},{});
-    if(fleetProbe.casts) {
-        // The production adapter has no probe counters. A diagnostic build
-        // must show that stable neutral support actually reuses queries.
-        fleetProbe={};
-        DriveInput view{};
-        view.camera=true;
-        for(int i=0;i<20;++i) parked.step(scene.world,view,{});
-        if(!fleetProbe.reuse && !fleetProbe.idleTicks) throw std::runtime_error("Neutral never slept");
-    }
+    // Looking around must not wake or move an idling chassis.
+    auto pose=parked.truck.body.pose;
+    fleetProbe={};
+    DriveInput view{};
+    view.camera=true;
+    for(int i=0;i<20;++i) parked.step(scene.world,view,{});
+    if(fleetProbe.casts && fleetProbe.casts!=20*parked.truck.wheels.size())
+        throw std::runtime_error("Sleeping suspension should cast once per wheel per tick");
+    if(parked.truck.body.pose!=pose) throw std::runtime_error("Camera disturbed parked vehicle");
     if(parked.truck.direction || parked.truck.speed()>.01f || parked.truck.fuel>=fuel ||
        parked.truck.temperatureC<=heat || parked.truck.rpm!=parked.truck.spec().idleRpm)
         throw std::runtime_error("Stationary power");
