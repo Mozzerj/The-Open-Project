@@ -16,8 +16,8 @@ Read [Master Design v2](docs/MASTER_DESIGN.md) first. Latest explicit owner corr
 Use the public mission compiler, sandboxed mission API, world builders,
 lighting, vehicle physics and projectile queries for background missions.
 No separate menu implementations of simulation, terrain, scripting or
-lighting. Keep the menu host limited to presentation, bounded recording and
-playback. Never connect a background to a session, save or network endpoint.
+lighting. Keep the menu host limited to presentation, live local mission lifetime and
+presentation controls. Target 60 FPS without recording or replay caches. Never connect a background to a session, save or network endpoint.
 
 ## GPU residency
 

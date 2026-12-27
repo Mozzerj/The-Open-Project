@@ -422,7 +422,7 @@ public:
     OrderIndex lookup;
     template<class Control=std::nullptr_t>
     bool tick(const World& world,Player& p,Input in,float loadKg=0,const Inventory* resetStock=nullptr,
-              std::span<const MotionOrder> orders={},Control control=nullptr,bool indexed=false) {
+              std::span<const MotionOrder> orders={},Control control=nullptr,bool indexed=false,bool localPlayer=true) {
         if(in.keys&~validKeys) return false;
         if(in.keys&reset) {
             if(resetStock) restart(*resetStock);
@@ -441,14 +441,14 @@ public:
             active=true;
             pending=false;
         }
-        if(!active) return world.tick(p,in,{},loadKg);
+        if(!active) return !localPlayer || world.tick(p,in,{},loadKg);
 
         if(!indexed) lookup.build(orders,view().bodies);
         auto& localObstacles=obstacles;
         localObstacles=bodies;
         for(std::size_t i=0;i<count;++i) if(published[i].host==p.passenger)
             localObstacles[i]={{0,-100,0},{0,-99,0}};
-        if(!p.riding && !world.tick(p,in,std::span<const Box>(localObstacles).first(count),loadKg)) return false;
+        if(localPlayer && !p.riding && !world.tick(p,in,std::span<const Box>(localObstacles).first(count),loadKg)) return false;
         if(frozen) return true;
 
         // Every movement decision sees the same pre-step hulls.
@@ -505,7 +505,7 @@ public:
                 // unless a rescue changed an additional passenger slot.
                 const bool paired=m.rescuing;
                 if(p.passenger || paired) obstacles=bodies;
-                obstacles[body.handle.slot]={p.feet-Vec{.32f,0,.32f},p.feet+Vec{.32f,p.eye+.14f,.32f}};
+                obstacles[body.handle.slot]=localPlayer?Box{p.feet-Vec{.32f,0,.32f},p.feet+Vec{.32f,p.eye+.14f,.32f}}:Box{{0,-100000,0},{0,-99999,0}};
                 if(m.rescuing) for(std::size_t i=0;i<count;++i) {
                     int host=i==body.handle.slot ? range::Store::player : published[i].host;
                     if(host==m.passenger) obstacles[i]={{0,-100,0},{0,-99,0}};
@@ -543,7 +543,7 @@ public:
                 Vec feet=anchor(next.role,phase,next.path);
                 Soldier candidate=next;
                 candidate.phase=phase;
-                if(overlaps(candidate.hull(),p) || !world.clear(feet,1.86f)) return true;
+                if((localPlayer && overlaps(candidate.hull(),p)) || !world.clear(feet,1.86f)) return true;
                 for(const auto& other:view().bodies)
                     if(other.handle!=body.handle && World::overlaps(feet,other.hull)) return true;
                 return false;

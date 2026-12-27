@@ -14,9 +14,7 @@ struct Playback {
     std::atomic<bool> ready{};
     Clock clock;
     int width{},height{};
-    bool reuse=true,moving=true;
-    std::uint64_t cachedPose{};
-    float cachedPower{};
+    bool moving=true;
     std::jthread loader; // join before destroying any state used by the worker
     Playback(gpu::Device& device,Definition spec,int w,int h) {
         loader=std::jthread([this,&device,input=std::move(spec),w,h](std::stop_token stop) mutable {
@@ -29,6 +27,17 @@ struct Playback {
                 scene=std::make_unique<Scene>(std::move(input),stop);
                 if(stop.stop_requested()) return;
                 BindingScope bind(scene->pin);
+                if(scene->landscape) {
+                    scene->advance(0);
+                    // Warm visible pages on the loader, with a deadline for slow disks.
+                    auto until=std::chrono::steady_clock::now()+std::chrono::seconds(3);
+                    do {
+                        if(stop.stop_requested()) return;
+                        scene->stream(w,h);
+                        if(!scene->landscape->waiting()) break;
+                        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                    } while(std::chrono::steady_clock::now()<until);
+                }
                 renderer=std::make_unique<gpu::Renderer>(&device,scene->ground,scene->forest);
                 Mesh{}.swap(scene->ground);
                 if(stop.stop_requested()) return;
@@ -47,14 +56,8 @@ struct Playback {
         BindingScope bind(scene->pin);
         moving=motion;
         float t=clock.advance(elapsed,motion,scene->spec.duration);
-        auto& seq=scene->sequence;
-        auto frame=scene->frame(t,motion);
-        float power=frame.lamps.count?frame.lamps.vectors[0][3]:0;
-        bool fixed=reuse && scene->spec.mission->rate==0 && seq.camera.keys.size()==1 && seq.light.keys.size()<=1 && power==cachedPower && !scene->person &&
-                   frame.fx.lights.empty() && (!cachedPose || cachedPose==frame.rigidRevision);
-        renderer->draw(frame,w,h,fixed);
-        cachedPose=frame.rigidRevision;
-        cachedPower=power;
+        auto frame=scene->frame(t,motion,w,h);
+        renderer->draw(frame,w,h);
         width=w; height=h;
     }
 };

@@ -4,14 +4,18 @@
 #include "../../range/content.hpp"
 #include "../../range/vehicle_view.hpp"
 #include "menu_events.hpp"
-#include "menu_drive.hpp"
+#include "../../range/loose_view.hpp"
+#include "../../range/first_person.hpp"
+#include "../../range/fire_view.hpp"
+#include "../../range/soil_view.hpp"
+#include "../../range/landscape.hpp"
 #include "../../range/sound.hpp"
 
 namespace top::range::backdrop {
 struct Definition {
     std::string id,name,preview;
     std::shared_ptr<const data::Mission> mission;
-    int ticks{};
+
     SessionAssets art;
     Lighting sky;
     std::shared_ptr<const VehicleSpec> chassis;
@@ -20,7 +24,7 @@ struct Definition {
     content::Fields tracks;
     std::vector<Burst> bursts;
     bool headlights{},shadows{};
-    float stillTime{};
+
     Vec exhaust{1.1f,.75f,-3.6f},tail{};
     std::optional<Emission> rear;
     float brakeGain=1;
@@ -44,14 +48,16 @@ struct Definition {
         flakes=art.snowflakes;
         idle=value("idle",0,1); wind=value("wind",0,1);
         duration=value("loop_s",1,60);
-        ticks=int(std::round((scene.values.contains("record_s")?value("record_s",.01f,duration):duration)*100));
         headlights=scene.values.contains("headlights") && flag(scene,"headlights");
         shadows=art.flareShadows;
-        if(scene.values.contains("still_s")) stillTime=value("still_s",0,duration);
+        if(scene.values.contains("still_s")) (void)value("still_s",0,duration); // legacy preview metadata
         for(auto& l:art.emitters.launches) content::check(l.tick<duration*100,id+" flare outside loop");
         for(auto& [key,v]:scene.values) if(key.starts_with("burst.") && !v.empty()) {
             content::check(chassis && bursts.size()<8 && !scene.get("effects").empty(),id+" burst requires vehicle, effects and at most eight groups");
-            bursts.emplace_back(catalog,catalog.link(scene,key,"scene_burst"),duration);
+            auto& b=bursts.emplace_back(catalog,catalog.link(scene,key,"scene_burst"),duration);
+            content::check(b.vehicle<mission->fleet.size(),id+" missing burst vehicle");
+            art.emitters.ammunition.push_back(b.tracer);
+            b.profile=unsigned(art.emitters.ammunition.size());
         }
         for(auto& [key,v]:scene.values) if(key.starts_with("track.")) tracks.emplace(key.substr(6),v);
         if(!scene.get("preview").empty()) preview=resource(catalog,scene,"preview");
@@ -83,116 +89,145 @@ struct Scene {
     Definition spec;
     PlaybackTracks sequence;
     Snapshot pin;
-    std::unique_ptr<infantry::Model> person;
+    std::unique_ptr<top::range::Scene> stage;
+    std::unique_ptr<RangeState> state;
+    std::unique_ptr<island::Landscape> landscape;
+    SoilView soil;
     Mesh ground;
     Forest forest;
     Player view;
-    Score score{};
     Events events;
-    Weather climate;
-    Drive drive;
-    size_t lastTick{};
-    void place(float time) {
-        lastTick=drive.tick(time);
-        drive.apply(prop,lastTick);
-    }
-    Truck prop;
-    std::unique_ptr<UtilityModel> model;
+    struct People {
+        infantry::Model patrol{true},guard{false};
+        infantry::FirstPerson body{patrol};
+    };
+    std::unique_ptr<People> people;
+    std::vector<UtilityModel> models;
     std::vector<RigidDraw> parts;
-    std::vector<infantry::BodyVertex> actors;
-    std::uint64_t revision{};
+    DynamicMesh actors;
+    uint64_t revision{};
     explicit Scene(Definition input,std::stop_token stop={}):spec(std::move(input)),sequence(spec.tracks,spec.duration) {
-        pin=spec.mission->resolve();
+        if(stop.stop_requested()) return;
+        pin=spec.mission->resolve(0,&spec.art);
         BindingScope scope(pin);
-        top::range::Scene stage(spec.mission->layout,true,stop);
         if(stop.stop_requested()) return;
-        spec.mission->prepare(stage);
-        ground=std::move(stage.mesh);
-        forest=stage.world.forest;
-        climate.begin(stage.world.soilArea.climate);
+        stage=std::make_unique<top::range::Scene>(spec.mission->layout,true,stop);
+        if(stop.stop_requested()) return;
+        spec.mission->prepare(*stage);
+        ground=std::move(stage->mesh);
+        auto& world=stage->world;
+        forest=world.forest;
+        if(world.terrain.streamed) landscape=std::make_unique<island::Landscape>();
+        if(world.rangeActors || !sequence.person.keys.empty()) people=std::make_unique<People>();
         view.riding=true;
-        if(!sequence.person.keys.empty()) person=std::make_unique<infantry::Model>(false);
-        drive.record(stage.world,spec.ticks,sequence.camera,stop);
-        if(stop.stop_requested()) return;
-        if(spec.chassis) {
-            prop=stage.world.initialVehicle;
-            prop.panels={};
-            model=std::make_unique<UtilityModel>(prop.type,spec.art,spec.chassis.get());
-            prop.running=spec.headlights;
-            events.prepare(spec.bursts,prop,stage,[&](float t){place(t);});
+        restart();
+        for(size_t i=0;i<state->vehicles.size();++i) {
+            if(stop.stop_requested()) return;
+            auto& v=state->vehicles.at(i);
+            models.emplace_back(v.type,i?spec.art.fleet.at(i-1):spec.art,&v.spec());
         }
     }
     Scene(const Scene&)=delete;
+    Truck& prop() const {return state->vehicles.truck;}
+    void restart() {
+        auto& world=stage->world;
+        state=std::make_unique<RangeState>(nullptr,world.casualty);
+        state->initialise(world);
+        state->cameraHost.emplace().mounted=world.vehicles;
+        state->script.advance(*world.script,state->scriptInput());
+        state->scriptReady=true;
+        content::check(state->cameraHost->cameraChanged,"Call mission.camera on start");
+        if(!state->script.seats.empty()) {
+            content::check(world.rangeActors,"Initial seats require actors");
+            startCrew(state->script,state->actors,state->vehicles,world);
+        }
+        events.sounds.clear();
+        events.lastAudio=-1;
+        events.fired=0;
+        soil={};
+    }
     float motor(float t) const {
-        float level=sequence.motor.value(t,spec.idle);
-        if(drive.samples.empty()) return level;
-        float revs=drive.samples[drive.tick(t)].rpm;
-        return level*(.55f+.45f*saturate(revs/spec.chassis->maxRpm));
+        if(!spec.chassis) return 0;
+        return sequence.motor.value(t,spec.idle)*(.55f+.45f*saturate(prop().rpm/spec.chassis->maxRpm));
     }
-    RenderFrame frame(float t,bool motion=true) {
-        float poseTime=motion?t:spec.stillTime;
-        auto eye=sequence.camera.at(poseTime);
-        view.passengerEye=eye.position;
-        view.yaw=eye.yaw; view.pitch=eye.pitch;
-        if(!revision || drive.tick(poseTime)!=lastTick || person) {
-            actors.clear();
-            parts.clear();
-            if(model) {
-                place(poseTime);
-                model->append(actors,prop,false,&parts);
-            }
-            if(person) {
-                auto k=sequence.person.at(poseTime);
-                infantry::Motion m{};
-                m.root=infantry::Frame{k.position}.turn(k.yaw);
-                m.breathing=std::sin(poseTime*2);
-                float step=std::sin(poseTime*6)*saturate(infantry::length(sequence.person.at(poseTime+.02f).position-k.position)*40);
-                for(int i:{0,1}) {
-                    float sign=i?1.f:-1.f;
-                    m.boots[i]=m.root.at({sign*.14f,.09f+std::max(0.f,sign*step)*.1f,sign*step*.31f});
-                }
-                auto pose=infantry::solvePose(m,{});
-                person->baseLayer(pose,actors);
-                infantry::appendSection(actors,person->sections[1],pose.chest);
-                infantry::appendSection(actors,person->sections[3],pose.head);
-            }
-            ++revision;
+    void advance(float t) {
+        auto target=int64_t(std::round(t*100));
+        if(target<state->contacts.tick) restart();
+        while(state->contacts.tick<target) {
+            auto first=state->contacts.total();
+            events.launch(spec.bursts,*state);
+            if(!state->tick(stage->world,stage->collision,{})) throw std::runtime_error("Background tick rejected");
+            events.impacts(state->contacts,first);
         }
-        auto sky=spec.sky;
-        sky.hour=std::fmod(sky.hour+poseTime*spec.mission->rate,24.f);
-        events.flow=sky.environment(&climate,eye.position,spec.art.wind);
-        auto& fx=events.sample(poseTime,prop);
-        float intensity=sequence.lamps.value(poseTime,1);
-        if(model && intensity>0 && spec.rear && spec.rear->enabled) {
-            float brake=drive.samples.empty()?0:drive.samples[lastTick].brake;
-            for(float sign:{-1.f,1.f})
-                fx.luminous(prop.body.pose.point({sign*spec.tail.x,spec.tail.y,spec.tail.z}),{},
-                            *spec.rear,intensity*std::lerp(1.f,spec.brakeGain,brake));
-        }
-        weather(fx,poseTime,motor(poseTime));
+        auto& camera=*state->cameraHost;
+        view.passengerEye={camera.x,camera.y,camera.z};
+        view.yaw=camera.yaw;
+        view.pitch=camera.pitch;
+    }
+    const island::Pages* stream(int w,int h) {
+        return &landscape->update(view.camera(),view.gaze(),view.earAxis(),float(w)/h,h/1.24f,
+            spec.art.landscapeRange,spec.art.landscapePixels,1,&state->soil,0);
+    }
+    RenderFrame frame(float t,bool motion=true,int w=1280,int h=720) {
+        if(!motion) t=state->contacts.tick*.01f;
+        advance(t);
+        auto& s=*state;
+        auto& fleet=s.vehicles;
+        auto eye=view.camera();
+        actors.clear();
+        parts.clear();
         Headlamps lamps;
-        if(model && intensity>0 && spec.headlights) {
-            lamps.add(prop);
-            if(lamps.count) lamps.vectors[0][3]*=intensity;
+        float power=sequence.lamps.value(t,1);
+        for(size_t i=0;i<fleet.size();++i) {
+            auto& v=fleet.at(i);
+            models[i].append(actors,v,false,&parts);
+            if(spec.headlights && power>0) lamps.add(v);
         }
-        sky.finish(fx,eye.position,sequence.light.value(poseTime,1),spec.shadows);
-        RenderFrame frame{view,{},score,false,false,0,0,actors,{},revision,0,fx,sky,lamps,parts};
-        frame.rigidRevision=revision;
-        return frame;
-    }
-    void weather(EffectFrame& fx,float time,float motor) {
-        if(climate.layout) fx.snowfall(climate,view.camera(),int(time*100),spec.flakes);
-        else fx.ambientSnow(view,time,spec.duration,spec.flakes);
-        auto frac=[](float v){return v-std::floor(v);};
-        float phase=time/spec.duration;
-        if(model && motor>0) for(int i=0;i<24;++i) {
-            float a=frac(phase*std::max(1.f,std::round(spec.duration*.41f))+i/24.f);
-            auto& origin=drive.samples.empty()?prop.body.pose:
-                drive.poses[drive.tick(time-a*.85f)*(1+prop.wheels.size())];
-            Vec p=origin.point(spec.exhaust)+events.flow*(a*.85f)+Vec{0,a*a*1.7f,0};
+        for(int i=0;i<int(lamps.count);++i) lamps.vectors[3*i][3]*=power;
+        if(people) for(auto& b:s.actors.view().bodies)
+            soldierModel(actors,b.role==infantry::Role::patrol?people->patrol:people->guard,b,s.inventory,people->body.undershirt);
+        // Older creator packages can still pose one decorative extra.
+        if(!sequence.person.keys.empty()) {
+            auto k=sequence.person.at(t);
+            infantry::Motion m{};
+            m.root=infantry::Frame{k.position}.turn(k.yaw);
+            m.breathing=std::sin(t*2);
+            float step=std::sin(t*6)*saturate(infantry::length(sequence.person.at(t+.02f).position-k.position)*40);
+            for(int i:{0,1}) {
+                float sign=i?1.f:-1.f;
+                m.boots[i]=m.root.at({sign*.14f,.09f+std::max(0.f,sign*step)*.1f,sign*step*.31f});
+            }
+            auto pose=infantry::solvePose(m,{});
+            people->guard.baseLayer(pose,actors);
+            infantry::appendSection(actors,people->guard.sections[1],pose.chest);
+            infantry::appendSection(actors,people->guard.sections[3],pose.head);
+        }
+        ++revision;
+        auto sky=spec.sky;
+        sky.hour=std::fmod(sky.hour+t*spec.mission->rate,24.f);
+        auto flow=sky.environment(&s.soil.weather,eye,spec.art.wind);
+        sky.waves={float(std::fmod(t*spec.art.ripple,2*std::numbers::pi)),spec.art.waterAbsorption,spec.art.foam};
+        auto primary=fleet.enabled?&prop():nullptr;
+        auto& fx=events.effects.update(s.contacts.view(),&stage->world.terrain,flow,s.objects,primary,fleet.others);
+        drawAir(fx,s.contacts.view(),eye,flow,primary,fleet.others);
+        s.flight.streaks([&](const Streak& r){fx.luminous(r.tip,r.segment,spec.art.emitters.round(r.profile),r.fade);});
+        if(primary && power>0 && spec.rear && spec.rear->enabled)
+            for(float sign:{-1.f,1.f})
+                fx.luminous(prop().body.pose.point({sign*spec.tail.x,spec.tail.y,spec.tail.z}),{},
+                            *spec.rear,power*std::lerp(1.f,spec.brakeGain,s.cameraHost->brake));
+        if(s.soil.weather.layout) fx.snowfall(s.soil.weather,eye,int(s.contacts.tick),spec.flakes);
+        else fx.ambientSnow(view,t,spec.duration,spec.flakes);
+        if(primary && primary->running) for(int i=0;i<24;++i) {
+            float a=std::fmod(t+i/24.f,1.f);
+            Vec p=primary->body.pose.point(spec.exhaust)+(flow-primary->body.velocity)*(a*.85f)+Vec{0,a*a*1.7f,0};
             float r=.11f+.55f*a;
-            fx.particles.push_back({p,{},{},{r,r,motor*.16f*(1-a)},{10,a,0}});
+            fx.particles.push_back({p,{},{},{r,r,motor(t)*.16f*(1-a)},{10,a,0}});
         }
+        sky.finish(fx,eye,sequence.light.value(t,1),spec.shadows);
+        soil.update(&s.soil,eye);
+        return {view,{},s.score,false,false,0,0,actors,{},revision,0,fx,sky,lamps,parts,soil.sections,0,
+                landscape?stream(w,h):nullptr,landscape?landscape->waiting():0,
+                landscape?&landscape->understory():nullptr,&s.soil,landscape?landscape->coverRevision():0,revision};
     }
 };
 }

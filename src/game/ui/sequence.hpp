@@ -1,5 +1,5 @@
-// Menu and creator playback sample the same package keys by time. No event
-// queues accumulate across loops, and no script runs in the frame loop.
+// Presentation envelopes follow live mission time. Hidden menus pause the
+// clock so returning never replays missed updates.
 #pragma once
 #include "../../range/content.hpp"
 
@@ -49,9 +49,9 @@ struct Path {
     }
     float value(float t,float fallback) const {return keys.empty()?fallback:saturate(at(t).position.x);}
 };
-// Only render envelopes and recorded camera samples survive preparation.
+// Render envelopes use the same clock as live script timers.
 struct PlaybackTracks {
-    Path camera,person,light,motor,wind,lamps;
+    Path person,light,motor,wind,lamps;
     PlaybackTracks(const content::Fields& tracks,float duration) {
         for(auto& [name,text]:tracks) {
             if(name=="person") person.load(text,duration);

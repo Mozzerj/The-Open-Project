@@ -10,7 +10,7 @@
 namespace top::range::shell {
 struct Preferences {
     std::string scene="random";
-    unsigned scale=83,fps=30,volume=30;
+    unsigned scale=83,fps=60,volume=30;
     bool live=true,motion=true;
     static constexpr std::array scales{50u,67u,83u,100u};
     static constexpr std::array rates{15u,24u,30u,60u,0u};
@@ -211,7 +211,7 @@ struct Background {
         if(resized || advance || dirty || motionChanged) {
             if(motionChanged || resized || (advance && last!=Time::time_point{})) {
                 double dt=last==Time::time_point{} ? 0 : std::chrono::duration<double>(now-last).count();
-                scene->render(dt,rw,rh,prefs.motion);
+                scene->render(std::min(dt,.05),rw,rh,prefs.motion);
             }
             if(advance || (resized && !browsing)) {
                 last=now;
@@ -226,9 +226,9 @@ struct Background {
             if(!audio) audio=std::make_unique<Audio>();
             auto& world=*scene->scene;
             BindingScope bind(world.pin);
-            auto t=prefs.motion?float(scene->clock.elapsed):world.spec.stillTime;
+            auto t=float(scene->clock.elapsed);
             world.events.play(audio->mixer,world.view,t,prefs.motion);
-            auto ears=spatialise(world.view,world.model?world.prop.body.pose.o:world.view.camera(),1.f);
+            auto ears=spatialise(world.view,world.spec.chassis?world.prop().body.pose.o:world.view.camera(),1.f);
             audio->stream([&](auto& block){
                 audio->mixer.mix(world.view,block);
                 bed.mix(block,world.sequence.wind.value(t,world.spec.wind),

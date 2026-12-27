@@ -710,7 +710,7 @@ struct CharacterProfile {
             auto mode=team.require(prefix+"behaviour");
             check(mode=="patrol" || mode=="guard" || mode=="casualty",team.id+" unknown behaviour "+mode);
             auto role=mode=="patrol"?Role::patrol:mode=="guard"?Role::guard:Role::casualty;
-            Vec feet{float(team.number(prefix+"x",-500,500)),0,float(team.number(prefix+"z",-500,500))};
+            Vec feet{float(team.number(prefix+"x",-100000,100000)),0,float(team.number(prefix+"z",-100000,100000))};
             if(team.values.contains(prefix+"y")) feet.y=float(team.number(prefix+"y",-100,500));
             float yaw=float(team.number(prefix+"yaw",-6.29,6.29));
             auto subject=faction(prefix+"faction");
@@ -901,7 +901,7 @@ struct Mission {
         if(mission.values.contains("snapshot_ticks")) snapshotTicks=mission.integer("snapshot_ticks",1,20);
         smoothingTicks=mission.values.contains("smoothing_ticks") ? mission.integer("smoothing_ticks",0,25) : snapshotTicks;
         if(mission.values.contains("predict_movement")) prediction=flag(mission,"predict_movement");
-        if(mission.values.contains("network_slots") && actors) {
+        if(!mission.get("network_slots").empty() && actors) {
             std::istringstream ids(mission.require("network_slots"));
             for(std::string token;ids>>token;) {
                 int id{};
@@ -1254,9 +1254,9 @@ struct Mission {
         }
         w.daylight={hour,rate,azimuth}; w.timeline=timeline; w.script=script;
     }
-    Snapshot resolve(float range=0) const {
+    Snapshot resolve(float range=0,const SessionAssets* presentation=nullptr) const {
         auto next=std::make_shared<Bindings>();
-        auto files=std::make_shared<SessionAssets>(paths);
+        auto files=std::make_shared<SessionAssets>(presentation?*presentation:paths);
         if(range>0) files->landscapeRange=range;
         next->packages=lock;
         next->assets=files;
@@ -1338,9 +1338,8 @@ struct Library {
                 if(r.values.contains("background") && flag(r,"background")) {
                     if(visuals) {
                         auto m=std::make_shared<Mission>(catalog,r,equipment,visuals);
-                        check(!m->campaignSlots && !m->actors && r.get("network_slots").empty() &&
-                              m->layout==Scene::Layout::track && m->fleet.size()<=1,
-                              id+" background requires a local track, at most one vehicle, no actors, network slots or saves");
+                        check(!m->campaignSlots && r.get("network_slots").empty() && m->script,
+                              id+" background requires a script and forbids network slots and saves");
                         m->lock=lock;
                         backgrounds.emplace(id,std::move(m));
                     }

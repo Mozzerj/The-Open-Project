@@ -109,6 +109,12 @@ constexpr char bootstrap[]=R"JS(
       values[key]=parse(copy);
       changed=true;
     },
+    seat(actor,vehicle,seat) { return present(actor,vehicle,seat,0); },
+    vehicleRoute(actor,points,speed,leader=0,gap=4) {
+      if (!Array.isArray(points) || !points.length || points.length>64 ||
+          !points.every(p=>Array.isArray(p) && p.length===2)) throw RangeError("Expected 1-64 [x,z] waypoints");
+      return present(actor,speed,leader,gap,...points.flat());
+    },
     camera(x,y,z,yaw,pitch) { return present(x,y,z,yaw,pitch); },
     drive(pedal,steer,brake) { return present(pedal,steer,brake); },
     onStart(fn) { add(events,{type:"start",fn}); },
@@ -243,8 +249,31 @@ struct MissionScript::Engine {
     const AirState* atmosphere{};
     std::vector<AirCommand>* pending{};
     PresentationInput* presentation{};
+    MissionScript* orders{};
     static JSValue present(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
-        auto p=static_cast<Engine*>(JS_GetContextOpaque(ctx))->presentation;
+        auto vm=static_cast<Engine*>(JS_GetContextOpaque(ctx));
+        if(vm->orders && argc>=4 && argc<=132 && argc%2==0) {
+            double a[132];
+            for(int i=0;i<argc;++i)
+                if(!JS_IsNumber(argv[i]) || JS_ToFloat64(ctx,a+i,argv[i])<0 || !std::isfinite(a[i]) || std::abs(a[i])>2147483647)
+                    return JS_ThrowRangeError(ctx,"Invalid crew or route value");
+            auto integer=[&](int i){return a[i]>=0 && a[i]==int(a[i]);};
+            if(!integer(0) || !a[0] || !integer(2)) return JS_ThrowRangeError(ctx,"Invalid roster ID or seat");
+            if(argc==4) {
+                if(!integer(1) || vm->orders->seats.size()>=256) return JS_ThrowRangeError(ctx,"Invalid vehicle placement");
+                vm->orders->seats.push_back({int(a[0]),int(a[1]),int(a[2])});
+            } else {
+                auto& drivers=vm->orders->drivers;
+                if(a[1]==0 || std::abs(a[1])>100 || a[2]==a[0] || a[3]<0 || a[3]>500 ||
+                   (drivers.size()>=256 && !drivers.contains(int(a[0])))) return JS_ThrowRangeError(ctx,"Invalid convoy order");
+                VehicleOrder order{int(a[2]),float(a[1]),float(a[3]),{}};
+                for(int i=4;i<argc;i+=2) order.path.points.emplace_back(float(a[i]),float(a[i+1]));
+                drivers[int(a[0])]=std::move(order);
+                vm->orders->changedRoutes=true;
+            }
+            return JS_UNDEFINED;
+        }
+        auto p=vm->presentation;
         if(!p || (argc!=3 && argc!=5)) return JS_ThrowTypeError(ctx,"Requires a background mission update");
         double v[5]{};
         for(int i=0;i<argc;++i)
@@ -254,7 +283,7 @@ struct MissionScript::Engine {
             if(!p->mounted) return JS_ThrowTypeError(ctx,"No vehicle in background mission");
             if((v[0]<0 && v[0]!=-1) || v[0]>1 || std::abs(v[1])>1 || v[2]<0 || v[2]>1)
                 return JS_ThrowRangeError(ctx,"Invalid pedal, steering or brake");
-            p->throttle=float(v[0]); p->steer=float(v[1]); p->brake=float(v[2]);
+            p->manual=true; p->throttle=float(v[0]); p->steer=float(v[1]); p->brake=float(v[2]);
         } else {
             if(std::abs(v[4])>1.55) return JS_ThrowRangeError(ctx,"Invalid camera pitch");
             p->x=float(v[0]); p->y=float(v[1]); p->z=float(v[2]);
@@ -387,12 +416,12 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     vm.deadline=Clock::now()+std::chrono::milliseconds(10);
     JSValue args[]={JS_NewFloat64(ctx,in.tick),JS_NewFloat64(ctx,in.x),JS_NewFloat64(ctx,in.y),
                     JS_NewFloat64(ctx,in.z),JS_NewInt32(ctx,in.score),JS_NewInt32(ctx,in.vehicle)};
-    vm.fleet=in.fleet;
+    changedRoutes=false; vm.orders=this; vm.fleet=in.fleet;
     vm.presentation=in.presentation;
     pendingAir.clear();
     vm.atmosphere=in.air; vm.pending=&pendingAir;
     Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,6,args)};
-    vm.fleet=nullptr;
+    vm.orders=nullptr; vm.fleet=nullptr;
     vm.presentation=nullptr;
     vm.atmosphere=nullptr; vm.pending=nullptr;
     if(JS_IsException(result.v)) vm.fail(program);
@@ -421,7 +450,7 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     int64_t count{};
     if(!JS_IsArray(batches.v) || JS_GetLength(ctx,batches.v,&count)<0 || count<0 || count>256)
         throw std::runtime_error("Invalid mission orders");
-    changedRoutes=count>0;
+    changedRoutes|=count>0;
     for(int64_t i=0;i<count;++i) {
         Value row{ctx,JS_GetPropertyUint32(ctx,batches.v,uint32_t(i))};
         int64_t n{};

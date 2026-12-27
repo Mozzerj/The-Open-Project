@@ -1,5 +1,44 @@
 # Development handover · 27 December 2026
 
+**Live menu missions.** The local host now runs the ordinary RangeState and
+QuickJS mission at 100 Hz. The default render rate is 60 FPS. Saved settings
+win. The Bothnia package supplies Winter Convoy alongside Winter Ambush.
+Build the game normally to include the baked Meridia survey. Choose Winter
+Convoy in Settings. See [creator notes](MENU_SCENES.md) for the script API.
+No background networking, campaign, recording or replay cache.
+
+**Coverage of the agreed 46 steps.** 1–5 cover baseline, permissions and
+lifetime. 6–12 cover map loading, camera and streaming. 13–19 cover fleet,
+crew and rendering. 20–27 cover infantry orders, drivers, braking and
+spacing. 28–33 cover damage, flight, lights, atmosphere and audio. 34–39
+cover live timing, pause, wrap, cancellation and handover. 40–46 cover the
+packaged example, diagnostics, parity, performance and platform checks.
+Windows hardware qualification remains open. Shared route orders follow
+authored waypoints. No automatic detour planner or tactical combat AI.
+The lead vehicle supplies the ambient engine bed and authored tail markers.
+The fallback still is inherited from Winter Ambush. Use per-package preview
+art to customise it.
+
+**Local checks.** Baseline 5dac7e6a, Linux EPYC 9V74 shared host, GCC -O1.
+Three runs of tests/live_convoy.cpp on staged Meridia advanced 2,100 ticks
+in 4.288, 4.305 and 4.970 seconds. Median run averaged 2.05 ms per tick.
+Peak process RSS 75.9 MiB for this simulation check, excluding the GPU.
+Eleven live impacts. The lead moved from Z −171 to roughly −160 then
+withdrew to −177. Checked seat occupancy, driver input priority, obstacle
+braking, patrol movement and loop reset. Package parity, creator and archive
+checks passed. Windows menu object cross-compiled with the existing Zig
+charconv declaration workaround. Native MSVC, Windows frame pacing,
+audio, long-running memory, pause and return from Play still need verification.
+
+Offscreen Vulkan on Mesa llvmpipe at 640×360 passed Winter Ambush
+cancellation, drive, flare, audio, motion, hover and repeat-image checks.
+The seven moving opening frames had median waited times of 208.10 ms
+before at 30 Hz simulation sampling and 208.22 ms live at 60 Hz sampling.
+Both submitted 436,934 triangles and 28 calls. This short software sample
+cannot establish an FPS gain or a hardware frame rate. The convoy at
+10 seconds submitted 832,446 triangles and 472 calls including night shadows.
+Check GPU cost under the flare on Windows in the next hardware batch.
+
 **Windows menu.** The former fixed canvas is removed. All shell pages share the main menu layout. Play and Content keep a paused background. Check LAN address entry, campaign slots, scrolling through enabled and disabled packages, loading cancellation and return from play on Windows. Selection requests a label update directly while Vulkan is visible. During loading and still playback a single buffered copy presents the picture and controls. Check rapid mouse and keyboard selection with Live scene on and off, including Motion off. Native Windows confirmation pending.
 
 **Background missions.** Winter Ambush uses the mission compiler, track world,

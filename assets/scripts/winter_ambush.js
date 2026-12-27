@@ -1,4 +1,4 @@
-// Winter Ambush runs through the normal mission timer queue at preparation.
+// Winter Ambush runs through the normal mission timer queue in live simulation.
 // The driver holds each input until the next command. Reverse uses the gearbox.
 mission.onStart(() => {
     mission.camera(-3.04, 1.49, 0, 0.13, -0.048);

@@ -299,9 +299,10 @@ struct RangeState {
     }
     MissionScript script;
     bool scriptReady=false;
-    MissionInput scriptInput() const {
+    std::optional<PresentationInput> cameraHost;
+    MissionInput scriptInput() {
         auto p=player.feet;
-        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air};
+        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr};
     }
     // Local preview stages a complete replacement VM before publishing a new generation.
     void reloadPreview(World& scene,std::shared_ptr<const MissionProgram> replacement) {
@@ -349,6 +350,7 @@ struct RangeState {
         return interceptPlayer(world,start,velocity,dir,block.distance<0 ? distance : block.distance);
     }
     bool interceptPlayer(const World& world,Vec start,Vec velocity,Vec dir,float limit,bool report=false) {
+        if(cameraHost) return false;
         if(limit<=0) return false;
         auto body=rescues.localBody(player,world,inventory,float(weapon.loading)/weapon.duration);
         float entry=limit;
@@ -552,10 +554,15 @@ struct RangeState {
         if(in.rescueDrill && world.injuryDrill && rescues.pairs.empty() && !(in.keys&reset))
             actors.rescueDrill(world,player);
         auto& merged=routeScratch.beginUse();
-        if(!script.routes.empty()) {
+        if(!script.seats.empty()) {
+            if(contacts.tick || !actors.active) throw std::runtime_error("seat requires active roster at mission start");
+            startCrew(script,actors,vehicles,world);
+        }
+        if(!script.routes.empty() || !script.drivers.empty()) {
             if(script.changedRoutes) validateRoutes(script,actors,world);
             merged.assign(orders.begin(),orders.end());
             steer(script,actors,merged);
+            if(!script.drivers.empty()) driveRoutes(script,actors,vehicles,geometry,objects,cameraHost?nullptr:&player,merged);
             orders=merged;
         }
         if(!(in.keys&reset)) reserve(world,geometry,in,orders);
@@ -591,7 +598,7 @@ struct RangeState {
         }
         if(vehicles.enabled && !(in.keys&reset)) {
             if(!paused) CrewStep{vehicles,world,geometry,player,health,actors,inventory,objects}.tick(
-                crewIndex,in,orders,vehicleObstacles.beginUse(),care.active() || inventory.work.active() || weapon.loading);
+                crewIndex,in,orders,vehicleObstacles.beginUse(),care.active() || inventory.work.active() || weapon.loading,cameraHost?&*cameraHost:nullptr,contacts.tick);
             for(auto& b:actors.view().bodies)
                 if(actors.motion(b.host).aboard()) in.toggleInfantry=false;
             for(int h:vehicles.truck.occupants) if(h && h!=Store::player) in.toggleInfantry=false;
@@ -621,7 +628,7 @@ struct RangeState {
             handling.control(m,host,intent);
             ObjectPhysics::leanOn(objects,m,intent);
         };
-        if(!actors.tick(world,player,in,mass,&inventory,orders,command,true)) return false;
+        if(!actors.tick(world,player,in,mass,&inventory,orders,command,true,!cameraHost)) return false;
         if(!(in.keys&reset) && (!paused || in.emergency || in.toggleInfantry)) rescue.finish();
         if(!(in.keys&reset))
             ObjectPhysics{objects,world,player,actors.view()}.advance(handling,actors.frozen);

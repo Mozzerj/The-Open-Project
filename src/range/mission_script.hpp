@@ -8,9 +8,10 @@
 #include <string>
 
 namespace top::range {
-// A recording host grants these controls for one mission dispatch only.
+// A live camera host grants these controls for one mission dispatch only.
 struct PresentationInput {
-    bool mounted{},cameraChanged{};
+    bool mounted{},cameraChanged{},manual{};
+    bool operator==(const PresentationInput&) const = default;
     float throttle{},steer{},brake=1,x{},y{},z{},yaw{},pitch{};
 };
 inline constexpr size_t maxProgressBytes=256*1024;
@@ -37,6 +38,18 @@ struct MissionScript {
         bool operator==(const Route&) const = default;
     };
     std::map<std::uint32_t,Route> routes;
+    struct VehicleOrder {
+        int leader{};
+        float speed{},gap{};
+        Route path;
+        bool operator==(const VehicleOrder&) const = default;
+    };
+    struct Seat {
+        int actor,vehicle,index;
+        bool operator==(const Seat&) const = default;
+    };
+    std::vector<Seat> seats;
+    std::map<int,VehicleOrder> drivers;
     bool changedRoutes=false;
     struct Engine;
     std::unique_ptr<Engine> engine;
@@ -54,7 +67,7 @@ struct MissionScript {
     MissionScript& operator=(MissionScript&&) noexcept;
     void advance(const MissionProgram&,MissionInput);
     bool operator==(const MissionScript& other) const {
-        return routes==other.routes && commands==other.commands && objective==other.objective && snapshot==other.snapshot;
+        return drivers==other.drivers && seats==other.seats && routes==other.routes && commands==other.commands && objective==other.objective && snapshot==other.snapshot;
     }
 };
 }

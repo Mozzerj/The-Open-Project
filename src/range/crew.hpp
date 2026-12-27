@@ -2,6 +2,7 @@
 // It uses actors.hpp to publish character poses, health and access after each tick.
 #pragma once
 #include "actors.hpp"
+#include "mission_script.hpp"
 #include "object_physics.hpp"
 #include "cabin.hpp"
 #include "recovery.hpp"
@@ -416,7 +417,7 @@ struct CrewStep {
         m.eye=.78f;
         m.grounded=true;
     }
-    void tick(CrewIndex& index,Input& in,std::span<const infantry::MotionOrder> orders,std::vector<Box>& obstacles,bool busy) {
+    void tick(CrewIndex& index,Input& in,std::span<const infantry::MotionOrder> orders,std::vector<Box>& obstacles,bool busy,const PresentationInput* camera=nullptr,int64_t tick=0) {
         auto& controls=physics.beginInputs();
         controls.resize(physics.size());
         index.build(physics.size(),actors,orders);
@@ -426,7 +427,15 @@ struct CrewStep {
             one.prepare(in,index,busy);
             controls[i]=one.pedals;
         }
-        if(!player.aboard()) obstacles.push_back({player.feet-Vec{.31f,0,.31f},player.feet+Vec{.31f,player.eye+.12f,.31f}});
+        if(camera && camera->manual && !physics.truck.driving.owner) {
+            auto& d=controls.front();
+            d.ignition=d.parking=tick==0;
+            d.reverse=camera->throttle<0;
+            d.throttle=std::max(0.f,camera->throttle);
+            d.steer=camera->steer;
+            d.brake=camera->brake;
+        }
+        if(!camera && !player.aboard()) obstacles.push_back({player.feet-Vec{.31f,0,.31f},player.feet+Vec{.31f,player.eye+.12f,.31f}});
         for(auto& b:actors.view().bodies) if(!actors.motion(b.host).aboard()) obstacles.push_back(b.hull);
         physics.advance(world,controls,obstacles);
         for(size_t i=0;i<controls.size();++i) crew(i).finish(index);

@@ -1,11 +1,29 @@
 # Menu scenes
 
+## Winter Convoy
+
+Choose Winter Convoy in Settings after building the game. The Bothnia
+package defines a 22-second scene on Meridia. Its [manifest](authoring/bothnia/package.json)
+inherits a map and the public background preset. Its [script](../assets/scripts/winter_convoy.js)
+places nine crew in two carriers and a utility vehicle, orders three foot
+patrols and reverses the convoy after incoming fire. Both stock examples use
+the threshold hull damage provider to keep the vehicles mobile. Select
+`provider.vehicle_damage` = `components` to let individual parts fail.
+
+The camera requests terrain through Landscape. This shot requests 650 m
+of visible scenery. Map collision, driving and AI use the full mission
+world independently of visual detail. The first visible pages get up to
+three seconds of warm-up on the existing loader. Remaining pages stream
+normally. The menu holds a single local RangeState. Each wrap creates a
+fresh state and VM, keeping immutable assets and the renderer. The loader
+and live scene retire before gameplay. There is no replay or replay cache.
+
 ## Winter Ambush
 
 The 20-second winter_track loop starts with the carrier behind the camera.
 It drives forwards past the viewer. The flare rises at 4.6 s, fire starts at
 6.59 s, braking starts at 6.85 s and reverse is requested at 10 s. The rear
-lights brighten under braking. The still uses the 8.19 s impact.
+lights brighten under braking. The fallback is a packaged still.
 
 The Windows player uses one full-window label layout for Home, Play, Content,
 Settings and Loading. Home and Settings can run over the live scene. Play
@@ -14,12 +32,13 @@ Loading uses the selected still once available, freeing the renderer for play.
 The still and live paths share typography, selection colours and input bounds.
 The separate Creator tool continues to open from Home.
 Settings saves the choice in background.ini. Defaults are a random enabled
-scene, live playback, motion on, 83% per dimension, 30 updates/s and 30%
+scene, live playback, motion on, 83% per dimension, 60 updates/s and 30%
 ambience. The sheet of controls stays at window resolution. Turn Live scene
-off for the still alone. Disable Motion to hold the authored still_s pose. The global
+off for the still alone. Disable Motion to hold the current live pose. The global
 mute also silences the menu. Returning from a browser resumes the same view. Switching scenes or launching a mission releases it.
-The local worker runs the mission script while recording. It never starts
-networking, a playable character, AI, a campaign or persistent storage.
+Only the loader prepares the first view. Normal live ticks run while visible.
+The UI caps elapsed time at 50 ms per update to avoid catch-up bursts.
+Saved rate choices take precedence. No network, campaign or progress writes.
 
 ## Authoring a background mission
 
@@ -53,34 +72,37 @@ scripts need migration. Inherit the new mission preset, move world properties
 to a world record, lighting to an environment and use mission callbacks for
 the camera and driver. The source files are never converted in place.
 
-- A mission with background enabled uses the ordinary loadout, character,
-  environment, world and script links. The browser lists it only as a
-  background. Disable campaign_slots, actors and network_slots. The first
-  supported world layout is track with zero or one vehicle. A playable mission
-  can use the same world. The local track is independent of Meridia.
-- Declare a loop of 1–60 seconds in loop_s. Optional record_s ends simulation
-  earlier and holds the last pose. Recording runs at 100 Hz with a five-second
-  worker budget for script and driving. Script modules, event handlers, timers
-  and limits use the regular MissionScript VM. Unsupported controls throw.
-  No AI routes, atmosphere commands, saved variables or gameplay orders.
-- Call mission.camera(x,y,z,yaw,pitch) on start. Coordinates use metres,
-  angles use radians. Further camera samples interpolate between timestamps.
-  Call mission.drive(pedal,steering,brake) to hold controls. Use 0–1 throttle
-  or −1 for reverse, −1 to 1 steering and 0–1 brake. Both methods require a
-  recording host. The vehicle starts with closed doors and the brake held.
-- The world selects the vehicle, X/Z spawn, yaw, vegetation, materials and road
-  profile. The road has 18 m of run-up behind the camera. Stay on the road.
-  The collision strip includes shoulders. Decorative rocks and trees lack
-  collision. Mud appearance alone does not create a deformable soil simulation.
-- The environment supplies exposure, azimuth, wind, cloud and snow. Calendar
-  profiles sample their initial conditions. The background does not advance
-  seasonal water storage. For fixed weather, snowflakes sets a repeating shower.
-  Optional track.light, track.lamps, track.motor and track.wind envelopes use
-  seconds and a fraction. Start at zero and increase up to 64 keys. track.person
-  uses seconds, XYZ, yaw and pitch for a presentation figure.
-- Link tail to a streak emitter. Set tail_x, tail_y, tail_z in local metres
-  mirrored at ±X and brake_gain from 1 to 10. Set exhaust_x, exhaust_y and
-  exhaust_z at the outlet. RPM scales the engine and exhaust envelope.
+- Set `background` to true, `campaign_slots` to false and `network_slots`
+  to an empty string. Choose a normal world, roster, environment and
+  script. A background stays out of Play. Use `actors` to enable its roster.
+- Set `loop_s` between 1 and 60. The sandbox uses normal 100 Hz mission
+  timers. Legacy `record_s` and `still_s` no longer control live playback.
+- Set `mission.camera(x,y,z,yaw,pitch)` on start. Coordinates are metres,
+  angles are radians. A later call cuts to the new pose. For a vehicle
+  without a driver use `mission.drive(pedal,steering,brake)` at start and
+  on changes. Use 0–1 throttle or −1 for reverse, −1 to 1 steering and
+  0–1 brake. Camera and direct drive require a background host.
+- Optional track.light, track.lamps, track.motor and track.wind use seconds
+  and a fraction. Start at zero and increase up to 64 keys. The older
+  track.person poses a decorative figure. Use roster IDs for actual AI.
+
+## Shared crew and route commands
+
+These commands work in normal missions and background missions. Use
+`mission.seat(actor, vehicle, seat)` at startup with a persistent roster ID
+and zero-based vehicle and seat indices. The primary vehicle comes first,
+followed by the sorted named placements. A duplicate or invalid seat fails.
+For later boarding use the normal character interactions.
+
+`mission.vehicleRoute(actor, [[x,z], ...], speed, leader = 0, gap = 4)`
+orders a driver along 1–64 local world points. Use signed target m/s,
+a leading driver's roster ID and clearance in metres. A new order replaces
+the previous route. Reverse uses the normal reverse pedal. The controller
+slows at the end and brakes for obstacles. The leader governs spacing.
+Each follower needs its own points. A missing leader stops the follower.
+Explicit controls take precedence. Use `mission.patrol`, `move` and `hold`
+for foot orders. These are waypoint controls with braking. They do not
+plan detours, navigate arbitrary road networks or choose combat targets.
 
 ## Timed lighting and fire
 
@@ -110,8 +132,8 @@ These fields use the same catalogue compiler as the stock scene.
   uses position and range. This is a distant-light approximation.
 - Each burst.* links a scene_burst. Use world x, y, z for the source,
   speed_mps for travel and a streak emitter for the tracer. Set tick to the
-  first target arrival and interval_ticks to the spacing. Both use 100 ticks/s.
-  Each XYZ triple in aim is a vehicle-local target in metres. Positive Z
+  first launch and interval_ticks to the spacing. Both use 100 ticks/s.
+  Optional vehicle selects a zero-based fleet index. Each XYZ triple in aim is a vehicle-local target in metres. Positive Z
   points forward. The regular projectile integrator tests the vehicle and road
   at 100 Hz until contact or expiry. Gravity and the body's actual movement
   can shift the hit time. Impacts emit sounds and effects without persistent
@@ -120,13 +142,12 @@ These fields use the same catalogue compiler as the stock scene.
   sound path. Zero disables the echo. The regular mixer handles stereo
   location, propagation delay, air absorption and impact sounds.
 - Up to eight groups of 32 shots are supported. Malformed coordinates,
-  incomplete triples and out-of-loop arrival times fail loading. Keep
+  incomplete triples and out-of-loop launch times fail loading. Keep
   simultaneous voices and lights within the mixer and renderer budgets.
   Leave time for the final sounds and trails before wrapping.
 
 Moving cameras, vehicles, people and changing lights require redraws.
-When the camera, vehicle, exposure and lighting settle the scene retains
-opaque colour and depth and updates only particles and resolve. A separate
+Hover changes can reuse the last full image between live frames. A separate
 composition pass combines the cached UI and background. The menu owns the
 device across sessions. Only one renderer uses it at a time. A still covers
 worker preparation and scene failure. Check build/menu.log for errors.
@@ -147,7 +168,7 @@ there is no stale frame on return. Try Play during preparation as well.
 For recovery set the fifth field of background.ini to 0 with the game closed.
 Disable a faulty local package through Content. Existing saves are unaffected.
 
-## Winter Ambush verification · 27 December 2026
+## Historical Winter Ambush verification before live simulation · 27 December 2026
 
 Use `build/menu_vulkan 1920 1 capture 0 5.85 6.84 8.05 8.19 12.3 19 20`
 to capture the loop in increasing time order. Frame numbers start at zero in

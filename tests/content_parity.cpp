@@ -164,12 +164,12 @@ int main() {
               demo.bursts[0].tick==1812 && demo.art.emitters.launches.size()==1,"Inherited menu events");
         backdrop::Scene preview(demo);
         {BindingScope scope(preview.pin); preview.frame(8.5f);}
-        check(preview.prop.body.pose.o.z<-10 && preview.drive.samples.size()==1601,"Mod drive recording");
+        check(preview.prop().body.pose.o.z<-10 && preview.state->contacts.tick==850,"Mod live driving");
         check(!library.missions.contains("copy.preview"),"Background visible in Play");
         backdrop::Scene parked({library,"copy.park"});
         {BindingScope scope(parked.pin); parked.frame(8.5f);}
-        check(parked.prop.body.pose.o.z>8 && parked.view.camera().x==2,"Package override ignored");
-        for(auto code:{"mission.drive(2,0,0)","mission.drive(0,0,-1)","mission.camera(0,0,0,0,8)"}) {
+        check(parked.prop().body.pose.o.z>8 && parked.view.camera().x==2,"Package override ignored");
+        for(auto code:{"mission.drive(2,0,0)","mission.drive(0,0,-1)","mission.camera(0,0,0,0,8)","mission.seat(-1,0,0)","mission.vehicleRoute(1,[],3)","mission.vehicleRoute(1,[[0,0]],3,1)"}) {
             PresentationInput target{};
             target.mounted=true;
             bool rejected=false;

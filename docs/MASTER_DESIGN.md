@@ -19,8 +19,7 @@ A fixed camera is the default. Allow authored movement and a motion switch.
 Continue behind small pages, pause behind large browsers and when inactive.
 Compile backgrounds as local missions with the same public packages,
 world builders, mission scripting runtime, environment, vehicle solver and
-projectile queries as gameplay. Record only what presentation needs, release
-the simulation before playback and retire the recorder before launch.
+projectile queries as gameplay. Run live at a default 60 FPS render target with normal fixed simulation ticks. Stream actual maps around the camera. Share roster, crew, route and convoy orders with playable missions. Suspend hidden scenes and retire them before launch. Never record or cache replays for menu use.
 Keep backgrounds out of Play, multiplayer, campaigns and persistent state. The first [live composition](MENU_SCENES.md) is Winter Ambush.
 Use a fixed roadside view of a blue-grey winter night. The carrier passes
 from behind the camera towards the bend under headlights. A distant white
