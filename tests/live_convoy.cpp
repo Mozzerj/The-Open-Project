@@ -12,6 +12,10 @@ int main() try {
     check(scene.landscape && !library.missions.contains(scene.spec.id),"Expected a streamed local mission");
     auto& s=*scene.state;
     check(s.vehicles.size()==2 && !s.actors.active && s.actors.size()==0,"Expected two uncrewed vehicles");
+    auto dusk=scene.frame(0).lighting;
+    float fraction=.5f-.5f*infantry::dot(dusk.moon.direction,dusk.moon.toSun);
+    check(dusk.sunlight().y<0 && dusk.lunarShadows() && fraction>.6f && fraction<.9f,
+          "Expected the convoy under a partial moon");
     Mixer mixer;
     Mixer::Block audio{};
     unsigned reports=0;

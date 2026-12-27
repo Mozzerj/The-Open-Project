@@ -205,7 +205,7 @@ struct Scene {
         ++revision;
         auto sky=spec.sky;
         sky.hour=std::fmod(sky.hour+t*spec.mission->rate,24.f);
-        auto flow=sky.environment(&s.soil.weather,eye,spec.art.wind);
+        auto flow=sky.environment(&s.soil.weather,eye,spec.art.wind,s.contacts.tick+s.soil.environmentTicks,spec.art.overcast);
         sky.waves={float(std::fmod(t*spec.art.ripple,2*std::numbers::pi)),spec.art.waterAbsorption,spec.art.foam};
         auto primary=fleet.enabled?&prop():nullptr;
         auto& fx=events.effects.update(s.contacts.view(),&stage->world.terrain,flow,s.objects,primary,fleet.others);

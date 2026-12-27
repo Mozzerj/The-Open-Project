@@ -529,7 +529,7 @@ public:
             BindBuffer(0x8892,treeLocations[i]);
             BufferData(0x8892,bytes,data,0x88E0);
         });
-        Vec sun=frame.lighting.sunlight();
+        Vec sun=frame.lighting.caster();
         Uniform1f(GetUniformLocation(program,"overcast"),assets().overcast);
         Uniform1f(GetUniformLocation(program,"sceneExposure"),frame.lighting.exposure);
         auto waves=frame.lighting.waves;
@@ -553,7 +553,8 @@ public:
         Regions maps=regions(at,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         bool refresh=counters.landscapeUpload || upload || present!=movingShadow || cachedSun!=sun || coverChanged;
-        if(refresh || cachedMaps!=maps) {
+        if(sun.y<=0) cachedSun={};
+        else if(refresh || cachedMaps!=maps) {
             auto previous=cachedMaps;
             movingShadow=present;
             cachedSun=sun;
@@ -564,7 +565,7 @@ public:
             Viewport(0,0,resolution,resolution);
             Enable(depth_test);
             Uniform1i(mode,0);
-            for(int i=0;i<2;++i) {
+            for(int i=0;i<(frame.lighting.lunarShadows()?1:2);++i) {
                 // The reference path does not retain plant or terrain caster lists.
                 if(!refresh && !forest && scenery.empty() && previous[i]==maps[i]) continue;
                 ++workStats.shadowLayers;
@@ -585,6 +586,17 @@ public:
                 }
             }
         }
+        const auto& moon=frame.lighting.moon;
+        auto vector=[&](const char* name,Vec d,float intensity){
+            float value[]={d.x,d.y,d.z,intensity};
+            Uniform4fv(GetUniformLocation(program,name),1,value);
+        };
+        vector("lunar",moon.direction,moon.light);
+        vector("phaseSun",moon.toSun,moon.disc);
+        auto flare=frame.lighting.nightCaster;
+        Uniform3f(GetUniformLocation(program,"nightCaster"),flare.x,flare.y,flare.z);
+        sun=frame.lighting.sunlight();
+        Uniform3f(GetUniformLocation(program,"sun"),sun.x,sun.y,sun.z);
         BindTexture(layers,shadow);
         beginScene(width,height);
         auto axis=p.earAxis();

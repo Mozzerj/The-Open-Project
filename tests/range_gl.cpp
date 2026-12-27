@@ -139,16 +139,41 @@ int main(int argc,char** argv) try {
         b.body.pose.o={4,.7f,22};
         a.body.pose=a.body.pose.turn(infantry::pi);
         b.body.pose=b.body.pose.turn(infantry::pi);
-        auto sample=[&](bool one,bool two) {
+        auto sample=[&](bool one,bool two,Moon moon={}) {
             a.running=one;
             b.running=two;
             RenderFrame view{observer,{},score,false,false,0,-1,{},{},1,0,fx,{0}};
+            view.lighting.moon=moon;
             view.lamps.add(a);
             view.lamps.add(b);
             lights.draw(view,640,360);
             return lights.capture(640,360);
         };
         auto off=sample(false,false),first=sample(true,false),second=sample(false,true),both=sample(true,true);
+        Climate baltic;
+        baltic.latitude=60.2f;
+        baltic.longitude=20.4f;
+        baltic.clock={2028,1,11,21,1};
+        auto full=Moon::sample(baltic,0,0,0);
+        auto cloud=Moon::sample(baltic,0,0,1);
+        CHECK(full.light>.7f && cloud.light<.05f);
+        CHECK(Moon::sample(baltic,1,0,0).direction!=full.direction);
+        CHECK(Moon::sample(baltic,24,0,0).direction!=full.direction);
+        auto moonlit=sample(false,false,full);
+        baltic.clock.day=18;
+        auto down=Moon::sample(baltic,0,0,0);
+        CHECK(down.direction.y<0 && !down.light && !down.disc);
+        CHECK(off==sample(false,false,down));
+        baltic.clock.day=26;
+        CHECK(!Moon::sample(baltic,0,0,0).light);
+        // Probe the floor away from HUD, sights and the horizon.
+        int bright=0;
+        for(int y=140;y<220;++y) for(int x=200;x<280;++x) {
+            auto i=4*(y*640+x);
+            if(moonlit[i]>off[i]+10) ++bright;
+            CHECK(!off[i] && !off[i+1] && !off[i+2]);
+        }
+        CHECK(bright>5000);
         int leftGain=0,rightGain=0;
         for(size_t i=0;i<off.size();i+=4) {
             if(both[i]>second[i]+10 && first[i]>off[i]+10) ++leftGain;
@@ -166,7 +191,12 @@ int main(int argc,char** argv) try {
         };
         render();
         CHECK(!workStats.shadowLayers);
-        // At midnight neither cascade is sampled. Exercise light arrival,
+        test.lighting.moon=full;
+        render();
+        CHECK(workStats.shadowLayers==1);
+        render();
+        CHECK(!workStats.shadowLayers);
+        // At midnight neither cascade is sampled without a light. Exercise light arrival,
         // reuse, departure and the return to normal daylight independently.
         test.lighting.nightCaster=infantry::unit(Vec{1,2,-3});
         render();
@@ -174,6 +204,9 @@ int main(int argc,char** argv) try {
         render();
         CHECK(!workStats.shadowLayers);
         test.lighting.nightCaster={};
+        render();
+        CHECK(workStats.shadowLayers==1);
+        test.lighting.moon={};
         ++test.actorRevision;
         render();
         CHECK(!workStats.shadowLayers);

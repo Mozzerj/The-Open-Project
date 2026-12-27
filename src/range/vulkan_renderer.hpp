@@ -518,6 +518,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                     casts(key,shadowEye,i)!=casts(key,u.eye,i)) {dirty[i]=true;break;}
         }
         shadowEye=u.eye;
+        if(f.lighting.lunarShadows()) dirty[1]=false;
         if(!dirty[0] && !dirty[1]) { mark(); mark(); return; }
         lastMaps=maps;
         lastSun=u.sun;
@@ -671,6 +672,9 @@ public:
         u.rightDir=p.earAxis();
         u.forwardDir=p.gaze();
         u.aspect=float(width)/height;
+        const auto& moon=f.lighting.moon;
+        u.lunar={moon.direction.x,moon.direction.y,moon.direction.z,moon.light};
+        u.phaseSun={moon.toSun.x,moon.toSun.y,moon.toSun.z,moon.disc};
         u.nightCaster=f.lighting.nightCaster;
         u.sun=f.lighting.caster();
         u.sceneExposure=f.lighting.exposure;
@@ -705,7 +709,7 @@ public:
         u.status={float(gun.ammo),float(gun.reserve),gun.fittings.reflex ? 1.f:0.f};
         lights(f.fx);
         sunlight(f,rigidMoved);
-        if(u.nightCaster.y>0) u.sun=f.lighting.sunlight();
+        if(u.nightCaster.y>0 || moon.light>0) u.sun=f.lighting.sunlight();
         u.hotZone=f.fx.hot;
         u.heatTime=f.fx.clock*.01f;
         if(f.fx.soft) smoke.build(f.fx.particles,p.camera());

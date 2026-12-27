@@ -140,6 +140,7 @@ void main(){
         passCoord=vec3(uv,0.);
         vec3 local;
         if(mode==6){
+            surfaceDetail.xyz=centre;
             if(style.x==13.){
                 // Tangent-plane puncture. Keep the dark centre and chipped edge
                 // in world space even when the camera changes projection.
@@ -426,6 +427,8 @@ uniform float rutFill;
 uniform float grainStrength;
 uniform vec4 canopySky[32];
 uniform float overcast;
+uniform vec4 lunar;
+uniform vec4 phaseSun;
 uniform vec3 waves;
 uniform vec4 seasonData[24];
 vec4 seasonSample(ivec2 cell) {
@@ -461,12 +464,15 @@ vec3 sunlight(){
     return vec3(1.22,1.20,1.18)*exp(-vec3(.066,.12,.20)/max(.033,sun.y))
            *smoothstep(0.,.055,sun.y);
 }
+vec3 keyDirection(){return lunar.w>0. ? lunar.xyz : sun;}
+vec3 keyLight(){return lunar.w>0. ? vec3(.052,.061,.081)*lunar.w : sunlight();}
+float skyGain(){return smoothstep(-.24,-.08,sun.y);}
 vec3 horizon(){
-    return mix(vec3(.012,.018,.035),vec3(.61,.70,.80),smoothstep(-.13,.45,sun.y))
-           +vec3(.39,.15,.044)*exp(-abs(sun.y)*10.);
+    return vec3(.009,.012,.021)*lunar.w+skyGain()*(mix(vec3(.012,.018,.035),vec3(.61,.70,.80),smoothstep(-.13,.45,sun.y))
+           +vec3(.39,.15,.044)*exp(-abs(sun.y)*10.));
 }
 vec3 zenith(){
-    return mix(vec3(.003,.006,.016),vec3(.092,.26,.53),smoothstep(-.12,.56,sun.y));
+    return vec3(.003,.005,.011)*lunar.w+skyGain()*mix(vec3(.003,.006,.016),vec3(.092,.26,.53),smoothstep(-.12,.56,sun.y));
 }
 float phase(float mu){
     const float g=.76;
@@ -477,7 +483,16 @@ vec3 sky(vec3 r){
     vec3 rayleigh=zenith()*(.75+.75*mu*mu);
     vec3 air=mix(horizon(),rayleigh,1.-exp(-max(0.,r.y)*4.));
     vec3 clearSky=air+sunlight()*(.037*phase(mu)+12.*smoothstep(.999975,.999995,mu));
-    if(overcast<=0.) return clearSky;
+    // Shade a small sphere facing the astronomical sun. Its dark side
+    // receives no light. The disc and directional shadows share one vector.
+    if(phaseSun.w>0. && r.y>0. && dot(r,lunar.xyz)>.99997){
+        vec3 offset=(r-lunar.xyz)/.00455;
+        float rr=dot(offset,offset);
+        vec3 normal=offset-lunar.xyz*sqrt(max(0.,1.-rr));
+        clearSky+=vec3(.86,.9,1.)*phaseSun.w*(1.-smoothstep(.8,1.2,rr))
+                  *smoothstep(-.05,.05,dot(normal,phaseSun.xyz));
+    }
+    if(overcast<=0. || sun.y<=-.03) return clearSky;
     // World-direction cloud deck. Fade octaves near the horizon to avoid shimmer.
     vec2 q=3.5*r.xz/max(.065,r.y+.12);
     float cloud=.54*noise(q)+.27*noise(q*2.03)+.13*noise(q*4.1)+.06*noise(q*8.2);
@@ -491,12 +506,12 @@ vec3 indirect(vec3 n){
     // Open sky illuminates the top hemisphere. Vertical faces also
     // see bright sky near the horizon, even on the shaded side.
     vec3 upper=.52*horizon()+.48*zenith();
-    vec3 lower=(upper+sunlight()*max(0.,sun.y))*vec3(.28,.25,.22);
+    vec3 lower=(upper+keyLight()*max(0.,keyDirection().y))*vec3(.28,.25,.22);
     vec3 side=.5*lower+.5*horizon();
     return mix(side,n.y>0. ? upper : lower,abs(n.y));
 }
 uniform vec3 nightCaster;
-vec3 shadowDirection(){return nightCaster.y>0. ? nightCaster : sun;}
+vec3 shadowDirection(){return nightCaster.y>0. ? nightCaster : keyDirection();}
 vec3 projectSun(vec3 point,int k){
     vec3 sx=normalize(cross(vec3(0,1,0),shadowDirection())),sy=cross(shadowDirection(),sx);
     vec2 uv=vec2(dot(point,sx),dot(point,sy));
@@ -523,6 +538,8 @@ float visibility(vec3 world,vec3 n,float nd){
     float fade=border(a);
     float nearLight=fade<1. ? filtered(a,0,n,nd) : 1.;
     if(fade==0.) return nearLight;
+    // Lunar contrast is low. Fade out the near map instead of drawing a far cascade.
+    if(lunar.w>0. && nightCaster.y<=0.) return mix(nearLight,1.,fade);
     vec3 b=projectSun(world,1);
     float edge=border(b);
     float farLight=edge<1. ? mix(filtered(b,1,n,nd),1.,edge) : 1.;
@@ -871,7 +888,20 @@ void main(){
         if(r>1.) discard;
         if(kind==9 || kind==10){
             float a=(1.-smoothstep(.16,1.,r))*passCoord.z;
-            outputColour=vec4(kind==9 ? vec3(.91,.95,1.) : vec3(.24,.275,.30),a);
+            vec3 world=surfaceDetail.xyz;
+            float gain=skyGain()+.22*lunar.w;
+            if(gain<1.){
+                for(int i=0;i<lightCount;++i){
+                    vec3 d=ignition[i].xyz-world;
+                    gain+=ignition[i].w/(1.+.115*dot(d,d));
+                }
+                for(int i=0;i<lampCount;++i){
+                    vec4 left=lampData[3*i],right=lampData[3*i+1],axis=lampData[3*i+2];
+                    vec3 d=world-.5*(left.xyz+right.xyz);
+                    gain+=left.w*smoothstep(right.w,axis.w,dot(d,axis.xyz)*inversesqrt(.001+dot(d,d)))/(9.+dot(d,d));
+                }
+            }
+            outputColour=vec4((kind==9 ? vec3(.91,.95,1.) : vec3(.24,.275,.30))*min(1.,gain),a);
             return;
         }
         float age=particleInfo.x;
@@ -1370,17 +1400,17 @@ void main(){
             float snow=smoothstep(.40,.76,grain.a)*(kind>=43 ? .36 : smoothstep(.16,.8,n.y));
             if(seasonal) snow*=foliageSnow>=0. ? foliageSnow : min(1.,surfaceWeather(world.xz).y);
             albedo=mix(albedo,vec3(.80,.87,.91)*surfaceDetail.w,snow);
-            transmission=.27*(1.-snow)*max(0.,-dot(n,sun));
+            transmission=.27*(1.-snow)*max(0.,-dot(n,keyDirection()));
             albedo*=vec3(.96,1.04,1.02);
         }
     }
-    float nd=max(0.,dot(n,sun));
+    float nd=max(0.,dot(n,keyDirection()));
     float lit=nightCaster.y>0. ? 0. : visibility(world,n,nd);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);
     vec3 base=linearColour(albedo);
     vec3 viewDir=normalize(view);
-    vec3 c=base*(ambient+transmission*sunlight()*lit)+reflectance(base,n,viewDir,sun)*sunlight()*lit;
+    vec3 c=base*(ambient+transmission*keyLight()*lit)+reflectance(base,n,viewDir,keyDirection())*keyLight()*lit;
     for(int i=0;i<lampCount;++i){
         vec3 lampLeft=lampData[i*3].xyz,lampRight=lampData[i*3+1].xyz,lampAxis=lampData[i*3+2].xyz;
         vec3 profile=vec3(lampData[i*3].w,lampData[i*3+1].w,lampData[i*3+2].w);
@@ -1462,7 +1492,7 @@ void main(){
         c=mix(c,reflected,puddle*fresnel);
     }
     if(kind==37) c=mix(c,sky(reflect(-normalize(view),n)),.28);
-    if(kind==4) c=mix(base,sky(reflect(-normalize(view),n)),.39);
+    if(kind==4) c=mix(c,sky(reflect(-normalize(view),n)),.39);
 
     for(int i=0;i<lightCount;++i){
         vec3 delta=ignition[i].xyz-world;

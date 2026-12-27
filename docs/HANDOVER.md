@@ -1,5 +1,25 @@
 # Development handover · 27 December 2026
 
+**Lunar lighting.** Both renderers and live missions use the same lunar
+sample. The mission calendar and coordinates drive direction and phase.
+Weather attenuates the light. See docs/MENU_SCENES.md for package fields.
+The sun still follows the established seasonal gameplay schedule. Calendar-free
+environments have no moon and lose the former blue night floor. Check old night
+missions for deliberate light sources. Lunar shading uses the near cascade
+only. While a dominant flare owns the maps it replaces direct lunar lighting
+and the sky keeps its lunar contribution.
+
+Linux llvmpipe, staged Meridia Winter Convoy, 480×270, frame four before the
+flare. Prior unshadowed night at 55911cd used 167,157 triangles and 151 calls.
+The initial two-cascade version used 463,539 and 409. Near-only uses 280,929
+and 227. Flare-lit work at 2.49 s stayed at 509,554 and 446. No Windows
+frame-rate qualification yet. With the final software renderer, frames 2–17
+before the flare took median 80.5 ms (maximum 165.7) with the moon below
+the horizon and 138.8 ms (maximum 183.0) under the partial moon. This short
+CPU render measures the added work, not target GPU timing.
+Controlled road probes measured red 0 in
+darkness and 171 with headlights in both renderers.
+
 **Winter Convoy rear view.** The default 13-second Meridia loop now runs two
 BTR-80s under forward drive with no infantry. The background script selects
 each vehicle by placement index. Four off-screen bursts use the shared

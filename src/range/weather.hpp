@@ -33,6 +33,7 @@ struct Front {
 };
 struct Climate {
     Calendar clock;
+    float latitude{},longitude{},moonGain=1;
     int side=16,peakDay=205;
     float mean=5,annual=13,daily=3,lapse=.0065f,gradient{},breezeX{},breezeZ{};
     float interception=1,capacity=60,infiltration=6,drain=.6f,evaporation=.15f,pool=12;

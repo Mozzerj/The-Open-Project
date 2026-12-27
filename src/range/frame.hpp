@@ -7,6 +7,7 @@
 #include "landscape.hpp"
 #include "score.hpp"
 #include "soil_view.hpp"
+#include "moon.hpp"
 
 namespace top::range {
 enum class ParticleKind { dust=1, smoke, spray, clod, flash, spark, mark, soil, luminous=11, trail=12, volume=14 };
@@ -192,11 +193,20 @@ struct Lighting {
     }
     // At night a distant light may borrow the idle directional shadow maps.
     Vec nightCaster{};
-    Vec environment(const Weather* weather,Vec eye,Vec wind) {
+    Moon moon{};
+    Vec environment(const Weather* weather,Vec eye,Vec wind,std::int64_t ticks=0,float cover=0) {
+        moon={};
         if(!weather || !weather->layout) return wind;
         conditions(*weather);
         auto air=weather->air(eye.x,eye.z);
         exposure*=1-.2f*air.cloud;
+        const auto& m=*weather->layout;
+        float dusk=saturate(-sunlight().y*12);
+        if(dusk>0 && m.moonGain>0) {
+            moon=Moon::sample(m,m.clock.elapsed(ticks),azimuth,std::max(cover,air.cloud));
+            moon.light*=dusk;
+            moon.disc*=dusk;
+        }
         return {air.windX,0,air.windZ};
     }
     // Slot zero owns the directional shadow map on nights with a dominant flare.
@@ -210,7 +220,8 @@ struct Lighting {
         if(first.point==fx.brightestFlare.point && d.y>0 && d.x*d.x+d.z*d.z>.01f)
             nightCaster=infantry::unit(d);
     }
-    Vec caster() const { return nightCaster.y>0 ? nightCaster : sunlight(); }
+    bool lunarShadows() const { return nightCaster.y<=0 && moon.light>0; }
+    Vec caster() const { return lunarShadows() ? moon.direction : nightCaster.y>0 ? nightCaster : sunlight(); }
     Vec sunlight() const {
         float a=(hour-12)*infantry::pi/12;
         Vec s=infantry::unit(Vec{-.74f,.68f,.38f}*std::cos(a)+Vec{-.38f,0,-.74f}*std::sin(a));

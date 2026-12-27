@@ -6,7 +6,7 @@
     "column": {"preset":"bothnia.world","view_m":650,
                "vehicle_z":-178,"vehicle_yaw":3.14159,
                "vehicle.01.definition":"core.carrier","vehicle.01.z":-165,"vehicle.01.yaw":3.14159},
-    "night":{"preset":"bothnia.maritime","exposure":1.74,"overcast":0.45,"snowflakes":650},
+    "night":{"preset":"bothnia.maritime","calendar_day":7,"exposure":1.74,"overcast":0.45,"snowflakes":650},
     "reports":{"preset":"core.levels","ring":0.46,"thud":0.62},
     "signal":{"preset":"core.road_flare","position_x":7,"position_z":-182,"tick":90},
     "belt_tracer":{"preset":"core.night_round","radius_m":0.017,"shutter_s":0.012,"radiance":19},
@@ -49,6 +49,7 @@
               "habitat.g":"bothnia.shingle","habitat.h":"bothnia.headland","habitat.i":"bothnia.bay"},
     "maritime": {
       "preset":"core.winter", "overcast":1, "azimuth_rad":-1.20, "storm_visibility_m":790, "exposure":1.16, "snowflakes":1800,
+      "latitude_deg":60.2,"longitude_deg":20.4,"moon_gain":1,
       "calendar_year":2028, "calendar_month":1, "calendar_day":23,
       "weather_side":12, "warmest_day":202, "daylight_swing_h":6.5,
       "mean_c":5, "annual_c":12, "diurnal_c":4.5, "south_c":1.8, "lapse_c_m":0.0065,

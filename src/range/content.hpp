@@ -947,7 +947,12 @@ struct Mission {
             soil.grip*=1-.2f*rain;
         }
         paths.wind={float(sky.number("wind_x",-100,100)),0,float(sky.number("wind_z",-100,100))};
+        check(sky.values.contains("calendar_year") || (!sky.values.contains("latitude_deg") &&
+              !sky.values.contains("longitude_deg") && !sky.values.contains("moon_gain")),id+" lunar settings require calendar_year");
         if(sky.values.contains("calendar_year")) {
+            setting(sky,"latitude_deg",climate.latitude,-90,90);
+            setting(sky,"longitude_deg",climate.longitude,-180,180);
+            setting(sky,"moon_gain",climate.moonGain,0,4);
             auto& m=climate;
             m.clock={sky.integer("calendar_year",1900,9900),sky.integer("calendar_month",1,12),
                      sky.integer("calendar_day",1,31),hour,rate};

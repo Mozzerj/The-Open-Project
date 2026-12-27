@@ -1,5 +1,30 @@
 # Menu scenes
 
+## Night lighting
+
+Use the same environment definition as a playable mission. Set `calendar_year`,
+`calendar_month` and `calendar_day` for lunar motion. Mission `hour` is local
+mean solar time. `hours_per_second` advances the calendar, including across
+midnight. Zero holds the sky still. Without a calendar the moon is absent.
+
+| Environment field | Range | Default |
+| --- | --- | --- |
+| `latitude_deg` | −90 to 90, north positive | 0 |
+| `longitude_deg` | −180 to 180, east positive | 0 |
+| `moon_gain` | 0 to 4, zero disables the moon | 1 |
+
+These fields require a calendar. `azimuth_rad` rotates the sky relative to
+the map. The brighter the lunar phase and the higher its altitude, the
+stronger the light. The greater of environment overcast and local front
+cover attenuates it. The existing seasonal daylight schedule still governs
+twilight. The lunar orbit is an approximation for gameplay.
+
+Winter Convoy inherits Bothnia’s 60.2° N, 20.4° E location. Its January 7
+evening uses a waxing moon. Set the date to January 18 at the same hour
+in a local copy to compare a moon below the horizon. Headlights and flares
+remain independent of the moon.
+
+
 ## Winter Convoy
 
 Winter Convoy is the default after building the game. The Bothnia

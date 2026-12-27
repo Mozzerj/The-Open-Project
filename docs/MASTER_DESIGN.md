@@ -441,6 +441,8 @@ Interpolate terrain lighting across shared height samples, including wheel cuts.
 
 Exclude automatic eye adaptation. Keep ordinary camera exposure stable when moving between rooms and outdoors or looking towards a bright sky. Looking away from a light must not trigger a delayed change in brightness. Preserve real changes from weather, time of day, lamps and equipment. Keep night dark and interiors readable through deliberate lighting.
 
+After twilight, remove the ambient brightness floor. Derive lunar phase, direction and rise and set from the mission calendar, geographic coordinates and local solar time. Attenuate moonlight through cloud. A new moon or one below the horizon leaves unlit ground black. Keep artificial lights independent. Use the same sky, directional shadows and fixed exposure in missions, live backgrounds and optics. A dominant flare can take over the existing shadow maps.
+
 ### 11.2 Volumetrics, weathering and fairness
 
 Volumetric atmosphere, fog, clouds and dense smoke are required. Scale sampling, resolution and cosmetic detail. Keep atmospheric conditions, visible depth and obstruction consistent with §8.6. Preserve meaningful vegetation, shadows, darkness, smoke and other concealment across quality presets. A graphics setting cannot expose a concealed player. Research and measure approximations before choosing techniques.

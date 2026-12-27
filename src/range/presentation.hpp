@@ -229,9 +229,10 @@ public:
             count=Headlamps::capacity;
         }
         for(size_t i=0;i<count;++i) lamps.add(*sources[i].car);
-        Vec flow=lighting.environment(soil?&soil->weather:nullptr,eye,assets().wind);
-        lighting.waves={float(std::fmod(contacts.tick*.01*assets().ripple,2*std::numbers::pi)),assets().waterAbsorption,assets().foam};
         lighting.azimuth=world.daylight.azimuth;
+        Vec flow=lighting.environment(soil?&soil->weather:nullptr,eye,assets().wind,
+                                      contacts.tick+(soil?soil->environmentTicks:0),assets().overcast);
+        lighting.waves={float(std::fmod(contacts.tick*.01*assets().ripple,2*std::numbers::pi)),assets().waterAbsorption,assets().foam};
         const island::Pages* scenery=nullptr;
         if(landscape) {
             float zoom=p.observing ? Player::zoom : 1+p.sightAlignment()*.55f;

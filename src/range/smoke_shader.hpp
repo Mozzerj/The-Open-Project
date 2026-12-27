@@ -32,9 +32,9 @@ vec4 plume(){
     }
     float opacity=1.-exp(-tau*(1.+max(0.,eddy)));
     vec3 offset=(pos-eye-surfaceNormal)/surfaceDetail.xyz;
-    float cover=max(0.,1.-dot(offset,sun));
+    float cover=max(0.,1.-dot(offset,keyDirection()));
     float direct=exp(-cover*surfaceDetail.w*.67);
-    vec3 lit=indirect(vec3(0.,.5,0.))*.7+sunlight()*direct;
+    vec3 lit=indirect(vec3(0.,.5,0.))*.7+keyLight()*direct;
     for(int j=0;j<lightCount;++j){
         vec3 delta=ignition[j].xyz-pos;
         lit+=lightTint[j].rgb*(.45*ignition[j].w/(1.+dot(delta,delta)));
