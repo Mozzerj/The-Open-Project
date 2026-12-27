@@ -1,0 +1,25 @@
+{
+  "id": "body_study",
+  "version": "1",
+  "requires": {"sandbox": "1"},
+  "definitions": {
+    "fitted": {"kind": "model", "source": "fitted.glb"},
+    "reference": {
+      "preset": "sandbox.infantry",
+      "wear.smock": "base", "wear.undersuit": "uniform",
+      "wear.carrier": "base", "wear.ruck": "base", "wear.helmet": "base",
+      "wear.glasses": "base", "wear.radio": "base"
+    },
+    "candidate": {"preset": "sandbox.infantry", "model": "body_study.fitted", "wear.undersuit": "uniform"},
+    "floor": {
+      "preset": "sandbox.floor",
+      "prop.sample.character": "body_study.reference", "prop.sample.x": -0.65,
+      "prop.trial.character": "body_study.candidate",
+      "prop.trial.x": 0.65, "prop.trial.y": 0, "prop.trial.z": 0
+    },
+    "play": {
+      "preset": "sandbox.test", "name": "Sandbox - Body comparison",
+      "world": "body_study.floor", "spawn_z": 3.5
+    }
+  }
+}

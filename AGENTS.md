@@ -2,6 +2,14 @@
 
 ## Permanent design rules
 
+- Before making an asset from scratch, check for suitable CC0 or equivalent
+  sources permitting modification, commercial use and redistribution of
+  editable files without mandatory attribution. Prefer reuse when it improves
+  quality or saves work. Verify each mesh, texture and other input separately.
+  Record the source, version and licence evidence internally. Keep tool and
+  code licences distinct from asset licences. Use the public mod pipeline.
+
+
 Read [Master Design v2](docs/MASTER_DESIGN.md) first. Latest explicit owner corrections win, then the master, accepted engineering decisions and verified behaviour. For unreviewed subjects retain the earlier master with §§17–20 corrections. Flag missing evidence and conflicts. Keep accepted requirements, proposals and measured implementation status distinct. Record accepted changes in the master and update the handover.
 
 - Honour the current design phase. Research and discussion authorise documentation only. The owner decides player experience, creator freedom, scope and material trade-offs. Within agreed work choose simple technical details, libraries, tests and layouts using evidence. Bring back material changes before coding. Avoid repeat approvals for routine choices.

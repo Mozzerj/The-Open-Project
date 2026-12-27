@@ -1,7 +1,15 @@
 # Development handover · 27 December 2026
 
-**C04 · stages 1–30.** Await owner review of the fitted base layer from
-the front, side and rear before stages 31–60. See [body proportions](PACKAGES.md#body-proportions-c04-stage-30).
+**C04 · reference comparison.** The owner accepted the first proportions
+and approved trying a CC0 base. See [optional Sandbox study](authoring/body_study/README.md)
+for provenance and setup. Both previews load via the mod catalogue. Linux
+headless and visual package checks, indexed mesh packing and standing
+clip sampling passed. The fitted candidate has 6,924 visible triangles
+versus 5,616 at full detail with equipment hidden. Both use 53 joints.
+Review the Blender comparison before replacing the playable body or
+continuing stages 31–60. Check live deformation and cost then.
+
+**C04 · stages 1–30.** See [body proportions](PACKAGES.md#body-proportions-c04-stage-30).
 The Blender review shows the shipped woodland GLB in its bind pose. In
 Sandbox remove the uniform and carrier to see the fitted clothing on the
 local body. The standing sample remains equipped.
