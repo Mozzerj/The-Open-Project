@@ -52,7 +52,19 @@ struct Benchmark {
             if(!state.player.seated) throw std::runtime_error("Benchmark driver missing");
         } else step();
     }
-    void drive(bool low=true,bool pressure=true,bool lock=true,float (*route)(float)=finland::track) {
+    // The release survey starts on a straight road. Hold the mission spawn
+    // line with normal steering, independent of the old curved fixture.
+    void driveFrame(bool assisted) {
+        const float x=scene.world.initialVehicle.body.pose.o.x;
+        for(int tick=0;tick<2;++tick)
+            drive(assisted,assisted,assisted,[x](float){return x;});
+        const auto& v=state.vehicles.truck;
+        if(!state.player.seated || v.low!=assisted || v.locked!=(assisted && v.spec().locking) ||
+           v.soft!=(assisted && v.spec().inflation))
+            throw std::runtime_error("Benchmark driver or drive settings changed");
+    }
+    template<class Route=float(*)(float)>
+    void drive(bool low=true,bool pressure=true,bool lock=true,Route route=finland::track) {
         auto& v=state.vehicles.truck;
         auto p=v.body.pose.o,f=v.body.pose.z;
         Input in;

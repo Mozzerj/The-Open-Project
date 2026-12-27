@@ -37,7 +37,7 @@ Alt+F4. Check the same process and window survive until exit.
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **tests/Windows-Test.bat**.
-The log should start with **Ridge 01 - launcher 36**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 37**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
@@ -82,7 +82,13 @@ From PowerShell in the repo root, run `git pull --ff-only` and then
 until the launcher finishes. Allow several minutes including builds.
 Esc cancels the run.
 
-Meridia is the only benchmark. The launcher stages the same assets as Build.bat, runs two 360-frame ground turns, two 960-frame crossings and 360 live frames. Keep the window focused. Send one timestamped ZIP from the project root. Each benchmark includes Windows-Test.log, Performance.csv, Frames.csv, Traction.csv and Benchmark.csv. Regular diagnostics omit Benchmark.csv. Originals remain until the next run. If the benchmark is cancelled, misses an endpoint or fails validation, retain the raw files before trying again.
+Meridia is the only benchmark. The launcher stages the same assets as Build.bat, runs two 360-frame ground turns, two 960-frame crossings and 360 live frames. These first 3,000 frames retain the original order.
+
+Launcher 37 then adds a 120-frame picture-in-picture sweep and two fresh driving trials. Each trial uses 176 boarding frames and 600 driving frames with two simulation ticks per frame. The first uses stock settings. The second enables low range, differential lock and reduced tyre pressure on the same straight stretch with fresh soil. Each vehicle must advance at least 35 m from its boarding endpoint. The camera follows behind. No manual inputs are needed.
+
+The full run has 4,672 frames and 4,064 simulation ticks. Compare totals only against another driving-v1 run with matching assets. For older results, examine the original phases separately.
+
+Keep the window focused. Send one timestamped ZIP from the project root. Each benchmark includes Windows-Test.log, Performance.csv, Frames.csv, Traction.csv and Benchmark.csv. Regular diagnostics omit Benchmark.csv. Originals remain until the next run. If the benchmark is cancelled, misses an endpoint or fails validation, retain the raw files before trying again.
 
 Compare two runs of the **same** workload with `python tests/benchmark_results.py baseline.zip candidate.zip`. Keep hardware, driver, display, content and settings fixed. Alternate run order for at least five pairs before drawing conclusions. See [measurement scope](results/m01.md).
 

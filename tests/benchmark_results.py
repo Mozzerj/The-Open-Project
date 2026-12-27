@@ -31,10 +31,21 @@ def validate(log, phases, frames):
     require([line.split(" mode=")[0][10:] for line in lines if line.startswith("Benchmark ") and " mode=" in line] == names,
             "Log and phase names differ")
     if meta[0].startswith("Workload release "):
-        require(names == ["ground_first", "ground_repeat", "crossing_first", "crossing_repeat", "live"],
-                "Missing release workload")
-        require([int(r["requested_frames"]) for r in rows] == [360, 360, 960, 960, 360],
-                "Wrong release frame counts")
+        expected_names = ["ground_first", "ground_repeat", "crossing_first", "crossing_repeat", "live"]
+        counts = [360, 360, 960, 960, 360]
+        # Keep pre-driving archives readable, but never accept them as a new run.
+        driving = meta[0].startswith("Workload release driving-v1 ")
+        if driving:
+            expected_names += ["optics", "stock_board", "stock_drive", "assisted_board", "assisted_drive"]
+            counts += [120, 176, 600, 176, 600]
+        require(names == expected_names, "Missing release workload")
+        require([int(r["requested_frames"]) for r in rows] == counts, "Wrong release frame counts")
+        if driving:
+            require(len({(r["mission"], r["survey_revision"]) for r in rows}) == 1, "Mixed missions")
+            for board, drive in (rows[6:8], rows[8:10]):
+                progress = float(drive["end_z"]) - float(board["end_z"])
+                require(math.isfinite(progress) and progress >= 35,
+                        drive["phase"] + " made less than 35 m forward progress. Retain raw logs")
     else:
         require(meta[0].startswith("Workload reference "), "Unknown workload")
         required = {"empty", "infantry", "warm", "pacing", "forest", "optics", "boarding",
@@ -56,7 +67,8 @@ def validate(log, phases, frames):
         else:
             require(count == requested and row["end_reason"] == "complete", "Truncated phase " + name)
         advancing = name in {"empty", "infantry", "forest", "optics", "boarding", "departure", "track",
-                             "ruts", "stock_boarding", "stock_departure", "stock_track", "live"}
+                             "ruts", "stock_boarding", "stock_departure", "stock_track", "live",
+                             "stock_board", "stock_drive", "assisted_board", "assisted_drive"}
         for field in ("mean_ms", "p50_ms", "p95_ms", "p99_ms", "wall_ms"):
             value = float(row[field])
             require(math.isfinite(value) and value > 0, "Invalid " + field)

@@ -80,7 +80,7 @@ def diagnostic(root, mode):
                             content.update(chunk)
                         digest.update(content.digest())
             print("Machine", os.environ.get("PROCESSOR_IDENTIFIER", "unknown"), "logical", os.cpu_count())
-            print("Workload", "release", "assets", digest.hexdigest(),
+            print("Workload", "release", "driving-v1", "assets", digest.hexdigest(),
                   "1920x1080", "Vulkan", flush=True)
         subprocess.run([build / "Ridge.exe", *args], cwd=root, check=True)
 

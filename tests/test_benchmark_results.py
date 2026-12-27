@@ -19,6 +19,12 @@ class Packaging(unittest.TestCase):
         self.assertEqual(window[1], ("spike","2",{"frame_ms":"55"},{"gpu_ms":"40"}))
 
     def test_capture(self):
+        self.capture(False)
+
+    def test_driving(self):
+        self.capture(True)
+
+    def capture(self, driving):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "build").mkdir()
@@ -32,23 +38,40 @@ class Packaging(unittest.TestCase):
             frames = root / "Frames.csv"
             names = ["ground_first", "ground_repeat", "crossing_first", "crossing_repeat", "live"]
             header = "Machine test\nCompiler test\nVulkan 1.3 device=test\nWorkload release test\n"
+            counts = [360, 360, 960, 960, 360]
+            if driving:
+                header = header.replace("release test", "release driving-v1 test")
+                names += ["optics", "stock_board", "stock_drive", "assisted_board", "assisted_drive"]
+                counts += [120, 176, 600, 176, 600]
             header += "".join(f"Benchmark {name} mode=fifo\n" for name in names)
             log.write_text(header + "Benchmark complete\nEND Windows test\n")
             with phases.open("w") as summary, frames.open("w") as raw:
                 print("phase,first_frame,frames,requested_frames,mode,ticks,mean_ms,p50_ms,p95_ms,p99_ms,"
-                      "wall_ms,mission,survey_revision,active_actors,vehicles,objects,end_reason", file=summary)
+                      "wall_ms,mission,survey_revision,active_actors,vehicles,objects,end_reason,end_z", file=summary)
                 print("frame,mode,ticks,frame_ms,submitted,present_queued,gpu_ms,gpuFrame," + ",".join(f"tick{i}_ms" for i in range(1, 9)), file=raw)
                 frame = 0
-                for name, n in zip(names, [360, 360, 960, 960, 360]):
-                    ticks = 2 if name == "live" else 0
-                    print(f"{name},{frame+1},{n},{n},fifo,{ticks*n},5,5,5,5,{n*5},mission,1,0,1,0,complete",
+                for name, n in zip(names, counts):
+                    ticks = 2 if frame >= 2640 else 0
+                    z = -120 if name.endswith("_drive") else -166
+                    print(f"{name},{frame+1},{n},{n},fifo,{ticks*n},5,5,5,5,{n*5},mission,1,0,1,0,complete,{z}",
                           file=summary)
                     for _ in range(n):
                         frame += 1
                         print(f"{frame},fifo,{ticks},5,1,1,-1,0," + ("1,1" if ticks else ",") + ","*6, file=raw)
             original = package(root, True)
-            self.assertEqual(len(load(original)[1]), 5)
-            self.assertEqual(load(original)[2], ((5, 5, 5), (1, 1, 1), 0, 0, 3000))
+            self.assertEqual(len(load(original)[1]), len(names))
+            self.assertEqual(load(original)[2], ((5, 5, 5), (1, 1, 1), 0, 0, sum(counts)))
+            if driving:
+                good = phases.read_text()
+                phases.write_text(good.replace("complete,-120", "complete,-165", 1))
+                with self.assertRaisesRegex(ValueError, "forward progress"):
+                    package(root, True)
+                phases.write_text(good)
+            else:
+                log.write_text(log.read_text().replace("release test", "release driving-v1 test"))
+                with self.assertRaisesRegex(ValueError, "Missing release workload"):
+                    package(root, True)
+                log.write_text(log.read_text().replace("release driving-v1 test", "release test"))
             log.write_text(log.read_text().replace("Machine test", "Machine other"))
             with self.assertRaises(ValueError):
                 compare(original, package(root, True))

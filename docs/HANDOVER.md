@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**Feature priority.** The owner paused optimisation. Keep M08 fleet timing open. The next feature discussion is M08 stage 17, local damage and part separation. Launcher 37 appends PiP and two drives to [one Meridia ZIP](WINDOWS.md#automatic-benchmark). No new owner test requested. Software Vulkan exercised PiP separately. Linux headless trials use the staged release mission, original boarding inputs and the straight spawn road. The retired fixture steering curve left the road and stopped after 33 m. Retain driving-v1 as a separate series. The headless sequence completed 4,672 frames and 4,064 ticks with 52.43 m stock and 65.08 m assisted progress. Native Windows validation remains pending.
+
 **Meridia only.** Both [Windows runs](results/meridia-windows.md) completed on de6573e. Launcher 36 stages the same release mission for preview and the single benchmark. Keep historical ZIP validation and headless fixture coverage. Packaging, content and staged foliage checks passed on Linux. Native Windows launch remains unverified. The next scheduled run needs one ZIP.
 
 **Windows benchmark checks.** The test following Finland aborted at `loaded>empty` on Linux with the same final pass line as Windows. Compare loads before throttle or on matched unpowered runs. [Results and reproduction](results/vehicle-soil-checks.md). The launcher captures the failing range assertion and location on stderr. Both Windows retests subsequently completed. Game, maps, saves and network versions are unchanged.

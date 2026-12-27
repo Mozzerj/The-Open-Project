@@ -333,14 +333,13 @@ void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
         auto layout=mission.layout;
         Scene scene(layout);
         mission.prepare(scene);
-        Benchmark run(scene);
-        auto& state=run.state;
-        auto& v=state.vehicles.truck;
         Presentation view(&device,scene.world,scene.collision,scene.mesh);
         std::cout<<"Scene ready mission="<<mission.id<<" survey="<<assets().surveyRevision
                  <<" setup_ms="<<millisecondsSince(loadStart)<<" render=1920x1080"<<std::endl;
         bool flying=false;
-        auto phase=[&](const char* name,int count,auto advance,auto camera) {
+        auto phase=[&](Benchmark& run,const char* name,int count,auto advance,auto camera) {
+            auto& state=run.state;
+            auto& v=state.vehicles.truck;
             metricsLog.startPhase();
             const int requested=count,initialTicks=run.ticks;
             int consecutive=0,worst=0;
@@ -405,25 +404,55 @@ void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
                    <<','<<assets().surveyRevision<<','<<tq(.5)<<','<<tq(.95)<<','<<tq(.99)<<std::endl;
             std::cout<<"Benchmark "<<name<<" mode="<<device.modeName()<<" mean_ms="<<mean<<" p99_ms="<<q(.99)<<" z="<<v.body.pose.o.z<<std::endl;
         };
-        auto player=[&](int){return state.player;};
-        auto idle=[&](int){run.step();run.step();};
-        if(!scene.world.terrain.streamed) throw std::runtime_error("Release benchmark requires a streamed world");
-        auto sweep=[&](int i){
-            auto p=state.player;
-            p.yaw+=i*infantry::pi/180;
-            return p;
-        };
-        auto fixed=[](int){};
-        phase("ground_first",360,fixed,sweep);
-        phase("ground_repeat",360,fixed,sweep);
-        flying=true;
-        const int reach=island::activeMap().plan.half*3/4;
-        const island::Flight route{"crossing",{0,-reach},{0,reach},350,960};
-        auto fly=[&](int i){return island::flightView(route,i);};
-        phase("crossing_first",route.frames,fixed,fly);
-        phase("crossing_repeat",route.frames,fixed,fly);
-        flying=false;
-        phase("live",360,idle,player);
+        {
+            Benchmark run(scene);
+            auto& state=run.state;
+            auto player=[&](int){return state.player;};
+            auto idle=[&](int){run.step();run.step();};
+            if(!scene.world.terrain.streamed) throw std::runtime_error("Release benchmark requires a streamed world");
+            auto sweep=[&](int i){
+                auto p=state.player;
+                p.yaw+=i*infantry::pi/180;
+                return p;
+            };
+            auto fixed=[](int){};
+            phase(run,"ground_first",360,fixed,sweep);
+            phase(run,"ground_repeat",360,fixed,sweep);
+            flying=true;
+            const int reach=island::activeMap().plan.half*3/4;
+            const island::Flight route{"crossing",{0,-reach},{0,reach},350,960};
+            auto fly=[&](int i){return island::flightView(route,i);};
+            phase(run,"crossing_first",route.frames,fixed,fly);
+            phase(run,"crossing_repeat",route.frames,fixed,fly);
+            flying=false;
+            phase(run,"live",360,idle,player);
+            phase(run,"optics",120,idle,[&](int i){
+                auto p=state.player;
+                p.observing=true;
+                p.yaw+=(i-60)*infantry::pi/720;
+                return p;
+            });
+        }
+        // Reset simulation and soil between trials. Share the loaded survey
+        // and renderer so both trials use the same release assets.
+        for(bool assisted:{false,true}) {
+            if(!running) break;
+            Benchmark run(scene);
+            auto& v=run.state.vehicles.truck;
+            phase(run,assisted?"assisted_board":"stock_board",176,[&](int i){
+                run.board(i*2);
+                run.board(i*2+1);
+            },[&](int){return run.state.player;});
+            phase(run,assisted?"assisted_drive":"stock_drive",600,[&](int){
+                run.driveFrame(assisted);
+            },[&](int){
+                auto p=run.state.player;
+                p.passengerEye=v.body.pose.o+Vec{0,5,-9};
+                p.yaw=infantry::pi;
+                p.pitch=-.42f;
+                return p;
+            });
+        }
         if(!running) throw std::runtime_error("Benchmark cancelled. Partial logs retained.");
     }
     results.close();

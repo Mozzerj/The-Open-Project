@@ -2,7 +2,7 @@
 
 ## Meridia performance · 27 December 2026
 
-- [ ] [Investigate cold tree placement, moving vehicle cost, recording stalls and peak memory](results/meridia-windows.md). Discuss driving and PiP coverage inside the single Meridia run before changing the workload.
+- [ ] [Investigate cold tree placement, moving vehicle cost, recording stalls and peak memory](results/meridia-windows.md). Optimisation paused by owner. Verify driving and PiP on the next scheduled Meridia Windows run.
 
 ## M08 development · 26 December 2026
 

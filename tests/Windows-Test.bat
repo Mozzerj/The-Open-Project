@@ -8,7 +8,7 @@ set "TOP_SCENE=preview"
 if /i "%~1"=="benchmark" set "TOP_SCENE=benchmark"
 set "TOP_LOG=%~dp0..\Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 36
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 37
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0..\.git" git -C "%~dp0..\." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -44,7 +44,7 @@ if not defined TOP_PY (
     if errorlevel 1 set "TOP_PY=python"
 )
 if /i "%TOP_SCENE%"=="benchmark" if /i "%TOP_RENDERER%"=="OpenGL" goto :failed
-if /i "%TOP_SCENE%"=="benchmark" echo [4/5] Meridia 1080p benchmark. Leave the window open. Esc cancels.
+if /i "%TOP_SCENE%"=="benchmark" echo [4/5] Meridia 1080p benchmark with optics and two drives. Leave the window open. Esc cancels.
 if /i "%TOP_SCENE%"=="preview" echo [4/5] Meridia preview. Alt+Enter switches fullscreen. F3 displays telemetry. Esc exits.
 >> "%TOP_LOG%" echo [4/5] Opening Meridia %TOP_SCENE%.
 type nul > "build\test-start"
