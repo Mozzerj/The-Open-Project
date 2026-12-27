@@ -135,6 +135,13 @@ inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,b
     d.dent=number("dent_m",d.dent,.5f);
     auto& zones=d.zones;
     zones.resize(3+s.count+(s.walkable?8:0));
+    auto impact=[&](const std::string& key) {
+        auto type=r.get(key,"inherit");
+        check(type=="metal" || type=="ordinary" || type=="inherit",r.id+" invalid impact material "+key);
+        return type=="metal"?DamageZone::Impact::metal:
+               type=="ordinary"?DamageZone::Impact::ordinary:DamageZone::Impact::inherit;
+    };
+    zones[0].impact=impact("hull_impact");
     zones[0].id="hull"; zones[0].kind="hull";
     zones[0].exposure=number("hull_exposure",0,1);
     zones[0].armour=number("hull_armour",0);
@@ -145,6 +152,7 @@ inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,b
         auto k="part."+p.id+".";
         bool wheel=!bench && p.type=="wheel",door=!bench && p.type=="door";
         if(!bench && (p.type=="box" || p.type=="seat")) {
+            check(!r.values.contains(k+"impact"),r.id+" set impact on the target section "+p.id);
             check(!r.values.contains(k+"strength"),r.id+" attach breakable geometry to a section");
             continue;
         }
@@ -158,6 +166,7 @@ inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,b
         auto& z=zones[slot];
         check(p.id!="hull",r.id+" reserved damage name hull");
         z.id=p.id; z.kind=p.type; z.mesh=p.mesh;
+        z.impact=impact(k+"impact");
         z.centre=vector3(p.centre);z.half=vector3(p.half);
         z.exposure=number(k+"exposure",0,1);
         z.armour=number(k+"armour",0);
@@ -785,6 +794,7 @@ inline std::shared_ptr<const MissionProgram> readProgram(const Catalog& c,const 
     }
     return {};
 }
+#include "emission_content.hpp"
 struct Mission {
     std::shared_ptr<const PackageLock> lock;
     CampaignProfile campaign;
@@ -979,6 +989,7 @@ struct Mission {
         setting(fx,"opacity_scale",paths.opacityScale,0,1);
         constexpr const char* counts[]={"blast_smoke","blast_dust","blast_debris","impact_count"};
         for(size_t i=0;i<paths.particles.size();++i) paths.particles[i]=fx.integer(counts[i],0,256);
+        compileEmitters(paths.emitters,c,fx,mission,*stock,paths.particles[3]);
         auto& ui=c.link(mission,"interface","interface");
         constexpr const char* labels[]={"head","eyes","radio","compass","jacket","carrier","ruck"};
         for(size_t i=0;i<paths.labels.size();++i) {
@@ -1323,7 +1334,7 @@ struct Library {
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
             else if(kind=="structure") (void)structure(r);
             else check(kind=="menu_scene" || kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||
-                       kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
+                       kind=="emitter" || kind=="flare_launch" || kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
                        kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
                        kind=="loadout" || kind=="vegetation" || kind=="habitat",id+" unknown kind "+kind);
         }

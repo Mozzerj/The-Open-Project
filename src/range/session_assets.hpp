@@ -2,6 +2,7 @@
 // It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
 #include "bindings.hpp"
+#include "emission.hpp"
 #include <string>
 #include <cstdint>
 #include "structure.hpp"
@@ -43,6 +44,7 @@ struct SessionAssets {
     Objects objects;
     std::array<float,4> heights{15,18,12,8},radius{.18f,.18f,.18f,.18f},threshold{.48f,.85f,.97f,1};
     std::array<float,8> levels{1,1,1,1,1,1,1,1};
+    EmitterSet emitters;
     std::array<int,4> particles{48,44,72,26};
     std::array<std::string,7> labels{"Helmet","Goggles","Radio","Compass","Uniform","Vest","Backpack"};
     std::array<unsigned,8> palette{0xf3f4ee,0xced1ca,0xe5e8d9,0xa6aaa6,0x101518,0x121718,0x384044,0x49564e};

@@ -67,6 +67,13 @@ flat out vec3 colour;
 flat out int kind;
 uniform vec3 sun;
 uniform vec4 maps[2];
+uniform vec4 burstData[4];
+uniform float burstTime;
+// Hash per quad, so both eyes and every refresh see the same particle.
+float randomUnit(inout uint s){
+    s^=s<<13; s^=s>>17; s^=s<<5;
+    return float(s>>8)*(1./16777216.);
+}
 void main(){
     vec3 up=cross(rightDir,forwardDir);
     vec3 attributes=pattern;
@@ -113,6 +120,56 @@ void main(){
         passCoord=vec3(uv,0.);
         vec3 local;
         if(mode==6){
+            if(style.x<0. || style.x==11. || style.x==12.){
+                // The same clipped, depth-tested capsule renders end-on and side-on.
+                vec3 p=centre,segment=velocity,rgb=variation;
+                float width=extent.x,halo=extent.y,power=extent.z;
+                if(style.x<0.){
+                    vec4 shape=burstData[1],motion=burstData[2];
+                    float age=(mod(burstTime-style.y,65536.)-burstData[3].y)*.01;
+                    uint seed=uint(-style.x)+uint(gl_VertexID/6)*2654435761u;
+                    float duration=motion.w*mix(.45,1.,randomUnit(seed));
+                    if(age<0. || age>=duration){ gl_Position=vec4(2.,2.,2.,1.); return; }
+                    float a=randomUnit(seed),b=randomUnit(seed),c=randomUnit(seed);
+                    vec3 v=velocity+(vec3(a,b,c)*2.-1.)*motion.z;
+                    v+=variation*max(.12-dot(v,variation),0.);
+                    v=normalize(v)*shape.w*mix(.35,1.,randomUnit(seed))*sqrt(max(.05,style.z));
+                    v.xz+=extent.yz*burstData[3].x;
+                    // One ballistic bounce on the local terrain plane.
+                    p+=v*age;
+                    p.y-=.5*motion.x*age*age;
+                    float fade=1.-age/duration;
+                    if(p.y<extent.x && motion.x>.001){
+                        float speed=sqrt(max(0.,v.y*v.y+2.*motion.x*(centre.y-extent.x)));
+                        float after=age-(v.y+speed)/motion.x;
+                        p.xz-=v.xz*after*.5;
+                        p.y=extent.x+after*(speed*motion.y-.5*motion.x*after);
+                        if(p.y<extent.x || motion.y==0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
+                        v.xz*=.5; v.y=speed*motion.y-motion.x*after;
+                        fade*=.55;
+                    } else v.y-=motion.x*age;
+                    segment=v*min(age,shape.z);
+                    rgb=burstData[0].rgb*vec3(1.,fade,fade*fade);
+                    width=shape.x; halo=shape.y; power=burstData[0].a*fade;
+                }
+                vec3 d=p-eye;
+                vec3 tip=vec3(dot(d,rightDir),dot(d,up),dot(d,forwardDir));
+                vec3 tail=tip-vec3(dot(segment,rightDir),dot(segment,up),dot(segment,forwardDir));
+                if(max(tip.z,tail.z)<.081){gl_Position=vec4(2.,2.,2.,1.);return;}
+                if(tip.z<.081) tip=mix(tip,tail,(.081-tip.z)/(tail.z-tip.z));
+                if(tail.z<.081) tail=mix(tail,tip,(.081-tail.z)/(tip.z-tail.z));
+                float depth=.5*(tip.z+tail.z);
+                vec2 line=(tip.xy/tip.z-tail.xy/tail.z)*depth;
+                float span=length(line);
+                vec2 axis=span>.00001?line/span:vec2(0.,1.);
+                float radius=max(width,.62*depth*halfFovTan/lens.y);
+                float reach=span*.5/radius;
+                local=uv.y>0.?tip:tail;
+                local.xy+=mat2(axis.y,-axis.x,axis.x,axis.y)*uv*radius*halo*(local.z/depth);
+                passCoord=vec3(uv*vec2(halo,halo+reach),power*min(1.,width/radius));
+                particleInfo=vec2(reach,halo);
+                colour=rgb; kind=style.x==12.?12:11;
+            } else {
             vec3 d=centre-eye;
             local=vec3(dot(d,rightDir),dot(d,up),dot(d,forwardDir));
             kind=int(style.x);
@@ -127,6 +184,7 @@ void main(){
             passCoord.z=extent.z;
             colour=variation;
             particleInfo=style.yz;
+            }
         } else {
             local=vec3(.16*deviation.x,-.10,0.)*(1.-pose.x)+vec3(0.,-.07-deviation.y*muzzleDepth,muzzleDepth-pose.y*1.3);
             local.xy+=uv*.129;
@@ -412,6 +470,7 @@ vec2 eddy(vec2 p){
 }
 uniform int lightCount;
 uniform vec4 ignition[4];
+uniform vec4 lightTint[4];
 uniform vec3 scroll;
 uniform vec4 injuries[6];
 uniform vec3 deviation;
@@ -661,6 +720,21 @@ void main(){
     if(mode==6){
         if(lens.z>0. && length(gl_FragCoord.xy-lens.xy)>lens.z) discard;
         vec2 uv=passCoord.xy;
+        if(kind==11 || kind==12){
+            // Evaluate the glow only inside the luminous footprint. Occlusion
+            // and the PiP aperture apply to every sample, including the halo.
+            float d=length(vec2(uv.x,max(0.,abs(uv.y)-particleInfo.x)));
+            if(d>=particleInfo.y) discard;
+            if(kind==12){
+                outputColour=vec4(mix(vec3(.17),colour,.18),passCoord.z*(1.-smoothstep(.04,1.,d)));
+                return;
+            }
+            float core=1.-smoothstep(.12,1.,d);
+            float halo=1.-smoothstep(0.,particleInfo.y,d);
+            float alpha=core+(1.-core)*.15*halo*halo;
+            outputColour=vec4(colour*passCoord.z*(.26+.74*core),alpha);
+            return;
+        }
         float r=length(uv);
         if(r>1.) discard;
         if(kind==9 || kind==10){
@@ -1256,8 +1330,13 @@ void main(){
     for(int i=0;i<lightCount;++i){
         vec3 delta=ignition[i].xyz-world;
         float squared=max(.001,dot(delta,delta));
-        float exposure=ignition[i].w*max(0.,dot(n,delta)*inversesqrt(squared))/(1.+.115*squared);
-        c+=vec3(2.9,1.65,.69)*exposure;
+        float falloff=lightTint[i].w;
+        float envelope=max(0.,1.-squared*falloff);
+        float attenuation=falloff>0.?envelope*envelope/(1.+8.*squared*falloff):1./(1.+.115*squared);
+        if(envelope<=0.) continue;
+        vec3 direction=delta*inversesqrt(squared);
+        vec3 response=falloff>0.?reflectance(base,n,normalize(view),direction):vec3(max(0.,dot(n,direction)));
+        c+=lightTint[i].rgb*ignition[i].w*attenuation*response;
     }
     outputColour=vec4(aerial(world,c,dist),1.);
 }

@@ -238,7 +238,7 @@ template<bool ReadOnly> struct ActorActions {
         if(weapon.discard && weapon.loading==weapon.removal()+1)
             drop=loose(world,geometry).place(inventory.seated());
         if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.occupied() || player.pulling() || player.crossing.active() || player.stumble))
-            flight.launch(shot->position,shot->velocity,shot->ammo,source);
+            flight.launch(shot->position,shot->velocity,shot->ammo,source,shot->profile);
     }
 };
 struct RangeState {
@@ -395,10 +395,19 @@ struct RangeState {
         Queries queries{world,geometry,actors.view(),objects};
         shots.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
-            if(hit.vehiclePart>=0) {
+            auto material=hit.surface;
+            if(hit.vehiclePart!=-1) {
                 auto& target=hit.vehicleHost==vehicles.truck.host ? vehicles.truck :
                     vehicles.others.at(std::size_t(hit.vehicleHost-Truck::id-1));
-                auto loss=target.strike(hit.vehiclePart,infantry::length(velocity));
+                const auto& set=assets().emitters;
+                auto& zones=target.spec().damage.zones;
+                int part=hit.vehiclePart<0 ? -2-hit.vehiclePart : hit.vehiclePart;
+                bool tyre=part>=3 && part<3+target.spec().count;
+                bool metal=tyre?set.wheelMetal:set.vehicleMetal;
+                if(part<int(zones.size()) && zones[part].impact!=DamageZone::Impact::inherit)
+                    metal=zones[part].impact==DamageZone::Impact::metal;
+                if(metal) material=Surface::steel;
+                auto loss=hit.vehiclePart<0?0.f:target.strike(hit.vehiclePart,infantry::length(velocity));
                 if(loss>0 && !target.sections.empty()) {
                     auto& profile=target.spec().damage;
                     int slot=profile.mode==DamageMode::threshold ? 0 : hit.vehiclePart;
@@ -431,7 +440,7 @@ struct RangeState {
                 if(!soldierId) throw std::logic_error("Invalid contact during flight step");
             }
             if(hit.surface==Surface::panel) score.record(point);
-            contacts.add(point,hit.surface,soldierId,velocity);
+            contacts.add(point,material,soldierId,velocity,hit.normal);
         },[&](Vec start,Vec velocity,Vec dir,float limit) {
             return interceptPlayer(world,start,velocity,dir,limit,shooter!=0);
         },shooter);

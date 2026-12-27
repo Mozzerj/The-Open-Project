@@ -17,7 +17,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-11");
+    add("top-lan-12");
     if(*vehicleModel()) add(vehicleModel());
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
@@ -73,6 +73,10 @@ class Session {
     Packet image,stockScratch;
     int applied{},permissions{},lastReceipt{},rebasedHost{};
     bool localReady{};
+    int streakSequence{},streakUntil{};
+    std::vector<Streak> observed;
+    static constexpr int streakLimit=32; // One short, unreliable observation packet.
+
     struct Receipt {int sequence; Result result;};
     std::deque<Receipt> receipts;
     std::vector<int> revoked,holding;
@@ -304,6 +308,10 @@ public:
     bool transportStats(SteamNetConnectionRealTimeStatus_t& status) const {
         return server && net->GetConnectionRealTimeStatus(server,&status,0,nullptr)==k_EResultOK;
     }
+    std::span<const Streak> streaks() const {
+        if(!assigned || tick>streakUntil || streakSequence<permissions) return {};
+        return observed;
+    }
     bool waiting() const { return server && !assigned; }
     int slot() const { return assigned; }
     int time() const { return server?latest:tick; }
@@ -364,6 +372,7 @@ public:
                         if(generation<=previous) throw Invalid{};
                         expectedSlot=id;
                         received.clear();
+                        observed.clear(); streakSequence=streakUntil=0;
                         permissions=applied=lastReceipt=0;
                         receipts.clear();
                         reports.clear();
@@ -428,9 +437,22 @@ public:
                         if(applied) assigned=id;
                     } else if(type==2) {
                         Impact impact;
-                        p.fields(impact.point,impact.born);
+                        p.fields(impact.point,impact.born,impact.normal);
                         p.enumeration(impact.surface,Surface::crate);
                         if(sequence+30>=latest && sequence>=permissions) state.contacts.append(impact);
+                    } else if(type==10) {
+                        if(sequence<=streakSequence || sequence<permissions || sequence+interval<latest) return;
+                        int count{};
+                        p.field(count);
+                        if(count<0 || count>streakLimit) throw Invalid{};
+                        observed.resize(count);
+                        for(auto& s:observed) {
+                            p.fields(s.tip,s.segment,s.profile,s.fade);
+                            if(s.profile>assets().emitters.ammunition.size() || s.fade<0 || s.fade>1 ||
+                               infantry::length(s.segment)>151) throw Invalid{};
+                        }
+                        streakSequence=sequence;
+                        streakUntil=tick+interval-1;
                     } else if(type==0) {
                         if(!generation || sequence<=latest) return;
                         int ack{},grant{};
@@ -558,7 +580,7 @@ public:
                 });
                 if(++peer.age>500) throw Invalid{};
             } catch(Invalid&) {
-                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 11 / content",false);
+                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 12 / content",false);
                 revoke(peer);
                 it=peers.erase(it);
                 continue;
@@ -735,17 +757,45 @@ public:
             // and projectile velocity never enter a guest packet.
             auto& log=state.contacts;
             if(peer.epoch!=log.epoch()) { peer.events=0; peer.epoch=log.epoch(); }
-            auto eyes=state.actors.motion(state.actors.get(peer.slot).host);
+            auto host=state.actors.get(peer.slot).host;
+            auto eyes=state.actors.motion(host);
+            auto camera=eyes;
+            if(eyes.seated) if(auto car=state.vehicles.find(eyes.vehicleHost))
+                stationView(camera,eyes,car,host,peer.input.observing,geo);
+            const bool awake=state.actors.actionPatient(host).vitals.awake();
             Queries ray{w,geo,{},state.objects,state.vehicles.enabled?&state.vehicles.truck:nullptr,&state.soil,state.vehicles.others};
+            auto clear=[&](Vec point) {
+                Vec d=point-camera.camera();
+                float distance=infantry::length(d);
+                return awake && distance>=.01f && infantry::dot(d,camera.gaze())>=0 &&
+                    ray.trace(camera.camera(),d*(1/distance),distance-.01f).distance<0;
+            };
+            // Send visible luminous endpoints only. No shooter, flight ID,
+            // future path, weapon state or seed from the global event log.
+            if(awake) {
+                Packet trails;
+                int count=0;
+                size_t countIndex=0;
+                auto observe=[&](Streak s) {
+                    if(count>=streakLimit || !clear(s.tip) || !clear(s.tip-s.segment) ||
+                       !clear(s.tip-s.segment*.5f)) return;
+                    if(!count) { trails=message(10); countIndex=trails.words.size(); trails.field(count); }
+                    trails.fields(s.tip,s.segment,s.profile,s.fade);
+                    ++count;
+                };
+                state.flight.streaks(observe);
+                for(auto& [id,actor]:participants) actor.flight.streaks(observe);
+                if(count) {
+                    trails.words[countIndex]=unsigned(count);
+                    send(h,trails,false,1);
+                }
+            }
             peer.events=std::max<size_t>(peer.events,log.total()-std::min<size_t>(log.entries.size(),32));
             for(;peer.events<log.total();++peer.events) {
                 auto& hit=log.entries[peer.events-log.first];
-                Vec d=hit.point-eyes.camera();
-                auto distance=infantry::length(d);
-                if(distance<.01f || infantry::dot(d,eyes.gaze())<0 ||
-                   ray.trace(eyes.camera(),d*(1/distance),distance-.01f).distance>=0) continue;
+                if(!clear(hit.point)) continue;
                 auto effect=message(2);
-                effect.fields(hit.point,hit.born);
+                effect.fields(hit.point,hit.born,hit.normal);
                 effect.enumeration(hit.surface,Surface::crate);
                 send(h,effect,false,1);
             }

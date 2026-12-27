@@ -57,7 +57,7 @@ vec4 plume(){
         vec3 lit=albedo*(indirect(vec3(0.,.5,0.))*.7+sunlight()*direct);
         for(int j=0;j<lightCount;++j){
             vec3 delta=ignition[j].xyz-p;
-            lit+=vec3(1.4,.72,.29)*ignition[j].w/(1.+dot(delta,delta));
+            lit+=lightTint[j].rgb*(.45*ignition[j].w/(1.+dot(delta,delta)));
         }
         float opacity=1.-exp(-density*eddies*min(ds,stop-d+.5*ds));
         scatter+=transmission*opacity*lit;

@@ -32,7 +32,8 @@ class Renderer : public FrameCommands, private SurfaceData {
         } else previous.resize(next.size());
         return (end-begin)*sizeof(T);
     }
-    Buffer actors,local,sprites,portraitMesh,zero;
+    Buffer actors,local,sprites,bursts,portraitMesh,zero;
+    std::vector<ParticleSprite> lastBursts;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
     bool grid{};
@@ -476,15 +477,11 @@ class Renderer : public FrameCommands, private SurfaceData {
         shadow.change(cmd,read);
     }
     void lights(const EffectFrame& fx) {
-        std::array<Light,4> chosen{};
-        for(auto light:fx.lights)
-            for(auto& slot:chosen) if(light.intensity>slot.intensity) std::swap(light,slot);
-        if(fx.lights.size()>chosen.size()) ++skipped;
-        u.lightCount=int(std::min(chosen.size(),fx.lights.size()));
-        for(int i=0;i<u.lightCount;++i) {
-            auto l=chosen[i];
-            u.ignition[i]={l.point.x,l.point.y,l.point.z,l.intensity};
-        }
+        LightBatch batch(fx.lights);
+        if(fx.lights.size()>batch.position.size()) ++skipped;
+        u.lightCount=batch.count;
+        std::copy(batch.position.begin(),batch.position.end(),u.ignition);
+        std::copy(batch.tint.begin(),batch.tint.end(),u.lightTint);
     }
     void textures() {
         auto pixels=rgbaPixels(terrainPixels());
@@ -663,6 +660,12 @@ public:
         }
         auto& fx=volume ? smoke.sprites : f.fx.particles;
         sprites.upload(host,fx.data(),fx.size()*sizeof(ParticleSprite));
+        if(!f.fx.bursts.empty()) {
+            updateRange(bursts,lastBursts,std::span<const ParticleSprite>(f.fx.bursts));
+            u.burstTime=f.fx.clock;
+            auto spec=f.fx.burstParameters();
+            std::copy(spec.begin(),spec.end(),u.burstData);
+        }
         // Only an explicitly immutable preview may retain the opaque HDR
         // pass and depth test between frames. Moving tracks take the full path.
         if(!fixedPreview) baked=false;
@@ -699,6 +702,8 @@ public:
             if(f.fx.soft) copyDepth();
             if(volume) drawBatch(Pass::smoke,10);
             drawBatch(Pass::sprites,6,nullptr,6,0,nullptr,uint32_t(fx.size()));
+            if(!f.fx.bursts.empty())
+                drawBatch(Pass::sprites,6,nullptr,6*assets().emitters.sparkCount,0,nullptr,uint32_t(f.fx.bursts.size()),&bursts);
             if(clip>0) cmd.setScissor(0,vk::Rect2D({},size));
         };
         float diameter=float(std::min(width,height));

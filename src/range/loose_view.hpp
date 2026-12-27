@@ -1,8 +1,7 @@
-// object_view.hpp and presentation.hpp use this file to place worn, dropped and airborne objects into the world view.
+// object_view.hpp and presentation.hpp use this file to place worn and dropped objects into the world view.
 // It uses gear_models.hpp to supply the same local item geometry to inventory and world views.
 #pragma once
 #include "gear_models.hpp"
-#include "projectiles.hpp"
 
 namespace top::range {
 using DynamicMesh=std::vector<infantry::BodyVertex>;
@@ -84,19 +83,6 @@ inline void groundModels(DynamicMesh& out,const Inventory& kit) {
         }
         auto offset=kit.placement(i)-Vec{(lo.x+hi.x)*.5f,lo.y-.003f,(lo.z+hi.z)*.5f};
         for(auto& v:mesh) out.push_back({offset+orient(v.pos),v.colour,14,v.pos});
-    }
-}
-inline void tracerModels(DynamicMesh& out,const Projectiles& flight) {
-    for(auto& r:flight.rounds) if(r.ticks && r.ammo==Ammo::tracer) {
-        Vec tip=r.position,tail=tip-r.velocity*.003f;
-        Vec side=infantry::unit(infantry::cross(r.velocity,{0,1,0}));
-        Vec up=infantry::unit(infantry::cross(side,r.velocity));
-        auto vertex=[&](Vec p){ out.push_back({p,{1,.43f,.12f},15,{}}); };
-        for(Vec axis:{side,up}) {
-            vertex(tail); vertex(tip+axis*.026f); vertex(tip-axis*.026f);
-        }
-        // End cap for a shooter looking almost directly along the path.
-        vertex(tip+up*.03f); vertex(tip-up*.025f+side*.03f); vertex(tip-up*.025f-side*.03f);
     }
 }
 } // namespace top::range

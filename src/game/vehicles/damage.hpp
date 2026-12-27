@@ -17,6 +17,8 @@ struct DamageZone {
     Vec centre{},half{};
     float armour{},resistance=1,strength{},mass{},ignition{},capacity{},loss{},heat{},spread{};
     float exposure{};
+    // Cosmetic response follows the damage zone through all attached boxes.
+    enum class Impact { inherit,metal,ordinary } impact=Impact::inherit;
 };
 struct DamageProfile {
     DamageMode mode=DamageMode::components;

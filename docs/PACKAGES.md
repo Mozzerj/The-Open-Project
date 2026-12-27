@@ -11,6 +11,24 @@ paths in the profile. Re-enable dependencies before loading their dependants.
 A standalone replacement can supply its own complete package in Mods when
 assets/package.json is absent. Keep all of its referenced resources beside it.
 
+## Flares, sparks and tracers
+
+Copy the entire `Templates/NightSignals` folder into `Missions/NightSignals` beside the game executable and restart. Select **Meridia night signals**. Look slightly up from spawn. A red signal rises at 3 seconds, the illumination flare appears at 9 seconds and an aircraft pair crosses the sky around 16 seconds. Restart the mission to replay. Remove or disable the copied package to remove the example. The normal Meridia mission stays unchanged.
+
+Use the Creator or edit a package manifest in your own folder. The shipped definitions and the example use the same public catalogue as mods. Inherit a preset, change individual fields and give the new definition a package-qualified reference. Declare the packages you use in `requires`. An empty mission flare link removes a launch inherited from another preset.
+
+| Parent | Connect your derived definition |
+| --- | --- |
+| `core.signal`, `core.illumination`, `core.aircraft_flare` | A `flare_launch` record refers to the emitter. Add each launch to the mission as `flare.<unique name>`. |
+| `core.metal_sparks` | Set `sparks` on a derivative of `core.impacts`, then set the mission's `effects` to that derivative. |
+| `core.trace_light` | Set `emitter` on visible ammunition. Reference that ammunition through the weapon and magazine feed. The feed decides which rounds trace. |
+
+Launch positions use local world metres and velocities use metres per second. Positive Y points up. The launch tick is an absolute mission tick. One tick is 10 ms. `delay_ticks` delays ignition and `duration_ticks` controls the burn. A tracer ends when the actual round ends. The colour channels are linear values from 0 to 1. `radiance` drives the bright core, `halo` multiplies its radius, and `shutter_s` controls the streak independently of refresh rate. Set `light` to zero to omit the environmental light. `range_m` sets its cutoff. `enabled: false` disables the emitter.
+
+Flare presets expose `drag`, `gravity`, `wind`, `trail_samples`, `interval_s` and `smoke_m`. Spark controls include `count`, `capacity`, `speed_mps`, `spread`, `gravity`, `wind` and `bounce`. The burst budget is at most 131,072 individual streaks. The mission can schedule up to 256 launches. Oversized authored values fail validation. The four brightest active lights share the existing lighting budget.
+
+Set `vehicle_metal` and `wheel_metal` on the effects definition for defaults. Vehicle `hull_impact` and `part.<section>.impact` accept `metal`, `ordinary` or `inherit`. Put overrides on the target damage section. All collision boxes bound to that section share its response. Material overrides do not change penetration or damage.
+
 ## Bundled packages
 
 Build.bat prepares both build/Game and the portable archive. Put ready
@@ -486,7 +504,7 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-LAN protocol 11 requires matching builds. Rebuild the server and all clients together.
+LAN protocol 12 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.

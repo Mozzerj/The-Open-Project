@@ -79,7 +79,7 @@ public:
         if(detached) camera=flight->advance(camera,input,std::chrono::duration<float>(elapsed).count());
         presentation.draw(camera,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
                           review,actors.view(),!detached && !listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),simulation.vehicle(),&simulation.soil(),
-                          Lighting{simulation.solarHour()},simulation.otherVehicles());
+                          Lighting{simulation.solarHour()},simulation.otherVehicles(),simulation.otherStreaks());
         if(menu && menu->canInteract && width>0 && height>0)
             presentation.prompt(camera,actors.view(),simulation.inventory(),focus,menu->selector,care);
         if(!detached && !awake && width>0 && height>0) presentation.blackout();

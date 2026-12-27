@@ -23,6 +23,7 @@ class Simulation {
     const World& world_;
     const Sight& geometry_;
     RangeState state_;
+    std::vector<Streak> visible;
     SessionLifetime life_;
     SessionClock clock_;
     std::int64_t restored_{};
@@ -73,6 +74,16 @@ public:
     const Rifle& weapon() const { return state_.weapon; }
     const Inventory& inventory() const { return state_.inventory; }
     const Projectiles& flight() const { return state_.flight; }
+    std::span<const Streak> otherStreaks() {
+        BindingScope scope(world_.definitions());
+#ifdef TOP_NETWORK
+        if(network && network->slot()) return network->streaks();
+#endif
+        visible.clear();
+        for(auto& [id,p]:state_.participants)
+            p.flight.streaks([&](Streak s){visible.push_back(s);});
+        return visible;
+    }
     InteractionFocus interactionFocus(bool browsing) const {
         BindingScope scope(world_.definitions());
         InteractionFocus result;

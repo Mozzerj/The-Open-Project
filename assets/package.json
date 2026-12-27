@@ -3,6 +3,8 @@
   "version": "1",
   "authoring": {
     "helmet": "core.helmet",
+    "signal": "core.signal", "illumination": "core.illumination", "aircraft_flare": "core.aircraft_flare",
+    "tracer": "core.tracer", "trace_light": "core.trace_light", "metal_sparks": "core.metal_sparks", "impacts": "core.impacts",
     "grid": "core.grid",
     "island": "core.island",
     "rifle": "core.rifle",
@@ -349,6 +351,7 @@
     "tracer": {
       "preset": "core.ball",
       "name": "Tracer",
+      "emitter": "core.trace_light",
       "visible": true
     },
     "support": {
@@ -805,6 +808,7 @@
       "model": "core.carrier_mesh",
       "part.upper.type": "door",
       "part.upper.armour": 0.18,
+      "part.upper.impact": "metal",
       "part.upper.exposure": 0.2,
       "part.upper.slot": 0,
       "part.upper.x": 1.44,
@@ -1674,7 +1678,36 @@
       "preset": "core.climate",
       "azimuth_rad": 2.53
     },
+    "trace_light": {
+      "kind":"emitter", "shape":"streak", "enabled":true,
+      "duration_ticks":80, "delay_ticks":1, "red":1, "green":0.21, "blue":0.035,
+      "radius_m":0.014, "radiance":9, "halo":3, "shutter_s":0.003,
+      "light":0, "range_m":2
+    },
+    "metal_sparks": {
+      "preset":"core.trace_light", "shape":"burst", "count":26, "capacity":512,
+      "duration_ticks":32, "delay_ticks":0, "radius_m":0.006, "radiance":7,
+      "green":0.48, "blue":0.11, "halo":2.1, "shutter_s":0.012,
+      "speed_mps":8, "spread":0.8, "gravity":9.81, "bounce":0.36, "wind":0.15,
+      "light":0.34, "range_m":2.5
+    },
+    "signal": {
+      "preset":"core.trace_light", "shape":"flare", "duration_ticks":580,
+      "red":1, "green":0.036, "blue":0.009, "radius_m":0.085, "halo":9,
+      "delay_ticks":0, "radiance":26, "light":2.3, "range_m":18,
+      "gravity":9.81, "drag":0.14, "wind":0.6, "trail_samples":18, "interval_s":0.06, "smoke_m":0.09
+    },
+    "illumination": {
+      "preset":"core.signal", "duration_ticks":2400, "green":0.82, "blue":0.51,
+      "radius_m":0.15, "radiance":48, "light":3.6, "range_m":82,
+      "gravity":1.4, "drag":0.9, "wind":1, "interval_s":0.14
+    },
+    "aircraft_flare": {
+      "preset":"core.signal", "duration_ticks":310, "green":0.65, "blue":0.32,
+      "radiance":42, "radius_m":0.135, "drag":1.2, "trail_samples":26, "interval_s":0.034
+    },
     "impacts": {
+      "sparks":"core.metal_sparks", "vehicle_metal":true, "wheel_metal":false,
       "kind": "effects",
       "blast_smoke": 48,
       "blast_dust": 44,

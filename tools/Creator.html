@@ -291,7 +291,7 @@ function render(){
     if(active?!k.startsWith(prefix(active)):k.startsWith("part.")) continue;
     const name=k.slice(prefix(active).length);
     if(["name","kind","type","slot","layout","model"].includes(name)) continue;
-    if(name==="role" && !active) continue;
+    if((name==="role" || (edit.kind==="emitter" && name==="shape")) && !active) continue;
     const label=document.createElement("label");
     label.textContent=name.replaceAll("_"," ");
     let input=document.createElement("input");
@@ -300,7 +300,12 @@ function render(){
       if(name==="starter" || name==="input"){
         for(const id of ids()) if(field(id,"type")===(name==="starter"?"battery":sources[field(active,"type")])) option(input,id);
       } else {
-        for(const id of Object.keys(presets)) if(resolve(id).kind===resolve(local(v)).kind) option(input,namespace+id);
+        const target=resolve(local(v));
+        for(const id of Object.keys(presets)) {
+          const candidate=resolve(id);
+          if(candidate.kind===target.kind && (target.kind!=="emitter" || target.shape===candidate.shape))
+            option(input,namespace+id);
+        }
       }
     } else if(typeof v==="boolean"){
       input=document.createElement("select");option(input,"true");option(input,"false");
@@ -382,7 +387,20 @@ function build(){
     const grid=!["tree","vegetation","surfaces"].includes(kind) && !(kind==="vehicle"&&edit.entry==="walk") &&
       !(kind==="world"&&["finland","island"].includes(edit.layout));
     const mission=d.play={preset:grid?links.grid:links.island,name};
-    if(kind==="item"||kind==="ammunition"){
+    if(kind==="emitter"){
+      if(edit.shape==="flare"){
+        d.launch={kind:"flare_launch",emitter:ref,tick:200,position_x:0,position_y:4,position_z:6,
+                  velocity_x:0,velocity_y:4,velocity_z:0};
+        mission["flare.preview"]=ns+".launch";mission.hour=21;
+      } else if(edit.shape==="burst"){
+        d.effects={preset:links.impacts,sparks:ref};mission.effects=ns+".effects";
+      } else {
+        d.round={preset:links.tracer,emitter:ref};
+        d.weapon={preset:links.rifle,tracer:ns+".round"};
+        d.kit={preset:links.kit,"item.rifle":ns+".weapon"};
+        mission.loadout=ns+".kit";
+      }
+    } else if(kind==="item"||kind==="ammunition"){
       if(kind==="ammunition") d.weapon={preset:links.rifle,[key]:ref};
       const binding=kind==="ammunition"?"item.rifle":edit.role?"item."+edit.role:"supply.custom";
       d.kit={preset:links.kit,[binding]:kind==="item"?ref:ns+".weapon"};

@@ -6,7 +6,7 @@
 #include <optional>
 
 namespace top::range {
-struct Discharge { Vec position,velocity; Ammo ammo; };
+struct Discharge { Vec position,velocity; Ammo ammo; unsigned profile{}; };
 
 struct Rifle {
     static constexpr int minimumInterval=12;
@@ -93,12 +93,13 @@ struct Rifle {
             p.kick+=weapon.recoilScale*(.024f-.010f*p.aim)*kit.recoil(kit.primary(),limits.hands()==2)
                     *(1+limits.instability(p.supported));
             auto ammo=kit.appearance(kit.chamber());
-            auto profile=kit.profile(kit.chamber());
+            auto token=kit.chamber();
+            auto profile=kit.profile(token);
             float speed=profile?profile->speed:weapon.speed[int(ammo)];
             ++shots;
             kit.cycle();
             cooldown=spacing=weapon.interval;
-            return Discharge{eye+offset,dir*speed,ammo};
+            return Discharge{eye+offset,dir*speed,ammo,token>>16};
         }
         return std::nullopt;
     }

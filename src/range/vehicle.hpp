@@ -372,12 +372,20 @@ struct Truck {
         }
         centre=moment*(1/mass);
     }
-    float trace(Vec eye,Vec dir,float limit,float minimum,int& part) const {
+    float trace(Vec eye,Vec dir,float limit,float minimum,int& part,Vec* normal=nullptr) const {
         float best=-1;
         auto test=[&](infantry::Frame f,Vec h,int index) {
             auto axes=[&](Vec v){return Vec{infantry::dot(v,f.x),infantry::dot(v,f.y),infantry::dot(v,f.z)};};
             float d=boxEntry({h*(-1),h},axes(eye-f.o),axes(dir),limit,minimum);
-            if(d>=0 && (best<0 || d<best)) { best=d; part=index; }
+            if(d>=0 && (best<0 || d<best)) {
+                best=d; part=index;
+                if(normal) {
+                    auto p=axes(eye-f.o+dir*d);
+                    Vec gap{h.x-std::abs(p.x),h.y-std::abs(p.y),h.z-std::abs(p.z)};
+                    *normal=gap.x<=gap.y && gap.x<=gap.z ? f.x*std::copysign(1.f,p.x) :
+                        gap.y<=gap.z ? f.y*std::copysign(1.f,p.y) : f.z*std::copysign(1.f,p.z);
+                }
+            }
         };
         for(int i=0;i<spec().modules;++i) {
             auto m=spec().shell[i];

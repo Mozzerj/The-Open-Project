@@ -9,7 +9,7 @@
 #include "soil_view.hpp"
 
 namespace top::range {
-enum class ParticleKind { dust=1, smoke, spray, clod, flash, spark, mark, soil };
+enum class ParticleKind { dust=1, smoke, spray, clod, flash, spark, mark, soil, luminous=11, trail=12 };
 // One immutable instance per live particle, shared by both projections.
 struct ParticleSprite {
     Vec point,variation,velocity;
@@ -37,9 +37,43 @@ struct Headlamps {
         ++count;
     }
 };
-struct Light { Vec point; float intensity; };
+struct Light {
+    Vec point; float intensity;
+    Vec colour{2.9f,1.65f,.69f};
+    float inverseRange2{};
+};
+struct LightBatch {
+    std::array<std::array<float,4>,4> position{},tint{};
+    int count{};
+    explicit LightBatch(std::span<const Light> input) {
+        std::array<Light,4> top{};
+        for(auto l:input) for(auto& slot:top) if(l.intensity>slot.intensity) std::swap(l,slot);
+        for(auto& l:top) if(l.intensity>0) {
+            position[count]={l.point.x,l.point.y,l.point.z,l.intensity};
+            tint[count++]={l.colour.x,l.colour.y,l.colour.z,l.inverseRange2};
+        }
+    }
+};
 struct EffectFrame {
     std::vector<ParticleSprite> particles;
+    // One immutable 5-vec3 instance per burst. In tick order, modulo 65536.
+    std::vector<ParticleSprite> bursts;
+    float clock{};
+    unsigned overflow{};
+    std::array<std::array<float,4>,4> burstParameters() const {
+        const auto& e=assets().emitters.sparks;
+        return {{{e.rgb.x,e.rgb.y,e.rgb.z,e.power*assets().opacityScale},{e.radius*assets().sizeScale,e.halo,e.shutter,e.speed},
+            {e.gravity,e.bounce,e.spread,e.duration*.01f},{e.drift,float(e.delay),0,0}}};
+    }
+    void illuminate(Vec at,const Emission& e,float fade) {
+        if(e.light*fade>0) lights.push_back({at,e.light*fade,e.rgb,1/(e.range*e.range)});
+    }
+    void luminous(Vec at,Vec segment,const Emission& e,float fade) {
+        if(fade<=0) return;
+        particles.push_back({at,e.rgb,segment,{e.radius,e.halo,e.power*fade},
+                             {float(ParticleKind::luminous),0,0}});
+        illuminate(at,e,fade);
+    }
     bool soft{};
     Vec flow{};
     std::vector<Light> lights;

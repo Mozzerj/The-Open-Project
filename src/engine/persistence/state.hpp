@@ -153,7 +153,12 @@ struct StateArchive {
                v.emptyClicks, v.cooldown, v.loading, v.shots);
     }
     void field(Round& v) {
-        fields(v.position, v.velocity, v.ticks, v.ammo, v.source);
+        // Keep the old four-byte ammo field. Zero high bits mean the default preset.
+        unsigned packed=unsigned(v.ammo)|(v.profile<<16);
+        fields(v.position,v.velocity,v.ticks,packed,v.source);
+        requireSave((packed&65535)<=unsigned(Ammo::tracer));
+        v.ammo=Ammo(packed&65535);
+        v.profile=packed>>16;
     }
     void field(Projectiles& v) {
         list(v.rounds,1u<<20);
@@ -164,7 +169,12 @@ struct StateArchive {
         fields(v.weapon, v.flight, v.work, v.care, v.result);
     }
     void field(Impact& v) {
-        fields(v.point, v.surface, v.soldierId, v.born, v.incident);
+        // V1 surface tags use only the low bits. Old contacts have no normal.
+        auto tag=std::uint8_t(unsigned(v.surface)|(v.normal==Vec{}?0:128));
+        fields(v.point,tag,v.soldierId,v.born,v.incident);
+        requireSave((tag&127)<=unsigned(Surface::crate));
+        if(reading) { v.surface=Surface(tag&127); v.normal={}; }
+        if(tag&128) field(v.normal);
     }
     void field(Score& v) {
         fields(v.hits, v.counts, v.scores, v.count, v.total);

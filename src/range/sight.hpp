@@ -80,7 +80,7 @@ public:
         return trace(p.camera(),p.look(),500,.08f);
     }
     // Unit direction and inclusive segment ends, including thin surfaces.
-    float trace(Vec eye,Vec dir,float limit,float minimum=0,Surface* surface=nullptr) const {
+    float trace(Vec eye,Vec dir,float limit,float minimum=0,Surface* surface=nullptr,Vec* normal=nullptr) const {
         float best=limit;
         bool found=false;
         std::size_t node=0,stop=tree.empty()?batches.size():0;
@@ -111,6 +111,10 @@ public:
                     best=t;
                     found=true;
                     if (surface) *surface=surfaces[i/3];
+                    if(normal) {
+                        auto n=cross(u,v);
+                        *normal=n*((det>0?1.f:-1.f)/std::sqrt(std::max(1e-20f,dot(n,n))));
+                    }
                 }
             }
         }
@@ -118,6 +122,7 @@ public:
             float t=outerGround(eye,dir,best,minimum);
             if(t>=0 && (!found || t<best)) {
                 if(surface) *surface=Surface::ordinary;
+                if(normal) *normal={};
                 return t;
             }
         }

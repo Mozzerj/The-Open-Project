@@ -9,6 +9,7 @@
 #include "queries.hpp"
 #include "first_person.hpp"
 #include "effects.hpp"
+#include "projectiles.hpp"
 #include "loose_view.hpp"
 #include "object_view.hpp"
 #include "vehicle_view.hpp"
@@ -24,7 +25,7 @@ class Presentation {
     std::uint64_t lastWorld{},lastRevision{};
     std::vector<infantry::BodyVertex> actors,local;
     std::uint64_t revision{};
-    std::size_t bodyVertices{},staticVertices{};
+    std::size_t bodyVertices{};
     Inventory lastKit;
     Objects lastObjects;
     SoilView soilView;
@@ -38,7 +39,7 @@ class Presentation {
     DynamicMesh portrait;
     std::uint64_t portraitVersion{};
     std::array<unsigned,7> supports{};
-    bool hadTracer{},distant{};
+    bool distant{};
     VehicleType modelType{};
     Effects effects;
     std::unique_ptr<island::Landscape> landscape;
@@ -71,7 +72,7 @@ public:
               const Score& score={},bool review=false,infantry::BodyView view={},
               bool showBody=true,ContactView contacts={},
               const Inventory* kit=nullptr,const Projectiles* flight=nullptr,ObjectView objects={},const Truck* vehicle=nullptr,const Soil* soil=nullptr,
-              Lighting lighting={},std::span<const Truck> extras={}) {
+              Lighting lighting={},std::span<const Truck> extras={},std::span<const Streak> others={}) {
         if(width<=0 || height<=0) return;
         BindingScope scope(world.definitions());
         if(rotate) {
@@ -159,14 +160,9 @@ public:
             previousExtras.assign(extras.begin(),extras.end());
             if(moved) lastObjects.assign(objects.begin(),objects.end());
             if(!draws) for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());
-            staticVertices=actors.size();
             lastKit=current;
         }
-        actors.resize(staticVertices);
-        if(flight) tracerModels(actors,*flight);
-        bool tracer=actors.size()>staticVertices;
-        if(changed || moved || gearChanged || hadTracer || tracer) ++revision;
-        hadTracer=tracer;
+        if(changed || moved || gearChanged) ++revision;
         float distance=-1;
         if(p.observing)
             distance=Queries{world,geometry,view,objects,vehicle,soil,extras}.trace(p.camera(),p.look(),500,.08f).distance;
@@ -203,6 +199,11 @@ public:
                                       p.observing && pip ? 1+p.sightAlignment()*.55f : 0.f);
         }
         auto& particles=contacts.stream ? effects.update(contacts,&world.terrain,flow) : empty;
+        auto streak=[&](const Streak& t) {
+            particles.luminous(t.tip,t.segment,assets().emitters.round(t.profile),t.fade);
+        };
+        if(flight) flight->streaks(streak);
+        for(auto& t:others) streak(t);
         auto fire=[&](const Truck& truck) {
             for(int i=0;i<int(truck.sections.size());++i) if(float amount=truck.sections[i].fire) {
                 Vec point=truck.sectionFrame(i).o;

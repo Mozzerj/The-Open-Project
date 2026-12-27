@@ -1,6 +1,7 @@
 // The regression runner compares equivalent official and community drives here.
 // Benchmark supplies identical input to the actual Jolt simulation.
 #include "../src/range/benchmark.hpp"
+#include "../src/range/effects.hpp"
 #include "../src/range/content.hpp"
 #include "../src/peak_memory.hpp"
 #include "../src/range/mission_progress.hpp"
@@ -46,7 +47,12 @@ int main() {
             "team":{"preset":"core.team","member.03.id":77,"member.03.behaviour":"guard",
                     "member.03.x":8,"member.03.z":12,"member.03.yaw":0,
                     "member.03.faction":"core.friendly","member.03.issue":1},
-            "group":{"preset":"core.grid","roster":"copy.team"},
+            "green":{"preset":"core.signal","green":1,"red":0.1,"duration_ticks":100},
+            "launch":{"kind":"flare_launch","emitter":"copy.green","tick":50,
+                       "position_x":0,"position_y":5,"position_z":0,"velocity_x":0,"velocity_y":10,"velocity_z":0},
+            "chips":{"preset":"core.metal_sparks","count":12},
+            "effects":{"preset":"core.impacts","sparks":"copy.chips"},
+            "group":{"preset":"core.grid","roster":"copy.team","flare.test":"copy.launch","effects":"copy.effects"},
             "convoy":{"preset":"core.grid_world","vehicle.02.definition":"core.utility",
                       "vehicle.02.x":1,"vehicle.02.z":32},
             "fleet":{"preset":"core.grid","world":"copy.convoy"},
@@ -60,7 +66,7 @@ int main() {
             "minimal":{"kind":"loadout","crate_dl":10,"stock.0":"core.helmet head player"},
             "solo":{"preset":"core.grid","actors":false,"casualty":false,"loadout":"copy.minimal"},
             "orders":{"preset":"core.grid","at.0":"infantry off simulation freeze","at.1":"infantry on simulation run"},
-            "truck":{"preset":"core.carrier"},
+            "truck":{"preset":"core.carrier","part.upper.impact":"ordinary"},
             "world":{"preset":"core.island_world","vehicle":"copy.truck"},
             "mission":{"preset":"core.island","world":"copy.world"},
             "engine":{"preset":"core.carrier","part.tank.litres":90,"part.engine.ambient_c":-10,
@@ -142,6 +148,29 @@ int main() {
         }
     }
     data::Library library("assets/package.json",dir);
+    auto& zones=library.missions.at("copy.mission").chassis.damage.zones;
+    check(std::any_of(zones.begin(),zones.end(),[](auto& z){
+        return z.id=="upper" && z.impact==DamageZone::Impact::ordinary;
+    }),"Per-component impact override");
+    {
+        auto& group=library.missions.at("copy.group");
+        BindingScope setup(group.resolve());
+        check(assets().emitters.sparkCount==12,"Mod burst count");
+        Contacts log;
+        Effects fx;
+        check(fx.update(log.view()).particles.empty(),"Premature flare");
+        log.tick=50;
+        auto& at=fx.update(log.view());
+        check(at.lights.size()==1 && at.lights[0].colour.y==1 && at.lights[0].colour.x==.1f &&
+              at.particles.size()==1 && at.particles[0].point.y==5,"Inherited flare");
+        log.tick=90;
+        Effects joined;
+        auto snapshot=fx.update(log.view()).particles;
+        check(snapshot.size()>1 && snapshot.back().point.y>5 &&
+              joined.update(log.view()).particles==snapshot,"Join reconstructed different trail");
+        log.tick=150;
+        check(fx.update(log.view()).particles.empty() && at.lights.empty(),"Flare did not burn out");
+    }
     {
         auto& m=library.missions.at("copy.fleet");
         m.install();
@@ -153,7 +182,8 @@ int main() {
         auto& rear=cars.truck;
         auto& front=cars.at(1);
         auto ray=Queries{scene->world,scene->collision,{}, {},&rear,nullptr,cars.others};
-        auto hit=ray.trace({1,1,36},{0,0,-1},8);
+        auto hit=ray.trace({1,1,36},{0,0,-1},8,0,0,true);
+        check(infantry::dot(hit.normal,{0,0,1})>.5f,"Vehicle impact normal");
         check(hit.vehicleHost==front.host,"Second vehicle query");
         rear.startEngine();
         rear.park=false;

@@ -88,7 +88,7 @@ struct Assembly {
                 {"wheel",{"steer_rad","parking","drive_weight"}},
                 {"transmission",{"ratio","forward","reverse","downshift","upshift"}},{"seat",{"role","facing_rad"}},{"door",{"angle_rad"}},{"box",{"damage","colour","target"}}};
             static const std::set<std::string> common{"type","input","parent","mass_kg","slot","mesh","x","y","z","hx","hy","hz",
-                "exposure","armour","resistance","strength","ignition","resource","loss","heat","spread"};
+                "impact","exposure","armour","resistance","strength","ignition","resource","loss","heat","spread"};
             for(auto& [key,v]:n.values)
                 check(common.contains(key) || (fields.contains(p.type) && fields.at(p.type).contains(key)),n.id+" unknown field "+key);
             if(!source.empty()) {

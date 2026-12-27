@@ -183,7 +183,7 @@ struct Packet {
         if(n<0 || n>256) throw Invalid{};
         for(int i=0;i<n;++i) {
             Impact hit=reading ? Impact{} : log.entries[sent-log.first];
-            fields(hit.point,hit.soldierId,hit.born,hit.incident);
+            fields(hit.point,hit.soldierId,hit.born,hit.incident,hit.normal);
             enumeration(hit.surface,Surface::crate);
             if(reading) log.append(hit);
             ++sent;

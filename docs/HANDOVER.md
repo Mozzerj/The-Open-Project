@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**E01 and E02.** [Effects, tests and remaining work](results/effects.md). Rebuild shaders, client and server together for LAN 12. Use the optional NightSignals template with the packaged Meridia map. Leave normal missions unchanged. Check glow, spark density, wet reflections, tracer visibility and PiP on Windows with the next scheduled batch. Profile hardware cost before qualifying the targets.
+
 **Terrain deformation seams.** [Reproduction and evidence](results/terrain-seams.md). Mixed 10 cm live and 25 cm authored road edges now agree, including the optional 12.5 cm near-road grid. Shared renderer format, package data, collision, save and network contracts are unchanged. Rebuild the client; retain existing campaign saves. Inspect walking and driving over the winter road and page boundaries in the next Windows check. Native Vulkan qualification remains open.
 
 **GPU transfers.** [Measurements and limits](results/gpu-transfers.md). Rebuild all shaders with the client, including the packaged crown compute shader. The next scheduled Windows ZIP should include the new upload, page-hit and fence columns. Compare first and repeated crossings, PiP transitions and moving tyre edits. Keep diagnosis separate from total PCIe traffic.

@@ -1,0 +1,18 @@
+{
+  "id":"signals", "version":"1", "requires":{"core":"1","bothnia":"14"},
+  "definitions":{
+    "signal":{"kind":"flare_launch","emitter":"core.signal","tick":300,
+      "position_x":1,"position_y":2,"position_z":-163,
+      "velocity_x":-2,"velocity_y":31,"velocity_z":6},
+    "lamp":{"kind":"flare_launch","emitter":"core.illumination","tick":900,
+      "position_x":-8,"position_y":38,"position_z":-129,
+      "velocity_x":0,"velocity_y":-1,"velocity_z":0},
+    "hot":{"kind":"flare_launch","emitter":"core.aircraft_flare","tick":1550,
+      "position_x":-30,"position_y":30,"position_z":-141,
+      "velocity_x":32,"velocity_y":-2,"velocity_z":2},
+    "pair":{"preset":"signals.hot","tick":1580,"position_x":-23,"velocity_z":-7},
+    "mission":{"preset":"bothnia.explore","name":"Meridia night signals","hour":21,"hours_per_second":0,
+      "campaign_slots":false,"flare.01":"signals.signal","flare.02":"signals.lamp",
+      "flare.03":"signals.hot","flare.04":"signals.pair"}
+  }
+}

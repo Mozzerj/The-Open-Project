@@ -11,6 +11,7 @@ struct Hit {
     Surface surface{};
     infantry::Contact body{};
     int object=-1,vehiclePart=-1,vehicleHost=0;
+    Vec normal{};
 };
 
 // Non-owning view, valid for the current stage. Scenery wins equal distances.
@@ -23,22 +24,22 @@ struct Queries {
 
     const Soil* surface{};
     std::span<const Truck> extra{};
-    float scenery(Vec eye,Vec direction,float limit,float minimum=0,Surface* type=nullptr) const {
-        float d=geometry.trace(eye,direction,limit,minimum,type);
+    float scenery(Vec eye,Vec direction,float limit,float minimum=0,Surface* type=nullptr,Vec* normal=nullptr) const {
+        float d=geometry.trace(eye,direction,limit,minimum,type,normal);
         if(auto soil=surface ? surface : world.terrain.soil) {
             float t=soil->trace(eye,direction,d<0 ? limit : d,minimum);
-            if(t>=0 && (d<0 || t<d)) { if(type) *type=Surface::ordinary; return t; }
+            if(t>=0 && (d<0 || t<d)) { if(type) *type=Surface::ordinary; if(normal) *normal={}; return t; }
         }
         return d;
     }
-    Hit trace(Vec origin,Vec dir,float limit,float minimum=0,int ignore=0) const {
+    Hit trace(Vec origin,Vec dir,float limit,float minimum=0,int ignore=0,bool normals=false) const {
         Hit result;
-        result.distance=scenery(origin,dir,limit,minimum,&result.surface);
-        return dynamicHit(result,origin,dir,limit,minimum,ignore);
+        result.distance=scenery(origin,dir,limit,minimum,&result.surface,normals?&result.normal:nullptr);
+        return dynamicHit(result,origin,dir,limit,minimum,ignore,normals);
     }
     // Observation rays can reuse a hit on immutable triangles while always
     // retesting live objects and vehicles, including newly closed doors.
-    Hit dynamicHit(Hit result,Vec origin,Vec dir,float limit,float minimum=0,int ignore=0) const {
+    Hit dynamicHit(Hit result,Vec origin,Vec dir,float limit,float minimum=0,int ignore=0,bool normals=false) const {
         for(int i=0;i<int(objects.size());++i) {
             auto& o=objects[i];
             float d=o.trace(origin,dir,limit,minimum);
@@ -47,9 +48,10 @@ struct Queries {
         }
         auto test=[&](const Truck* truck) {
             int part=-1;
-            float d=truck->trace(origin,dir,limit,minimum,part);
+            Vec normal;
+            float d=truck->trace(origin,dir,limit,minimum,part,normals?&normal:nullptr);
             if(d>=0 && (result.distance<0 || d<result.distance))
-                result={d,Surface::ordinary,{},-1,part,truck->host};
+                result={d,Surface::ordinary,{},-1,part,truck->host,normal};
         };
         if(auto truck=vehicle ? vehicle : world.truck) test(truck);
         for(auto& other:extra.empty()?world.otherVehicles:extra) test(&other);

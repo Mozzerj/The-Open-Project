@@ -74,7 +74,7 @@ class Renderer : private SurfaceData {
         }
         BindVertexArray(vao);
     }
-    UInt spriteVao{},spriteBuffer{};
+    UInt spriteVao{},spriteBuffer{},burstVao{},burstBuffer{};
     SmokeGrid smoke;
     UInt densityMap{},curlMap{};
     int volumeMin{},volumeSize{},flow{};
@@ -444,17 +444,21 @@ public:
         GenBuffers(1,&portraitBuffer);
         BindBuffer(0x8892,portraitBuffer);
         layout(false);
-        GenVertexArrays(1,&spriteVao);
-        BindVertexArray(spriteVao);
-        GenBuffers(1,&spriteBuffer);
-        BindBuffer(0x8892,spriteBuffer);
-        static_assert(sizeof(ParticleSprite)==5*sizeof(Vec));
-        for(UInt i=0;i<5;++i) {
-            VertexAttribPointer(4+i,3,0x1406,0,sizeof(ParticleSprite),
-                                reinterpret_cast<void*>(i*sizeof(Vec)));
-            EnableVertexAttribArray(4+i);
-            VertexAttribDivisor(4+i,1);
-        }
+        auto instances=[&](UInt& array,UInt& buffer) {
+            GenVertexArrays(1,&array);
+            BindVertexArray(array);
+            GenBuffers(1,&buffer);
+            BindBuffer(0x8892,buffer);
+            static_assert(sizeof(ParticleSprite)==5*sizeof(Vec));
+            for(UInt i=0;i<5;++i) {
+                VertexAttribPointer(4+i,3,0x1406,0,sizeof(ParticleSprite),
+                                    reinterpret_cast<void*>(i*sizeof(Vec)));
+                EnableVertexAttribArray(4+i);
+                VertexAttribDivisor(4+i,1);
+            }
+        };
+        instances(spriteVao,spriteBuffer);
+        instances(burstVao,burstBuffer);
         BindVertexArray(vao);
         bake();
     }
@@ -487,6 +491,8 @@ public:
         }
         DeleteVertexArrays(1,&spriteVao);
         DeleteBuffers(1,&spriteBuffer);
+        DeleteVertexArrays(1,&burstVao);
+        DeleteBuffers(1,&burstBuffer);
         DeleteVertexArrays(1,&bodyVao);
         DeleteBuffers(1,&bodyBuffer);
         DeleteVertexArrays(1,&actorVao);
@@ -593,20 +599,27 @@ public:
         Uniform3f(lateral,axis.x,axis.y,axis.z);
         Uniform1f(aspect,float(width)/height);
         const float diameter=float(std::min(width,height));
-        auto particles=[&](int pass,int count) {
+        auto particles=[&](int pass,int count,bool burst=false) {
             constexpr UInt blend=0x0BE2;
             Enable(blend);
             BlendFunc(0x0302,0x0303); // source alpha, one minus source alpha
             DepthMask(0);
             Uniform1i(mode,pass);
             if(pass==6) {
-                BindVertexArray(spriteVao);
-                repeated(triangles,0,6,count);
+                BindVertexArray(burst?burstVao:spriteVao);
+                repeated(triangles,0,burst?6*assets().emitters.sparkCount:6,count);
                 BindVertexArray(vao);
             } else batch(triangles,0,6);
             DepthMask(1);
             Disable(blend);
         };
+        if(!frame.fx.bursts.empty()) {
+            BindBuffer(0x8892,burstBuffer);
+            BufferData(0x8892,frame.fx.bursts.size()*sizeof(ParticleSprite),frame.fx.bursts.data(),0x88E0);
+            Uniform1f(GetUniformLocation(program,"burstTime"),frame.fx.clock);
+            auto spec=frame.fx.burstParameters();
+            Uniform4fv(GetUniformLocation(program,"burstData[0]"),4,spec[0].data());
+        }
         if(frame.fx.soft) smoke.build(frame.fx.particles);
         bool volume=frame.fx.soft && !smoke.cells.empty();
         if(volume) uploadSmoke(frame.fx.flow);
@@ -660,18 +673,16 @@ public:
                 Enable(depth_test);
             }
             if(!sprites.empty()) particles(6,int(sprites.size()));
+            if(!frame.fx.bursts.empty()) particles(6,int(frame.fx.bursts.size()),true);
         };
         // Keep the four strongest contributions under overload.
-        std::array<Light,4> selected{};
-        int count=0;
-        for(auto light:frame.fx.lights) {
-            for(auto& slot:selected) if(light.intensity>slot.intensity) std::swap(slot,light);
-            if(count<4) ++count;
+        LightBatch batchLights(frame.fx.lights);
+        if(frame.fx.lights.size()>batchLights.position.size()) ++skippedLights;
+        Uniform1i(lightCount,batchLights.count);
+        if(batchLights.count) {
+            Uniform4fv(ignition,batchLights.count,batchLights.position[0].data());
+            Uniform4fv(GetUniformLocation(program,"lightTint[0]"),batchLights.count,batchLights.tint[0].data());
         }
-        if(frame.fx.lights.size()>selected.size()) ++skippedLights;
-        Uniform1i(lightCount,count);
-        static_assert(sizeof(Light)==4*sizeof(float));
-        if(count) Uniform4fv(ignition,count,&selected[0].point.x);
         Uniform3f(status,float(gun.ammo),float(gun.reserve),gun.fittings.reflex ? 1.f : 0.f);
         float lowering=std::sin(3.14159265f*gun.reload);
         Uniform1f(lowReady,p.lowered);

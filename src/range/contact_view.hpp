@@ -11,6 +11,7 @@ struct Impact {
     PersistentId soldierId{};
     std::int64_t born{};
     Vec incident{}; // World velocity at contact, before presentation filtering.
+    Vec normal{}; // Oriented towards the incoming side when a surface supplies it.
     bool operator==(const Impact&) const = default;
 };
 

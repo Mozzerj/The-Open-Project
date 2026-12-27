@@ -66,10 +66,14 @@ class Distribution(unittest.TestCase):
                     self.assertEqual((game / path).read_text(), "keep")
                     self.assertNotIn(path, archive.namelist())
                 for path in ("TheOpenProject.exe", "Server.exe", dll.name, "Licenses/gns/copyright",
-                             "assets/Packages/bothnia/bothnia.map"):
+                             "Templates/NightSignals/package.json", "assets/Packages/bothnia/bothnia.map"):
                     self.assertIn(path, archive.namelist())
                 self.assertNotIn("Ridge.exe", archive.namelist())
                 entries = json.loads(archive.read("assets/package.json"))["definitions"]
+                effects = json.loads(archive.read("Templates/NightSignals/package.json"))["definitions"]
+                self.assertEqual(effects["mission"]["preset"], "bothnia.explore")
+                for name in ("metal_sparks","signal","aircraft_flare","illumination","trace_light"):
+                    self.assertIn(name, entries)
                 for name in ("island", "grid"):
                     self.assertTrue(entries[name]["preset_only"])
 

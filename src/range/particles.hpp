@@ -122,14 +122,14 @@ public:
                            .33f,9.f+6*r.z,21.f,1.f,.82f,1,5+int(10*r.z)});
         }
     }
-    void impact(std::vector<Particle>& out,Vec point,Vec outward,bool metal) {
+    void impact(std::vector<Particle>& out,Vec point,Vec outward) {
         out.reserve(27);
         point=point+outward*.035f;
         out.push_back({ParticleKind::mark,point,{},{},.032f,0,0,0,1,1,90});
         for(int i=1;i<assets().particles[3]+1;++i) {
             Vec r{sample(),sample(),sample()};
             Vec dir=radial(r.x);
-            if(i<16 && !metal) {
+            if(i<16) {
                 Vec v=dir*(1.65f*r.y)+outward*.6f;
                 v.y=.3f+2.3f*r.z;
                 out.push_back({ParticleKind::dust,point,v,r,.05f,1.25f,4,.33f,.72f,
@@ -137,9 +137,9 @@ public:
             } else {
                 Vec v=dir*(.42f+2.4f*r.z)+outward*1.38f;
                 v.y=.6f+2.9f*r.y;
-                out.push_back({metal ? ParticleKind::spark : ParticleKind::clod,
-                               point,v,r,metal ? .034f : .014f,0,.12f,-9.81f,
-                               metal ? .38f : .64f,1,metal ? 27 : 55});
+                out.push_back({ParticleKind::clod,
+                               point,v,r,.014f,0,.12f,-9.81f,
+                               .64f,1,55});
             }
         }
     }
