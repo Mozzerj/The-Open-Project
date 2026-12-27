@@ -64,40 +64,51 @@ struct Still {
     }
 };
 
-struct HomeLayout {
-    int x,y,row,width;
-    HomeLayout(int w,int h,bool settings) {
-        row=std::max(1,std::min(h/15,w/19));
-        x=w/20; y=settings?h/4:h*39/100;
-        width=settings?std::min(w-2*x,row*11):row*6;
-    }
-    void draw(HDC dc,const std::vector<std::wstring>& rows,int scroll,int selected,bool settings) const {
-        auto label=[&](int left,int top,int size,const wchar_t* text,COLORREF colour){
-            auto font=CreateFontW(-size,0,0,0,700,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Bahnschrift Condensed");
-            auto prev=SelectObject(dc,font);
-            SetTextColor(dc,colour);
-            TextOutW(dc,left,top,text,int(wcslen(text)));
-            SelectObject(dc,prev); DeleteObject(font);
-        };
-        SetBkMode(dc,TRANSPARENT);
-        auto white=RGB(246,246,241);
-        if(settings) label(x,y-row*2,row,L"SETTINGS",white);
-        else {
-            label(x,y-row*4,row*3/2,L"THE OPEN",white);
-            label(x,y-row*4+row*5/4,row*3/2,L"PROJECT",white);
+// One label sheet for the still, live and paused versions of every page.
+template<class Owner>
+void drawMenu(HDC dc,int w,int h,const Owner& owner) {
+    auto layout=owner.bounds(w,h);
+    auto sheet=owner.sheet();
+    int x=layout.x,y=layout.y,row=layout.row;
+    constexpr auto white=RGB(246,246,241),amber=RGB(234,170,74),ink=RGB(20,25,27);
+    SetBkMode(dc,TRANSPARENT);
+    auto label=[&](int left,int top,int end,int size,const std::wstring& text,COLORREF colour) {
+        if(text.empty()) return;
+        auto font=CreateFontW(-size,0,0,0,700,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Bahnschrift Condensed");
+        auto prev=SelectObject(dc,font);
+        RECT box{left,top,end,top+size*5/4+2};
+        constexpr UINT flags=DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX;
+        if(colour!=ink) {
+            auto shadow=box;
+            OffsetRect(&shadow,1,2);
+            SetTextColor(dc,ink);
+            DrawTextW(dc,text.c_str(),-1,&shadow,flags);
         }
-        for(int i=scroll;i<std::min(int(rows.size()),scroll+7);++i) {
-            int top=y+row*(i-scroll);
-            if(i==selected) {
-                RECT rect{x,top,x+width,top+row*9/10};
-                auto brush=CreateSolidBrush(RGB(234,170,74));
-                FillRect(dc,&rect,brush); DeleteObject(brush);
-            }
-            label(x+row/3,top+row/9,row*2/3,rows[i].c_str(),i==selected?RGB(20,25,27):white);
+        SetTextColor(dc,colour);
+        DrawTextW(dc,text.c_str(),-1,&box,flags);
+        SelectObject(dc,prev); DeleteObject(font);
+    };
+    if(owner.page==Owner::home) {
+        label(x,y-row*4,layout.margin,row*3/2,L"THE OPEN",white);
+        label(x,y-row*4+row*5/4,layout.margin,row*3/2,L"PROJECT",white);
+    } else label(x,y-row*2,layout.margin,row,sheet.title,white);
+    for(int i=owner.scroll;i<std::min(int(owner.rows.size()),owner.scroll+layout.visible);++i) {
+        int top=y+row*(i-owner.scroll);
+        bool active=i==owner.selected;
+        if(active) {
+            RECT rect{x,top,x+layout.width,top+row*9/10};
+            auto brush=CreateSolidBrush(amber);
+            FillRect(dc,&rect,brush); DeleteObject(brush);
         }
-        label(x,y+(settings?8:6)*row,row/3,settings?L"Enter    Change       Esc    Back":L"Enter    Select       Esc    Exit",white);
+        label(x+row/3,top+row/9,x+layout.width-row/5,row*2/3,owner.rows[i],active?ink:white);
     }
-};
+    bool loading=owner.page==Owner::loading;
+    int detailX=loading?x:layout.right;
+    for(size_t i=0;i<sheet.details.size();++i)
+        label(detailX,y+(i?row+int(i-1)*row*3/4:0),layout.margin,
+              i?row*2/5:row*3/4,sheet.details[i],i?white:amber);
+    label(x,y+(owner.page==Owner::home?6:8)*row,layout.margin,row/3,sheet.footer,white);
+}
 
 struct Background {
     HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
@@ -140,12 +151,8 @@ struct Background {
         }
         select(device);
     }
-    void paint(HDC dc,int w,int h,const std::vector<std::wstring>& rows,int scroll,int index,bool settings) {
-        if(w<=0 || h<=0) return;
-        if(!visible) makeSheet(dc,w,h,rows,scroll,index,settings);
-        dirty=true;
-    }
-    void makeSheet(HDC dc,int w,int h,const std::vector<std::wstring>& rows,int scroll,int index,bool settings) {
+    template<class Owner>
+    void makeSheet(HDC dc,int w,int h,const Owner& owner) {
         // A destination DC requests a complete still frame. With no DC,
         // generate only the transparent overlay consumed by Vulkan.
         if(!dc) labels.resize(size_t(w)*h*4);
@@ -162,7 +169,7 @@ struct Background {
         auto prev=SelectObject(mem,bmp);
         std::memset(pixels,0,size_t(w)*h*4);
         if(dc) still.draw(mem,w,h);
-        HomeLayout(w,h,settings).draw(mem,rows,scroll,index,settings);
+        drawMenu(mem,w,h,owner);
         if(dc) {
             BitBlt(dc,0,0,w,h,mem,0,0,SRCCOPY);
         } else {
@@ -176,9 +183,9 @@ struct Background {
         SelectObject(mem,prev); DeleteObject(bmp); DeleteDC(mem);
     }
     template<class Owner> DWORD pump(Owner& m) {
-        bool settings=m.page==Owner::settings;
+        bool browsing=m.page==Owner::play || m.page==Owner::contentPage;
         auto window=m.window;
-        if(m.page!=Owner::home && !settings) {
+        if(m.page==Owner::loading) {
             if(visible) hide(m.device.get());
             return INFINITE;
         }
@@ -197,7 +204,8 @@ struct Background {
         if(!scene->loaded()) return 20;
         auto now=Time::now();
         bool resized=rw!=scene->width || rh!=scene->height;
-        bool advance=prefs.motion && now>=due;
+        if(browsing) { audio.reset(); last={}; }
+        bool advance=!browsing && prefs.motion && now>=due;
         bool motionChanged=prefs.motion!=scene->moving;
         if(motionChanged) { last={}; audio.reset(); }
         if(resized || advance || dirty || motionChanged) {
@@ -205,14 +213,15 @@ struct Background {
                 double dt=last==Time::time_point{} ? 0 : std::chrono::duration<double>(now-last).count();
                 scene->render(dt,rw,rh,prefs.motion);
             }
-            if(advance || resized) {
+            if(advance || (resized && !browsing)) {
                 last=now;
                 due=now+std::chrono::microseconds(prefs.fps?1000000/prefs.fps:0);
             }
-            if(dirty || resized) makeSheet(nullptr,w,h,m.rows,m.scroll,m.selected,settings);
+            if(dirty || resized) makeSheet(nullptr,w,h,m);
             scene->renderer->menu(w,h,(dirty || resized)?labels.data():nullptr);
             visible=true; dirty=false;
         }
+        if(browsing) return INFINITE;
         if(!m.options.mute && prefs.volume) {
             if(!audio) audio=std::make_unique<Audio>();
             auto& world=*scene->scene;

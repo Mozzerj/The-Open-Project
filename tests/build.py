@@ -160,6 +160,7 @@ if __name__ == "__main__":
         subprocess.run([gl, out / "ridge.ppm"], cwd=root, check=True, timeout=240,
                        env={**os.environ, "EGL_PLATFORM": "surfaceless"})
     if args.vulkan:
+        run(build("menu_layout","tests/acceptance/menu_layout.cpp"))
         run(sys.executable, "tests/vulkan_shaders.py")
         vk = build("range_vk", "tests/range_gl.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
         subprocess.run([vk, out / "ridge-vk.ppm"], cwd=root, check=True, timeout=480)

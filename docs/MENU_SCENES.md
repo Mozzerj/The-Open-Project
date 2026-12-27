@@ -7,13 +7,17 @@ It drives forwards past the viewer. The flare rises at 4.6 s, fire starts at
 6.59 s, braking starts at 6.85 s and reverse is requested at 10 s. The rear
 lights brighten under braking. The still uses the 8.19 s impact.
 
-The Windows player presents Home and Settings over the selected background.
+The Windows player uses one full-window label layout for Home, Play, Content,
+Settings and Loading. Home and Settings can run over the live scene. Play
+and Content pause the scene and audio and composite over the retained image.
+Loading uses the selected still once available, freeing the renderer for play.
+The still and live paths share typography, selection colours and input bounds.
+The separate Creator tool continues to open from Home.
 Settings saves the choice in background.ini. Defaults are a random enabled
 scene, live playback, motion on, 83% per dimension, 30 updates/s and 30%
 ambience. The sheet of controls stays at window resolution. Turn Live scene
 off for the still alone. Disable Motion to hold the authored still_s pose. The global
-mute also silences the menu. Play and Content suspend playback. Returning
-resumes the same view. Switching scenes or launching a mission releases it.
+mute also silences the menu. Returning from a browser resumes the same view. Switching scenes or launching a mission releases it.
 No preview owns a session, mission scripts, save or AI.
 
 ## Authoring

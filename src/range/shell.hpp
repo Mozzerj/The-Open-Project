@@ -2,6 +2,7 @@
 // It uses Win32 for menu input and the content library for validated mission choices.
 #pragma once
 #include "content.hpp"
+#include "../game/ui/menu_layout.hpp"
 #include <shellapi.h>
 #include <memory>
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
@@ -74,7 +75,7 @@ struct Menu {
     void (*layout)(HWND,bool){};
     bool inGame=false,closing=false;
     bool cancelling=false;
-    static constexpr int visible=7;
+    static constexpr int visible=MenuLayout::visible;
     void refresh() {
         auto next=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled);
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
@@ -124,9 +125,13 @@ struct Menu {
                 rows.push_back((options.disabled.contains(path)?L"[ ]  ":L"[+]  ")+wide(path));
             }
             rows.push_back(L"Back"); break;
-        case loading: break;
+        case loading:
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+            background.hide(device.get());
+#endif
+            break;
         }
-        InvalidateRect(window,nullptr,FALSE);
+        repaint();
     }
     void open(const wchar_t* file) {
         auto path=std::filesystem::absolute(file);
@@ -149,7 +154,7 @@ struct Menu {
             else if(key=='J') { menu.entering=true; menu.address.clear(); }
             else return false;
         } else return false;
-        InvalidateRect(menu.window,nullptr,FALSE);
+        menu.repaint();
         return true;
     }
     void start(bool editing=false,std::wstring target={}) {
@@ -228,94 +233,71 @@ struct Menu {
             options.save(); show(contentPage);
         }
     }
-    // Preserve the original menu coordinates on every monitor. Apply the
-    // inverse transform to mouse events so letterboxing is never clickable.
-    struct Canvas {
-        int x,y,w,h;
-        explicit Canvas(RECT r) {
-            w=std::max(1,std::min(int(r.right),int(r.bottom)*888/560));
-            h=std::max(1,w*560/888);
-            x=(r.right-w)/2; y=(r.bottom-h)/2;
+    MenuSheet sheet() const {
+        MenuSheet s;
+        auto& lines=s.details;
+        if(page==home) {
+            s.footer=L"Enter    Select       Esc    Exit";
+            return s;
         }
-    };
+        if(page==loading) {
+            s.title=cancelling?L"RETURNING":L"LOADING";
+            if(!library) s.footer=L"Preparing content";
+            else if(!cancelling) s.footer=L"Esc    Cancel loading";
+        } else {
+            s.title=page==play?L"PLAY":page==settings?L"SETTINGS":L"CONTENT";
+            s.footer=page==settings?L"Enter    Change":L"Enter    Select";
+            if(entering) s.footer=L"Enter    Join       Esc    Cancel";
+            else s.footer+=L"       Esc    Back";
+            if(rows.size()>visible)
+                s.footer+=L"       "+std::to_wstring(selected+1)+L" / "+std::to_wstring(rows.size());
+        }
+        if(page==contentPage) {
+            lines={options.mods?L"With mods":L"Base game",
+                   std::to_wstring(ids.size())+L" missions",
+                   std::to_wstring(library->catalog.packages.size())+L" packages loaded",
+                   L"Add packages to Mods or Missions.",L"Reload packages to refresh the list."};
+            if(selected>=4 && selected-4<int(files.size())) lines.push_back(wide(files[selected-4]));
+        } else if((page==play || page==loading) && library && selected<int(ids.size())) {
+            auto& m=library->missions.at(ids[selected]);
+            int t=int(m.hour*60);
+            lines={wide(m.name),wide(m.id),L"World    /    "+wide(m.world),
+                   L"Local time    /    "+std::to_wstring(t/60)+(t%60<10?L":0":L":")+std::to_wstring(t%60)};
+            if(m.hasVehicle) lines.push_back(std::to_wstring(m.chassis.count)+
+                (m.chassis.walkable?L" wheels    /    Walkable cabin":L" wheels    /    Direct entry"));
+            if(page==loading) return s;
+            lines.push_back(m.script?L"P    Preview      F2    Fly      F10    Reload scripts":L"P    Preview      F2    Fly");
+#ifdef TOP_NETWORK
+            if(!library->catalog.lookup(m.id,"mission").get("network_slots").empty())
+                lines.push_back(entering?L"IPv4    "+address+L"_":L"H    Host LAN      J    Join by IP");
+#endif
+            if(!entering && m.campaignSlots) {
+                lines.push_back(campaignSlot?L"C    Slot "+std::to_wstring(campaignSlot):L"C    Standard session");
+                if(campaignSlot) lines.push_back(duplicateSlot?L"B    Fork into next slot on launch":L"B    Duplicate      F11    Save in game");
+            }
+        } else if(page==play && ids.empty()) lines={L"No missions loaded",L"Check your packages in Content."};
+        return s;
+    }
+    MenuLayout bounds(int w,int h) const {
+        return {w,h,page==home,page==play || page==contentPage};
+    }
+    void repaint() {
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+        if(background.visible) { background.dirty=true; return; }
+#endif
+        InvalidateRect(window,nullptr,FALSE);
+    }
     void paint() {
         PAINTSTRUCT ps{};
         auto dc=BeginPaint(window,&ps);
-        RECT client{}; GetClientRect(window,&client);
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
-        if(page==home || page==settings) {
-            background.paint(dc,client.right,client.bottom,rows,scroll,selected,page==settings);
-            EndPaint(window,&ps);
-            return;
-        }
+        RECT client{}; GetClientRect(window,&client);
+        if(!background.visible && client.right>0 && client.bottom>0)
+            background.makeSheet(dc,client.right,client.bottom,*this);
+        background.dirty=true;
+#else
+        (void)dc;
 #endif
-        auto fill=[&](RECT r,COLORREF c) {
-            auto brush=CreateSolidBrush(c); FillRect(dc,&r,brush); DeleteObject(brush);
-        };
-        auto label=[&](int x,int y,int right,int size,COLORREF colour,const std::wstring& text) {
-            auto font=CreateFontW(-size,0,0,0,size>25?600:400,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Segoe UI");
-            auto before=SelectObject(dc,font);
-            SetBkMode(dc,TRANSPARENT); SetTextColor(dc,colour);
-            RECT box{x,y,right,y+size+14};
-            DrawTextW(dc,text.c_str(),-1,&box,DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
-            SelectObject(dc,before); DeleteObject(font);
-        };
-        constexpr auto white=RGB(230,235,228),accent=RGB(192,207,146),soft=RGB(156,169,168);
-        fill(client,RGB(20,26,29));
-        Canvas canvas(client);
-        int saved=SaveDC(dc);
-        SetMapMode(dc,MM_ANISOTROPIC);
-        SetWindowExtEx(dc,888,560,nullptr);
-        SetViewportExtEx(dc,canvas.w,canvas.h,nullptr);
-        SetViewportOrgEx(dc,canvas.x,canvas.y,nullptr);
-        fill({375,0,888,560},RGB(27,35,37));
-        label(38,28,360,14,accent,L"T H E   O P E N   P R O J E C T");
-        const wchar_t* titles[]{L"Main menu",L"Missions",L"Settings",L"Content",L"Loading"};
-        label(36,58,360,32,white,titles[page]);
-        for(int i=scroll;i<std::min(scroll+visible,int(rows.size()));++i) {
-            int y=132+(i-scroll)*50;
-            if(i==selected) {
-                fill({36,y,340,y+45},RGB(51,63,62));
-                fill({36,y,39,y+45},accent);
-            }
-            label(54,y+9,330,19,i==selected?white:soft,rows[i]);
-        }
-        if(!library || (page==loading && selected>=int(ids.size()))) {
-            label(410,175,848,26,white,L"Preparing content");
-        } else if(page==loading || (page==play && selected<int(ids.size()))) {
-            auto& m=library->missions.at(ids.at(selected));
-            label(412,135,848,15,accent,wide(m.id));
-            label(410,175,848,32,white,wide(m.name));
-            label(412,237,848,19,soft,L"World    /    "+wide(m.world));
-            int t=int(m.hour*60);
-            label(412,273,848,19,soft,L"Local time    /    "+std::to_wstring(t/60)+L":"+(t%60<10?L"0":L"")+std::to_wstring(t%60));
-            if(m.hasVehicle) label(412,309,848,19,soft,std::to_wstring(m.chassis.count)+(m.chassis.walkable?L" wheels     /     Walkable cabin":L" wheels     /     Direct entry"));
-            if(page==play) label(412,355,848,16,soft,m.script ?
-                L"P    Local preview    /    F2    Fly    /    F10    Reload scripts" :
-                L"P    Local preview    /    F2    Fly");
-#ifdef TOP_NETWORK
-            if(page==play && !library->catalog.lookup(m.id,"mission").get("network_slots").empty())
-                label(412,390,848,16,accent,entering ? L"IPv4    "+address+L"_" : L"H    Host LAN     /     J    Join by IP");
-#endif
-            if(page==play && !entering && m.campaignSlots) {
-                auto status=campaignSlot ? L"Slot "+std::to_wstring(campaignSlot) : std::wstring(L"Standard session");
-                label(412,425,848,16,white,L"C    "+status);
-                if(campaignSlot) label(412,452,848,15,soft,duplicateSlot ?
-                    L"B    Fork into next slot on launch" : L"B    Duplicate    /    F11    Save in game");
-            }
-            if(page==loading) {
-                label(412,413,848,18,accent,cancelling?L"Returning to menu":L"Preparing session");
-                if(!cancelling) label(36,507,360,15,soft,L"Esc    Cancel loading");
-            }
-        } else {
-            label(412,140,848,16,accent,options.mods?L"LOCAL   /   WITH MODS":L"LOCAL   /   BASE GAME");
-            label(410,180,848,32,white,std::to_wstring(ids.size())+L" missions");
-            label(412,245,848,18,soft,std::to_wstring(library->catalog.packages.size())+L" packages loaded");
-            label(412,294,848,17,soft,L"Use the Mods or Missions folder, then enable mods");
-            label(412,320,848,17,soft,L"or reload the active profile.");
-        }
-        if(page!=loading) label(38,507,840,15,soft,std::to_wstring(selected+1)+L" / "+std::to_wstring(rows.size())+L"      Arrows   Select       Enter   Confirm       Esc   Back");
-        RestoreDC(dc,saved);
         EndPaint(window,&ps);
     }
     static LRESULT CALLBACK events(HWND w,UINT msg,WPARAM key,LPARAM l) {
@@ -336,7 +318,7 @@ struct Menu {
             if(msg==WM_ERASEBKGND) return TRUE;
             if(m.page==loading) {
                 if(msg==WM_CLOSE) { m.closing=true; return 0; }
-                if(msg==WM_KEYDOWN && key==VK_ESCAPE) { m.cancelling=true; return 0; }
+                if(msg==WM_KEYDOWN && key==VK_ESCAPE) { m.cancelling=true; m.repaint(); return 0; }
                 return DefWindowProcW(w,msg,key,l);
             }
             if(msg==WM_SYSKEYDOWN && key==VK_RETURN && (l&(1L<<29))) {
@@ -359,7 +341,7 @@ struct Menu {
                         if(!(l&(1L<<30))) {
                             if(key=='C') {campaignSlot=(campaignSlot+1)%10; duplicateSlot=false;}
                             else if(campaignSlot) duplicateSlot=!duplicateSlot;
-                            InvalidateRect(w,nullptr,FALSE);
+                            m.repaint();
                         }
                         return 0;
                     }
@@ -368,35 +350,14 @@ struct Menu {
                     else if(key==VK_UP) --next;
                 } else if(msg==WM_MOUSEMOVE || msg==WM_LBUTTONDOWN) {
                     RECT client{}; GetClientRect(w,&client);
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
-                    if(m.page==home || m.page==settings) {
-                        HomeLayout hit(client.right,client.bottom,m.page==settings);
-                        int x=short(LOWORD(l))-hit.x,y=short(HIWORD(l))-hit.y;
-                        if(x<0 || x>=hit.width || y<0 || y>=visible*hit.row || m.scroll+y/hit.row>=int(m.rows.size())) return 0;
-                        next=m.scroll+y/hit.row;
-                    } else
-#endif
-                    {
-                    Canvas canvas(client);
-                    int x=(short(LOWORD(l))-canvas.x)*888/canvas.w;
-                    int y=(short(HIWORD(l))-canvas.y)*560/canvas.h-132;
-                    if(x<36 || x>340 || y<0 || y>=visible*50 || m.scroll+y/50>=int(m.rows.size())) return 0;
-                    next=m.scroll+y/50;
-                    }
+                    next=m.bounds(client.right,client.bottom).hit(short(LOWORD(l)),short(HIWORD(l)),m.scroll,int(m.rows.size()));
+                    if(next<0) return 0;
                     if(msg==WM_LBUTTONDOWN) {m.selected=next; m.choose(); return 0;}
                 }
                 if(next!=m.selected && !m.rows.empty()) {
                     m.selected=std::clamp(next,0,int(m.rows.size())-1);
                     m.scroll=std::clamp(m.scroll,m.selected-visible+1,m.selected);
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
-                    // The live menu owns the window. Recompose the highlight
-                    // over the last resolved frame without a native paint.
-                    if((m.page==home || m.page==settings) && m.background.visible) {
-                        m.background.dirty=true;
-                        return 0;
-                    }
-#endif
-                    InvalidateRect(w,nullptr,FALSE);
+                    m.repaint();
                 }
             }
         } catch(const std::exception& e) {

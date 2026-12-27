@@ -12,7 +12,9 @@ diagnostic launchers and benchmark fixtures separate from distribution.
 
 
 **Menu presentation.** Support both still images and live local package scenes.
-Keep controls at native resolution, independent of background quality and rate.
+Use one layout and visual style across Home, Play, Content, Settings and
+Loading. Keep controls at native resolution, independent of background quality
+and rate. Use the same bounds for selection and drawing.
 A fixed camera is the default. Allow authored movement and a motion switch.
 Continue behind small pages, pause behind large browsers and when inactive.
 Keep scene playback separate from simulation and release it before starting a
