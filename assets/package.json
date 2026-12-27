@@ -13,7 +13,6 @@
     "human": "core.human",
     "team": "core.team",
     "default": "core.grid",
-    "benchmark": "core.island",
     "targets": "core.targets",
     "obstacles": "core.obstacles"
   },

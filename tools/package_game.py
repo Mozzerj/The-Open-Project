@@ -41,7 +41,7 @@ def stage_assets(root, folder):
     shutil.copytree(root / "assets", folder / "assets")
     bake_maps(root, folder / "assets/Packages")
     base = json.loads((folder / "assets/package.json").read_text(encoding="utf-8"))
-    # The diagnostic launcher keeps its fixtures. Ship reusable presets
+    # Keep the old test fixtures out of both diagnostics and distribution. Ship presets
     # for creators while only instantiating playable release missions.
     release = json.loads((root / "tools/portable.json").read_text(encoding="utf-8"))
     definitions = base["definitions"]
@@ -62,29 +62,26 @@ def stage_assets(root, folder):
     return base, release
 
 
-def benchmark(root, release):
+def diagnostic(root, mode):
     """Run from the project root to keep shaders, logs and ZIP ownership unchanged."""
     build = root / "build"
     with tempfile.TemporaryDirectory(dir=build) as tmp:
-        assets = root / "assets"
-        args = ["benchmark"]
-        if release:
-            _, profile = stage_assets(root, Path(tmp))
-            assets = Path(tmp) / "assets"
-            args = ["benchmark-release", str((assets / "package.json").relative_to(root)),
-                    profile["benchmark_mission"]]
-        digest = hashlib.sha256()
-        for file in sorted(assets.rglob("*")):
-            if file.is_file():
-                digest.update(file.relative_to(assets).as_posix().encode() + b"\0")
-                with file.open("rb") as stream:
-                    content = hashlib.sha256()
-                    while chunk := stream.read(1024 * 1024):
-                        content.update(chunk)
-                    digest.update(content.digest())
-        print("Machine", os.environ.get("PROCESSOR_IDENTIFIER", "unknown"), "logical", os.cpu_count())
-        print("Workload", "release" if release else "reference", "assets", digest.hexdigest(),
-              "1920x1080", "Vulkan", flush=True)
+        _, profile = stage_assets(root, Path(tmp))
+        assets = Path(tmp) / "assets"
+        args = [mode, str((assets / "package.json").relative_to(root)), profile["benchmark_mission"]]
+        if mode == "benchmark":
+            digest = hashlib.sha256()
+            for file in sorted(assets.rglob("*")):
+                if file.is_file():
+                    digest.update(file.relative_to(assets).as_posix().encode() + b"\0")
+                    with file.open("rb") as stream:
+                        content = hashlib.sha256()
+                        while chunk := stream.read(1024 * 1024):
+                            content.update(chunk)
+                        digest.update(content.digest())
+            print("Machine", os.environ.get("PROCESSOR_IDENTIFIER", "unknown"), "logical", os.cpu_count())
+            print("Workload", "release", "assets", digest.hexdigest(),
+                  "1920x1080", "Vulkan", flush=True)
         subprocess.run([build / "Ridge.exe", *args], cwd=root, check=True)
 
 
@@ -130,9 +127,9 @@ def package(root):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["benchmark"], ["benchmark", "meridia"]):
-        benchmark(ROOT, len(sys.argv) == 3)
+    if sys.argv[1:] in (["preview"], ["benchmark"], ["benchmark", "meridia"]):
+        diagnostic(ROOT, sys.argv[1])
     elif len(sys.argv) == 1:
         package(ROOT)
     else:
-        sys.exit("Expected benchmark and optional meridia")
+        sys.exit("Expected preview or benchmark")

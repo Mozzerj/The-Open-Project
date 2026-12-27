@@ -37,7 +37,7 @@ Alt+F4. Check the same process and window survive until exit.
 
 Update the repository with `git pull --ff-only` or extract a fresh copy of
 the entire main branch. Double-click **tests/Windows-Test.bat**.
-The log should start with **Ridge 01 - launcher 35**. If you see Yard 01,
+The log should start with **Ridge 01 - launcher 36**. If you see Yard 01,
 check which folder you opened.
 
 Install Visual Studio 2022+ or Build Tools with Desktop development with
@@ -47,27 +47,7 @@ Reopen PowerShell so it sees VULKAN_SDK, then run `.\tests\Windows-Test.bat` in
 the repository root. Check for Renderer Vulkan and the device name in Windows-Test.log.
 The launcher builds SPIR-V in build/ from the shared shader sources.
 
-For the OpenGL 3.3 comparison run `.\tests\Windows-Test.bat opengl` or
-`.\tests\Windows-Test.bat island opengl`. These skip the Vulkan SDK and need Python
-only for the extra tests. Save each log before the next launch overwrites it.
-Compare the same resolution, camera, scene and time of day.
-
-## Koivu · Meridia island
-
-Run `.\tests\Windows-Test.bat island` from the project root. Keep the whole
-checkout together, including `assets/maps/meridia.map`. This opens the
-[marked northern square](results/meridia.md). The original Finland drive,
-grid and benchmark remain separate.
-
-1. Walk to the muddy track. Press **Z**, look along the gravel and turn
-   slowly. Watch the snow edge and the texture immediately under the camera.
-2. Walk through the trees to the stream east of
-   the truck. Check contact with the bed and boulders. Water is visual.
-3. Return to the BTR. Use **Space** for the door, step, boarding and driver
-   seat. Follow the winding track south with **WASD**. Check the ruts and
-   any stutter, especially when passing the middle of the sector.
-4. Toggle **F3** for timings. Leave with **Esc** and send the timestamped ZIP.
-   The island uses the regular run package. The reference benchmark keeps the historical routes.
+For the OpenGL 3.3 preview run `.\tests\Windows-Test.bat opengl`. Both renderers require Python for release staging. The first terrain bake can fetch dependencies. Preview opens Meridia / Free Roam. Press F2 for the free camera and F3 for telemetry.
 
 ## Display and telemetry
 
@@ -102,30 +82,11 @@ From PowerShell in the repo root, run `git pull --ff-only` and then
 until the launcher finishes. Allow several minutes including builds.
 Esc cancels the run.
 
-Run `.\tests\Windows-Test.bat benchmark meridia` separately for the release map. This prepares the same assets as Build.bat. Allow extra time for the first terrain build. Keep the window focused and unchanged for both runs. Meridia records two stationary turns, two identical island crossings and a live simulation phase. The reference run retains the historic grid, Koivu and mobility fixtures.
-
-Send both timestamped ZIPs. Each benchmark includes Windows-Test.log, Performance.csv, Frames.csv, Traction.csv and Benchmark.csv. Regular diagnostics omit Benchmark.csv. Originals remain until the next run. If the benchmark is cancelled, misses an endpoint or fails validation, retain the raw files before trying again.
+Meridia is the only benchmark. The launcher stages the same assets as Build.bat, runs two 360-frame ground turns, two 960-frame crossings and 360 live frames. Keep the window focused. Send one timestamped ZIP from the project root. Each benchmark includes Windows-Test.log, Performance.csv, Frames.csv, Traction.csv and Benchmark.csv. Regular diagnostics omit Benchmark.csv. Originals remain until the next run. If the benchmark is cancelled, misses an endpoint or fails validation, retain the raw files before trying again.
 
 Compare two runs of the **same** workload with `python tests/benchmark_results.py baseline.zip candidate.zip`. Keep hardware, driver, display, content and settings fixed. Alternate run order for at least five pairs before drawing conclusions. See [measurement scope](results/m01.md).
 
-After the empty grid and infantry checks, the camera repeats the same
-forest sweep with each supported presentation mode. **Immediate can tear.
-During the offscreen sweep the window holds the last frame.** Both are
-expected. Each sweep uses twelve warm-up frames followed by 360 samples
-with simulation held fixed. No benchmark phase uses the software limiter.
-
-The normal forest turn, optics, boarding, departure, muddy track and rut
-inspection advance two 10 ms ticks per frame. The character opens the
-panels, climbs in and walks to the seat. The first drive enables low range,
-differential lock and reduced tyre pressure. A second drive repeats the
-same approach with stock settings on fresh terrain. Track phases end at
-z = 170 m or the frame limit. Compare progress as well as frame times.
-
-After the checks finish, send just the timestamped **Windows-Test-*.zip**
-beside the launcher. Benchmark runs include the five files below. Regular
-runs omit Benchmark.csv even if it remains from a previous run. Originals
-stay in place, and each new ZIP has its own name. Nothing is sent automatically.
-If the test fails before packaging, send Windows-Test.log.
+[Latest results and limitations](results/meridia-windows.md). If packaging fails, send Windows-Test.log.
 
 - **Windows-Test.log** records the commit, device, tests and phase summaries.
   Look for **Benchmark complete**. Check the nominal display rate,
@@ -154,9 +115,13 @@ If the test fails before packaging, send Windows-Test.log.
   help explain individual wheel behaviour. Filter for contact before using
   contact coordinates.
 
-For a manual bogging incident, run
-`.\tests\Windows-Test.bat island`, drive as usual and exit after the incident.
-Send the new ZIP and note roughly when it happened.
+For a manual bogging incident, run `.\tests\Windows-Test.bat`, drive and exit after the incident. Send the new ZIP and note roughly when it happened.
+
+---
+
+# Archived fixture notes
+
+The remaining walkthroughs describe earlier test areas. Launcher 36 no longer opens those locations. Use the Meridia instructions above for current runs.
 
 ## Finland winter drive
 
@@ -276,7 +241,7 @@ The engine is silent in this build.
 ## Casualty transport
 
 In PowerShell from the repository root, run `git pull --ff-only` and
-`.\tests\Windows-Test.bat`. Use the default grid. Check for launcher 35 in
+`.\tests\Windows-Test.bat`. Use the default grid. Check for launcher 36 in
 Windows-Test.log.
 
 1. **Start with the body to the right of spawn.** Move about a metre right,
@@ -308,7 +273,7 @@ Windows-Test.log.
 ## Doors and cargo
 
 In PowerShell, from the repository root, run `git pull --ff-only` and
-`.\tests\Windows-Test.bat`. Check for launcher 35 in Windows-Test.log. Stay on
+`.\tests\Windows-Test.bat`. Check for launcher 36 in Windows-Test.log. Stay on
 the default grid. Turn right, walk past the stairs and look left towards
 three doorways and a row of cases. Use **F9** to restore the starting layout.
 

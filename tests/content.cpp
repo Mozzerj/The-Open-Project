@@ -20,7 +20,7 @@ struct Workspace {
 }
 int main() try {
     data::Library official;
-    check(official.missions.size()==2 && official.diagnostic("")=="core.grid" && official.diagnostic("benchmark")=="core.island","Stock mission count");
+    check(official.missions.size()==2 && official.diagnostic("")=="core.grid" && official.diagnostic("island")=="core.island","Stock mission count");
     auto& grid=official.missions.at("core.grid");
     grid.install();
     for(size_t i=0;i<itemDefaults().size();++i) {
@@ -72,7 +72,7 @@ int main() try {
         "session":{"preset":"fixture.workshop","hour":8}}})";
     data::Library alternate(temp.path/"absent.json",folder.parent_path());
     check(!alternate.catalog.packages.contains("core"),"Base package was still loaded");
-    check(alternate.diagnostic("")=="north.grid" && alternate.diagnostic("benchmark")=="north.island","Namespace-specific shortcut");
+    check(alternate.diagnostic("")=="north.grid" && alternate.diagnostic("island")=="north.island","Namespace-specific shortcut");
     auto& flight=alternate.missions.at("fixture.flight");
     flight.install();
     {

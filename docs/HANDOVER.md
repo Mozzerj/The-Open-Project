@@ -1,6 +1,8 @@
 # Development handover · 27 December 2026
 
-**Windows benchmark checks.** The test following Finland aborted at `loaded>empty` on Linux with the same final pass line as Windows. Compare loads before throttle or on matched unpowered runs. [Results and reproduction](results/vehicle-soil-checks.md). The launcher captures the failing range assertion and location on stderr. Repeat the pending pair on Windows. Game, maps, saves and network versions are unchanged.
+**Meridia only.** Both [Windows runs](results/meridia-windows.md) completed on de6573e. Launcher 36 stages the same release mission for preview and the single benchmark. Keep historical ZIP validation and headless fixture coverage. Packaging, content and staged foliage checks passed on Linux. Native Windows launch remains unverified. The next scheduled run needs one ZIP.
+
+**Windows benchmark checks.** The test following Finland aborted at `loaded>empty` on Linux with the same final pass line as Windows. Compare loads before throttle or on matched unpowered runs. [Results and reproduction](results/vehicle-soil-checks.md). The launcher captures the failing range assertion and location on stderr. Both Windows retests subsequently completed. Game, maps, saves and network versions are unchanged.
 
 **Winter ruts.** Build.bat stages Bothnia 14. Rebuild the game, shaders, map and server together. Use a fresh mission. Keep existing campaigns with the matching previous build. The shader uniform layout changed. See [comparison and pending native checks](results/winter-ruts.md). Include moving low views and repeated PiP on the next scheduled Windows run.
 

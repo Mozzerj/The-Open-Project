@@ -318,7 +318,7 @@ PROC resolve(const char* symbol) {
 
 #endif
 #ifdef TOP_VULKAN
-void benchmark(HWND window,gpu::Device& device,const data::Library& library,const data::Mission* release) {
+void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
     device.measureWorld=true;
     Performance metricsLog(Capture::benchmark);
     std::ofstream results("Benchmark.csv");
@@ -327,12 +327,10 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
     ShowWindow(window,SW_SHOW);
     UpdateWindow(window);
     uint64_t frame=0;
-    for(int pass=0;pass<(release ? 1 : 3) && running;++pass) {
-        const auto& mission=release ? *release : library.missions.at(library.diagnostic(pass==0?"default":"benchmark"));
+    {
         auto loadStart=Clock::now();
         BindingScope selected(mission.resolve());
         auto layout=mission.layout;
-        bool assisted=pass==1;
         Scene scene(layout);
         mission.prepare(scene);
         Benchmark run(scene);
@@ -342,7 +340,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
         std::cout<<"Scene ready mission="<<mission.id<<" survey="<<assets().surveyRevision
                  <<" setup_ms="<<millisecondsSince(loadStart)<<" render=1920x1080"<<std::endl;
         bool flying=false;
-        auto phase=[&](const char* name,int count,auto advance,auto camera,bool stopAtFinish=false) {
+        auto phase=[&](const char* name,int count,auto advance,auto camera) {
             metricsLog.startPhase();
             const int requested=count,initialTicks=run.ticks;
             int consecutive=0,worst=0;
@@ -383,7 +381,6 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
                 ticks.insert(ticks.end(),workStats.tickMs,workStats.tickMs+workStats.timed);
                 metricsLog.record(view,&v,0,state.objects.size(),sim,1920,1080,frame,
                                   times.back(),client,present,state.contacts.memory,&state.soil);
-                if(stopAtFinish && v.body.pose.o.z>=170) break;
             }
             if(times.empty()) return;
             count=int(times.size());
@@ -404,93 +401,29 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
                    <<','<<std::count_if(times.begin(),times.end(),[](double t){return t>1000./60;})
                    <<','<<mission.id<<','<<requested<<','<<ticks.size()<<','<<(state.actors.active?state.actors.size():0)
                    <<','<<state.vehicles.size()<<','<<state.objects.size()<<','<<q(.50)<<','<<worst
-                   <<','<<(stopAtFinish ? (v.body.pose.o.z>=170?"finish":"limit") : "complete")
+                   <<','<<"complete"
                    <<','<<assets().surveyRevision<<','<<tq(.5)<<','<<tq(.95)<<','<<tq(.99)<<std::endl;
             std::cout<<"Benchmark "<<name<<" mode="<<device.modeName()<<" mean_ms="<<mean<<" p99_ms="<<q(.99)<<" z="<<v.body.pose.o.z<<std::endl;
         };
         auto player=[&](int){return state.player;};
         auto idle=[&](int){run.step();run.step();};
-        if(release) {
-            if(!scene.world.terrain.streamed) throw std::runtime_error("Release benchmark requires a streamed world");
-            auto sweep=[&](int i){
-                auto p=state.player;
-                p.yaw+=i*infantry::pi/180;
-                return p;
-            };
-            auto fixed=[](int){};
-            phase("ground_first",360,fixed,sweep);
-            phase("ground_repeat",360,fixed,sweep);
-            flying=true;
-            const int reach=island::activeMap().plan.half*3/4;
-            const island::Flight route{"crossing",{0,-reach},{0,reach},350,960};
-            auto fly=[&](int i){return island::flightView(route,i);};
-            phase("crossing_first",route.frames,fixed,fly);
-            phase("crossing_repeat",route.frames,fixed,fly);
-            flying=false;
-            phase("live",360,idle,player);
-        } else if(layout==Scene::Layout::grid) {
-            auto grid=[&](bool active) {
-                Input in;
-                in.toggleInfantry=state.actors.active!=active;
-                run.step(in);
-                run.step();
-            };
-            phase("empty",120,[&](int){grid(false);},player);
-            phase("infantry",180,[&](int){grid(true);},player);
-        } else {
-            if(assisted) {
-                // Compare identical moving views. Warm both slots outside each sample.
-                using Mode=gpu::Device::Mode;
-                auto sweep=[&](int i){
-                    auto p=state.player;
-                    p.yaw+=i*infantry::pi/180;
-                    return p;
-                };
-                auto fixed=[](int){};
-                for(auto mode:{Mode::eFifo,Mode::eMailbox,Mode::eImmediate}) {
-                    if(!device.supports(mode)) continue;
-                    device.select(mode);
-                    phase("warm",12,fixed,sweep);
-                    phase("pacing",360,fixed,sweep);
-                }
-                device.offscreen=true;
-                phase("warm",12,fixed,sweep);
-                phase("pacing",360,fixed,sweep);
-                device.offscreen=false;
-                device.select(Mode::eMailbox);
-                phase("forest",180,idle,[&](int i){auto p=state.player;p.yaw+=i*infantry::pi/90;return p;});
-                phase("optics",120,idle,[&](int){auto p=state.player;p.observing=true;return p;});
-            } else {
-                // Match the pre-boarding ticks on a fresh copy of the scene.
-                for(int i=0;i<600;++i) run.step();
-            }
-            phase(assisted ? "boarding" : "stock_boarding",176,[&](int i){run.board(i*2);run.board(i*2+1);},player);
-            auto chase=[&](int){
-                auto p=state.player;
-                p.passengerEye=v.body.pose.o+Vec{0,5,-9};
-                p.yaw=infantry::pi;
-                p.pitch=-.42f;
-                return p;
-            };
-            auto drive=[&](int){
-                for(int tick=0;tick<2;++tick) run.drive(assisted,assisted,assisted,koivu::road);
-            };
-            phase(assisted ? "departure" : "stock_departure",200,drive,chase);
-            phase(assisted ? "track" : "stock_track",3200,drive,chase,true);
-            if(assisted) phase("ruts",180,idle,[&](int i){
-                auto p=chase(i);
-                p.passengerEye={0,5,-155+i*1.6f};
-                return p;
-            });
-        }
-        if(running && pass==2 && scene.world.terrain.streamed) {
-            flying=true;
-            for(const auto& route:island::activeMap().plan.flights) {
-                if(!running) break;
-                phase(route.name.c_str(),route.frames,[](int){},
-                      [&](int i){return island::flightView(route,i);});
-            }
-        }
+        if(!scene.world.terrain.streamed) throw std::runtime_error("Release benchmark requires a streamed world");
+        auto sweep=[&](int i){
+            auto p=state.player;
+            p.yaw+=i*infantry::pi/180;
+            return p;
+        };
+        auto fixed=[](int){};
+        phase("ground_first",360,fixed,sweep);
+        phase("ground_repeat",360,fixed,sweep);
+        flying=true;
+        const int reach=island::activeMap().plan.half*3/4;
+        const island::Flight route{"crossing",{0,-reach},{0,reach},350,960};
+        auto fly=[&](int i){return island::flightView(route,i);};
+        phase("crossing_first",route.frames,fixed,fly);
+        phase("crossing_repeat",route.frames,fixed,fly);
+        flying=false;
+        phase("live",360,idle,player);
         if(!running) throw std::runtime_error("Benchmark cancelled. Partial logs retained.");
     }
     results.close();
@@ -501,7 +434,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Library& library,cons
     std::cout<<"Benchmark complete"<<std::endl;
 }
 #endif
-void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const data::Mission& mission,bool test,shell::Menu* menu,[[maybe_unused]] bool release) {
+void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const data::Mission& mission,bool test,shell::Menu* menu) {
 #ifndef TOP_VULKAN
     if(test) throw std::runtime_error("Benchmark requires Vulkan");
 #else
@@ -515,7 +448,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
 #else
     gpu::Device device(window);
 #endif
-    if(test) return benchmark(window,device,library,release ? &mission : nullptr);
+    if(test) return benchmark(window,device,mission);
     auto resolve=&device;
 #endif
     bool stable=shell::player || lightingProbe(resolve);
@@ -709,7 +642,7 @@ void launch(shell::Menu& menu) {
             }
         }
     } cleanup{menu};
-    play(menu.window,nullptr,library,mission,false,&menu,false);
+    play(menu.window,nullptr,library,mission,false,&menu);
 }
 #else
 struct DesktopWindow {
@@ -747,16 +680,14 @@ int main(int argc,char** argv) try {
         display(window);
     },launch);
 #else
-    std::string scene=argc>1 ? argv[1] : "";
-    const bool release=scene=="benchmark-release";
-    if(release && argc!=4) throw std::runtime_error("Expected release manifest and mission");
-    const bool test=release || scene=="benchmark";
-    const char* manifest=release ? argv[2] : "assets/package.json";
+    if(argc!=4) throw std::runtime_error("Run tests/Windows-Test.bat to stage the mission");
+    const std::string mode=argv[1];
+    const bool test=mode=="benchmark";
+    if(!test && mode!="preview") throw std::runtime_error("Expected preview or benchmark");
     auto loadStart=Clock::now();
-    data::Library library(manifest,!test && !std::filesystem::is_regular_file(manifest)?"Mods":"",true);
+    data::Library library(argv[2],"",true);
     if(test) std::cout<<"Catalogue ms="<<millisecondsSince(loadStart)<<std::endl;
-    auto id=release ? std::string(argv[3]) : library.diagnostic(scene);
-    auto& mission=library.missions.at(id);
+    auto& mission=library.missions.at(argv[3]);
     BindingScope selected(test ? Snapshot{} : mission.resolve());
     WNDCLASSW wc{};
     wc.style=CS_OWNDC;
@@ -789,7 +720,7 @@ int main(int argc,char** argv) try {
     context=wglCreateContext(dc);
     require(context && wglMakeCurrent(dc,context),"OpenGL context");
 #endif
-    play(window,dc,library,mission,test,nullptr,release);
+    play(window,dc,library,mission,test,nullptr);
 #endif
 } catch(const std::exception& error) {
     if(top::range::shell::player) MessageBoxW(nullptr,top::range::shell::wide(error.what()).c_str(),L"Unable to play",MB_ICONERROR);

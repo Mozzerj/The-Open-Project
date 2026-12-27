@@ -14,7 +14,7 @@ int main() {
     // Isolated static geometry pass. Settle the hierarchy before uploading,
     // then read back the same view twice to verify its resident buffers.
     data::Library library;
-    auto& mission=library.missions.at(library.diagnostic("benchmark"));
+    auto& mission=library.missions.at(library.diagnostic("island"));
     mission.install();
     Scene scene(mission.layout);
     mission.prepare(scene);

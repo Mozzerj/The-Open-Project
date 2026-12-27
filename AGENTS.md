@@ -20,7 +20,7 @@ For each significant feature, establish a representative baseline and benchmark 
 ## Permanent testing cadence
 
 - Compile and check correctness for every implementation. Run automated regressions and comparable Linux performance measurements every milestone. Run multiplayer loopback whenever affected. Preserve comparable revisions and inputs so a later regression can be isolated.
-- Batch both owner-run Windows benchmarks every 3–5 milestones. The next planned pair follows M08, covering M05–M08. Request an earlier targeted Windows check only for material platform risk such as renderer, physics backend or memory architecture changes, a Windows-specific failure or a consequential regression that cannot be isolated here. Explain what the check decides. Reuse existing evidence and minimise owner time.
+- Batch one owner-run Windows benchmark every 3–5 milestones using the staged Meridia mission. Keep legacy fixtures confined to automated regression checks. Request an earlier targeted Windows check only for material platform risk such as renderer, physics backend or memory architecture changes, a Windows-specific failure or a consequential regression that cannot be isolated here. Explain what the check decides. Reuse existing evidence and minimise owner time.
 - Request manual gameplay checks only for player-facing behaviour needing human judgement. Record pending Windows and hardware qualification separately. Batching does not waive correctness, evidence, milestone approval or rollback requirements.
 
 ## Simple is best

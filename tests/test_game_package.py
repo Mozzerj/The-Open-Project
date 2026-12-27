@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +38,23 @@ class Distribution(unittest.TestCase):
             dll.parent.mkdir()
             dll.touch()
             package_game.package(root)
+            # Inspect the live temporary tree before the launcher removes it.
+            for mode in ("preview", "benchmark"):
+                def check_launch(args, cwd, check):
+                    self.assertTrue(check)
+                    self.assertEqual(cwd, root)
+                    self.assertEqual(args[:2], [build / "Ridge.exe", mode])
+                    self.assertEqual(args[3], "bothnia.explore")
+                    manifest = cwd / args[2]
+                    self.assertEqual(manifest.read_bytes(), (game / "assets/package.json").read_bytes())
+                    self.assertTrue((manifest.parent / "Packages/bothnia/bothnia.map").is_file())
+                    self.assertFalse((manifest.parent / "maps/meridia.map").exists())
+                    self.assertFalse((manifest.parent / "scripts/range.js").exists())
+
+                with patch.object(package_game.subprocess, "run", side_effect=check_launch) as run:
+                    package_game.diagnostic(root, mode)
+                    run.assert_called_once()
+                    self.assertFalse((root / run.call_args.args[0][2]).exists())
             private = ("Mods/custom", "Missions/custom", "profile.ini", "Saves/slot")
             for path in private:
                 (game / path).parent.mkdir(exist_ok=True)

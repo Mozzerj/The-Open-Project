@@ -28,7 +28,7 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 [![Windows mean, p95 and p99 frame times for the reference and Meridia routes](docs/frames.svg)](docs/PERFORMANCE.md)
 
-From M03 to M04, frames over 16.67 ms rose from **296 to 549** on the reference route and **128 to 179** on Meridia. The repeat crossing accounts for 110 of Meridia’s 179 misses. These single runs on an RTX 3060 Ti leave both target hardware profiles unverified.
+[27 December results](docs/results/meridia-windows.md) · Meridia on the RTX 3060 Ti improved from 80.7 to 108.7 frames/s of measured work. Frames above 16.67 ms fell from 179 to 34 of 3,000. Severe stalls increased. The chart above shows earlier milestones.
 
 [Phase breakdown and memory](docs/PERFORMANCE.md) · [Benchmark instructions](docs/WINDOWS.md#automatic-benchmark) · [All result reports](docs/results)
 
@@ -60,9 +60,7 @@ Koivu and Test range remain developer fixtures outside the playable release.
 Mods and Missions can add missions to the same list. Copy the [Outpost template](tools/templates/Outpost) into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [the migration status](docs/MIGRATION.md)
 for supported components and remaining limits.
 
-Run `.\tests\Windows-Test.bat benchmark` for the [automatic 1080p performance check](docs/WINDOWS.md#automatic-benchmark). Use `.\tests\Windows-Test.bat benchmark meridia` separately to test the release map.
-
-Run `.\tests\Windows-Test.bat island` for [Koivu](docs/WINDOWS.md#koivu--meridia-island), the first playable square of [Meridia](docs/results/meridia.md).
+Run `.\tests\Windows-Test.bat benchmark` for the [Meridia 1080p performance check](docs/WINDOWS.md#automatic-benchmark). Run `.\tests\Windows-Test.bat` to explore the same map.
 
 [Open development tasks](docs/TODO.md)
 
@@ -242,18 +240,15 @@ range code from proposed systems and lists the evidence needed for each change.
 Update the complete project and open **tests/Windows-Test.bat**. You
 need Visual Studio 2022+ or Build Tools with Desktop development with C++,
 a Windows SDK, a Vulkan 1.3 driver, the [x64 Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows)
-and Python 3.10+ for shader compilation. Open a new terminal after installation.
-For the OpenGL reference use `.\tests\Windows-Test.bat opengl` without the Vulkan SDK or Python.
+and Python 3.10+ for asset staging and shader compilation. Open a new terminal after installation.
+For the OpenGL reference use `.\tests\Windows-Test.bat opengl` without the Vulkan SDK.
 See [Windows setup](docs/WINDOWS.md) and [renderer checks](docs/results/ridge-vulkan.md).
 
-For the winter drive run `.\tests\Windows-Test.bat island`. The test zone is the
-default for the diagnostic launcher.
+Both diagnostics use the packaged Meridia mission.
 Vulkan starts in borderless 1080p. **Alt+Enter** switches window modes,
 **F3** toggles timing and memory readings. On the BTR use **Space** at a
 side door, lower the step, climb in and walk forward to the driver's seat.
 See [vehicle assets](assets/README.md#rigid-vehicles) for rebuilding the model.
-
-The test zone stays at noon. Koivu starts near sunset.
 
 Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
 crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
@@ -360,7 +355,7 @@ Windows process counters. Exit code 3 means the memory metric was unavailable.
 Run `build/movement` (Windows `build\movement.exe`) to move 768 points
 across cells, split them by altitude and compare every neighbour list
 with a full scan. [Movement results](docs/MOVEMENT.md) cover allocation
-costs, tail timings and the paired benchmark.
+costs, tail timings and the Meridia benchmark.
 
 ## Spatial queries
 

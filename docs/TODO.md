@@ -1,5 +1,9 @@
 # Open Project follow-ups
 
+## Meridia performance · 27 December 2026
+
+- [ ] [Investigate cold tree placement, moving vehicle cost, recording stalls and peak memory](results/meridia-windows.md). Discuss driving and PiP coverage inside the single Meridia run before changing the workload.
+
 ## M08 development · 26 December 2026
 
 - [ ] Close the [hybrid follow-up gates](results/m08-hybrid-followup.md). Verify split grip, hard landings, cross-slope steering, longer trains, repeated parked save and wake, real multiplayer vehicle ownership changes, separate server plus client memory and Windows performance. Repeat simultaneous restart and mixed traffic on reserved hardware. Keep the production reference until all gates pass.

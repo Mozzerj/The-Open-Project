@@ -1,5 +1,7 @@
 # Performance history
 
+**27 December 2026** · [Meridia and the final reference run](results/meridia-windows.md). Meridia recorded 34 frames over 16.67 ms, down from 179. Severe stalls increased. Future Windows comparisons use Meridia alone.
+
 [Home](../README.md) · [Progress](PROGRESS.md) · [Windows instructions](WINDOWS.md#automatic-benchmark) · [Performance backlog](TODO.md)
 
 **26 December 2026** · Both M04 routes completed. More frames exceeded 16.67 ms on both routes than in M03. Reference peak process memory rose by 81.17 MiB while Meridia fell by 8.02 MiB.
