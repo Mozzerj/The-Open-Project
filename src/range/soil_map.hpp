@@ -83,6 +83,27 @@ struct SoilColumn {
 
 struct SoilMap {
     RoadNetwork routes;
+    // Each 256 m square owns its north and west edges. Unmodified squares
+    // cost no samples. The renderer and headless physics use the same bed.
+    std::unordered_map<int,std::string> erosion;
+    void erosionTile(std::istream& row,int extent) {
+        int x,z;
+        std::string samples,extra;
+        if(!(row>>x>>z>>samples) || row>>extra || x<0 || z<0 || x>=2*extent || z>=2*extent ||
+           x%256 || z%256 || samples.size()!=128*128 ||
+           std::any_of(samples.begin(),samples.end(),[](unsigned char c){return c<33 || c>123;}) ||
+           !erosion.emplace(z/256*1024+x/256,std::move(samples)).second)
+            throw std::runtime_error("Invalid or duplicate local erosion tile");
+    }
+    float erosionAt(int x,int z) const {
+        x+=half; z+=half;
+        if(erosion.empty() || x<0 || z<0 || x>=2*half || z>=2*half) return 0;
+        auto it=erosion.find(z/256*1024+x/256);
+        return it==erosion.end()?0:.01f*(it->second[(z%256/2)*128+x%256/2]-78);
+    }
+    float initialWear(float x,float z) const {
+        return routes.cut(x+originX,z+originZ);
+    }
     std::array<SoilColumn,26> columns{};
     std::vector<unsigned char> cells,habitats;
     std::vector<short> water;

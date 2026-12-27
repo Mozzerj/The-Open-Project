@@ -1,6 +1,8 @@
 """Offline regression tests for survey authors. Exercise the public writer,
 optional GDAL import and terrain operations without requiring a game build.
 """
+import json
+import layers
 import shutil
 import subprocess
 import tempfile
@@ -15,6 +17,34 @@ import roads
 
 
 class TerrainTests(unittest.TestCase):
+    def test_layers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            design = dict(half_extent=512,step=16,tracks=[])
+            (directory/'design.json').write_text(json.dumps(design))
+            (directory/'routes.json').write_text(json.dumps(dict(tracks=dict(
+                search_m=80,bend_m=40,width_m=4,vertical_m=12,grade=.1))))
+            path = directory/'layers.json'
+            guide = dict(id='A',kind='road',manual=True,preset='tracks',
+                         parameters=dict(width_m=3),points=[[.2,.2],[.4,.4],[.5,.1]])
+            region = dict(id='B',kind='erosion',value=2,feather_m=64,
+                          points=[[.1,.1],[.9,.1],[.9,.9],[.1,.9]])
+            path.write_text(json.dumps(dict(version=1,features=[guide,region])))
+            source, config = layers.routes(directory)
+            self.assertEqual(config['tracks']['width_m'],4)
+            self.assertEqual(config['@A']['width_m'],3)
+            bed = np.zeros((65,65))
+            _,result = next(roads.fit(source,config,bed,bed-300,16))
+            self.assertTrue(np.any(np.all(result[:,:2]==[-112,-112],axis=1)))
+            gain = layers.field(directory,design,bed.shape,'erosion',0)
+            self.assertEqual(gain[0,0],0)
+            self.assertLess(0,gain[7,7])
+            self.assertLess(gain[7,7],gain[18,18])
+            for bad in [guide,dict(region,id='C',value=7),dict(region,id='D',points=[])]:
+                path.write_text(json.dumps(dict(version=1,features=[guide,bad])))
+                with self.assertRaises(ValueError):
+                    layers.read(directory,design)
+
     def test_contour(self):
         # A route across a convex hill should bend around its crest.
         line = np.array([[200., 500.], [1800., 500.]])

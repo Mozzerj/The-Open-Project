@@ -23,6 +23,25 @@ int main(int argc,char** argv) {
     Soil soil;
     soil.start(scene.world.soilArea);
     terrain.soil=&soil;
+    if(m.routes.worn) {
+        float residual=0,depth=0;
+        for(int x:{-32,0}) {
+            PatchKey k{x,-192,32};
+            auto patch=rutMesh(k,compilePatch(k,samplePatch(k)),soil);
+            for(size_t i=0;i<patch->mesh.size();++i) {
+                auto& v=patch->mesh[i];
+                auto p=v.pos;
+                // Exclude vertical seam skirts, which extend below the surface.
+                auto a=patch->mesh[i-i%6].pos,b=patch->mesh[i-i%6+1].pos;
+                if(a.x==b.x || a.z==b.z || v.material==39 || std::abs(p.x)>4 || p.z<=-191 || p.z>=-161) continue;
+                depth=std::max(depth,m.initialWear(p.x,p.z));
+                residual=std::max(residual,std::abs(p.y-terrain.ground(p.x,p.z)));
+            }
+        }
+        std::cout<<"Track depth "<<depth<<" maximum bed discrepancy "<<residual
+                 <<" erosion tiles "<<m.erosion.size()<<std::endl;
+        check(residual<.003f && soil.tiles.empty(),"Road mesh disagrees with collision bed");
+    }
     // Return trips must leave neither a fixed foreground nor a hole at spawn.
     auto& world=scene.world;
     check(scene.mesh.empty() && !world.landscape && world.forest && world.forest->empty() &&
@@ -207,4 +226,5 @@ int main(int argc,char** argv) {
     std::cout<<"Clumps "<<first.size()<<" last contact hour "<<mark.lastPass<<std::endl;
     std::cout<<"PASS "<<seams<<" edge pairs, "<<soil.tiles.size()<<" edited tiles, "
              <<saved.size()-before<<" edit bytes, peak MiB "<<top::peak_resident_bytes()/1048576<<std::endl;
+    return 0;
 }

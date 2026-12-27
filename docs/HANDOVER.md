@@ -1,4 +1,6 @@
-# Development handover · 26 December 2026
+# Development handover · 27 December 2026
+
+**Meridia and the World editor.** Bothnia 7 ships in the ordinary Build.bat output. See [the world authoring review](results/world-authoring.md) for the authoring workflow, performance, vehicle regression and pending work. The same compiler builds mod sources. Keep version 6 with its matching build for previous locked sessions. No migration is supplied. Rebuild the engine, shaders and package together. Keep the live menu reference while evaluating the playable track. Check the initial kilometre on foot, in the BTR, through optics and on return. The tile edge contact regression has a repeatable starting route. Investigate sustained reverse separately.
 
 **Terrain and vegetation rendering.** See [the 40-stage review](results/world-rendering.md). Rebuild the player and shaders together. No content, save or network migration. Repeat the scheduled Windows comparison with identical settings and inspect moving treetops, the scope surround, traffic and shadow transitions. Separate shader compilation and streaming from steady rendering. The additional GPU queries run in the benchmark only.
 

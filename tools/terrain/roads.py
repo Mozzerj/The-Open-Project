@@ -3,7 +3,7 @@ NumPy searches lateral options with slope costs. SciPy smooths bends and
 samples the same bed and water rasters the ground classifier uses.
 """
 from collections import Counter
-import json
+import layers
 from PIL import Image
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, map_coordinates
@@ -22,6 +22,8 @@ def resample(points, step):
 def corridor(line, radius, grade, heights, forbidden):
     # Dynamic programming across successive cross sections. Straight travel
     # wins on level ground. Backtrack once instead of steering at each hill.
+    if radius == 0:
+        return line
     base = resample(line, 44)
     if len(base) < 4:
         return base
@@ -76,6 +78,9 @@ def fit(source, config, bed, water, step):
                 # Keep common junctions pinned and reject shortcuts across water.
                 for path in (route, guide):
                     points = resample(path, 8)
+                    if not style['bend_m']:
+                        xy = np.concatenate([resample(segment,12)[:-1] for segment in (path[i:i+2] for i in range(len(path)-1))]+[path[-1:]])
+                        break
                     smooth = gaussian_filter1d(points, style['bend_m']/8, axis=0, mode='nearest')
                     s = chain(points)
                     blend = np.minimum(1, np.minimum(s,s[-1]-s)/style['bend_m'])
@@ -110,11 +115,19 @@ def fit(source, config, bed, water, step):
 
 
 def write(target, folder, bed, water, step):
-    load = lambda name: json.loads((folder/name).read_text(encoding='utf8'))
-    source, config = load('design.json'), load('routes.json')
+    source, config = layers.routes(folder)
     for style in config.values():
+        if not (0<=style['search_m']<=4096 and 0<=style['bend_m']<=4096 and 0<style['vertical_m']<=4096):
+            raise ValueError('Invalid alignment parameters')
         fields = [style[k] for k in ('width_m','shoulder_m','crossfall','blend_m','ditch_m','drain','surface','edge','bank')]
         target.write(('route_section '+' '.join(map(str, fields))+'\n').encode('ascii'))
+        if style.get('rut_m',0):
+            values = [style[k] for k in ('rut_m','wheel_spacing_m','wheel_width_m','bank_m','encroachment')]
+            depth,gauge,width,bank,grass = values
+            if not (0<depth<=.25 and .1<=width<=2 and width<gauge and gauge+width<style['width_m']
+                    and 0<=bank<=1 and 0<=grass<=1):
+                raise ValueError('Check rut depth, gauge, width, bank and encroachment')
+            target.write(('route_wear '+' '.join(map(str,values))+'\n').encode('ascii'))
     shore = np.asarray(Image.open(folder/'shore.png'))
     for kind, points in fit(source, config, bed, water, step):
         # Reject shortcuts over sea or lake. Small stream crossings are raised

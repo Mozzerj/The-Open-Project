@@ -1,0 +1,138 @@
+"""Shared non-destructive operations for Creator, survey baking and mod export.
+Coordinates use the survey's north-west kilometre origin. Pillow rasterises
+only the selected shape. Source JSON and the original shoreline stay intact.
+"""
+import json
+import math
+from PIL import Image, ImageDraw
+import numpy as np
+from scipy import ndimage as nd
+
+
+def read(folder, design, kinds=None):
+    path = folder/'layers.json'
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding='utf8'))
+    if data.get('version') != 1:
+        raise ValueError('Expected layers.json version 1')
+    limit = design['half_extent']/500
+    result = []
+    ids = set()
+    for item in data['features']:
+        name, kind = item['id'], item['kind']
+        if not name or name in ids or kind not in ('road','habitat','material','erosion','level','exclude'):
+            raise ValueError(f'Invalid or duplicate feature {name}')
+        ids.add(name)
+        pts = item['points']
+        minimum = 2 if kind == 'road' else 3
+        if len(set(map(tuple, pts))) < minimum or any(len(p)!=2 or not all(0<=x<=limit for x in p) for p in pts):
+            raise ValueError(f'Check points on {name}')
+        if not 0 <= item.get('feather_m',0) <= design['half_extent']:
+            raise ValueError(f'Invalid feather on {name}')
+        if kind in ('level','erosion'):
+            lo, hi = (-100,100) if kind == 'level' else (0,4)
+            if not lo <= item['value'] <= hi:
+                raise ValueError(f'Invalid {kind} value on {name}')
+        if item.get('enabled',True) and (kinds is None or kind in kinds):
+            result.append(item)
+    return result
+
+
+def mask(item, shape, step):
+    image = Image.new('L', shape[::-1])
+    points = [(round(x*1000/step), round(z*1000/step)) for x,z in item['points']]
+    ImageDraw.Draw(image).polygon(points, fill=1)
+    return np.asarray(image, dtype=bool)
+
+
+def field(folder, design, shape, kind, initial):
+    value = np.full(shape,initial,dtype='f')
+    for item in read(folder, design, {kind}):
+        selected = mask(item,shape,design['step'])
+        width = item.get('feather_m',0)
+        if width:
+            weight = np.minimum(1,nd.distance_transform_edt(selected)*design['step']/width)
+            value += (item['value']-value)*weight
+        else:
+            value[selected] = item['value']
+    return value
+
+
+def paint(folder, design, grid, water, kinds, allowed):
+    for item in read(folder,design,kinds):
+        code = item['preset']
+        if code not in allowed or len(code)!=1:
+            raise ValueError(f"Unknown {item['kind']} preset {code} on {item['id']}")
+        grid[mask(item,grid.shape,design['step']) & (water<=-200)] = ord(code)
+
+
+def routes(folder):
+    source, config = [json.loads((folder/p).read_text(encoding='utf8')) for p in ('design.json','routes.json')]
+    for kind in config:
+        source.setdefault(kind,[])
+    for item in read(folder,source,{'road'}):
+        style = item['preset']
+        if style not in config:
+            raise ValueError(f"Unknown road preset on {item['id']}")
+        overrides = item.get('parameters',{})
+        if overrides or item.get('manual'):
+            if overrides.keys()-config[style].keys():
+                raise ValueError(f"Unknown road parameter on {item['id']}")
+            custom = '@'+item['id']
+            config[custom] = dict(config[style],**overrides)
+            if item.get('manual'):
+                config[custom].update(search_m=0,bend_m=0)
+            style = custom
+            source[style] = []
+        source[style].append(item['points'])
+    if len(config)>64:
+        raise ValueError('Too many road sections, share route presets')
+    for kind,style in config.items():
+        if any(isinstance(v,(float,int)) and not math.isfinite(v) for v in style.values()):
+            raise ValueError(f'Nonfinite parameter in {kind}')
+    return source,config
+
+
+def eroded_tiles(target, folder, bed, water):
+    """Run a second, bounded erosion pass at 2 m inside selected regions.
+    24 samples of overlap cover 16 transport steps and the deposition filter.
+    Quantise residuals only, keeping the base survey available to all LODs.
+    """
+    from author import erode
+    design = json.loads((folder/'design.json').read_text(encoding='utf8'))
+    regions = read(folder,design,{'erosion'})
+    if not regions:
+        return
+    step, half = design['step'], design['half_extent']
+    gain = field(folder,design,bed.shape,'erosion',0)
+    gain[water>-200] = 0
+    # Protect every authored runway and its shoulders.
+    axis = np.arange(len(bed))*step/1000
+    for _,x,z,length,angle in design.get('airports',[]):
+        c,s = np.cos(np.radians(angle)),np.sin(np.radians(angle))
+        dx,dz = axis[None,:]-x,axis[:,None]-z
+        gain[(abs(c*dx+s*dz)<length/2+.1)&(abs(c*dz-s*dx)<.14)] = 0
+    if step>256 or 256%step:
+        raise ValueError('Local erosion requires a survey spacing dividing 256 m')
+    stride = 256//step
+    for z in range(0,len(bed)-1,stride):
+        for x in range(0,len(bed)-1,stride):
+            if not gain[z:z+stride+1,x:x+stride+1].any():
+                continue
+            v,u = np.mgrid[-24:152,-24:152]*2
+            indices = (z+v/step,x+u/step)
+            def sample(values):
+                return nd.map_coordinates(values,indices,order=1,mode='nearest')
+            h = sample(bed)
+            power = sample(gain)
+            # Break up long planar slopes without changing the outer survey.
+            a,b = u+x*step,v+z*step
+            seed = design['seed']%4096
+            h += .14*np.sin(.24*a+.13*b+seed)*np.cos(.32*b-.08*a)
+            delta = erode(h.copy(),2,power)-h
+            residual = np.clip(delta,-.45,.45)*np.minimum(power,1)
+            section = np.rint(residual[24:-24,24:-24]*100).astype('int16')
+            if np.any(section):
+                target.write(f'erosion_tile {x*step} {z*step} '.encode('ascii'))
+                target.write((section+78).astype('uint8').tobytes()+b'\n')

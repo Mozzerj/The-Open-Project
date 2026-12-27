@@ -730,6 +730,47 @@ to a positive roller spacing selects belt contact using the existing width.
 Omit it or use zero for pneumatic tyres. Character fields `body_kg`,
 `boot_length_m` and `boot_width_m` control unladen weight and contact area.
 
+## World editor and shared map build
+
+Open Creator → World editor. Pick the source folder containing design.json,
+shore.png, ground.json, routes.json, habitats.json and package.json. The
+[Bothnia example](authoring/bothnia/layers.json) uses the same format as mods.
+Edit a feature or choose New. Click to add points, drag to move them, right-click
+to remove the last, and scroll to zoom. Apply records an undoable change.
+Export layers.json into the source folder. Keep original files under version
+control. The preview shows source guides. The compiled alignment is visible in play.
+
+Build.bat bakes core sources automatically. To compile a separate mod source
+using Python with NumPy, SciPy and Pillow, use three separate directories.
+Give the copied package its own ID and update references before installing it.
+
+```sh
+python tools/terrain/build_world.py MySource out/Mods/MyIsland build/cache/MyIsland
+```
+
+Keep a separate cache per map. A road, material or habitat edit reuses the
+watershed. A changed elevation or erosion region invalidates it. Keep the
+source folder, cache and output outside the active session. Publish a new
+package version for a changed world and retain the old one for locked saves.
+
+Layers version 1 contains an ordered features array. Each entry has a unique
+id, kind, optional enabled flag and points in kilometres east and south of
+the northwest corner. The design seed controls local variation.
+
+| Kind | Controls |
+| --- | --- |
+| road | Two or more points. Use a routes.json preset. Per-feature parameters override that preset. Set manual to true to pin the horizontal line. Shared coordinates define junctions. End heights can force steeper grades. |
+| erosion | Polygon, value 0–4 and optional inward feather_m. The background strength is 1. Positive regions also generate 2 m detail. |
+| level | Polygon, value in metres from −100 to 100 and optional feather_m. Applied before final river and runway grading. |
+| material | Polygon and a ground.json column letter for dry land. |
+| habitat, exclude | Polygon and a habitat letter. For exclusion choose a clear habitat with zero stocking and ground cover. |
+
+Roads with rut_m use wheel_spacing_m and wheel_width_m for their grooves,
+bank_m for their verges and encroachment for growth. Habitat channel_m
+controls local drainage relief, edge_growth adds density by roads and shade
+reduces grass under canopy. Values default to zero for legacy packages.
+Existing design.json routes remain additive. Avoid duplicating them in layers.
+
 ## Regional vegetation and terrain
 
 Use [Bothnia](authoring/bothnia/package.json) as a working package example.

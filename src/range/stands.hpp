@@ -67,6 +67,12 @@ inline bool stem(int x,int z,Tree& t) {
     float density=assets().density*rule->trees;
     float canopy=grove(a,b,43)*.7f+grove(a,b,15)*.3f;
     float stand=std::lerp(1.f,saturate((canopy-.24f)*3.1f)*1.35f,rule->cluster);
+    // Increase stocking near a route before enforcing dry ground and clearance.
+    if(rule->edgeGrowth>0) {
+        auto& m=activeMap().plan.ground;
+        auto route=m.routes.at(a+m.originX,b+m.originZ);
+        density*=1+rule->edgeGrowth*route.weight;
+    }
     if(random.next()>=density*stand) return false;
     Vec p{a,standHeight(a,b),b};
     if(!dry(p)) return false;

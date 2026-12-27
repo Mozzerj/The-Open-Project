@@ -48,7 +48,14 @@ struct Meridia {
         // suspension, stand roots and every level of the terrain mesh.
         float micro=weights.sample([&](int k){return assets().habitats[ground.habitats[k]].microRelief;});
         float ridge=micro*(tap(x+2,z)*.52f+tap(x,z+2)*.48f);
-        return h+exposure*(ridge+relief*(broad*(1+beach)+.22f*tap(x,z))+peat(x,z,weights,site.wet));
+        // Fine drainage follows local relief and the baked wetness field.
+        // No per-frame erosion solve or separate collision approximation.
+        if(site.wet>0) {
+            float channel=weights.sample([&](int k){return assets().habitats[ground.habitats[k]].channel;});
+            float cut=std::max(0.f,1-std::abs(3*broad+.18f*tap(x,z)));
+            ridge-=channel*site.wet*cut*cut;
+        }
+        return h+exposure*(ground.erosionAt(x,z)+ridge+relief*(broad*(1+beach)+.22f*tap(x,z))+peat(x,z,weights,site.wet));
     }
     float elevation(int x,int z) const {
         int u=x-plan.origin.x,v=z-plan.origin.z;
@@ -80,7 +87,7 @@ inline float localNode(int x,int z) {
 }
 inline Terrain surface() {
     auto& p=activeMap().plan;
-    return Terrain{localNode,float(p.half-2),nullptr,p.origin.x,p.origin.z,true,&activeMap().landmarks,installed};
+    return Terrain{localNode,float(p.half-2),nullptr,p.origin.x,p.origin.z,true,&activeMap().landmarks,installed,&p.ground};
 }
 // The native benchmark and headless route checks sample the identical path.
 // Altitude follows terrain or sea level, whichever is higher.

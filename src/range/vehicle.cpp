@@ -414,7 +414,11 @@ struct RigidWorld {
     }
     // One union of all contacts per field. A newly resident field, missed
     // edits or a replaced save require an authoritative full sample.
-    static constexpr int size=Soil::side+4;
+    // Jolt 5.3 returned contacts beyond an 84-sample tile after edits.
+    // Use a complete 32 x 32 block hierarchy, padding only with no-collision
+    // samples. Both fixed and streamed tiles still span exactly 8 metres.
+    static constexpr int fieldBlock=3,size=32*fieldBlock;
+    static_assert(size>Soil::side);
     template<class Sample>
     bool refresh(Patch& patch,const Soil& ground,int key,Sample sample) {
         auto it=ground.bedEdits.find(key);
@@ -498,7 +502,7 @@ struct RigidWorld {
             int key=soil.address({float(x),0,float(z)}).first;
             refresh(patch,soil,key,[&](int i,int j){
                 auto [tile,offset]=soil.address({x+.1f*i,0,z+.1f*j});
-                return patch.bed(i,j)-.001f*soil.entry(tile,offset).depth;
+                return patch.bed(i,j)-soil.area.map->initialWear(x+.1f*i,z+.1f*j)-.001f*soil.entry(tile,offset).depth;
             });
             if(added) {
                 float low=patch.base[0][0],high=low;
@@ -506,6 +510,7 @@ struct RigidWorld {
                     low=std::min(low,h); high=std::max(high,h);
                 }
                 HeightFieldShapeSettings config(heights.data(),Vec3::sZero(),Vec3(.1f,1,.1f),size);
+                config.mBlockSize=fieldBlock;
                 config.mMinHeightValue=low-1; config.mMaxHeightValue=high+1;
                 config.mBitsPerSample=8;
                 auto result=config.Create();
@@ -577,7 +582,7 @@ struct RigidWorld {
     }
     void terrain(const World& w) {
         // Samples 0..80 include the neighbour edge. Padding is non-colliding.
-        constexpr int n=Soil::side+4;
+        constexpr int n=size;
         auto& a=w.soilArea;
         patches.reserve(a.rows*a.columns); // Stable addresses for collision metadata.
         std::vector<float> samples(n*n,HeightFieldShapeConstants::cNoCollisionValue);
@@ -585,6 +590,7 @@ struct RigidWorld {
             for(int j=0;j<=Soil::side;++j) for(int i=0;i<=Soil::side;++i)
                 samples[j*n+i]=a.base(x*80+i,z*80+j);
             HeightFieldShapeSettings config(samples.data(),Vec3::sZero(),Vec3(.1f,1,.1f),n);
+            config.mBlockSize=fieldBlock;
             config.mMinHeightValue=a.height ? -1.6f : -1.f;
             config.mMaxHeightValue=.5f;
             config.mBitsPerSample=8;

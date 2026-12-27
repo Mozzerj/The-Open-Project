@@ -1,5 +1,6 @@
 {
-  "environment":{"drain_grade":0.14,"rise_m":3.2,"reach_m":155,"fetch_m":[128,640],
+  "environment":{"runoff_gain":0.36,
+    "deposits":[{"flow":0.68,"grade":0.035,"from":"A","soil":"E"}],"drain_grade":0.14,"rise_m":3.2,"reach_m":155,"fetch_m":[128,640],
     "shores":[
       {"soil":"D","width_m":65,"height_m":2.6,"min_open":0.54,"max_grade":0.058},
       {"soil":"N","width_m":44,"height_m":4,"min_open":0.42,"min_grade":0.058},

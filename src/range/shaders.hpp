@@ -725,6 +725,7 @@ void main(){
         if(pool) albedo=mix(albedo,vec3(.58,.66,.68),wet.w);
         puddle=1.-foam;
     }
+    float hollow=0.;
     bool seasonal=weatherMap.z>0.;
     vec4 weatherHere=vec4(0.);
     if(seasonal && (kind==13 || (kind>=20 && kind<32) || kind==34 || kind==35 || kind==38))
@@ -869,9 +870,13 @@ void main(){
         } else if(colour.g<0.) {
             int pairId=int(surfaceDetail.z+.5)-1;
             int centre=pairId%16, shoulder=pairId/16;
+            // Local compaction and the authored rut share the existing
+            // brightness channel. Weather controls whether it holds water.
+            hollow=roadWeight*smoothstep(.18,.50,surfaceDetail.w);
             vec3 road=roadWeight>0. ? groundMap(p,dx,dy,.39,float(layers[centre]))*tint[centre] : vec3(0.);
             vec3 edge=edgeWeight>0. && roadWeight<1. ? groundMap(p,dx,dy,.39,float(layers[shoulder]))*tint[shoulder] : vec3(0.);
             albedo=mix(mix(albedo,edge,edgeWeight),road,roadWeight);
+            if(hollow>0.) albedo=mix(albedo,groundMap(p,dx,dy,.52,5.),hollow*.62);
             materialRoughness=mix(mix(materialRoughness,grain[shoulder],edgeWeight),grain[centre],roadWeight);
         }
         if(colour.g<2. && k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
@@ -906,8 +911,9 @@ void main(){
         float basin=(kind==13 || kind==35) ? surfaceDetail.y : 0.;
         float relief=w.z>0. || w.y>0. ? groundMap(p,dx,dy,.27,4.).r : 0.;
         float pooled=level*w.z*smoothstep(.26,.68,.67-relief+basin*.57);
+        pooled=max(pooled,hollow*level*clamp(w.x*.76+w.z,0.,1.));
         float printDepth=(kind==13 || kind==35) ? surfaceDetail.x : (kind>=20 && kind<32 ? compressed : 0.);
-        float snow=smoothstep(.02,.86,w.y-printDepth+.42*(.45-relief))*smoothstep(.42,.9,n.y);
+        float snow=smoothstep(.02,.86,w.y-printDepth-.42*hollow+.42*(.45-relief))*smoothstep(.42,.9,n.y);
         snow*=smoothstep(0.,.14,w.y);
         albedo*=1.-.22*w.x-.22*pooled;
         albedo=mix(albedo,vec3(.50,.62,.72),level*w.w*.72);

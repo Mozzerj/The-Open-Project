@@ -303,7 +303,8 @@ struct Soil {
         if(c && regional() && drainage<=0)
             retention=area.map->site(p.x+area.map->originX,p.z+area.map->originZ).wet;
         float sat=saturate(w.soil/m.capacity*(1-drainage+.55f*retention));
-        float water=saturate((w.pond*(1-drainage)+.4f*std::max(0,state().depth)*sat)/30);
+        float hollow=c && drainage>0 ? std::max(0.f,area.map->initialWear(p.x,p.z))*1000 : 0;
+        float water=saturate((w.pond*(1-drainage)+.4f*(std::max(0,state().depth)+hollow)*sat)/30);
         if(result.depth) {
             float wet=saturate(sat+water*.35f);
             result.moisture=std::lerp(result.moisture,1.f,wet);

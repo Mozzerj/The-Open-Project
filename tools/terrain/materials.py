@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import layers
 
 import numpy as np
 from PIL import Image
@@ -63,6 +64,9 @@ def habitats(target, folder, cells, fields, water, half):
         dx, dz = axis[None,:]-x, axis[:,None]-z
         match = (np.abs(a*dx+b*dz)<width/2) & (np.abs(a*dz-b*dx)<depth/2)
         labels[match & (water<=-200)] = ord(key)
+    definitions = json.loads((folder/'package.json').read_text(encoding='utf8'))['definitions']
+    presets = {key[8:].upper() for d in definitions.values() for key in d if key.startswith('habitat.')}
+    layers.paint(folder,design,labels,water,{'habitat','exclude'},presets)
     target.write(f'habitat_grid {len(labels)}\n'.encode('ascii'))
     for row in labels:
         target.write(row.tobytes()+b'\n')
@@ -97,11 +101,22 @@ def export(folder, survey, out):
         if settings:
             fields = environment(bed, water, 2*half/(len(bed)-1), settings)
             bank, moisture, exposure, grade = fields
+            if settings.get('runoff_gain',0):
+                drainage = np.asarray(Image.open(survey/'Runoff.png'),dtype='f')/255
+                # Water accumulates in sheltered hollows. Steep faces shed it.
+                moisture[:] = np.clip(moisture+settings['runoff_gain']*drainage*
+                                      np.clip(1-grade/settings['drain_grade'],0,1),0,1)
+                for rule in settings.get('deposits',[]):
+                    region = (drainage>=rule['flow']) & (grade<=rule['grade']) & (water<=-200)
+                    cells[region & (cells==ord(rule['from']))] = ord(rule['soil'])
             for rule in settings.get('shores', []):
                 region = (water <= -200) & (bank <= rule['width_m']) & (bed <= rule['height_m'])
                 region &= (exposure >= rule.get('min_open', 0)) & (exposure <= rule.get('max_open', 1))
                 region &= (grade >= rule.get('min_grade', 0)) & (grade <= rule.get('max_grade', 100))
                 cells[region] = ord(rule['soil'])
+    if (folder/'layers.json').is_file():
+        design = json.loads((folder/'design.json').read_text(encoding='utf8'))
+        layers.paint(folder,design,cells,water,{'material'},rules['columns'])
     for code, count in zip(*np.unique(cells, return_counts=True)):
         print(chr(code), rules['columns'][chr(code)][0], count)
     out.mkdir(parents=True, exist_ok=True)
@@ -119,6 +134,8 @@ def export(folder, survey, out):
             target.write(row.tobytes()+b'\n')
         if (folder/'habitats.json').is_file():
             habitats(target, folder, cells, fields, water, half)
+        if (folder/'layers.json').is_file():
+            layers.eroded_tiles(target,folder,bed,water)
         if (folder/'routes.json').is_file():
             import roads
             roads.write(target, folder, bed, water, 2*half/(len(bed)-1))

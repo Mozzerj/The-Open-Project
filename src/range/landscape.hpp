@@ -244,7 +244,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
 
 // Re-tessellate touched 2 m quads only. Each source quad has six vertices.
 // Preserve the ground diagonal, road coordinates and shared 10 cm boundary.
-inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil) {
+inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil,bool detail=true) {
     uint16_t touched[16][16]{};
     bool any=false;
     for(int z=0;z<=32;z+=8) for(int x=0;x<=32;x+=8) {
@@ -262,6 +262,18 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
                 }
         }
     }
+    // Reuse the sparse edit path for authored tracks. A 2 m quad can
+    // overlap a track even if its centre lies just beyond the shoulder.
+    bool road[16][16]{};
+    auto& map=*soil.area.map;
+    if(detail && map.routes.worn) {
+        for(int j=0;j<16;++j) for(int i=0;i<16;++i) {
+            auto hit=map.routes.at(key.x+2*i+1+map.originX,key.z+2*j+1+map.originZ);
+            if(hit.span<0) continue;
+            auto& s=map.routes.sections[map.routes.spans[hit.span].section];
+            if(s.rut && hit.distance<s.width*.5f+1.42f) road[j][i]=any=true;
+        }
+    }
     if(!any) return base;
     auto page=std::make_shared<Patch>();
     page->mesh.reserve(base->mesh.size()+2400);
@@ -271,30 +283,52 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
         auto a=source[0],b=source[2],c=source[1],d=source[4];
         int x=int(a.pos.x)-key.x,z=int(a.pos.z)-key.z;
         if(a.material==39 || c.pos.x-a.pos.x!=2 || c.pos.z-a.pos.z!=2 ||
-           x<0 || x>=32 || z<0 || z>=32 || !touched[z/2][x/2]) {
+           x<0 || x>=32 || z<0 || z>=32 || (!touched[z/2][x/2] && !road[z/2][x/2])) {
             page->mesh.insert(page->mesh.end(),source,source+6);
             continue;
         }
-        auto sample=[&](int i,int j) {
+        // Share the 9 x 9 authored samples across the 16 sub-quads.
+        // Retain the original pair of triangles wherever all cuts are zero.
+        bool roadOnly=!touched[z/2][x/2];
+        float cuts[9][9]{};
+        if(roadOnly) {
+            bool shaped=false;
+            for(int j=0;j<=8;++j) for(int i=0;i<=8;++i) {
+                cuts[j][i]=map.initialWear(a.pos.x+i*.25f,a.pos.z+j*.25f);
+                shaped|=cuts[j][i]!=0;
+            }
+            if(!shaped) {
+                page->mesh.insert(page->mesh.end(),source,source+6);
+                continue;
+            }
+        }
+        auto sample=[&](float i,float j) {
             Vertex q;
             float u=i*.05f,v=j*.05f;
             auto& edge=u>=v?b:d;
             auto blend=[&](Vec s,Vec t,Vec r){return s*(1-std::max(u,v))+t*std::abs(u-v)+r*std::min(u,v);};
             q.pos={a.pos.x+i*.1f,blend(a.pos,edge.pos,c.pos).y,a.pos.z+j*.1f};
             q.colour=blend(a.colour,edge.colour,c.colour);
-            auto n=soil.sample(q.pos);
-            q.pos.y-=.001f*n.depth;
+            auto n=touched[z/2][x/2] ? soil.sample(q.pos) : SoilNode{};
+            float groove=roadOnly ? cuts[int(j*.4f)][int(i*.4f)] : road[z/2][x/2] ? map.initialWear(q.pos.x,q.pos.z) : 0;
+            q.pos.y-=groove+.001f*n.depth;
             float wear=n.wear();
             // Fraction holds compressed snow in millimetres, preserving the integer layer.
             q.material=a.material+std::clamp(n.snow,0,900)*.001f;
             q.colour.x*=1-.32f*wear;
+            if(q.colour.y<0) q.colour.x*=1-std::clamp(5.f*groove,-.09f,.48f);
             return q;
         };
         for(int by=0;by<4;++by) for(int bx=0;bx<4;++bx) {
-            int steps=(touched[z/2][x/2] & (1u<<(by*4+bx))) ? 5 : 1;
+            int steps=(touched[z/2][x/2] & (1u<<(by*4+bx))) ? 5 : road[z/2][x/2] ? 2 : 1;
+            if(roadOnly) {
+                steps=1;
+                for(int j=2*by;j<=2*by+2;++j) for(int i=2*bx;i<=2*bx+2;++i)
+                    if(cuts[j][i]!=0) steps=2;
+            }
             Vertex grid[6][6];
             for(int j=0;j<=steps;++j) for(int i=0;i<=steps;++i)
-                grid[j][i]=sample(5*bx+i*5/steps,5*by+j*5/steps);
+                grid[j][i]=sample(5*bx+i*5.f/steps,5*by+j*5.f/steps);
             for(int j=0;j<steps;++j) for(int i=0;i<steps;++i) {
                 auto& row=grid[j]; auto& next=grid[j+1];
                 page->mesh.insert(page->mesh.end(),{row[i],next[i+1],row[i+1],row[i],next[i],next[i+1]});
@@ -326,7 +360,7 @@ class Landscape {
     struct Entry { Job job; unsigned used; bool refined=false; uint64_t ticket{}; };
     uint64_t serial{},cancelled{};
     std::map<PatchKey,Entry> cache;
-    struct Wear { unsigned revision; std::shared_ptr<const Patch> page; };
+    struct Wear { unsigned revision; std::shared_ptr<const Patch> page; bool detail{}; unsigned epoch{}; };
     std::map<PatchKey,Wear> traffic;
     std::vector<PatchKey> roots;
     Scratch<std::pair<float,PatchKey>> requests;
@@ -414,11 +448,11 @@ class Landscape {
     void warm(const Plan& plan) {
         // One disposable, versioned coarse cache per installation. The input
         // includes every world setting used by the forestry height generator.
-        std::uint64_t version=plan.revision^0x54504c0000000006ull;
+        std::uint64_t version=plan.revision^0x54504c0000000007ull;
         if(assets().regional) {
             version^=assets().seed+1u;
             for(auto& rule:assets().habitats)
-                for(float v:{rule.relief,rule.microRelief,rule.hummock,rule.spacing})
+                for(float v:{rule.relief,rule.microRelief,rule.hummock,rule.spacing,rule.channel})
                     version=(version^std::bit_cast<std::uint32_t>(v))*1099511628211ull;
         }
         for(float v:{assets().channel,assets().streamWidth,assets().roadStart,assets().bend,
@@ -556,12 +590,13 @@ public:
             item.refined=false;
             if(p.width==32 && soil && soil->regional()) {
                 unsigned version=soil->versionFor(p.x,p.z,32);
-                if(version) {
+                bool nearRoad=soil->area.map->routes.worn && range<=assets().detailRange;
+                if(version || nearRoad) {
                     auto& edit=traffic[p];
-                    if(!edit.page || edit.revision!=version)
-                        edit={version,wornPatch(p,patch,*soil)};
+                    if(!edit.page || edit.revision!=version || edit.detail!=nearRoad || edit.epoch!=soil->restoreEpoch)
+                        edit={version,rutMesh(p,patch,*soil,nearRoad),nearRoad,soil->restoreEpoch};
                     patch=edit.page;
-                }
+                } else traffic.erase(p);
             } else if(p.width==32 && soil && soil->area.map && soil->area.map->spacing()==2) {
                 auto [tile,index]=soil->address({float(p.x+1),0,float(p.z+1)});
                 // 32 m pages divide the aligned 160 m survey tiles.

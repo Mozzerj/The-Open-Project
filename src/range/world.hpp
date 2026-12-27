@@ -19,6 +19,7 @@ struct Terrain {
     bool streamed{};
     const Landmarks* landmarks{};
     Snapshot snapshot{};
+    const SoilMap* surveyBed{};
 
     template<class F> void nearby(Vec p,F emit) const {
         BindingScope scope(snapshot ? snapshot : installed);
@@ -41,6 +42,7 @@ struct Terrain {
         auto l = node(i,j), r = node(i+2,j+2);
         float base=a >= b ? l*(1-a)+node(i+2,j)*(a-b)+r*b
                       : l*(1-b)+node(i,j+2)*(b-a)+r*a;
+        if(surveyBed) base-=surveyBed->initialWear(x,z);
         return soil ? base-soil->depression(x,z) : base;
     }
 };

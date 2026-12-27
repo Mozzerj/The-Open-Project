@@ -15,6 +15,11 @@
     "bank": "E"
   },
   "local": {
+    "rut_m": 0.022,
+    "wheel_spacing_m": 1.84,
+    "wheel_width_m": 0.49,
+    "bank_m": 0.26,
+    "encroachment": 0.08,
     "search_m": 128,
     "bend_m": 42,
     "vertical_m": 48,
@@ -30,6 +35,11 @@
     "bank": "E"
   },
   "tracks": {
+    "rut_m": 0.078,
+    "wheel_spacing_m": 1.96,
+    "wheel_width_m": 0.5,
+    "bank_m": 0.46,
+    "encroachment": 0.61,
     "search_m": 64,
     "bend_m": 24,
     "vertical_m": 24,

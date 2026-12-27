@@ -52,14 +52,20 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
         float u=(k%16+rng.next())*.5f,v=(k/16+rng.next())*.5f;
         float a=x+u,b=z+v,roll=rng.next(),choice=rng.next(),size=.58f+.76f*rng.next(),angle=rng.next()*6.283185f;
         auto rule=habitat(a,b,.09f);
-        // Scatter small loose stones on unsealed tracks. No vegetation
-        // may grow on a road and clear strips stay clear.
+        // Scatter loose stones on unsealed tracks. Allow grass only
+        // on opted-in margins and medians. Clear strips stay clear.
         bool track=!rule;
+        float grass=0;
         if(track) {
             auto& m=activeMap().plan.ground;
             float wx=a+m.originX,wz=b+m.originZ;
             auto cover=m.at(wx,wz).cover;
             if(cover!=SurfaceType::gravel && cover!=SurfaceType::dirt) continue;
+            auto road=m.routes.at(wx,wz);
+            if(road.span>=0) {
+                auto& s=m.routes.sections[m.routes.spans[road.span].section];
+                if(s.grass && (road.distance<s.gauge*.25f || road.distance>s.width*.45f)) grass=s.grass;
+            }
             rule=&assets().habitats[m.habitat(wx,wz)];
         }
         if(rule->exclusion || !rule->clumps) continue;
@@ -67,14 +73,22 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
         int form=choice<std::min(.36f,.064f*rule->rocks) ? grit :
                  choice<.064f*rule->rocks+.11f*rule->litter ? root :
                  choice>.99f-.34f*rule->shrubs ? frond : tuft;
-        if(track) { form=grit; size*=.55f; }
+        if(track) { form=choice<grass ? tuft : grit; size*=.55f; }
+        else if(rule->shade>0 || rule->edgeGrowth>0) {
+            float shade=rule->shade*(grove(a,b,43)*.7f+grove(a,b,15)*.3f);
+            auto& m=activeMap().plan.ground;
+            auto road=m.routes.at(a+m.originX,b+m.originZ);
+            patch*=1+rule->edgeGrowth*road.weight;
+            if(form==tuft && choice<shade) form=root;
+            if(form==tuft) size*=1-.42f*shade;
+        }
         float density=form==tuft ? rule->cover : 1.f;
-        if((track && roll>rule->rocks*.27f) || roll*4>rule->clumps*density*(.14f+1.3f*patch*patch)) continue;
+        if((track && roll>std::max(grass,rule->rocks*.27f)) || roll*4>rule->clumps*density*(.14f+1.3f*patch*patch)) continue;
         int i=int(u*.5f),j=int(v*.5f);
         float l=u*.5f-i,r=v*.5f-j;
         float y=h[j][i]*(1-std::max(l,r))+h[j+1][i+1]*std::min(l,r)+
                 (l>=r?h[j][i+1]:h[j+1][i])*std::abs(l-r);
-        Vec p{a,y,b};
+        Vec p{a,y-activeMap().plan.ground.initialWear(a,b),b};
         if(!dry(p)) continue;
         p.y-=form==tuft || form==frond ? .024f : .004f;
         result.push_back({p,{size,std::cos(angle),std::sin(angle)},form});

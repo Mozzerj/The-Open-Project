@@ -13,6 +13,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 import grid
+import layers
 
 
 def ease(t):
@@ -32,7 +33,7 @@ def relief(d, x, y, noise):
     return h + (9*noise(.38) + 4*noise(.15) + 1.7*noise(.064) + .65*noise(.032)) * np.clip(h/78, .27, 1.3)
 
 
-def erode(h, step):
+def erode(h, step, susceptibility=1, runoff=None):
     # A short rain event. Water and entrained sediment follow the steepest face.
     cells = np.arange(h.size, dtype=np.int32).reshape(h.shape)
     water = np.ones_like(h)
@@ -51,12 +52,14 @@ def erode(h, step):
             return np.bincount(to.ravel(), amount.ravel(), minlength=h.size).reshape(h.shape).astype('f')
 
         if tick < 12:
-            cut = np.minimum(.23, .36*slope*np.sqrt(water))
+            cut = np.minimum(.23, .36*slope*np.sqrt(water)*susceptibility)
+            if runoff is not None:
+                np.maximum(runoff,water,out=runoff)
             h -= cut
             load = move(load+cut)
             water = 1 + .88*move(water)
         else:
-            talus = .23*step*np.maximum(0, slope-.48)
+            talus = .23*step*np.maximum(0, slope-.48)*np.minimum(1,susceptibility)
             h += move(talus)-talus
     # Settle the transported load over a small fan around the receiving cells.
     h += nd.gaussian_filter(load, 1.4)
@@ -152,7 +155,11 @@ def bake(folder, out):
         lattice = rng.standard_normal((size, size), dtype='f')
         return nd.map_coordinates(lattice, [a/scale, b/scale], mode='reflect', order=3)
 
-    h = erode(relief(d, x, y, noise), step)
+    runoff = np.zeros_like(x)
+    # Solve across the full watershed before the finer local operations.
+    strength = layers.field(folder,d,mask.shape,'erosion',1)
+    h = erode(relief(d, x, y, noise), step, strength, runoff)
+    del strength
     h *= .87
     grain = .83*x-.56*y+.065*noise(.48)
     along = .56*x+.83*y
@@ -198,6 +205,8 @@ def bake(folder, out):
         lift = np.clip(ribs+r['bias'], 0, 1)*r['height_m']*shield*(1-ease(coast/width))
         h += lift*ease(dist/.038)
         h -= (1-shield)*.31*(1-ease(coast/.07))
+    # Feather edits in land space before protecting channels and runways.
+    h += layers.field(folder,d,mask.shape,'level',0)*ease(dist/.04)
     h = np.maximum(h, .12)
     h[mask == 0] = seabed[mask == 0]
     for i in range(2, mask.max()+1):
@@ -268,6 +277,7 @@ def bake(folder, out):
                 maximum = max(maximum, np.max(abs(profile[25:]-profile[:-25])))
         print(kind, len(crossings), 'crossings, peak grade over 100 m', round(maximum, 2), '%')
     out.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.rint(255*np.clip(np.log1p(runoff)/5,0,1)).astype('uint8')).save(out/'Runoff.png')
     Image.fromarray(basin).save(out/'Receivers.png')
     grid.write(out/'survey.map', h, d['half_extent'], d['focus'], 'plain')
     for key, values in [('Bed', h), ('Water', water)]:

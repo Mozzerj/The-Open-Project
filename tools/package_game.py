@@ -26,46 +26,14 @@ def terrain_python(build):
 
 def bake_maps(root, destination):
     """Turn each official survey into the same two files a mod author exports."""
-    tools = root / "tools/terrain"
     for manifest in sorted((root / "docs/authoring").glob("*/package.json")):
         design = manifest.parent
         if not (design / "design.json").is_file():
             continue
-        inputs = [design / name for name in ("design.json", "shore.png", "ground.json")]
-        inputs.extend(tools / name for name in ("author.py", "grid.py", "materials.py"))
-        if (design / "habitats.json").is_file():
-            inputs.append(design / "habitats.json")
-        if (design / "routes.json").is_file():
-            inputs.extend([design / "routes.json", tools / "roads.py"])
-        key = hashlib.sha256(b"".join(hashlib.sha256(p.read_bytes()).digest() for p in inputs)).hexdigest()
-        cache = root / "build/terrain" / design.name
-        cache.mkdir(parents=True, exist_ok=True)
-        terrain = cache / "survey.map"
-        stamp = cache / "digest"
-        if not (terrain.is_file() and stamp.is_file() and stamp.read_text() == key):
-            print("Baking terrain", design.name, flush=True)
-            env = terrain_python(root / "build")
-            with tempfile.TemporaryDirectory(dir=cache) as tmp:
-                scratch = Path(tmp)
-                subprocess.run([sys.executable, tools / "author.py", design, scratch], env=env, check=True)
-                subprocess.run([sys.executable, tools / "materials.py", design, scratch, scratch / "out"],
-                               env=env, check=True)
-                stamp.unlink(missing_ok=True)
-                (scratch / "out" / survey_name(manifest)).replace(terrain)
-                stamp.write_text(key)
-        else:
-            print("Reusing terrain", design.name)
-        folder = destination / design.name
-        folder.mkdir(parents=True)
-        shutil.copyfile(terrain, folder / survey_name(manifest))
-        shutil.copyfile(manifest, folder / "package.json")
-
-
-def survey_name(manifest):
-    name = json.loads(manifest.read_text(encoding="utf-8"))["definitions"]["survey"]["path"]
-    if Path(name).name != name or not name.endswith(".map"):
-        raise ValueError(f"Expected a local .map filename in {manifest}")
-    return name
+        compiler = root / "tools/terrain/build_world.py"
+        subprocess.run([sys.executable, compiler, design, destination / design.name,
+                        root / "build/terrain" / design.name],
+                       env=terrain_python(root / "build"), check=True)
 
 
 def stage_assets(root, folder):

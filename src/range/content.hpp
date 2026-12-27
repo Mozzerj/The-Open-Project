@@ -848,6 +848,9 @@ struct Mission {
                     setting(rec,"grass",h.cover,0,4);
                     setting(rec,"rocks",h.rocks,0,8);
                     setting(rec,"wood",h.wood,0,4);
+                    setting(rec,"channel_m",h.channel,0,.4);
+                    setting(rec,"edge_growth",h.edgeGrowth,0,3);
+                    setting(rec,"shade",h.shade,0,1);
                     setting(rec,"micro_relief_m",h.microRelief,0,.15);
                     setting(rec,"clumps",h.clumps,0,4);
                     setting(rec,"relief_m",h.relief,0,.6);

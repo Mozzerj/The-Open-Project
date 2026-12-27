@@ -14,11 +14,13 @@ struct RoadNetwork {
     struct Section {
         float width,shoulder,crown,blend,ditch,drain;
         int centre,edge,bank;
+        float rut{},gauge{},tyre{},verge{},grass{};
     };
     struct Span {int section; float x,z,y,dx,dz,rise,inv;};
     struct Sample {
         float height{},weight{},drain{};
         int column=-1,span=-1;
+        float distance{};
     };
     std::vector<Section> sections;
     std::vector<Span> spans;
@@ -37,6 +39,17 @@ struct RoadNetwork {
             throw std::runtime_error("Unknown route column");
         s.centre=a-'A'; s.edge=b-'A'; s.bank=c-'A';
         sections.push_back(s);
+    }
+    bool worn{};
+    void wear(std::istream& row) {
+        if(sections.empty()) throw std::runtime_error("Missing route section for wear");
+        auto& s=sections.back();
+        std::string extra;
+        if(s.rut || !(row>>s.rut>>s.gauge>>s.tyre>>s.verge>>s.grass) || row>>extra ||
+           !(s.rut>0 && s.rut<=.25f && s.tyre>=.1f && s.tyre<=2 && s.gauge>s.tyre &&
+             s.gauge+s.tyre<s.width && s.verge>=0 && s.verge<=1 && s.grass>=0 && s.grass<=1))
+            throw std::runtime_error("Invalid route wear");
+        worn=true;
     }
     void span(std::istream& row,int half) {
         Span p{};
@@ -72,9 +85,15 @@ struct RoadNetwork {
             if(bank>=s.blend || edge>=best) continue;
             best=edge;
             hit.span=id;
+            hit.distance=distance;
             float u=std::max(0.f,bank/s.blend);
             hit.weight=1-u*u*(3-2*u);
             hit.height=p.y+t*p.rise-s.crown*distance;
+            if(s.verge && bank>0) {
+                float t=std::min(1.f,bank/s.blend);
+                float rough=.72f+.21f*std::sin(x*.77f+z*.44f)+.23f*std::sin(z*1.7f-x*.23f);
+                hit.height+=s.verge*rough*4*t*(1-t);
+            }
             hit.column=edge<=0 ? s.centre : bank<=0 ? s.edge : -1;
             hit.drain=bank<=0 ? s.drain : 0;
             if(s.ditch>0 && bank>0 && bank<4) {
@@ -85,6 +104,21 @@ struct RoadNetwork {
             }
         }
         return hit;
+    }
+    // World coordinates keep the grooves continuous across span and page ends.
+    // Positive values cut the base. Negative values form displaced shoulders.
+    float cut(float x,float z) const {
+        if(!worn) return 0;
+        auto hit=at(x,z);
+        if(hit.span<0) return 0;
+        auto& s=sections[spans[hit.span].section];
+        if(!s.rut || hit.distance>=s.width*.5f) return 0;
+        float drift=.09f*std::sin(x*.62f+z*.47f)+.035f*std::sin(z*2.1f-x);
+        float d=std::abs(hit.distance-s.gauge*.5f-drift)/s.tyre;
+        float track=std::max(0.f,1-2.25f*d*d);
+        float lip=std::max(0.f,1-3*std::abs(d-.81f));
+        float pressure=.76f+.18f*std::sin(x*.31f-z*.54f)+.12f*std::sin(z*2.6f+x*1.7f);
+        return s.rut*(track*pressure-.26f*lip)*std::min(1.f,(s.width*.5f-hit.distance)*4);
     }
 };
 }

@@ -38,7 +38,17 @@ int main(int argc,char** argv) try {
         auto frame=preview.frame(0);
         measure(data,"menu",frame.player,frame.lighting.sunlight());
     }
-    auto& mission=lib.missions.at(argc==6 ? argv[5] : "bothnia.explore");
+    auto mission=lib.missions.at(argc==6 ? argv[5] : "bothnia.explore");
+    // Match the live menu atmosphere while keeping the playable map and its
+    // physical weather. This comparison never changes the published mission.
+    bool matched=argc>3 && std::string_view(argv[3])=="matched";
+    Lighting sky{15};
+    if(matched) {
+        backdrop::Definition reference(lib.catalog,lib.catalog.lookup("core.winter_track","menu_scene"));
+        mission.paths.visibilityMetres=reference.art.visibilityMetres;
+        mission.paths.overcast=reference.art.overcast;
+        sky=reference.sky;
+    }
     BindingScope selected(mission.resolve());
     Scene scene(mission.layout);
     mission.prepare(scene);
@@ -46,7 +56,6 @@ int main(int argc,char** argv) try {
     data.prototypes(scene.world.forest);
     Player p;
     p.armed=false;
-    Lighting sky{15};
     p.feet={0,scene.world.terrain.ground(0,0),0};
     p.eye=1.68f;
     measure(data,"ground",p,sky.sunlight());
@@ -78,6 +87,10 @@ int main(int argc,char** argv) try {
         island::Landscape land;
         Soil soil;
         soil.start(scene.world.soilArea);
+        if(matched) {
+            frame.lighting.conditions(soil.weather);
+            frame.lighting.hour=sky.hour;
+        }
         for(std::string label:{"flight","ground","scope","prone","vehicle","travel","verge","pip","return"}) {
             if(label=="travel") {
                 for(int j=0;j<45;++j) {
