@@ -15,7 +15,7 @@ class Effects {
     std::vector<Instance> active;
     EffectFrame frame;
 public:
-    const EffectFrame& update(ContactView log,const Terrain* terrain=nullptr,Vec wind={.94f,0,.21f}) {
+    EffectFrame& update(ContactView log,const Terrain* terrain=nullptr,Vec wind={.94f,0,.21f}) {
         if(reader.changed(log)) active.clear();
         auto arrivals=reader.read(log);
         auto ordinal=log.endSequence()-arrivals.size();

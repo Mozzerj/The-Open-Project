@@ -41,7 +41,9 @@ int main(int argc,char** argv) try {
     auto mission=lib.missions.at(argc==6 ? argv[5] : "bothnia.explore");
     // Match the live menu atmosphere while keeping the playable map and its
     // physical weather. This comparison never changes the published mission.
-    bool matched=argc>3 && std::string_view(argv[3])=="matched";
+    std::string_view mode=argc>3 ? argv[3] : "";
+    bool matched=mode=="matched" || mode=="matched-diagnostic";
+    bool published=mode=="survey" || mode=="published" || mode=="published-diagnostic";
     Lighting sky{15};
     if(matched) {
         backdrop::Definition reference(lib.catalog,lib.catalog.lookup("core.winter_track","menu_scene"));
@@ -49,6 +51,7 @@ int main(int argc,char** argv) try {
         mission.paths.overcast=reference.art.overcast;
         sky=reference.sky;
     }
+    if(published) sky={mission.hour,mission.paths.exposure,mission.azimuth};
     BindingScope selected(mission.resolve());
     Scene scene(mission.layout);
     mission.prepare(scene);
@@ -70,7 +73,7 @@ int main(int argc,char** argv) try {
     if(argc<3) return 0;
     gpu::Device device;
     device.offscreen=true;
-    device.measureWorld=argc>3 && std::string_view(argv[3])=="diagnostic";
+    device.measureWorld=mode.ends_with("diagnostic");
     Score score;
     EffectFrame fx;
     RenderFrame frame{p,{},score,false,false,0,0,{},{},0,0,fx,sky};
@@ -87,11 +90,20 @@ int main(int argc,char** argv) try {
         island::Landscape land;
         Soil soil;
         soil.start(scene.world.soilArea);
-        if(matched) {
+        if(matched || published) {
             frame.lighting.conditions(soil.weather);
-            frame.lighting.hour=sky.hour;
+            if(matched) frame.lighting.hour=sky.hour;
+            if(published) frame.lighting.exposure*=1-.2f*soil.weather.air(0,0).cloud;
         }
-        for(std::string label:{"flight","ground","scope","prone","vehicle","travel","verge","pip","return"}) {
+        std::vector<std::string> views{"flight","ground","scope","prone","vehicle","travel","verge","pip","return"};
+        if(mode=="survey") views={"ahead","right","back","left","start","bend","rise"};
+        for(auto& label:views) {
+            if(mode=="survey") {
+                float z=label=="start" ? -166 : label=="bend" ? 450 : label=="rise" ? -420 : 0;
+                p.feet={0,scene.world.terrain.ground(0,z),z};
+                p.yaw=label=="right" ? .5f*infantry::pi : label=="back" ? 0 : label=="left" ? 1.5f*infantry::pi : infantry::pi;
+                p.pitch=-.08f;
+            }
             if(label=="travel") {
                 for(int j=0;j<45;++j) {
                     float z=.2f*j;
@@ -116,6 +128,10 @@ int main(int argc,char** argv) try {
                 p.feet={0,scene.world.terrain.ground(0,0),0};
                 p.pitch=0; p.eye=1.68f;
             }
+            if(published) {
+                fx.particles.clear();
+                fx.snowfall(soil.weather,p.camera(),0,assets().snowflakes);
+            }
             p.observing=label=="scope" || frame.pip;
             float zoom=p.observing?Player::zoom:1.f;
             auto deadline=ProfileClock::now()+std::chrono::seconds(45);
@@ -129,6 +145,7 @@ int main(int argc,char** argv) try {
             frame.marks=&soil;
             renderer.draw(frame,1280,720);
             capture(renderer,label);
+            if(mode=="survey") continue;
             std::array<uint64_t,4> count{};
             for(auto& [key,page]:*frame.scenery)
                 count[std::clamp(key.layer,0,3)]+=island::drawSize(*frame.scenery,key,*page)/3;
@@ -167,6 +184,8 @@ int main(int argc,char** argv) try {
         frame.scenery=nullptr;
         p.observing=false;
     }
+    if(mode=="survey") return 0;
+    fx.particles.clear();
     auto grove=std::make_shared<std::vector<Tree>>();
     for(int i=0;i<4;++i) grove->push_back({{(i-1.5f)*7,0,-19},1,0,i});
     auto fixture=std::make_shared<Bindings>();

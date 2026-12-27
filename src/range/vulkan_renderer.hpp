@@ -231,7 +231,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(pass==Pass::shadow) {
                 if(!casts(key,u.eye,u.layer) || !buffer.bounds.inSun(sx,sy,u.maps[u.layer])) continue;
             } else {
-                if(!inView(buffer.bounds.centre-u.eye,u.forwardDir,u.rightDir,u.halfFovTan,u.aspect,buffer.bounds.radius)) continue;
+                if(!buffer.bounds.visible(u.eye,u.forwardDir,u.rightDir,u.halfFovTan,u.aspect)) continue;
                 counters.pageTriangles[key.width ? key.layer : 3]+=buffer.count/3;
                 if(!key.layer && key.width && assets().regional) {
                     auto delta=buffer.bounds.centre-u.eye;
@@ -444,19 +444,20 @@ public:
         }
         if(!baked) beginPass(size,*z.view,fixedPreview ? &frozen : &scene);
         auto view=[&](float zoom,float radius){
+            float clip=radius>0 ? radius : p.observing && zoom==Player::zoom ? .5f*std::min(width,height) : 0.f;
             u.lens={width*.5f,height*.5f,radius};
             u.halfFovTan=.62f/zoom;
             if(!baked) {
                 // Preserve the full viewport and texture derivatives. Only
                 // the square outside the existing circular mask is rejected.
-                if(radius>0) {
-                    int x=std::max(0,int(width*.5f-radius)-1);
-                    int y=std::max(0,int(height*.5f-radius)-1);
+                if(clip>0) {
+                    int x=std::max(0,int(width*.5f-clip)-1);
+                    int y=std::max(0,int(height*.5f-clip)-1);
                     cmd.setScissor(0,vk::Rect2D({x,y},{uint32_t(width-2*x),uint32_t(height-2*y)}));
                 }
                 drawBatch(Pass::sky,2);
                 world(Pass::solid);
-                if(radius>0) cmd.setScissor(0,vk::Rect2D({},size));
+                if(clip>0) cmd.setScissor(0,vk::Rect2D({},size));
             }
             if(fixedPreview) {
                 endPass();

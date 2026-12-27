@@ -158,6 +158,37 @@ struct SoilMap {
         int i=slot(x,z);
         return habitats.empty() ? cells[i] : habitats[i];
     }
+    // Water remains in the regional weather budget. Local coefficients
+    // describe loose snow available to tyres, boots and the surface shader.
+    std::array<float,26> snowCover{};
+    bool localSnow{};
+    void retention(std::istream& row) {
+        char c;
+        float amount;
+        std::string extra;
+        if(!(row>>c>>amount) || row>>extra || c<'A' || c>'Z' ||
+           !(amount>=.05f && amount<=2) || snowCover[c-'A'])
+            throw std::runtime_error("Invalid or duplicate habitat snow retention");
+        snowCover[c-'A']=amount;
+        localSnow=true;
+    }
+    float loose(float x,float z,const RoadNetwork::Sample& hit) const {
+        float factor=1;
+        if(localSnow && !habitats.empty()) {
+            factor=blend(x,z).sample([&](int k) {
+                float h=snowCover[habitats[k]];
+                return h>0 ? h : 1.f;
+            });
+        }
+        if(hit.span<0) return factor;
+        auto& s=routes.sections[routes.spans[hit.span].section];
+        if(s.snow==1) return factor;
+        float edge=hit.distance-s.width*.5f;
+        float shoulder=std::max(.35f,s.shoulder);
+        float t=std::clamp((edge+.25f)/shoulder,0.f,1.f);
+        float drift=std::max(0.f,1-std::abs(edge-shoulder)/shoulder);
+        return std::lerp(s.snow,factor,t)+.32f*(1-s.snow)*drift;
+    }
     float level(float x,float z) const {
         if(water.empty()) return 0;
         if(environment.empty()) return .01f*water[slot(x,z)];

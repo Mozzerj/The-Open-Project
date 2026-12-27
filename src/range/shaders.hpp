@@ -10,7 +10,7 @@ layout(location=3) in vec3 pattern;
 // Fabric coordinates and soil wear vary across a triangle. Face colour,
 // material ID and the posed normal stay constant.
 smooth out vec4 surfaceDetail;
-smooth out float compressed;
+smooth out vec4 compressed;
 layout(location=9) in vec3 faceNormal;
 flat out vec3 surfaceNormal;
 
@@ -126,7 +126,7 @@ void main(){
     surfaceNormal=faceNormal;
     colour=tint;
     kind=int(material);
-    compressed=fract(material)/.09;
+    compressed=vec4(fract(material)/.09,pattern);
     if(kind==39) surfaceDetail.xyz=tint;
     // Packed terrain carries snow/water/soil, no contact occlusion channel.
     if(material==13.5) surfaceDetail=vec4(tint,0.);
@@ -188,7 +188,7 @@ flat in vec3 colour;
 flat in int kind;
 flat in vec2 particleInfo;
 smooth in vec4 surfaceDetail;
-smooth in float compressed;
+smooth in vec4 compressed;
 flat in vec3 surfaceNormal;
 
 uniform vec3 eye;
@@ -216,7 +216,9 @@ vec4 seasonSample(ivec2 cell) {
     int i=cell.y*12+cell.x;
     int v=(int(seasonData[i/6][(i/2)%3])>>(12*(i%2)))&4095;
     float pool=float((v>>8)&7)/7.;
-    return vec4(float(v&15)/15.,float((v>>4)&15)/15.,v>=2048?0.:pool,v>=2048?pool:0.);
+    float code=float((v>>4)&15);
+    float depth=(code+4.*max(0.,code-9.))/9.;
+    return vec4(float(v&15)/15.,depth,v>=2048?0.:pool,v>=2048?pool:0.);
 }
 vec4 surfaceWeather(vec2 worldXZ) {
     vec2 p=clamp((worldXZ+weatherMap.xy)*weatherMap.z+5.5,vec2(0.),vec2(10.9999));
@@ -303,7 +305,8 @@ float visibility(vec3 world,vec3 n,float nd){
     float nearLight=fade<1. ? filtered(a,0,n,nd) : 1.;
     if(fade==0.) return nearLight;
     vec3 b=projectSun(world,1);
-    float farLight=mix(filtered(b,1,n,nd),1.,border(b));
+    float edge=border(b);
+    float farLight=edge<1. ? mix(filtered(b,1,n,nd),1.,edge) : 1.;
     return mix(nearLight,farLight,fade);
 }
 // Exponential height density integrated over the view segment. Sample the
@@ -790,7 +793,7 @@ void main(){
     }
     if(kind==17 && weatherMap.z>0.){
         vec4 season=surfaceWeather(world.xz);
-        albedo=mix(albedo*(1.-.24*season.x),vec3(.72,.78,.81),season.y*smoothstep(.12,.88,n.y));
+        albedo=mix(albedo*(1.-.24*season.x),vec3(.72,.78,.81),min(1.,season.y)*smoothstep(.12,.88,n.y));
     }
     if(kind==18) albedo=vec3(.74,.59,.32);
     if(kind==16 || kind==19){
@@ -802,7 +805,31 @@ void main(){
             albedo+=.051*max(x,z);
         }
     }
-    if(family!=2 && kind>=20 && kind<32) {
+    bool terrain=kind>=20 && kind<32;
+    if(terrain){
+        float hold=1.+compressed.y;
+        if(colour.g<0. && compressed.z<0.){
+            float d=abs(surfaceDetail.x)-1.;
+            float shoulder=max(.1,surfaceDetail.y);
+            float bank=max(0.,1.-abs(d-shoulder)/shoulder);
+            hold=mix(1.+compressed.z,hold,smoothstep(-.08,shoulder,d))-.32*compressed.z*bank;
+        }
+        weatherHere.y*=hold;
+    }
+    float loose=terrain ? max(0.,weatherHere.y-compressed.x) : 0.;
+    // Deep unbroken cover hides the underlying soil. Avoid searching the
+    // gravel, mud and moss layers under a visibly opaque snow surface.
+    bool blanket=terrain && loose>1.24 && n.y>.92 && colour.g>=0.;
+    if(blanket){
+        float grain=groundMap(p,dx,dy,.68,0.).r;
+        albedo=vec3(.82,.88,.94)*(.84+.28*grain);
+        if(dist<20.){
+            vec3 g=groundRelief(p,dx,dy,normalize(view),dist,9.,1.18,reliefDepth.z);
+            n=normalize(n+vec3(g.r-.5,0.,g.g-.5)*(.57*(1.-smoothstep(8.,20.,dist))));
+            albedo*=.90+.18*g.b;
+        }
+        materialRoughness=.89;
+    } else if(family!=2 && terrain) {
         const int layers[12]=int[12](0,1,2,3,4,4,5,5,6,0,7,7);
         const vec3 tint[12]=vec3[12](vec3(.7),vec3(.42),vec3(.84),vec3(.65,.86,.54),
             vec3(1.),vec3(.72),vec3(.9),vec3(.57),vec3(.97,.87,.7),vec3(1.),vec3(.7,.85,.99),vec3(.9));
@@ -835,7 +862,7 @@ void main(){
                 w=mix(w,weights[id/16],edgeWeight);
                 w=mix(w,weights[id%16],roadWeight);
             }
-            w=mix(w,vec3(0,0,1),smoothstep(.04,.7,weatherHere.y-compressed));
+            w=mix(w,vec3(0,0,1),smoothstep(.04,.7,loose));
             float depth=dot(w,reliefDepth)*(1.-clamp(weatherHere.w,0.,1.));
             if(depth>.0001){
                 float layer=w.z>.5 ? 9. : w.y>.5 ? 10. : 11.;
@@ -873,10 +900,18 @@ void main(){
             // Local compaction and the authored rut share the existing
             // brightness channel. Weather controls whether it holds water.
             hollow=roadWeight*smoothstep(.18,.50,surfaceDetail.w);
+            // Keep the two wheel lanes legible past the detailed rut mesh.
+            // Filter by the pixel footprint so they disappear at distance.
+            if(compressed.w>0. && dist>15.){
+                float lane=1.-smoothstep(.02,.12+feather,abs(d-compressed.w));
+                float strength=smoothstep(15.,32.,dist)*(1.-smoothstep(.035,.18,feather));
+                hollow=max(hollow,.62*lane*strength*roadWeight);
+            }
             vec3 road=roadWeight>0. ? groundMap(p,dx,dy,.39,float(layers[centre]))*tint[centre] : vec3(0.);
             vec3 edge=edgeWeight>0. && roadWeight<1. ? groundMap(p,dx,dy,.39,float(layers[shoulder]))*tint[shoulder] : vec3(0.);
             albedo=mix(mix(albedo,edge,edgeWeight),road,roadWeight);
             if(hollow>0.) albedo=mix(albedo,groundMap(p,dx,dy,.52,5.),hollow*.62);
+            if(compressed.w>0.) albedo*=1.-.38*hollow*smoothstep(15.,32.,dist);
             materialRoughness=mix(mix(materialRoughness,grain[shoulder],edgeWeight),grain[centre],roadWeight);
         }
         if(colour.g<2. && k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
@@ -903,7 +938,7 @@ void main(){
         albedo*=.9+.12*noise(vec2(world.x+world.z,world.y)*vec2(8,1.1));
         albedo*=.77+.23*smoothstep(0.,.5,world.y);
     }
-    if(seasonal && (kind==13 || (kind>=20 && kind<32) || kind==34 || kind==35 || kind==38)){
+    if(!blanket && seasonal && (kind==13 || terrain || kind==34 || kind==35 || kind==38)){
         vec4 w=weatherHere;
         float level=smoothstep(.92,.999,n.y);
         // Water highlights low, level patches. A dry regional budget cannot
@@ -912,14 +947,21 @@ void main(){
         float relief=w.z>0. || w.y>0. ? groundMap(p,dx,dy,.27,4.).r : 0.;
         float pooled=level*w.z*smoothstep(.26,.68,.67-relief+basin*.57);
         pooled=max(pooled,hollow*level*clamp(w.x*.76+w.z,0.,1.));
-        float printDepth=(kind==13 || kind==35) ? surfaceDetail.x : (kind>=20 && kind<32 ? compressed : 0.);
-        float snow=smoothstep(.02,.86,w.y-printDepth-.42*hollow+.42*(.45-relief))*smoothstep(.42,.9,n.y);
+        float printDepth=(kind==13 || kind==35) ? surfaceDetail.x : (kind>=20 && kind<32 ? compressed.x : 0.);
+        float exposed=w.y-printDepth-.72*hollow+.56*(.45-relief);
+        // Broken snow at the road edge uses the same world-fixed grain as
+        // the bank, including in the secondary camera.
+        if(terrain && compressed.z<-.1 && w.y>0.)
+            exposed+=.5*(.5-relief)*(1.-hollow);
+        float snow=smoothstep(.04,.81,exposed)*smoothstep(.42,.9,n.y);
         snow*=smoothstep(0.,.14,w.y);
         albedo*=1.-.22*w.x-.22*pooled;
         albedo=mix(albedo,vec3(.50,.62,.72),level*w.w*.72);
-        albedo=mix(albedo,vec3(.83,.89,.94)*(.88+.19*albedo.r),snow);
+        vec3 frost=vec3(.82,.88,.94)*(.88+.17*albedo.r);
+        if(snow>0. && dist<46.) frost*=.86+.28*groundMap(p,dx,dy,.68,0.).r;
+        albedo=mix(albedo,frost,snow);
         puddle=max(puddle,pooled)*(1.-snow);
-        materialRoughness=mix(materialRoughness,.16,max(pooled,w.w)*(1.-snow));
+        materialRoughness=mix(mix(materialRoughness,.16,max(pooled,w.w)),.89,snow);
     }
     if(kind==3 && fract((world.x-world.y)*2.3)<.5) albedo=vec3(.13,.14,.12);
     if(kind==6) albedo=mix(colour,vec3(.99,1.,1.),smoothstep(35.,49.,world.y+noise(p*.15)*12.)*smoothstep(.15,.75,n.y));
@@ -929,10 +971,11 @@ void main(){
         vec4 paint=texture(treeMaps,uv);
         // Preserve implicit mip selection and evaluate derivatives before
         // discarding. Only covered pixels need the tangent basis and lighting.
-        vec4 grain=texture(treeMaps,uv+vec3(0,0,1));
+
         vec3 x=dFdx(world),y=dFdy(world);
         vec2 s=dFdx(uv.xy),t=dFdy(uv.xy);
         if(kind>=41 && paint.a<.5) discard;
+        vec4 grain=textureGrad(treeMaps,uv+vec3(0,0,1),s,t);
         vec3 a=x*t.y-y*s.y,b=y*s.x-x*t.x;
         float inv=sign(s.x*t.y-s.y*t.x)*inversesqrt(max(1.e-18,max(dot(a,a),dot(b,b))));
         vec2 slope=grain.rg*2.-1.;
@@ -942,7 +985,7 @@ void main(){
         if(kind>=41){
             // The outward top surface receives snow. Its underside stays dark.
             float snow=smoothstep(.40,.76,grain.a)*(kind>=43 ? .36 : smoothstep(.16,.8,n.y));
-            if(seasonal) snow*=surfaceWeather(world.xz).y;
+            if(seasonal) snow*=min(1.,surfaceWeather(world.xz).y);
             albedo=mix(albedo,vec3(.80,.87,.91)*surfaceDetail.w,snow);
             transmission=.27*(1.-snow)*max(0.,-dot(n,sun));
             albedo*=vec3(.96,1.04,1.02);

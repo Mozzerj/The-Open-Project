@@ -124,6 +124,8 @@ struct Plan {
             }
             if(type=="erosion_tile") {ground.erosionTile(row,half);continue;}
             if(type=="route_section") {ground.routes.section(row,ground.columns); continue;}
+            if(type=="snow_hold") {ground.retention(row);continue;}
+            if(type=="route_margin") {ground.routes.margin(row); continue;}
             if(type=="route_wear") {ground.routes.wear(row); continue;}
             if(type=="route_span") {ground.routes.span(row,half); continue;}
             if(type=="soil_column") {ground.column(row); continue;}

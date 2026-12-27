@@ -749,6 +749,7 @@ struct Mission {
             std::istringstream bytes(source.str());
             m.revision=island::revisionOf(bytes);
         }
+        if(sky.values.contains("snowflakes")) paths.snowflakes=sky.integer("snowflakes",0,4096);
         if(sky.values.contains("overcast")) paths.overcast=float(sky.number("overcast",0,1));
         paths.exposure=float(sky.number("exposure",.01,10));
         azimuth=float(sky.number("azimuth_rad",-6.29,6.29));
@@ -850,6 +851,9 @@ struct Mission {
                     setting(rec,"wood",h.wood,0,4);
                     setting(rec,"channel_m",h.channel,0,.4);
                     setting(rec,"edge_growth",h.edgeGrowth,0,3);
+                    setting(rec,"infill",h.infill,0,1);
+                    setting(rec,"secondary_scale",h.secondaryScale,.25,1.25);
+                    paths.layered|=h.infill>0;
                     setting(rec,"shade",h.shade,0,1);
                     setting(rec,"micro_relief_m",h.microRelief,0,.15);
                     setting(rec,"clumps",h.clumps,0,4);

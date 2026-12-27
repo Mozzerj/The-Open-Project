@@ -12,7 +12,12 @@
     "drain": 0.85,
     "surface": "J",
     "edge": "K",
-    "bank": "E"
+    "bank": "E",
+    "trunk_clearance_m": 6,
+    "young_clearance_m": 3.7,
+    "regrowth": 0.08,
+    "strip_m": 9,
+    "snow_hold": 0.06
   },
   "local": {
     "rut_m": 0.022,
@@ -32,14 +37,19 @@
     "drain": 0.65,
     "surface": "K",
     "edge": "K",
-    "bank": "E"
+    "bank": "E",
+    "trunk_clearance_m": 3,
+    "young_clearance_m": 1.3,
+    "regrowth": 0.24,
+    "strip_m": 7,
+    "snow_hold": 0.16
   },
   "tracks": {
-    "rut_m": 0.078,
+    "rut_m": 0.088,
     "wheel_spacing_m": 1.96,
     "wheel_width_m": 0.5,
-    "bank_m": 0.46,
-    "encroachment": 0.61,
+    "bank_m": 0.58,
+    "encroachment": 0.76,
     "search_m": 64,
     "bend_m": 24,
     "vertical_m": 24,
@@ -48,11 +58,16 @@
     "shoulder_m": 0.6,
     "crossfall": 0.02,
     "blend_m": 9,
-    "ditch_m": 0.18,
+    "ditch_m": 0,
     "drain": 0.25,
     "surface": "L",
     "edge": "B",
-    "bank": "E"
+    "bank": "E",
+    "trunk_clearance_m": 1.4,
+    "young_clearance_m": 0.46,
+    "regrowth": 0.88,
+    "strip_m": 8.4,
+    "snow_hold": 0.105
   },
   "paths": {
     "search_m": 48,
@@ -67,6 +82,36 @@
     "drain": 0,
     "surface": "M",
     "edge": "M",
-    "bank": "E"
+    "bank": "E",
+    "trunk_clearance_m": 0.9,
+    "young_clearance_m": 0.36,
+    "regrowth": 0.7,
+    "strip_m": 3,
+    "snow_hold": 0.56
+  },
+  "maintained": {
+    "rut_m": 0.039,
+    "wheel_spacing_m": 1.96,
+    "wheel_width_m": 0.5,
+    "bank_m": 0.32,
+    "encroachment": 0.29,
+    "search_m": 64,
+    "bend_m": 24,
+    "vertical_m": 24,
+    "grade": 0.115,
+    "width_m": 4,
+    "shoulder_m": 0.6,
+    "crossfall": 0.02,
+    "blend_m": 9,
+    "ditch_m": 0.17,
+    "drain": 0.25,
+    "surface": "L",
+    "edge": "B",
+    "bank": "E",
+    "trunk_clearance_m": 2.4,
+    "young_clearance_m": 0.92,
+    "regrowth": 0.38,
+    "strip_m": 8.4,
+    "snow_hold": 0.22
   }
 }

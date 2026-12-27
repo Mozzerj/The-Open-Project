@@ -77,6 +77,7 @@ struct SurfaceData {
     static_assert(sizeof(Plant)==36);
     struct Group {
         int first{},count{},visible{};
+        float radius{},low{},high{};
         std::array<int,2> casters{};
         // The two colour views and both sun cascades share one upload.
         std::vector<Plant> lens;
@@ -123,6 +124,14 @@ struct SurfaceData {
             int variant=i%variants;
             int species=groupSpecies(i);
             auto part=treeModel(species,i/variants,variant%5);
+            // Measure the actual prototype once. Rotation leaves its vertical
+            // extent and distance from the trunk unchanged.
+            auto& g=groups[i];
+            for(auto& v:part) {
+                g.radius=std::max(g.radius,std::hypot(v.pos.x,v.pos.z));
+                g.low=std::min(g.low,v.pos.y);
+                g.high=std::max(g.high,v.pos.y);
+            }
             groups[i].first=int(all.size());
             groups[i].count=int(part.size());
             all.insert(all.end(),part.begin(),part.end());
@@ -138,10 +147,17 @@ struct SurfaceData {
     }
     // Project the tree height relative to the full viewport height. Work in
     // squared units to avoid a square root per tree. Optics change the FOV.
-    static int treeDetail(float distanceSquared,float height,float zoom) {
+    static int treeDetail(float distanceSquared,float height,float zoom,bool regional=false) {
         float size=height*zoom/1.24f;
         float area=size*size;
         if(area>distanceSquared*.97f*.97f) return 0;
+        // The regional atlas already stores four directions. Switch to
+        // it before broad overlapping branches become subpixel in a stand.
+        if(regional) {
+            if(area>distanceSquared*.65f*.65f) return 1;
+            if(area>distanceSquared*.37f*.37f) return 2;
+            return area>distanceSquared*.165f*.165f ? 3 : cardLevel;
+        }
         if(area>distanceSquared*.48f*.48f) return 1;
         if(area>distanceSquared*.21f*.21f) return 2;
         return area>distanceSquared*.075f*.075f ? 3 : cardLevel;
@@ -170,14 +186,17 @@ struct SurfaceData {
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         for(auto& g:groups) { g.placements.clear(); g.lens.clear(); }
         float tangent=.62f/(pip ? 1.f : zoom);
+        // Both optics mask a circle based on the smaller screen dimension.
+        // Only the PiP secondary and the full-screen optic use this square.
+        float lensSlope=.62f/zoom*std::min(1.f,aspect)*(pip ? .81f : 1.f);
         auto insideLens=[&](Vec centre,float radius){
-            return pip && inView(centre,forward,right,.62f/zoom,aspect,radius);
+            return pip && inView(centre,forward,right,lensSlope,1,radius);
         };
         auto farTree=[&](const Tree& tree,Vec d,float width) {
             Vec centre=d+Vec{0,9*tree.scale,0};
             float radius=tree.scale*std::max(11.f,4*width+11);
             if(!inView(centre,forward,right,.62f,aspect,11*tree.scale)) return;
-            if(!pip && zoom>1 && !inView(centre,forward,right,tangent,aspect,radius)) return;
+            if(!pip && zoom>1 && !inView(centre,forward,right,lensSlope,1,radius)) return;
             auto& g=groups[cardStart+tree.species];
             auto pose=crown(tree,d,width);
             g.placements.push_back(pose);
@@ -203,11 +222,18 @@ struct SurfaceData {
             auto model=[&](){return Plant{t.root,{t.scale,std::cos(t.angle),std::sin(t.angle)},{}};};
             Vec bound=d+Vec{0,9*t.scale,0};
             if(colour && inView(bound,forward,right,.62f,aspect,11*t.scale) &&
-               (pip || zoom<=1 || inView(bound,forward,right,tangent,aspect,15*t.scale))) {
+               (pip || zoom<=1 || inView(bound,forward,right,lensSlope,1,15*t.scale))) {
                 float jitter=config.regional ? .88f+.24f*std::abs(std::sin(t.angle*3)) : 1.f;
                 auto append=[&](float magnification,bool secondary){
-                    int level=treeDetail(range2,height*jitter,magnification);
+                    int level=treeDetail(range2,height*jitter,magnification,config.regional);
                     auto& g=groups[level==cardLevel ? cardStart+t.species : level*variants+variant];
+                    if(config.regional && level!=cardLevel) {
+                        // Cards tilt towards the observer and keep their broader test.
+                        PageBounds box{t.root+Vec{0,(g.high+g.low)*t.scale*.5f,0},
+                                       Vec{g.radius,(g.high-g.low)*.5f,g.radius}*t.scale};
+                        bool optic=secondary || (!pip && zoom>1);
+                        if(!box.visible(eye,forward,right,optic ? lensSlope : tangent,optic ? 1.f : aspect)) return;
+                    }
                     (secondary ? g.lens : g.placements).push_back(level==cardLevel ? crown(t,d) : model());
                 };
                 append(pip ? 1.f : zoom,false);
@@ -220,7 +246,8 @@ struct SurfaceData {
                 auto& m=maps[i];
                 if(std::abs(x-m[0])>m[2]+4.5f*t.scale || std::abs(y-m[1])>m[2]+11.f*t.scale) continue;
                 int level=i ? 3 : (range2<height*height ? 1 : 2);
-                if(range2>height*height*36)
+                if(config.regional && range2>height*height*3.f) level=3;
+                if(range2>height*height*(config.regional ? (i ? 4.f : 9.f) : 36.f))
                     shadowTrees[i].push_back({cardStart+t.species,crown(t,sun*-1.f)});
                 else shadowTrees[i].push_back({level*variants+variant,model()});
             }
@@ -240,7 +267,7 @@ struct SurfaceData {
                 auto& cell=island::stand(i,j);
                 if(cell.trees.empty()) continue;
                 Vec centre{i*64.f+32,(cell.low+cell.high)*.5f,j*64.f+32};
-                float radius=46+cell.pad+(cell.high-cell.low)*.5f;
+                float radius=std::hypot(46+cell.pad,(cell.high-cell.low)*.5f);
                 bool colour=inView(centre-eye,forward,right,tangent,aspect,radius+cell.pad);
                 unsigned shadows=0;
                 if(x*x+z*z<=446.f*446.f) for(int k=0;k<2;++k) {
@@ -260,7 +287,7 @@ struct SurfaceData {
                 float x=i*512+256,z=j*512+256;
                 if(!plan.ground.contains(x,z)) continue;
                 float range=std::hypot(x-eye.x,z-eye.z);
-                if(range>limit+363 || !inView({x-eye.x,-eye.y,z-eye.z},forward,right,.62f,aspect,600)) continue;
+                if(range>limit+363 || !inView({x-eye.x,-eye.y,z-eye.z},forward,right,tangent,aspect,600)) continue;
                 // Split only blocks that straddle a distance band.
                 for(int stride:{16,32,64}) {
                   float low=stride==16 ? 0.f : stride==32 ? 1550.f : 3700.f;
@@ -379,12 +406,17 @@ struct SurfaceData {
         float range=assets().detailRange;
         auto* soil=frame.marks;
         for(auto& [key,plants]:*frame.understory) {
+            // Reject whole 8 m cover cells only when outside the colour
+            // frustum AND beyond the contact shadow footprint.
+            float x=key.first+4-eye.x,z=key.second+4-eye.z;
+            float distance=x*x+z*z;
+            if(distance>(range+6)*(range+6)) continue;
             bool changed=soil && !soil->tiles.empty() && soil->versionFor(key.first,key.second,8);
             for(auto& plant:plants) {
                 Vec d=plant.base-eye;
                 float r2=infantry::dot(d,d);
                 if(r2>=range*range) continue;
-                bool scope=player.observing && inView(d,forward,right,.62f/Player::zoom,aspect,1.5f);
+                bool scope=player.observing && inView(d,forward,right,.62f/Player::zoom*std::min(1.f,aspect)*(frame.pip ? .81f : 1.f),1,1.5f);
                 bool visible=inView(d,forward,right,.62f,aspect,.65f) && (!player.observing || frame.pip || scope);
                 bool shadow=r2<64 && plant.form!=island::grit;
                 if(!visible && !shadow) continue;
@@ -444,15 +476,48 @@ struct SurfaceData {
     }
     bool preparePage(island::PatchKey key,const Mesh& mesh) {
         prepare(std::span<const Vertex>(mesh));
-        if(!assets().regional || key.layer || !key.width || mesh.size()%6 || mesh.size()>quadLimit*6) return false;
-        for(size_t i=0,j=0;i<mesh.size();i+=6,j+=4) {
-            staging[j]=staging[i];
-            staging[j+1]=staging[i+1];
-            staging[j+2]=staging[i+2];
-            staging[j+3]=staging[i+4];
+        if(!assets().regional || key.layer || !key.width) return false;
+        bool indexed=mesh.size()%6==0 && mesh.size()<=quadLimit*6;
+        if(indexed) {
+            for(size_t i=0,j=0;i<mesh.size();i+=6,j+=4) {
+                staging[j]=staging[i];
+                staging[j+1]=staging[i+1];
+                staging[j+2]=staging[i+2];
+                staging[j+3]=staging[i+4];
+            }
+            staging.resize(mesh.size()/6*4);
         }
-        staging.resize(mesh.size()/6*4);
-        return true;
+        // Reuse the existing pattern attribute on regional terrain. Send
+        // retention once at page upload, never per pixel or weather tick.
+        auto& map=island::activeMap().plan.ground;
+        if((map.localSnow || map.routes.hasMargins) && key.width<=256) {
+            // Evaluate the road section once per quad. Use the signed
+            // road coordinate in the shader even when both ends of a coarse
+            // triangle lie in snowy verges on opposite sides of a track.
+            size_t stride=indexed ? 4 : 6;
+            if(staging.size()%stride) stride=1;
+            for(size_t i=0;i<staging.size();i+=stride) {
+                auto& first=staging[i].source;
+                if(first.material<20 || first.material>=32) continue;
+                float road=0,gauge=0;
+                if(first.colour.y<0 && stride>1) {
+                    Vec p=(first.pos+staging[i+1].source.pos)*.5f;
+                    auto hit=map.routes.at(p.x+map.originX,p.z+map.originZ);
+                    if(hit.span>=0) {
+                        auto& section=map.routes.sections[map.routes.spans[hit.span].section];
+                        road=section.snow-1;
+                        if(section.rut) gauge=section.gauge/section.width;
+                    }
+                }
+                for(size_t j=i;j<i+stride;++j) {
+                    auto& v=staging[j].source;
+                    v.pattern.x=map.loose(v.pos.x+map.originX,v.pos.z+map.originZ,{})-1;
+                    v.pattern.y=road;
+                    v.pattern.z=gauge;
+                }
+            }
+        }
+        return indexed;
     }
     // Landscape retains off-camera pages for sun shadows. Each lens and
     // cascade tests the actual mesh bounds independently before submission.
@@ -470,6 +535,16 @@ struct SurfaceData {
             centre=(lo+hi)*.5f;
             half=(hi-lo)*.5f;
             radius=infantry::length(hi-lo)*.5f+.02f;
+        }
+        // Thin terrain pages have a much smaller vertical extent than
+        // their bounding sphere. Project the box onto each frustum plane.
+        bool visible(Vec eye,Vec forward,Vec right,float slope,float aspect) const {
+            auto inside=[&](Vec plane) {
+                float reach=std::abs(plane.x)*half.x+std::abs(plane.y)*half.y+std::abs(plane.z)*half.z;
+                return infantry::dot(centre-eye,plane)>=-reach-.1f;
+            };
+            Vec up=infantry::cross(right,forward),x=forward*(slope*aspect),y=forward*slope;
+            return inside(x+right) && inside(x-right) && inside(y+up) && inside(y-up);
         }
         template<class Map> bool inSun(Vec sx,Vec sy,const Map& m) const {
             auto extent=[&](Vec axis){

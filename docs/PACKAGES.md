@@ -793,6 +793,8 @@ and so on. A habitat definition supports these numeric settings.
 | Field | Range | Meaning |
 | --- | --- | --- |
 | stocking | 0–2 | Multiplier on tree density |
+| infill | 0–1 | Chance of a secondary tree per 4 m square before density, clustering and root clearance. Default 0 |
+| secondary_scale | 0.25–1.25 | Secondary tree scale relative to habitat scale. Default 0.72 |
 | size | 0.1–2 | Tree scale multiplier |
 | grass, wood | 0–4 | Understory and deadwood abundance |
 | rocks | 0–8 | Boulder abundance |
@@ -890,3 +892,40 @@ mission.onStart(() => mission.after(30, "report", {phase: 2}));
 ```
 
 The same argument form works with `mission.every`. Anonymous timers cannot resume. The existing 256 KiB script snapshot limit includes timers and zone state. Existing selective progress has no implicit conversion to a campaign.
+
+## Winter forests and road margins
+
+Use [Bothnia 8](authoring/bothnia/package.json) as a working example. Editing
+the vegetation preset changes growth without editing the baked survey. Separate
+seeds protect established trees when changing infill. Every generated stem
+uses the same solid placement in the simulation and both renderers. Setting
+forest density to zero suppresses regrowth too.
+
+Add the following five fields together to a [route preset](authoring/bothnia/routes.json).
+Distances start at the edge of the road surface. Each preset has its own mix.
+
+| Field | Constraint | Use |
+| --- | --- | --- |
+| trunk_clearance_m | At least young_clearance_m, up to shoulder_m + blend_m | Setback for mature and secondary trees |
+| young_clearance_m | 0.25 m or more | Minimum roadside sapling setback |
+| strip_m | 0 to shoulder_m + blend_m | Outer limit of verge regrowth |
+| regrowth | 0–1 | Chance before habitat sapling weight, density and spacing |
+| snow_hold | 0–1 | Retention on the road, with 1 leaving habitat snow unchanged |
+
+The shared writer emits an optional `route_margin` after its section, in
+the order trunk, young, regrowth, strip, snow. Omitting the group preserves
+legacy clearance. In [habitats.json](authoring/bothnia/habitats.json), the
+optional `snow_hold` object maps habitat letters to loose depth multipliers
+from 0.05 to 2. Unspecified habitats use 1. The writer emits one
+`snow_hold A 0.72` style record per entry. Rebuild the map when changing
+these sources. The water budget remains regional. The tyre and foot contact
+model samples the exact local profile. The renderer approximates it using
+vertex interpolation and signed road coordinates. Snow relief is visual.
+The collision bed still follows the surveyed terrain and physical ruts.
+
+Use the mission environment's `initial_snow_mm` for the starting blanket.
+For cold precipitation, `snowflakes` selects a maximum of 0–4096 candidates
+around each camera, default 0. Setting it to zero leaves the weather simulation
+active. The same particle list supplies the main view and optic. The graphics
+weather field quantises snow to centimetres up to 90 mm and five centimetres
+above it, saturating at 390 mm. Saved simulation data keeps its own precision.

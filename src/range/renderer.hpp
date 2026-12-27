@@ -608,8 +608,9 @@ public:
         Uniform1f(muzzleFlash,gun.flash);
         Uniform1f(muzzleDepth,gun.fittings.muzzle()+.02f);
         auto view=[&](float zoom,float radius) {
-            if(radius>0) {
-                int x=std::max(0,int(width*.5f-radius)-1),y=std::max(0,int(height*.5f-radius)-1);
+            float clip=radius>0 ? radius : p.observing && zoom==Player::zoom ? .5f*std::min(width,height) : 0.f;
+            if(clip>0) {
+                int x=std::max(0,int(width*.5f-clip)-1),y=std::max(0,int(height*.5f-clip)-1);
                 Enable(0x0C11);
                 Scissor(x,y,width-2*x,height-2*y);
             }
@@ -622,14 +623,14 @@ public:
             Uniform1i(mode,1);
             batch(triangles,0,vertices);
             for(auto& [key,tile]:scenery) {
-                if(!inView(tile.bounds.centre-at,look,axis,.62f/zoom,float(width)/height,tile.bounds.radius)) continue;
+                if(!tile.bounds.visible(at,look,axis,.62f/zoom,float(width)/height)) continue;
                 counters.pageTriangles[key.width ? key.layer : 3]+=tile.count/3;
                 BindVertexArray(tile.array);
                 drawPage(tile);
             }
             BindVertexArray(vao);
             drawTrees(radius>0 ? -2 : -1);
-            if(radius>0) Disable(0x0C11);
+            if(clip>0) Disable(0x0C11);
             if (present) {
                 BindVertexArray(actorVao);
                 Uniform1i(mode,1);

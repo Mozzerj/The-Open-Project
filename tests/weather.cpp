@@ -73,7 +73,21 @@ int main(int argc,char** argv) {
     check(ground==replay && ground==resumed,"Catch-up mismatch");
     check(!ground.sample(p).snow && ground.sample(p).depth==n.depth,"Thaw changed permanent ruts");
     auto wet=climate.at(0,0);
-    check(wet.soil>w.soil && wet.snow<w.snow,"Warm rain and melt");
+    // A January mission can remain frozen through the second front.
+    // Keep the original twenty-hour check for the spring fixture.
+    if(m.clock.month==1) {
+        check(wet.snow>0 && wet.frost>0,"Lost winter cover");
+        Weather thaw=climate;
+        bool melted=false;
+        for(int i=0;i<180*24*Weather::perHour && !melted;++i) {
+            auto prior=thaw.at(0,0);
+            auto air=thaw.air(0,0);
+            thaw.advance();
+            auto now=thaw.at(0,0);
+            melted=air.precip>0 && air.temperature>0 && now.soil>prior.soil && now.snow<prior.snow;
+        }
+        check(melted,"Missing spring rain and snowmelt");
+    } else check(wet.soil>w.soil && wet.snow<w.snow,"Warm rain and melt");
     Weather trial=climate;
     double start=mass(trial),in=0,out=0;
     bool ice=false,intercepted=false,summer=false,winter=false;

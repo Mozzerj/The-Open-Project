@@ -296,14 +296,16 @@ struct Soil {
         if(!weather.layout) return result;
         auto& m=*weather.layout;
         auto& w=weather.at(p.x,p.z);
-        float drainage=c ? area.map->routes.at(p.x+area.map->originX,p.z+area.map->originZ).drain : 0;
+        float x=c ? p.x+area.map->originX : 0,z=c ? p.z+area.map->originZ : 0;
+        auto hit=c ? area.map->routes.at(x,z) : RoadNetwork::Sample{};
+        float drainage=hit.drain;
         // Local drainage only redistributes the response to weather. The
         // regional reservoir remains the sole owner of stored precipitation.
         float retention=0;
         if(c && regional() && drainage<=0)
             retention=area.map->site(p.x+area.map->originX,p.z+area.map->originZ).wet;
         float sat=saturate(w.soil/m.capacity*(1-drainage+.55f*retention));
-        float hollow=c && drainage>0 ? std::max(0.f,area.map->initialWear(p.x,p.z))*1000 : 0;
+        float hollow=c && drainage>0 ? std::max(0.f,area.map->routes.cut(hit,x,z))*1000 : 0;
         float water=saturate((w.pond*(1-drainage)+.4f*(std::max(0,state().depth)+hollow)*sat)/30);
         if(result.depth) {
             float wet=saturate(sat+water*.35f);
@@ -315,7 +317,8 @@ struct Soil {
         }
         result.drag+=water*.045f;
         result.grip=std::lerp(result.grip,materials()[int(SurfaceType::ice)].grip,saturate(w.ice/5));
-        float snow=std::max(0.f,w.snow*m.snowRatio-state().snow);
+        float load=c && w.snow>0 ? area.map->loose(x,z,hit) : 1;
+        float snow=std::max(0.f,load*w.snow*m.snowRatio-state().snow);
         if(snow>0) {
             auto cover=materials()[int(SurfaceType::snow)];
             float fraction=saturate(snow/60);
@@ -372,6 +375,10 @@ struct Soil {
         if(!weather.layout) return pressure;
         auto& m=*weather.layout;
         float depth=weather.at(at.x,at.z).snow*m.snowRatio;
+        if(depth>0 && regional()) {
+            float x=at.x+area.map->originX,z=at.z+area.map->originZ;
+            depth*=area.map->loose(x,z,area.map->routes.at(x,z));
+        }
         if(depth<1) return pressure;
         float fraction=pressure/(pressure+m.packPressure);
         float target=std::min(4000.f,depth*(.45f+.35f*fraction));

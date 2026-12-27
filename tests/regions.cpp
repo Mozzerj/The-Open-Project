@@ -82,6 +82,13 @@ int main(int argc,char** argv) {
                 auto code=m.habitat(p.x+m.originX,p.z+m.originZ);
                 check(assets().habitats[code].trees>0 && dry(p),"Tree in exclusion zone");
                 if(trees%211==0) check(std::abs(terrain.ground(p.x,p.z)-p.y)<.001f,"Floating tree");
+                if(m.routes.hasMargins) {
+                    auto hit=m.routes.at(p.x+m.originX,p.z+m.originZ);
+                    if(hit.span>=0) {
+                        auto& section=m.routes.sections[m.routes.spans[hit.span].section];
+                        check(section.trunks<0 || hit.distance+.001f>=section.width*.5f+section.young,"Tree in road clearance");
+                    }
+                }
                 ++trees; ++stems[code];
             }
             for(auto& item:lot.solids) {

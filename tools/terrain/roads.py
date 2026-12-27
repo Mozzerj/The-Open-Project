@@ -121,6 +121,13 @@ def write(target, folder, bed, water, step):
             raise ValueError('Invalid alignment parameters')
         fields = [style[k] for k in ('width_m','shoulder_m','crossfall','blend_m','ditch_m','drain','surface','edge','bank')]
         target.write(('route_section '+' '.join(map(str, fields))+'\n').encode('ascii'))
+        if 'trunk_clearance_m' in style:
+            limits = [style[k] for k in ('trunk_clearance_m','young_clearance_m','regrowth','strip_m','snow_hold')]
+            mature,young,growth,strip,snow = limits
+            reach = style['blend_m']+style['shoulder_m']
+            if not (0<=snow<=1 and .25<=young<=mature<=reach and 0<=growth<=1 and 0<=strip<=reach):
+                raise ValueError('Check tree clearances, regrowth probability and verge width')
+            target.write(('route_margin '+' '.join(map(str,limits))+'\n').encode('ascii'))
         if style.get('rut_m',0):
             values = [style[k] for k in ('rut_m','wheel_spacing_m','wheel_width_m','bank_m','encroachment')]
             depth,gauge,width,bank,grass = values

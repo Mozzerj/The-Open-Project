@@ -147,7 +147,7 @@ public:
         local.clear();
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;
-        const EffectFrame empty;
+        EffectFrame empty;
         Headlamps lamps;
         std::array<const Truck*,64> sources{};
         size_t count=0;
@@ -175,11 +175,13 @@ public:
             scenery=&landscape->update(p.camera(),p.gaze(),p.earAxis(),float(width)/height,
                                       height/1.24f,assets().landscapeRange,assets().landscapePixels,zoom,soil);
         }
+        auto& particles=contacts.stream ? effects.update(contacts,&world.terrain,flow) : empty;
+        if(soil) particles.snowfall(soil->weather,p.camera(),contacts.tick,assets().snowflakes);
         workStats.prepare=millisecondsSince(beginPrepare);
         ScopeTime timer{workStats.record};
         active->draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,
                        Vertices(actors),local,revision,lower,
-                       contacts.stream ? effects.update(contacts,&world.terrain,flow) : empty,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0,
+                       particles,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0,
                        landscape ? &landscape->understory() : nullptr,soil,
                        landscape ? landscape->coverRevision() : 0},width,height);
     }

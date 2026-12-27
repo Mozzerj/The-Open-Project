@@ -64,7 +64,10 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
             auto road=m.routes.at(wx,wz);
             if(road.span>=0) {
                 auto& s=m.routes.sections[m.routes.spans[road.span].section];
-                if(s.grass && (road.distance<s.gauge*.25f || road.distance>s.width*.45f)) grass=s.grass;
+                if(s.grass && (road.distance<s.gauge*.25f || road.distance>s.width*.45f)) {
+                    grass=s.grass*(.48f+.52f*grove(a,b,3));
+                    if(road.distance>s.width*.45f) size*=1.6f;
+                }
             }
             rule=&assets().habitats[m.habitat(wx,wz)];
         }
@@ -73,7 +76,10 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
         int form=choice<std::min(.36f,.064f*rule->rocks) ? grit :
                  choice<.064f*rule->rocks+.11f*rule->litter ? root :
                  choice>.99f-.34f*rule->shrubs ? frond : tuft;
-        if(track) { form=choice<grass ? tuft : grit; size*=.55f; }
+        if(track) {
+            form=choice<grass ? tuft : grit;
+            size*=form==tuft ? .78f : .55f;
+        }
         else if(rule->shade>0 || rule->edgeGrowth>0) {
             float shade=rule->shade*(grove(a,b,43)*.7f+grove(a,b,15)*.3f);
             auto& m=activeMap().plan.ground;
@@ -201,6 +207,9 @@ inline Mesh floorDetail(int i,int j,bool grass) {
             }
         }
     }
+    // Receiving surfaces share the seasonal litter material. This also
+    // gives stones and timber snow caps without a second mesh or draw.
+    for(auto& v:out.mesh) if(v.material==0) v.material=17;
     return std::move(out.mesh);
 }
 }

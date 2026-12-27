@@ -66,6 +66,10 @@ def habitats(target, folder, cells, fields, water, half):
         labels[match & (water<=-200)] = ord(key)
     definitions = json.loads((folder/'package.json').read_text(encoding='utf8'))['definitions']
     presets = {key[8:].upper() for d in definitions.values() for key in d if key.startswith('habitat.')}
+    for key,amount in rules.get('snow_hold',{}).items():
+        if len(key)!=1 or key not in presets or not .05<=amount<=2:
+            raise ValueError(f'Invalid snow retention for habitat {key}')
+        target.write(f'snow_hold {key} {amount}\n'.encode('ascii'))
     layers.paint(folder,design,labels,water,{'habitat','exclude'},presets)
     target.write(f'habitat_grid {len(labels)}\n'.encode('ascii'))
     for row in labels:

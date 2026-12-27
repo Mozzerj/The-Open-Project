@@ -107,7 +107,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
                 float scale=std::sqrt(line.inv);
                 float offset=((x-line.x)*line.dz-(z-line.z)*line.dx)*scale;
                 float half=section.width*.5f;
-                if(std::abs(offset)<=half+section.shoulder+4+step && step<=std::max(2.f,section.width)) {
+                if(std::abs(offset)<=half+section.shoulder+4+step && (section.trunks>=0 || step<=std::max(2.f,section.width))) {
                     auto& surface=ground.columns[section.centre];
                     auto& shoulder=ground.columns[section.edge];
                     // Negative green tags the road and shoulder atlas entries.
@@ -242,9 +242,31 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     return page;
 }
 
+// Retain only the authored samples near the road. Traffic and camera
+// changes cannot write into the immutable bed or the saved survey.
+struct RoadCuts {
+    struct Quad { float depth[9][9]{}; bool shaped{}; };
+    std::vector<Quad> quads;
+    int indices[16][16]{};
+    void build(PatchKey key,const SoilMap& map) {
+        for(int j=0;j<16;++j) for(int i=0;i<16;++i) {
+            int x=key.x+2*i,z=key.z+2*j;
+            auto hit=map.routes.at(x+1+map.originX,z+1+map.originZ);
+            if(hit.span<0) continue;
+            auto& s=map.routes.sections[map.routes.spans[hit.span].section];
+            if(!s.rut || hit.distance>=s.width*.5f+1.42f) continue;
+            auto& q=quads.emplace_back();
+            indices[j][i]=int(quads.size());
+            for(int v=0;v<=8;++v) for(int u=0;u<=8;++u) {
+                q.depth[v][u]=map.initialWear(x+u*.25f,z+v*.25f);
+                q.shaped|=q.depth[v][u]!=0;
+            }
+        }
+    }
+};
 // Re-tessellate touched 2 m quads only. Each source quad has six vertices.
 // Preserve the ground diagonal, road coordinates and shared 10 cm boundary.
-inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil,bool detail=true) {
+inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil,bool detail=true,const RoadCuts* baked=nullptr) {
     uint16_t touched[16][16]{};
     bool any=false;
     for(int z=0;z<=32;z+=8) for(int x=0;x<=32;x+=8) {
@@ -264,16 +286,11 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
     }
     // Reuse the sparse edit path for authored tracks. A 2 m quad can
     // overlap a track even if its centre lies just beyond the shoulder.
-    bool road[16][16]{};
     auto& map=*soil.area.map;
-    if(detail && map.routes.worn) {
-        for(int j=0;j<16;++j) for(int i=0;i<16;++i) {
-            auto hit=map.routes.at(key.x+2*i+1+map.originX,key.z+2*j+1+map.originZ);
-            if(hit.span<0) continue;
-            auto& s=map.routes.sections[map.routes.spans[hit.span].section];
-            if(s.rut && hit.distance<s.width*.5f+1.42f) road[j][i]=any=true;
-        }
-    }
+    RoadCuts scratch;
+    if(detail && map.routes.worn && !baked) scratch.build(key,map);
+    const auto& profile=baked ? *baked : scratch;
+    any|=!profile.quads.empty();
     if(!any) return base;
     auto page=std::make_shared<Patch>();
     page->mesh.reserve(base->mesh.size()+2400);
@@ -283,24 +300,18 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
         auto a=source[0],b=source[2],c=source[1],d=source[4];
         int x=int(a.pos.x)-key.x,z=int(a.pos.z)-key.z;
         if(a.material==39 || c.pos.x-a.pos.x!=2 || c.pos.z-a.pos.z!=2 ||
-           x<0 || x>=32 || z<0 || z>=32 || (!touched[z/2][x/2] && !road[z/2][x/2])) {
+           x<0 || x>=32 || z<0 || z>=32 || (!touched[z/2][x/2] && !profile.indices[z/2][x/2])) {
             page->mesh.insert(page->mesh.end(),source,source+6);
             continue;
         }
         // Share the 9 x 9 authored samples across the 16 sub-quads.
         // Retain the original pair of triangles wherever all cuts are zero.
+        int id=profile.indices[z/2][x/2];
+        auto* road=id ? &profile.quads[id-1] : nullptr;
         bool roadOnly=!touched[z/2][x/2];
-        float cuts[9][9]{};
-        if(roadOnly) {
-            bool shaped=false;
-            for(int j=0;j<=8;++j) for(int i=0;i<=8;++i) {
-                cuts[j][i]=map.initialWear(a.pos.x+i*.25f,a.pos.z+j*.25f);
-                shaped|=cuts[j][i]!=0;
-            }
-            if(!shaped) {
-                page->mesh.insert(page->mesh.end(),source,source+6);
-                continue;
-            }
+        if(roadOnly && !road->shaped) {
+            page->mesh.insert(page->mesh.end(),source,source+6);
+            continue;
         }
         auto sample=[&](float i,float j) {
             Vertex q;
@@ -310,7 +321,11 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             q.pos={a.pos.x+i*.1f,blend(a.pos,edge.pos,c.pos).y,a.pos.z+j*.1f};
             q.colour=blend(a.colour,edge.colour,c.colour);
             auto n=touched[z/2][x/2] ? soil.sample(q.pos) : SoilNode{};
-            float groove=roadOnly ? cuts[int(j*.4f)][int(i*.4f)] : road[z/2][x/2] ? map.initialWear(q.pos.x,q.pos.z) : 0;
+            float groove=0;
+            if(road) {
+                int k=int(i*.4f),l=int(j*.4f);
+                groove=i==k*2.5f && j==l*2.5f ? road->depth[l][k] : map.initialWear(q.pos.x,q.pos.z);
+            }
             q.pos.y-=groove+.001f*n.depth;
             float wear=n.wear();
             // Fraction holds compressed snow in millimetres, preserving the integer layer.
@@ -320,11 +335,11 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             return q;
         };
         for(int by=0;by<4;++by) for(int bx=0;bx<4;++bx) {
-            int steps=(touched[z/2][x/2] & (1u<<(by*4+bx))) ? 5 : road[z/2][x/2] ? 2 : 1;
+            int steps=(touched[z/2][x/2] & (1u<<(by*4+bx))) ? 5 : road ? 2 : 1;
             if(roadOnly) {
                 steps=1;
                 for(int j=2*by;j<=2*by+2;++j) for(int i=2*bx;i<=2*bx+2;++i)
-                    if(cuts[j][i]!=0) steps=2;
+                    if(road->depth[j][i]!=0) steps=2;
             }
             Vertex grid[6][6];
             for(int j=0;j<=steps;++j) for(int i=0;i<=steps;++i)
@@ -360,7 +375,7 @@ class Landscape {
     struct Entry { Job job; unsigned used; bool refined=false; uint64_t ticket{}; };
     uint64_t serial{},cancelled{};
     std::map<PatchKey,Entry> cache;
-    struct Wear { unsigned revision; std::shared_ptr<const Patch> page; bool detail{}; unsigned epoch{}; };
+    struct Wear { unsigned revision; std::shared_ptr<const Patch> page; std::unique_ptr<RoadCuts> cuts{}; };
     std::map<PatchKey,Wear> traffic;
     std::vector<PatchKey> roots;
     Scratch<std::pair<float,PatchKey>> requests;
@@ -521,6 +536,8 @@ public:
         stats.residentPages=cache.size()+structures.size()+detail.size()+traffic.size();
         stats.residentPages+=closeCover.size();
         for(auto& row:closeCover) stats.visibleMeshBytes+=row.second.capacity()*sizeof(Clump);
+        for(auto& row:traffic) if(auto& cuts=row.second.cuts)
+            stats.visibleMeshBytes+=sizeof(RoadCuts)+cuts->quads.capacity()*sizeof(RoadCuts::Quad);
         stats.scratchBytes=requests.values.capacity()*sizeof(requests.values.front());
         // Visible shared pointers pin meshes through the draw. Count each page once.
         for(auto& [key,page]:visible) stats.visibleMeshBytes+=page->mesh.capacity()*sizeof(Vertex);
@@ -593,8 +610,15 @@ public:
                 bool nearRoad=soil->area.map->routes.worn && range<=assets().detailRange;
                 if(version || nearRoad) {
                     auto& edit=traffic[p];
-                    if(!edit.page || edit.revision!=version || edit.detail!=nearRoad || edit.epoch!=soil->restoreEpoch)
-                        edit={version,rutMesh(p,patch,*soil,nearRoad),nearRoad,soil->restoreEpoch};
+                    if(!edit.page || edit.revision!=version || bool(edit.cuts)!=nearRoad) {
+                        if(!nearRoad) edit.cuts.reset();
+                        else if(!edit.cuts) {
+                            edit.cuts=std::make_unique<RoadCuts>();
+                            edit.cuts->build(p,*soil->area.map);
+                        }
+                        edit.page=rutMesh(p,patch,*soil,nearRoad,edit.cuts.get());
+                        edit.revision=version;
+                    }
                     patch=edit.page;
                 } else traffic.erase(p);
             } else if(p.width==32 && soil && soil->area.map && soil->area.map->spacing()==2) {

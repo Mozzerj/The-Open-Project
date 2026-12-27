@@ -14,6 +14,7 @@ struct RoadNetwork {
     struct Section {
         float width,shoulder,crown,blend,ditch,drain;
         int centre,edge,bank;
+        float snow=1,trunks=-1,young{},regrowth{},strip{};
         float rut{},gauge{},tyre{},verge{},grass{};
     };
     struct Span {int section; float x,z,y,dx,dz,rise,inv;};
@@ -39,6 +40,17 @@ struct RoadNetwork {
             throw std::runtime_error("Unknown route column");
         s.centre=a-'A'; s.edge=b-'A'; s.bank=c-'A';
         sections.push_back(s);
+    }
+    bool hasMargins{};
+    void margin(std::istream& row) {
+        if(sections.empty()) throw std::runtime_error("Missing section for forest margin");
+        auto& s=sections.back();
+        std::string extra;
+        if(s.trunks>=0 || !(row>>s.trunks>>s.young>>s.regrowth>>s.strip>>s.snow) || row>>extra ||
+           !(s.snow>=0 && s.snow<=1 && s.trunks>=s.young && s.trunks<=s.blend+s.shoulder && s.young>=.25f &&
+             s.regrowth>=0 && s.regrowth<=1 && s.strip>=0 && s.strip<=s.blend+s.shoulder))
+            throw std::runtime_error("Invalid route forest margin");
+        hasMargins=true;
     }
     bool worn{};
     void wear(std::istream& row) {
@@ -109,7 +121,9 @@ struct RoadNetwork {
     // Positive values cut the base. Negative values form displaced shoulders.
     float cut(float x,float z) const {
         if(!worn) return 0;
-        auto hit=at(x,z);
+        return cut(at(x,z),x,z);
+    }
+    float cut(const Sample& hit,float x,float z) const {
         if(hit.span<0) return 0;
         auto& s=sections[spans[hit.span].section];
         if(!s.rut || hit.distance>=s.width*.5f) return 0;

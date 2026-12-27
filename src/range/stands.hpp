@@ -19,13 +19,17 @@ struct Scatter {
         state(scatter(assets().seed^scatter(unsigned(x))^scatter(unsigned(z)+stream))) {}
     float next() {state=1664525u*state+1013904223u; return float(state>>8)/16777216;}
 };
-inline const SessionAssets::Habitat* habitat(float x,float z,float margin) {
+inline const SessionAssets::Habitat* habitat(float x,float z,float margin,bool tree=false) {
     auto& m=activeMap().plan.ground;
     if(!m.side || !m.contains(x,z)) return nullptr;
     x+=m.originX; z+=m.originZ;
     auto route=m.routes.at(x,z);
-    if(route.column>=0) return nullptr;
-    if(route.span>=0 && margin>0) {
+    if(tree && route.span>=0 && m.routes.sections[m.routes.spans[route.span].section].trunks>=0) {
+        auto& s=m.routes.sections[m.routes.spans[route.span].section];
+        float edge=route.distance-s.width*.5f;
+        if(edge<s.trunks || (s.ditch>0 && std::abs(edge-s.shoulder-2)<.55f)) return nullptr;
+    } else if(route.column>=0) return nullptr;
+    else if(route.span>=0 && margin>0) {
         auto& section=m.routes.sections[m.routes.spans[route.span].section];
         float u=std::min(1.f,margin/section.blend);
         if(route.weight>1-u*u*(3-2*u)) return nullptr;
@@ -62,7 +66,7 @@ inline float grove(float x,float z,float metres) {
 inline bool stem(int x,int z,Tree& t) {
     Scatter random(x,z,127);
     float a=x+1+random.next()*6,b=z+1+random.next()*6;
-    auto rule=habitat(a,b,assets().clearing);
+    auto rule=habitat(a,b,assets().clearing,true);
     if(!rule || !rule->trees) return false;
     float density=assets().density*rule->trees;
     float canopy=grove(a,b,43)*.7f+grove(a,b,15)*.3f;
@@ -108,30 +112,98 @@ inline const std::vector<Tree>& crowns(int i,int j,int stride) {
 }
 inline StandCell grow(int i,int j) {
     StandCell out;
+    auto plant=[&](Tree tree){
+        out.trees.push_back(tree);
+        float margin=12*tree.scale;
+        out.low=std::min(out.low,tree.root.y-margin);
+        out.high=std::max(out.high,tree.root.y+margin+tree.scale*std::max(9.f,assets().heights[tree.species]*.5f));
+        out.pad=std::max(out.pad,margin);
+        float r=assets().radius[tree.species]*tree.scale,h=assets().heights[tree.species]*tree.scale;
+        out.solids.push_back({{tree.root-Vec{r,.35f,r},tree.root+Vec{r,h,r}},Form::pine,0});
+    };
     for(int z=j*64;z<(j+1)*64;z+=8) for(int x=i*64;x<(i+1)*64;x+=8) {
         Tree t;
         if(!stem(x,z,t)) continue;
-        auto plant=[&](Tree tree){
-            out.trees.push_back(tree);
-            float margin=12*tree.scale;
-            out.low=std::min(out.low,tree.root.y-margin);
-            out.high=std::max(out.high,tree.root.y+margin+tree.scale*std::max(9.f,assets().heights[tree.species]*.5f));
-            out.pad=std::max(out.pad,margin);
-            float r=assets().radius[tree.species]*tree.scale,h=assets().heights[tree.species]*tree.scale;
-            out.solids.push_back({{tree.root-Vec{r,.35f,r},tree.root+Vec{r,h,r}},Form::pine,0});
-        };
         plant(t);
         Scatter young(x,z,182);
         auto h=habitat(t.root.x,t.root.z,0);
         if(t.species>=3 || !h || young.next()>=h->saplings) continue;
         float u=t.root.x+young.next()*7-3.5f,v=t.root.z+young.next()*7-3.5f;
-        auto rule=habitat(u,v,assets().clearing);
+        auto rule=habitat(u,v,assets().clearing,true);
         if(!rule || !rule->saplings || Landmarks::index(u)!=i || Landmarks::index(v)!=j ||
            std::hypot(u-t.root.x,v-t.root.z)<1.4f) continue;
         t.root={u,standHeight(u,v),v};
         t.scale*=.18f+.21f*young.next();
         t.angle+=2.f;
         if(dry(t.root)) plant(t);
+    }
+    // Younger stands use a separate seed. A one-metre inset on either
+    // side of a cell boundary keeps roots apart even after cache eviction.
+    auto& map=activeMap().plan.ground;
+    auto space=[&](float x,float z,float gap) {
+        for(auto& t:out.trees) {
+            float a=x-t.root.x,b=z-t.root.z;
+            if(a*a+b*b<gap*gap) return false;
+        }
+        return true;
+    };
+    if(assets().layered && assets().density>0) {
+        float ceiling=0;
+        for(auto& h:assets().habitats) ceiling=std::max(ceiling,h.infill*assets().density);
+        for(int z=j*64;z<(j+1)*64;z+=4) for(int x=i*64;x<(i+1)*64;x+=4) {
+            Scatter r(x,z,451);
+            float a=x+1+2*r.next(),b=z+1+2*r.next();
+            // Growth is bounded by one. Reject impossible candidates before
+            // querying the survey or the road index, preserving the seed.
+            float chance=r.next();
+            if(chance>=ceiling) continue;
+            auto* h=habitat(a,b,assets().clearing,true);
+            if(!h || chance>=h->infill*assets().density || !h->trees) continue;
+            float canopy=.7f*grove(a,b,43)+.3f*grove(a,b,15);
+            float growth=std::lerp(1.f,saturate((canopy-.16f)*2.4f),h->cluster);
+            if(chance>=h->infill*growth*assets().density || !space(a,b,2.f)) continue;
+            Vec p{a,standHeight(a,b),b};
+            if(!dry(p)) continue;
+            auto& mix=h->mix[3]>0 ? h->mix : assets().threshold;
+            float choice=r.next();
+            int species=0;
+            while(species<3 && choice>=mix[species]) ++species;
+            float scale=h->secondaryScale*h->scale*assets().scale*
+                        std::lerp(assets().minScale,assets().maxScale,r.next());
+            plant({p,scale,r.next()*6.283185f,species,int(r.state%(species==2 ? 3 : species==3 ? 1 : 5))});
+        }
+    }
+    // Roadside cohorts are owned by the same 64 m cells as the forest.
+    // Restrict this denser search to cells intersecting an indexed corridor.
+    auto& roads=map.routes;
+    auto corridor=[&](){
+        float x=i*64+map.originX,z=j*64+map.originZ;
+        for(int b=RoadNetwork::cell(z);b<=RoadNetwork::cell(z+64-.01f);++b)
+            for(int a=RoadNetwork::cell(x);a<=RoadNetwork::cell(x+64-.01f);++a)
+                if(roads.buckets.contains(RoadNetwork::key(a,b))) return true;
+        return false;
+    };
+    if(roads.hasMargins && assets().density>0 && corridor()) {
+        for(int z=j*64;z<(j+1)*64;z+=2) for(int x=i*64;x<(i+1)*64;x+=2) {
+            Scatter r(x,z,977);
+            float a=x+.4f+1.2f*r.next(),b=z+.4f+1.2f*r.next();
+            float u=a+map.originX,v=b+map.originZ;
+            auto hit=roads.at(u,v);
+            if(hit.span<0 || !map.contains(a,b)) continue;
+            auto& s=roads.sections[roads.spans[hit.span].section];
+            float d=hit.distance-.5f*s.width;
+            if(!s.regrowth || d<s.young || d>s.strip || (s.ditch>0 && std::abs(d-s.shoulder-2)<.55f)) continue;
+            auto& h=assets().habitats[map.habitat(u,v)];
+            if(!h.trees || !h.saplings || r.next()>=s.regrowth*h.saplings*assets().density || !space(a,b,1.f)) continue;
+            Vec p{a,standHeight(a,b),b};
+            if(!dry(p)) continue;
+            auto& mix=h.mix[3]>0 ? h.mix : assets().threshold;
+            float chance=r.next();
+            int species=0;
+            while(species<3 && chance>=mix[species]) ++species;
+            float scale=(.10f+.32f*r.next())*h.scale*assets().scale;
+            plant({p,scale,r.next()*6.283185f,species,int(r.state%(species==2 ? 3 : species==3 ? 1 : 5))});
+        }
     }
     // Independent streams keep undergrowth edits from moving solid trunks.
     Scatter random(i,j,731);

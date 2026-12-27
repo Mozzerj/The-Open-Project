@@ -39,6 +39,26 @@ struct EffectFrame {
     bool soft{};
     Vec flow{};
     std::vector<Light> lights;
+    // A world-aligned repeating volume stays stationary through camera
+    // rotation. One bounded sprite stream serves both the lens and main view.
+    void snowfall(const Weather& weather,Vec eye,std::int64_t tick,int budget) {
+        if(!weather.layout || !budget) return;
+        auto air=weather.air(eye.x,eye.z);
+        float cold=saturate(.5f-.5f*(air.temperature-weather.layout->freezingPoint));
+        int count=int(budget*cold*saturate(air.precip/3));
+        if(!count) return;
+        double t=tick*.01;
+        auto wrap=[](double v) {return float(v-32*std::floor(v/32+.5));};
+        float dx=wrap(t*.24*air.windX-eye.x),dz=wrap(t*.24*air.windZ-eye.z);
+        float dy=wrap(-t*1.3-eye.y);
+        for(int i=1;i<=count;++i) {
+            Vec delta{wrap(i*13.477+dx),wrap(i*9.771+dy),wrap(i*23.149+dz)};
+            float d2=infantry::dot(delta,delta);
+            if(d2<.25f || d2>=256) continue;
+            float r=.0045f+.0011f*std::sqrt(d2);
+            particles.push_back({eye+delta,{},{},{r,r,.7f*saturate((256-d2)/108)},{9,0,0}});
+        }
+    }
 };
 
 struct WeaponView {
@@ -73,7 +93,10 @@ struct Lighting {
             auto& w=weather.cells[z*m.side+x];
             auto nibble=[](float v){return int(saturate(v)*15+.5f);};
             int wet=nibble(w.soil/m.capacity);
-            int cover=nibble(w.snow*m.snowRatio/90);
+            // Keep centimetre steps at thaw and 5 cm steps in deep
+            // snow without enlarging the shared weather uniform.
+            float mm=w.snow*m.snowRatio;
+            int cover=std::min(15,int(std::min(mm*.1f,9.f)+std::max(0.f,mm-90)*.02f+.5f));
             int pool=int(saturate(std::max(w.pond,w.ice)/12)*7+.5f)+(w.ice>w.pond ? 8 : 0);
             return wet+16*cover+256*pool;
         };

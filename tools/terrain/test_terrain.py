@@ -1,6 +1,7 @@
 """Offline regression tests for survey authors. Exercise the public writer,
 optional GDAL import and terrain operations without requiring a game build.
 """
+import io
 import json
 import layers
 import shutil
@@ -44,6 +45,26 @@ class TerrainTests(unittest.TestCase):
                 path.write_text(json.dumps(dict(version=1,features=[guide,bad])))
                 with self.assertRaises(ValueError):
                     layers.read(directory,design)
+
+    def test_margins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/'design.json').write_text(json.dumps(dict(half_extent=512,step=16,tracks=[])))
+            bed = np.zeros((65,65))
+            roads.Image.fromarray(np.ones(bed.shape,dtype=np.uint8)).save(root/'shore.png')
+            style = dict(search_m=80,bend_m=40,width_m=4,vertical_m=12,grade=.1,
+                         shoulder_m=1,crossfall=.01,blend_m=4,ditch_m=0,drain=.5,
+                         surface='J',edge='K',bank='A',trunk_clearance_m=2,
+                         young_clearance_m=.5,regrowth=.6,strip_m=3,snow_hold=.2)
+            def export(**kwargs):
+                (root/'routes.json').write_text(json.dumps(dict(tracks=dict(style,**kwargs))))
+                out = io.BytesIO()
+                roads.write(out,root,bed,bed-300,16)
+                return out.getvalue()
+            self.assertIn(b'route_margin 2 0.5 0.6 3 0.2',export())
+            for change in [dict(young_clearance_m=3),dict(snow_hold=-1),dict(strip_m=9),dict(regrowth=2)]:
+                with self.assertRaises(ValueError):
+                    export(**change)
 
     def test_contour(self):
         # A route across a convex hill should bend around its crest.
