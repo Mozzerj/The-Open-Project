@@ -312,9 +312,9 @@ Start the default grid with `.\tests\Windows-Test.bat`. Use **F9** between
 tests. The starting view looks along the firing lanes.
 
 1. Hold **Ctrl**, scroll down and up in steps and release it. Check the
-   chosen height persists. Press and release **Ctrl** without scrolling
-   to return to standing. Hold **Z** to crawl under a low bench. Release
-   it beneath the bench and check that standing waits for clearance.
+   chosen height persists. Toggle **X** on and off
+   to return to standing. Tap **Z** to crawl under a low bench. Tap
+   it again beneath the bench and check that standing waits for clearance.
 2. Walk straight and hold **Left Alt** while looking sideways. Your
    shoulders, rifle and travel should stay on course. Release to centre.
    Check that Alt+Tab and returning to the game leave no key stuck.
@@ -491,7 +491,7 @@ Older screenshots and depot-specific comparisons are historical.
 ## Player body and reload check
 
 1. Look straight down at spawn. Walk, strafe and stop. Check that the
-   boots and knees move and the sleeves swing. Check each foot on the shed stairs. Hold **Ctrl** to crouch,
+   boots and knees move and the sleeves swing. Check each foot on the shed stairs. Tap **X** to crouch,
    then **Z** to crawl. Check for gaps or fabric covering the view.
 2. Press **1**, aim with **right mouse** and take a shot. Press **R**.
    The rifle should drop out of aim. The support hand changes magazines
@@ -564,7 +564,7 @@ Older screenshots and depot-specific comparisons are historical.
 
 ## Range card check
 
-1. Press **1** and hold **right mouse**. Shoot one painted panel and
+1. Press **1** and click **right mouse**. Shoot one painted panel and
    then the road. If the panel rings, hold **T** and check for two shots,
    one hit and 50% accuracy. Look for a gold dot on the matching panel.
 2. Release **T**, hit another panel and check the card again. The first
@@ -642,13 +642,13 @@ Older screenshots and depot-specific comparisons are historical.
 ## Rifle check
 
 1. Press **1**. The top right should show 020 loaded and 060 in reserve.
-   Hold **right mouse** to raise the red dot. Look at the painted panels
+   Click **right mouse** to raise the red dot. Look at the painted panels
    ahead.
 2. Click **left mouse** once and hold it briefly. Look for the kick,
    a short impact mark and a count of 019. Holding should not repeat shots.
 3. Press **R** and wait 1.5 seconds. You should stay in place as the rifle dips and returns,
    with 021 loaded and 058 in reserve. Try a shot while leaning.
-4. Press **2** and hold right mouse to check the rangefinder. Tab out
+4. Press **B** and click right mouse to check the rangefinder. Tab out
    and click to resume. The resume click should never fire a shot.
 5. **F9** resets the entire range. **Esc** closes it and checks the replay.
    Character damage is still absent.
@@ -670,7 +670,7 @@ Older screenshots and depot-specific comparisons are historical.
 ## Rifle clearance
 
 1. Reset with **F9** and press **1**. Approach the red container on
-   the left, facing its doors. Hold **right mouse** and walk up close.
+   the left, facing its doors. Click **right mouse** and walk up close.
    Check the rifle lowers, the dot disappears and the ammo turns amber.
 2. Click once. The counter should stay at 020 and there should be no kick.
    Keep aiming and step backwards. The sight should return without firing.
@@ -695,7 +695,7 @@ Older screenshots and depot-specific comparisons are historical.
 
 ## Picture-in-picture and stairs
 
-1. Hold **right mouse**. Move across the tower and check that only the
+1. Click **right mouse**. Move across the tower and check that only the
    image inside the lens is magnified. Tap **P** to switch to the black
    surround, then tap it again. Report any stutter or flicker in either view.
 2. Release the button and press **F9**. Strafe left past the red container
@@ -707,7 +707,7 @@ Older screenshots and depot-specific comparisons are historical.
 
 ## Quick rangefinder check
 
-Before moving the mouse, hold the **right mouse button**. The road at
+Before moving the mouse, click the **right mouse button**. The road at
 spawn should read **AZ 000°** and **RNG 048 M**. Look up at empty sky
 for dashes, then aim at the tower windows to the right. Expect roughly
 23 m near the centre of the window bank. Release to restore normal zoom.
@@ -722,7 +722,7 @@ You should be at normal zoom. Press F9 before trying the movement route.
    diagonally. You should slide along their edges without walking through.
 3. Hold **Shift** to sprint through the centre gap. Beyond the last pair
    of barriers, turn off the road. Walk up a grassy hill, then look back.
-   Your feet should track the slope. Hold **Ctrl** to crouch. Press
+   Your feet should track the slope. Tap **X** to crouch. Press
    **V** to jump while standing.
 4. Press **Tab** to pause and release the mouse. Click inside to resume.
    Try Alt+Tab while moving, then release the key before coming back.

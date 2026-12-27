@@ -1479,3 +1479,63 @@ Height and eye height are validated profile measurements at this checkpoint.
 They do not yet resize the collision shape or move the gameplay camera.
 The existing mass and boot settings remain on the character. Use the same
 package for player and AI characters. Edit the GLB to match a new shape.
+
+### C08 weapons and controls
+
+Run Build.bat and choose Play → Sandbox. Press 1 and fire the carbine. Open
+inventory with I. Drag a weapon from the Sandbox weapon bag to the primary
+slot. This returns the previous weapon to the bag with its magazine, chamber
+and selector intact. Press 2 to draw a carried pistol. Press 1 to take the
+first available long gun or use inventory for a specific one. B selects
+the rangefinder. Placeholder guns share their art and audio.
+
+| Default gesture | Action |
+| --- | --- |
+| Double Ctrl, X, Z | Low ready, crouch, prone. X releases first when applicable |
+| Ctrl with wheel or W/S, Ctrl with A/D | Adjust stance, fine lean |
+| Right click, hold right mouse | Toggle sights, focus |
+| F, Ctrl+F | Cycle mode, toggle safety |
+| R, Shift+R, J | Reload, drop the old magazine on reload, cycle action |
+| Alt+R, Ctrl+R | Estimate fill, check chamber |
+| Page Up/Down, keypad +/− | Change zero or magnification within the weapon limits |
+| Ctrl+right mouse, L, H | Backup sight, fitted light, rest on a supporting surface |
+
+Open Settings → Controls or choose Controls from the Esc prompt. Search
+by action, click a row, choose Primary or Alternate, then press the new
+key, mouse button, wheel or modifier combination. Trigger changes the
+gesture. Resolve conflicts marked ! and click Apply. The local file is
+controls.ini. Import and Export use controls-export.ini in the same folder.
+Reset all restores package bindings. The tap threshold is in milliseconds.
+
+The core controls record demonstrates the public format. A controls record
+uses bind.local_name with four space-separated fields. They are the engine
+command, key or chord, gesture and context mask. Add 1 for foot, 2 for
+inventory, 4 for vehicle, 8 for free camera and 16 for emergency release.
+Use a stable package and record ID. These records bind registered operations.
+Adding a completely new operation still requires an engine handler.
+
+For a worked mod example, see [Sandbox](authoring/sandbox/package.json).
+
+- Inherit core.rifle. Set feeding to magazine, belt, internal, tube or single.
+  Set modes to a space-separated subset of semi, burst and auto. Burst needs
+  burst_size. Manual actions use semi and cycle_ticks. Internal feeding uses
+  insert_ticks per round. Set rpm for fractional timing at 100 ticks per second.
+  Otherwise interval_ticks applies. Use a one-round well for single loading.
+- A calibre links compatible stores. Use stock entries for the gun, its well
+  and each spare. Numbered feed entries address ammunition stores in issue
+  order starting at zero. Each repeating list runs from bottom to top.
+  Set equipment_only to false and supply a volume for stowable weapons.
+- Ammunition grams counts carried mass. projectile_g sets total flying mass.
+  speed_mps, drag, wind_scale and flight_ticks govern travel. pellets and cone
+  control spread. contacts bounds continuations. resistance.wood and other
+  skin names cost joules per metre of solid prop thickness. Omitted resistance
+  blocks passage. graze is the maximum incidence cosine for a hard glancing
+  impact and retention is the fraction of speed retained. Vehicle sections
+  continue to resolve their own damage. Appearance and tracer effects never
+  determine collision.
+- Set exact_ammo on a mission to expose numeric HUD and inventory counts.
+  The default shows approximate fill and a separate chamber check.
+- Smoke test each weapon, interrupt the pump reload with fire, change guns
+  and switch back, then check that the chamber, safety and magazine persist.
+  Check Ctrl chords, right-click versus hold, loss of focus and remaps after
+  restart. Verify X releases a casualty without toggling crouch.

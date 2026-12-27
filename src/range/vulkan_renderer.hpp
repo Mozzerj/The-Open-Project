@@ -785,7 +785,7 @@ public:
         u.lowReady=p.lowered;
         u.deviation={p.shoulderSide(),std::tan(p.physical.sway(p.supported)),0};
         u.pose={p.aim,p.kick,std::sin(3.14159265f*gun.reload)};
-        u.status={float(gun.ammo),float(gun.reserve),gun.fittings.reflex ? 1.f:0.f};
+        u.status={assets().exactAmmo?float(gun.ammo):-1.f,float(gun.reserve),gun.fittings.reflex ? 1.f:0.f};
         lights(f.fx);
         sunlight(f,rigidMoved);
         if(u.nightCaster.y>0 || moon.light>0) u.sun=f.lighting.sunlight();
@@ -851,7 +851,7 @@ public:
         };
         float diameter=float(std::min(width,height));
         if(p.observing && f.pip) opticDepth(diameter*.40f,true);
-        if(!p.observing || f.pip) view(1+p.sightAlignment()*.55f,0);
+        if(!p.observing || f.pip) view(p.viewScale(),0);
         if(p.observing) {
             if(f.pip) {
                 // Local sleeves are drawn after the optic and expect a clean exterior.

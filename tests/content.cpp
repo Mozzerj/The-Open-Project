@@ -111,7 +111,7 @@ int main() try {
         auto file=variant.path/"package.json";
         auto overrideWorld=[&](const char* fields) {
             std::ofstream(file)<<R"({"id":"mod","version":"1","requires":{"sandbox":"1"},"definitions":{
-              "map":{"preset":"sandbox.floor",)"<<fields<<R"(},"test":{"preset":"sandbox.test","world":"mod.map"}}})";
+              "map":{"preset":"sandbox.floor",)"<<fields<<R"(},"wind":{"preset":"sandbox.day","wind_x":4},"test":{"preset":"sandbox.test","world":"mod.map","environment":"mod.wind","exact_ammo":true}}})";
         };
         fs::copy_file("docs/authoring/sandbox/scale.gltf",variant.path/"scale.gltf");
         fs::copy_file("docs/authoring/sandbox/package.json",variant.path/"base.json");
@@ -152,9 +152,96 @@ int main() try {
               assets().models[0].asset==assets().wearer.asset && assets().models[0].motion.roles.size()>=7 &&
               mod.catalog.models.at("core.woodland").path==lib.catalog.models.at("core.woodland").path &&
               mod.catalog.models.at("sandbox.scale").path==lib.catalog.models.at("sandbox.scale").path,"Sandbox model parity");
+        // Exercise the public mod path, including packaged gesture defaults.
+        {
+            bind::Profile map;
+            map.load(lib.catalog);
+            for(auto& row:map.rows) for(auto key:row.keys)check(!map.conflicts(row,key),"Default key conflict");
+            std::vector<bind::Op> events;
+            auto send=[&](bind::Op op,bool on){if(on)events.push_back(op);};
+            auto key=[&](int vk,int t){map.event(vk,true,t,send);map.event(vk,false,t+30,send);};
+            key(17,10);key(17,95);
+            check(events==std::vector{bind::Op::ready},"Ctrl double tap");
+            events.clear();
+            map.event(17,true,250,send);key('F',260);map.event(17,false,310,send);key(17,350);
+            check(events==std::vector{bind::Op::safety},"Modifier consumed");
+            events.clear();
+            key(2,500);map.event(2,true,700,send);map.poll(1300,send);map.event(2,false,1350,send);
+            check(events==std::vector{bind::Op::aim,bind::Op::focus},"RMB click and hold");
+            map.context=17;events.clear();key('X',1400);
+            check(events==std::vector{bind::Op::release},"Release priority");
+            Workspace local;
+            auto path=(local.path/"bindings").string();
+            map.rows.front().keys[1]={88,0,0};map.save(path);
+            bind::Profile copy;copy.load(lib.catalog);copy.read(path);
+            check(copy.rows.front().keys[1].vk==88,"Saved alternate");
+            Inventory kit;
+            check(kit.draw(true) && kit.info(kit.primary()).mechanism.sidearm && kit.draw(false),"Sidearm swap");
+            struct Clear{bool obstructed(Vec,Vec,Vec,float)const{return false;}} clear;
+            Player p;p.armed=true;
+            Rifle gun;
+            auto step=[&](unsigned keys=0,bool shoot=false,bool reload=false){
+                Input in{keys};in.fire=shoot;in.reload=reload;return gun.tick(p,in,kit,clear);
+            };
+            check(!step(changeSafety,true) && kit.chamber(),"Safe");
+            step(changeSafety|changeMode);
+            for(int i=0;i<100;++i)step(triggerHeld);
+            check(gun.shots==13,"Fractional cadence");
+            for(auto& w:kit.weapons)if(kit.stowed(kit.where(w.id))){
+                auto result=kit.move({w.id,kit.where(w.id),{Store::primary,Store::player}},false);
+                check(result==Result::ok,"Swap loaded weapon");
+                for(int i=0;i<120;++i)step();
+                auto shot=step(0,true);
+                check(shot.has_value() && shot->profile,"Live weapon");
+                auto& m=kit.info(w.id).mechanism;
+                auto q=kit.profile(shot->profile<<16);
+                check(q && q->drag>0 && (m.feed!=Feed::tube || q->pellets==9),"Selected ammunition");
+                if(m.manual){
+                    check(!kit.chamber(),"Manual cycle delay");
+                    for(int i=0;i<m.cycle;++i)step();
+                    check(kit.chamber(),"Automatic follow up");
+                    int count=kit.loaded();
+                    step(0,false,true);
+                    for(int i=0;i<m.insert;++i)step();
+                    check(kit.loaded()==count+1,"Single round insert");
+                    step(0,true);
+                    check(!gun.loading,"Interrupt insert");
+                }
+            }
+        }
         Scene scene(mission.layout);
         mission.prepare(scene);
         auto& w=scene.world;
+        {
+            check(!assets().exactAmmo && assets().wind.x==0,"Calm sandbox with approximate counts");
+            BindingScope crosswind(altered.resolve());
+            check(assets().exactAmmo && assets().wind.x==4,"Mission overrides");
+            Inventory kit;
+            auto profile=kit.chamber()>>16;
+            auto& ammo=*Projectiles::definition(profile);
+            PhysicalObject board;
+            board.center={0,3,10};board.half={.2f,1,.03f};board.skin=Skin::wood;
+            Queries query{w,scene.collision,{},ObjectView(&board,1)};
+            Projectiles shots;
+            shots.launch({0,3,12},{0,0,-ammo.speed},Ammo::ball,RoundSource::player,profile);
+            int hits=0;
+            auto tick=[&]{shots.tick(query,[&](Hit h,Vec,Vec,Vec){check(h.object==0,"Prop hit");++hits;},
+                [](Vec,Vec,Vec,float){return false;});};
+            tick();
+            auto& shot=shots.rounds.front();
+            check(hits==1 && shot.contacts==1 && shot.ticks && shot.position.z<9.97f &&
+                infantry::length(shot.velocity)<ammo.speed,"Wood penetration and energy loss");
+            tick();
+            check(hits==1 && shot.velocity.y<0 && shot.velocity.x>0,"Drag, gravity, crosswind and no repeat hit");
+            Hit steel;steel.surface=Surface::steel;steel.normal={0,1,0};
+            check(Projectiles::continues(shot,ammo,query,steel,{},infantry::unit(shot.velocity)) &&
+                shot.velocity.y>0 && !Projectiles::continues(shot,ammo,query,steel,{},infantry::unit(shot.velocity)),
+                "Bounded steel ricochet");
+            Bytes bytes;
+            StateArchive{bytes,false}.field(shot);
+            Round copy;StateArchive{bytes,true}.field(copy);
+            check(copy==shot,"Save active projectile");
+        }
         // The preview and every live subject share one set of mesh buffers.
         auto gpu=std::make_unique<SurfaceData>();
         std::vector<SurfaceData::LitVertex> vertices;

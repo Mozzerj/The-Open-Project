@@ -80,7 +80,10 @@ public:
         presentation.draw(camera,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
                           review,actors.view(),!detached && !listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),simulation.vehicle(),&simulation.soil(),
                           Lighting{simulation.solarHour()},simulation.otherVehicles(),simulation.otherStreaks());
-        if(menu && menu->canInteract && width>0 && height>0)
+        if(!detached && awake && !browsing && listener.armed && simulation.inventory().hasRifle() &&
+           simulation.weapon().reportTicks && width>0 && height>0)
+            presentation.inspection(simulation.weapon(),simulation.inventory());
+        else if(menu && menu->canInteract && width>0 && height>0)
             presentation.prompt(camera,actors.view(),simulation.inventory(),focus,menu->selector,care);
         if(!detached && !awake && width>0 && height>0) presentation.blackout();
         if(browsing && width>0 && height>0) {

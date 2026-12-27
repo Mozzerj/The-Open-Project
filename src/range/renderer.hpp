@@ -829,14 +829,14 @@ public:
             Uniform4fv(ignition,batchLights.count,batchLights.position[0].data());
             Uniform4fv(GetUniformLocation(program,"lightTint[0]"),batchLights.count,batchLights.tint[0].data());
         }
-        Uniform3f(status,float(gun.ammo),float(gun.reserve),gun.fittings.reflex ? 1.f : 0.f);
+        Uniform3f(status,assets().exactAmmo?float(gun.ammo):-1.f,float(gun.reserve),gun.fittings.reflex ? 1.f : 0.f);
         float lowering=std::sin(3.14159265f*gun.reload);
         Uniform1f(lowReady,p.lowered);
         float sway=p.physical.sway(p.supported);
         Uniform3f(deviation,p.shoulderSide(),std::tan(sway),0);
         Uniform3f(pose,p.aim,p.kick,lowering);
         Clear(colour_bit|depth_bit);
-        if (!p.observing || pip) view(1+p.sightAlignment()*.55f,0);
+        if (!p.observing || pip) view(p.viewScale(),0);
         if (p.observing) {
             // Preserve the unmagnified colour outside the lens. The second
             // projection needs its own depth values, even for the same mesh.

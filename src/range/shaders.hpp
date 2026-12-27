@@ -985,6 +985,7 @@ void main(){
             outputColour=vec4(1.,.13,.045,1.);
             return;
         }
+        if(status.x<0.)discard;
         vec2 p=vec2(d.x-lens.x+unit*52.,lens.y-d.y-unit*13.)/unit;
         if(p.x< -3. || p.x>41. || p.y< -3. || p.y>9.) discard;
         bool lit=digits(p,int(status.x)) || digits(p-vec2(23,0),int(status.y));

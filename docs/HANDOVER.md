@@ -1,14 +1,22 @@
 # Development handover · 27 December 2026
 
-**C08 · Six design choices accepted, implementation pending.** See
-[§6.3 of the master design](MASTER_DESIGN.md#63-equipment-pouches-and-interruptible-actions).
-The running build still uses the C07 defaults below. Start by preserving
-the range, replay, mod and LAN baselines. Check the Ctrl crouch and wheel
-paths in Windows input and World together. X already releases casualties
-and aborts work. Test that a release cannot also change stance. Verify
-click versus hold, focus loss, saved remaps and dynamically labelled prompts.
-Review the 80-tick shot lifetime, 12-tick minimum firing interval and
-one-shot input edges before extending the shared projectile path.
+**C08 · Weapons and controls.** [Package and test guide](PACKAGES.md#c08-weapons-and-controls).
+The regular Sandbox carries six placeholders in one loadout. Northern Sandbox
+retains its wardrobe fixture. Both use the same registry, player commands,
+inventory and flight simulation. Rebuild both LAN ends for protocol 16.
+The permanent binding rule is in AGENTS.md. The controls editor is a native
+Windows dialog. Existing packages retain their authored firing interval and
+gravity-only ammunition unless they opt into additional parameters.
+
+Checks covered Linux package validation, controls, cadence, swapping, feed
+interruptions, physical prop impacts, save records, range replays, participant
+state, GNS loopback and a software OpenGL draw. Windows still needs an interactive
+pass on Vulkan including remaps, emergency release, menu focus, inspection and
+the six weapon swaps. Check the real client and host together for sustained fire.
+Keep open detailed weapon art, separate sound sets, remote accessory lights,
+general solid thickness for static triangles and full ballistic calibration.
+Single-step continuation resumes on the next tick. Treat the numbers as game
+presets. No weapon reliability simulation.
 
 **Owner direction after C06.** Retain the current kit as placeholder art.
 Use minimal geometry for functional work and leave final models to artists.

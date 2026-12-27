@@ -37,7 +37,7 @@ struct Participant {
     }
     void act(RangeState& s,const World& world,const Sight& geometry,int id,Input input,bool present);
     bool pending() const {
-        return care.active() || care.reportTicks || work.active() || weapon.loading || weapon.cooldown ||
+        return care.active() || care.reportTicks || work.active() || weapon.loading || weapon.cooldown || weapon.cycling || weapon.reportTicks || weapon.burst ||
             std::any_of(flight.rounds.begin(),flight.rounds.end(),[](const auto& r){return r.ticks!=0;});
     }
 };

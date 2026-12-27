@@ -13,3 +13,5 @@ __pycache__/
 /Windows-Test-*.zip
 /Saves/
 /Cache/
+/controls.ini
+/controls-export.ini

@@ -149,6 +149,10 @@ struct World {
     void updateLean(Player& p,unsigned keys,bool running,std::span<const Box> people={}) const {
         int side=int(bool(keys&leanRight))-int(bool(keys&leanLeft));
         float reach=p.eye<1.f ? .16f : .43f;
+        if(!side && !p.rescuing && (keys&(fineLeft|fineRight))) {
+            side=int(bool(keys&fineRight))-int(bool(keys&fineLeft));
+            reach*=.4f;
+        }
         float target=p.grounded && !running ? side*reach : 0;
         float next=p.lean+std::clamp(target-p.lean,-.025f,.025f);
         if (std::abs(next)<.0001f) { p.lean=0; return; }
@@ -193,7 +197,7 @@ struct World {
         p.observing=in.observing && !p.armed && !in.freeLook && !p.turned();
         const auto& profile=infantry::person().gait;
         float oldYaw=p.yaw;
-        const float sensitivity=.0022f/(p.observing ? Player::zoom : 1+p.sightAlignment()*.55f);
+        const float sensitivity=.0022f/(p.observing ? Player::zoom : p.viewScale());
         if(in.freeLook || p.crossing.active()) {
             p.headYaw=std::clamp(p.headYaw+in.mx*.0022f,-1.72f,1.72f);
             p.headPitch=std::clamp(p.headPitch-in.my*.0022f,-.88f,.88f);

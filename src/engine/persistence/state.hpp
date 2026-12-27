@@ -154,10 +154,11 @@ struct StateArchive {
     }
     void field(Round& v) {
         // Keep the old four-byte ammo field. Zero high bits mean the default preset.
-        unsigned packed=unsigned(v.ammo)|(v.profile<<16);
+        unsigned packed=unsigned(v.ammo)|(v.contacts<<8)|(v.profile<<16);
         fields(v.position,v.velocity,v.ticks,packed,v.source);
-        requireSave((packed&65535)<=unsigned(Ammo::tracer));
-        v.ammo=Ammo(packed&65535);
+        v.contacts=(packed>>8)&255;
+        requireSave((packed&255)<=unsigned(Ammo::tracer) && v.contacts<=4);
+        v.ammo=Ammo(packed&255);
         v.profile=packed>>16;
     }
     void field(Projectiles& v) {
@@ -396,6 +397,24 @@ struct StateArchive {
             }
             for(auto& pair:s.participants) field(pair.second.settling);
             if(reading) a.publish();
+        }
+        // C08 selector state follows the item through handovers.
+        if(!reading || pos<bytes.size()){
+            same(unsigned(0x47554e01));
+            for(auto& gun:s.inventory.weapons){
+                auto& a=gun.selector;
+                auto& m=s.inventory.info(gun.id).mechanism;
+                fields(a.mode,a.zero,a.zoom,a.safe,a.backup,a.enabled);
+                requireSave(a.mode>=0 && a.mode<m.count && a.zero>=0 && a.zero<=m.maxZero && a.zoom>=0 && a.zoom<=4);
+            }
+            auto action=[&](Rifle& r){
+                fields(r.bound,r.burst,r.fraction,r.cycling,r.report,r.reportTicks,r.deployed);
+                requireSave(r.burst>=0 && r.burst<=100 && r.fraction>=0 && r.fraction<6000 &&
+                    r.cycling>=0 && r.cycling<=1000 && r.reportTicks>=0 && r.reportTicks<=175);
+            };
+            action(s.weapon);
+            for(auto& pair:s.participants)action(pair.second.weapon);
+            fields(s.player.weaponZoom,s.player.focusZoom);
         }
         if(reading) {
             validateRoutes(s.script,s.actors,w);

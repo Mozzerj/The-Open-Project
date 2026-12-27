@@ -1692,7 +1692,7 @@ void checkGroundAndLoads() {
     }
     CHECK(gun.shots==7 && kit.chamber()==54);
     Input reload;
-    reload.keys=sprint;
+    reload.keys=dropReload;
     reload.reload=true;
     step(reload,151);
     CHECK(kit.where(2)==Store::ground && kit.ammoStore(2).count==13 && kit.seated()==1);

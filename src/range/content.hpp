@@ -1,6 +1,7 @@
 // shell.hpp and content.cpp use this file to compile public package records into the selected session's typed settings.
 // It uses the catalogue for stable references and Assembly for checked power links.
 #pragma once
+#include "controls.hpp"
 #include "../content/assembly.hpp"
 #include "../content/pose.hpp"
 #include "../engine/persistence/profile.hpp"
@@ -533,7 +534,38 @@ struct InventoryCompiler {
                     prop.sockets|=bit(s);
                 }
                 check(prop.sockets & bit(Store::well),id+" requires magazine well");
-                prop.interval=r.integer("interval_ticks",Rifle::minimumInterval,6000);
+                prop.interval=r.integer("interval_ticks",1,6000);
+                auto& mech=prop.mechanism;
+                auto feed=r.get("feeding","magazine");
+                if(feed=="belt")mech.feed=Feed::belt;
+                else if(feed=="internal")mech.feed=Feed::internal;
+                else if(feed=="tube")mech.feed=Feed::tube;
+                else if(feed=="single")mech.feed=Feed::single;
+                else check(feed=="magazine",id+" unknown feed");
+                mech.manual=r.values.contains("manual") && flag("manual");
+                mech.sidearm=r.values.contains("sidearm") && flag("sidearm");
+                if(r.values.contains("rpm"))mech.rpm=r.integer("rpm",60,6000);
+                if(r.values.contains("cycle_ticks"))mech.cycle=r.integer("cycle_ticks",1,1000);
+                if(r.values.contains("insert_ticks"))mech.insert=r.integer("insert_ticks",1,1000);
+                if(r.values.contains("zero_step"))mech.zeroStep=r.integer("zero_step",1,500);
+                if(r.values.contains("max_zero"))mech.maxZero=r.integer("max_zero",0,3000);
+                if(r.values.contains("default_zero"))mech.initialZero=r.integer("default_zero",0,mech.maxZero);
+                if(r.values.contains("lamp_power"))mech.lamp=float(r.number("lamp_power",0,100));
+                if(r.values.contains("focus_zoom"))mech.focus=float(r.number("focus_zoom",1,3));
+                if(r.values.contains("zoom"))mech.maxZoom=float(r.number("zoom",1,30));
+                if(r.values.contains("recovery"))mech.recovery=float(r.number("recovery",0,.999));
+                if(r.values.contains("yaw_kick"))mech.horizontal=float(r.number("yaw_kick",0,.2));
+                if(r.values.contains("dispersion"))mech.spread=float(r.number("dispersion",0,.2));
+                std::istringstream modes(r.get("modes","semi"));
+                mech.count=0;
+                for(std::string mode;modes>>mode;) {
+                    check(mech.count<3,id+" too many modes");
+                    int value=mode=="semi"?1:mode=="auto"?0:mode=="burst"?r.integer("burst_size",2,20):-1;
+                    check(value>=0 && (!mech.manual || value==1),id+" invalid mode");
+                    for(int i=0;i<mech.count;i++)check(mech.modes[i]!=value,id+" duplicate mode");
+                    mech.modes[mech.count++]=value;
+                }
+                check(mech.count>0,id+" missing fire mode");
                 prop.reload=r.integer("reload_ticks",30,6000);
                 auto& fit=prop.fit;
                 auto number=[&](std::string key,float& out,float lo,float hi) {
@@ -630,6 +662,21 @@ struct InventoryCompiler {
                     check(visible=="true" || visible=="false",id+" invalid visibility");
                     plan->rounds.push_back({id,r.require("name"),r.integer("grams",1,1000),
                         float(r.number("speed_mps",1,3000)),visible=="true"?Ammo::tracer:Ammo::ball});
+                    auto& q=plan->rounds.back();
+                    q.projectileGrams=r.values.contains("projectile_g")?float(r.number("projectile_g",.01,q.grams)):float(q.grams);
+                    if(r.values.contains("drag"))q.drag=float(r.number("drag",0,.01));
+                    if(r.values.contains("wind_scale"))q.wind=float(r.number("wind_scale",0,5));
+                    if(r.values.contains("pellets"))q.pellets=r.integer("pellets",1,32);
+                    if(r.values.contains("cone"))q.cone=float(r.number("cone",0,.4));
+                    if(r.values.contains("flight_ticks"))q.life=r.integer("flight_ticks",1,2000);
+                    if(r.values.contains("contacts"))q.contacts=r.integer("contacts",0,4);
+                    if(r.values.contains("graze"))q.graze=float(r.number("graze",0,.8));
+                    if(r.values.contains("retention"))q.retention=float(r.number("retention",0,.95));
+                    for(auto& [key,value]:r.values)if(key.starts_with("resistance.")){
+                        auto it=std::find(std::begin(skinNames),std::end(skinNames),key.substr(11));
+                        check(it!=std::end(skinNames),id+" unknown resistance material");
+                        q.resistance[it-std::begin(skinNames)]=float(r.number(key,1,1e8));
+                    }
                     handles.emplace(id,unsigned(plan->rounds.size()));
                 }
                 pattern.push_back(handles.at(id));
@@ -1189,6 +1236,7 @@ struct Mission {
         if(sky.values.contains("overcast")) paths.overcast=float(sky.number("overcast",0,1));
         paths.exposure=float(sky.number("exposure",.01,10));
         azimuth=float(sky.number("azimuth_rad",-6.29,6.29));
+        if(mission.values.contains("exact_ammo"))paths.exactAmmo=flag(mission,"exact_ammo");
         if(mission.values.contains("flare_shadows")) paths.flareShadows=flag(mission,"flare_shadows");
         presentationProfiles(c,mission,paths,*stock);
         auto& ui=c.link(mission,"interface","interface");
@@ -1594,6 +1642,7 @@ struct Library {
             check(catalog.records.contains(target),ns+" invalid authoring target "+name);
         }
         auto lock=std::make_shared<const PackageLock>(catalog.resolved);
+        bind::Profile{}.load(catalog);
         InventoryCompiler equipment(catalog,visuals);
         for(auto& [id,r]:catalog.records) {
             auto kind=r.get("kind");
@@ -1633,7 +1682,7 @@ struct Library {
                        kind=="smoke_profile" || kind=="sensor_response" || kind=="combustion_profile" ||
                        kind=="flame_profile" || kind=="heat_profile" || kind=="spread_profile" ||
                        kind=="air_source" || kind=="impact_material" || kind=="emitter" || kind=="flare_launch" || kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
-                       kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
+                       kind=="controls" || kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
                        kind=="loadout" || kind=="vegetation" || kind=="habitat",id+" unknown kind "+kind);
         }
         check(!missions.empty(),"No playable missions");

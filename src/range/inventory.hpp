@@ -296,7 +296,34 @@ public:
     bool compatible(int id) const {
         return magazine(id) && hasRifle() && accepts(definition(id),{Store::well,primary()});
     }
+    FireSelector& selector() {
+        int id=primary();
+        for(auto& gun:weapons)if(gun.id==id)return gun.selector;
+        throw std::logic_error("Missing active weapon");
+    }
+    bool draw(bool side) {
+        if(hasRifle() && info(primary()).mechanism.sidearm==side)return true;
+        for(auto& gun:weapons) if(info(gun.id).mechanism.sidearm==side && stowed(where(gun.id)))
+            return move({gun.id,where(gun.id),{Store::primary,wearer}},false)==Result::ok;
+        return false;
+    }
+    int donor() const {
+        int best=none;
+        if(!hasRifle())return best;
+        for(auto& m:ammunition)if(m.count && stowed(where(m.id)) && info(m.id).calibre==info(primary()).calibre &&
+            (best<0 || access(where(m.id))<access(where(best)))) best=m.id;
+        return best;
+    }
+    bool feedOne(int from) {
+        int to=seated();
+        if(to<0 || !valid(from) || !holdsAmmo(from) || !stowed(where(from)) ||
+           info(from).calibre!=info(to).calibre || !rounds(from) || rounds(to)>=info(to).rounds)return false;
+        auto& receiver=ammoStore(to);
+        receiver.order[receiver.count++]=pop(from);++revision;
+        return true;
+    }
     int replacement() const {
+        if(hasRifle() && info(primary()).mechanism.fixed())return donor();
         int best=none,minimum=loaded();
         for(auto& m:ammunition) {
             auto s=location[m.id];
@@ -333,6 +360,9 @@ public:
         ++revision;
         if(feed && !chamber()) cycle();
         return true;
+    }
+    void spend() {
+        for(auto& gun:weapons)if(gun.id==primary()){gun.chamber=0;++revision;return;}
     }
     void cycle() {
         int rifle=primary();
@@ -375,11 +405,11 @@ private:
         location.push_back(slot);
         ground.emplace_back();
         if(properties(kind).rounds) ammunition.push_back({id,0,std::vector<Cartridge>(properties(kind).rounds)});
-        if(properties(kind).sockets & bit(Store::well)) weapons.push_back({id});
+        if(properties(kind).sockets & bit(Store::well)) weapons.push_back({id,0,{0,properties(kind).mechanism.initialZero}});
         return id;
     }
     bool exchange(Transfer t) const {
-        return wearable(t.to) || (t.to.slot>=Store::trousers && t.to.slot<=Store::facewear) || (t.from.host!=wearer && t.from.host!=Store::supply && t.from.host<0 && t.to.host==wearer &&
+        return t.to.slot==Store::primary || wearable(t.to) || (t.to.slot>=Store::trousers && t.to.slot<=Store::facewear) || (t.from.host!=wearer && t.from.host!=Store::supply && t.from.host<0 && t.to.host==wearer &&
                t.from.slot==t.to.slot);
     }
     Result commit(Transfer t,const GroundAccess& accessNow) {

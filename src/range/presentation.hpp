@@ -275,6 +275,16 @@ public:
         using Vertices=std::span<const infantry::BodyVertex>;
         EffectFrame empty;
         Headlamps lamps;
+        if(kit && p.armed && kit->hasRifle() && kit->selection(kit->primary()).enabled && !p.lowered){
+            float power=kit->info(kit->primary()).mechanism.lamp;
+            if(power>0){
+                auto d=p.look(),o=p.camera()+d*.45f;
+                lamps.vectors[0]={o.x,o.y,o.z,power};
+                lamps.vectors[1]={o.x,o.y,o.z,.87f};
+                lamps.vectors[2]={d.x,d.y,d.z,.97f};
+                ++lamps.count;
+            }
+        }
         // Only rank crowded frames. Compute each distance once, including
         // for mod vehicles, and never let a disabled lamp consume a slot.
         struct Source {const Truck* car; float range;};
@@ -298,10 +308,10 @@ public:
         lighting.waves={float(std::fmod(contacts.tick*.01*assets().ripple,2*std::numbers::pi)),assets().waterAbsorption,assets().foam};
         const island::Pages* scenery=nullptr;
         if(landscape) {
-            float zoom=p.observing ? Player::zoom : 1+p.sightAlignment()*.55f;
+            float zoom=p.observing ? Player::zoom : p.viewScale();
             scenery=&landscape->update(eye,p.gaze(),p.earAxis(),float(width)/height,
                                       height/1.24f,assets().landscapeRange,assets().landscapePixels,zoom,soil,
-                                      p.observing && pip ? 1+p.sightAlignment()*.55f : 0.f);
+                                      p.observing && pip ? p.viewScale() : 0.f);
         }
         auto& particles=contacts.stream ? effects.update(contacts,&world.terrain,flow,objects,vehicle,extras) : empty;
         auto streak=[&](const Streak& t) {
@@ -326,6 +336,22 @@ public:
         auto anchor=interactionAnchor(focus,player,kit,{world,geometry,actors},selector.action());
         float progress=care.active() ? 1.f-float(care.remaining)/care.duration : focus.progress;
         active->prompt(promptFor(selector,care,anchor.source),anchor.point,selector.slide,progress);
+    }
+    void inspection(const Rifle& gun,const Inventory& kit){
+        InteractionPrompt p{};
+        p.self=true;
+        auto id=kit.primary();
+        if(gun.report==1)p.detail=kit.estimate(kit.seated(),assets().exactAmmo);
+        else if(gun.report==2)p.detail=kit.chamber()?"Chamber loaded":"Chamber empty";
+        else {
+            auto& s=kit.selection(id);
+            int mode=kit.info(id).mechanism.modes[s.mode];
+            p.detail=s.safe?"Safe":mode==0?"Auto":mode==1?"Semi":"Burst";
+            if(s.zero && !s.backup)p.detail+="   "+std::to_string(s.zero)+" m";
+            if(s.backup)p.detail+="   Backup";
+            if(s.enabled)p.detail+="   Light";
+        }
+        active->prompt(p,{-160,310,0},0,0);
     }
     void blackout() { active->blackout(); }
     void inventory(const PanelState& state,const SelfView& view,const infantry::Patient& patient,const Care& care) {

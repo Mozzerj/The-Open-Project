@@ -1,6 +1,7 @@
 // surface_data.hpp uses this file to draw slot contents, treatment choices and transfer progress.
 // InventoryMenu supplies the selected slots. Kit art renders the item each slot actually holds.
 #pragma once
+#include "controls.hpp"
 #include "session_assets.hpp"
 #include "inventory_menu.hpp"
 #include "kit_art.hpp"
@@ -58,6 +59,7 @@ class InventorySheet : public KitArt {
     }
     static constexpr unsigned amber=0xd89459;
     void sequence(const Inventory& kit,int id,int x,int y) {
+        if(!assets().exactAmmo)return;
         int capacity=kit.info(id).rounds;
         int samples=std::min(120,capacity);
         for(int i=0;i<samples;++i) {
@@ -99,7 +101,7 @@ class InventorySheet : public KitArt {
         for(int i=0;i<3;++i) slot(s,s.mountX(i),176,198,s.mounts[i],mounts[i]);
         if(armed && s.kit.seated()>=0) {
             int id=s.kit.seated();
-            text(346,130,std::to_string(s.kit.rounds(id))+" / "+std::to_string(s.kit.info(id).rounds),15,white);
+            text(346,130,s.kit.estimate(id,assets().exactAmmo),15,white);
             sequence(s.kit,id,346,140);
         }
     }
@@ -165,7 +167,7 @@ class InventorySheet : public KitArt {
             text(x+65,y+26,title,18,white);
             if(ammo) {
                 sequence(s.kit,id,x+65,y+40);
-                text(x+213,y+44,std::to_string(s.kit.rounds(id))+" / "+std::to_string(s.kit.info(id).rounds),15,white);
+                text(x+213,y+44,s.kit.estimate(id,assets().exactAmmo),15,white);
             } else if(s.kit.info(id).litres10) {
                 auto store=contentsOf(id);
                 if((!c && !inside) || ((s.kit.pouch(id) || s.kit.info(id).acceptCategory) && s.opened!=store)) {
@@ -177,8 +179,7 @@ class InventorySheet : public KitArt {
                 text(x+65,y+50,decimal(s.kit.used(store))+" / "+decimal(s.kit.limit(store))+" L    /    "+
                      std::to_string(s.kit.inside(store))+" inside",15,dim);
             } else if(kind==Item::rifle) {
-                text(x+65,y+50,std::to_string(s.kit.loaded(id))+" loaded  /  "+
-                     (s.kit.chamber(id) ? "1 chambered" : "Chamber empty"),15,dim);
+                text(x+65,y+50,s.kit.estimate(s.kit.seated(id),assets().exactAmmo),15,dim);
             } else if(kind==Item::finder) text(x+65,y+50,"Observation slot",15,dim);
             else text(x+65,y+50,decimal(s.kit.info(id).volume)+" L    /    "+std::to_string(s.kit.grams(id))+" g",15,dim);
             int n=s.quantity(id);
@@ -200,10 +201,10 @@ class InventorySheet : public KitArt {
         else if(task.active()) {
             int a=task.transfer.id,b=task.transfer.target;
             if(b<0) message="Changing "+std::string(s.kit.info(a).name)+"    /    "+decimal(task.ticks/10)+" s";
-            else message="Repacking    /    "+std::to_string(s.kit.rounds(b))+" / "+std::to_string(s.kit.info(b).rounds);
+            else message="Repacking    /    "+s.kit.estimate(b,assets().exactAmmo);
         } else if(s.result!=Result::ok) { message=errors[int(s.result)]; colour=0xf3b27c; }
         else if(s.kit.holdsAmmo(s.selected) || (s.selected<0 && s.kit.holdsAmmo(s.hover)))
-            message="Drag between magazines or boxes to transfer rounds. Hold Shift for one round.";
+            message="Drag between magazines or boxes to transfer rounds. Hold "+bind::profile.prompt(bind::Op::single)+" for one round.";
         else if(s.selected>=0 && wearable(s.kit.info(s.selected).socket))
             message=s.kit.where(s.selected).host==Store::player && wearable(s.kit.where(s.selected)) ? "Move to Ground or Crate. Contents stay inside." :
                 "Drag onto the matching column to equip. Your current kit goes back in its place.";
@@ -225,7 +226,7 @@ class InventorySheet : public KitArt {
         else if(!s.objective.empty()) message=s.objective;
         else { message="Drag a header to move gear with its contents. Drag a magazine to the carbine to load."; colour=dim; }
         text(32,853,message,17,colour);
-        key(976,47,"RMB");text(1034,853,"Cancel",16,dim);
+        key(976,47,bind::profile.prompt(bind::Op::cancel));text(1034,853,"Cancel",16,dim);
         key(1122,43,"Esc");text(1176,853,"Close",16,dim);
     }
 public:
@@ -250,9 +251,11 @@ public:
         pixels.assign(1280*192,0);
         for(int i=0;i<5;++i) {
             auto action=p.rows[i];
-            if(action==Action::none) continue;
+            bool report=i==2 && p.self && action==Action::none && !p.detail.empty();
+            if(action==Action::none && !report)continue;
             std::string title=labels[int(action)];
-            if(action==Action::equipment) title=gear[p.source];
+            if(report)title=p.detail;
+            else if(action==Action::equipment) title=gear[p.source];
             else if(i==2 && p.result!=Finding::none) {
                 title=action==Action::pulse ? "Pulse" : action==Action::breathing ? "Breathing" : sites[int(p.site)];
                 title+="  /  "+std::string(reports[int(p.result)]);
@@ -265,8 +268,10 @@ public:
             // A spare texel stores the measured right edge in two-pixel units.
             pixels[32*i*1280+319]=unsigned((end+11)/2);
         }
+        if(p.rows[2]!=Action::none){
         outline(3,6+160,52,20,white,185);
-        text(p.working || p.self ? 14 : 9,180,p.working ? "RMB" : p.self ? "LMB" : "SPACE",12,white,true);
+        text(p.working || p.self ? 14 : 9,180,bind::profile.prompt(p.working ? bind::Op::cancel : p.self ? bind::Op::select : bind::Op::interact),12,white,true);
+        }
         for(int y=1;y<192;++y) std::copy_n(pixels.data()+y*1280,320,pixels.data()+y*320);
     }
     void paint(const PanelState& s) {

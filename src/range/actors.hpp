@@ -506,7 +506,7 @@ public:
                 m.movementKeys(intent);
                 if(m.gripping()) { intent.keys&=~jump; intent.traverse=false; }
                 intent.keys&=validKeys&~reset;
-                intent.selectOptics=intent.selectRifle=false;
+                intent.selectOptics=false;
                 // Reuse the player obstacle list. Undo just the self replacement
                 // unless a rescue changed an additional passenger slot.
                 const bool paired=m.rescuing;

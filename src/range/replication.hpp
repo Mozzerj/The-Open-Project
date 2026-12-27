@@ -146,7 +146,7 @@ struct Packet {
     void motion(Player& m) {
         fields(m.feet,m.velocity,m.yaw,m.pitch,m.eye,m.lean,m.stride,m.gait,m.headYaw,m.headPitch,
                m.grounded,m.seated,m.cabin,m.vehicleHost,m.deck,m.passengerEye,m.seatLook,m.armed,m.packed,
-               m.aim,m.kick,m.lowered,m.lowReady,m.turnLag,m.landing,m.stepCycle,m.reloadPose,m.supported,m.stance,m.observing,m.holdTicks,m.stepOffset,m.stumble,
+               m.weaponZoom,m.focusZoom,m.aim,m.kick,m.lowered,m.lowReady,m.turnLag,m.landing,m.stepCycle,m.reloadPose,m.supported,m.stance,m.observing,m.holdTicks,m.stepOffset,m.stumble,
                m.rescuing,m.riding,m.lowCarry,m.passenger,m.rescueSpeed,m.gripPoints[0],m.gripPoints[1]);
         auto& g=m.grasp;
         fields(g.id,g.ticks,g.hands,g.load,g.yaw,g.side,g.point[0],g.point[1]);
@@ -172,7 +172,7 @@ struct Packet {
                 mag.count=0;
                 std::fill(mag.order.begin(),mag.order.end(),0);
             }
-            for(auto& gun:kit.weapons) gun.chamber=0;
+            for(auto& gun:kit.weapons){gun.chamber=0;gun.selector={};}
         }
         int last=-1;
         for(int i=0;i<=kit.count();++i) {
@@ -198,7 +198,11 @@ struct Packet {
         for(auto& gun:kit.weapons) if(reading ? kit.where(gun.id).slot!=Store::none : view->items[gun.id]!=0) {
             Cartridge chamber=reading || view->items[gun.id]<2 ? 0 : gun.chamber;
             field(chamber);
-            if(reading) gun.chamber=chamber;
+            FireSelector s=reading || view->items[gun.id]<2 ? FireSelector{} : gun.selector;
+            fields(s.mode,s.zero,s.zoom,s.safe,s.backup,s.enabled);
+            auto& mech=kit.info(gun.id).mechanism;
+            if(s.mode<0 || s.mode>=mech.count || s.zero<0 || s.zero>mech.maxZero || s.zoom<0 || s.zoom>4)throw Invalid{};
+            if(reading){gun.chamber=chamber;gun.selector=s;}
         }
         if(reading) {
             for(int i=0;i<kit.count();++i) if(kit.wouldNest(i,kit.location[i])) throw Invalid{};
@@ -208,6 +212,7 @@ struct Packet {
     void hands(Rifle& gun,InventoryAction& work,Result& result) {
         fields(gun.duration,gun.spacing,gun.fetching,gun.incoming,gun.removals,gun.insertions,
                gun.discard,gun.halfStep,gun.blocked,gun.emptyClicks,gun.cooldown,gun.loading,gun.shots,
+               gun.bound,gun.burst,gun.fraction,gun.cycling,gun.report,gun.reportTicks,gun.deployed,
                work.transfer,work.ticks,work.duration);
         enumeration(result,Result::blocked);
         if(gun.duration<1 || work.duration<0) throw Invalid{};

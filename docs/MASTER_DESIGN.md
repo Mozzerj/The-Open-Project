@@ -207,7 +207,7 @@ Reserve hands and items during physical actions. Recheck access at each irrevers
 
 #### C08 · Weapons, ammunition and controls
 
-Accepted design, pending implementation. Use the same public definitions, validation and simulation for official and community content. Keep models optional.
+See the [C08 implementation and test limits](HANDOVER.md). Use the same public definitions, validation and simulation for official and community content. Keep models optional.
 
 1. Standard ballistics uses physical flight, gravity, drag, wind, retained energy, material penetration and ricochets. Scalable cosmetic effects must never decide hits.
 2. Expose all existing gameplay actions in Settings → Controls, including infantry, interaction, inventory, vehicles and cameras. Official and mod actions use stable identifiers and the same binding system. Keep overrides in the local player profile and derive prompts from the active bindings. Support conflict checks, alternate bindings, reset and adjustable tap timing.

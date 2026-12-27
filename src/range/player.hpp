@@ -10,9 +10,14 @@
 namespace top::range {
 enum Keys : unsigned {
     forward=1, back=2, left=4, right=8, sprint=16, crouch=32, jump=64, reset=128,
-    leanLeft=256, leanRight=512, prone=1024, walkPace=4096, toggleReady=8192
+    leanLeft=256, leanRight=512, prone=1024, walkPace=4096, toggleReady=8192,
+    fineLeft=1u<<14,fineRight=1u<<15,triggerHeld=1u<<16,focusView=1u<<17,
+    changeMode=1u<<18,changeSafety=1u<<19,manualCycle=1u<<20,checkMag=1u<<21,checkChamber=1u<<22,
+    zeroUp=1u<<23,zeroDown=1u<<24,zoomIn=1u<<25,zoomOut=1u<<26,backupSight=1u<<27,
+    accessory=1u<<28,restWeapon=1u<<29,selectSide=1u<<30,dropReload=1u<<31
 };
-constexpr unsigned validKeys=forward|back|left|right|sprint|crouch|jump|reset|leanLeft|leanRight|prone|walkPace|toggleReady;
+constexpr unsigned weaponEdges=changeMode|changeSafety|manualCycle|checkMag|checkChamber|zeroUp|zeroDown|zoomIn|zoomOut|backupSight|accessory|restWeapon|selectSide|dropReload;
+constexpr unsigned validKeys=weaponEdges|fineLeft|fineRight|triggerHeld|focusView|forward|back|left|right|sprint|crouch|jump|reset|leanLeft|leanRight|prone|walkPace|toggleReady;
 struct Input {
     unsigned keys{};
     int mx{}, my{};
@@ -38,11 +43,11 @@ struct Input {
         drive.ignition=drive.range=drive.lock=drive.pressure=drive.shift=drive.parking=drive.camera=false;
         testInjury=emergency=rescueDrill=cancelWork=vReleased=traverse=false;
         mx=my=fine=stanceSteps=0;
-        keys&=~(jump|reset|toggleReady);
+        keys&=~(jump|reset|toggleReady|weaponEdges);
     }
     bool discrete() const {
         return fire || reload || cancelWork || transfer.id!=-1 || use.action!=Action::none ||
-            selectRifle || selectOptics || vReleased || traverse || emergency || (keys&(jump|toggleReady)) ||
+            selectRifle || selectOptics || vReleased || traverse || emergency || (keys&(jump|toggleReady|weaponEdges)) ||
             drive.ignition || drive.range || drive.lock || drive.pressure || drive.shift || drive.parking || drive.camera;
     }
 };
@@ -117,6 +122,8 @@ struct CharacterMotion {
         return !physical.stand() && eye<.46f && length2(velocity.x,velocity.z)>.0001f;
     }
     float shoulderSide() const { return physical.trigger()==1 ? -1.f : 1.f; }
+    float weaponZoom=1.55f,focusZoom=1;
+    float viewScale() const {return std::max(focusZoom,1+sightAlignment()*(weaponZoom-1));}
     float sightAlignment() const { return turned() ? 0.f : aim*(1-lowered); }
     static constexpr float zoom=4;
     Vec look() const {

@@ -19,7 +19,8 @@ namespace {
 using namespace top::range;
 using Clock = std::chrono::steady_clock;
 Input controls;
-int stanceWheel{};
+bool oneRound=false,combatPace=false,slowWalk=false;
+int playContext=1;
 InventoryMenu inventoryMenu;
 bool review=false, pip=true, muted=false;
 bool manualSave=false;
@@ -63,7 +64,7 @@ void require(bool ok,const char* operation) {
 void capture(HWND window,bool enabled) {
     bool cancel=controls.cancelWork || controls.spaceHeld || inventoryMenu.open || inventoryMenu.selector.busy;
     controls={};
-    stanceWheel=0;
+    bind::profile.clear();oneRound=combatPace=slowWalk=false;
     controls.cancelWork=cancel;
     inventoryMenu={};
     review=false;
@@ -81,22 +82,6 @@ void capture(HWND window,bool enabled) {
     SetCursor(captured ? nullptr : LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
 }
 
-unsigned key_for(WPARAM key) {
-    switch (key) {
-        case 'Q': return leanLeft;
-        case 'E': return leanRight;
-        case 'Z': return prone;
-        case 'W': return forward;
-        case 'S': return back;
-        case 'A': return left;
-        case 'D': return right;
-        case 'C': return walkPace;
-        case VK_SHIFT: return sprint;
-        case VK_CONTROL: return crouch;
-        default: return 0;
-    }
-}
-
 void closeInventory() {
     inventoryMenu={};
     controls.use={};
@@ -105,91 +90,139 @@ void closeInventory() {
     SetCursor(nullptr);
 }
 
+void action(HWND window,bind::Op op,bool down) {
+    using O=bind::Op;
+    auto set=[&](unsigned bit){if(down)controls.keys|=bit;else controls.keys&=~bit;};
+    auto pulse=[&](unsigned bit){if(down)controls.keys|=bit;};
+    if(op==O::cursor){capture(window,!captured);return;}
+    if(op==O::stats){metrics=!metrics;return;}
+    if(op==O::preview){reloadPreview=scriptPreview;return;}
+    if(op==O::save){manualSave=shell::campaignSlot!=0;return;}
+    if(!captured)return;
+    switch(op) {
+    case O::forward:set(forward);break;
+    case O::back:set(back);break;
+    case O::left:set(left);break;
+    case O::right:set(right);break;
+    case O::sprint:set(sprint);break;
+    case O::walk:slowWalk=down;break;
+    case O::combat:combatPace=down;break;
+    case O::crouch:case O::descend:set(crouch);break;
+    case O::prone:set(prone);break;
+    case O::lean_left:set(leanLeft);break;
+    case O::lean_right:set(leanRight);break;
+    case O::fine_left:set(fineLeft);break;
+    case O::fine_right:set(fineRight);break;
+    case O::stance_up:case O::stance_next:++controls.stanceSteps;break;
+    case O::stance_down:case O::stance_prev:--controls.stanceSteps;break;
+    case O::look:controls.freeLook=down;break;
+    case O::jump:controls.vDown=down;if(!down)controls.vReleased=true;break;
+    case O::rise:set(jump);break;
+    case O::fly:if(allowFlight){flight.toggle();controls={};review=false;bind::profile.clear();}break;
+    case O::faster:flight.scroll(120);break;
+    case O::slower:flight.scroll(-120);break;
+    case O::ready:controls.observing=false;pulse(toggleReady);break;
+    case O::aim:
+        if(inventoryMenu.selector.busy || controls.use.action!=Action::none){controls.use={};controls.cancelWork=true;}
+        else controls.observing=!controls.observing;
+        break;
+    case O::focus:set(focusView);break;
+    case O::fire:if(!down || !review){if(down)controls.fire=true;set(triggerHeld);}break;
+    case O::reload:controls.reload=true;break;
+    case O::quick_reload:controls.reload=true;pulse(dropReload);break;
+    case O::mode:pulse(changeMode);break;
+    case O::safety:pulse(changeSafety);break;
+    case O::cycle:pulse(manualCycle);break;
+    case O::inspect_mag:pulse(checkMag);break;
+    case O::inspect_chamber:pulse(checkChamber);break;
+    case O::zero_up:pulse(zeroUp);break;
+    case O::zero_down:pulse(zeroDown);break;
+    case O::zoom_in:pulse(zoomIn);break;
+    case O::zoom_out:pulse(zoomOut);break;
+    case O::backup:pulse(backupSight);break;
+    case O::attachment:pulse(accessory);break;
+    case O::deploy:pulse(restWeapon);break;
+    case O::primary:controls.selectRifle=true;break;
+    case O::sidearm:controls.observing=false;pulse(selectSide);break;
+    case O::finder:controls.selectOptics=true;controls.observing=false;break;
+    case O::release:controls.emergency=true;break;
+    case O::inventory:case O::interact:{
+        if(!down){controls.spaceHeld=false;return;}
+        if(inventoryMenu.open){closeInventory();return;}
+        auto& choice=inventoryMenu.selector;
+        if(op==O::interact) {
+            if(!inventoryMenu.canInteract || review)return;
+            if(choice.busy || choice.action()!=Action::equipment) {
+                if(!choice.busy){controls.use=choice.request();controls.spaceHeld=choice.action()>=Action::open && choice.action()<Action::dragPerson;}
+                return;
+            }
+        }
+        review=false;
+        bool cancel=controls.cancelWork || choice.busy || choice.action()>=Action::open;
+        unsigned posture=controls.keys & (prone|crouch|leanLeft|leanRight);
+        controls={};controls.keys=posture;controls.cancelWork=cancel;
+        inventoryMenu.open=true;SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));break;
+    }
+    case O::select:if(down)inventoryMenu.press();else inventoryMenu.release(controls,oneRound);break;
+    case O::single:oneRound=down;break;
+    case O::cancel:inventoryMenu.cancel();controls.use={};controls.transfer={};controls.cancelWork=true;break;
+    case O::scroll_up:case O::scroll_down:inventoryMenu.scroll(op==O::scroll_up?120:-120);break;
+    case O::previous:case O::next:{
+        int delta=op==O::previous?120:-120;
+        if(controls.spaceHeld)controls.fine+=delta;else if(!review)inventoryMenu.selector.wheel(delta);
+        break;
+    }
+    case O::gear:controls.drive.range=true;break;
+    case O::diff:controls.drive.lock=true;break;
+    case O::pressure:controls.drive.pressure=true;break;
+    case O::camera:controls.drive.camera=true;break;
+    case O::review:
+        review=down;
+        if(down){controls.cancelWork|=inventoryMenu.selector.busy;controls.keys&=~triggerHeld;controls.fire=false;}
+        break;
+    case O::pip:pip=!pip;break;
+    case O::mute:muted=!muted;break;
+    case O::drill:controls.rescueDrill=true;break;
+    case O::freeze:controls.toggleFreeze=!controls.toggleFreeze;break;
+    case O::actors:controls.toggleInfantry=!controls.toggleInfantry;break;
+    case O::injure:controls.testInjury=true;break;
+    case O::reset:if(!shell::campaignSlot){inventoryMenu={};controls.keys=reset;SetCursor(nullptr);}break;
+    default:break;
+    }
+    if(slowWalk || combatPace)controls.keys|=walkPace;else controls.keys&=~walkPace;
+}
+
 LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
     if(msg==WM_SYSKEYDOWN && key==VK_RETURN && (data&(1L<<29))) {
         if(!(data&(1L<<30))) { fullscreen=!fullscreen; display(window); restart=true; }
         return 0;
     }
-    if(shell::campaignSlot && msg==WM_KEYDOWN && key==VK_F11) {
-        if(!(data&(1L<<30))) manualSave=true;
+    if(msg==WM_KEYDOWN && key==VK_ESCAPE && !(data&(1L<<30))) {
+        if(inventoryMenu.open){closeInventory();return 0;}
+        capture(window,false);
+        int choice=shell::player?MessageBoxW(window,L"Yes   Return to menu\nNo    Controls\nCancel   Resume",L"Paused",MB_YESNOCANCEL|MB_DEFBUTTON3):IDYES;
+        if(choice==IDYES)running=false;
+        else {if(choice==IDNO)bind::editor(window);capture(window,true);restart=true;}
         return 0;
     }
-    if(scriptPreview && (msg==WM_KEYDOWN || msg==WM_SYSKEYDOWN) && key==VK_F10) {
-        if(!(data&(1L<<30))) reloadPreview=true;
+    if(inventoryMenu.open && msg==WM_MOUSEMOVE) {
+        RECT r{};GetClientRect(window,&r);Viewport view(r.right,r.bottom);
+        inventoryMenu.pointer(short(LOWORD(data))-view.x,short(HIWORD(data))-view.y,r.right-2*view.x,r.bottom-2*view.y);
         return 0;
     }
-    if(msg==WM_KEYDOWN && key==VK_F3) {
-        if(!(data&(1L<<30))) metrics=!metrics;
+    if(msg==WM_SYSKEYDOWN && key==VK_F4)return DefWindowProcW(window,msg,key,data);
+    if(int vk=bind::button(msg,key)) {
+        if(!captured && msg==WM_LBUTTONDOWN){capture(window,true);return 0;}
+        if((msg==WM_KEYDOWN||msg==WM_SYSKEYDOWN) && (data&(1L<<30)))return 0;
+        auto& map=bind::profile;
+        map.context=inventoryMenu.open?2|(playContext&16):flight.active?8:playContext;
+        auto emit=[&](bind::Op op,bool state){action(window,op,state);};
+        auto now=GetTickCount64();
+        map.event(vk,!bind::released(msg),now,emit);
+        if(vk>=bind::wheelUp)map.event(vk,false,now,emit);
         return 0;
     }
-    if(allowFlight && captured && msg==WM_KEYDOWN && key==VK_F2) {
-        if(!(data&(1L<<30))) {
-            flight.toggle();
-            controls={};
-            inventoryMenu={};
-            stanceWheel=0;
-            review=false;
-            SetCursor(nullptr);
-        }
-        return 0;
-    }
-    if(flight.active && captured) {
-        // Keep focus, cursor capture, raw mouse motion and system shortcuts
-        // on their normal paths. No gameplay actions share these key presses.
-        if(msg==WM_MOUSEWHEEL) {
-            flight.scroll(short(HIWORD(key))/float(WHEEL_DELTA));
-            return 0;
-        }
-        if(msg==WM_RBUTTONDOWN || msg==WM_LBUTTONDOWN) return 0;
-        if((msg==WM_KEYDOWN || msg==WM_KEYUP) && key!=VK_ESCAPE && key!=VK_TAB && key!='M') {
-            unsigned bit=key==VK_SPACE ? unsigned(jump) : key_for(key);
-            if(msg==WM_KEYDOWN) controls.keys|=bit;
-            else controls.keys&=~bit;
-            return 0;
-        }
-    }
-    if (inventoryMenu.open) {
-        switch(msg) {
-            case WM_MOUSEMOVE:
-            case WM_LBUTTONDOWN:
-            case WM_LBUTTONUP: {
-                RECT r{};
-                GetClientRect(window,&r);
-                Viewport view(r.right,r.bottom);
-                inventoryMenu.pointer(short(LOWORD(data))-view.x,short(HIWORD(data))-view.y,
-                                      r.right-2*view.x,r.bottom-2*view.y);
-                if(msg==WM_LBUTTONDOWN) {
-                    inventoryMenu.press();
-                } else if(msg==WM_LBUTTONUP) inventoryMenu.release(controls,(key&MK_SHIFT)!=0);
-                return 0;
-            }
-            case WM_MOUSEWHEEL:
-                inventoryMenu.scroll(short(HIWORD(key)));
-                return 0;
-            case WM_RBUTTONDOWN:
-                inventoryMenu.cancel();
-                controls.use={};
-                controls.transfer={};
-                controls.cancelWork=true;
-                return 0;
-            case WM_KEYDOWN:
-                if(key=='X' && !(data&(1L<<30))) controls.emergency=true;
-                controls.keys|=key_for(key)&(prone|crouch|leanLeft|leanRight);
-                if(!(data&(1L<<30)) && (key=='I' || key==VK_ESCAPE)) {
-                    closeInventory();
-                } else if(key==VK_TAB) capture(window,false);
-                else if(key==VK_F8 && !(data&(1L<<30))) controls.testInjury=true;
-                else if(key==VK_F9 && !shell::campaignSlot) { inventoryMenu={}; controls.keys=reset; SetCursor(nullptr); }
-                return 0;
-            case WM_SETCURSOR:
-                if(LOWORD(data)==HTCLIENT) {
-                    SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
-                    return TRUE;
-                }
-                break;
-        }
-    }
-    switch (msg) {
+    switch(msg) {
         case WM_SETFOCUS: focused=true; restart=true; return 0;
         case WM_KILLFOCUS: focused=false; capture(window,false); return 0;
         case WM_ENTERSIZEMOVE: capture(window,false); return 0;
@@ -197,26 +230,8 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             if (key==SIZE_MINIMIZED) capture(window,false);
             else if (captured) capture(window,true);
             return 0;
-        case WM_LBUTTONDOWN:
-            if (!captured) capture(window,true);
-            else if (!review) controls.fire=true;
-            return 0;
-        case WM_MOUSEWHEEL:
-            if(captured && controls.spaceHeld) { controls.fine+=short(HIWORD(key)); return 0; }
-            if(captured && !review && (LOWORD(key)&MK_CONTROL)) {
-                stanceWheel+=short(HIWORD(key));
-                controls.stanceSteps+=stanceWheel/WHEEL_DELTA;
-                stanceWheel%=WHEEL_DELTA;
-            } else if(captured && !review) inventoryMenu.selector.wheel(short(HIWORD(key)));
-            return 0;
-        case WM_RBUTTONDOWN:
-            if(inventoryMenu.selector.busy || controls.use.action!=Action::none) {
-                controls.use={};
-                controls.cancelWork=true;
-            } else controls.observing=captured;
-            return 0;
-        case WM_RBUTTONUP: controls.observing=false; return 0;
         case WM_SETCURSOR:
+            if(inventoryMenu.open){SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));return TRUE;}
             if (captured && LOWORD(data)==HTCLIENT) { SetCursor(nullptr); return TRUE; }
             break;
         case WM_INPUT: {
@@ -230,78 +245,6 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
             }
             break;
         }
-        case WM_SYSKEYDOWN:
-        case WM_SYSKEYUP:
-            if(key==VK_MENU && !(data&(1L<<24))) {
-                controls.freeLook=msg==WM_SYSKEYDOWN && captured && !inventoryMenu.open;
-                return 0;
-            }
-            if(key==VK_F4 || !controls.freeLook) break;
-            return events(window,msg==WM_SYSKEYDOWN ? WM_KEYDOWN : WM_KEYUP,key,data);
-        case WM_KEYDOWN:
-            if (key==VK_ESCAPE && !(data&(1L<<30))) {
-                capture(window,false);
-                if(!shell::player || MessageBoxW(window,L"Leave this session and return to the menu?",
-                    L"Paused",MB_YESNO|MB_DEFBUTTON2)==IDYES) running=false;
-                else { capture(window,true); restart=true; }
-            }
-            if (captured && (key=='I' || (key==VK_SPACE && inventoryMenu.canInteract && !review)) && !(data&(1L<<30))) {
-                auto& choice=inventoryMenu.selector;
-                if(key==VK_SPACE && (choice.busy || choice.action()!=Action::equipment)) {
-                    if(!choice.busy) {
-                        controls.use=choice.request();
-                        controls.spaceHeld=choice.action()>=Action::open && choice.action()<Action::dragPerson;
-                    }
-                    return 0;
-                }
-                review=false;
-                bool cancel=controls.cancelWork || choice.busy || choice.action()>=Action::open;
-                unsigned posture=controls.keys & (prone|crouch|leanLeft|leanRight);
-                controls={};
-                controls.keys=posture;
-                controls.cancelWork=cancel;
-                inventoryMenu.open=true;
-                SetCursor(LoadCursorW(nullptr,MAKEINTRESOURCEW(32512)));
-                return 0;
-            }
-            if ((data&(1L<<30))==0 && key==VK_TAB) capture(window,!captured);
-            if (captured) {
-                if(!(data&(1L<<30))) controls.keys|=key_for(key);
-                if (!(data&(1L<<30))) {
-                    if (key=='G') controls.drive.range=true;
-                    if (key=='L') controls.drive.lock=true;
-                    if (key=='H') controls.drive.pressure=true;
-                    if (key=='C') controls.drive.camera=true;
-                    if (key=='V') controls.vDown=true;
-                    if (key=='1' || key=='2') {
-                        controls.selectRifle=key=='1';
-                        controls.selectOptics=key=='2';
-                    }
-                    if (key=='T') { review=true; controls.cancelWork=inventoryMenu.selector.busy || controls.cancelWork; }
-                    if (key=='R') controls.reload=true;
-                    if (key=='B') controls.keys|=toggleReady;
-                    if (key=='M') {
-                        muted=!muted;
-                        std::cout<<"Audio muted="<<muted<<std::endl;
-                    }
-                    if (key=='P') pip=!pip;
-                    if (key=='X') controls.emergency=true;
-                    if (key==VK_F5) controls.rescueDrill=true;
-                    if (key==VK_F6) controls.toggleFreeze=!controls.toggleFreeze;
-                    if (key==VK_F7) controls.toggleInfantry=!controls.toggleInfantry;
-                    if (key==VK_F8) controls.testInjury=true;
-                    if (key==VK_F9 && !shell::campaignSlot) controls.keys|=reset;
-                }
-            }
-            return 0;
-        case WM_KEYUP:
-            if(key==VK_SPACE) controls.spaceHeld=false;
-            if(key==VK_MENU) controls.freeLook=false;
-            if(key=='V' && controls.vDown) { controls.vDown=false; controls.vReleased=true; }
-            if(key==VK_CONTROL) stanceWheel=0;
-            if (key=='T') review=false;
-            controls.keys&=~key_for(key);
-            return 0;
         case WM_CLOSE: running=false; return 0;
         case WM_ERASEBKGND: return TRUE;
         case WM_DESTROY: running=false; return 0;
@@ -526,6 +469,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         ShowWindow(window,SW_SHOW);
         UpdateWindow(window);
     }
+    bind::profile.load(library.catalog);bind::profile.read();
     focused=GetFocus()==window;
     capture(window,focused);
     Performance performance(interactiveCapture(shell::player,metrics));
@@ -544,7 +488,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         GetClientRect(window,&client);
         audio.mute(muted || !captured || !focused);
         if (!captured || !focused || IsIconic(window) || !client.right || !client.bottom) {
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  Click to resume");
+            SetWindowTextW(window,L"The Open Project");
             if(shell::endpoint.empty()) WaitMessage();
             else {
                 Input idle;
@@ -562,7 +506,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         if (restart) {
             last=report=now;
             restart=false;
-            SetWindowTextW(window,L"The Open Project  /  RIDGE 01  /  1 rifle  /  2 rangefinder  /  RMB aim  /  LMB fire  /  R reload  /  Space interact  /  V tap jump, hold climb  /  I inventory  /  F6 freeze  /  F7 soldiers  /  T scores  /  M mute  /  Tab releases mouse");
+            SetWindowTextW(window,L"The Open Project");
         } else if(intervals) {
             intervals->add(std::chrono::duration<double,std::milli>(now-last).count());
         }
@@ -581,6 +525,10 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         progress.publish(simulation.progress(),simulation.ticks()*.01);
         simulation.save(campaign,manualSave);
         manualSave=false;
+        const auto& avatar=simulation.player();
+        playContext=avatar.seated?4:1;
+        if(avatar.occupied() || avatar.boarding.portal>=0 || inventoryMenu.selector.busy) playContext|=16;
+        bind::profile.poll(GetTickCount64(),[&](bind::Op op,bool state){action(window,op,state);});
         bool pending=simulation.actors().pending;
         Viewport view(client.right,client.bottom);
         local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,

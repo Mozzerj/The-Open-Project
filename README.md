@@ -83,7 +83,7 @@ to control the swing. Scroll over a case to choose a handling action.
 
 ![View from the firing line](docs/range-lane.jpg)
 
-Press **1**, hold **right mouse** to aim and click **left mouse** to fire.
+Press **1**, click **right mouse** to aim and click **left mouse** to fire.
 The pale steel plates on the left spark and ring. The four bullseyes
 ahead record scores. Fire at the ground in quick succession to see
 overlapping impacts. Shoot the **yellow X on the right** to test the
@@ -250,13 +250,18 @@ Vulkan starts in borderless 1080p. **Alt+Enter** switches window modes,
 side door, lower the step, climb in and walk forward to the driver's seat.
 See [vehicle assets](assets/README.md#rigid-vehicles) for rebuilding the model.
 
-Use **WASD** and the mouse. Hold **C** on foot to walk, release it to jog.
-In a vehicle **C** retains its camera function. Tap **B** to lower or raise
-the rifle. Aiming temporarily shoulders it. Release aim to return to your
-chosen position. A blocked muzzle prevents firing. **R** resumes a reload
-from the current magazine and chamber state.
-Hold **Shift** to sprint or **Ctrl** to
-crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
+Use **Settings → Controls** to change keys, alternate bindings and tap timing.
+In **Play → Sandbox**, open **I** and drag a weapon from the backpack onto
+the primary slot. Press **1** for a long gun or **2** for the pistol.
+Double-tap **Ctrl** for low ready. Click **right mouse** to toggle sights
+and hold it to focus. **F** selects a fire mode and **Ctrl+F** toggles safety.
+Check the magazine with **Alt+R** and the chamber with **Ctrl+R**.
+See the [C08 controls and package guide](docs/PACKAGES.md#c08-weapons-and-controls).
+
+Use **WASD** and the mouse. **C** toggles combat pace and **Ctrl+C**
+toggles walking. In a vehicle **C** changes camera. Hold **Shift** to sprint.
+**X** toggles crouch when no emergency release applies. **Z** toggles prone.
+Hold **Q** or **E** to lean
 left or right. The view tilts and dips while your feet stay planted.
 Hold **Left Alt** to look around independently of the rifle. Use
 **Ctrl + wheel** to adjust your height through nine positions. Tap
@@ -265,7 +270,7 @@ rail are beyond the low walls to the left of spawn. See the
 [movement walkthrough](docs/WINDOWS.md#advanced-movement).
 
 **Space** interacts, **F8** runs a grid injury trial, **F9** resets, **Tab** releases the mouse,
-and **Esc** closes the window and checks the replay.
+and **Esc** opens the session prompt.
 
 [Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)
 
@@ -273,7 +278,7 @@ Look down while walking to see [your boots, webbing and sleeves](docs/player-wal
 Try crouching and crawling. The body follows movement without adding
 camera bob.
 
-Press **1** to equip the prototype rifle. Hold **right mouse** to aim,
+Press **1** to equip the prototype rifle. Click **right mouse** to aim,
 click **left mouse** to fire and press **R** to reload. The rifle stays
 low while the support hand changes magazines below your line of sight.
 The rifle starts with 19 rounds in the magazine, one chambered and
@@ -283,7 +288,7 @@ takes 1.5 seconds, a uniform reload 1.75 and a backpack reload 2.5.
 You keep the partial one. A chambered
 round stays in the rifle, so a fresh magazine can bring the count to 21.
 
-Press **2** during a reload to interrupt it. If you hear the release
+Press **B** during a reload to interrupt it. If you hear the release
 but no insertion, switch back with **1**. You can fire any chambered
 round once. Press **R** to fit a magazine. **F9** resets the range,
 including ammunition, equipment and scores.
@@ -300,7 +305,7 @@ Windows XAudio2.
 [Hip-fire flash](docs/ridge-flash.jpg)
 
 The rifle lowers near obstacles and during sprints. While lowered, the
-ammo counter turns amber and the rifle cannot fire. Hold aim as you
+rifle cannot fire. Keep sights selected as you
 step back or lean past the edge. Wait for the sight to return, then
 click again to fire.
 
@@ -310,8 +315,8 @@ click again to fire.
 
 [View through the red dot](docs/ridge-ads.jpg)
 
-Press **2** to return to the rangefinder, selected by default.
-Hold **right mouse** for 4× picture-in-picture magnification.
+Press **B** to return to the rangefinder, selected by default.
+Click **right mouse** for 4× picture-in-picture magnification.
 Press **P** to switch between PiP and full-screen magnification. **AZ** is the clockwise
 bearing from north. **RNG** is the distance in metres to the centre of
 the reticle. Aim at the sky to see a missing return, displayed as dashes.

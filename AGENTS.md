@@ -1,6 +1,7 @@
 # The Open Project
 
 ## Permanent design rules
+- Register every player-facing gameplay action through the shared input system and expose it in Settings → Controls. Official content and mods use the same registration path. Keep physical keys and mouse buttons out of gameplay code. Resolve prompts from the active player bindings.
 
 - Prioritise functionality, performance and moddability. Unless the owner
   explicitly requests art work, use very low-detail placeholder models and

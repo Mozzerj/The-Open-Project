@@ -2,6 +2,7 @@
 // It uses Win32 for menu input and the content library for validated mission choices.
 #pragma once
 #include "content.hpp"
+#include "control_editor.hpp"
 #include "../game/ui/menu_layout.hpp"
 #include <shellapi.h>
 #include <memory>
@@ -81,6 +82,7 @@ struct Menu {
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
         background.discover(*next,device.get());
 #endif
+        bind::profile.load(next->catalog); bind::profile.read();
         library=std::move(next);
         ids.clear();
         for(auto& [id,m]:library->missions) ids.push_back(id);
@@ -113,7 +115,7 @@ struct Menu {
                 rows.push_back(std::wstring(L"Motion    /    ")+state(b.motion));
             }
 #endif
-            rows.push_back(L"Back"); break;
+            rows.push_back(L"Controls");rows.push_back(L"Back"); break;
         case contentPage:
             rows={options.mods?L"Profile     /     With mods":L"Profile     /     Base game",
                   L"Open Mods folder",L"Open Missions folder",L"Reload packages"};
@@ -193,6 +195,7 @@ struct Menu {
         } else if(selected+1==int(rows.size())) show(home);
         else if(page==play) start();
         else if(page==settings) {
+            if(selected+2==int(rows.size())){bind::editor(window);repaint();return;}
             if(!selected) return toggleDisplay();
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
             if(selected>=5) {

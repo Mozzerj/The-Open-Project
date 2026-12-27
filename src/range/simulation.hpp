@@ -171,13 +171,15 @@ template<bool ReadOnly> struct ActorActions {
     // All controllers run the same treatment, transfer and handling checks.
     void handleEquipment(const World& world,const Sight& geometry,Input& in,bool guest=false) {
         const auto& limits=player.physical;
-        player.supported=limits.instability(false)>0 && world.rifleRest(player);
+        player.supported=(limits.instability(false)>0 || weapon.deployed || (in.keys&restWeapon)) && world.rifleRest(player);
+        if((in.selectRifle || (in.keys&selectSide)) && !player.occupied() && !player.pulling() && limits.hands() &&
+           !weapon.loading && !work.active() && !care.active() && inventory.draw(bool(in.keys&selectSide)))player.armed=true;
         if(player.pulling()) {
             in.fire=in.reload=in.observing=false;
             player.observing=false;
             in.cancelWork=true;
         }
-        bool interrupt=in.fire || in.reload || in.selectRifle || in.selectOptics;
+        bool interrupt=in.fire || (in.keys&(triggerHeld|selectSide)) || in.reload || in.selectRifle || in.selectOptics;
         advanceCare(world,geometry,in,interrupt);
         auto permitted=[&](const Transfer& t) {
             return limits.manipulate(t.target>=0 || weaponSlot(t.from) || weaponSlot(t.to),player.supported);
@@ -239,7 +241,20 @@ template<bool ReadOnly> struct ActorActions {
         if(weapon.discard && weapon.loading==weapon.removal(inventory)+1)
             drop=loose(world,geometry).place(inventory.seated());
         if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.occupied() || player.pulling() || player.crossing.active() || player.stumble))
-            flight.launch(shot->position,shot->velocity,shot->ammo,source,shot->profile);
+        {
+            auto q=inventory.profile(shot->profile<<16);
+            int count=q?q->pellets:1;
+            for(int i=0;i<count;++i){
+                auto v=shot->velocity;
+                if(count>1){
+                    float a=(i+weapon.shots)*2.399963f;
+                    auto lateral=player.viewRight()*std::cos(a)+player.viewUp()*std::sin(a);
+                    v=v+lateral*(q->speed*q->cone*std::sqrt((i+.5f)/count));
+                    v=v*(q->speed/infantry::length(v));
+                }
+                flight.launch(shot->position,v,shot->ammo,source,shot->profile);
+            }
+        }
     }
 };
 struct RangeState {
@@ -572,7 +587,7 @@ struct RangeState {
                 auto id=actors.identity(order.target);
                 if(!id || !actors.resolve(id) || actors.handle(id)!=order.target || actors.lookup.find(orders,order.target)!=&order.intent) continue;
                 auto& cmd=order.intent;
-                if((cmd.keys&toggleReady) || cmd.observing || cmd.fire || cmd.reload || cmd.transfer.id!=-1 || cmd.cancelWork ||
+                if((cmd.keys&(toggleReady|weaponEdges|triggerHeld)) || cmd.selectRifle || cmd.observing || cmd.fire || cmd.reload || cmd.transfer.id!=-1 || cmd.cancelWork ||
                    (cmd.use.action>=Action::examine && cmd.use.action<=Action::seal)) {
                     participants.try_emplace(id);
                 }
@@ -653,7 +668,7 @@ struct RangeState {
             ++contacts.tick;
             fireStep(world,geometry,in);
             if(!paused) for(auto& [id,actor]:participants) {
-                if(actor.connected || actor.pending() || actor.intent.discrete() || actor.intent.observing || actor.settling)
+                if(actor.connected || actor.pending() || actor.intent.discrete() || (actor.intent.keys&triggerHeld) || actor.intent.observing || actor.settling)
                     actor.act(*this,world,geometry,int(id),actor.intent,true);
                 actor.intent={};
             }

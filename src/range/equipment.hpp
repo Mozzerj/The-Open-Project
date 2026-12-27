@@ -2,6 +2,7 @@
 // It uses compact definition indices for lookup and vectors for append-only instance state.
 #pragma once
 #include "bindings.hpp"
+#include "impact_material.hpp"
 #include "math.hpp"
 #include <memory>
 #include <string>
@@ -57,6 +58,18 @@ struct WeaponFit {
     int remove=74,insert=26,chamber=0;
     bool operator==(const WeaponFit&) const = default;
 };
+// Resolved once per item definition, shared by live inventory instances.
+enum class Feed {magazine,belt,internal,tube,single};
+struct Mechanism {
+    Feed feed{};
+    bool fixed() const {return feed!=Feed::magazine && feed!=Feed::belt;}
+    bool manual{},sidearm{};
+    // 0 automatic, 1 semi, >1 burst. Safety is an independent selector.
+    std::array<int,3> modes{1,0,0};
+    int count=1,cycle=32,insert=35,rpm=0,zeroStep=50,maxZero=0,initialZero=0;
+    float lamp=0,focus=1.3f;
+    float maxZoom=1.55f,recovery=.89f,horizontal=0,spread=0;
+};
 struct ItemInfo {
     const char* name;
     int volume,grams; // tenths of a litre, empty mass for ammunition stores
@@ -78,6 +91,7 @@ struct ItemInfo {
     // in the existing cargo tree, including while a pouch is detached.
     int category{},acceptCategory{},mounts{},pieces{};
     WeaponFit fit{};
+    Mechanism mechanism{};
 };
 inline constexpr ItemInfo fixtureItems[]={
     {"Rifle magazine",5,110,Store::none,0,0,true,false,0,20,Calibre::rifle},
@@ -114,6 +128,11 @@ struct RoundProfile {
     int grams;
     float speed;
     Ammo appearance;
+    float projectileGrams=12,drag{},wind=1,cone{},graze{},retention=.5f;
+    int life=80,pellets=1,contacts=0;
+    // Joules per metre for solid object volumes. Zero means opaque.
+    std::array<float,std::size(skinNames)> resistance{};
+
 };
 namespace infantry { struct Placement; }
 struct StockPlan {
@@ -193,9 +212,15 @@ static_assert([] {
            (item.rounds>0)!=(item.calibre!=Calibre::none)) return false;
     return true;
 }());
+struct FireSelector {
+    int mode{},zero{},zoom{};
+    bool safe{},backup{},enabled{};
+    bool operator==(const FireSelector&) const=default;
+};
 struct WeaponState {
     int id;
     Cartridge chamber{};
+    FireSelector selector{};
     bool operator==(const WeaponState&) const = default;
 };
 
@@ -288,6 +313,11 @@ public:
     }
     // Scope implicit sockets to the current wearer without rewriting item roots.
     int wearer=Store::player;
+    const FireSelector& selection(int id) const {
+        static const FireSelector empty{};
+        for(auto& w:weapons)if(w.id==id)return w.selector;
+        return empty;
+    }
     int primary() const { return first({Store::primary,wearer}); }
     bool hasRifle() const { return primary()>=0; }
     bool hasFinder() const { return first({Store::observer,wearer})>=0; }
@@ -313,6 +343,12 @@ public:
         int total=0;
         for(int i=0;i<count();++i) if(location[i]==slot && !fitted(i)) total+=info(i).volume;
         return total;
+    }
+    std::string estimate(int id,bool exact) const {
+        if(id<0)return "No magazine";
+        int n=rounds(id),cap=info(id).rounds;
+        if(exact)return std::to_string(n)+" / "+std::to_string(cap);
+        return !n?"Empty":n==cap?"Full":4*n>=3*cap?"Mostly full":4*n<=cap?"Nearly empty":"About half";
     }
     int seated(int id) const { return id<0 ? -1 : first({Store::well,id}); }
     int seated() const { return seated(primary()); }
