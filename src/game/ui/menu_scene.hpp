@@ -4,7 +4,7 @@
 #include "../../range/content.hpp"
 #include "../../range/vehicle_view.hpp"
 #include "scenic_track.hpp"
-#include "sequence.hpp"
+#include "menu_events.hpp"
 #include "../../range/sound.hpp"
 
 namespace top::range::backdrop {
@@ -17,6 +17,9 @@ struct Definition {
     int flakes{};
     float idle{},wind{},duration{};
     content::Fields tracks;
+    std::vector<Burst> bursts;
+    bool headlights{},shadows{};
+    float stillTime{};
     Definition(const content::Catalog& catalog,const content::Record& scene) {
         using namespace data;
         id=scene.id;
@@ -42,6 +45,17 @@ struct Definition {
         flakes=scene.integer("flakes",0,4096);
         idle=value("idle",0,1); wind=value("wind",0,1);
         duration=value("loop_s",1,1800);
+        headlights=scene.values.contains("headlights") && flag(scene,"headlights");
+        shadows=scene.values.contains("flare_shadows") && flag(scene,"flare_shadows");
+        if(scene.values.contains("still_s")) stillTime=value("still_s",0,duration);
+        if(scene.values.contains("wind_x")) art.wind.x=value("wind_x",-100,100);
+        if(scene.values.contains("wind_z")) art.wind.z=value("wind_z",-100,100);
+        if(!scene.get("effects").empty()) presentationProfiles(catalog,scene,art,StockPlan{});
+        for(auto& l:art.emitters.launches) content::check(l.tick<duration*100,id+" flare outside loop");
+        for(auto& [key,v]:scene.values) if(key.starts_with("burst.") && !v.empty()) {
+            content::check(chassis && bursts.size()<8 && !scene.get("effects").empty(),id+" burst requires vehicle, effects and at most eight groups");
+            bursts.emplace_back(catalog,catalog.link(scene,key,"scene_burst"),duration);
+        }
         for(auto& [key,v]:scene.values) if(key.starts_with("track.")) tracks.emplace(key.substr(6),v);
         if(!scene.get("sequence").empty()) script=resource(catalog,scene,"sequence");
         if(!scene.get("preview").empty()) preview=resource(catalog,scene,"preview");
@@ -53,16 +67,18 @@ struct Definition {
 struct Ambience {
     unsigned seed=137;
     float air{},tone{},gain{};
-    void mix(Mixer::Block& samples,float wind,float motor,float level) {
+    void mix(Mixer::Block& samples,float wind,float motor,float level,Ears engine) {
         for(int i=0;i<Mixer::frames;++i) {
             seed=seed*1664525u+1013904223u;
             air+=.017f*((seed>>8)*(1.f/8388608)-1-air);
             gain+=.002f*(motor-gain);
-            tone+=2*infantry::pi*26/sampleRate;
+            tone+=2*infantry::pi*(22+motor*13)/sampleRate;
             if(tone>2*infantry::pi) tone-=2*infantry::pi;
             float idle=(std::sin(tone)+.58f*std::sin(tone*2)+.25f*std::sin(tone*5))*gain;
-            auto value=std::clamp((air*wind*30000+idle*4600)*level,-32767.f,32767.f);
-            samples[i*2]=samples[i*2+1]=std::int16_t(value);
+            for(int ch=0;ch<2;++ch) {
+                float value=samples[i*2+ch]+air*wind*30000+idle*6500*engine.gain[ch];
+                samples[i*2+ch]=std::int16_t(std::clamp(value*level,-32767.f,32767.f));
+            }
         }
     }
 };
@@ -76,7 +92,23 @@ struct Scene {
     Forest forest;
     Player view;
     Score score{};
-    EffectFrame fx;
+    Events events;
+    Key lastPose{};
+    std::vector<float> travel;
+    void place(Key k) {
+        auto f=infantry::Frame{k.position}.turn(k.yaw).pitch(k.pitch);
+        prop.body.pose=f;
+        auto& keys=sequence.vehicle.keys;
+        auto next=std::upper_bound(keys.begin(),keys.end(),k.time,[](float t,const Key& a){return t<a.time;});
+        size_t i=size_t(next-keys.begin()-1);
+        float distance=travel[i];
+        if(next!=keys.end()) distance=std::lerp(distance,travel[i+1],(k.time-keys[i].time)/(next->time-keys[i].time));
+        for(int j=0;j<prop.spec().count;++j) {
+            auto wheel=f.at(prop.spec().mounts[j]);
+            wheel.o.y=spec.terrain.sample(wheel.o.x,wheel.o.z).y+prop.spec().radius;
+            prop.wheels[j].pose=wheel.pitch(-distance/prop.spec().radius);
+        }
+    }
     Truck prop;
     std::unique_ptr<UtilityModel> model;
     std::vector<RigidDraw> parts;
@@ -99,27 +131,31 @@ struct Scene {
             prop.type=prop.spec().walkable ? VehicleType::walk : VehicleType::direct;
             prop.wheels.resize(prop.spec().count);
             model=std::make_unique<UtilityModel>(prop.type,spec.art,spec.chassis.get());
+            prop.running=spec.headlights;
+            float distance=0;
+            auto previous=sequence.vehicle.keys.front().position;
+            for(auto k:sequence.vehicle.keys) {
+                auto d=k.position-previous;
+                distance+=std::copysign(infantry::length(d),infantry::dot(d,infantry::Frame{}.turn(k.yaw).z));
+                travel.push_back(distance);
+                previous=k.position;
+            }
+            events.prepare(spec.bursts,prop,[&](float t){place(sequence.vehicle.at(t));});
         }
-        fx.particles.reserve(spec.flakes+24);
     }
     Scene(const Scene&)=delete;
     RenderFrame frame(float t,bool motion=true) {
-        float poseTime=motion?t:0;
+        float poseTime=motion?t:spec.stillTime;
         auto eye=sequence.camera.at(poseTime);
         view.passengerEye=eye.position;
         view.yaw=eye.yaw; view.pitch=eye.pitch;
-        if(!revision || (motion && (sequence.vehicle.keys.size()>1 || person))) {
+        auto k=sequence.vehicle.at(poseTime);
+        if(!revision || person || (model && (k.position!=lastPose.position || k.yaw!=lastPose.yaw || k.pitch!=lastPose.pitch))) {
             actors.clear();
             parts.clear();
             if(model) {
-                auto k=sequence.vehicle.at(poseTime);
-                auto f=infantry::Frame{k.position}.turn(k.yaw).pitch(k.pitch);
-                prop.body.pose=f;
-                for(int i=0;i<prop.spec().count;++i) {
-                    auto wheel=f.at(prop.spec().mounts[i]);
-                    wheel.o.y=spec.terrain.sample(wheel.o.x,wheel.o.z).y+prop.spec().radius;
-                    prop.wheels[i].pose=wheel.pitch(-infantry::length(k.position-sequence.vehicle.keys.front().position)/prop.spec().radius);
-                }
+                place(k);
+                lastPose=k;
                 model->append(actors,prop,false,&parts);
             }
             if(person) {
@@ -139,13 +175,23 @@ struct Scene {
             }
             ++revision;
         }
-        weather(poseTime,sequence.motor.value(poseTime,spec.idle));
+        auto& fx=events.sample(poseTime,prop);
+        weather(fx,poseTime,sequence.motor.value(poseTime,spec.idle));
         auto sky=spec.sky;
         sky.exposure*=sequence.light.value(poseTime,1);
-        return {view,{},score,false,false,0,0,actors,{},revision,0,fx,sky,{},parts};
+        Headlamps lamps;
+        if(model && spec.headlights) lamps.add(prop);
+        if(spec.shadows && fx.brightestFlare.intensity>0 && sky.sunlight().y<0) {
+            auto& l=*std::max_element(fx.lights.begin(),fx.lights.end(),[](auto& a,auto& b){return a.intensity<b.intensity;});
+            auto d=l.point-eye.position;
+            if(l.point==fx.brightestFlare.point && d.y>0 && d.x*d.x+d.z*d.z>.01f)
+                sky.nightCaster=infantry::unit(d);
+        }
+        RenderFrame frame{view,{},score,false,false,0,0,actors,{},revision,0,fx,sky,lamps,parts};
+        frame.rigidRevision=revision;
+        return frame;
     }
-    void weather(float time,float motor) {
-        fx.particles.clear();
+    void weather(EffectFrame& fx,float time,float motor) {
         auto frac=[](float v){return v-std::floor(v);};
         // Integer cycle counts keep the flake pattern continuous at wrap.
         float phase=time/spec.duration;

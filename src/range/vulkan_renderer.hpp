@@ -501,6 +501,14 @@ class Renderer : public FrameCommands, private SurfaceData {
         changed|=ground(f);
         for(int i=0;i<2;++i) u.maps[i]=maps[i];
         mark();
+        // Night shading samples neither cascade until a light takes over.
+        // Invalidate the remembered direction so returning light sees new poses.
+        if(u.sun.y<=0) {
+            lastSun={};
+            if(shadow.layout!=read) shadow.change(cmd,read);
+            mark(); mark();
+            return;
+        }
         std::array<bool,2> dirty{};
         for(int i=0;i<2;++i) {
             dirty[i]=changed || casterChanges[i] || sceneryChanged || lastSun!=u.sun || maps[i]!=lastMaps[i];
@@ -663,7 +671,8 @@ public:
         u.rightDir=p.earAxis();
         u.forwardDir=p.gaze();
         u.aspect=float(width)/height;
-        u.sun=f.lighting.sunlight();
+        u.nightCaster=f.lighting.nightCaster;
+        u.sun=f.lighting.caster();
         u.sceneExposure=f.lighting.exposure;
         u.waves=f.lighting.waves;
         u.weatherMap=f.lighting.weatherMap;
@@ -696,6 +705,7 @@ public:
         u.status={float(gun.ammo),float(gun.reserve),gun.fittings.reflex ? 1.f:0.f};
         lights(f.fx);
         sunlight(f,rigidMoved);
+        if(u.nightCaster.y>0) u.sun=f.lighting.sunlight();
         u.hotZone=f.fx.hot;
         u.heatTime=f.fx.clock*.01f;
         if(f.fx.soft) smoke.build(f.fx.particles,p.camera());

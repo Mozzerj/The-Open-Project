@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**Winter Ambush.** [Playback, mod authoring and cost](MENU_SCENES.md). Build normally to ship the new shader layout, scene, audio bindings and matching 1080p still together. The core scene ID is unchanged. The menu does not own a running vehicle world. Next Windows check should compare idle playback, moving vehicle and flare time separately and check focus, audio and the transition to Play.
+
 **Raycast vehicles.** [Measurements, contact changes and remaining costs](results/vehicle-rays.md). Rebuild both LAN endpoints together. The fingerprint changed and the native builds now use unpatched Jolt. The first rebuild recompiles it. During the next Windows batch check the muddy launch, braking, wheel lift over short steps, stationary fleets and frame times with fixed graphics. Keep the previous build and a pre-change save for rollback.
 
 **Vehicle and scenery work.** [Replay and limits](results/vehicle-sampling.md). Rebuild both endpoints normally. Existing packages and saves work unchanged. Check entry, idle and sustained driving frame times in the scheduled Windows batch, with one vehicle and the full Meridia scene. Compare collision preparation against total simulation, GPU and present waits. Track resident memory on long drives because edited collision fields retain exact borders until eviction.

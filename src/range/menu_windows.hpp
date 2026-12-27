@@ -197,8 +197,10 @@ struct Background {
         auto now=Time::now();
         bool resized=rw!=scene->width || rh!=scene->height;
         bool advance=prefs.motion && now>=due;
-        if(resized || advance || dirty) {
-            if(resized || (advance && last!=Time::time_point{})) {
+        bool motionChanged=prefs.motion!=scene->moving;
+        if(motionChanged) { last={}; audio.reset(); }
+        if(resized || advance || dirty || motionChanged) {
+            if(motionChanged || resized || (advance && last!=Time::time_point{})) {
                 double dt=last==Time::time_point{} ? 0 : std::chrono::duration<double>(now-last).count();
                 scene->render(dt,rw,rh,prefs.motion);
             }
@@ -213,10 +215,14 @@ struct Background {
         if(!m.options.mute && prefs.volume) {
             if(!audio) audio=std::make_unique<Audio>();
             auto& world=*scene->scene;
-            auto t=float(scene->clock.elapsed);
+            BindingScope bind(world.pin);
+            auto t=prefs.motion?float(scene->clock.elapsed):world.spec.stillTime;
+            world.events.play(audio->mixer,world.view,t,prefs.motion);
+            auto ears=spatialise(world.view,world.model?world.prop.body.pose.o:world.view.camera(),1.f);
             audio->stream([&](auto& block){
+                audio->mixer.mix(world.view,block);
                 bed.mix(block,world.sequence.wind.value(t,world.spec.wind),
-                        world.sequence.motor.value(t,world.spec.idle),prefs.volume*.01f);
+                        world.sequence.motor.value(t,world.spec.idle),prefs.volume*.01f,ears);
             });
         } else audio.reset();
         DWORD delay=audio?18:INFINITE;

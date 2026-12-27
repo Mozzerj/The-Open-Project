@@ -49,6 +49,7 @@ public:
         if(reader.changed(log) || log.tick<last) { active.clear(); frame.bursts.clear(); frame.debris.clear(); marks.clear(); occupancy={}; frame.overflow=0; }
         frame.particles.clear();
         frame.lights.clear();
+        frame.brightestFlare={};
         frame.clock=float(log.tick&65535);
         // Preserve full tick age across log jumps. Compact only expired entries.
         if(log.tick<last || log.tick-last>=65536) { frame.bursts.clear(); frame.debris.clear(); }
@@ -164,6 +165,7 @@ public:
                 if(dt==t) break;
             }
             frame.luminous(at,at-launch.location(std::max(0.f,t-e.shutter),air),e,fade);
+            if(e.light*fade>frame.brightestFlare.intensity) frame.brightestFlare=frame.lights.back();
         }
         frame.soft=false;
         frame.flow=(wind+Vec{0,.72f,0})*(float(log.tick)*.01f);

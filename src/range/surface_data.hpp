@@ -471,7 +471,7 @@ struct SurfaceData {
     template<class Upload> void vegetation(const RenderFrame& frame,float aspect,Upload upload) {
         if(!forest) return;
         auto& p=frame.player;
-        View current{p.camera(),p.gaze(),p.earAxis(),frame.lighting.sunlight(),aspect,p.observing ? Player::zoom : 1.f,p.observing && frame.pip};
+        View current{p.camera(),p.gaze(),p.earAxis(),frame.lighting.caster(),aspect,p.observing ? Player::zoom : 1.f,p.observing && frame.pip};
         auto soil=frame.marks;
         CoverState close{frame.understory,frame.coverRevision,soil,
                          soil?soil->revision:0,soil?soil->restoreEpoch:0,soil?soil->weather.step:0};

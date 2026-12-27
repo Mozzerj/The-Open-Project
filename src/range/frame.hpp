@@ -63,6 +63,8 @@ struct EffectFrame {
     // Clouds follow the reserved chip vertices in the shared shader.
     static constexpr int cloudStart=72;
     float clock{};
+    // Only a flare can borrow the directional cascades in a night preview.
+    Light brightestFlare{};
     unsigned overflow{};
     std::array<std::array<float,4>,4> burstParameters() const {
         const auto& e=assets().emitters.sparks;
@@ -169,6 +171,9 @@ struct Lighting {
             seasons[i][3]=float(ice);
         }
     }
+    // At night a distant light may borrow the idle directional shadow maps.
+    Vec nightCaster{};
+    Vec caster() const { return nightCaster.y>0 ? nightCaster : sunlight(); }
     Vec sunlight() const {
         float a=(hour-12)*infantry::pi/12;
         Vec s=infantry::unit(Vec{-.74f,.68f,.38f}*std::cos(a)+Vec{-.38f,0,-.74f}*std::sin(a));

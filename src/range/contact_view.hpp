@@ -2,6 +2,8 @@
 // Surface labels from sight.hpp and persistent entity IDs identify what each impact struck.
 #pragma once
 #include "sight.hpp"
+#include "vehicle.hpp"
+#include "session_assets.hpp"
 #include "air_state.hpp"
 #include "impact_material.hpp"
 #include "../entities.hpp"
@@ -20,6 +22,20 @@ struct ContactFace {
         axis=project(n);
     }
 };
+// Resolve the exposed part without applying any damage. Preview sequences
+// can use the same surface rule as a live strike.
+inline bool vehicleContact(ContactFace& face,const Truck& target,int part,Vec point,Vec normal) {
+    const auto& set=assets().emitters;
+    auto& zones=target.spec().damage.zones;
+    bool tyre=part>=3 && part<3+target.spec().count;
+    bool metal=tyre?set.wheelMetal:set.vehicleMetal;
+    if(part<int(zones.size()) && zones[part].impact!=DamageZone::Impact::inherit)
+        metal=zones[part].impact==DamageZone::Impact::metal;
+    if(part<int(zones.size())) face.skin=zones[part].skin;
+    if(face.skin==Skin::automatic) face.skin=metal?Skin::steel:tyre?Skin::rubber:Skin::plastic;
+    face.attach(target.host,part,target.impactFrame(part),point,normal);
+    return metal;
+}
 struct Impact {
     Vec point{};
     Surface surface{};

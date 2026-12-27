@@ -420,17 +420,8 @@ struct RangeState {
             if(hit.vehiclePart!=-1) {
                 auto& target=hit.vehicleHost==vehicles.truck.host ? vehicles.truck :
                     vehicles.others.at(std::size_t(hit.vehicleHost-Truck::id-1));
-                const auto& set=assets().emitters;
-                auto& zones=target.spec().damage.zones;
                 int part=hit.vehiclePart<0 ? -2-hit.vehiclePart : hit.vehiclePart;
-                bool tyre=part>=3 && part<3+target.spec().count;
-                bool metal=tyre?set.wheelMetal:set.vehicleMetal;
-                if(part<int(zones.size()) && zones[part].impact!=DamageZone::Impact::inherit)
-                    metal=zones[part].impact==DamageZone::Impact::metal;
-                if(metal) material=Surface::steel;
-                if(part<int(zones.size())) face.skin=zones[part].skin;
-                if(face.skin==Skin::automatic) face.skin=metal?Skin::steel:tyre?Skin::rubber:Skin::plastic;
-                face.attach(target.host,part,target.impactFrame(part),point,normal);
+                if(vehicleContact(face,target,part,point,normal)) material=Surface::steel;
                 auto loss=hit.vehiclePart<0?0.f:target.strike(hit.vehiclePart,infantry::length(velocity));
                 if(loss>0 && !target.sections.empty()) {
                     auto& profile=target.spec().damage;

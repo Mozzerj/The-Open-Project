@@ -1,10 +1,18 @@
 # Menu scenes
 
+## Winter Ambush
+
+The core winter_track scene now runs a 60-second night loop. The BTR starts
+behind the bend, advances from 6 seconds, catches a rising flare at 15 seconds
+and takes three short bursts from 27 to 32 seconds. Seven of eleven rounds
+intersect the carrier in this composition. It backs out at 34 seconds. The
+opening and end frames match. The still is a 1920×1080 Vulkan capture at 26 s.
+
 The Windows player presents Home and Settings over the selected background.
 Settings saves the choice in background.ini. Defaults are a random enabled
 scene, live playback, motion on, 83% per dimension, 30 updates/s and 30%
 ambience. The sheet of controls stays at window resolution. Turn Live scene
-off for the still alone. Disable Motion to hold a live frame. The global
+off for the still alone. Disable Motion to hold the authored still_s pose. The global
 mute also silences the menu. Play and Content suspend playback. Returning
 resumes the same view. Switching scenes or launching a mission releases it.
 No preview owns a session, mission scripts, save, AI or vehicle simulation.
@@ -47,8 +55,49 @@ track("motor", [[0, .4], [50, .65], [100, .4]])
 track("wind", [[0, .2], [60, .5], [100, .2]])
 ```
 
-Moving cameras, moving vehicles, people or changing light require full scene
-updates. Prefer fixed views and ambient changes. The stock scene retains
+## Timed lighting and fire
+
+A mod can inherit the stock example. Put the following in a local package
+manifest. Enable it through Content and choose patrol.watch under Scene.
+
+```json
+{
+  "id":"patrol","version":"1","requires":{"core":"1"},
+  "definitions":{
+    "short":{"preset":"core.incoming","tick":2300,"aim":"0 0.4 1  0 3 0"},
+    "watch":{"preset":"core.winter_track","name":"Watch",
+             "burst.01":"patrol.short","burst.02":"","burst.03":"","still_s":22}
+  }
+}
+```
+
+Re-export the still and replace the preview link if the composition changes.
+These fields use the same catalogue compiler as the stock scene.
+
+- Set headlights to use the selected vehicle's lamps. Bind effects and audio
+  as a pair to use the public emitter, impact material and spatial sound profiles.
+  Use wind_x and wind_z in m/s for drift. The wind track sets ambient sound.
+- Each flare.* links a normal flare_launch. With flare_shadows enabled at
+  night the dominant flare can borrow the directional shadow cascades.
+  Its shadow direction is parallel across the shot. Actual light falloff
+  uses position and range. This is a distant-light approximation.
+- Each burst.* links a scene_burst. Use world x, y, z for the source,
+  speed_mps for travel and a streak emitter for the tracer. Set tick to the
+  first target arrival and interval_ticks to the spacing. Both use 100 ticks/s.
+  Each XYZ triple in aim is a vehicle-local target in metres. Positive Z
+  points forward. One ray per round at load time tests the vehicle's shape
+  at arrival. A miss continues 20 m. Choose clear lines of fire as scenery
+  only occludes the rendered streak. No ballistics, AI, damage or saves run.
+- Set volume from 0 to 2 and echo_m from 0 to 500 for the extra reflected
+  sound path. Zero disables the echo. The regular mixer handles stereo
+  location, propagation delay, air absorption and impact sounds.
+- Up to eight groups of 32 shots are supported. Malformed coordinates,
+  incomplete triples and out-of-loop arrival times fail loading. Keep
+  simultaneous voices and lights within the mixer and renderer budgets.
+  Leave time for the final sounds and trails before wrapping.
+
+Moving cameras, vehicles, people and changing lights require redraws.
+When the camera, vehicle, exposure and lighting settle the scene retains
 opaque colour and depth and updates only particles and resolve. A separate
 composition pass combines the cached UI and background. The menu owns the
 device across sessions. Only one renderer uses it at a time. A still covers
@@ -70,7 +119,34 @@ there is no stale frame on return. Try Play during preparation as well.
 For recovery set the fifth field of background.ini to 0 with the game closed.
 Disable a faulty local package through Content. Existing saves are unaffected.
 
-## Implementation evidence · 26 December 2026
+## Winter Ambush verification · 27 December 2026
+
+Use `build/menu_vulkan 1920 1 capture 0 14 18 26 27.244 29.39 31.736 37 46 60`
+to capture the loop in increasing time order. Frame numbers start at zero in
+build/shot-*.ppm. Frame 3 supplies the still. The player never runs this tool.
+
+The first Linux check compared the earlier dusk package at 1559307 against
+the new menu integrated with vehicle revision 46e7814. GCC 14.2, C++20 -O1,
+shared EPYC 9V74, Vulkan llvmpipe LLVM 19.1.7. At 640×360 the seven cached
+updates after startup retained 929 triangles and two draws in both scenes.
+Median waited time was 8.92 ms before and 4.79 ms after. The runs shared
+hardware with other jobs. These timings cannot establish a speedup.
+
+| 1080p offscreen frame | Submitted triangles | Draws |
+|---|---:|---:|
+| Quiet cached loop | 929 | 2 |
+| Moving carrier before flare | 433,794 | 29 |
+| Flare at 26 s | 1,067,732 | 71 |
+| Impacts at 29.39 s | 1,067,032 | 74 |
+
+Full motion is substantially more expensive than the former stationary
+composition. Skipping the two unused night shadow passes reduced the
+pre-flare moving frame from 1,126,942 to 433,794 submitted triangles.
+Moving flare shadows still require caster work. The menu uses the player's
+fixed background resolution and update rate. Native GPU timings, MSVC,
+WIC, XAudio2, focus changes and sustained Windows playback remain unverified.
+
+## Historical evidence · 26 December 2026
 
 Baseline 6539292 used a painted native menu with no live background.
 The source catalogue alone took 10.89–12.81 ms across three Linux loads.

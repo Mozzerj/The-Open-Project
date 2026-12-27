@@ -801,6 +801,24 @@ inline std::shared_ptr<const MissionProgram> readProgram(const Catalog& c,const 
     return {};
 }
 #include "emission_content.hpp"
+// Menu packages and playable missions bind exactly the same audio and
+// emitter records. A preview has no inventory to resolve ammunition for.
+inline void presentationProfiles(const Catalog& c,const Record& mission,SessionAssets& paths,const StockPlan& stock) {
+    auto setting=[](const Record& r,const std::string& key,float& field,double lo,double hi) {
+        if(r.values.contains(key)) field=float(r.number(key,lo,hi));
+    };
+    auto& audio=c.link(mission,"audio","audio");
+    setting(audio,"distance_rolloff",paths.rolloff,0,1);
+    setting(audio,"air_absorption",paths.absorption,0,1);
+    constexpr const char* cues[]={"shot","release","insert","click","thud","ring","step","blast"};
+    for(size_t i=0;i<paths.levels.size();++i) paths.levels[i]=float(audio.number(cues[i],0,4));
+    auto& fx=c.link(mission,"effects","effects");
+    setting(fx,"size_scale",paths.sizeScale,.01,10);
+    setting(fx,"opacity_scale",paths.opacityScale,0,1);
+    constexpr const char* counts[]={"blast_smoke","blast_dust","blast_debris","impact_count"};
+    for(size_t i=0;i<paths.particles.size();++i) paths.particles[i]=fx.integer(counts[i],0,256);
+    compileEmitters(paths.emitters,c,fx,mission,stock,paths.particles[3]);
+}
 struct Mission {
     std::shared_ptr<const PackageLock> lock;
     CampaignProfile campaign;
@@ -985,17 +1003,7 @@ struct Mission {
         if(sky.values.contains("overcast")) paths.overcast=float(sky.number("overcast",0,1));
         paths.exposure=float(sky.number("exposure",.01,10));
         azimuth=float(sky.number("azimuth_rad",-6.29,6.29));
-        auto& audio=c.link(mission,"audio","audio");
-        setting(audio,"distance_rolloff",paths.rolloff,0,1);
-        setting(audio,"air_absorption",paths.absorption,0,1);
-        constexpr const char* cues[]={"shot","release","insert","click","thud","ring","step","blast"};
-        for(size_t i=0;i<paths.levels.size();++i) paths.levels[i]=float(audio.number(cues[i],0,4));
-        auto& fx=c.link(mission,"effects","effects");
-        setting(fx,"size_scale",paths.sizeScale,.01,10);
-        setting(fx,"opacity_scale",paths.opacityScale,0,1);
-        constexpr const char* counts[]={"blast_smoke","blast_dust","blast_debris","impact_count"};
-        for(size_t i=0;i<paths.particles.size();++i) paths.particles[i]=fx.integer(counts[i],0,256);
-        compileEmitters(paths.emitters,c,fx,mission,*stock,paths.particles[3]);
+        presentationProfiles(c,mission,paths,*stock);
         auto& ui=c.link(mission,"interface","interface");
         constexpr const char* labels[]={"head","eyes","radio","compass","jacket","carrier","ruck"};
         for(size_t i=0;i<paths.labels.size();++i) {
@@ -1339,7 +1347,7 @@ struct Library {
             }
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
             else if(kind=="structure") (void)structure(r);
-            else check(kind=="menu_scene" || kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||
+            else check(kind=="menu_scene" || kind=="scene_burst" || kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||
                        kind=="smoke_profile" || kind=="sensor_response" || kind=="combustion_profile" ||
                        kind=="flame_profile" || kind=="heat_profile" || kind=="spread_profile" ||
                        kind=="air_source" || kind=="impact_material" || kind=="emitter" || kind=="flare_launch" || kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||

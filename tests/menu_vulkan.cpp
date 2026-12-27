@@ -20,7 +20,8 @@ int main(int argc,char** argv) try {
     backdrop::Definition spec(c,c.lookup("core.winter_track","menu_scene"));
     gpu::Device device;
     device.offscreen=true;
-    if(argc>3) {
+    bool capture=argc>3 && std::string_view(argv[3])=="capture";
+    if(argc>3 && !capture) {
         spec.tracks["person"]="0 -1 0 -5 0 0 12 -1 0 -9 0 0";
         spec.tracks["light"]="0 1 30 0.9";
     }
@@ -48,6 +49,60 @@ int main(int argc,char** argv) try {
         live.renderer->finishPreview();
         auto stats=live.renderer->stats(false);
         std::cout<<"frame "<<i<<" ms "<<millisecondsSince(when)<<" triangles "<<stats.triangles<<" calls "<<stats.calls<<std::endl;
+    }
+    // Step across the package cues with the same clock used in the shell.
+    // Optional captures are development-only and never run in the player.
+    if(capture) {
+        auto& scene=*live.scene;
+        std::cout<<"Rounds "<<scene.events.rounds.size()<<" hits "<<scene.events.contacts.size()<<std::endl;
+        for(int j=4;j<argc;++j) {
+            double t=std::stod(argv[j]);
+            auto begin=ProfileClock::now();
+            live.render(t-live.clock.elapsed,w,h,true);
+            live.renderer->finishPreview();
+            auto stats=live.renderer->stats(false);
+            std::cout<<argv[j]<<" ms "<<millisecondsSince(begin)<<" triangles "<<stats.triangles<<" calls "<<stats.calls<<std::endl;
+            auto pixels=live.renderer->capture(w,h);
+            std::ofstream file("build/shot-"+std::to_string(j-4)+".ppm",std::ios::binary);
+            file<<"P6\n"<<w<<" "<<h<<"\n255\n";
+            for(int y=h-1;y>=0;--y) for(int x=0;x<w;++x)
+                file.write(reinterpret_cast<char*>(&pixels[4*(y*w+x)]),3);
+        }
+    }
+    if(argc<=3) {
+        auto& s=*live.scene;
+        BindingScope scope(s.pin);
+        auto check=[](bool ok,const char* reason){if(!ok) throw std::runtime_error(reason);};
+        check(s.events.rounds.size()==11 && s.events.contacts.size()==7,"Expected hits and misses");
+        auto opening=s.frame(0);
+        auto startPose=s.prop.body.pose;
+        auto openingRevision=opening.rigidRevision;
+        auto approach=s.frame(14);
+        check(approach.rigidRevision!=openingRevision && s.prop.body.pose!=startPose &&
+              approach.lamps.count==1 && approach.fx.lights.empty(),"Moving vehicle and lamps");
+        auto lit=s.frame(22);
+        check(lit.lighting.nightCaster.y>0 && lit.fx.brightestFlare.intensity>0,"Night flare");
+        auto strike=s.frame(29.39f);
+        check(!strike.fx.bursts.empty(),"No armour sparks");
+        auto stopped=s.prop.body.pose;
+        auto moving=s.frame(37);
+        check(moving.rigidRevision!=strike.rigidRevision && s.prop.body.pose.o.z<stopped.o.z,"Reverse");
+        auto end=s.frame(55);
+        check(s.prop.body.pose==startPose && end.fx.lights.empty() && end.fx.bursts.empty(),"Loop cleanup");
+        auto still=s.frame(0,false);
+        check(still.lighting.nightCaster.y>0,"Paused preview");
+        Mixer audio;
+        s.events.play(audio,s.view,28.9f,true);
+        s.events.play(audio,s.view,29.11f,true);
+        Mixer::Block samples{};
+        bool stereo=false;
+        for(int i=0;i<30;++i) {
+            audio.mix(s.view,samples);
+            for(int j=0;j<Mixer::frames;++j) stereo|=samples[2*j]!=samples[2*j+1];
+        }
+        check(stereo && !audio.droppedVoices(),"Spatial event audio");
+        s.frame(float(live.clock.elapsed));
+        std::cout<<"PASS approach, flare, bursts, retreat, loop, motion off and stereo cues\n";
     }
     // Place one opaque label in the upper left of the native UI. The world
     // is bottom-up, while the native sheet starts at the top.

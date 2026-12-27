@@ -3,6 +3,7 @@
 #include "../src/range/benchmark.hpp"
 #include "../src/range/effects.hpp"
 #include "../src/range/content.hpp"
+#include "../src/game/ui/menu_scene.hpp"
 #include "../src/peak_memory.hpp"
 #include "../src/range/mission_progress.hpp"
 #include <chrono>
@@ -44,6 +45,8 @@ int main() {
     std::ofstream(dir/"copy.json")<<R"({
         "id":"copy","version":"1","requires":{"core":"1"},
         "definitions":{
+            "salvo":{"preset":"core.incoming","tick":1812,"aim":"0 0 0"},
+            "preview":{"preset":"core.winter_track","burst.01":"copy.salvo","burst.02":"","burst.03":"","headlights":false},
             "team":{"preset":"core.team","member.03.id":77,"member.03.behaviour":"guard",
                     "member.03.x":8,"member.03.z":12,"member.03.yaw":0,
                     "member.03.faction":"core.friendly","member.03.issue":1},
@@ -151,6 +154,18 @@ int main() {
         }
     }
     data::Library library("assets/package.json",dir);
+    {
+        auto& catalog=library.catalog;
+        backdrop::Definition demo(catalog,catalog.lookup("copy.preview","menu_scene"));
+        check(!demo.headlights && demo.bursts.size()==1 && demo.bursts[0].targets.size()==1 &&
+              demo.bursts[0].tick==1812 && demo.art.emitters.launches.size()==1,"Inherited menu events");
+        auto bad=catalog.lookup("copy.salvo","scene_burst");
+        bad.values["aim"]="0 1";
+        bool refused=false;
+        try {backdrop::Burst malformed(catalog,bad,60);}
+        catch(const std::runtime_error&) {refused=true;}
+        check(refused,"Incomplete menu target accepted");
+    }
     auto& zones=library.missions.at("copy.mission").chassis.damage.zones;
     check(std::any_of(zones.begin(),zones.end(),[](auto& z){
         return z.id=="upper" && z.impact==DamageZone::Impact::ordinary;

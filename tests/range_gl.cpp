@@ -166,6 +166,20 @@ int main(int argc,char** argv) try {
         };
         render();
         CHECK(!workStats.shadowLayers);
+        // At midnight neither cascade is sampled. Exercise light arrival,
+        // reuse, departure and the return to normal daylight independently.
+        test.lighting.nightCaster=infantry::unit(Vec{1,2,-3});
+        render();
+        CHECK(workStats.shadowLayers==2);
+        render();
+        CHECK(!workStats.shadowLayers);
+        test.lighting.nightCaster={};
+        ++test.actorRevision;
+        render();
+        CHECK(!workStats.shadowLayers);
+        test.lighting.hour=12;
+        render();
+        CHECK(workStats.shadowLayers==2);
         auto initial=SurfaceData::regions(observer.camera(),test.lighting.sunlight());
         auto start=observer.feet;
         for(int n=1;n<=100;++n) {

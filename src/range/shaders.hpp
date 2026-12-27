@@ -495,16 +495,18 @@ vec3 indirect(vec3 n){
     vec3 side=.5*lower+.5*horizon();
     return mix(side,n.y>0. ? upper : lower,abs(n.y));
 }
+uniform vec3 nightCaster;
+vec3 shadowDirection(){return nightCaster.y>0. ? nightCaster : sun;}
 vec3 projectSun(vec3 point,int k){
-    vec3 sx=normalize(cross(vec3(0,1,0),sun)),sy=cross(sun,sx);
+    vec3 sx=normalize(cross(vec3(0,1,0),shadowDirection())),sy=cross(shadowDirection(),sx);
     vec2 uv=vec2(dot(point,sx),dot(point,sy));
-    return .5+.5*vec3((uv-maps[k].xy)/maps[k].z,(maps[k].w-dot(point,sun))/600.);
+    return .5+.5*vec3((uv-maps[k].xy)/maps[k].z,(maps[k].w-dot(point,shadowDirection()))/600.);
 }
 float border(vec3 uv){
     return smoothstep(.41,.496,max(abs(uv.x-.5),abs(uv.y-.5)));
 }
 float filtered(vec3 uv,int k,vec3 normal,float incidence){
-    vec3 sx=normalize(cross(vec3(0,1,0),sun)),sy=cross(sun,sx);
+    vec3 sx=normalize(cross(vec3(0,1,0),shadowDirection())),sy=cross(shadowDirection(),sx);
     vec2 slope=vec2(dot(normal,sx),dot(normal,sy))*(maps[k].z/600.)/max(incidence,.025);
     vec2 texel=1./vec2(textureSize(shadowMap,0).xy);
     float bias=dot(abs(slope),texel)+.000003;
@@ -516,7 +518,7 @@ float filtered(vec3 uv,int k,vec3 normal,float incidence){
     return v/9.;
 }
 float visibility(vec3 world,vec3 n,float nd){
-    if(nd<=0. || sun.y<=0.) return 0.;
+    if(nd<=0. || shadowDirection().y<=0.) return 0.;
     vec3 a=projectSun(world,0);
     float fade=border(a);
     float nearLight=fade<1. ? filtered(a,0,n,nd) : 1.;
@@ -1372,7 +1374,7 @@ void main(){
         }
     }
     float nd=max(0.,dot(n,sun));
-    float lit=visibility(world,n,nd);
+    float lit=nightCaster.y>0. ? 0. : visibility(world,n,nd);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);
     vec3 base=linearColour(albedo);
@@ -1470,6 +1472,11 @@ void main(){
         if(envelope<=0.) continue;
         vec3 direction=delta*inversesqrt(squared);
         vec3 response=falloff>0.?reflectance(base,n,normalize(view),direction):vec3(max(0.,dot(n,direction)));
+        if(i==0 && nightCaster.y>0.) {
+            // Approximate diffuse return from the snow under a high flare.
+            float direct=visibility(world,n,max(0.,dot(n,nightCaster)));
+            response=response*mix(.22,1.,direct)+base*(.11*(1.-max(n.y,0.)));
+        }
         c+=lightTint[i].rgb*ignition[i].w*attenuation*response;
     }
     outputColour=vec4(aerial(world,c,dist),mode==4?0.:1.);

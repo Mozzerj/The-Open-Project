@@ -14,7 +14,8 @@ struct Playback {
     std::atomic<bool> ready{};
     Clock clock;
     int width{},height{};
-    bool reuse=true;
+    bool reuse=true,moving=true;
+    std::uint64_t cachedPose{};
     std::jthread loader; // join before destroying any state used by the worker
     Playback(gpu::Device& device,Definition spec,int w,int h) {
         loader=std::jthread([this,&device,input=std::move(spec),w,h](std::stop_token stop) mutable {
@@ -43,10 +44,14 @@ struct Playback {
     }
     void render(double elapsed,int w,int h,bool motion) {
         BindingScope bind(scene->pin);
+        moving=motion;
         float t=clock.advance(elapsed,motion,scene->spec.duration);
         auto& seq=scene->sequence;
-        bool fixed=reuse && seq.camera.keys.size()==1 && seq.light.keys.size()<=1 && seq.vehicle.keys.size()<=1 && !scene->person;
-        renderer->draw(scene->frame(t,motion),w,h,fixed);
+        auto frame=scene->frame(t,motion);
+        bool fixed=reuse && seq.camera.keys.size()==1 && seq.light.keys.size()<=1 && !scene->person &&
+                   frame.fx.lights.empty() && (!cachedPose || cachedPose==frame.rigidRevision);
+        renderer->draw(frame,w,h,fixed);
+        cachedPose=frame.rigidRevision;
         width=w; height=h;
     }
 };
