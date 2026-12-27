@@ -205,6 +205,17 @@ Access depends on where an item is carried. Hands, belts and accessible pouches 
 
 Reserve hands and items during physical actions. Recheck access at each irreversible step. Cancellation retains completed steps and releases unused reservations. A removed magazine stays where it was placed. Keep chamber state, ordered mixed rounds, compatible repacking, belts, attachment points, ready positions and physical obstruction. Armour protects only covered areas. Exclude personal equipment damage, armour degradation, weapon wear, overheating, jams and cleaning.
 
+#### C08 · Weapons, ammunition and controls
+
+Accepted design, pending implementation. Use the same public definitions, validation and simulation for official and community content. Keep models optional.
+
+1. Standard ballistics uses physical flight, gravity, drag, wind, retained energy, material penetration and ricochets. Scalable cosmetic effects must never decide hits.
+2. Expose all existing gameplay actions in Settings → Controls, including infantry, interaction, inventory, vehicles and cameras. Official and mod actions use stable identifiers and the same binding system. Keep overrides in the local player profile and derive prompts from the active bindings. Support conflict checks, alternate bindings, reset and adjustable tap timing.
+3. Start with six functional placeholders covering an M4A1-style carbine, AK-74-style rifle, PKM-style machine gun, bolt-action rifle, semi-automatic pistol and pump-action shotgun.
+4. Default to approximate magazine checks and explicit chamber inspection. Missions may opt into exact ammunition counts.
+5. Perform routine weapon operations automatically and support contextual manual cycling, checks, safety and interruptions. Preserve committed changes and the exclusions in §6.3.
+6. Default to right-click for toggled sights and a held right button for focused observation. Both gestures are rebindable. Double-tap Left Ctrl toggles low ready. A stance adjustment or modifier chord cancels the tap sequence. Neither Ctrl tap should crouch. X toggles crouch on foot and takes priority as emergency release during applicable interactions. Consume each gesture once.
+
 ### 6.4 Injury and recovery
 
 Support the official standard preset focused on stabilisation and evacuation, a forgiving preset for short sessions and custom mission settings or mod providers. Use simplified anatomy, individual wounds, blood loss, circulation, breathing, consciousness, fractures, pain, trauma and hearing damage. Consequences depend on injury location and severity. Keep the initial supply set small. Add detail when it changes play.

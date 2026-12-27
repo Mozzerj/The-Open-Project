@@ -1,5 +1,15 @@
 # Development handover · 27 December 2026
 
+**C08 · Six design choices accepted, implementation pending.** See
+[§6.3 of the master design](MASTER_DESIGN.md#63-equipment-pouches-and-interruptible-actions).
+The running build still uses the C07 defaults below. Start by preserving
+the range, replay, mod and LAN baselines. Check the Ctrl crouch and wheel
+paths in Windows input and World together. X already releases casualties
+and aborts work. Test that a release cannot also change stance. Verify
+click versus hold, focus loss, saved remaps and dynamically labelled prompts.
+Review the 80-tick shot lifetime, 12-tick minimum firing interval and
+one-shot input edges before extending the shared projectile path.
+
 **Owner direction after C06.** Retain the current kit as placeholder art.
 Use minimal geometry for functional work and leave final models to artists.
 
