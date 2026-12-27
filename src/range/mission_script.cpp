@@ -15,7 +15,7 @@ namespace {
 // Keep scheduling on the simulation clock. Startup handlers can register more
 // timers without mutating the set being dispatched during the current tick.
 constexpr char bootstrap[]=R"JS(
-((saved,initialTick,campaign,inspect,air,present) => {
+((saved,initialTick,campaign,inspect,air,present,driveVehicle) => {
   "use strict";
   for (const key of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"])
     delete globalThis[key];
@@ -116,7 +116,7 @@ constexpr char bootstrap[]=R"JS(
       return present(actor,speed,leader,gap,...points.flat());
     },
     camera(x,y,z,yaw,pitch) { return present(x,y,z,yaw,pitch); },
-    drive(pedal,steer,brake) { return present(pedal,steer,brake); },
+    drive(pedal,steer,brake,vehicle=0) { return driveVehicle(pedal,steer,brake,vehicle); },
     onStart(fn) { add(events,{type:"start",fn}); },
     onScore(fn) { add(events,{type:"score",fn}); },
     emitSmoke(x,y,z,type="smoke") {
@@ -250,6 +250,22 @@ struct MissionScript::Engine {
     std::vector<AirCommand>* pending{};
     PresentationInput* presentation{};
     MissionScript* orders{};
+    // Direct controls are scoped to the local presentation host. Never let
+    // the slot index select an out-of-range vehicle or bypass crew priority.
+    static JSValue driveVehicle(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
+        auto p=static_cast<Engine*>(JS_GetContextOpaque(ctx))->presentation;
+        if(!p || argc!=4) return JS_ThrowTypeError(ctx,"Requires a background mission update");
+        double v[4]{};
+        for(int i=0;i<4;++i)
+            if(!JS_IsNumber(argv[i]) || JS_ToFloat64(ctx,v+i,argv[i])<0 || !std::isfinite(v[i]))
+                return JS_ThrowRangeError(ctx,"Expected numeric drive controls");
+        if(v[3]<0 || v[3]>=p->vehicles.size() || std::floor(v[3])!=v[3])
+            return JS_ThrowRangeError(ctx,"Unknown background vehicle placement");
+        if((v[0]<0 && v[0]!=-1) || v[0]>1 || std::abs(v[1])>1 || v[2]<0 || v[2]>1)
+            return JS_ThrowRangeError(ctx,"Invalid pedal, steering or brake");
+        p->vehicles[size_t(v[3])]={float(v[0]),float(v[1]),float(v[2]),true};
+        return JS_TRUE;
+    }
     static JSValue present(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
         auto vm=static_cast<Engine*>(JS_GetContextOpaque(ctx));
         if(vm->orders && argc>=4 && argc<=132 && argc%2==0) {
@@ -274,21 +290,14 @@ struct MissionScript::Engine {
             return JS_UNDEFINED;
         }
         auto p=vm->presentation;
-        if(!p || (argc!=3 && argc!=5)) return JS_ThrowTypeError(ctx,"Requires a background mission update");
+        if(!p || argc!=5) return JS_ThrowTypeError(ctx,"Requires a background mission update");
         double v[5]{};
         for(int i=0;i<argc;++i)
             if(!JS_IsNumber(argv[i]) || JS_ToFloat64(ctx,v+i,argv[i])<0 || !std::isfinite(v[i]) || std::abs(v[i])>100000)
                 return JS_ThrowRangeError(ctx,"Expected finite presentation controls");
-        if(argc==3) {
-            if(!p->mounted) return JS_ThrowTypeError(ctx,"No vehicle in background mission");
-            if((v[0]<0 && v[0]!=-1) || v[0]>1 || std::abs(v[1])>1 || v[2]<0 || v[2]>1)
-                return JS_ThrowRangeError(ctx,"Invalid pedal, steering or brake");
-            p->manual=true; p->throttle=float(v[0]); p->steer=float(v[1]); p->brake=float(v[2]);
-        } else {
-            if(std::abs(v[4])>1.55) return JS_ThrowRangeError(ctx,"Invalid camera pitch");
-            p->x=float(v[0]); p->y=float(v[1]); p->z=float(v[2]);
-            p->yaw=float(v[3]); p->pitch=float(v[4]); p->cameraChanged=true;
-        }
+        if(std::abs(v[4])>1.55) return JS_ThrowRangeError(ctx,"Invalid camera pitch");
+        p->x=float(v[0]); p->y=float(v[1]); p->z=float(v[2]);
+        p->yaw=float(v[3]); p->pitch=float(v[4]); p->cameraChanged=true;
         return JS_TRUE;
     }
     static JSValue air(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
@@ -389,8 +398,9 @@ struct MissionScript::Engine {
         Value inspectFn{ctx,JS_NewCFunction(ctx,inspect,"vehiclePart",2)};
         Value airFn{ctx,JS_NewCFunction(ctx,air,"atmosphere",4)};
         Value presentFn{ctx,JS_NewCFunction(ctx,present,"presentation",5)};
-        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v,airFn.v,presentFn.v};
-        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,6,args);
+        Value driveFn{ctx,JS_NewCFunction(ctx,driveVehicle,"drive",4)};
+        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v,airFn.v,presentFn.v,driveFn.v};
+        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,7,args);
         if(JS_IsException(dispatch)) fail(program);
         Value module{ctx,JS_Eval(ctx,program.source.c_str(),program.source.size(),"main.js",JS_EVAL_TYPE_MODULE)};
         if(JS_IsException(module.v)) fail(program);

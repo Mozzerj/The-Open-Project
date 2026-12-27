@@ -8,14 +8,14 @@
 #include <array>
 
 namespace top::range {
-enum class Cue { shot, release, insert, click, thud, ring, step, blast, count };
+enum class Cue { shot, release, insert, click, thud, ring, step, blast, machineGun, count };
 constexpr int sampleRate=48000;
 using Clip=std::vector<std::int16_t>;
 
 // Build short mono samples once. The deterministic noise source is private
 // to synthesis so playback cannot advance simulation or scene state.
 inline Clip synthesize(Cue cue) {
-    Clip samples(cue==Cue::blast ? sampleRate*2 : cue==Cue::shot || cue==Cue::ring ? 33600 : 12000);
+    Clip samples(cue==Cue::blast ? sampleRate*2 : cue==Cue::shot || cue==Cue::ring ? 33600 : cue==Cue::machineGun ? 24000 : 12000);
     std::uint32_t seed=731u;
     float low=0,mid=0,previous=0;
     for (std::size_t i=0;i<samples.size();++i) {
@@ -36,6 +36,17 @@ inline Clip synthesize(Cue cue) {
             for (int delay:{2040,3984,7248})
                 if (i>=std::size_t(delay)) v+=.16f*samples[i-delay]/16384.f;
             break;
+        case Cue::machineGun: {
+            // Compact belt-fed report. A sharp transient, falling pressure
+            // pulse and diffuse return overlap across successive shots.
+            float pulse=std::sin(6.2831853f*(76*t+1.1f*(1-decay(110))));
+            v=(1.15f*n+.52f*high)*decay(265)+(.98f*pulse+2.8f*mid)*decay(52)
+                +(.42f*mid+2.15f*low)*decay(11);
+            if(t>.032f) v+=.26f*high*std::exp(-240*(t-.032f));
+            for(int lag:{1531,3317,5879})
+                if(int(i)>lag) v+=.13f*samples[i-lag]/16384.f;
+            break;
+        }
         case Cue::ring:
             v=.8f*n*decay(110)+(.36f*tone(917)+.21f*tone(1543)+.12f*tone(2417))*decay(8);
             break;
@@ -128,7 +139,7 @@ public:
     std::size_t droppedVoices() const { return dropped; }
     void clear() { voices={}; }
     bool start(Cue cue,float level,Vec source,const Player& listener,float extraPath=0,float pitch=1) {
-        level*=assets().levels.at(size_t(cue));
+        level*=assets().levels.at(size_t(cue==Cue::machineGun ? Cue::shot : cue));
         for (auto& v:voices) if (!v.active) {
             float path=distanceTo(source-listener.camera())+extraPath;
             v={true,cue,source,level,-int(path*sampleRate/343.f),spatialise(listener,source,level)};

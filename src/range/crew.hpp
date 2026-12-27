@@ -427,13 +427,15 @@ struct CrewStep {
             one.prepare(in,index,busy);
             controls[i]=one.pedals;
         }
-        if(camera && camera->manual && !physics.truck.driving.owner) {
-            auto& d=controls.front();
+        if(camera) for(size_t i=0;i<controls.size();++i) {
+            const auto& input=camera->vehicles.at(i);
+            if(!input.active || physics.at(i).driving.owner) continue;
+            auto& d=controls[i];
             d.ignition=d.parking=tick==0;
-            d.reverse=camera->throttle<0;
-            d.throttle=std::max(0.f,camera->throttle);
-            d.steer=camera->steer;
-            d.brake=camera->brake;
+            d.reverse=input.throttle<0;
+            d.throttle=std::max(0.f,input.throttle);
+            d.steer=input.steer;
+            d.brake=input.brake;
         }
         if(!camera && !player.aboard()) obstacles.push_back({player.feet-Vec{.31f,0,.31f},player.feet+Vec{.31f,player.eye+.12f,.31f}});
         for(auto& b:actors.view().bodies) if(!actors.motion(b.host).aboard()) obstacles.push_back(b.hull);

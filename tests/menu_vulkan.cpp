@@ -119,7 +119,7 @@ int main(int argc,char** argv) try {
         check(!strike.fx.bursts.empty(),"No armour sparks");
         auto stopped=s.prop().body.pose;
         auto wheel=s.prop().wheels.front().pose;
-        check(stopped.o.z<-10 && s.state->cameraHost->brake>0 && s.spec.art.track->edge(stopped.o.x,stopped.o.z)<.5f,"Brake in ruts");
+        check(stopped.o.z<-10 && s.state->cameraHost->vehicles[0].brake>0 && s.spec.art.track->edge(stopped.o.x,stopped.o.z)<.5f,"Brake in ruts");
         auto moving=s.frame(12);
         check(moving.rigidRevision!=strike.rigidRevision && s.prop().body.pose.o.z>stopped.o.z && s.prop().wheels.front().pose!=wheel,"Reverse");
         auto end=s.frame(19);

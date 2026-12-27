@@ -23,13 +23,11 @@ Compile backgrounds as local missions with the same public packages,
 world builders, mission scripting runtime, environment, vehicle solver and
 projectile queries as gameplay. Run live at a default 60 FPS render target with normal fixed simulation ticks. Stream actual maps around the camera. Share roster, crew, route and convoy orders with playable missions. Suspend hidden scenes and retire them before launch. Never record or cache replays for menu use.
 Keep backgrounds out of Play, multiplayer, campaigns and persistent state. The first [live composition](MENU_SCENES.md) is Winter Ambush.
-Use a fixed roadside view of a blue-grey winter night. The carrier passes
-from behind the camera towards the bend under headlights. A distant white
-flare lights the forest. Short bursts strike and miss the armour. The carrier
-brakes and reverses past the camera. Author driving inputs, timing, sound and
-effect bindings in the public package system. Record the gameplay vehicle
-solver against the scene road once during local preparation. Release physics
-before playback and reuse the recorded chassis and wheel transforms.
+Winter Convoy looks down the snowy track from behind two BTRs travelling
+forward. There is no infantry or withdrawal. Fire from an off-screen
+PKM-style source uses the normal live projectile system and spatial audio.
+Winter Ambush retains its single-carrier retreat. Author driving inputs,
+timing, sound and effect bindings in the public package system.
 
 ## 1. Game and priorities
 

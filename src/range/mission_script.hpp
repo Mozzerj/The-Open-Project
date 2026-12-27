@@ -10,9 +10,15 @@
 namespace top::range {
 // A live camera host grants these controls for one mission dispatch only.
 struct PresentationInput {
-    bool mounted{},cameraChanged{},manual{};
+    struct Pedals {
+        float throttle{},steer{},brake{};
+        bool active{};
+        bool operator==(const Pedals&) const = default;
+    };
+    std::vector<Pedals> vehicles;
+    bool cameraChanged{};
     bool operator==(const PresentationInput&) const = default;
-    float throttle{},steer{},brake=1,x{},y{},z{},yaw{},pitch{};
+    float x{},y{},z{},yaw{},pitch{};
 };
 inline constexpr size_t maxProgressBytes=256*1024;
 struct MissionProgram {

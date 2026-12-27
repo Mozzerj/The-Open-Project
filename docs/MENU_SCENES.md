@@ -3,10 +3,12 @@
 ## Winter Convoy
 
 Winter Convoy is the default after building the game. The Bothnia
-package defines a 22-second scene on Meridia. Its [manifest](authoring/bothnia/package.json)
+package defines a 13-second scene on Meridia. Its [manifest](authoring/bothnia/package.json)
 inherits a map and the public background preset. Its [script](../assets/scripts/winter_convoy.js)
-places nine crew in two carriers and a utility vehicle, orders three foot
-patrols and reverses the convoy after incoming fire. Both stock examples use
+drives two uncrewed carriers away from a fixed rear camera. Four bursts
+from one off-screen PKM-style source alternate between vehicles. The
+synthesised report uses the ordinary shot volume, distance and echo path.
+Every third bullet starting with the first carries a visible tracer. Both stock examples use
 the threshold hull damage provider to keep the vehicles mobile. Select
 `provider.vehicle_damage` = `components` to let individual parts fail.
 
@@ -88,8 +90,9 @@ the camera and driver. The source files are never converted in place.
   timers. Legacy `record_s` and `still_s` no longer control live playback.
 - Set `mission.camera(x,y,z,yaw,pitch)` on start. Coordinates are metres,
   angles are radians. A later call cuts to the new pose. For a vehicle
-  without a driver use `mission.drive(pedal,steering,brake)` at start and
-  on changes. Use 0–1 throttle or −1 for reverse, −1 to 1 steering and
+  without a driver use `mission.drive(pedal,steering,brake,vehicle=0)` at start and
+  on changes. The optional fourth argument is the zero-based placement
+  index. Occupied driving controls take priority. Use 0–1 throttle or −1 for reverse, −1 to 1 steering and
   0–1 brake. Camera and direct drive require a background host.
 - Optional track.light, track.lamps, track.motor and track.wind use seconds
   and a fraction. Start at zero and increase up to 64 keys. The older
@@ -140,7 +143,10 @@ These fields use the same catalogue compiler as the stock scene.
   Its shadow direction is parallel across the shot. Actual light falloff
   uses position and range. This is a distant-light approximation.
 - Each burst.* links a scene_burst. Use world x, y, z for the source,
-  speed_mps for travel and a streak emitter for the tracer. Set tick to the
+  speed_mps for travel and a streak emitter for the tracer. Choose
+  `report` of `rifle` (default) or `machine_gun`. Set `tracer_every`
+  from 1 to 32 for the spacing between tracers. The default is 1.
+  Non-tracer rounds still collide and cause damage. Set tick to the
   first launch and interval_ticks to the spacing. Both use 100 ticks/s.
   Optional vehicle selects a zero-based fleet index. Each XYZ triple in aim is a vehicle-local target in metres. Positive Z
   points forward. The regular projectile integrator tests the vehicle and road

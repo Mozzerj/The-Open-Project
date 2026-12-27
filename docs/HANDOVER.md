@@ -1,5 +1,12 @@
 # Development handover · 27 December 2026
 
+**Winter Convoy rear view.** The default 13-second Meridia loop now runs two
+BTR-80s under forward drive with no infantry. The background script selects
+each vehicle by placement index. Four off-screen bursts use the shared
+projectile system and a synthesised spatial machine-gun report. The live
+convoy test checks 28 rounds, movement, audio and reset. A separate fixture
+keeps the AI crew and braking checks. Verify the mix on Windows speakers.
+
 **Winter Convoy default.** The package supplies assets/default-background.txt.
 Home reports loading and disabled playback. The Windows shell reports the
 failed step and original error once per attempt, then leaves the menu usable.
@@ -15,7 +22,7 @@ both handover directions. Both backgrounds passed offscreen Vulkan checks
 with a 1 MiB stack limit, including the convoy wrap. Confirm native Windows
 startup separately. The reported process exit has no Windows crash trace yet.
 
-**Live menu missions.** The local host now runs the ordinary RangeState and
+**Live menu missions (original baseline).** The local host now runs the ordinary RangeState and
 QuickJS mission at 100 Hz. The default render rate is 60 FPS. Saved settings
 win. The Bothnia package supplies Winter Convoy alongside Winter Ambush.
 Build the game normally to include the baked Meridia survey. Choose Winter

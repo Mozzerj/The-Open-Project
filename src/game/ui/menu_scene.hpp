@@ -133,7 +133,7 @@ struct Scene {
         auto& world=stage->world;
         state=std::make_unique<RangeState>(nullptr,world.casualty);
         state->initialise(world);
-        state->cameraHost.emplace().mounted=world.vehicles;
+        state->cameraHost.emplace().vehicles.resize(state->vehicles.size());
         state->script.advance(*world.script,state->scriptInput());
         state->scriptReady=true;
         content::check(state->cameraHost->cameraChanged,"Call mission.camera on start");
@@ -211,10 +211,13 @@ struct Scene {
         auto& fx=events.effects.update(s.contacts.view(),&stage->world.terrain,flow,s.objects,primary,fleet.others);
         drawAir(fx,s.contacts.view(),eye,flow,primary,fleet.others);
         s.flight.streaks([&](const Streak& r){fx.luminous(r.tip,r.segment,spec.art.emitters.round(r.profile),r.fade);});
-        if(primary && power>0 && spec.rear && spec.rear->enabled)
+        if(power>0 && spec.rear && spec.rear->enabled) for(size_t i=0;i<fleet.size();++i) {
+            const auto& v=fleet.at(i);
+            if(!v.running || (i && spec.art.fleet[i-1].vehicle!=spec.art.vehicle)) continue;
             for(float sign:{-1.f,1.f})
-                fx.luminous(prop().body.pose.point({sign*spec.tail.x,spec.tail.y,spec.tail.z}),{},
-                            *spec.rear,power*std::lerp(1.f,spec.brakeGain,s.cameraHost->brake));
+                fx.luminous(v.body.pose.point({sign*spec.tail.x,spec.tail.y,spec.tail.z}),{},
+                            *spec.rear,power*std::lerp(1.f,spec.brakeGain,s.cameraHost->vehicles[i].brake));
+        }
         if(s.soil.weather.layout) fx.snowfall(s.soil.weather,eye,int(s.contacts.tick),spec.flakes);
         else fx.ambientSnow(view,t,spec.duration,spec.flakes);
         if(primary && primary->running) for(int i=0;i<24;++i) {

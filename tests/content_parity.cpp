@@ -177,9 +177,9 @@ int main() {
         backdrop::Scene parked({library,"copy.park"});
         {BindingScope scope(parked.pin); parked.frame(8.5f);}
         check(parked.prop().body.pose.o.z>8 && parked.view.camera().x==2,"Package override ignored");
-        for(auto code:{"mission.drive(2,0,0)","mission.drive(0,0,-1)","mission.camera(0,0,0,0,8)","mission.seat(-1,0,0)","mission.vehicleRoute(1,[],3)","mission.vehicleRoute(1,[[0,0]],3,1)"}) {
+        for(auto code:{"mission.drive(1,0,0,1)","mission.drive(1,0,0,-1)","mission.drive(2,0,0)","mission.drive(0,0,-1)","mission.camera(0,0,0,0,8)","mission.seat(-1,0,0)","mission.vehicleRoute(1,[],3)","mission.vehicleRoute(1,[[0,0]],3,1)"}) {
             PresentationInput target{};
-            target.mounted=true;
+            target.vehicles.resize(1);
             bool rejected=false;
             try {
                 MissionScript vm;
