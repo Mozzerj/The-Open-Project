@@ -11,27 +11,57 @@ class Effects {
         bool blast;
         std::vector<Particle> particles;
     };
-    struct Mark { Vec point; std::int64_t tick; };
+    struct Mark {
+        Vec point,normal,tint;
+        ContactFace face;
+        std::int64_t tick;
+        float size;
+        unsigned cell;
+    };
+    // A bounded set of 8 m buckets. Evict the oldest mark locally before
+    // touching other areas. Hash collisions only shorten cosmetic retention.
+    std::array<unsigned,1024> occupancy{};
+    void stamp(const Impact& hit,Vec n,const Reaction& a,const Reactions& rules) {
+        unsigned cell=(unsigned(int(std::floor(hit.point.x/8)))*7919u ^
+                       unsigned(int(std::floor(hit.point.z/8)))*104729u)%occupancy.size();
+        Mark m{hit.point,n,a.tint,hit.face,hit.born,a.mark,cell};
+        bool full=occupancy[cell]>=unsigned(rules.cellLimit);
+        if(full || marks.size()>=unsigned(rules.capacity)) {
+            Mark* oldest=nullptr;
+            for(auto& old:marks) if((!full || old.cell==cell) && (!oldest || old.tick<oldest->tick)) oldest=&old;
+            --occupancy[oldest->cell];
+            *oldest=m;
+        } else marks.push_back(m);
+        ++occupancy[cell];
+    }
     std::vector<Mark> marks;
     ContactReader reader;
     std::vector<Instance> active;
     EffectFrame frame;
     std::int64_t last{};
 public:
-    EffectFrame& update(ContactView log,const Terrain* terrain=nullptr,Vec wind={.94f,0,.21f}) {
+    EffectFrame& update(ContactView log,const Terrain* terrain=nullptr,Vec wind={.94f,0,.21f},
+                        ObjectView objects={},const Truck* primary=nullptr,std::span<const Truck> others={}) {
         const auto& set=assets().emitters;
         const auto& sparks=set.sparks;
-        if(reader.changed(log)) { active.clear(); frame.bursts.clear(); marks.clear(); frame.overflow=0; }
+        const auto& rules=set.impacts;
+        frame.wind=wind;
+        if(reader.changed(log) || log.tick<last) { active.clear(); frame.bursts.clear(); frame.debris.clear(); marks.clear(); occupancy={}; frame.overflow=0; }
         frame.particles.clear();
         frame.lights.clear();
         frame.clock=float(log.tick&65535);
         // Preserve full tick age across log jumps. Compact only expired entries.
-        if(log.tick<last || log.tick-last>=65536) frame.bursts.clear();
+        if(log.tick<last || log.tick-last>=65536) { frame.bursts.clear(); frame.debris.clear(); }
         last=log.tick;
         std::erase_if(frame.bursts,[&](auto& b){
             return ((int(frame.clock)-int(b.style.y))&65535)>=sparks.duration+sparks.delay;
         });
-        std::erase_if(marks,[&](auto& m){return log.tick-m.tick>=90;});
+        std::erase_if(frame.debris,[&](auto& b){return ((int(frame.clock)-int(b.style.y))&65535)>=120;});
+        std::erase_if(marks,[&](auto& m){
+            if(log.tick-m.tick<rules.lifetime) return false;
+            --occupancy[m.cell];
+            return true;
+        });
         auto arrivals=reader.read(log);
         auto ordinal=log.endSequence()-arrivals.size();
         for(const Impact& hit:arrivals) {
@@ -39,30 +69,70 @@ public:
             auto response=responseFor(hit);
             bool blast=response==Response::blast;
             auto elapsed=log.tick-hit.born;
-            if(response==Response::body || (response!=Response::metal && elapsed>=(blast ? 600 : 120))) continue;
+            if((response==Response::body && !hit.face.host) || elapsed<0 || elapsed>=(blast?600:std::max({120,rules.lifetime,sparks.duration+sparks.delay}))) continue;
             Vec v=hit.incident;
             if(blast) v.y=0;
             float speed=std::sqrt(length2(v.x,v.z)+v.y*v.y);
             Vec outward=speed>.001f ? v*(-1.f/speed) : Vec{0,0,1};
-            if(response==Response::metal) {
-                auto age=log.tick-hit.born;
+            if(!blast) {
+                const auto& a=reactionFor(hit,rules);
                 Vec n=infantry::length(hit.normal)>.01f?infantry::unit(hit.normal):outward;
-                if(age<90 && marks.size()<std::size_t(set.burstLimit)) marks.push_back({hit.point+n*.012f,hit.born});
-                if(!sparks.enabled || !set.sparkCount || age>=sparks.duration+sparks.delay) continue;
+                if(a.mark>0 && elapsed<rules.lifetime) stamp(hit,n,a,rules);
+                bool spray=elapsed<120 && ((rules.clouds && a.cloud>0) || (rules.chips && a.chip>0));
+                bool hot=a.sparks && sparks.enabled && set.sparkCount && elapsed<sparks.duration+sparks.delay;
+                if(!spray && !hot) continue;
+                float floor=terrain?terrain->ground(hit.point.x,hit.point.z):0;
+                // Ground impacts can use the actual deformed contact directly.
+                if(!hit.face.host && n.y>.45f && std::abs(floor-hit.point.y)<.5f) floor=hit.point.y;
+                float birth=float(hit.born&65535);
+                float energy=speed>0?saturate(speed/420.f):1.f;
+                if(spray) {
+                    if(frame.debris.size()>=unsigned(set.burstLimit)) ++frame.overflow;
+                    else {
+                        // Quantised shape (8), restitution (8), launch speed (8)
+                        // fit exactly in the existing float instance attribute.
+                        unsigned shape=unsigned(std::round(a.stretch*25)) |
+                            (unsigned(std::round(a.bounce*255))<<8) |
+                            (unsigned(std::round(a.speed*(.45f+.55f*energy)*12))<<16);
+                        frame.debris.push_back({hit.point+n*.012f,n,a.tint,
+                            {a.cloud*assets().sizeScale,a.chip*assets().sizeScale,float(shape)},
+                            {16.f+float(key&0x7fffff),birth,std::min(floor,hit.point.y)}});
+                    }
+                }
+                if(!hot) continue;
                 if(frame.bursts.size()>=std::size_t(set.burstLimit)) { ++frame.overflow; continue; }
                 Vec reflected=n*(2*infantry::dot(n,outward))-outward;
-                float floor=terrain?terrain->ground(hit.point.x,hit.point.z):0;
                 frame.bursts.push_back({hit.point+n*.012f,n,reflected,
-                    {floor,wind.x,wind.z},{-1.f-float(key&0xffffff),float(hit.born&65535),speed>0?saturate(speed/420.f):1.f}});
+                    {floor,wind.x,wind.z},{-1.f-float(key&0xffffff),birth,energy}});
                 continue;
             }
-            auto& e=active.emplace_back(Instance{hit.point+outward*.38f,hit.born,hit.born,blast,{}});
-            ParticleSource source(key);
-            if(blast) source.blast(e.particles,hit.point,outward);
-            else source.impact(e.particles,hit.point,outward);
+            auto& e=active.emplace_back(Instance{hit.point+outward*.38f,hit.born,hit.born,true,{}});
+            ParticleSource(key).blast(e.particles,hit.point,outward);
         }
-        for(auto& m:marks)
-            frame.particles.push_back({m.point,{},{},{.032f,.032f,saturate((90-(log.tick-m.tick))/56.f)},{7,0,0}});
+        for(auto& m:marks) {
+            Vec p=m.point,n=m.normal;
+            auto& face=m.face;
+            if(face.host) {
+                infantry::Frame f;
+                if(face.host<0) {
+                    auto i=unsigned(-(face.host+1));
+                    if(i>=objects.size()) continue;
+                    f=objects[i].frame();
+                } else {
+                    auto v=primary;
+                    if(!v || v->host!=face.host) {
+                        v=nullptr;
+                        for(auto& t:others) if(t.host==face.host) { v=&t; break; }
+                    }
+                    if(!v || unsigned(face.part)>=v->spec().damage.zones.size()) continue;
+                    f=v->impactFrame(face.part);
+                }
+                p=f.point(face.local);
+                n=f.x*face.axis.x+f.y*face.axis.y+f.z*face.axis.z;
+            }
+            float fade=assets().opacityScale*saturate(float(rules.lifetime-(log.tick-m.tick))/std::min(100,rules.lifetime));
+            frame.particles.push_back({p+n*.003f,m.tint,n,{m.size*assets().sizeScale,m.size*assets().sizeScale,fade},{13,0,0}});
+        }
         for(auto& b:frame.bursts) {
             int age=((int(frame.clock)-int(b.style.y))&65535)-sparks.delay;
             if(age>=0 && age<4) frame.illuminate(b.point,sparks,(1-age*.25f)*b.style.z);

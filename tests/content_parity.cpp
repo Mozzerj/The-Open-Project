@@ -51,7 +51,8 @@ int main() {
             "launch":{"kind":"flare_launch","emitter":"copy.green","tick":50,
                        "position_x":0,"position_y":5,"position_z":0,"velocity_x":0,"velocity_y":10,"velocity_z":0},
             "chips":{"preset":"core.metal_sparks","count":12},
-            "effects":{"preset":"core.impacts","sparks":"copy.chips"},
+            "powder":{"preset":"core.impact_snow","cloud_m":0.51,"pitch":1.9},
+            "effects":{"preset":"core.impacts","sparks":"copy.chips","material.snow":"copy.powder"},
             "group":{"preset":"core.grid","roster":"copy.team","flare.test":"copy.launch","effects":"copy.effects"},
             "convoy":{"preset":"core.grid_world","vehicle.02.definition":"core.utility",
                       "vehicle.02.x":1,"vehicle.02.z":32},
@@ -156,6 +157,8 @@ int main() {
         auto& group=library.missions.at("copy.group");
         BindingScope setup(group.resolve());
         check(assets().emitters.sparkCount==12,"Mod burst count");
+        auto& snow=assets().emitters.impacts.rows[int(Skin::snow)];
+        check(snow.cloud==.51f && snow.pitch==1.9f && snow.chip==.025f,"Inherited material response");
         Contacts log;
         Effects fx;
         check(fx.update(log.view()).particles.empty(),"Premature flare");
@@ -170,6 +173,47 @@ int main() {
               joined.update(log.view()).particles==snapshot,"Join reconstructed different trail");
         log.tick=150;
         check(fx.update(log.view()).particles.empty() && at.lights.empty(),"Flare did not burn out");
+        auto climate=std::make_shared<WeatherLayout>();
+        climate->side=1; climate->half=10; climate->regions.resize(1);
+        Soil soil;
+        soil.area.surfaces={SurfaceType::dirt};
+        soil.area.columns=soil.area.rows=1;
+        soil.weather.begin(climate);
+        auto& w=soil.weather.cells.front();
+        auto exposed=[&]{return soil.impactSkin({1,0,1},assets().emitters.impacts);};
+        w.soil=0;
+        check(exposed()==Skin::soil,"Dry soil");
+        w.soil=climate->capacity;
+        check(exposed()==Skin::mud,"Saturated soil");
+        w.ice=5;
+        check(exposed()==Skin::ice,"Frozen film");
+        w.pond=5;
+        check(exposed()==Skin::water,"Standing water");
+        w.snow=3;
+        check(exposed()==Skin::snow,"Snow hides underlying material");
+        log.reset();
+        for(unsigned i=1;i<std::size(skinNames);++i)
+            log.add({float(i),0,0},Surface::ordinary,0,{0,-300,0},{0,1,0},{Skin(i)});
+        auto& all=fx.update(log.view());
+        check(all.bursts.size()==2 && all.debris.size()==20 && all.particles.size()==18,"Material dispatch");
+        check(all.debris[int(Skin::snow)-1].extent.x==.51f,"Mod cloud size");
+        log.reset();
+        for(int i=0;i<120;++i) log.add({},Surface::ordinary);
+        check(fx.update(log.view()).particles.size()==32,"Local mark limit");
+        log.tick=200;
+        check(fx.update(log.view()).debris.empty() && all.particles.size()==32,"Independent retention");
+        log.tick=9000;
+        check(fx.update(log.view()).particles.empty(),"Mark expiry");
+        log.reset();
+        PhysicalObject door{};
+        ContactFace face{Skin::wood};
+        face.attach(-1,0,door.frame(),{1,0,0},{1,0,0});
+        log.add({1,0,0},Surface::ordinary,0,{-1,0,0},{1,0,0},face);
+        door.yaw=1.57f;
+        auto& attached=fx.update(log.view(),nullptr,{},ObjectView(&door,1));
+        check(attached.particles.size()==1 && attached.particles[0].velocity==door.frame().x &&
+              infantry::length(attached.particles[0].point-door.frame().x)<.004f,"Rotated surface mark");
+        check(fx.update(log.view()).particles.empty(),"Missing object must hide attached marks");
     }
     {
         auto& m=library.missions.at("copy.fleet");

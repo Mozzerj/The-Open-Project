@@ -35,8 +35,8 @@ public:
         tick=0;
         ++resets;
     }
-    void add(Vec at,Surface surface,PersistentId soldierId=0,Vec incident={},Vec normal={}) {
-        append({at,surface,soldierId,tick,incident,normal});
+    void add(Vec at,Surface surface,PersistentId soldierId=0,Vec incident={},Vec normal={},ContactFace face={}) {
+        append({at,surface,soldierId,tick,incident,normal,face});
     }
     void append(Impact hit) {
         if(total()==UINT64_MAX) throw std::overflow_error("Impact sequence exhausted");

@@ -387,7 +387,13 @@ function build(){
     const grid=!["tree","vegetation","surfaces"].includes(kind) && !(kind==="vehicle"&&edit.entry==="walk") &&
       !(kind==="world"&&["finland","island"].includes(edit.layout));
     const mission=d.play={preset:grid?links.grid:links.island,name};
-    if(kind==="emitter"){
+    if(kind==="impact_material"){
+      const effects=resolve(local(links.impacts));
+      const role=Object.keys(effects).find(k=>k.startsWith("material.") && effects[k]===namespace+key);
+      assert(role,"Select an impact role from the effects preset");
+      d.effects={preset:links.impacts,[role]:ref};
+      mission.effects=ns+".effects";
+    } else if(kind==="emitter"){
       if(edit.shape==="flare"){
         d.launch={kind:"flare_launch",emitter:ref,tick:200,position_x:0,position_y:4,position_z:6,
                   velocity_x:0,velocity_y:4,velocity_z:0};

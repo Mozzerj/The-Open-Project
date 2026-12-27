@@ -2,7 +2,7 @@
 // Node executes the shipped editor logic against lightweight form controls and the stock presets.
 // Optional Node check. Exercise the actual offline editor logic without a browser.
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
-const source=fs.readFileSync("tools/Creator.html","utf8").split("<script>")[1].split("</script>")[0];
+const source=fs.readFileSync("tools/Creator.html","utf8").split("<script>").find(section=>section.includes("/*PRESETS*/")).split("</script>")[0];
 const manifest=JSON.parse(fs.readFileSync("assets/package.json"));
 const elements=new Map();
 class Element {
@@ -43,6 +43,11 @@ for(const key of keys){
     assert.equal(p.definitions.asset.preset,"core."+key);
     output(p);
 }
+choose("impact_snow");
+run('edit.cloud_m=.51;update()');
+assert.equal(read().definitions.asset.cloud_m,.51);
+assert.equal(read().definitions.effects["material.snow"],"test_impact_snow.asset");
+assert.equal(read().definitions.play.effects,"test_impact_snow.effects");
 choose("helicopter");
 run('$("author").value="tail_demo";$("kind").value="rotor";$("partName").value="tail";add()');
 assert.match(run("inspect()"),/tail   218.8/);

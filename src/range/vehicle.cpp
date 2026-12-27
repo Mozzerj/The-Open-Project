@@ -706,6 +706,7 @@ struct RigidWorld {
         RefConst<Shape> shell;
         Ref<WheelContacts> tester;
         std::vector<Body*> pieces;
+        std::vector<unsigned char> settled;
         Ref<TwoBodyConstraint> cable;
         Body *endA{},*endB{};
         bool bar{},deck{};
@@ -724,6 +725,7 @@ struct RigidWorld {
                     api.DestroyBody(id);
                 }
                 pieces.clear();
+                settled.clear();
                 tester->absent.assign(spec->count,false);
                 rebuild(v);
                 kg=0;
@@ -758,6 +760,7 @@ struct RigidWorld {
                 b->SetLinearVelocityClamped(j(part.body.velocity));
                 b->SetAngularVelocityClamped(j(part.body.spin));
                 pieces.push_back(b);
+                settled.push_back(0);
             }
             rebuild(v);
             kg=0;
@@ -1117,6 +1120,11 @@ struct RigidWorld {
         void readback(Truck& v) {
             for(size_t i=0;i<pieces.size();++i) {
                 auto& b=*pieces[i];
+                // Publish the final sleeping pose once. Any external wake
+                // resumes readback without removing the body from collisions.
+                bool asleep=!b.IsActive();
+                if(asleep && settled[i]) continue;
+                settled[i]=asleep;
                 auto transform=b.GetWorldTransform();
                 if(spec->damage.zones[v.loose[i].root].kind=="wheel")
                     transform=transform*Mat44::sRotationZ(-.5f*JPH_PI);

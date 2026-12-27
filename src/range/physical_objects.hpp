@@ -1,7 +1,7 @@
 // World queries and object physics share these boxes so reach, obstruction and contact agree.
 // Vector maths transforms between local and world space. Capability flags constrain available actions.
 #pragma once
-#include "animation.hpp"
+#include "impact_material.hpp"
 #include <span>
 #include <vector>
 
@@ -24,6 +24,7 @@ struct PhysicalObject {
     bool secured{};
     bool latched{},locked{},driving{},sleeping{},lowering{};
     unsigned revision{};
+    Skin skin{};
     bool operator==(const PhysicalObject&) const = default;
     bool has(Capability c) const { return (flags&c)!=0; }
     infantry::Frame frame() const { return infantry::Frame{center}.turn(yaw); }

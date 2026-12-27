@@ -48,6 +48,14 @@ struct Packet {
         if(i<0 || i>int(last)) throw Invalid{};
         value=E(i);
     }
+    void contactFace(ContactFace& f) {
+        enumeration(f.skin,Skin::vegetation);
+        field(f.host);
+        if(f.host) {
+            fields(f.part,f.local,f.axis);
+            if(f.part<0 || infantry::length(f.axis)>1.01f) throw Invalid{};
+        }
+    }
     // Late join uses the current separated bodies. Never disclose private
     // reservoir levels or internal damage to an outside observer.
     void damage(Truck& v,bool crew) {
@@ -184,7 +192,8 @@ struct Packet {
         for(int i=0;i<n;++i) {
             Impact hit=reading ? Impact{} : log.entries[sent-log.first];
             fields(hit.point,hit.soldierId,hit.born,hit.incident,hit.normal);
-            enumeration(hit.surface,Surface::crate);
+            enumeration(hit.surface,Surface::timber);
+            contactFace(hit.face);
             if(reading) log.append(hit);
             ++sent;
         }

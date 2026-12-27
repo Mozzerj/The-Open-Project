@@ -17,7 +17,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-12");
+    add("top-lan-13");
     if(*vehicleModel()) add(vehicleModel());
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
@@ -438,7 +438,8 @@ public:
                     } else if(type==2) {
                         Impact impact;
                         p.fields(impact.point,impact.born,impact.normal);
-                        p.enumeration(impact.surface,Surface::crate);
+                        p.enumeration(impact.surface,Surface::timber);
+                        p.contactFace(impact.face);
                         if(sequence+30>=latest && sequence>=permissions) state.contacts.append(impact);
                     } else if(type==10) {
                         if(sequence<=streakSequence || sequence<permissions || sequence+interval<latest) return;
@@ -580,7 +581,7 @@ public:
                 });
                 if(++peer.age>500) throw Invalid{};
             } catch(Invalid&) {
-                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 12 / content",false);
+                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 13 / content",false);
                 revoke(peer);
                 it=peers.erase(it);
                 continue;
@@ -748,7 +749,8 @@ public:
             out.fields(peer.acknowledged,peer.permissions,peer.stockVersion,renew);
             bool delta=peer.history.encode(out,image);
             bool reliable=renew || !delta || out.words.size()>300;
-            if(reliable?deliver(out):send(h,out,false,1)) {
+            bool published=reliable?deliver(out):send(h,out,false,1);
+            if(published) {
                 peer.history.remember(tick,image);
                 peer.initial=false;
                 std::swap(currentView,peer.view);
@@ -796,7 +798,16 @@ public:
                 if(!clear(hit.point)) continue;
                 auto effect=message(2);
                 effect.fields(hit.point,hit.born,hit.normal);
-                effect.enumeration(hit.surface,Surface::crate);
+                effect.enumeration(hit.surface,Surface::timber);
+                auto face=hit.face;
+                // Do not expose an object identity through a position-only grant.
+                auto granted=[&](const Audience& view) {
+                    auto& levels=face.host<0?view.objects:view.cars;
+                    auto index=face.host<0?unsigned(-(face.host+1)):unsigned(face.host-Truck::id);
+                    return index<levels.size() && levels[index]>=Detail::exterior;
+                };
+                if(face.host && (!published || !granted(peer.view))) face.host=0;
+                effect.contactFace(face);
                 send(h,effect,false,1);
             }
             // Load collision around the recipient first. The second sweep

@@ -2,6 +2,26 @@
   "id": "core",
   "version": "1",
   "authoring": {
+    "impact_steel": "core.impact_steel",
+    "impact_aluminium": "core.impact_aluminium",
+    "impact_painted": "core.impact_painted",
+    "impact_concrete": "core.impact_concrete",
+    "impact_brick": "core.impact_brick",
+    "impact_plaster": "core.impact_plaster",
+    "impact_wood": "core.impact_wood",
+    "impact_glass": "core.impact_glass",
+    "impact_rubber": "core.impact_rubber",
+    "impact_fabric": "core.impact_fabric",
+    "impact_plastic": "core.impact_plastic",
+    "impact_rock": "core.impact_rock",
+    "impact_gravel": "core.impact_gravel",
+    "impact_sand": "core.impact_sand",
+    "impact_soil": "core.impact_soil",
+    "impact_mud": "core.impact_mud",
+    "impact_snow": "core.impact_snow",
+    "impact_ice": "core.impact_ice",
+    "impact_water": "core.impact_water",
+    "impact_vegetation": "core.impact_vegetation",
     "helmet": "core.helmet",
     "signal": "core.signal", "illumination": "core.illumination", "aircraft_flare": "core.aircraft_flare",
     "tracer": "core.tracer", "trace_light": "core.trace_light", "metal_sparks": "core.metal_sparks", "impacts": "core.impacts",
@@ -1471,6 +1491,7 @@
       "part.wheel5.parking": true
     },
     "door0": {
+      "impact": "wood",
       "kind": "object",
       "kg": 27,
       "flags": "hinged",
@@ -1487,6 +1508,7 @@
       "latched": true
     },
     "door1": {
+      "impact": "painted",
       "kind": "object",
       "kg": 27,
       "flags": "hinged",
@@ -1503,6 +1525,7 @@
       "latched": false
     },
     "door2": {
+      "impact": "wood",
       "kind": "object",
       "kg": 27,
       "flags": "hinged",
@@ -1519,6 +1542,7 @@
       "latched": true
     },
     "load0": {
+      "impact": "wood",
       "kind": "object",
       "kg": 13,
       "flags": "movable pushable pullable portable graspable droppable two_hands",
@@ -1531,6 +1555,7 @@
       "hz": 0.26
     },
     "load1": {
+      "impact": "plastic",
       "kind": "object",
       "kg": 2,
       "flags": "movable pushable pullable portable graspable droppable throwable",
@@ -1544,6 +1569,7 @@
       "support": "load0"
     },
     "load2": {
+      "impact": "rubber",
       "kind": "object",
       "kg": 2,
       "flags": "movable pushable pullable portable graspable droppable throwable",
@@ -1556,6 +1582,7 @@
       "hz": 0.105
     },
     "load3": {
+      "impact": "painted",
       "kind": "object",
       "kg": 42,
       "flags": "movable pushable pullable two_hands",
@@ -1568,6 +1595,7 @@
       "hz": 0.35
     },
     "load4": {
+      "impact": "wood",
       "kind": "object",
       "kg": 13,
       "flags": "movable pushable pullable portable graspable droppable two_hands",
@@ -1706,7 +1734,49 @@
       "preset":"core.signal", "duration_ticks":310, "green":0.65, "blue":0.32,
       "radiance":42, "radius_m":0.135, "drag":1.2, "trail_samples":26, "interval_s":0.034
     },
+    "impact_steel": {"kind":"impact_material","red":0.522,"green":0.498,"blue":0.447,"cloud_m":0.04,"chip_m":0.008,"stretch":2.0,"restitution":0.48,"speed_mps":5.0,"mark_m":0.021,"gain":0.92,"pitch":1.0,"sparks":true,"ring":true},
+    "impact_aluminium": {"kind":"impact_material","red":0.667,"green":0.682,"blue":0.694,"cloud_m":0.06,"chip_m":0.012,"stretch":2.0,"restitution":0.34,"speed_mps":4.0,"mark_m":0.026,"gain":0.77,"pitch":1.43,"sparks":false,"ring":true},
+    "impact_painted": {"kind":"impact_material","red":0.427,"green":0.451,"blue":0.353,"cloud_m":0.09,"chip_m":0.014,"stretch":1.6,"restitution":0.31,"speed_mps":4.0,"mark_m":0.031,"gain":0.87,"pitch":0.87,"sparks":true,"ring":true},
+    "impact_concrete": {"kind":"impact_material","red":0.576,"green":0.561,"blue":0.525,"cloud_m":0.27,"chip_m":0.026,"stretch":1.3,"restitution":0.33,"speed_mps":4.0,"mark_m":0.048,"gain":0.94,"pitch":1.17,"sparks":false,"ring":false},
+    "impact_brick": {"kind":"impact_material","red":0.663,"green":0.376,"blue":0.271,"cloud_m":0.32,"chip_m":0.025,"stretch":1.2,"restitution":0.31,"speed_mps":4.0,"mark_m":0.053,"gain":0.83,"pitch":1.08,"sparks":false,"ring":false},
+    "impact_plaster": {"kind":"impact_material","red":0.827,"green":0.812,"blue":0.761,"cloud_m":0.39,"chip_m":0.02,"stretch":1.1,"restitution":0.12,"speed_mps":3.0,"mark_m":0.058,"gain":0.64,"pitch":1.33,"sparks":false,"ring":false},
+    "impact_wood": {"kind":"impact_material","red":0.596,"green":0.435,"blue":0.282,"cloud_m":0.13,"chip_m":0.014,"stretch":4.0,"restitution":0.22,"speed_mps":4.0,"mark_m":0.037,"gain":0.82,"pitch":0.87,"sparks":false,"ring":false},
+    "impact_glass": {"kind":"impact_material","red":0.714,"green":0.871,"blue":0.918,"cloud_m":0.06,"chip_m":0.017,"stretch":2.6,"restitution":0.49,"speed_mps":5.0,"mark_m":0.065,"gain":0.76,"pitch":2.38,"sparks":false,"ring":true},
+    "impact_rubber": {"kind":"impact_material","red":0.208,"green":0.204,"blue":0.216,"cloud_m":0.035,"chip_m":0.01,"stretch":1.4,"restitution":0.61,"speed_mps":2.0,"mark_m":0.017,"gain":0.52,"pitch":0.65,"sparks":false,"ring":false},
+    "impact_fabric": {"kind":"impact_material","red":0.537,"green":0.51,"blue":0.451,"cloud_m":0.05,"chip_m":0.0,"stretch":1.0,"restitution":0.0,"speed_mps":1.0,"mark_m":0.013,"gain":0.28,"pitch":1.7,"sparks":false,"ring":false},
+    "impact_plastic": {"kind":"impact_material","red":0.459,"green":0.463,"blue":0.467,"cloud_m":0.05,"chip_m":0.016,"stretch":2.0,"restitution":0.35,"speed_mps":3.0,"mark_m":0.022,"gain":0.54,"pitch":1.46,"sparks":false,"ring":false},
+    "impact_rock": {"kind":"impact_material","red":0.451,"green":0.435,"blue":0.404,"cloud_m":0.19,"chip_m":0.024,"stretch":1.3,"restitution":0.41,"speed_mps":5.0,"mark_m":0.033,"gain":1.0,"pitch":1.31,"sparks":false,"ring":false},
+    "impact_gravel": {"kind":"impact_material","red":0.533,"green":0.471,"blue":0.388,"cloud_m":0.22,"chip_m":0.023,"stretch":1.4,"restitution":0.32,"speed_mps":4.0,"mark_m":0.045,"gain":0.81,"pitch":1.13,"sparks":false,"ring":false},
+    "impact_sand": {"kind":"impact_material","red":0.776,"green":0.671,"blue":0.482,"cloud_m":0.4,"chip_m":0.007,"stretch":1.0,"restitution":0.04,"speed_mps":3.0,"mark_m":0.06,"gain":0.63,"pitch":1.22,"sparks":false,"ring":false},
+    "impact_soil": {"kind":"impact_material","red":0.404,"green":0.286,"blue":0.196,"cloud_m":0.24,"chip_m":0.022,"stretch":1.0,"restitution":0.22,"speed_mps":3.0,"mark_m":0.041,"gain":0.78,"pitch":1.0,"sparks":false,"ring":false},
+    "impact_mud": {"kind":"impact_material","red":0.259,"green":0.2,"blue":0.161,"cloud_m":0.07,"chip_m":0.034,"stretch":1.4,"restitution":0.025,"speed_mps":3.0,"mark_m":0.05,"gain":0.7,"pitch":0.68,"sparks":false,"ring":false},
+    "impact_snow": {"kind":"impact_material","red":0.894,"green":0.933,"blue":0.961,"cloud_m":0.44,"chip_m":0.025,"stretch":1.0,"restitution":0.05,"speed_mps":3.0,"mark_m":0.052,"gain":0.49,"pitch":1.37,"sparks":false,"ring":false},
+    "impact_ice": {"kind":"impact_material","red":0.698,"green":0.808,"blue":0.878,"cloud_m":0.16,"chip_m":0.023,"stretch":2.0,"restitution":0.42,"speed_mps":5.0,"mark_m":0.04,"gain":0.81,"pitch":1.89,"sparks":false,"ring":true},
+    "impact_water": {"kind":"impact_material","red":0.796,"green":0.878,"blue":0.906,"cloud_m":0.23,"chip_m":0.012,"stretch":2.0,"restitution":0.0,"speed_mps":6.0,"mark_m":0.0,"gain":0.74,"pitch":1.52,"sparks":false,"ring":false},
+    "impact_vegetation": {"kind":"impact_material","red":0.408,"green":0.459,"blue":0.247,"cloud_m":0.09,"chip_m":0.012,"stretch":3.0,"restitution":0.07,"speed_mps":2.0,"mark_m":0.0,"gain":0.48,"pitch":1.58,"sparks":false,"ring":false},
     "impacts": {
+      "chips":6, "clouds":10, "mark_ticks":9000, "mark_capacity":1024, "marks_per_cell":32,
+      "snow_mm":4, "ice_mm":2, "water_mm":3, "mud_fraction":0.78,
+      "material.steel": "core.impact_steel",
+      "material.aluminium": "core.impact_aluminium",
+      "material.painted": "core.impact_painted",
+      "material.concrete": "core.impact_concrete",
+      "material.brick": "core.impact_brick",
+      "material.plaster": "core.impact_plaster",
+      "material.wood": "core.impact_wood",
+      "material.glass": "core.impact_glass",
+      "material.rubber": "core.impact_rubber",
+      "material.fabric": "core.impact_fabric",
+      "material.plastic": "core.impact_plastic",
+      "material.rock": "core.impact_rock",
+      "material.gravel": "core.impact_gravel",
+      "material.sand": "core.impact_sand",
+      "material.soil": "core.impact_soil",
+      "material.mud": "core.impact_mud",
+      "material.snow": "core.impact_snow",
+      "material.ice": "core.impact_ice",
+      "material.water": "core.impact_water",
+      "material.vegetation": "core.impact_vegetation",
       "sparks":"core.metal_sparks", "vehicle_metal":true, "wheel_metal":false,
       "kind": "effects",
       "blast_smoke": 48,

@@ -34,8 +34,13 @@ template<class Play>
 void impactSounds(std::span<const Impact> events,Play play) {
     for(const auto& e:events) {
         auto response=responseFor(e);
-        Cue cue=response==Response::blast ? Cue::blast : response==Response::metal ? Cue::ring : Cue::thud;
-        play(cue,cue==Cue::blast ? 1.f : .78f,e.point);
+        const auto& a=reactionFor(e,assets().emitters.impacts);
+        bool material=response!=Response::blast && (response!=Response::body || e.face.host);
+        Cue cue=response==Response::blast ? Cue::blast : material && a.ring ? Cue::ring : Cue::thud;
+        float gain=material?a.gain:cue==Cue::blast?1.f:.78f;
+        if(gain<=0) continue;
+        if constexpr(requires { play(cue,gain,e.point,1.f); }) play(cue,gain,e.point,material?a.pitch:1.f);
+        else play(cue,gain,e.point);
     }
 }
 
@@ -65,12 +70,12 @@ public:
         }
         phases.resize(group ? group->size() : 1,-1);
         if(enabled) {
-            auto play=[&](Cue cue,float gain,Vec source) {
+            auto play=[&](Cue cue,float gain,Vec source,float pitch=1) {
                 Vec path=source-listener.camera();
                 float distance=infantry::length(path);
                 if(distance>.02f && blockedByObject(objects,listener.camera(),path*(1/distance),distance-.02f))
                     gain*=.36f;
-                mixer.start(cue,gain,source,listener);
+                mixer.start(cue,gain,source,listener,0,pitch);
                 if(cue==Cue::shot) fireReflections(mixer,listener,geometry);
             };
             for(size_t i=0;i<phases.size();++i) {

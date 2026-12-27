@@ -170,11 +170,20 @@ struct StateArchive {
     }
     void field(Impact& v) {
         // V1 surface tags use only the low bits. Old contacts have no normal.
-        auto tag=std::uint8_t(unsigned(v.surface)|(v.normal==Vec{}?0:128));
+        auto tag=std::uint8_t(unsigned(v.surface)|(v.normal==Vec{}?0:128)|(v.face==ContactFace{}?0:64));
         fields(v.point,tag,v.soldierId,v.born,v.incident);
-        requireSave((tag&127)<=unsigned(Surface::crate));
-        if(reading) { v.surface=Surface(tag&127); v.normal={}; }
+        requireSave((tag&63)<=unsigned(Surface::timber));
+        if(reading) { v.surface=Surface(tag&63); v.normal={}; v.face={}; }
         if(tag&128) field(v.normal);
+        if(tag&64) {
+            auto& f=v.face;
+            fields(f.skin,f.host);
+            requireSave(f.skin<=Skin::vegetation);
+            if(f.host) {
+                fields(f.part,f.local,f.axis);
+                requireSave(f.part>=0);
+            }
+        }
     }
     void field(Score& v) {
         fields(v.hits, v.counts, v.scores, v.count, v.total);

@@ -120,6 +120,76 @@ void main(){
         passCoord=vec3(uv,0.);
         vec3 local;
         if(mode==6){
+            if(style.x==13.){
+                // Tangent-plane puncture. Keep the dark centre and chipped edge
+                // in world space even when the camera changes projection.
+                vec3 n=velocity;
+                vec3 x=normalize(cross(abs(n.y)<.95?vec3(0,1,0):vec3(1,0,0),n));
+                vec3 d=centre-eye+(x*uv.x+cross(n,x)*uv.y)*extent.x;
+                local=vec3(dot(d,rightDir),dot(d,up),dot(d,forwardDir));
+                kind=13; colour=variation; passCoord.z=extent.z;
+            } else if(style.x>=16.){
+                // Six irregular tetrahedra, then the translucent ejecta.
+                // Both draws read the same burst and age, including in PiP.
+                bool chip=gl_VertexID<72;
+                int slot=chip?gl_VertexID/12:gl_VertexID/6;
+                uint seed=uint(style.x)+uint(slot)*2654435761u;
+                float t=mod(burstTime-style.y,65536.)*.01;
+                float life=mix(.53,1.2,randomUnit(seed));
+                if(t>=life || (chip?extent.y:extent.x)<=0.){
+                    gl_Position=vec4(2.,2.,2.,1.); return;
+                }
+                float a=randomUnit(seed),b=randomUnit(seed),c=randomUnit(seed);
+                uint packedShape=uint(extent.z);
+                float speed=float(packedShape>>16)/12.;
+                vec3 v=vec3(a,b,c)*2.-1.;
+                v+=variation*(.38+.55*b-dot(v,variation));
+                v*=speed*mix(.28,.83,randomUnit(seed));
+                vec3 p=centre;
+                float fade=1.-t/life;
+                if(chip){
+                    float bounce=float((packedShape>>8)&255u)/255.;
+                    float stretch=float(packedShape&255u)/25.;
+                    // The nearest floor is sampled once at emission. Settle
+                    // after two rebounds without contacts or GPU readback.
+                    float dt=t;
+                    for(int j=0;j<2;j++){
+                        if(p.y+v.y*dt-4.905*dt*dt>=style.z) break;
+                        float fall=sqrt(max(0.,v.y*v.y+19.62*(p.y-style.z)));
+                        float hit=max(0.,(v.y+fall)/9.81);
+                        p.xz+=v.xz*hit;
+                        dt-=hit; p.y=style.z;
+                        v.y=fall*bounce; v.xz*=bounce;
+                    }
+                    dt=min(dt,(v.y+sqrt(max(0.,v.y*v.y+19.62*(p.y-style.z))))/9.81);
+                    p+=v*dt; p.y-=4.905*dt*dt;
+                    const vec3 points[4]=vec3[4](vec3(-1,-.5,-.4),vec3(1,-.4,-.3),
+                        vec3(.2,.8,-.2),vec3(-.3,-.1,.7));
+                    const int faces[12]=int[12](0,1,2,0,3,1,0,2,3,1,3,2);
+                    int i=gl_VertexID%12;
+                    float angle=a*6.28+t*(6.+18.*b);
+                    float co=cos(angle),si=sin(angle);
+                    vec3 x=normalize(vec3(co,c-.5,si)),z=vec3(-si,0,co);
+                    mat3 rot=mat3(x*stretch,cross(z,x),z);
+                    vec3 offset=rot*points[faces[i]];
+                    p+=offset*extent.y*(.45+.8*c)*min(1.,fade*5.);
+                    int base=i-i%3;
+                    vec3 e=rot*points[faces[base]];
+                    vec3 n=normalize(cross(rot*points[faces[base+1]]-e,rot*points[faces[base+2]]-e));
+                    colour=velocity*(.15+smoothstep(-.14,.26,sun.y)*(.3+.68*abs(dot(n,sun))));
+                    kind=15;
+                } else {
+                    p+=v*(t/(1.+3.*t));
+                    p.xz+=burstData[3].zw*t*t*.42;
+                    p.y+=.32*t;
+                    p+=(rightDir*uv.x+up*uv.y)*extent.x*(.16+t)*(.6+.8*a);
+                    passCoord.z=fade*fade*.52;
+                    colour=velocity*(.21+.85*smoothstep(-.14,.26,sun.y));
+                    kind=14;
+                }
+                vec3 d=p-eye;
+                local=vec3(dot(d,rightDir),dot(d,up),dot(d,forwardDir));
+            } else
             if(style.x<0. || style.x==11. || style.x==12.){
                 // The same clipped, depth-tested capsule renders end-on and side-on.
                 vec3 p=centre,segment=velocity,rgb=variation;
@@ -135,7 +205,7 @@ void main(){
                     v+=variation*max(.12-dot(v,variation),0.);
                     v=normalize(v)*shape.w*mix(.35,1.,randomUnit(seed))*sqrt(max(.05,style.z));
                     v.xz+=extent.yz*burstData[3].x;
-                    // One ballistic bounce on the local terrain plane.
+                    // Grazing streaks retain tangent velocity through rebounds.
                     p+=v*age;
                     p.y-=.5*motion.x*age*age;
                     float fade=1.-age/duration;
@@ -144,9 +214,17 @@ void main(){
                         float after=age-(v.y+speed)/motion.x;
                         p.xz-=v.xz*after*.5;
                         p.y=extent.x+after*(speed*motion.y-.5*motion.x*after);
+                        speed*=motion.y; v.xz*=.5;
+                        fade*=.63;
+                        if(p.y<extent.x){
+                            after-=2.*speed/motion.x;
+                            speed*=motion.y;
+                            p.xz-=v.xz*after*.5;
+                            v.xz*=.5; fade*=.55;
+                            p.y=extent.x+after*(speed-.5*motion.x*after);
+                        }
                         if(p.y<extent.x || motion.y==0.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-                        v.xz*=.5; v.y=speed*motion.y-motion.x*after;
-                        fade*=.55;
+                        v.y=speed-motion.x*after;
                     } else v.y-=motion.x*age;
                     segment=v*min(age,shape.z);
                     rgb=burstData[0].rgb*vec3(1.,fade,fade*fade);
@@ -720,6 +798,16 @@ void main(){
     if(mode==6){
         if(lens.z>0. && length(gl_FragCoord.xy-lens.xy)>lens.z) discard;
         vec2 uv=passCoord.xy;
+        if(kind==15){ outputColour=vec4(colour,1.); return; }
+        if(kind==13 || kind==14){
+            float r=length(uv);
+            if(kind==13){
+                r+=.085*sin(uv.x*13.+uv.y*7.)*sin(uv.y*17.);
+                outputColour=vec4(mix(vec3(.013),colour*.46,smoothstep(.36,.68,r)),
+                                  passCoord.z*(1.-smoothstep(.58,1.,r)));
+            } else outputColour=vec4(colour,passCoord.z*(1.-smoothstep(.04,1.,r)));
+            return;
+        }
         if(kind==11 || kind==12){
             // Evaluate the glow only inside the luminous footprint. Occlusion
             // and the PiP aperture apply to every sample, including the halo.

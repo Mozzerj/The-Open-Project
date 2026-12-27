@@ -396,6 +396,26 @@ struct RangeState {
         shots.tick(queries,[&](const Hit& hit,Vec point,Vec velocity,Vec dir) {
             PersistentId soldierId=0;
             auto material=hit.surface;
+            auto normal=hit.normal;
+            ContactFace face;
+            if(hit.object>=0) {
+                const auto& o=objects[hit.object];
+                auto q=o.local(point);
+                float x=std::abs(std::abs(q.x)-o.half.x),y=std::abs(std::abs(q.y)-o.half.y),z=std::abs(std::abs(q.z)-o.half.z);
+                auto f=o.frame();
+                normal=x<=y && x<=z?f.x:y<=z?f.y:f.z;
+                if(infantry::dot(normal,dir)>0) normal=normal*(-1);
+                face.skin=o.skin==Skin::automatic ? Skin::wood : o.skin;
+                face.attach(-1-hit.object,0,f,point,normal);
+            } else if(!hit.body && hit.vehiclePart==-1 && material==Surface::ordinary) {
+                const auto& t=world.terrain;
+                if(normal==Vec{} || std::abs(t.ground(point.x,point.z)-point.y)<.012f) {
+                    auto g=t.gradient(point);
+                    normal=infantry::unit({-g.x,1,-g.z});
+                    face.skin=t.soil && t.soil->area.contains(point.x,point.z)
+                        ? t.soil->impactSkin(point,assets().emitters.impacts) : Skin::soil;
+                } else face.skin=Skin::concrete;
+            }
             if(hit.vehiclePart!=-1) {
                 auto& target=hit.vehicleHost==vehicles.truck.host ? vehicles.truck :
                     vehicles.others.at(std::size_t(hit.vehicleHost-Truck::id-1));
@@ -407,6 +427,9 @@ struct RangeState {
                 if(part<int(zones.size()) && zones[part].impact!=DamageZone::Impact::inherit)
                     metal=zones[part].impact==DamageZone::Impact::metal;
                 if(metal) material=Surface::steel;
+                if(part<int(zones.size())) face.skin=zones[part].skin;
+                if(face.skin==Skin::automatic) face.skin=metal?Skin::steel:tyre?Skin::rubber:Skin::plastic;
+                face.attach(target.host,part,target.impactFrame(part),point,normal);
                 auto loss=hit.vehiclePart<0?0.f:target.strike(hit.vehiclePart,infantry::length(velocity));
                 if(loss>0 && !target.sections.empty()) {
                     auto& profile=target.spec().damage;
@@ -440,7 +463,7 @@ struct RangeState {
                 if(!soldierId) throw std::logic_error("Invalid contact during flight step");
             }
             if(hit.surface==Surface::panel) score.record(point);
-            contacts.add(point,material,soldierId,velocity,hit.normal);
+            contacts.add(point,material,soldierId,velocity,normal,face);
         },[&](Vec start,Vec velocity,Vec dir,float limit) {
             return interceptPlayer(world,start,velocity,dir,limit,shooter!=0);
         },shooter);

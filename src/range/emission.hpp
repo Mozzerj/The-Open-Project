@@ -1,7 +1,7 @@
 // SessionAssets pins these compiled public emitter values. The mission clock
 // drives flare motion for headless queries and both renderers without integration.
 #pragma once
-#include "animation.hpp"
+#include "impact_material.hpp"
 #include <cstdint>
 #include <vector>
 namespace top::range {
@@ -29,6 +29,7 @@ struct FlareLaunch {
     }
 };
 struct EmitterSet {
+    Reactions impacts;
     Emission sparks{},tracer{};
     std::vector<Emission> ammunition;
     std::vector<FlareLaunch> launches;

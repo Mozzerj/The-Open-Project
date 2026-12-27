@@ -116,6 +116,11 @@ inline void serviceProfile(const Record& r,VehicleSpec& s,const Record* mission=
     a.siteRadius=value("workshop_radius",0,0,1000);
     a.site={value("workshop_x",0,-1e6f),value("workshop_y",0,-1e6f),value("workshop_z",0,-1e6f)};
 }
+inline Skin impactRole(std::string_view value) {
+    for(unsigned i=0;i<std::size(skinNames);++i) if(value==skinNames[i]) return Skin(i);
+    check(false,"Unknown impact role "+std::string(value));
+    return {};
+}
 inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,bool bench=false) {
     auto& d=s.damage;
     auto mode=r.get("damage_mode","components");
@@ -135,13 +140,13 @@ inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,b
     d.dent=number("dent_m",d.dent,.5f);
     auto& zones=d.zones;
     zones.resize(3+s.count+(s.walkable?8:0));
-    auto impact=[&](const std::string& key) {
+    auto impact=[&](DamageZone& zone,const std::string& key) {
         auto type=r.get(key,"inherit");
-        check(type=="metal" || type=="ordinary" || type=="inherit",r.id+" invalid impact material "+key);
+        if(type!="metal" && type!="ordinary" && type!="inherit") zone.skin=impactRole(type);
         return type=="metal"?DamageZone::Impact::metal:
                type=="ordinary"?DamageZone::Impact::ordinary:DamageZone::Impact::inherit;
     };
-    zones[0].impact=impact("hull_impact");
+    zones[0].impact=impact(zones[0],"hull_impact");
     zones[0].id="hull"; zones[0].kind="hull";
     zones[0].exposure=number("hull_exposure",0,1);
     zones[0].armour=number("hull_armour",0);
@@ -166,7 +171,7 @@ inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,b
         auto& z=zones[slot];
         check(p.id!="hull",r.id+" reserved damage name hull");
         z.id=p.id; z.kind=p.type; z.mesh=p.mesh;
-        z.impact=impact(k+"impact");
+        z.impact=impact(z,k+"impact");
         z.centre=vector3(p.centre);z.half=vector3(p.half);
         z.exposure=number(k+"exposure",0,1);
         z.armour=number(k+"armour",0);
@@ -741,6 +746,7 @@ inline void objects(const Catalog& c,const Record& world,SessionAssets& paths) {
         auto pos=[&](std::string field){return float(r.number(field,-500,500));};
         auto half=[&](std::string field){return float(r.number(field,.01,25));};
         PhysicalObject o{{pos("x"),pos("y"),pos("z")},{half("hx"),half("hy"),half("hz")}};
+        o.skin=impactRole(r.get("impact","automatic"));
         o.kg=float(r.number("kg",.01,100000));
         o.friction=float(r.number("friction",0,5));
         std::istringstream in(r.require("flags"));
@@ -1334,7 +1340,7 @@ struct Library {
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
             else if(kind=="structure") (void)structure(r);
             else check(kind=="menu_scene" || kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||
-                       kind=="emitter" || kind=="flare_launch" || kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
+                       kind=="impact_material" || kind=="emitter" || kind=="flare_launch" || kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
                        kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
                        kind=="loadout" || kind=="vegetation" || kind=="habitat",id+" unknown kind "+kind);
         }

@@ -6,7 +6,7 @@
 #include <vector>
 
 namespace top::range {
-enum class Surface : std::uint8_t { ordinary, panel, steel, demonstration, crate };
+enum class Surface : std::uint8_t { ordinary, panel, steel, demonstration, crate, timber };
 
 inline int bearing(float yaw) {
     return (int(std::round(yaw*57.2957795f))%360+360)%360;

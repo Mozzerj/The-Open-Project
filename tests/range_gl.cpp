@@ -572,7 +572,8 @@ int main(int argc,char** argv) try {
         strikes.add({3.1f,1.56f,-10.4675f},Surface::ordinary);
         strikes.tick=10;
         auto dust=impacts();
-        CHECK(dust!=sparks && sparks!=first);
+        CHECK(dust!=sparks && sparks!=first && dust!=first);
+        CHECK(impacts()==dust);
         strikes.add({-3.1f,1.56f,-10.4675f},Surface::ordinary);
         auto both=impacts();
         int changed=0;

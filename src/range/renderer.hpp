@@ -74,7 +74,7 @@ class Renderer : private SurfaceData {
         }
         BindVertexArray(vao);
     }
-    UInt spriteVao{},spriteBuffer{},burstVao{},burstBuffer{};
+    UInt spriteVao{},spriteBuffer{},burstVao{},burstBuffer{},chipVao{},chipBuffer{};
     SmokeGrid smoke;
     UInt densityMap{},curlMap{};
     int volumeMin{},volumeSize{},flow{};
@@ -458,6 +458,7 @@ public:
             }
         };
         instances(spriteVao,spriteBuffer);
+        instances(chipVao,chipBuffer);
         instances(burstVao,burstBuffer);
         BindVertexArray(vao);
         bake();
@@ -493,6 +494,8 @@ public:
         DeleteBuffers(1,&spriteBuffer);
         DeleteVertexArrays(1,&burstVao);
         DeleteBuffers(1,&burstBuffer);
+        DeleteVertexArrays(1,&chipVao);
+        DeleteBuffers(1,&chipBuffer);
         DeleteVertexArrays(1,&bodyVao);
         DeleteBuffers(1,&bodyBuffer);
         DeleteVertexArrays(1,&actorVao);
@@ -616,6 +619,13 @@ public:
         if(!frame.fx.bursts.empty()) {
             BindBuffer(0x8892,burstBuffer);
             BufferData(0x8892,frame.fx.bursts.size()*sizeof(ParticleSprite),frame.fx.bursts.data(),0x88E0);
+        }
+        auto countImpacts=int(frame.fx.debris.size());
+        if(countImpacts) {
+            BindBuffer(0x8892,chipBuffer);
+            BufferData(0x8892,countImpacts*sizeof(ParticleSprite),frame.fx.debris.data(),0x88E0);
+        }
+        if(countImpacts || !frame.fx.bursts.empty()) {
             Uniform1f(GetUniformLocation(program,"burstTime"),frame.fx.clock);
             auto spec=frame.fx.burstParameters();
             Uniform4fv(GetUniformLocation(program,"burstData[0]"),4,spec[0].data());
@@ -662,6 +672,12 @@ public:
                 batch(triangles,0,int(animated.size()));
                 BindVertexArray(vao);
             }
+            if(countImpacts) {
+                Uniform1i(mode,6);
+                BindVertexArray(chipVao);
+                repeated(triangles,0,12*assets().emitters.impacts.chips,countImpacts);
+                BindVertexArray(vao);
+            }
             if(frame.fx.soft) captureDepth(width,height);
             if(volume) {
                 Disable(depth_test);
@@ -673,6 +689,17 @@ public:
                 Enable(depth_test);
             }
             if(!sprites.empty()) particles(6,int(sprites.size()));
+            if(countImpacts) {
+                Uniform1i(mode,6);
+                Enable(0x0BE2);
+                BlendFunc(0x0302,0x0303);
+                DepthMask(0);
+                BindVertexArray(chipVao);
+                repeated(triangles,EffectFrame::cloudStart,6*assets().emitters.impacts.clouds,countImpacts);
+                BindVertexArray(vao);
+                DepthMask(1);
+                Disable(0x0BE2);
+            }
             if(!frame.fx.bursts.empty()) particles(6,int(frame.fx.bursts.size()),true);
         };
         // Keep the four strongest contributions under overload.

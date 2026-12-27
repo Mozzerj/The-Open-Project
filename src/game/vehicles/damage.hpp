@@ -1,7 +1,7 @@
 // VehicleSpec owns immutable damage data. Truck owns the changing values.
 // The catalogue translates public part names to slots once during loading.
 #pragma once
-#include "../../range/animation.hpp"
+#include "../../range/impact_material.hpp"
 #include <string>
 #include <vector>
 namespace top::range {
@@ -18,6 +18,7 @@ struct DamageZone {
     float armour{},resistance=1,strength{},mass{},ignition{},capacity{},loss{},heat{},spread{};
     float exposure{};
     // Cosmetic response follows the damage zone through all attached boxes.
+    Skin skin{};
     enum class Impact { inherit,metal,ordinary } impact=Impact::inherit;
 };
 struct DamageProfile {

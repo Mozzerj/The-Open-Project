@@ -5,7 +5,7 @@
 #include <map>
 
 namespace top::range::gpu {
-enum class Pass { shadow,gridDepth,gridColour,groundDepth,branches, plants, terrain, sky, solid, sprites, flash, smoke, resolve, overlay, portrait };
+enum class Pass { shadow,gridDepth,gridColour,groundDepth,branches, plants, terrain, sky, solid, fragments, sprites, flash, smoke, resolve, overlay, portrait };
 struct Pipelines {
     Device& host;
     vk::Device d;
@@ -90,6 +90,7 @@ struct Pipelines {
         if(family) stages[1].pSpecializationInfo=&info;
         // Unused inputs read a single zero record with zero stride.
         bool mesh=test;
+        test|=pass==Pass::fragments;
         std::array<vk::VertexInputBindingDescription,2> inputs={
             vk::VertexInputBindingDescription(0,mesh ? sizeof(SurfaceData::LitVertex):0,vk::VertexInputRate::eVertex),
             vk::VertexInputBindingDescription(1,plant ? sizeof(SurfaceData::Plant) : sizeof(ParticleSprite),vk::VertexInputRate::eInstance)};

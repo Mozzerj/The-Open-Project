@@ -27,7 +27,26 @@ Launch positions use local world metres and velocities use metres per second. Po
 
 Flare presets expose `drag`, `gravity`, `wind`, `trail_samples`, `interval_s` and `smoke_m`. Spark controls include `count`, `capacity`, `speed_mps`, `spread`, `gravity`, `wind` and `bounce`. The burst budget is at most 131,072 individual streaks. The mission can schedule up to 256 launches. Oversized authored values fail validation. The four brightest active lights share the existing lighting budget.
 
-Set `vehicle_metal` and `wheel_metal` on the effects definition for defaults. Vehicle `hull_impact` and `part.<section>.impact` accept `metal`, `ordinary` or `inherit`. Put overrides on the target damage section. All collision boxes bound to that section share its response. Material overrides do not change penetration or damage.
+Set `vehicle_metal` and `wheel_metal` on the effects definition for defaults. Vehicle `hull_impact` and `part.<section>.impact` accept any material role below plus the legacy `metal`, `ordinary` or `inherit`. Put overrides on the target damage section. All collision boxes bound to that section share its response. Material overrides do not change penetration or damage.
+
+### Impact materials
+
+Pick an `impact_material` in Creator to export an inherited response and an effects binding. For example, place these definitions in package `north` with a dependency on version 1 of `core`. Use your own playable mission parent in place of the grid authoring preset when publishing.
+
+```json
+{
+  "powder": {"preset":"core.impact_snow", "cloud_m":0.51, "pitch":1.9},
+  "responses": {"preset":"core.impacts", "material.snow":"north.powder"},
+  "play": {"preset":"core.grid", "effects":"north.responses"}
+}
+```
+
+The roles are `steel`, `aluminium`, `painted`, `concrete`, `brick`, `plaster`, `wood`, `glass`, `rubber`, `fabric`, `plastic`, `rock`, `gravel`, `sand`, `soil`, `mud`, `snow`, `ice`, `water` and `vegetation`. Set `impact` on a physical object or set the vehicle fields above. Bind `material.<role>` on the selected effects definition. Any number of package presets may supply a role. Each mission selects one binding per role.
+
+- Use linear `red`, `green`, `blue`, radii `cloud_m`, `chip_m`, `mark_m`, chip `stretch`, `speed_mps`, `restitution` and boolean `sparks`. Zero radius disables that layer. Set `ring` to select a ringing or dull sound, `gain` for level and `pitch` for playback rate.
+- On the effects record choose `chips` (0–6), `clouds` (0–32) per hit and the spark emitter's `capacity` for each live burst pool. The stock settings use six chips, ten cloud particles and 512 bursts per pool.
+- Stock `mark_ticks` is 9,000 (90 seconds), `mark_capacity` is 1,024 and `marks_per_cell` is 32. Zero ticks disables marks. The oldest mark in a full spatial bucket is replaced first.
+- The point sample checks `snow_mm`, `water_mm`, `ice_mm` in order, then exposed soil against `mud_fraction`. These thresholds only affect presentation.
 
 ## Bundled packages
 
@@ -504,7 +523,7 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-LAN protocol 12 requires matching builds. Rebuild the server and all clients together.
+LAN protocol 13 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.

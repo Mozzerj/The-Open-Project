@@ -114,6 +114,7 @@ class Mixer {
         int cursor{};
         Ears ears{};
         float filtered[2]{};
+        float pitch=1;
     };
     std::size_t dropped{};
     std::array<Voice,32> voices{};
@@ -126,11 +127,12 @@ public:
     }
     std::size_t droppedVoices() const { return dropped; }
     void clear() { voices={}; }
-    bool start(Cue cue,float level,Vec source,const Player& listener,float extraPath=0) {
+    bool start(Cue cue,float level,Vec source,const Player& listener,float extraPath=0,float pitch=1) {
         level*=assets().levels.at(size_t(cue));
         for (auto& v:voices) if (!v.active) {
             float path=distanceTo(source-listener.camera())+extraPath;
             v={true,cue,source,level,-int(path*sampleRate/343.f),spatialise(listener,source,level)};
+            v.pitch=pitch;
             return true;
         }
         ++dropped;
@@ -148,9 +150,11 @@ public:
                 for (int ch=0;ch<2;++ch) {
                     // Interpolate the ear delay to avoid sample jumps on turns.
                     float lag=v.ears.lag[ch]+(next.lag[ch]-v.ears.lag[ch])*f;
-                    int whole=int(lag),index=v.cursor-whole;
+                    // Scale sample time after propagation and inter-ear delays.
+                    float pos=(v.cursor-lag)*v.pitch;
+                    int index=int(std::floor(pos));
                     auto read=[&](int j) { return j>=0 && j<int(clip.size()) ? float(clip[j]) : 0.f; };
-                    float sample=std::lerp(read(index),read(index-1),lag-whole);
+                    float sample=std::lerp(read(index),read(index+1),pos-index);
                     float filter=std::lerp(v.ears.filter[ch],next.filter[ch],f);
                     v.filtered[ch]+=filter*(sample-v.filtered[ch]);
                     float gain=v.ears.gain[ch]+(next.gain[ch]-v.ears.gain[ch])*f;
@@ -158,7 +162,7 @@ public:
                 }
             }
             v.ears=next;
-            if (v.cursor>=int(clip.size())+64) v.active=false;
+            if ((v.cursor-64)*v.pitch>=float(clip.size())) v.active=false;
         }
         for (std::size_t i=0;i<out.size();++i)
             out[i]=std::int16_t(std::clamp(sum[i],-32767.f,32767.f));

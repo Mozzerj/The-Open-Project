@@ -32,8 +32,8 @@ class Renderer : public FrameCommands, private SurfaceData {
         } else previous.resize(next.size());
         return (end-begin)*sizeof(T);
     }
-    Buffer actors,local,sprites,bursts,portraitMesh,zero;
-    std::vector<ParticleSprite> lastBursts;
+    Buffer actors,local,sprites,bursts,fragments,portraitMesh,zero;
+    std::vector<ParticleSprite> lastBursts,lastFragments;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
     bool grid{};
@@ -541,7 +541,7 @@ public:
             layers[i]=d.createImageViewUnique({{},*shadow.handle,vk::ImageViewType::e2D,depth,{},{Aspect::eDepth,0,1,i,1}});
         textures();
         submit();
-        for(auto pass:{Pass::shadow,Pass::sky,Pass::solid,Pass::sprites,Pass::resolve,Pass::overlay})
+        for(auto pass:{Pass::shadow,Pass::sky,Pass::solid,Pass::fragments,Pass::sprites,Pass::resolve,Pass::overlay})
             pipes.pipeline(pass);
         if(assets().regional) {
             pipes.pipeline(Pass::terrain);
@@ -660,8 +660,9 @@ public:
         }
         auto& fx=volume ? smoke.sprites : f.fx.particles;
         sprites.upload(host,fx.data(),fx.size()*sizeof(ParticleSprite));
-        if(!f.fx.bursts.empty()) {
-            updateRange(bursts,lastBursts,std::span<const ParticleSprite>(f.fx.bursts));
+        if(!f.fx.debris.empty()) updateRange(fragments,lastFragments,std::span<const ParticleSprite>(f.fx.debris));
+        if(!f.fx.bursts.empty() || !f.fx.debris.empty()) {
+            if(!f.fx.bursts.empty()) updateRange(bursts,lastBursts,std::span<const ParticleSprite>(f.fx.bursts));
             u.burstTime=f.fx.clock;
             auto spec=f.fx.burstParameters();
             std::copy(spec.begin(),spec.end(),u.burstData);
@@ -699,9 +700,12 @@ public:
                 cmd.copyImage(*frozen.handle,src,*scene.handle,dst,vk::ImageCopy(plane,{},plane,{},scene.extent));
                 beginPass(size,*z.view,&scene,false);
             }
+            auto impacts=uint32_t(f.fx.debris.size());
+            if(impacts) drawBatch(Pass::fragments,6,nullptr,12*assets().emitters.impacts.chips,0,nullptr,impacts,&fragments);
             if(f.fx.soft) copyDepth();
             if(volume) drawBatch(Pass::smoke,10);
             drawBatch(Pass::sprites,6,nullptr,6,0,nullptr,uint32_t(fx.size()));
+            if(impacts) drawBatch(Pass::sprites,6,nullptr,6*assets().emitters.impacts.clouds,EffectFrame::cloudStart,nullptr,impacts,&fragments);
             if(!f.fx.bursts.empty())
                 drawBatch(Pass::sprites,6,nullptr,6*assets().emitters.sparkCount,0,nullptr,uint32_t(f.fx.bursts.size()),&bursts);
             if(clip>0) cmd.setScissor(0,vk::Rect2D({},size));

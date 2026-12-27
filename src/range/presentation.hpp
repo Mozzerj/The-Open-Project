@@ -198,7 +198,7 @@ public:
                                       height/1.24f,assets().landscapeRange,assets().landscapePixels,zoom,soil,
                                       p.observing && pip ? 1+p.sightAlignment()*.55f : 0.f);
         }
-        auto& particles=contacts.stream ? effects.update(contacts,&world.terrain,flow) : empty;
+        auto& particles=contacts.stream ? effects.update(contacts,&world.terrain,flow,objects,vehicle,extras) : empty;
         auto streak=[&](const Streak& t) {
             particles.luminous(t.tip,t.segment,assets().emitters.round(t.profile),t.fade);
         };

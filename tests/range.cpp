@@ -932,8 +932,8 @@ void checkConsumers() {
     Effects visuals;
     ContactReader sound;
     for(int i=0;i<96;++i) contacts.add({float(i),0,0},Surface::ordinary);
-    CHECK(visuals.update(contacts.view()).particles.size()==96*27);
-    CHECK(visuals.update(contacts.view()).particles.size()==96*27);
+    CHECK(visuals.update(contacts.view()).debris.size()==96 && visuals.update(contacts.view()).particles.size()==96);
+    CHECK(visuals.update(contacts.view()).debris.size()==96 && visuals.update(contacts.view()).particles.size()==96);
     CHECK(sound.read(contacts.view()).size()==96 && sound.read(contacts.view()).empty());
     contacts.tick=120;
     CHECK(visuals.update(contacts.view()).particles.empty());

@@ -408,6 +408,14 @@ struct Truck {
         const auto& part=loose.at(sections[i].detached);
         return part.body.pose.at(zones[i].centre-zones[part.root].centre);
     }
+    // Use the collision box frame on both sides of separation.
+    infantry::Frame impactFrame(int i) const {
+        if(!missing(i)) {
+            if(i>=3 && i<panelSlot(0)) return wheels[i-3].pose;
+            if(spec().walkable && i>=panelSlot(0) && i<panelSlot(8)) return panelBox(i-panelSlot(0));
+        }
+        return i<int(spec().damage.zones.size())?sectionFrame(i):body.pose;
+    }
     infantry::Frame wheelFrame(int i) const {
         return missing(3+i)?sectionFrame(3+i):wheels[i].pose;
     }

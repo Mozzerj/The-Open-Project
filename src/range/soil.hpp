@@ -2,7 +2,7 @@
 // Material profiles set ground response. Sparse tiles allocate samples only where the ground changes.
 #pragma once
 #include "../engine/core/memory.hpp"
-#include "animation.hpp"
+#include "impact_material.hpp"
 #include "weather.hpp"
 #include <map>
 #include <set>
@@ -276,7 +276,9 @@ struct Soil {
         }
         return node(int(std::round((p.x-area.x)*10)),int(std::round((p.z-area.z)*10)));
     }
-    SoilProfile profile(Vec p,float pressure=0,SoilNode* contact=nullptr,float* looseSnow=nullptr) const {
+    // Optional surface report for impacts. Tyres and feet never request it.
+    struct Layers { SurfaceType exposed{}; float snow{},water{},ice{}; };
+    SoilProfile profile(Vec p,float pressure=0,SoilNode* contact=nullptr,float* looseSnow=nullptr,Layers* layers=nullptr) const {
         // A surface lookup already resolves the road span. Use it for
         // drainage, rut depth and snow during this same pressure evaluation.
         RoadNetwork::Sample hit{};
@@ -299,6 +301,12 @@ struct Soil {
             result.drag=std::lerp(result.drag,materials()[int(SurfaceType::dirt)].drag,wear);
         }
         if(contact && (result.depth || looseSnow)) *contact=state();
+        if(layers) {
+            layers->exposed=id;
+            if(c && c->subsoil>0 && result.depth && state().depth*.001f>=c->thickness)
+                layers->exposed=c->base;
+            if(layers->exposed==SurfaceType::grass && state().wear()>.6f) layers->exposed=SurfaceType::dirt;
+        }
         if(!weather.layout) return result;
         auto& m=*weather.layout;
         auto& w=weather.at(p.x,p.z);
@@ -335,6 +343,11 @@ struct Soil {
         float load=c && w.snow>0 ? area.map->loose(x,z,hit,(drainage>0 || m.rutFill>0) ? hollow : -1.f) : 1;
         if(looseSnow && c) *looseSnow=load;
         float snow=std::max(0.f,load*w.snow*m.snowRatio-state().snow);
+        if(layers) {
+            layers->snow=snow;
+            layers->water=m.rutFill>0 ? film.liquid : w.pond*(1-drainage);
+            layers->ice=m.rutFill>0 ? film.frozen : w.ice;
+        }
         if(snow>0) {
             auto cover=materials()[int(SurfaceType::snow)];
             float fraction=saturate(snow/60);
@@ -342,6 +355,17 @@ struct Soil {
             result.drag+=cover.drag*saturate(snow/300);
         }
         return result;
+    }
+    Skin impactSkin(Vec p,const Reactions& rules) const {
+        Layers l;
+        auto surface=profile(p,0,nullptr,nullptr,&l);
+        if(l.snow>=rules.snow) return Skin::snow;
+        if(l.water>=rules.water) return Skin::water;
+        if(l.ice>=rules.ice) return Skin::ice;
+        constexpr Skin roles[]{Skin::concrete,Skin::concrete,Skin::gravel,Skin::vegetation,Skin::soil,
+            Skin::soil,Skin::mud,Skin::mud,Skin::sand,Skin::snow,Skin::ice,Skin::rock};
+        auto skin=roles[int(l.exposed)];
+        return skin==Skin::soil && surface.moisture>=rules.mud ? Skin::mud : skin;
     }
     void submit(ContactPatch p) {
         if(!(p.length>0 && p.width>0 && p.seconds>0 && p.newtons>0)) return;

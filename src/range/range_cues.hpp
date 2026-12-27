@@ -17,4 +17,10 @@ inline Response responseFor(const Impact& hit) {
     if(hit.surface==Surface::panel || hit.surface==Surface::steel) return Response::metal;
     return Response::dirt;
 }
+inline const Reaction& reactionFor(const Impact& hit,const Reactions& table) {
+    auto skin=hit.face.skin;
+    if(skin==Skin::automatic) skin=responseFor(hit)==Response::metal?Skin::steel:
+        (hit.surface==Surface::crate || hit.surface==Surface::timber)?Skin::wood:Skin::soil;
+    return table.rows[int(skin)];
+}
 } // namespace top::range

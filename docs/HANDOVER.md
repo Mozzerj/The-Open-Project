@@ -2,9 +2,11 @@
 
 **Reverse to forward.** [Reproduction and checks](results/vehicle-direction.md). Rebuild the client and server together. The direction selector and actual gear can differ while coasting. Forward input brakes out of reverse without a second hold. No package, save or protocol changes. Check pedal feel and slopes in the next Windows batch.
 
+**E03 and E04.** [Materials, checks and limits](results/material-impacts.md). Rebuild the shaders and both LAN endpoints together for protocol 13. On the next Meridia batch check oblique marks, detached panels, close fragments and overlapping sprays under magnification.
+
 **Vehicle activation V01–V05.** [Measurements and limits](results/vehicle-v05.md). Rebuild client and server with the same bundled Jolt changes. The first build recompiles the library. No additional save, package or LAN version change. Keep the single-vehicle repro separate from the normal two-vehicle Meridia scene. Check entry, idle, driving and braking tails in the next Windows batch. Native frame rate and the large fleet target remain open.
 
-**E01 and E02.** [Effects, tests and remaining work](results/effects.md). Rebuild shaders, client and server together for LAN 12. Use the optional NightSignals template with the packaged Meridia map. Leave normal missions unchanged. Check glow, spark density, wet reflections, tracer visibility and PiP on Windows with the next scheduled batch. Profile hardware cost before qualifying the targets.
+**E01 and E02.** [Effects, tests and remaining work](results/effects.md). Rebuild shaders, client and server together for LAN 13. Use the optional NightSignals template with the packaged Meridia map. Leave normal missions unchanged. Check glow, spark density, wet reflections, tracer visibility and PiP on Windows with the next scheduled batch. Profile hardware cost before qualifying the targets.
 
 **Terrain deformation seams.** [Reproduction and evidence](results/terrain-seams.md). Mixed 10 cm live and 25 cm authored road edges now agree, including the optional 12.5 cm near-road grid. Shared renderer format, package data, collision, save and network contracts are unchanged. Rebuild the client; retain existing campaign saves. Inspect walking and driving over the winter road and page boundaries in the next Windows check. Native Vulkan qualification remains open.
 

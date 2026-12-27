@@ -57,13 +57,16 @@ struct LightBatch {
 struct EffectFrame {
     std::vector<ParticleSprite> particles;
     // One immutable 5-vec3 instance per burst. In tick order, modulo 65536.
-    std::vector<ParticleSprite> bursts;
+    std::vector<ParticleSprite> bursts,debris;
+    Vec wind{};
+    // Clouds follow the reserved chip vertices in the shared shader.
+    static constexpr int cloudStart=72;
     float clock{};
     unsigned overflow{};
     std::array<std::array<float,4>,4> burstParameters() const {
         const auto& e=assets().emitters.sparks;
         return {{{e.rgb.x,e.rgb.y,e.rgb.z,e.power*assets().opacityScale},{e.radius*assets().sizeScale,e.halo,e.shutter,e.speed},
-            {e.gravity,e.bounce,e.spread,e.duration*.01f},{e.drift,float(e.delay),0,0}}};
+            {e.gravity,e.bounce,e.spread,e.duration*.01f},{e.drift,float(e.delay),wind.x,wind.z}}};
     }
     void illuminate(Vec at,const Emission& e,float fade) {
         if(e.light*fade>0) lights.push_back({at,e.light*fade,e.rgb,1/(e.range*e.range)});

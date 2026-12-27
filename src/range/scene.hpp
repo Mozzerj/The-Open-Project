@@ -415,7 +415,7 @@ struct Scene : Shapes<SceneOutput> {
             float r=assets().radius[species]*scale,h=assets().heights[species]*scale;
             bool draw=visuals;
             visuals=false;
-            box(x,y-.35f,z,2*r,h+.35f,2*r,0,true);
+            box(x,y-.35f,z,2*r,h+.35f,2*r,0,true,2,Surface::timber);
             visuals=draw;
         };
         for(int z=4-radius;z<radius-4;z+=8) for(int x=4-radius;x<radius-4;x+=8)
@@ -502,7 +502,7 @@ struct Scene : Shapes<SceneOutput> {
             for(int j=0;j<4;++j) {
                 float t=z+j;
                 float y=surface(x,t);
-                box(x,y-.04f,t,.31f,.27f,1.03f,0x4b4036,true);
+                box(x,y-.04f,t,.31f,.27f,1.03f,0x4b4036,true,2,Surface::timber);
                 box(x,y+.23f,t,.23f,.035f,1,0xc6d4dc);
                 if(visuals) beam({x,y+.2f,t},{x+.43f,y+.39f,t+.21f},.053f,0x52463b);
             }

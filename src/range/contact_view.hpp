@@ -2,9 +2,23 @@
 // Surface labels from sight.hpp and persistent entity IDs identify what each impact struck.
 #pragma once
 #include "sight.hpp"
+#include "impact_material.hpp"
 #include "../entities.hpp"
 
 namespace top::range {
+// Positive host identifies a vehicle. A negative host stores -(object index+1).
+struct ContactFace {
+    Skin skin{};
+    int host{},part{};
+    Vec local{},axis{};
+    bool operator==(const ContactFace&) const = default;
+    void attach(int id,int slot,const infantry::Frame& f,Vec p,Vec n) {
+        host=id; part=slot;
+        auto project=[&](Vec v){return Vec{infantry::dot(v,f.x),infantry::dot(v,f.y),infantry::dot(v,f.z)};};
+        local=project(p-f.o);
+        axis=project(n);
+    }
+};
 struct Impact {
     Vec point{};
     Surface surface{};
@@ -12,6 +26,7 @@ struct Impact {
     std::int64_t born{};
     Vec incident{}; // World velocity at contact, before presentation filtering.
     Vec normal{}; // Oriented towards the incoming side when a surface supplies it.
+    ContactFace face{};
     bool operator==(const Impact&) const = default;
 };
 

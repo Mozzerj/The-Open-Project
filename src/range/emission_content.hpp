@@ -32,6 +32,35 @@ inline Emission emission(const Record& r,std::string_view expected) {
 }
 inline void compileEmitters(EmitterSet& out,const Catalog& c,const Record& fx,const Record& mission,
                             const StockPlan& stock,int legacyCount) {
+    auto& table=out.impacts;
+    if(fx.values.contains("chips")) table.chips=fx.integer("chips",0,6);
+    if(fx.values.contains("clouds")) table.clouds=fx.integer("clouds",0,32);
+    if(fx.values.contains("mark_ticks")) {
+        table.lifetime=fx.integer("mark_ticks",0,360000);
+        table.capacity=fx.integer("mark_capacity",1,8192);
+        table.cellLimit=fx.integer("marks_per_cell",1,512);
+        table.snow=float(fx.number("snow_mm",.01,500));
+        table.water=float(fx.number("water_mm",.01,500));
+        table.ice=float(fx.number("ice_mm",.01,500));
+        table.mud=float(fx.number("mud_fraction",0,1));
+    }
+    for(auto& [key,id]:fx.values) if(key.starts_with("material.")) {
+        auto slot=impactRole(key.substr(9));
+        check(slot!=Skin::automatic,fx.id+" reserved material role");
+        auto& r=c.link(fx,key,"impact_material");
+        auto& a=table.rows[int(slot)];
+        a.tint={float(r.number("red",0,1)),float(r.number("green",0,1)),float(r.number("blue",0,1))};
+        a.cloud=float(r.number("cloud_m",0,2));
+        a.chip=float(r.number("chip_m",0,.2));
+        a.stretch=float(r.number("stretch",.1,10));
+        a.bounce=float(r.number("restitution",0,.95));
+        a.speed=float(r.number("speed_mps",.1,20));
+        a.mark=float(r.number("mark_m",0,.25));
+        a.gain=float(r.number("gain",0,2));
+        a.pitch=float(r.number("pitch",.25,3));
+        a.ring=flag(r,"ring");
+        a.sparks=flag(r,"sparks");
+    }
     out.sparkCount=legacyCount;
     if(!fx.get("sparks").empty()) {
         auto& r=c.link(fx,"sparks","emitter");
