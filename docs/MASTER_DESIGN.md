@@ -285,7 +285,7 @@ Support editable material layers with relevant properties for grip, compaction, 
 
 Share changes across collision, traction, AI, rendering and persistent state, including tile boundaries. Physical deformation and cosmetic crater effects remain independently configurable. Visual depth alone provides no cover. Allow natural recovery of vegetation and terrain on configured timescales. Constructed infrastructure requires deliberate repairs even if vegetation grows over it.
 
-Use the same ground and contact data for official and community maps. Preserve real unevenness and the 10 cm lattice wherever local traffic changes elevation. Use close material relief for smaller detail and dense, instanced plants and debris. Characters and vehicles can press plants down through the same soil contacts. Vegetation recovery must leave persistent physical ruts intact. Decorative ground cover cannot determine detection or collision. See [terrain evidence](results/terrain-detail.md).
+Use the same ground and contact data for official and community maps. Preserve real unevenness and the 10 cm lattice wherever local traffic changes elevation. Use close material relief for smaller detail and dense, instanced plants and debris. Characters and vehicles can press plants down through the same soil contacts. Vegetation recovery must leave persistent physical ruts intact. Decorative ground cover cannot determine detection or collision. See [terrain evidence](results/terrain-detail.md). Stitch mixed-resolution live and authored terrain at shared edges without discarding displaced contact samples or increasing the resolution of untouched ground. Keep the existing resident upload path. See [terrain seam checks](results/terrain-seams.md).
 
 ### 8.6 Environmental effects
 

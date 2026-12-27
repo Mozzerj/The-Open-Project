@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**Terrain deformation seams.** [Reproduction and evidence](results/terrain-seams.md). Mixed 10 cm live and 25 cm authored road edges now agree, including the optional 12.5 cm near-road grid. Shared renderer format, package data, collision, save and network contracts are unchanged. Rebuild the client; retain existing campaign saves. Inspect walking and driving over the winter road and page boundaries in the next Windows check. Native Vulkan qualification remains open.
+
 **GPU transfers.** [Measurements and limits](results/gpu-transfers.md). Rebuild all shaders with the client, including the packaged crown compute shader. The next scheduled Windows ZIP should include the new upload, page-hit and fence columns. Compare first and repeated crossings, PiP transitions and moving tyre edits. Keep diagnosis separate from total PCIe traffic.
 
 **Terrain lighting.** [Reference tests and remaining checks](results/terrain-lighting.md). Rebuild the shaders and client together. Check beams across wet and snowy tracks, moving page boundaries and the magnified view in the next Windows batch.

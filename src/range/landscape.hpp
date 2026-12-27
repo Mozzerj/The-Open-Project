@@ -361,7 +361,7 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             page->mesh.insert(page->mesh.end(),source,source+6);
             continue;
         }
-        auto sample=[&](float i,float j) {
+        auto sample=[&](float i,float j,bool* changedHeight=nullptr,bool interpolate=false) {
             Vertex q;
             float u=i*.05f,v=j*.05f;
             auto& edge=u>=v?b:d;
@@ -369,12 +369,16 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             q.pos={a.pos.x+i*.1f,blend(a.pos,edge.pos,c.pos).y,a.pos.z+j*.1f};
             q.colour=blend(a.colour,edge.colour,c.colour);
             auto n=touched[z/2][x/2] ? soil.sample(q.pos) : SoilNode{};
+            if(changedHeight) *changedHeight=n.depth!=0;
             float groove=0;
             if(road) {
                 int k=int(i*.4f),l=int(j*.4f);
                 groove=i==k*2.5f && j==l*2.5f ? road->depth[l][k] : map.initialWear(q.pos.x,q.pos.z);
             }
-            q.pos.y-=groove+.001f*n.depth;
+            // Added transition samples lie between authoritative 10 cm
+            // nodes. Interpolate their bed rather than rounding to a node.
+            float depression=interpolate ? soil.depression(q.pos.x,q.pos.z) : .001f*n.depth;
+            q.pos.y-=groove+depression;
             float wear=n.wear();
             // Fraction holds compressed snow in millimetres, preserving the integer layer.
             q.material=a.material+std::clamp(n.snow,0,900)*.001f;
@@ -402,9 +406,41 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             // Refine only half-metre cells containing a cut or displaced
             // lip. Preserve the independent 10 cm live contact lattice.
             if(fine && steps==2) steps=4;
-            Vertex grid[6][6];
+            // Live 10 cm and authored 25 cm grids are not nested. Insert
+            // their common midpoint only on axes whose boundary needs it.
+            // Keep every original collision sample and the indexed quad
+            // format; do not refine unrelated cells or upload a new mesh type.
+            bool transition=steps==5 && road;
+            bool changedHeight[6][6];
+            Vertex grid[7][7];
             for(int j=0;j<=steps;++j) for(int i=0;i<=steps;++i)
-                grid[j][i]=sample(5*bx+i*5.f/steps,5*by+j*5.f/steps);
+                grid[j][i]=sample(5*bx+i*5.f/steps,5*by+j*5.f/steps,transition ? &changedHeight[j][i] : nullptr);
+            bool live[4]{},middle[2]{};
+            if(transition) for(int side=0;side<4;++side) {
+                // Reuse the live samples and the three cached authored
+                // nodes. Neither edge test needs a new terrain query.
+                for(int k=0;k<=5;++k)
+                    live[side]|=side<2 ? changedHeight[side*5][k] : changedHeight[k][(side-2)*5];
+                if(!live[side]) {
+                    auto depth=[&](int k) {
+                        return road->depth[2*by+(side<2 ? side*2 : k)][2*bx+(side<2 ? k : (side-2)*2)];
+                    };
+                    middle[side/2]|=std::abs(depth(1)-.5f*(depth(0)+depth(2)))>1e-6f;
+                }
+            }
+            int nx=steps+int(middle[0]),nz=steps+int(middle[1]);
+            auto coordinate=[&](int k,bool mid) {
+                return mid ? (k<3 ? float(k) : k==3 ? 2.5f : float(k-1)) : k*5.f/steps;
+            };
+            if(nx!=steps || nz!=steps) {
+                // Expand in reverse order so existing samples move in
+                // place. Evaluate only the newly inserted row or column.
+                for(int j=nz;j>=0;--j) for(int i=nx;i>=0;--i) {
+                    if((middle[0] && i==3) || (middle[1] && j==3))
+                        grid[j][i]=sample(5*bx+coordinate(i,middle[0]),5*by+coordinate(j,middle[1]),nullptr,true);
+                    else grid[j][i]=grid[j-int(middle[1] && j>3)][i-int(middle[0] && i>3)];
+                }
+            }
             if(steps==4) {
                 // Odd boundary vertices lie on the neighbouring coarse edges.
                 for(int k:{1,3}) for(int end:{0,4}) {
@@ -412,7 +448,29 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
                     grid[end][k].pos.y=.5f*(grid[end][k-1].pos.y+grid[end][k+1].pos.y);
                 }
             }
-            for(int j=0;j<steps;++j) for(int i=0;i<steps;++i) {
+            if(transition) for(int side=0;side<4;++side) {
+                int count=side<2 ? nx : nz;
+                bool mid=middle[side/2];
+                auto vertex=[&](int k)->Vertex& {
+                    return side<2 ? grid[side*nz][k] : grid[k][(side-2)*nx];
+                };
+                if(live[side]) {
+                    // Both owners keep the 10 cm edge when it has live
+                    // relief. An optional midpoint stays on that same line.
+                    if(mid) vertex(3).pos.y=.5f*(vertex(2).pos.y+vertex(4).pos.y);
+                    continue;
+                }
+                // No changed height on this edge: both owners must follow
+                // the authored quarter-metre polyline. Never approximate a
+                // live depth by snapping it to the road grid.
+                float a=vertex(0).pos.y,c=vertex(count).pos.y;
+                float b=mid ? vertex(3).pos.y : .5f*(a+c);
+                for(int k=1;k<count;++k) {
+                    float t=coordinate(k,mid)*.4f;
+                    vertex(k).pos.y=t<=1 ? std::lerp(a,b,t) : std::lerp(b,c,t-1);
+                }
+            }
+            for(int j=0;j<nz;++j) for(int i=0;i<nx;++i) {
                 auto& row=grid[j]; auto& next=grid[j+1];
                 page->mesh.insert(page->mesh.end(),{row[i],next[i+1],row[i+1],row[i],next[i],next[i+1]});
             }
