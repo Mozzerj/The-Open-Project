@@ -1,6 +1,7 @@
 // The normal regression runner exercises source, cached and published
 // models with the same public compiler as the package loader.
 #include "../src/content/model.hpp"
+#include "../src/content/pose.hpp"
 #include "../src/range/rigid_asset.hpp"
 #include <chrono>
 #include <iostream>
@@ -94,6 +95,42 @@ int main(){
     auto size=fs::file_size(reduced.path);
     fs::remove(reduced.path);
     assert(fs::file_size(compile(r,dir).path)==size);
+    Channel movement{0,1,0,{0,2},{0,0,0,2,0,0}};
+    assert(sampleChannel(movement,1)[0]==1);
+    movement.interpolation=1;
+    assert(sampleChannel(movement,1)[0]==0 && sampleChannel(movement,2)[0]==2);
+    movement.interpolation=2;
+    movement.values={0,0,0, 0,0,0, 1,0,0, 0,0,0, 2,0,0, 0,0,0};
+    assert(sampleChannel(movement,1)[0]==1.25f);
+    assert(blend({0,0,0,1},{0,0,0,-1},.5f,true)[3]==1);
+    Recipe soldier{};
+    soldier.files[0]="docs/authoring/sandbox/woodland.glb";
+    Instance preview{};
+    preview.asset=compile(soldier,dir).asset;
+    auto& body=*preview.asset;
+    assert(body.clips.size()==2 && body.skins.size()==1 && body.levels[0].at(0).indices.size()/3<=10000);
+    Palette bind(preview);
+    assert(bind.evaluate(0) && !bind.evaluate(1));
+    for(auto& row:bind.rows) for(int i=0;i<3;i++) for(int j=0;j<4;j++)
+        assert(std::abs(row[i][j]-(i==j?1:0))<.00001f);
+    preview.motion.clip=0;
+    Palette base(preview);
+    preview.motion.overlay=1;
+    preview.motion.weight=.8f;
+    preview.motion.mask=Key(std::find_if(body.nodes.begin(),body.nodes.end(),
+                       [](auto& n){return n.name=="head";})-body.nodes.begin());
+    Palette animated(preview);
+    assert(base.evaluate(2) && animated.evaluate(2) && !animated.evaluate(2));
+    assert(base.rows!=animated.rows && base.rows.front()==animated.rows.front());
+    auto pose=animated.rows;
+    assert(animated.evaluate(10) && animated.rows==pose);
+    auto* data=animated.rows.data();
+    auto start=Clock::now();
+    for(int i=0;i<10000;++i) animated.evaluate(i*.01);
+    assert(animated.rows.data()==data);
+    std::cout<<"PASS standing pose, mask and clocks. Joints="<<animated.rows.size()
+             <<" bytes="<<animated.rows.size()*sizeof(Rows)<<" mean_pose_us="
+             <<std::chrono::duration<double,std::micro>(Clock::now()-start).count()/10000<<"\n";
     auto begin=Clock::now();
     for(int i=0;i<100;i++) assert(load(first.path).levels[0][0].vertices.size()==24);
     std::cout<<"PASS glTF GLB rig, LOD, cache, sidecars, invalid inputs, TOP2 cube bytes="<<fs::file_size(first.path)

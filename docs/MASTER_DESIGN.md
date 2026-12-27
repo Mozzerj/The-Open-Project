@@ -588,3 +588,10 @@ detail levels with authored overrides. Preserve named hierarchy, skin and
 clip data for later animation work. Keep transforms, material inspection and
 explicitly approved collision fits available to creators. Visual detail and
 mesh availability cannot determine simulation behaviour.
+
+C03 · 27 December 2026. First review at stage 40. Aim for an original
+British-inspired woodland infantryman around 10,000 triangles equipped,
+with natural proportions, smooth skinning and deliberate military movement.
+Use one configurable body with interchangeable heads and equipment. Stage
+40 is a standing visual study. Seek review before modular kit, locomotion,
+first-person integration and replacing active soldier visuals.

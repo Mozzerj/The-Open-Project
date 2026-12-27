@@ -112,14 +112,14 @@ class Renderer : public FrameCommands, private SurfaceData {
         upload(image,data,std::size_t(w)*h*4);
     }
     Renderer* propOwner{};
-    std::vector<Image> propTextures;
+    std::vector<Image> propTextures,jointImages;
     Buffer propMesh,propIndex,propTransforms;
     void drawBatch(Pass pass,int mode,Buffer* mesh=nullptr,uint32_t count=3,uint32_t first=0,
-                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true,bool indexed=false,Buffer* index=nullptr) {
+                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true,bool indexed=false,Buffer* index=nullptr,Image* joints=nullptr) {
         if(!count || !instances) return;
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
-        if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,&opaque,&noise,&curl,&curl,&terrain,
+        if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,joints ? joints : &opaque,&noise,&curl,&curl,&terrain,
                                 mode==18 ? &colour : pass==Pass::resolve ? &scene : &blank,forest ? &foliage : &terrain});
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
@@ -405,7 +405,8 @@ class Renderer : public FrameCommands, private SurfaceData {
             for(unsigned k=0;k<span.count;k++) {
                 auto& sub=source.subsets[span.first+k];
                 auto* image=mode && sub.image!=model::none ? &source.propTextures[sub.image] : nullptr;
-                drawBatch(pass,mode,&source.propMesh,sub.count,sub.first,image,1,&source.propTransforms,i,true,false,&source.propIndex);
+                drawBatch(pass,mode,&source.propMesh,sub.count,sub.first,image,1,&source.propTransforms,i,true,false,&source.propIndex,
+                          palettes[i].rows.empty() ? nullptr : &jointImages[i]);
             }
         }
         bool bindGround=!vertices || !source.props.empty();
@@ -584,6 +585,10 @@ public:
         fixed(shared ? shared->fixed : fixedStore),trees(shared ? shared->trees : treesStore) {
         start();
         propOwner=shared;
+        prepareSkins();
+        jointImages.resize(palettes.size());
+        for(unsigned i=0;i<palettes.size();i++) if(!palettes[i].rows.empty())
+            jointImages[i].create(host,Format::eR32G32B32A32Sfloat,3,uint32_t(palettes[i].rows.size()));
         if(!shared && !assets().models.empty()) {
             std::vector<LitVertex> v;
             std::vector<unsigned> ix;
@@ -663,6 +668,10 @@ public:
         };
         vegetation(f,float(width)/height,collect);
         start();
+        for(unsigned i=0;i<palettes.size();i++) {
+            auto& p=palettes[i];
+            if(p.evaluate(double(f.animationTick)*.01)) upload(jointImages[i],p.rows.data(),p.rows.size()*sizeof(model::Rows));
+        }
         // Large modded surveys must never truncate plants to a device limit.
         if(crowns && std::any_of(farRoots.begin(),farRoots.end(),[&](auto& v){return v.size()>64*crowns->maxBatches;})) {
             crowns.reset();

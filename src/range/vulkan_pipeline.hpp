@@ -37,6 +37,7 @@ struct Pipelines {
         std::array<vk::DescriptorSetLayoutBinding,12> defs;
         defs[0]={0,T::eUniformBuffer,1,vk::ShaderStageFlagBits::eAllGraphics};
         for(uint32_t i=1;i<=9;++i) defs[i]={i,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
+        defs[3].stageFlags=vk::ShaderStageFlagBits::eAllGraphics;
         for(uint32_t i:{10u,11u}) defs[i]={i,T::eUniformBuffer,1,vk::ShaderStageFlagBits::eAllGraphics};
         bindings=d.createDescriptorSetLayoutUnique({{},defs});
         vk::PushConstantRange grid(vk::ShaderStageFlagBits::eVertex,0,sizeof(Four));

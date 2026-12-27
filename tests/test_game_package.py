@@ -71,6 +71,8 @@ class Distribution(unittest.TestCase):
                     self.assertIn(path, archive.namelist())
                 self.assertNotIn("Ridge.exe", archive.namelist())
                 sandbox = "assets/Packages/sandbox/package.json"
+                self.assertEqual(archive.read("assets/Packages/sandbox/woodland.glb"),
+                                 (root / "docs/authoring/sandbox/woodland.glb").read_bytes())
                 self.assertEqual(archive.read("assets/Packages/sandbox/scale.gltf"),
                                  (root / "docs/authoring/sandbox/scale.gltf").read_bytes())
                 self.assertEqual(archive.read(sandbox), (root / "docs/authoring/sandbox/package.json").read_bytes())

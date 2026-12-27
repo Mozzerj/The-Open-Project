@@ -251,6 +251,7 @@ struct RenderFrame {
     const island::Understory* understory{};
     const Soil* marks{};
     uint64_t coverRevision{},rigidRevision{};
+    std::int64_t animationTick{};
     // Both projections share the eye's extinction. Sample the moving
     // front at the eye instead of snapping between weather cell centres.
     float airDensity() const {

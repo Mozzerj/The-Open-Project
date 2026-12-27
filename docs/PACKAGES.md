@@ -1306,8 +1306,8 @@ inherits Sandbox and places two instances of one resource.
 - Static props use the default scene, opaque base colour and optional PNG
   up to 4096 × 4096. Export opaque pixels. The compiler preserves normal
   and metallic/roughness image slots, joints, bind transforms and animation
-  tracks for later use. These maps and animations do not yet drive shading
-  or movement. Creator previews base factors and supports 200,000 triangles.
+  tracks for later use. These additional maps do not yet drive shading.
+  Character previews can play clips. Creator previews base factors and supports 200,000 triangles.
 - Set `lod.1` through `lod.4` or `shadow` to alternative source filenames
   for individual overrides. Match node names, transforms, material names and
   skeleton. Automatic generation respects seams and a relative error from
@@ -1327,3 +1327,37 @@ inherits Sandbox and places two instances of one resource.
   not create gameplay collision. For a separate solid, use the existing
   structure box syntax with `collider` in place of `box` and the solid flag
   set to 1. See sandbox.fixtures and sandbox.floor for an example.
+
+## Standing character previews
+
+The reference in Sandbox uses a normal character definition with optional
+art. It does not spawn an actor, grant inventory, change hit detection or
+require a GPU on the server. Copy this example into Mods/Study/package.json
+to preview a second instance with a different animation weight and phase.
+
+```json
+{
+  "id":"study","version":"1","requires":{"sandbox":"1"},
+  "definitions":{
+    "motion":{"preset":"sandbox.standing","weight":0.2,"speed":0.8},
+    "subject":{"preset":"sandbox.infantry","motion":"study.motion"},
+    "map":{"preset":"sandbox.floor","prop.second.character":"study.subject",
+      "prop.second.x":1.5,"prop.second.y":0,"prop.second.z":0,
+      "prop.second.phase":0.25,"prop.second.yaw_rad":0.4},
+    "test":{"preset":"sandbox.test","world":"study.map","name":"Standing pair"}
+  }
+}
+```
+
+For your own model, reference a public model ID in the character's
+`model` field. Name your rig nodes freely. Map `bone.<role>` on the
+skeleton to the exact exported node name. Use a normal animation record
+with `idle` and optional `overlay` clip names. Set `mask` to the role at
+the root of the subtree receiving the overlay. Without a mask the whole
+rig receives the overlay. Weight ranges from 0 to 1, speed from 0 to 8 and
+starting phase from 0 to 1. Omit clips to inspect the rest pose. Each
+layer loops at the length of its longest channel. Use ordinary local
+translation, quaternion rotation and positive uniform scale. The current
+vertex layout supports four influences and 256 total joint entries per
+model. Split larger rigs before export. View-dependent mesh detail cannot
+advance an action. See sandbox.roles, sandbox.standing and sandbox.infantry.

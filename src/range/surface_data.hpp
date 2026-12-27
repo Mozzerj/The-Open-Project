@@ -4,6 +4,7 @@
 #include "session_assets.hpp"
 #include "frame.hpp"
 #include "model_texture.hpp"
+#include "../content/pose.hpp"
 #include "forest.hpp"
 #include "meridia.hpp"
 #include "card.hpp"
@@ -584,6 +585,10 @@ struct SurfaceData {
             return levels[i];
         }
     };
+    std::vector<model::Palette> palettes;
+    void prepareSkins() {
+        for(auto& instance:assets().models) palettes.emplace_back(instance);
+    }
     std::vector<Prop> props;
     std::vector<ParticleSprite> propPoses;
     void packProps(std::vector<LitVertex>& verts,std::vector<unsigned>& indices) {
@@ -618,7 +623,18 @@ struct SurfaceData {
                         n=n*((flip?-1.f:1.f)/std::max(1e-20f,infantry::length(n)));
                         auto pos=model::point(m,vertex.position);
                         geometry.radius=std::max(geometry.radius,infantry::length(pos));
-                        verts.push_back({{pos,colour,5,{vertex.uv[0],vertex.uv[1],id==model::none ? 0.f : 1.f}},n});
+                        if(!p.influences.empty()) {
+                            auto& inf=p.influences[&vertex-p.vertices.data()];
+                            unsigned offset=0;
+                            for(unsigned j=0;j<a.nodes[p.node].skin;j++) offset+=unsigned(a.skins[j].joints.size());
+                            auto pack=[&](unsigned k,float channel) {
+                                return float((unsigned(channel*255+.5f)<<16) |
+                                    (((unsigned(inf.weight[k])+128)/257)<<8) | (offset+inf.joint[k]));
+                            };
+                            Vec packed{pack(0,colour.x),pack(1,colour.y),pack(2,colour.z)};
+                            verts.push_back({{vertex.position,packed,id==model::none ? 5.5f : 5.75f,
+                                {vertex.uv[0],vertex.uv[1],pack(3,0)}},vertex.normal});
+                        } else verts.push_back({{pos,colour,5,{vertex.uv[0],vertex.uv[1],id==model::none ? 0.f : 1.f}},n});
                     }
                     for(unsigned j=0;j<p.indices.size();j+=3)
                         for(unsigned k=0;k<3;k++) indices.push_back(base+p.indices[j+(flip?2-k:k)]);

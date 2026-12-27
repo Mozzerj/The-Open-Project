@@ -256,7 +256,7 @@ public:
                        Vertices(actors),local,revision,lower,
                        particles,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0,
                        landscape ? &landscape->understory() : nullptr,soil,
-                       landscape ? landscape->coverRevision() : 0,rigidRevision},width,height);
+                       landscape ? landscape->coverRevision() : 0,rigidRevision,contacts.tick},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {

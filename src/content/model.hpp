@@ -67,7 +67,14 @@ struct Result {
 };
 Result compile(const Recipe&,const std::filesystem::path& cache);
 Asset load(const std::filesystem::path&);
+// A visual binding carries no hit boxes or simulation authority.
+struct Playback {
+    Key clip=none,overlay=none,mask=none;
+    float speed=1,weight=1,phase=0;
+    std::vector<std::pair<std::string,Key>> roles;
+};
 struct Instance {
+    Playback motion;
     std::shared_ptr<const Asset> asset;
     Vec at{};
     float scale=1,yaw{};

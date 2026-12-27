@@ -34,6 +34,7 @@ using UInt = unsigned;
  F(void,VertexAttribPointer,UInt,int,UInt,Byte,int,const void*) F(void,EnableVertexAttribArray,UInt) \
  F(void,GenerateMipmap,UInt) F(void,GenTextures,int,UInt*) F(void,BindTexture,UInt,UInt) F(void,TexParameteri,UInt,UInt,int) \
  F(void,TexImage3D,UInt,int,int,int,int,int,int,UInt,UInt,const void*) \
+ F(void,TexSubImage2D,UInt,int,int,int,int,int,UInt,UInt,const void*) \
  F(void,TexSubImage3D,UInt,int,int,int,int,int,int,int,UInt,UInt,const void*) \
  F(void,TexImage2D,UInt,int,int,int,int,int,UInt,UInt,const void*) \
  F(void,FramebufferTextureLayer,UInt,UInt,UInt,int,int) \
@@ -163,12 +164,16 @@ class Renderer : private SurfaceData {
         if(quadIndex) counters.landscapeBytes+=quadLimit*12;
         BindVertexArray(vao);
     }
-    std::vector<UInt> propTextures;
+    std::vector<UInt> propTextures,jointImages;
     UInt propVao{},propBuffer{},propIndex{};
     void drawProps(Vec origin,float slope,bool depth) {
         if(props.empty()) return;
         BindVertexArray(propVao);
         for(unsigned i=0;i<props.size();i++) {
+            if(jointImages[i]) {
+                ActiveTexture(0x84C2);
+                BindTexture(texture,jointImages[i]);
+            }
             auto span=props[i].select(origin,slope,depth);
             auto& p=propPoses[i];
             VertexAttrib3f(4,p.point.x,p.point.y,p.point.z);
@@ -183,6 +188,7 @@ class Renderer : private SurfaceData {
                 counters.batch(sub.count);
             }
         }
+        ActiveTexture(0x84C2);BindTexture(texture,depthCopy);ActiveTexture(0x84C0);
         if(!depth && !propTextures.empty()) {
             ActiveTexture(0x84C1);BindTexture(texture,sheet);ActiveTexture(0x84C0);
         }
@@ -432,6 +438,14 @@ public:
         if(!assets().models.empty()) {
             std::vector<LitVertex> v;
             std::vector<unsigned> ix;
+            prepareSkins();
+            jointImages.resize(palettes.size());
+            for(unsigned i=0;i<palettes.size();i++) if(!palettes[i].rows.empty()) {
+                GenTextures(1,&jointImages[i]);
+                BindTexture(texture,jointImages[i]);
+                TexImage2D(texture,0,0x8814,3,int(palettes[i].rows.size()),0,0x1908,0x1406,nullptr);
+                for(auto param:{0x2800,0x2801}) TexParameteri(texture,param,0x2600);
+            }
             packProps(v,ix);
             for(auto* data:propImages) {
                 ModelPixels pixels(*data);
@@ -538,6 +552,7 @@ public:
         DeleteVertexArrays(1,&actorVao);
         DeleteBuffers(1,&actorBuffer);
         if(propVao) {
+            for(auto id:jointImages) DeleteTextures(1,&id);
             for(auto id:propTextures) DeleteTextures(1,&id);
             DeleteBuffers(1,&propBuffer);
             DeleteBuffers(1,&propIndex);
@@ -559,6 +574,14 @@ public:
         static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
         UseProgram(program);
         BindVertexArray(vao);
+        for(unsigned i=0;i<palettes.size();i++) {
+            auto& palette=palettes[i];
+            if(!palette.evaluate(double(frame.animationTick)*.01)) continue;
+            ActiveTexture(0x84C2);
+            BindTexture(texture,jointImages[i]);
+            TexSubImage2D(texture,0,0,0,3,int(palette.rows.size()),0x1908,0x1406,palette.rows.data());
+            BindTexture(texture,depthCopy);
+        }
         Disable(0x8DB9); // The resolve performs sRGB encoding.
         ActiveTexture(0x84C6);
         BindTexture(0x8C1A,terrainMaps);

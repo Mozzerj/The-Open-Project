@@ -1094,10 +1094,38 @@ struct Mission {
         casualty=std::any_of(people.cast.begin(),people.cast.end(),[](const auto& a){return a.role==infantry::Role::casualty;});
         try { (void)Inventory(stock,casualty); }
         catch(const std::logic_error& e) { throw std::runtime_error(kit.id+": "+e.what()); }
-        for(auto& [field,ref]:w.values) if(field.starts_with("prop.") && field.ends_with(".model") && !ref.empty()) {
-            auto& asset=c.link(w,field,"model");
-            auto prefix=field.substr(0,field.size()-5);
+        for(auto& [field,ref]:w.values) if(field.starts_with("prop.") && !ref.empty() &&
+                (field.ends_with(".model") || field.ends_with(".character"))) {
+            auto prefix=field.substr(0,field.rfind('.')+1);
+            const Record* person=field.ends_with(".character") ? &c.link(w,field,"character") : nullptr;
+            if(person && person->get("model").empty()) continue;
+            auto& asset=person ? c.link(*person,"model","model") : c.link(w,field,"model");
             model::Instance instance;
+            if(person) {
+                check(w.get(prefix+"model").empty(),w.id+" duplicate preview model");
+                auto& rig=c.link(*person,"rig","skeleton");
+                auto& anim=c.link(*person,"motion","animation");
+                auto& play=instance.motion;
+                setting(anim,"speed",play.speed,0,8);
+                setting(anim,"weight",play.weight,0,1);
+                setting(w,prefix+"phase",play.phase,0,1);
+                if(visuals) {
+                    auto& a=*c.models.at(asset.id).asset;
+                    check(!a.skins.empty(),asset.id+" needs a skin");
+                    auto find=[&](auto& rows,const std::string& name) {
+                        for(model::Key j=0;j<rows.size();j++) if(rows[j].name==name) return j;
+                        throw std::runtime_error(asset.id+" missing node or clip "+name);
+                    };
+                    for(auto& [role,name]:rig.values) if(role.starts_with("bone."))
+                        play.roles.emplace_back(role.substr(5),find(a.nodes,name));
+                    if(!anim.get("idle").empty()) play.clip=find(a.clips,anim.get("idle"));
+                    if(!anim.get("overlay").empty()) play.overlay=find(a.clips,anim.get("overlay"));
+                    if(!anim.get("mask").empty()) {
+                        for(auto& [role,node]:play.roles) if(role==anim.get("mask")) play.mask=node;
+                        check(play.mask!=model::none,anim.id+" missing skeleton role "+anim.get("mask"));
+                    }
+                }
+            }
             instance.at={float(w.number(prefix+"x",-100000,100000)),float(w.number(prefix+"y",-10000,10000)),
                          float(w.number(prefix+"z",-100000,100000))};
             setting(w,prefix+"scale",instance.scale,.001,1000);

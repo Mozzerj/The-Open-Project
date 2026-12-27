@@ -37,6 +37,9 @@ vec3 lattice(float height){
 flat out vec3 surfaceNormal;
 smooth out vec3 terrainNormal;
 
+// Skin draws bind the current frame's three affine rows per joint in
+// the unused opaque-depth slot. The regular surface stride stays unchanged.
+uniform sampler2D opaqueDepth;
 uniform bool gridRange;
 uniform bool woodland;
 uniform float airDensity;
@@ -352,6 +355,20 @@ void main(){
     }
 #endif
     if(kind==5 && (mode==0 || mode==1)){
+        if(material>=5.5){
+            uvec4 packedSkin=uvec4(tint,pattern.z);
+            colour=vec3(packedSkin.xyz>>16u)/255.;
+            surfaceDetail.z=material>5.6 ? 1. : 0.;
+            vec4 weights=vec4((packedSkin>>8u)&255u);
+            weights/=max(dot(weights,vec4(1.)),1.);
+            mat3x4 rows=mat3x4(0.);
+            for(int k=0;k<4;k++) if(weights[k]>0.){
+                int j=int(packedSkin[k]&255u);
+                for(int r=0;r<3;r++) rows[r]+=texelFetch(opaqueDepth,ivec2(r,j),0)*weights[k];
+            }
+            placed=vec4(position,1.)*rows;
+            surfaceNormal=normalize(vec4(faceNormal,0.)*rows);
+        }
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
         placed.xz=rotation*placed.xz;
         placed=centre+variation.x*placed;

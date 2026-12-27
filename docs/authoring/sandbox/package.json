@@ -1,6 +1,12 @@
 {
   "id":"sandbox", "version":"1", "requires":{"core":"1"},
   "definitions":{
+    "woodland":{"kind":"model","source":"woodland.glb"},
+    "roles":{"preset":"core.human_rig","bone.hips":"pelvis","bone.head":"head",
+      "bone.chest":"chest","bone.left_hand":"handL","bone.right_hand":"handR",
+      "bone.left_foot":"bootL","bone.right_foot":"bootR"},
+    "standing":{"preset":"core.walk","idle":"rest","overlay":"observe","mask":"head","weight":0.8},
+    "infantry":{"preset":"core.human","rig":"sandbox.roles","motion":"sandbox.standing","model":"sandbox.woodland"},
     "scale":{"kind":"model","source":"scale.gltf"},
     "fixtures":{
       "kind":"structure",
@@ -20,6 +26,7 @@
     },
     "floor":{
       "kind":"world","layout":"flat","seed":1,"terrain":"core.atlas","surfaces":"core.surfaces",
+      "prop.sample.character":"sandbox.infantry","prop.sample.x":0,"prop.sample.y":0,"prop.sample.z":0,
       "prop.scale.model":"sandbox.scale","prop.scale.x":-5,"prop.scale.y":0,"prop.scale.z":3,
       "extent_m":500,"grid_minor_m":1,"grid_major_m":10,"obstacles":"sandbox.fixtures",
       "bank_x":12,"bank_z":-4,"bank_width_m":8,"bank_run_m":6,"bank_top_m":4,"bank_height_m":1.5
