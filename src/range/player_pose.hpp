@@ -10,23 +10,20 @@ namespace top::range::infantry {
 struct Handling {
     Frame rifle,mag,left,right;
 };
-inline Handling handling(const Player& p,float reload,Fittings parts={}) {
-    float t=1-reload;
-    auto ramp=[&](float a,float b){ return ease((t-a)/(b-a)); };
-    float settle=ramp(0,.21f)-ramp(.80f,1);
-    float grip=ramp(.07f,.26f)-ramp(.74f,.94f);
-    float away=ramp(.26f,.47f)-ramp(.54f,.74f);
+inline Frame weaponFrame(const Player& p,float settle,float lowered,const Fittings& parts) {
+    const auto& fit=parts.fit;
     // Let the muzzle settle below the sightline. Keep the full low-ready
     // angle when sprinting or beside cover, including during a reload.
-    float low=p.lowered+(1-p.lowered)*.14f*settle;
-    Frame gunFrame=Frame{}.pitch(.73f*low);
-    Vec pivot{0,-.07f,.18f};
+    float low=lowered+(1-lowered)*.14f*settle;
+    Frame gunFrame=Frame{}.pitch(fit.angle*low);
+    Vec pivot=fit.stock;
     gunFrame.o=pivot-gunFrame.point(pivot)
-              +Vec{p.shoulderSide()*(.16f*(1-p.aim)+.065f*low),-.10f*(1-p.aim)-.085f*low,-p.kick*1.3f};
+              +Vec{p.shoulderSide()*(fit.side*(1-p.aim)+.065f*low)-fit.sightX*p.aim,
+                   -fit.drop*(1-p.aim)-.085f*low-fit.sightY*p.aim,-p.kick*1.3f};
     // Small motion around the muzzle leaves the camera and aimed sight still.
-    Vec tip{0,-.07f,parts.muzzle()},muzzle=gunFrame.point(tip);
+    Vec tip{0,fit.bore,parts.muzzle()},muzzle=gunFrame.point(tip);
     float phase=p.stride*2*pi,amount=length(p.gait)*(1-p.aim)*(1-.6f*settle);
-    gunFrame=gunFrame.turn(.023f*amount*std::sin(phase)).pitch(.016f*amount*std::cos(2*phase));
+    if(amount>0) gunFrame=gunFrame.turn(.023f*amount*std::sin(phase)).pitch(.016f*amount*std::cos(2*phase));
     gunFrame.o=gunFrame.o+(muzzle-gunFrame.point(tip));
     float sway=p.physical.sway(p.supported);
     if(sway!=0) {
@@ -34,15 +31,26 @@ inline Handling handling(const Player& p,float reload,Fittings parts={}) {
         Frame axis=Frame{}.pitch(sway);
         gunFrame={axis.point(gunFrame.o),axis.point(gunFrame.x),axis.point(gunFrame.y),axis.point(gunFrame.z)};
     }
+    return gunFrame;
+}
+inline Handling handling(const Player& p,float reload,const Fittings& parts={}) {
+    const auto& fit=parts.fit;
+    float t=1-reload;
+    auto ramp=[&](float a,float b){ return ease((t-a)/(b-a)); };
+    float remove=1-.01f*fit.remove,insert=1-.01f*fit.insert;
+    float settle=ramp(0,.21f)-ramp(.80f,1);
+    float grip=ramp(.27f*remove,remove)-ramp(insert,insert+.77f*(1-insert));
+    float away=ramp(remove,.49f)-ramp(.51f,insert);
+    auto gunFrame=weaponFrame(p,settle,p.lowered,parts);
     Frame mag=gunFrame.at({0,-.19f*away,0});
     mag.o=mag.o+Vec{-.19f,-.18f,-.12f}*ease((away-.32f)/.68f);
     Frame left=gunFrame;
-    auto support=parts.grip ? Vec{-.035f,-.17f,.49f} : Vec{-.044f,-.122f,.47f};
-    left.o=blend(gunFrame.point(support),mag.point({-.039f,-.21f,.346f}),grip)
+    auto support=parts.grip ? fit.rail : fit.support;
+    left.o=blend(gunFrame.point(support),mag.point({-fit.mag.x,fit.mag.y,fit.mag.z}),grip)
            +Vec{-.103f,-.014f,.018f}*(4*grip*(1-grip));
-    auto trigger=gunFrame.at({p.shoulderSide()*.033f,-.184f,.217f});
+    auto trigger=gunFrame.at({p.shoulderSide()*fit.trigger.x,fit.trigger.y,fit.trigger.z});
     if(p.physical.hands()==1) {
-        trigger.o=blend(trigger.o,mag.point({p.shoulderSide()*.039f,-.21f,.346f}),grip);
+        trigger.o=blend(trigger.o,mag.point({p.shoulderSide()*fit.mag.x,fit.mag.y,fit.mag.z}),grip);
         if(p.physical.trigger()==1) left=trigger;
     }
     return {gunFrame,mag,left,trigger};
@@ -51,7 +59,8 @@ inline Handling handling(const Player& p,float reload,Fittings parts={}) {
 // Convert the upright body into view coordinates. Head pitch changes
 // the view of the boots, never the orientation of the ground.
 inline Frame bodyBase(const Player& p) {
-    auto view=[&](Vec v){ return Vec{dot(v,p.viewRight()),dot(v,p.viewUp()),dot(v,p.look())}; };
+    const Vec right=p.viewRight(),up=p.viewUp(),forward=p.look();
+    auto view=[&](Vec v){ return Vec{dot(v,right),dot(v,up),dot(v,forward)}; };
     Vec side=p.lateral();
     return {view(p.feet-p.camera()),view(side),view({0,1,0}),view({side.z,0,-side.x})};
 }
@@ -92,11 +101,14 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     auto& gait=anatomy.gait;
     float legReach=anatomy.leg.reach()-.001f,armReach=anatomy.arm.reach()-.001f;
     float speed=std::sqrt(length2(p.velocity.x,p.velocity.z));
-    float cycle=gait.sample(gait.cycle,speed,bend,crawl);
+    float cycle=p.stepCycle>0 && walk>0 ? p.stepCycle : gait.sample(gait.cycle,speed,bend,crawl);
     float clearance=gait.sample(gait.clearance,speed,bend,crawl);
     Pose pose;
     pose.pelvis=base.at({0,.91f-.43f*bend-.29f*crawl,-.155f-.09f*bend-.585f*crawl});
     pose.pelvis.o=pose.pelvis.o+base.y*(std::max(0.f,p.eye-1.68f)-.09f*ease((.42f-p.eye)/.14f));
+    // Rotate the lower layer independently while the shoulders follow aim.
+    float lag=p.turnLag*(1-crawl);
+    float pivot=gait.turnLimit>0 ? std::abs(lag)/gait.turnLimit*(1-walk) : 0;
     float limp=(1-p.physical.leg[lift>0 ? 1 : 0])*std::abs(lift)*walk*(1-crawl);
     pose.pelvis.o=pose.pelvis.o-base.y*(.084f*limp);
     pose.chest=pose.pelvis.at({.31f*p.lean,.085f,-.15f-.025f*bend+.175f*crawl}).pitch(.18f*bend+1.12f*crawl);
@@ -118,6 +130,8 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     pose.chest.x=base.x*std::cos(leanAngle)-base.y*std::sin(leanAngle);
     if(gait.enabled && !action.active())
         pose.chest=pose.chest.turn(gait.twist*swing*walk*(1-p.aim)*(1-crawl));
+    pose.pelvis=pose.pelvis.turn(-lag);
+    float lower=0;
     for(int i:{0,1}) {
         float s=i ? 1.f : -1.f;
         float step=s*swing*(.285f-.09f*bend);
@@ -132,16 +146,22 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
             float distance=std::min(cycle*.25f,.49f);
             step=distance*(phase01<.5f ? 2*ease(2*phase01)-1 : 3-4*phase01)*use;
         }
-        Vec foot={s*(.135f+.07f*bend)+p.gait.x*step*(gait.enabled?.71f:.38f),
+        Vec foot={s*(.135f+.07f*bend)+p.gait.x*step*(gait.enabled?.71f+.29f*gait.plant:.38f),
                   .105f+(gait.enabled?clearance:.112f)*up+(p.grounded ? 0.f : .085f),
                   .125f-s*.056f+p.gait.z*step-1.76f*crawl};
+        float yaw=s*.15f-lag;
+        if(pivot>0 && !action.active()) {
+            foot.z+=s*std::sin(lag)*.14f;
+            if(s*lag>0) foot.y+=clearance*pivot*(1-pivot)*2;
+        }
         float slope=0;
         if(p.grounded && crawl<1 && !p.cabin) {
-            float rise=soleOffset(world,p,foot,s*.15f,&slope);
+            float rise=soleOffset(world,p,foot,yaw,&slope);
+            if(!action.active()) lower=std::min(lower,rise*(1-up)*(1-crawl)*gait.plant);
             slope=gait.enabled ? std::clamp(slope,-gait.slope,gait.slope)*(1-up)*(1-crawl) : 0;
             foot.y+=rise*(1-crawl)-std::abs(std::sin(slope))*(slope>0?.07f:.15f);
         }
-        pose.boot[i]=base.at(foot).turn(s*.15f).pitch(slope-.22f*s*swing*up);
+        pose.boot[i]=base.at(foot).turn(yaw).pitch(slope-.22f*s*swing*up);
         if(action.active()) {
             float rise=ease((progress-(i ? .26f : .12f))/.21f);
             float release=ease((progress-(i ? .62f : .49f))/.18f);
@@ -160,6 +180,13 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
             float weight=ease((phaseOffset-.14f)*5)*(1-ease((phaseOffset-.58f)*5));
             pose.boot[i].o=blend(pose.boot[i].o,local(p.boarding.step)+base.x*(s*.105f),weight);
         }
+    }
+    // Move both hips together before resolving either knee. Never drag the eye down.
+    Vec offset=base.y*std::max(-.12f,lower);
+    pose.pelvis.o=pose.pelvis.o+offset;
+    pose.chest.o=pose.chest.o+offset;
+    for(int i:{0,1}) {
+        float s=i ? 1.f : -1.f;
         Vec hip=pose.pelvis.point({s*anatomy.hipHalf,0,0});
         // Lower the leading hip on a long stride to keep the foot in reach.
         float reach=length(hip-pose.boot[i].o);
@@ -207,7 +234,7 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
 
 // Convert the same movement rig to world joints for collision and
 // other observers. Camera X is the opposite anatomical side.
-inline Pose worldPose(const CharacterMotion& p,const World& world,float reload=0,Fittings parts={}) {
+inline Pose worldPose(const CharacterMotion& p,const World& world,float reload=0,const Fittings& parts={}) {
     if(p.seated) {
         Pose seated;
         auto head=Frame{p.camera()}.turn(pi-p.yaw+p.seatLook);
@@ -227,9 +254,11 @@ inline Pose worldPose(const CharacterMotion& p,const World& world,float reload=0
     auto hands=handling(p,reload,parts);
     auto pose=bodyPose(p,hands,world);
     pose.head=Frame{};
-    auto vector=[&](Vec v){ return p.viewRight()*v.x+p.viewUp()*v.y+p.look()*v.z; };
+    // Reuse the same view basis across all joints and axes.
+    const Vec eye=p.camera(),right=p.viewRight(),up=p.viewUp(),forward=p.look();
+    auto vector=[&](Vec v){ return right*v.x+up*v.y+forward*v.z; };
     auto convert=[&](Frame& f){
-        f={p.camera()+vector(f.o),vector(f.x)*(-1),vector(f.y),vector(f.z)};
+        f={eye+vector(f.o),vector(f.x)*(-1),vector(f.y),vector(f.z)};
     };
     for(auto* f:{&pose.head,&pose.chest,&pose.pelvis,&pose.weapon}) convert(*f);
     for(auto* pair:{&pose.thigh,&pose.shin,&pose.boot,&pose.sleeve,&pose.forearm,&pose.hand}) {

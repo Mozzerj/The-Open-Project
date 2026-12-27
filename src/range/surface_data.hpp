@@ -597,6 +597,7 @@ struct SurfaceData {
     struct SkinPage {
         std::vector<model::Rows> data;
         std::vector<infantry::Pose> previous;
+        std::vector<Dressed::Sample> samples;
     };
     std::vector<SkinPage> skins;
     std::span<const Dressed> subjects;
@@ -662,12 +663,21 @@ struct SurfaceData {
                 size_t capacity=1;
                 while(capacity<count) capacity*=2;
                 page.previous.resize(capacity);
+                page.samples.resize(capacity);
                 page.data.resize(capacity*joints);
                 dirty=true;
             }
             bool resized=dirty;
             for(unsigned k=0;k<count;k++) {
-                auto& next=people[i*pageSize+k].joints;
+                auto& subject=people[i*pageSize+k];
+                auto& next=subject.joints;
+                // Shared buckets keep entire skin pages clean between updates.
+                // Immediate refresh for identity, rate, teleport and large pose changes.
+                if(!resized && subject.sample.rate && page.samples[k]==subject.sample) {
+                    auto delta=next.head.o-page.previous[k].head.o;
+                    if(infantry::dot(delta,delta)<.04f) continue;
+                }
+                page.samples[k]=subject.sample;
                 if(!resized && page.previous[k]==next) continue;
                 retarget(next,page.data.data()+k*joints);
                 page.previous[k]=next;

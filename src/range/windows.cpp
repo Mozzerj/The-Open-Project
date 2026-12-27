@@ -90,6 +90,7 @@ unsigned key_for(WPARAM key) {
         case 'S': return back;
         case 'A': return left;
         case 'D': return right;
+        case 'C': return walkPace;
         case VK_SHIFT: return sprint;
         case VK_CONTROL: return crouch;
         default: return 0;
@@ -278,6 +279,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
                     }
                     if (key=='T') { review=true; controls.cancelWork=inventoryMenu.selector.busy || controls.cancelWork; }
                     if (key=='R') controls.reload=true;
+                    if (key=='B') controls.keys|=toggleReady;
                     if (key=='M') {
                         muted=!muted;
                         std::cout<<"Audio muted="<<muted<<std::endl;

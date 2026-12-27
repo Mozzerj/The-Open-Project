@@ -138,8 +138,13 @@ public:
         bool gearChanged=!current.sameGround(lastKit);
         bool skinned=bool(assets().wearer.asset);
         characters.clear();
-        if(skinned) for(const auto& actor:view.bodies)
-            characters.push_back({actor.joints,outfit(actor.kit,current),0,wardrobeCache.resolve(actor.kit,current,actor.host)});
+        if(skinned) for(const auto& actor:view.bodies) {
+            auto delta=actor.joints.pelvis.o-eye;
+            int rate=infantry::person().gait.skinRate(infantry::dot(delta,delta));
+            const auto& h=actor.handle;
+            characters.push_back({actor.joints,outfit(actor.kit,current),0,wardrobeCache.resolve(actor.kit,current,actor.host),
+                {h.world,h.slot,h.generation,std::uint64_t(contacts.tick)*rate/100,rate}});
+        }
         if(changed) {
             actors.clear();
             for(const auto& actor:view.bodies) {

@@ -48,6 +48,15 @@ constexpr Capabilities carbineSlots{bit(Store::optic)|bit(Store::muzzle)|bit(Sto
 enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,ammoBox,pressure,tourniquet,splint,seal,generic,count };
 constexpr bool supplyItem(Item k) { return k==Item::dressing || (k>=Item::pressure && k<Item::generic); }
 enum class Calibre { none,rifle };
+// Camera-local metres: right, up, forward. Public item data is independent of mesh sockets.
+struct WeaponFit {
+    Vec stock{0,-.07f,.18f},support{-.044f,-.122f,.47f},rail{-.035f,-.17f,.49f};
+    Vec trigger{.033f,-.184f,.217f},mag{.039f,-.21f,.346f};
+    float barrel=.72f,extension=.075f,bore=-.07f,side=.16f,drop=.10f,angle=.73f;
+    float raise=.07f,lower=.12f,aim=.06f,sightX=0,sightY=0;
+    int remove=74,insert=26,chamber=0;
+    bool operator==(const WeaponFit&) const = default;
+};
 struct ItemInfo {
     const char* name;
     int volume,grams; // tenths of a litre, empty mass for ammunition stores
@@ -68,6 +77,7 @@ struct ItemInfo {
     // Category handles are local to the resolved item table. Ownership stays
     // in the existing cargo tree, including while a pouch is detached.
     int category{},acceptCategory{},mounts{},pieces{};
+    WeaponFit fit{};
 };
 inline constexpr ItemInfo fixtureItems[]={
     {"Rifle magazine",5,110,Store::none,0,0,true,false,0,20,Calibre::rifle},
@@ -166,7 +176,8 @@ struct InventoryAction {
 };
 struct Fittings {
     bool reflex=true,brake{},grip{};
-    float muzzle() const { return brake ? .795f : .72f; }
+    WeaponFit fit{};
+    float muzzle() const { return fit.barrel+(brake ? fit.extension : 0.f); }
 };
 
 struct AmmoStore {
@@ -314,7 +325,7 @@ public:
     Cartridge chamber() const { return chamber(primary()); }
     Fittings fittings(int id) const {
         if(id<0) return {false,false,false};
-        return {first({Store::optic,id})>=0,first({Store::muzzle,id})>=0,first({Store::rail,id})>=0};
+        return {first({Store::optic,id})>=0,first({Store::muzzle,id})>=0,first({Store::rail,id})>=0,info(id).fit};
     }
     Fittings fittings() const { return fittings(primary()); }
     const RoundProfile* profile(Cartridge token) const {

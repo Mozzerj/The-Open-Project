@@ -7,6 +7,16 @@
 #include <iostream>
 using namespace top::range;
 int main() {
+    {
+        Player before,after;
+        before.lowReady=true;before.turnLag=.37f;before.landing=.4f;before.stepCycle=1.5f;before.reloadPose=.6f;
+        lan::Packet write;
+        write.motion(before);
+        lan::Packet read(write.words.data(),int(write.words.size()*4));
+        read.motion(after);
+        read.finish();
+        assert(before==after);
+    }
     // A network character keeps the same physical clothing across rebasing.
     {
         data::Library north("assets/package.json","",false,{},"core.island");
@@ -42,6 +52,12 @@ int main() {
         s.tick(scene.world,scene.collision,{},std::span(&order,1));
 
     };
+    step({toggleReady});
+    assert(s.actors.motion(host).lowReady && !s.player.lowReady);
+    for(int i=0;i<12;i++) step({});
+    step({toggleReady});
+    for(int i=0;i<18;i++) step({});
+    assert(!s.actors.motion(host).lowReady && s.actors.motion(host).lowered==0);
     int loaded=s.inventory.loaded();
     Input in; in.fire=true;
     step(in);

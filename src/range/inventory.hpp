@@ -327,11 +327,11 @@ public:
         ++revision;
         return true;
     }
-    bool insertMagazine(int id) {
+    bool insertMagazine(int id,bool feed=true) {
         if(!hasRifle() || seated()!=none || !compatible(id) || !stowed(location[id])) return false;
         location[id]={Store::well,primary()};
         ++revision;
-        if(!chamber()) cycle();
+        if(feed && !chamber()) cycle();
         return true;
     }
     void cycle() {

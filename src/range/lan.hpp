@@ -17,7 +17,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-14");
+    add("top-lan-15");
     add("ray-spring-1");
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
@@ -581,7 +581,7 @@ public:
                 });
                 if(++peer.age>500) throw Invalid{};
             } catch(Invalid&) {
-                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 14 / content",false);
+                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 15 / content",false);
                 revoke(peer);
                 it=peers.erase(it);
                 continue;

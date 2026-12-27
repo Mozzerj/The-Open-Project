@@ -1,6 +1,7 @@
 // frame.hpp and rifle.hpp use this file to collect character commands and equipment-dependent movement state.
 // It uses vehicle.hpp to describe vehicle layout, occupant state and component condition.
 #pragma once
+#include "human.hpp"
 #include "vehicle.hpp"
 #include "locomotion.hpp"
 #include "inventory.hpp"
@@ -9,9 +10,9 @@
 namespace top::range {
 enum Keys : unsigned {
     forward=1, back=2, left=4, right=8, sprint=16, crouch=32, jump=64, reset=128,
-    leanLeft=256, leanRight=512, prone=1024
+    leanLeft=256, leanRight=512, prone=1024, walkPace=4096, toggleReady=8192
 };
-constexpr unsigned validKeys=forward|back|left|right|sprint|crouch|jump|reset|leanLeft|leanRight|prone;
+constexpr unsigned validKeys=forward|back|left|right|sprint|crouch|jump|reset|leanLeft|leanRight|prone|walkPace|toggleReady;
 struct Input {
     unsigned keys{};
     int mx{}, my{};
@@ -37,11 +38,11 @@ struct Input {
         drive.ignition=drive.range=drive.lock=drive.pressure=drive.shift=drive.parking=drive.camera=false;
         testInjury=emergency=rescueDrill=cancelWork=vReleased=traverse=false;
         mx=my=fine=stanceSteps=0;
-        keys&=~(jump|reset);
+        keys&=~(jump|reset|toggleReady);
     }
     bool discrete() const {
         return fire || reload || cancelWork || transfer.id!=-1 || use.action!=Action::none ||
-            selectRifle || selectOptics || vReleased || traverse || emergency || (keys&jump) ||
+            selectRifle || selectOptics || vReleased || traverse || emergency || (keys&(jump|toggleReady)) ||
             drive.ignition || drive.range || drive.lock || drive.pressure || drive.shift || drive.parking || drive.camera;
     }
 };
@@ -109,6 +110,8 @@ struct CharacterMotion {
     Vec ahead() const { return {std::sin(yaw),0,-std::cos(yaw)}; }
     BodyClearance clearance(Vec at,float height) const { return {at,ahead(),height,packed}; }
     float aim{},kick{},lowered{};
+    bool lowReady{};
+    float turnLag{},landing{},stepCycle{},reloadPose{};
     bool supported{},recovering{};
     bool pulling() const {
         return !physical.stand() && eye<.46f && length2(velocity.x,velocity.z)>.0001f;
@@ -133,6 +136,15 @@ struct CharacterMotion {
         return pivot-std::sqrt(pivot*pivot-offset*offset);
     }
     Vec camera() const { return (riding || aboard()) ? passengerEye : uprightView()+lateral()*lean-Vec{0,dip(lean),0}; }
+    // Presentation only. Never feed bob into collision, targeting or recoil.
+    Vec renderEye() const {
+        Vec result=camera();
+        if(occupied() || crossing.active() || observing || aim>=1) return result;
+        const auto& style=infantry::person().gait;
+        float motion=style.cameraBob*std::sqrt(gait.x*gait.x+gait.z*gait.z)*std::sin(12.566371f*stride);
+        result.y+=(motion-style.landingDip*landing)*(1-aim);
+        return result;
+    }
     Vec viewRight() const {
         Vec r=lateral(),d=look();
         Vec up{-r.z*d.y,r.z*d.x-r.x*d.z,r.x*d.y};

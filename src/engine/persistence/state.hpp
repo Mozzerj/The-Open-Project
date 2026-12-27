@@ -377,6 +377,26 @@ struct StateArchive {
             field(air.rejected);
             for(auto& b:air.fires) requireSave(b.object<int(s.objects.size()));
         }
+        // Optional movement tail keeps the original V1 body layout readable.
+        if(!reading || pos<bytes.size()) {
+            same(unsigned(0x47414901));
+            auto movement=[&](CharacterMotion& m) {
+                fields(m.lowReady,m.turnLag,m.landing,m.stepCycle,m.reloadPose);
+                requireSave(std::abs(m.turnLag)<=1.4f && m.landing>=0 && m.landing<=1 &&
+                    m.stepCycle>=0 && m.stepCycle<=4 && m.reloadPose>=0 && m.reloadPose<=1);
+            };
+            movement(s.player);
+            auto& a=s.actors;
+            for(auto& entry:a.cast) {
+                auto h=a.handle(entry.id);
+                auto row=a.store.get(h)->value;
+                if(!row.motion) continue;
+                movement(*row.motion);
+                if(reading) a.store.set(h,row);
+            }
+            for(auto& pair:s.participants) field(pair.second.settling);
+            if(reading) a.publish();
+        }
         if(reading) {
             validateRoutes(s.script,s.actors,w);
             requireSave(pos==bytes.size());

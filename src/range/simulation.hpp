@@ -236,7 +236,7 @@ template<bool ReadOnly> struct ActorActions {
     void discharge(const World& world,const Sight& geometry,Input in,RoundSource source) {
         Queries queries{world,geometry,bodies,objects};
         std::optional<Vec> drop;
-        if(weapon.discard && weapon.loading==weapon.removal()+1)
+        if(weapon.discard && weapon.loading==weapon.removal(inventory)+1)
             drop=loose(world,geometry).place(inventory.seated());
         if(auto shot=weapon.tick(player,in,inventory,queries,drop,care.active() || player.occupied() || player.pulling() || player.crossing.active() || player.stumble))
             flight.launch(shot->position,shot->velocity,shot->ammo,source,shot->profile);
@@ -572,7 +572,7 @@ struct RangeState {
                 auto id=actors.identity(order.target);
                 if(!id || !actors.resolve(id) || actors.handle(id)!=order.target || actors.lookup.find(orders,order.target)!=&order.intent) continue;
                 auto& cmd=order.intent;
-                if(cmd.fire || cmd.reload || cmd.transfer.id!=-1 || cmd.cancelWork ||
+                if((cmd.keys&toggleReady) || cmd.observing || cmd.fire || cmd.reload || cmd.transfer.id!=-1 || cmd.cancelWork ||
                    (cmd.use.action>=Action::examine && cmd.use.action<=Action::seal)) {
                     participants.try_emplace(id);
                 }
@@ -653,7 +653,7 @@ struct RangeState {
             ++contacts.tick;
             fireStep(world,geometry,in);
             if(!paused) for(auto& [id,actor]:participants) {
-                if(actor.connected || actor.pending() || actor.intent.discrete())
+                if(actor.connected || actor.pending() || actor.intent.discrete() || actor.intent.observing || actor.settling)
                     actor.act(*this,world,geometry,int(id),actor.intent,true);
                 actor.intent={};
             }
@@ -714,8 +714,9 @@ inline void Participant::act(RangeState& s,const World& world,const Sight& geome
                 actions.handleEquipment(world,geometry,input,true);
                 actions.discharge(world,geometry,input,RoundSource::incoming);
             }
+            settling=motion.aim>0 || motion.kick>0 || (motion.lowered>0 && motion.lowered<1);
             if(revision!=s.inventory.revision) roster.refresh(s.inventory);
-            if(!motion.riding && !motion.rescuing && motion!=roster.motion(host)) roster.relocate(host,motion,world);
+            if(!motion.riding && !motion.rescuing && motion!=roster.motion(host)) roster.relocate(host,motion,world,nullptr,false,&s.inventory);
         } else {
             interrupt();
             if(weapon.cooldown) --weapon.cooldown;

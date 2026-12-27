@@ -8,7 +8,7 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 [![M01 through M04 closed, M05 through M07 in verification, M08 in development, M09 through M11 planned](docs/milestones.svg)](docs/PROGRESS.md)
 
-**M04 passed both Windows routes.** The [M05 verification record](docs/results/m05.md) covers mission visibility, authorised state changes and recovery. The [M06 spatial review](docs/results/m06.md) compares moving sight lines, doors and crowded areas. [M07 campaigns](docs/results/m07.md) add optional saves and recovery. Keep LAN tests on trusted networks using matching protocol 14 builds.
+**M04 passed both Windows routes.** The [M05 verification record](docs/results/m05.md) covers mission visibility, authorised state changes and recovery. The [M06 spatial review](docs/results/m06.md) compares moving sight lines, doors and crowded areas. [M07 campaigns](docs/results/m07.md) add optional saves and recovery. Keep LAN tests on trusted networks using matching protocol 15 builds.
 
 [All 11 milestones](docs/PROGRESS.md) · [Full-size source tree](docs/tree.svg) · [Folder map](docs/FILES.md) · [Planned layout](docs/architecture/LAYOUT.md) · [Latest handover](docs/HANDOVER.md)
 
@@ -250,7 +250,12 @@ Vulkan starts in borderless 1080p. **Alt+Enter** switches window modes,
 side door, lower the step, climb in and walk forward to the driver's seat.
 See [vehicle assets](assets/README.md#rigid-vehicles) for rebuilding the model.
 
-Use **WASD** and the mouse. Hold **Shift** to sprint or **Ctrl** to
+Use **WASD** and the mouse. Hold **C** on foot to walk, release it to jog.
+In a vehicle **C** retains its camera function. Tap **B** to lower or raise
+the rifle. Aiming temporarily shoulders it. Release aim to return to your
+chosen position. A blocked muzzle prevents firing. **R** resumes a reload
+from the current magazine and chamber state.
+Hold **Shift** to sprint or **Ctrl** to
 crouch. Hold **Z** to go prone and crawl. Hold **Q** or **E** to lean
 left or right. The view tilts and dips while your feet stay planted.
 Hold **Left Alt** to look around independently of the rifle. Use

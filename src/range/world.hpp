@@ -191,6 +191,8 @@ struct World {
             if(in.selectOptics) p.armed=false;
         }
         p.observing=in.observing && !p.armed && !in.freeLook && !p.turned();
+        const auto& profile=infantry::person().gait;
+        float oldYaw=p.yaw;
         const float sensitivity=.0022f/(p.observing ? Player::zoom : 1+p.sightAlignment()*.55f);
         if(in.freeLook || p.crossing.active()) {
             p.headYaw=std::clamp(p.headYaw+in.mx*.0022f,-1.72f,1.72f);
@@ -201,6 +203,12 @@ struct World {
             p.yaw=std::remainder(p.yaw+in.mx*sensitivity,6.2831853f);
             p.pitch=std::clamp(p.pitch-in.my*sensitivity,-1.49f,1.49f);
         }
+        // The view turns immediately. Hips catch up within a bounded angle.
+        if(profile.turnLimit>0 && p.grounded && !p.crossing.active()) {
+            float lag=std::remainder(p.turnLag+p.yaw-oldYaw,6.2831853f);
+            float rate=length2(p.velocity.x,p.velocity.z)>.04f ? .09f : .035f;
+            p.turnLag=std::clamp(lag-std::clamp(lag,-rate,rate),-profile.turnLimit,profile.turnLimit);
+        } else p.turnLag=0;
         auto k=in.keys;
         const auto& limits=p.physical;
         p.impact=0;
@@ -276,8 +284,13 @@ struct World {
         bool crawling=requested<=2 || p.eye<.7f;
         if(requested<6) k|=crouch;
         bool running=(k&sprint) && !(k&crouch) && !crawling && p.eye>=1.66f;
-        float speed=running ? 6.4f : 3.6f;
-        if ((k&crouch) || p.eye<1.05f) speed=1.8f;
+        if(k&walkPace) running=false;
+        float speed=profile.pace[running ? 2 : (k&walkPace) ? 0 : 1];
+        if ((k&crouch) || p.eye<1.05f) speed=std::min(speed,profile.crouched);
+        if(!crawling && (s || f<0)) {
+            float longitudinal=f<0 ? profile.reverse : 1.f;
+            speed*=s && f ? .5f*(longitudinal+profile.strafe) : s ? profile.strafe : longitudinal;
+        }
         int bearing=std::cos(6.2831853f*p.stride)>0 ? 1 : 0;
         speed=crawling ? limits.crawlSpeed() : speed*limits.pace(bearing);
         if(p.rescuing) speed=p.rescueSpeed*limits.energy();
@@ -285,7 +298,10 @@ struct World {
         if(!limits.stand() && p.eye>.46f) speed=0;
         if (f && s) speed*=.70710678f;
         float c=std::cos(p.yaw), t=std::sin(p.yaw);
-        float accel=p.grounded ? .29f : .035f;
+        bool braking=(!s && !f) || p.velocity.x*(t*f+c*s)+p.velocity.z*(t*s-c*f)<0;
+        float accel=.01f*(p.grounded ? (braking ? profile.brake : profile.acceleration) : profile.air);
+        p.landing*=.85f;
+        if(p.landing<.0001f) p.landing=0;
         float supportedKg=infantry::person().massKg+loadKg+p.grasp.load+(p.rescuing ? (p.lowCarry ? .4f : 1.f)*(infantry::person().massKg+6.f) : 0.f);
         ContactPatch footprint{p.feet,p.ahead(),crawling ? .45f : infantry::person().bootLength,crawling ? .32f : infantry::person().bootWidth,
                                supportedKg*9.81f*(running ? 1.43f : 1.f),0,.20f};
@@ -372,6 +388,7 @@ struct World {
             // Speed just before contact, with a small load and posture
             // term. Ordinary jumps and stair descent remain harmless.
             float stress=-v.y*(1+.004f*loadKg)*(crawling ? 1.12f : (k&crouch) ? .92f : 1.f);
+            if(stress>1.5f) p.landing=saturate((stress-1.5f)/4.f);
             p.impact=saturate((stress-5.9f)/6.f);
             if(p.impact>0) {
                 p.stumble=20+int(100*p.impact);
@@ -391,6 +408,7 @@ struct World {
             auto& gait=infantry::person().gait;
             if(gait.enabled) cycle=gait.sample(gait.cycle,distance*100,infantry::ease((1.68f-p.eye)/.63f),infantry::ease((1.05f-p.eye)/.63f));
             if(!crawling) cycle*=.65f+.35f*limits.support();
+            p.stepCycle=cycle;
             float last=p.stride;
             p.stride=std::fmod(p.stride+distance/cycle,1.f);
             if(footprints && terrain.soil && int(last*2)!=int(p.stride*2) &&
@@ -402,7 +420,7 @@ struct World {
             motion=Vec{c*travel.x+t*travel.z,0,t*travel.x-c*travel.z}*
                    (1/std::max(distance,crawling ? .0085f : .018f));
         }
-        p.gait=p.gait+(motion-p.gait)*.19f;
+        p.gait=p.gait+(motion-p.gait)*profile.response;
         if (length2(p.gait.x,p.gait.z)<.000001f) p.gait={};
         updateLean(p,k,running,people);
         return true;

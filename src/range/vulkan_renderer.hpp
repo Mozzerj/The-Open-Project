@@ -728,7 +728,7 @@ public:
         u.overcast=assets().overcast;
         u.airDensity=f.airDensity();
         stream(f);
-        u.eye=p.camera();
+        u.eye=p.renderEye();
         casterChanges={};
         if(lastView!=oldView || coverChanged) compareCasters();
         for(int i=0;i<instanceGroups;++i) if(!pendingPlants[i].empty()) {

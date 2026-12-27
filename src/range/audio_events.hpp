@@ -79,7 +79,13 @@ public:
                 if(cue==Cue::shot) fireReflections(mixer,listener,geometry);
             };
             for(size_t i=0;i<phases.size();++i) {
-                if(group) footfalls(phases[i],group->footPhase(i),play,group->placement(i).path);
+                if(group) {
+                    int phase=group->footPhase(i);
+                    if(phase<=-2 && phases[i]<=-2 && phase!=phases[i]) {
+                        auto& body=group->view().bodies[group->handle(group->placement(i).id).slot];
+                        play(Cue::step,.46f,body.joints.boot[phase==-2 ? 1 : 0].o);
+                    } else footfalls(phases[i],phase,play,group->placement(i).path);
+                }
                 else footfalls(phases[i],patrolPhase,play);
             }
             soundEvents(previous,weapon,listener,play);

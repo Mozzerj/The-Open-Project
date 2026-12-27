@@ -146,7 +146,7 @@ struct Packet {
     void motion(Player& m) {
         fields(m.feet,m.velocity,m.yaw,m.pitch,m.eye,m.lean,m.stride,m.gait,m.headYaw,m.headPitch,
                m.grounded,m.seated,m.cabin,m.vehicleHost,m.deck,m.passengerEye,m.seatLook,m.armed,m.packed,
-               m.aim,m.kick,m.lowered,m.supported,m.stance,m.observing,m.holdTicks,m.stepOffset,m.stumble,
+               m.aim,m.kick,m.lowered,m.lowReady,m.turnLag,m.landing,m.stepCycle,m.reloadPose,m.supported,m.stance,m.observing,m.holdTicks,m.stepOffset,m.stumble,
                m.rescuing,m.riding,m.lowCarry,m.passenger,m.rescueSpeed,m.gripPoints[0],m.gripPoints[1]);
         auto& g=m.grasp;
         fields(g.id,g.ticks,g.hands,g.load,g.yaw,g.side,g.point[0],g.point[1]);
@@ -370,7 +370,8 @@ struct Packet {
             if(level!=Detail::hidden && !reading) m=index<0?state.player:roster.motion(id);
             if(level==Detail::owner) motion(m);
             else if(level>=Detail::exterior) {
-                fields(m.feet,m.velocity,m.yaw,m.pitch,m.eye,m.lean,m.stride,m.gait,m.stance,m.armed,m.aim,m.lowered);
+                fields(m.feet,m.velocity,m.yaw,m.pitch,m.eye,m.lean,m.stride,m.gait,m.stance,m.armed,m.aim,m.lowered,
+                       m.turnLag,m.stepCycle,m.reloadPose,m.kick,m.headYaw,m.headPitch,m.grounded);
             } else if(level==Detail::position) field(m.feet);
             else m.feet=absent;
             if(level>=Detail::exam) patient(health);
@@ -403,7 +404,7 @@ struct Packet {
                 auto side=index<0?viewer:infantry::Actors::relation(viewer,roster.placement(index).subject);
                 roster.replicatePatient(remote,std::move(decoded),side);
                 auto pair=state.rescues.find(remote);
-                roster.relocate(remote,m,world,fallen?&joints:pair && pair->patient==remote && !pair->offer?&pair->pose:nullptr);
+                roster.relocate(remote,m,world,fallen?&joints:pair && pair->patient==remote && !pair->offer?&pair->pose:nullptr,false,&state.inventory);
             }
         }
         auto& cars=state.vehicles;

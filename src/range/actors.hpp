@@ -342,12 +342,12 @@ public:
         return m;
     }
     void relocate(int host,const CharacterMotion& m,const World& world,
-                  const Pose* attached=nullptr,bool release=false) {
+                  const Pose* attached=nullptr,bool release=false,const Inventory* stock=nullptr) {
         auto h=byHost(host).value();
         auto s=store.get(h)->value;
         auto& med=conditions[h.slot];
         s.motion=m;
-        med.driven=worldPose(m,world);
+        med.driven=worldPose(m,world,m.reloadPose,stock && stock->valid(s.kit.rifle) ? stock->fittings(s.kit.rifle) : Fittings{});
         if(attached && !release) med.attached=*attached;
         else med.attached.reset();
         if(attached) {
@@ -386,7 +386,13 @@ public:
     const Medical& condition(PersistentId id) const { return conditions[handle(id).slot]; }
     int footPhase(size_t i=0) const {
         if(!active || i>=count || cast[i].role!=Role::patrol) return -1;
-        return !at(i).motion && !condition(cast[i].id).fall.active() ? at(i).phase : -1;
+        if(condition(cast[i].id).fall.active()) return -1;
+        const auto& actor=at(i);
+        if(!actor.motion) return actor.phase;
+        const auto& m=*actor.motion;
+        // Negative tags distinguish the two live support feet from legacy route time.
+        return m.grounded && !m.occupied() && length2(m.velocity.x,m.velocity.z)>.01f ?
+            (m.stride<.5f ? -2 : -3) : -1;
     }
     BodyView view() const {
         if(!active || !count) return {};
@@ -519,14 +525,33 @@ public:
                     patient.vitals.exertion=saturate(patient.vitals.exertion+.009f*world.terrain.soil->profile(m.feet).drag*
                         std::sqrt(length2(m.velocity.x,m.velocity.z)));
                 patient.landing(m.impact,m.stride);
-                state.driven=worldPose(m,world);
+                state.driven=worldPose(m,world,m.reloadPose,resetStock && resetStock->valid(next.kit.rifle) ?
+                    resetStock->fittings(next.kit.rifle) : Fittings{});
                 next.waiting=false;
                 return true;
             };
-            if(command || current.motion) {
+            const bool patrol=person().gait.patrolControls && current.role==Role::patrol;
+            if(command || current.motion || patrol) {
                 Input intent;
                 if(command) intent=*command;
-                else if(current.role==Role::patrol && !current.motion->rescuing && !current.motion->crossing.active()) {
+                else if(patrol && (!current.motion || (!current.motion->occupied() && !current.motion->crossing.active()))) {
+                    // Follow the authored line through the same acceleration, slope and collision code as a player.
+                    auto start=current.path.origin;
+                    auto end=route(person().steps,current.path).pos;
+                    auto delta=(current.phase<cycleTicks()/2 ? end : start)-current.feet();
+                    if(length2(delta.x,delta.z)<.09f) {
+                        next.phase=current.phase<cycleTicks()/2 ? cycleTicks()/2 : 0;
+                    } else {
+                        float yaw=current.motion ? current.motion->yaw : current.path.yaw+(current.phase<cycleTicks()/2 ? pi : 0.f);
+                        float turn=std::remainder(std::atan2(delta.x,-delta.z)-yaw,2*pi);
+                        intent.mx=int(std::clamp(turn/.0022f,-26.f,26.f));
+                        if(std::abs(turn)<.45f) {
+                            intent.keys=forward|walkPace;
+                            intent.traverse=current.waiting;
+                        }
+                    }
+                }
+                else if(!patrol && current.role==Role::patrol && !current.motion->rescuing && !current.motion->crossing.active()) {
                     auto& m=*current.motion;
                     if((m.ahead().z>0 && m.feet.z>=13.55f) || (m.ahead().z<0 && m.feet.z<=6.7f))
                         intent.mx=1428;
@@ -536,6 +561,8 @@ public:
                     }
                 }
                 drive(intent,false);
+                if(patrol && !command && (intent.keys&forward) && next.motion && !next.motion->crossing.active())
+                    next.waiting=length2(next.motion->velocity.x,next.motion->velocity.z)<.0001f;
                 store.set(body.handle,next);
                 continue;
             }

@@ -535,6 +535,33 @@ struct InventoryCompiler {
                 check(prop.sockets & bit(Store::well),id+" requires magazine well");
                 prop.interval=r.integer("interval_ticks",Rifle::minimumInterval,6000);
                 prop.reload=r.integer("reload_ticks",30,6000);
+                auto& fit=prop.fit;
+                auto number=[&](std::string key,float& out,float lo,float hi) {
+                    if(r.values.contains(key)) out=float(r.number(key,lo,hi));
+                };
+                auto anchor=[&](std::string key,Vec& point) {
+                    number(key+"_x",point.x,-1,1);
+                    number(key+"_y",point.y,-1,1);
+                    number(key+"_z",point.z,-1,2);
+                };
+                anchor("stock",fit.stock); anchor("support",fit.support); anchor("rail",fit.rail);
+                anchor("trigger",fit.trigger); anchor("mag_grip",fit.mag);
+                number("sight_x",fit.sightX,-.25f,.25f);
+                number("sight_y",fit.sightY,-.25f,.25f);
+                number("muzzle_m",fit.barrel,.1f,3);
+                number("extension_m",fit.extension,0,1);
+                number("bore_y",fit.bore,-.5f,0);
+                number("ready_side_m",fit.side,0,.5f);
+                number("ready_drop_m",fit.drop,0,.5f);
+                number("low_angle_rad",fit.angle,.05f,1.55f);
+                number("raise_per_tick",fit.raise,.001f,1);
+                number("lower_per_tick",fit.lower,.001f,1);
+                number("aim_per_tick",fit.aim,.001f,1);
+                if(r.values.contains("remove_remaining_pct")) fit.remove=r.integer("remove_remaining_pct",55,94);
+                if(r.values.contains("insert_remaining_pct")) fit.insert=r.integer("insert_remaining_pct",6,45);
+                if(r.values.contains("chamber_remaining_pct")) fit.chamber=r.integer("chamber_remaining_pct",0,44);
+                check(!fit.chamber || (fit.chamber*prop.reload/100>0 &&
+                      fit.chamber*prop.reload/100<fit.insert*prop.reload/100),id+" chamber must follow insertion");
                 prop.recoilScale=float(r.number("recoil_scale",0,10));
                 for(int a:{1,2}) {
                     auto& ammo=c.link(r,a==1?"ball":"tracer","ammunition");
@@ -739,6 +766,29 @@ struct CharacterProfile {
         }
         const auto& motion=c.link(character,"motion","animation");
         auto& gait=human.gait;
+        auto tune=[&](const char* key,float& value,float low,float high) {
+            if(motion.values.contains(key)) value=float(motion.number(key,low,high));
+        };
+        tune("accel_mps2",gait.acceleration,1,100);
+        tune("brake_mps2",gait.brake,1,100);
+        tune("air_mps2",gait.air,0,20);
+        tune("reverse_scale",gait.reverse,.1f,1);
+        tune("strafe_scale",gait.strafe,.1f,1);
+        tune("crouch_mps",gait.crouched,.1f,10);
+        tune("blend_per_tick",gait.response,.01f,1);
+        tune("turn_limit_rad",gait.turnLimit,0,1.4f);
+        tune("plant_weight",gait.plant,0,1);
+        tune("view_bob_m",gait.cameraBob,0,.04f);
+        tune("landing_dip_m",gait.landingDip,0,.08f);
+        for(int band=0;band<4;band++) {
+            auto key="skin_hz_"+std::to_string(band);
+            if(motion.values.contains(key)) gait.rates[band]=motion.integer(key,1,100);
+            if(band==3) continue;
+            key="skin_range_m_"+std::to_string(band);
+            if(motion.values.contains(key)) gait.ranges[band]=float(motion.number(key,.1,10000));
+            check(!band || gait.ranges[band]>gait.ranges[band-1],motion.id+" skin distances must increase");
+        }
+        if(motion.values.contains("patrol_controls")) gait.patrolControls=motion.integer("patrol_controls",0,1)!=0;
         gait.enabled=motion.values.contains("walk_cycle_m");
         if(gait.enabled) {
             int i=0;

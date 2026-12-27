@@ -628,7 +628,7 @@ public:
         stream(frame.scenery,frame.marks);
         counters.pendingTiles=frame.pending;
         Uniform1f(GetUniformLocation(program,"airDensity"),frame.airDensity());
-        auto at=p.camera();
+        auto at=p.renderEye();
         vegetation(frame,float(width)/height,[&](int i,const Plant* data,size_t bytes) {
             BindBuffer(0x8892,treeLocations[i]);
             BufferData(0x8892,bytes,data,0x88E0);

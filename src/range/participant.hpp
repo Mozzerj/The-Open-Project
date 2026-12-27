@@ -8,7 +8,7 @@
 namespace top::range {
 struct RangeState;
 struct Participant {
-    bool connected{};
+    bool connected{},settling{};
     bool operator==(const Participant&) const=default;
     Input intent{};
     Rifle weapon;

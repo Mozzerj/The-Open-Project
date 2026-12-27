@@ -194,6 +194,61 @@ int main() try {
         auto& gait=human.gait;
         check(gait.enabled && gait.sample(gait.cycle,gait.pace[0],0,0)==gait.cycle[0] &&
               std::abs(gait.sample(gait.cycle,gait.pace[2],1,1)-gait.cycle[4])<1e-5f,"Gait profile");
+        // Exercise package-defined controls on a real Sandbox world, without a window.
+        {
+            Player p;
+            p.feet=w.start;
+            p.armed=true;
+            for(int i=0;i<35;++i) check(w.tick(p,{forward|walkPace}),"Walk command");
+            check(std::abs(p.velocity.z+gait.pace[0])<.001f && std::abs(p.feet.x-w.start.x)<.0001f,"Walk pace or drift");
+            check(p.stepCycle>0 && p.renderEye()!=p.camera(),"Presentation motion");
+            p.aim=1;
+            check(p.renderEye()==p.camera(),"Sight stabilisation");
+            for(int i=0;i<35;++i) w.tick(p,{back});
+            check(std::abs(p.velocity.z-gait.pace[1]*gait.reverse)<.001f,"Reverse pace");
+            for(int i=0;i<35;++i) w.tick(p,{});
+            float phase=p.stride;
+            Input turn;turn.mx=450;
+            w.tick(p,turn);
+            check(p.turnLag>0 && p.turnLag<=gait.turnLimit && p.stride==phase,"Turn without travel");
+            for(int i=0;i<35;++i) w.tick(p,{});
+            check(!p.turnLag && p.stride==phase,"Stationary feet");
+            struct Clear {bool obstructed(Vec,Vec,Vec,float) const {return false;}} clear;
+            Rifle gun;
+            Inventory kit;
+            Input ready{toggleReady};ready.fire=true;
+            check(!gun.tick(p,ready,kit,clear) && p.lowReady && p.lowered>0,"Low ready blocks fire");
+            ready.consumeEdges();
+            check(!ready.keys,"Readiness edge was repeated");
+            ready.observing=true;
+            for(int i=0;i<35;++i) gun.tick(p,ready,kit,clear);
+            check(p.lowReady && !p.lowered && p.aim==1,"Temporary shoulder");
+            gun.tick(p,{},kit,clear);
+            check(p.lowered>0,"Restore low ready");
+            gun.tick(p,{toggleReady},kit,clear);
+            check(!p.lowReady,"Manual raise");
+            auto parts=kit.fittings();
+            parts.fit.support.z=.39f;parts.grip=false;
+            auto hands=infantry::handling(p,0,parts);
+            check(hands.left.o==hands.rifle.point(parts.fit.support),"Author grip");
+            // Empty reload, interruption after insertion, chamber-only resume.
+            check(parts.fit.chamber>0,"Missing chamber marker");
+            while(kit.chamber()) kit.cycle();
+            Input reload;reload.reload=true;
+            gun.tick(p,reload,kit,clear);
+            for(int i=0;i<600 && !gun.insertions;i++) gun.tick(p,{},kit,clear);
+            check(gun.insertions==1 && kit.loaded()>0 && !kit.chamber(),"Premature chamber");
+            int mag=kit.seated(),rounds=kit.loaded();
+            p.armed=false;
+            gun.tick(p,{},kit,clear);
+            check(!gun.loading && !kit.chamber() && kit.seated()==mag,"Interrupted reload");
+            p.armed=true;
+            gun.tick(p,reload,kit,clear);
+            for(int i=0;i<600 && gun.loading;i++) gun.tick(p,{},kit,clear);
+            check(kit.chamber() && kit.loaded()==rounds-1 && kit.seated()==mag && gun.insertions==1,"Chamber resume");
+            check(gait.skinRate(0)==60 && gait.skinRate(900)==30 &&
+                  gait.skinRate(8100)==15 && gait.skinRate(40000)==8,"Skin update bands");
+        }
         std::cout<<"Woodland triangles";
         for(auto level:shape.levels) if(level.count) std::cout<<" "<<triangles(level,model::dressed);
         std::cout<<"\n";
@@ -233,6 +288,20 @@ int main() try {
         people.back().joints.head.o.x+=.1f;
         gpu->animate(people,upload);
         check(uploads==1,"Unrelated palettes uploaded");
+        uploads=0;
+        auto& distant=people.back();
+        distant.sample={1,1,1,10,8};
+        gpu->animate(people,upload);
+        distant.joints.head.o.x+=.01f;
+        gpu->animate(people,upload);
+        check(!uploads,"Distant palette within period");
+        distant.sample.period++;
+        gpu->animate(people,upload);
+        check(uploads==1,"Missed distant palette");
+        distant.sample.generation++;
+        distant.joints.head.o.x+=.01f;
+        gpu->animate(people,upload);
+        check(uploads==2,"Stale palette after handover");
         check(mission.noclip && !w.vehicles && !w.rangeActors && !w.forest && !mission.script &&
               w.daylight.sample(100000)==12 && w.clear(w.start,1.8f),"Sandbox setup");
         check(w.clear({499,0,499},1.8f) && !w.clear({501,0,0},1.8f) && scene.mesh.size()<1000,
@@ -384,7 +453,8 @@ int main() try {
       "definitions":{
         "helmet":{"preset":"core.helmet","name":"Patrol helmet","grams":1250},
         "round":{"preset":"core.ball","speed_mps":530,"grams":14},
-        "carbine":{"preset":"core.rifle","interval_ticks":15,"ball":"north.round"},
+        "carbine":{"preset":"core.rifle","interval_ticks":15,"ball":"north.round",
+                   "support_z":0.385,"sight_y":0.03,"muzzle_m":0.63,"remove_remaining_pct":68},
         "marker":{"preset":"core.tracer","grams":17,"speed_mps":305,"name":"Marker"},
         "drum":{"preset":"core.mag","rounds":90},
         "kit":{"preset":"core.kit","item.helmet":"north.helmet","item.rifle":"north.carbine",
@@ -426,6 +496,12 @@ int main() try {
     check(truck.spec().gears.size()==3 && truck.spec().steering[2]==.1f &&
           truck.spec().driveWeights[0]==0 && truck.spec().driveWeights[1]>.32f,"Drive overrides");
     Inventory custom;
+    auto fitting=custom.fittings();
+    check(fitting.fit.support.z==.385f && fitting.fit.barrel==.63f && fitting.fit.remove==68,"Mod anchors");
+    Player sighted;
+    sighted.aim=1;
+    auto aligned=infantry::handling(sighted,0,fitting);
+    check(std::abs(aligned.rifle.point({0,.03f,.4f}).y)<.0001f,"Mod sight alignment");
     auto marker=custom.profile(custom.chamber());
     check(custom.loaded()==89 && marker && marker->key=="north.marker" && marker->speed==305 &&
           marker->grams==17 && marker->appearance==Ammo::tracer && custom.nextRound(0)==Ammo::ball,

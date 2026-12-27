@@ -239,6 +239,12 @@ struct Dressed {
     infantry::Pose joints;
     unsigned layers{},hidden{};
     model::Look look{};
+    // Zero means immediate (first person, previews and unscheduled callers).
+    struct Sample {
+        std::uint64_t world{},slot{},generation{},period{};
+        int rate{};
+        bool operator==(const Sample&) const = default;
+    } sample;
     bool operator==(const Dressed&) const = default;
 };
 struct RenderFrame {

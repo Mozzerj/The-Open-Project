@@ -2,8 +2,71 @@
 
 **Owner direction after C06.** Retain the current kit as placeholder art.
 Use minimal geometry for functional work and leave final models to artists.
-C07 movement, animation and weapon handling is in research and discussion.
-No gameplay or asset changes authorised in this step.
+
+**C07 · Movement, animation and handling.** Owner approved balanced movement,
+manual readiness with automatic obstruction and a stabilised view. Use [the
+public presets](PACKAGES.md#c07-movement-and-handling). Rebuild both ends
+for protocol 15. Start fresh for the new package lock. Stock missions
+keep their original character handover permissions.
+
+- 01–10. Reviewed World, Actors, Rifle, inventory, pose, presentation,
+  snapshot and campaign consumers. Baseline against 8d8048bc. Reused the
+  100 Hz controller and public motion preset. Authored patrols can drive
+  along their own endpoints with the same input and physical constraints.
+- 11–20. C walks on foot, release to jog, Shift sprints. Tunable vector
+  acceleration, braking, air control, reverse, strafe, crouch, gait blend
+  and stationary turn. Preserved traversal, injury, loading and soil rules.
+- 21–30. The live rig layers stance, actual stride, upper body, free look,
+  reach and impairment corrections. Shared stride length, slope contact,
+  pelvis adjustment and positional footfalls. View bob and landing dip
+  stay out of shot and collision calculations.
+- 31–40. B toggles low ready. Aim temporarily raises the weapon. Shared
+  raised frame for muzzle clearance and shot direction. Grip, sight,
+  stock, bore, ready and attachment offsets come from primary item data.
+- 41–50. Remaining-time markers tie hand motion to inventory operations.
+  Empty weapons can chamber separately. R resumes after interrupted
+  insertion. Retained item reservations and injury restrictions.
+- 51–60. Motion and readiness snapshots, optional campaign tail, shared
+  OpenGL and Vulkan skin page scheduling, basis reuse and regression tests.
+  Linux range, content, public package parity, participant, campaign resume,
+  software OpenGL Sandbox draw and GNS loopback passed. Verified reciprocal
+  swap with a private test copy allowing handover. No stock permission change.
+
+**Evidence and limits.** Run [character_cost.cpp](../tests/character_cost.cpp)
+from the repository root using the content test link inputs and -I.
+Use TOP_C06_BASELINE against the previous headers. Linux GCC 14, C++20
+-O1, 61 blocks of 100 samples, 15,696 triangles per armed subject. One
+fixed position per character, staggered stride phases, full world pose,
+kit selection, draw range enumeration and palette preparation. The upload
+callback counts bytes. Times are median block means in microseconds.
+
+| Subjects | C06 every tick | C07 every tick | C07 15 Hz skin |
+| ---: | ---: | ---: | ---: |
+| 1 | 2.89 | 1.67 | 1.52 |
+| 10 | 31.59 | 18.26 | 16.34 |
+| 50 | 151.61 | 90.29 | 81.62 |
+| 100 | 293.93 | 180.82 | 159.57 |
+| 200 | 620.93 | 370.56 | 314.29 |
+
+At 200 the respective P95 values were 956, 413, 359 us. P99 (maximum
+block here) was noisy at 995, 1167, 808 us and 1732, 553, 625 us on
+repeat. No sustained tail conclusion. Repeat full-rate medians 573 and
+348 us. At 100 ticks/s the all-distant group requested 76,320 bytes per
+tick on average versus 508,800 at full rate. No mixed-page savings assumed.
+
+- The skin schedule holds the most recent palette between samples. It does
+  not interpolate every bone, eliminate hidden simulation work or lower
+  collision accuracy. Cached pages can retain peak capacity after shrink.
+  Verify distant cadence and hand/weapon alignment on Windows Vulkan in
+  the next regular batch. Check C and B, sight clearance at a corner,
+  low reload, stairs, reverse walking and wounded support.
+- Live layers use the existing procedural solver. Standing preview clips
+  remain separate. There is no general runtime clip graph or per-weapon
+  script language. Contact uses stride phase and sampled soles, so turning
+  on broken terrain still needs visual review. Placeholder meshes retain
+  their original dimensions when a mod changes a functional anchor.
+- No Windows GPU timing, full battle, long-session memory, driver waits
+  or system-wide FPS result from this CPU microbenchmark.
 
 **C06 · Northern infantry.** The owner approved the six recommendations
 and B/B/C. See the [authoring notes](authoring/sandbox/Equipment.md).

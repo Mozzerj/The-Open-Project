@@ -555,7 +555,7 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-LAN protocol 14 requires matching builds. Rebuild the server and all clients together.
+LAN protocol 15 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.
@@ -1402,6 +1402,45 @@ one full stride and `_lift_m` for boot clearance. The first three also use
 ascending `_speed_mps` blend points. Set `shoulder_swing_rad` and
 `slope_limit_rad` in radians. The shared movement solver drives the live
 pose, including treatment and impaired movement. Mesh detail stays visual.
+
+### C07 movement and handling
+
+Select the animation through the character's `motion` and the weapon
+through the loadout's `item.rifle`. These examples go inside
+`definitions` in a package requiring core 1.
+
+```json
+{
+  "patrol_gait":{"preset":"core.walk","walk_speed_mps":1.4,
+    "brake_mps2":26,"view_bob_m":0,"landing_dip_m":0},
+  "compact":{"preset":"core.rifle","muzzle_m":0.62,"support_z":0.38,
+    "reload_ticks":180,"remove_remaining_pct":70,
+    "insert_remaining_pct":30,"chamber_remaining_pct":10}
+}
+```
+
+- Walk, jog and sprint speeds drive actual movement. Set `crouch_mps`,
+  `accel_mps2`, `brake_mps2`, `air_mps2`, `reverse_scale` and
+  `strafe_scale` on the motion. Set `patrol_controls` to 1 to send line
+  patrols through character controls. Omission preserves legacy fixtures.
+- `blend_per_tick` controls response at 100 Hz. `turn_limit_rad` caps
+  hip lag. `plant_weight` scales lateral support and pelvis correction.
+  `view_bob_m` and `landing_dip_m` only affect the rendered eye.
+- Cosmetic updates use increasing `skin_range_m_0` through `skin_range_m_2`
+  and `skin_hz_0` through `skin_hz_3` (1–100). The local body updates every
+  frame. Gameplay joints stay current. A new identity or large head movement
+  forces an early refresh. One changed row refreshes its whole skin page.
+- Define `stock`, `support`, `rail`, `trigger` and `mag_grip` with suffixes
+  `_x`, `_y`, `_z` in metres to the right, up and forward. Trigger and
+  magazine X values mirror by hand. `sight_x` and `sight_y` align the
+  sight at full aim. `muzzle_m` sets forward distance, `bore_y` sets
+  height and `extension_m` adds muzzle attachment length. Set
+  `ready_side_m`, `ready_drop_m`, `low_angle_rad`, `raise_per_tick`,
+  `lower_per_tick` and `aim_per_tick` for handling.
+- Reload markers count down from 100. Remove at 55–94, fetch at 50,
+  insert at 6–45 and chamber later at a distinct positive tick. Zero
+  chamber timing feeds on insertion. A live chamber is retained.
+  Interruptions preserve committed inventory changes.
 
 In Creator import the GLB, open **Character rig and Sandbox playback**,
 inspect the skeleton, set the exact role names and clips, then tick the

@@ -25,6 +25,17 @@ struct Human {
         bool enabled{};
         std::array<float,5> cycle{1.35f,1.72f,2.55f,1.12f,.84f},clearance{.065f,.115f,.18f,.08f,.035f};
         std::array<float,3> pace{1.65f,3.6f,6.4f};
+        // Optional movement profile shared by controllers and visual contacts.
+        float acceleration=29,brake=29,air=3.5f,reverse=1,strafe=1,crouched=1.8f;
+        float response=.19f,turnLimit=0,plant=0,cameraBob=0,landingDip=0;
+        bool patrolControls=false;
+        // Cosmetic skeleton updates only. Gameplay always uses the current pose.
+        std::array<float,3> ranges{25,65,150};
+        std::array<int,4> rates{60,30,15,8};
+        int skinRate(float squared) const {
+            for(int i=0;i<3;i++) if(squared<ranges[i]*ranges[i]) return rates[i];
+            return rates[3];
+        }
         float twist=.058f,slope=.42f;
         float sample(const std::array<float,5>& values,float speed,float bend,float prone) const {
             auto mix=[](float a,float b,float f){return a+(b-a)*saturate(f);};
