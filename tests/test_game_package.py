@@ -38,6 +38,7 @@ class Distribution(unittest.TestCase):
             dll.parent.mkdir()
             dll.touch()
             package_game.package(root)
+            self.assertEqual((game / "assets/default-background.txt").read_text().strip(), "bothnia.convoy")
             # Inspect the live temporary tree before the launcher removes it.
             for mode in ("preview", "benchmark"):
                 def check_launch(args, cwd, check):

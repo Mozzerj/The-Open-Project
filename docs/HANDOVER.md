@@ -1,5 +1,11 @@
 # Development handover · 27 December 2026
 
+**Winter Convoy default.** The package supplies assets/default-background.txt.
+Home reports loading and disabled playback. The Windows shell reports the
+failed step and original error once per attempt, then leaves the menu usable.
+Check a native run with missing content and a retry. The owner now reports
+that the game runs. The earlier still-only cause remains unconfirmed.
+
 **Live mission startup.** The loader creates QuickJS on one thread and
 the menu continues it on another. Refresh the stack top at dispatch as
 required by the pinned QuickJS header. The 256 KiB limit is unchanged.

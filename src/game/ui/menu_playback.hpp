@@ -11,6 +11,8 @@ struct Playback {
     std::unique_ptr<Scene> scene;
     std::unique_ptr<gpu::Renderer> renderer;
     std::exception_ptr problem;
+    // Read only after ready publishes the worker's result.
+    const char* loadStep="preparing the map, vehicles and mission script";
     std::atomic<bool> ready{};
     Clock clock;
     int width{},height{};
@@ -28,6 +30,7 @@ struct Playback {
                 if(stop.stop_requested()) return;
                 BindingScope bind(scene->pin);
                 if(scene->landscape) {
+                    loadStep="streaming terrain";
                     scene->advance(0);
                     // Warm visible pages on the loader, with a deadline for slow disks.
                     auto until=std::chrono::steady_clock::now()+std::chrono::seconds(3);
@@ -38,9 +41,11 @@ struct Playback {
                         std::this_thread::sleep_for(std::chrono::milliseconds(2));
                     } while(std::chrono::steady_clock::now()<until);
                 }
+                loadStep="creating the Vulkan renderer";
                 renderer=std::make_unique<gpu::Renderer>(&device,scene->ground,scene->forest);
                 Mesh{}.swap(scene->ground);
                 if(stop.stop_requested()) return;
+                loadStep="rendering the first frame";
                 render(0,w,h,true);
                 renderer->finishPreview(true);
             } catch(...) { problem=std::current_exception(); }
@@ -49,7 +54,11 @@ struct Playback {
     }
     bool loaded() {
         if(!ready.load() || loader.get_stop_token().stop_requested()) return false;
-        if(problem) std::rethrow_exception(problem);
+        if(problem) {
+            try { std::rethrow_exception(problem); }
+            catch(const std::exception& e) { throw std::runtime_error(std::string(loadStep)+" - "+e.what()); }
+            catch(...) { throw std::runtime_error(std::string(loadStep)+" - unknown loader exception"); }
+        }
         return true;
     }
     void render(double elapsed,int w,int h,bool motion) {

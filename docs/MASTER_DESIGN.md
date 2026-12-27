@@ -15,6 +15,8 @@ diagnostic launchers and benchmark fixtures separate from distribution.
 Use one layout and visual style across Home, Play, Content, Settings and
 Loading. Keep controls at native resolution, independent of background quality
 and rate. Use the same bounds for selection and drawing.
+Winter Convoy is the packaged default. Indicate loading and disabled motion.
+Report live scene failures with the failed step and reason, then keep the menu usable.
 A fixed camera is the default. Allow authored movement and a motion switch.
 Continue behind small pages, pause behind large browsers and when inactive.
 Compile backgrounds as local missions with the same public packages,

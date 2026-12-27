@@ -44,6 +44,20 @@ int main(int argc,char** argv) try {
         spec.tracks["light"]="0 1 18 0.9";
     }
     {
+        auto invalid=spec;
+        invalid.tracks["unknown"]="0 1";
+        backdrop::Playback failed(device,std::move(invalid),w,h);
+        failed.loader.join();
+        bool reported=false;
+        try { (void)failed.loaded(); }
+        catch(const std::exception& e) {
+            std::string reason=e.what();
+            reported=reason.find("preparing the map")!=reason.npos &&
+                     reason.find("Unknown presentation field unknown")!=reason.npos;
+        }
+        if(!reported) throw std::runtime_error("Lost live mission failure step or reason");
+    }
+    {
         backdrop::Playback cancelled(device,spec,w,h);
         cancelled.loader.request_stop();
         cancelled.loader.join();

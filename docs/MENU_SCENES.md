@@ -2,7 +2,7 @@
 
 ## Winter Convoy
 
-Choose Winter Convoy in Settings after building the game. The Bothnia
+Winter Convoy is the default after building the game. The Bothnia
 package defines a 22-second scene on Meridia. Its [manifest](authoring/bothnia/package.json)
 inherits a map and the public background preset. Its [script](../assets/scripts/winter_convoy.js)
 places nine crew in two carriers and a utility vehicle, orders three foot
@@ -18,6 +18,15 @@ normally. The menu holds a single local RangeState. Each wrap creates a
 fresh state and VM, keeping immutable assets and the renderer. The loader
 and live scene retire before gameplay. There is no replay or replay cache.
 
+Old six-field background.ini files with Random follow the packaged default.
+A named scene, live and motion switches, and other preferences are preserved.
+Selecting Random again saves it explicitly with a v2 marker.
+
+Home shows a loading message while the still covers startup. If a live
+mission fails, the Windows warning names the scene, step and error. Details
+append to build/menu.log under the game directory when writable. Toggle
+Live scene off and on to retry, or choose a different scene in Settings.
+
 ## Winter Ambush
 
 The 20-second winter_track loop starts with the carrier behind the camera.
@@ -31,8 +40,8 @@ and Content pause the scene and audio and composite over the retained image.
 Loading uses the selected still once available, freeing the renderer for play.
 The still and live paths share typography, selection colours and input bounds.
 The separate Creator tool continues to open from Home.
-Settings saves the choice in background.ini. Defaults are a random enabled
-scene, live playback, motion on, 83% per dimension, 60 updates/s and 30%
+Settings saves the choice in background.ini. Defaults are the mission ID from assets/default-background.txt,
+live playback, motion on, 83% per dimension, 60 updates/s and 30%
 ambience. The sheet of controls stays at window resolution. Turn Live scene
 off for the still alone. Disable Motion to hold the current live pose. The global
 mute also silences the menu. Returning from a browser resumes the same view. Switching scenes or launching a mission releases it.

@@ -106,7 +106,7 @@ struct Menu {
             {
                 auto& b=background.prefs;
                 rows.push_back(std::wstring(L"Live scene    /    ")+state(b.live));
-                rows.push_back(L"Scene    /    "+(b.scene=="random"?std::wstring(L"Random"):wide(b.scene)));
+                rows.push_back(L"Scene    /    "+(b.scene=="random"?std::wstring(L"Random"):wide(background.title())));
                 rows.push_back(L"Background    /    "+std::to_wstring(b.scale)+L"%");
                 rows.push_back(L"Frame limit    /    "+(b.fps?std::to_wstring(b.fps):std::wstring(L"Unlimited")));
                 rows.push_back(L"Ambience    /    "+std::to_wstring(b.volume)+L"%");
@@ -204,7 +204,7 @@ struct Menu {
                 switch(selected) {
                 case 5: b.live=!b.live; background.disabled=false; background.retire(device.get()); break;
                 case 6: {
-                    size_t next=b.scene=="random"?0:background.selected+1;
+                    size_t next=b.scene=="random" || !background.selectionError.empty()?0:background.selected+1;
                     b.scene=next<background.choices.size()?background.choices[next].id:"random";
                     background.select(device.get()); break;
                 }
@@ -238,6 +238,11 @@ struct Menu {
         auto& lines=s.details;
         if(page==home) {
             s.footer=L"Enter    Select       Esc    Exit";
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+            if(!background.prefs.live) s.footer+=L"       Live scene is off in Settings";
+            else if(background.disabled) s.footer+=L"       Live scene failed. Toggle Live scene in Settings to retry.";
+            else if(!background.prefs.motion) s.footer+=L"       Motion is off in Settings";
+#endif
             return s;
         }
         if(page==loading) {
@@ -396,10 +401,15 @@ struct Menu {
             DWORD timeout=INFINITE;
             try { timeout=background.pump(*this); }
             catch(const std::exception& e) {
-                std::ofstream("build/menu.log")<<e.what()<<'\n';
+                auto reason=background.title()+" failed while "+background.step+".\n\n"+e.what();
+                std::ofstream log("build/menu.log",std::ios::app);
+                log<<reason<<std::endl;
+                if(log) reason+="\n\nDetails saved in build/menu.log.";
+                reason+="\nToggle Live scene in Settings to retry or choose another scene.";
                 background.disabled=true;
                 background.retire(device.get());
                 InvalidateRect(window,nullptr,FALSE);
+                MessageBoxW(window,wide(reason).c_str(),L"Live background unavailable",MB_OK|MB_ICONWARNING);
             }
             if(MsgWaitForMultipleObjectsEx(0,nullptr,timeout,QS_ALLINPUT,MWMO_INPUTAVAILABLE)==WAIT_FAILED)
                 throw std::runtime_error("Menu input wait failed");

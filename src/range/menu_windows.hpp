@@ -4,30 +4,11 @@
 #pragma once
 #include "../game/ui/menu_playback.hpp"
 #include "audio_windows.hpp"
+#include "../game/ui/menu_preferences.hpp"
 #include <wincodec.h>
 #include <optional>
 
 namespace top::range::shell {
-struct Preferences {
-    std::string scene="random";
-    unsigned scale=83,fps=60,volume=30;
-    bool live=true,motion=true;
-    static constexpr std::array scales{50u,67u,83u,100u};
-    static constexpr std::array rates{15u,24u,30u,60u,0u};
-    void load() {
-        std::ifstream f("background.ini");
-        Preferences saved;
-        if(f>>saved.scene>>saved.scale>>saved.fps>>saved.volume>>saved.live>>saved.motion &&
-           std::count(scales.begin(),scales.end(),saved.scale) &&
-           std::count(rates.begin(),rates.end(),saved.fps) && saved.volume<=100) *this=saved;
-    }
-    void save() const {
-        std::ofstream f("background.ini");
-        f<<scene<<' '<<scale<<' '<<fps<<' '<<volume<<' '<<live<<' '<<motion<<'\n';
-        if(!f.flush()) throw std::runtime_error("Cannot save background.ini");
-    }
-};
-
 struct Still {
     UINT w{},h{};
     std::vector<Byte> pixels;
@@ -66,9 +47,10 @@ struct Still {
 
 // One label sheet for the still, live and paused versions of every page.
 template<class Owner>
-void drawMenu(HDC dc,int w,int h,const Owner& owner) {
+void drawMenu(HDC dc,int w,int h,const Owner& owner,bool preparing) {
     auto layout=owner.bounds(w,h);
     auto sheet=owner.sheet();
+    if(preparing && owner.page==Owner::home) sheet.footer+=L"       Loading live scene...";
     int x=layout.x,y=layout.y,row=layout.row;
     constexpr auto white=RGB(246,246,241),amber=RGB(234,170,74),ink=RGB(20,25,27);
     SetBkMode(dc,TRANSPARENT);
@@ -115,6 +97,13 @@ struct Background {
     Preferences prefs;
     std::vector<backdrop::Definition> choices;
     size_t selected{};
+    std::map<std::string,std::string> invalid;
+    std::string selectionError;
+    const char* step="selecting the mission";
+    std::string title() const {
+        if(!selectionError.empty() || choices.empty()) return prefs.scene.empty()?"Live background":prefs.scene;
+        return choices[selected].name;
+    }
     Still still;
     std::unique_ptr<backdrop::Playback> scene;
     std::unique_ptr<Audio> audio;
@@ -138,16 +127,25 @@ struct Background {
     void select(gpu::Device* device) {
         retire(device);
         disabled=false; selected=0;
-        if(choices.empty()) {still={};return;}
+        selectionError.clear();
+        still={};
+        if(prefs.scene!="random") {
+            if(auto it=invalid.find(prefs.scene);it!=invalid.end()) selectionError=it->second;
+            else if(prefs.scene.empty()) selectionError="Missing or empty assets/default-background.txt";
+            else if(std::none_of(choices.begin(),choices.end(),[&](auto& c){return c.id==prefs.scene;}))
+                selectionError="Mission "+prefs.scene+" was not found in the loaded packages.";
+        } else if(choices.empty()) selectionError=invalid.empty()?"No live backgrounds are installed.":invalid.begin()->second;
+        if(!selectionError.empty()) return;
         if(prefs.scene=="random") selected=size_t(GetTickCount64()%choices.size());
         else for(size_t i=0;i<choices.size();++i) if(choices[i].id==prefs.scene) selected=i;
         still.read(choices[selected].preview);
     }
     void discover(const data::Library& library,gpu::Device* device) {
         choices.clear();
+        invalid.clear();
         for(auto& [id,r]:library.backgrounds) {
             try {choices.emplace_back(library,id);}
-            catch(const std::exception& e){std::ofstream("build/menu.log",std::ios::app)<<id<<": "<<e.what()<<'\n';}
+            catch(const std::exception& e){invalid[id]=id+": "+e.what();}
         }
         select(device);
     }
@@ -169,7 +167,7 @@ struct Background {
         auto prev=SelectObject(mem,bmp);
         std::memset(pixels,0,size_t(w)*h*4);
         if(dc) still.draw(mem,w,h);
-        drawMenu(mem,w,h,owner);
+        drawMenu(mem,w,h,owner,dc && prefs.live && !disabled && prefs.motion);
         if(dc) {
             BitBlt(dc,0,0,w,h,mem,0,0,SRCCOPY);
         } else {
@@ -189,7 +187,9 @@ struct Background {
             if(visible) hide(m.device.get());
             return INFINITE;
         }
-        if(!prefs.live || choices.empty() || disabled) return INFINITE;
+        if(!prefs.live || disabled) return INFINITE;
+        step="selecting the mission";
+        if(!selectionError.empty()) throw std::runtime_error(selectionError);
         if(IsIconic(window) || GetForegroundWindow()!=window) {
             audio.reset(); last={}; return INFINITE;
         }
@@ -199,8 +199,10 @@ struct Background {
         int rw=std::max(2,int(w*prefs.scale/100)),rh=std::max(2,int(h*prefs.scale/100));
         if(!scene) {
             UpdateWindow(window);
+            step="starting Vulkan and the mission loader";
             scene=std::make_unique<backdrop::Playback>(m.graphics(),choices.at(selected),rw,rh);
         }
+        step="loading the live background";
         if(!scene->loaded()) return 20;
         auto now=Time::now();
         bool resized=rw!=scene->width || rh!=scene->height;
@@ -211,18 +213,21 @@ struct Background {
         if(resized || advance || dirty || motionChanged) {
             if(motionChanged || resized || (advance && last!=Time::time_point{})) {
                 double dt=last==Time::time_point{} ? 0 : std::chrono::duration<double>(now-last).count();
+                step="updating the live mission";
                 scene->render(std::min(dt,.05),rw,rh,prefs.motion);
             }
             if(advance || (resized && !browsing)) {
                 last=now;
                 due=now+std::chrono::microseconds(prefs.fps?1000000/prefs.fps:0);
             }
+            step="displaying the menu";
             if(dirty || resized) makeSheet(nullptr,w,h,m);
             scene->renderer->menu(w,h,(dirty || resized)?labels.data():nullptr);
             visible=true; dirty=false;
         }
         if(browsing) return INFINITE;
         if(!m.options.mute && prefs.volume) {
+            step="playing background audio";
             if(!audio) audio=std::make_unique<Audio>();
             auto& world=*scene->scene;
             BindingScope bind(world.pin);
