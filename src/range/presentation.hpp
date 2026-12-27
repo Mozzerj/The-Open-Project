@@ -29,6 +29,7 @@ class Presentation {
     std::size_t bodyVertices{},bodyCount{};
     std::vector<Dressed> characters;
     Inventory lastKit;
+    WardrobeCache wardrobeCache;
     Objects lastObjects;
     SoilView soilView;
     std::vector<RigidDraw> rigid;
@@ -41,6 +42,50 @@ class Presentation {
     std::vector<Mesh> models;
     DynamicMesh portrait;
     std::uint64_t portraitVersion{};
+    int portraitOwner{};
+    // The inventory uses a CPU triangle canvas. Reskin only on an actual outfit
+    // change, using the same joint rows and material visibility as the world.
+    void portraitBody(const infantry::Body& wearer,const Inventory& kit) {
+        auto& subject=assets().wearer;
+        if(!subject.sections.empty()) {
+            auto look=wardrobeCache.resolve(wearer.kit,kit,Store::player);
+            auto layers=outfit(wearer.kit,kit);
+            std::array<model::Rows,256> rows;
+            SurfaceData::retarget(wearer.joints,rows.data());
+            auto& asset=*subject.asset;
+            std::map<model::Key,ModelPixels> pixels;
+            for(auto& p:asset.levels[0]) {
+                if(!(subject.layers[p.material]&layers) || !subject.sections[p.material].visible(look)) continue;
+                auto& m=asset.materials[p.material];
+                auto id=m.images[0];
+                auto image=id==model::none ? nullptr : &pixels.try_emplace(id,asset.images[id]).first->second;
+                auto start=portrait.size();
+                for(size_t i=0;i<p.vertices.size();++i) {
+                    auto& v=p.vertices[i];
+                    auto point=v.position;
+                    Vec pos{},colour{m.colour[0],m.colour[1],m.colour[2]};
+                    if(image) {
+                        auto texel=[](float u,unsigned size){return std::min(unsigned((u-std::floor(u))*size),size-1);};
+                        auto offset=4*(texel(v.uv[1],image->height)*image->width+texel(v.uv[0],image->width));
+                        auto* c=image->rgba.data()+offset;
+                        colour={colour.x*c[0]/255,colour.y*c[1]/255,colour.z*c[2]/255};
+                    }
+                    if(p.influences.empty()) pos=model::point(asset.nodes[p.node].world,point);
+                    else for(unsigned j=0;j<4;++j) {
+                        auto& influence=p.influences[i];
+                        if(!influence.weight[j]) continue;
+                        auto& mat=rows[influence.joint[j]];
+                        auto dot=[&](const model::Q& r){return r[0]*point.x+r[1]*point.y+r[2]*point.z+r[3];};
+                        pos=pos+Vec{dot(mat[0]),dot(mat[1]),dot(mat[2])}*(influence.weight[j]/65535.f);
+                    }
+                    portrait.push_back({pos,colour,0,point});
+                }
+                for(auto index:p.indices) portrait.push_back(portrait[start+index]);
+                portrait.erase(portrait.begin()+start,portrait.begin()+start+p.vertices.size());
+            }
+        }
+        soldierModel(portrait,patrol,wearer,kit,body.undershirt,!subject.sections.empty());
+    }
     std::array<unsigned,7> supports{};
     bool distant{};
     VehicleType modelType{};
@@ -94,7 +139,7 @@ public:
         bool skinned=bool(assets().wearer.asset);
         characters.clear();
         if(skinned) for(const auto& actor:view.bodies)
-            characters.push_back({actor.joints,outfit(actor.kit,current),0});
+            characters.push_back({actor.joints,outfit(actor.kit,current),0,wardrobeCache.resolve(actor.kit,current,actor.host)});
         if(changed) {
             actors.clear();
             for(const auto& actor:view.bodies) {
@@ -215,10 +260,11 @@ public:
         }
         local.clear();
         if(skinned && showBody && !p.observing) {
-            auto layers=kit ? outfit(infantry::Kit::read(*kit,Store::player),*kit) : model::dressed;
+            auto worn=infantry::Kit::read(current,Store::player);
+            auto layers=kit ? outfit(worn,*kit) : model::dressed;
             unsigned hidden=model::head|model::helmet|model::glasses;
-            if(p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && p.physical.hands()==2) hidden|=model::hands;
-            characters.push_back({infantry::worldPose(p,world,gun.reload,gun.fittings),layers,hidden});
+            if(assets().wearer.sections.empty() && p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && p.physical.hands()==2) hidden|=model::hands;
+            characters.push_back({infantry::worldPose(p,world,gun.reload,gun.fittings),layers,hidden,wardrobeCache.resolve(worn,current,Store::player)});
         }
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit,skinned) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;
@@ -281,14 +327,15 @@ public:
         BindingScope scope(world.definitions());
         active->inventory(state);
         auto& pose=inspectionPose();
-        bool changed=portrait.empty() || portraitVersion!=state.kit.revision || supports!=patient.applied;
+        bool changed=portrait.empty() || portraitOwner!=state.kit.localHost || portraitVersion!=state.kit.revision || supports!=patient.applied;
         if(changed) {
             infantry::Body wearer{};
             wearer.kit=infantry::Kit::read(state.kit,Store::player);
             wearer.joints=pose;
             wearer.applied=patient.applied;
             portrait.clear();
-            soldierModel(portrait,patrol,wearer,state.kit,body.undershirt);
+            portraitBody(wearer,state.kit);
+            portraitOwner=state.kit.localHost;
             portraitVersion=state.kit.revision;
             supports=patient.applied;
         }

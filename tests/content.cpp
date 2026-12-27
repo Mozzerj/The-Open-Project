@@ -3,6 +3,8 @@
 #include "../src/range/content.hpp"
 #include "../src/range/surface_data.hpp"
 #include "../src/range/player_pose.hpp"
+#include "../src/range/loose_view.hpp"
+#include "../src/engine/persistence/state.hpp"
 #include "../src/range/vehicle_view.hpp"
 #include <chrono>
 #include <iostream>
@@ -27,6 +29,84 @@ int main() try {
     // Load the shipped manifest as an ordinary external mod, without baking a survey.
     {
         data::Library lib("assets/package.json","docs/authoring/sandbox");
+        {
+            auto& north=lib.missions.at("sandbox.north");
+            BindingScope binding(north.resolve());
+            auto& model=assets().wearer;
+            check(!model.sections.empty() && model.asset==assets().models.front().asset,"Shared wardrobe preview");
+            Inventory kit;
+            WardrobeCache cache;
+            auto look=[&]{return cache.resolve(infantry::Kit::read(kit,Store::player),kit,Store::player);};
+            auto original=look();
+            check(original==model.defaults,"Preview disagrees with inventory");
+            auto visible=[&](const model::Look& outfit,std::string name) {
+                for(size_t i=0;i<model.sections.size();++i) if(model.asset->materials[i].name==name)
+                    return model.sections[i].visible(outfit);
+                throw std::runtime_error("Missing section "+name);
+            };
+            check(visible(original,"shorn") && !visible(original,"parted") && visible(original,"lauri"),"Helmet fit");
+            for(auto slot:{Store::head,Store::trousers,Store::boots,Store::gloves}) {
+                int id=kit.first(slot);
+                check(id>=0 && !gearModel(kit.kind(id),kit,id).empty(),"Missing item mesh");
+                check(kit.move({id,slot,Store::crate},true)==Result::ok,"Remove garment");
+                auto bare=look();
+                check(bare!=original && (slot!=Store::head || visible(bare,"parted")),"Coverage remained");
+                check(kit.move({id,Store::crate,slot},true)==Result::ok && look()==original,"Restore garment");
+            }
+            for(int id=0;id<kit.count();++id) if(kit.info(id).socket==Store::facewear) {
+                auto from=kit.where(id);
+                check(kit.move({id,from,Store::facewear},true)==Result::ok,"Equip mask");
+                auto masked=look();
+                Bytes stream;
+                StateArchive{stream,false}.field(kit);
+                Inventory restored;
+                StateArchive{stream,true}.field(restored);
+                check(restored.first(Store::facewear)==id && restored==kit,"Restore worn mask");
+                check(!visible(masked,"lauri") && !visible(masked,"moustache") &&
+                      visible(masked,"lauri_eyes") && !visible(masked,"eero_eyes") && !visible(masked,"shorn") && visible(masked,"olive")!=visible(masked,"carbon"),"Mask concealment");
+                check(kit.move({id,Store::facewear,from},true)==Result::ok && look()==original,"Remove mask");
+            }
+            int boots=kit.first(Store::boots);
+            GroundAccess ground;
+            ground.placement=Vec{0,0,1};
+            check(kit.move({boots,Store::boots,Store::ground},false,ground)==Result::ok &&
+                  visible(look(),"socks"),"Drop boot layer");
+            ground.nearby.add(boots);
+            check(kit.move({boots,Store::ground,Store::boots},false,ground)==Result::ok && look()==original,
+                  "Pick up boots");
+            auto gpu=std::make_unique<SurfaceData>();
+            std::vector<SurfaceData::LitVertex> verts;
+            std::vector<unsigned> indices;
+            gpu->packProps(verts,indices);
+            auto& shape=gpu->props.back();
+            std::cout<<"Northern triangles";
+            unsigned level=0;
+            for(auto span:shape.levels) {
+                unsigned count=0;
+                gpu->drawLayers(span,model,model::dressed,[&](auto part){count+=part.count/3;},&original);
+                constexpr unsigned budget[]{20000,9000,4000,3000,1500,2000};
+                check(count>0 && count<=budget[level++],"Modular character triangle budget");
+                std::cout<<" "<<count;
+            }
+            std::cout<<"\n";
+        }
+        {
+            Workspace clothing;
+            auto manifest=clothing.path/"package.json";
+            auto publish=[&](std::string material) {
+                std::ofstream(manifest)<<R"({"id":"addon","version":"1","requires":{"core":"1"},"definitions":{
+                  "cap":{"preset":"core.north_helmet","worn_model":"core.woodland","worn_section":")"<<material<<R"("},
+                  "gear":{"preset":"core.north_kit","item.helmet":"addon.cap"},
+                  "mission":{"preset":"core.island","loadout":"addon.gear"}}})";
+            };
+            publish("helmet");
+            data::Library mod("assets/package.json",clothing.path);
+            auto& extra=mod.missions.at("addon.mission");
+            check(extra.paths.wearer.sections.size()==mod.missions.at("core.island").paths.wearer.sections.size()+1,
+                  "Independent wearable contaminated another mission");
+            publish("missing");
+            rejects([&]{data::Library invalid("assets/package.json",clothing.path);});
+        }
         Workspace variant;
         auto file=variant.path/"package.json";
         auto overrideWorld=[&](const char* fields) {

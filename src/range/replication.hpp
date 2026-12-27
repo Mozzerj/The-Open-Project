@@ -113,7 +113,7 @@ struct Packet {
         if(!v.validPieces()) throw Invalid{};
     }
     void field(Store& store) {
-        enumeration(store.slot,Store::well);
+        enumeration(store.slot,Store::facewear);
         field(store.host);
         if(store.host<-65536 || store.host>1000000) throw Invalid{};
     }

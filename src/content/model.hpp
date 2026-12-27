@@ -77,7 +77,23 @@ struct Playback {
 enum Layer : unsigned { body=1,uniform=2,base=4,field=8,vest=16,pack=32,helmet=64,
                         glasses=128,radio=256,head=512,hands=1024,hidden=0 };
 constexpr unsigned dressed=body|uniform|vest|pack|helmet|glasses|radio|head|hands;
+// Material selectors are compiled once. Zero means the original surface is visible.
+struct Look {
+    std::array<Key,24> parts{};
+    unsigned covered{};
+    bool operator==(const Look&) const = default;
+};
+struct Section {
+    unsigned slot{},region{};
+    Key part{};
+    bool substitute{};
+    bool visible(const Look& look) const {
+        return bool(region & look.covered)==substitute && (!part || look.parts[slot]==part);
+    }
+};
 struct Instance {
+    std::vector<Section> sections;
+    Look defaults;
     std::vector<unsigned> layers;
     float build=1;
     Playback motion;

@@ -237,7 +237,7 @@ struct StateArchive {
         for(auto& gun:kit.weapons) {same(gun.id);field(gun.chamber);}
         if(reading) for(int i=0;i<kit.count();++i) {
             auto place=kit.where(i);
-            requireSave(place.slot<=Store::well && place.host>=-int(kit.hosts.size()) && !kit.wouldNest(i,place),
+            requireSave(place.slot<=Store::facewear && place.host>=-int(kit.hosts.size()) && !kit.wouldNest(i,place),
                         "Invalid inventory link");
         }
     }
@@ -337,6 +337,9 @@ struct StateArchive {
         list(c.entries,Contacts::limit);
         requireSave(c.tick>=0 && s.score.count>=0 && s.score.count<=Score::maxShots);
         fields(s.player,s.weapon,s.inventory,s.lastTransfer,s.flight,s.care,s.health,s.actors);
+        // New worn slots are derived from inventory just as on LAN snapshots.
+        // Keep the original archive layout and rebuild before showing the first frame.
+        if(reading && s.actors.active) s.actors.refresh(s.inventory);
         roster(s.participants,s.actors);
         list(s.rescues.pairs,s.actors.size()+1);
         field(s.rescues.recovery);

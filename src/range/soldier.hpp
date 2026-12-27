@@ -12,8 +12,15 @@ struct Kit {
     int rifle=-1,shirt=-1,vest=-1,bag=-1,eyes=-1,radio=-1,head=-1;
     bool seated{};
     float helmetResistance=.26f,packResistance=.04f,vestResistance=.37f,weaponResistance=.52f;
+    int trousers=-1,gloves=-1,boots=-1,facewear=-1;
     static Kit read(const Inventory& stock,int host) {
-        auto item=[&](Store::Slot slot){return stock.first({slot,host});};
+        // Resolve all root slots in one pass. The magazine belongs to the rifle.
+        int slots[Store::facewear+1]{};
+        for(int i=0;i<stock.count();++i) {
+            auto at=stock.where(i);
+            if(at.host==host && loadout.accepts(at.slot)) slots[at.slot]=i+1;
+        }
+        auto item=[&](Store::Slot slot){return slots[slot]-1;};
         auto protection=[&](Store::Slot s,float fallback) {
             int i=item(s);
             return i>=0 && stock.info(i).resistance>=0?stock.info(i).resistance:fallback;
@@ -21,7 +28,8 @@ struct Kit {
         return {item(Store::primary),item(Store::jacket),item(Store::carrier),item(Store::ruck),
                 item(Store::eyes),item(Store::radio),item(Store::head),stock.seated(item(Store::primary))>=0,
                 protection(Store::head,.26f),protection(Store::ruck,.04f),
-                protection(Store::carrier,.37f),protection(Store::primary,.52f)};
+                protection(Store::carrier,.37f),protection(Store::primary,.52f),
+                item(Store::trousers),item(Store::gloves),item(Store::boots),item(Store::facewear)};
     }
     bool operator==(const Kit&) const = default;
 };

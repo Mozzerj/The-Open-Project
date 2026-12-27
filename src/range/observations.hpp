@@ -200,7 +200,7 @@ struct Audience {
             auto a=kit.where(i);
             if(a.slot==Store::none || a==Store::ground) continue;
             if(kit.accessible(a,nearby,crate)) items[i]=2;
-            else if(a.slot>=Store::head && a.slot<=Store::ruck && known(a.host)) items[i]=1;
+            else if(loadout.accepts(a.slot) && known(a.host)) items[i]=1;
         }
     }
 };

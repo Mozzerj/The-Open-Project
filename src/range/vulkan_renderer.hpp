@@ -419,6 +419,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             unsigned copies=1;
             if(live) while(id+copies<subjects.size() && (id+copies)%pageSize) {
                 auto& next=subjects[id+copies];
+                if(next.look!=subjects[id].look) break;
                 if((next.layers & ~(mode ? next.hidden : 0u))!=layers) break;
                 p.at=next.joints.pelvis.o;
                 if(mode && !inView(p.at-u.eye,u.forwardDir,u.rightDir,slope,ratio,p.radius)) break;
@@ -434,7 +435,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                 firstProp=false;
                 lastImage=image;
                 lastJoints=joints;
-            });
+            },live ? &subjects[id].look : nullptr);
             i+=copies-1;
         }
         bool bindGround=!vertices || !source.props.empty();

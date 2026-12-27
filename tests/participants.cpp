@@ -7,6 +7,27 @@
 #include <iostream>
 using namespace top::range;
 int main() {
+    // A network character keeps the same physical clothing across rebasing.
+    {
+        data::Library north("assets/package.json","",false,{},"core.island");
+        auto& mission=north.missions.at("core.island");
+        BindingScope bind(mission.resolve());
+        Inventory inventory,guest;
+        auto owner=RangeStock::host(1);
+        lan::Audience audience;
+        audience.host=owner;
+        audience.items.assign(inventory.count(),2);
+        lan::Packet packet;
+        packet.stock(inventory,owner,&audience);
+        lan::Packet receive(packet.words.data(),int(packet.words.size()*4));
+        receive.stock(guest,owner);
+        receive.finish();
+        assert(guest.localHost==owner);
+        for(auto slot:{Store::trousers,Store::boots,Store::gloves,Store::facewear}) {
+            int id=inventory.first({slot,owner});
+            assert(id>=0 && guest.first(slot)==id);
+        }
+    }
     data::Library l("assets/package.json","Mods",false,{},"core.grid");
     auto& m=l.missions.at("core.grid"); m.install();
     Scene scene(m.layout,false); m.prepare(scene);

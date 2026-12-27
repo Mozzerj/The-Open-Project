@@ -616,3 +616,12 @@ C05 · Appearance review. Compare additional male faces, hairstyles and
 fitted balaclavas through character presets in the same Sandbox package.
 Select a single head_style per character. Keep cosmetic choices separate
 from equipment behaviour and protection.
+
+C06 · Modular characters. Use one animated body and inventory-driven
+clothing for human, AI and civilian characters. Keep face, hairstyle and
+facial hair with the character across controller changes. Separate upper
+clothing, trousers, gloves and boots. Balaclavas are physical, lootable
+items. Author visual coverage and fitted substitutes independently from
+protection. Use shared geometry, cached selections, compatible rig bindings
+and view-dependent detail. The first reference is a fictional northern
+European woodland kit. Official assets and mods use the same declarations.

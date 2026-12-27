@@ -48,7 +48,7 @@ struct SessionAssets {
     std::array<float,8> levels{1,1,1,1,1,1,1,1};
     EmitterSet emitters;
     std::array<int,4> particles{48,44,72,26};
-    std::array<std::string,7> labels{"Helmet","Goggles","Radio","Compass","Uniform","Vest","Backpack"};
+    std::array<std::string,11> labels{"Helmet","Goggles","Radio","Compass","Uniform","Vest","Backpack","Legs","Gloves","Boots","Mask"};
     std::array<unsigned,8> palette{0xf3f4ee,0xced1ca,0xe5e8d9,0xa6aaa6,0x101518,0x121718,0x384044,0x49564e};
     Vec wind{.94f,0,.21f};
     bool flareShadows=true;
@@ -77,6 +77,9 @@ struct SessionAssets {
     std::vector<Block> blocks;
     std::vector<model::Instance> models;
     model::Instance wearer;
+    struct Wearable { unsigned part{},covers{}; model::Key material=model::none,underHair=0; unsigned tint=0x555c46; };
+    std::vector<Wearable> apparel;
+    std::vector<model::Look> identities;
     struct JointMap {
         struct Link {unsigned role;};
         // Most assets already use character space. Only retain non-identity corrections.

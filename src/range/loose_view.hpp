@@ -25,6 +25,38 @@ inline Mesh support(bool leg,Action action) {
     }
     return std::move(m.part.mesh);
 }
+// The cache belongs to one presentation, never to the authoritative character.
+struct WardrobeCache {
+    struct Entry {
+        infantry::Kit kit;
+        model::Look look;
+        int owner{};
+        std::uint64_t revision{},session{};
+    };
+    std::vector<Entry> rows;
+    model::Look resolve(const infantry::Kit& worn,const Inventory& kit,int host) {
+        auto& paths=assets();
+        if(paths.identities.empty() || host>=0) return {};
+        int owner=host==Store::player ? kit.localHost : host==kit.localHost ? Store::player : host;
+        size_t index=size_t(-(owner+1));
+        if(index>=paths.identities.size()) return {};
+        if(rows.size()<=index) rows.resize(index+1);
+        auto& entry=rows[index];
+        if(entry.owner==owner && entry.kit==worn && entry.revision==kit.revision &&
+           entry.session==installed->revision) return entry.look;
+        entry={worn,paths.identities[index],owner,kit.revision,installed->revision};
+        auto& look=entry.look;
+        for(int id:{worn.shirt,worn.vest,worn.bag,worn.eyes,worn.radio,worn.head,
+                    worn.trousers,worn.gloves,worn.boots,worn.facewear}) if(kit.record(id)) {
+            auto& item=paths.apparel.at(kit.definition(id));
+            if(!item.part) continue;
+            look.parts[kit.info(id).socket.slot]=item.part;
+            look.covered|=item.covers;
+            if(item.underHair) look.parts[Store::facewear+2]=item.underHair;
+        }
+        return look;
+    }
+};
 inline unsigned outfit(const infantry::Kit& worn,const Inventory& kit) {
     unsigned layers=model::body|model::head|model::hands;
     auto integrated=[&](int id){return id>=0 && !separateGear(kit,id);};

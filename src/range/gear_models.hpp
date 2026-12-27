@@ -124,10 +124,18 @@ inline Mesh looseModel(Item item) {
     }
     return std::move(m.part.mesh);
 }
+// The icon and the dropped object share the same indexed wearable in its rest pose.
+// Cache the expanded mesh only when a loose item is actually visible.
+inline const SessionAssets::Wearable* fittedPart(const Inventory& kit,int id) {
+    if(!installed || !kit.record(id)) return nullptr;
+    auto& table=assets().apparel;
+    auto key=size_t(kit.definition(id));
+    return key<table.size() && table[key].part ? &table[key] : nullptr;
+}
 // An authored rigid item replaces its corresponding integrated clothing layer.
 inline bool separateGear(const Inventory& kit,int id) {
     auto def=kit.record(id);
-    return def && !def->model.empty();
+    return def && !def->model.empty() && !fittedPart(kit,id);
 }
 inline const Mesh& gearModel(Item item,const Inventory& kit,int id=-1) {
     if(id<0 && item==Item::rifle) id=kit.primary();
@@ -138,6 +146,19 @@ inline const Mesh& gearModel(Item item,const Inventory& kit,int id=-1) {
         if(current!=revision) {models.clear(); revision=current;}
         auto it=models.find(def->model);
         if(it==models.end()) it=models.emplace(def->model,RigidAsset(def->model).parts.at("body")).first;
+        return it->second;
+    }
+    if(auto part=fittedPart(kit,id)) {
+        thread_local std::map<int,Mesh> items;
+        thread_local std::uint64_t revision{};
+        if(revision!=installed->revision) {items.clear();revision=installed->revision;}
+        auto [it,fresh]=items.try_emplace(kit.definition(id));
+        if(fresh) {
+            auto& asset=*assets().wearer.asset;
+            auto tint=rgb(part->tint);
+            for(auto& p:asset.levels[0]) if(p.material==part->material)
+                for(auto index:p.indices) it->second.push_back({p.vertices[index].position,tint,0});
+        }
         return it->second;
     }
     static const auto loose=[] {

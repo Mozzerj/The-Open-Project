@@ -2,6 +2,7 @@
 // Mesh references and SoilView spans let both renderers borrow geometry without copying it.
 #pragma once
 #include "player.hpp"
+#include "../content/model.hpp"
 #include "animation.hpp"
 #include <span>
 #include "mesh.hpp"
@@ -237,6 +238,7 @@ struct RigidDraw { const Mesh* mesh; infantry::Frame pose; };
 struct Dressed {
     infantry::Pose joints;
     unsigned layers{},hidden{};
+    model::Look look{};
     bool operator==(const Dressed&) const = default;
 };
 struct RenderFrame {

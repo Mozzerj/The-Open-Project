@@ -91,7 +91,7 @@ struct FirstPerson {
             }
             bool holding=p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && p.physical.grip(1-i);
             auto& glove=!i && p.physical.trigger()==1 ? leftTrigger : gloves[i];
-            if(!skinned || (holding && p.physical.hands()==2)) append(holding ? glove : parts[k+5],pose.hand[i]);
+            if(!skinned || (holding && p.physical.hands()==2 && assets().wearer.sections.empty())) append(holding ? glove : parts[k+5],pose.hand[i]);
         }
         if(p.armed && !p.occupied() && !p.crossing.active() && !p.pulling()) {
             append(fittings.reflex ? rifle : bare,h.rifle);

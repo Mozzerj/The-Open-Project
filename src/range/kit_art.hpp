@@ -10,6 +10,7 @@ class KitArt : public PanelCanvas {
     using Image=std::vector<Sample>;
     std::map<std::pair<const Mesh*,bool>,Image> cache;
 
+    std::uint64_t iconRevision{};
     // Orthographic studio view. The mesh address identifies an immutable
     // assembly, so changing a mount or pulling the magazine changes the key.
     static Image render(const Mesh& mesh,Item item,int width,int height) {
@@ -97,6 +98,9 @@ class KitArt : public PanelCanvas {
     }
 protected:
     void icon(int x,int y,Item item,const Inventory& kit,bool large=false,int id=-1) {
+        if(installed && iconRevision!=installed->revision) {
+            cache.clear(); iconRevision=installed->revision;
+        }
         auto& mesh=gearModel(item,kit,id);
         auto [it,fresh]=cache.try_emplace(std::make_pair(&mesh,large));
         if(fresh) it->second=render(mesh,item,large ? 450 : 43,large ? 92 : 41);

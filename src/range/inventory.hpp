@@ -17,6 +17,8 @@ struct Inventory : Equipment {
     };
     // One local authority serialises changes. A version covers both endpoints,
     // including changes to their ancestors. Replay also compares the version.
+    // The replicated owner has a local HUD alias. Keep appearance tied to the physical host.
+    int localHost=Store::player;
     std::uint64_t revision=1;
     // Reuse one pass across all wearers until the next authority mutation.
     // The derived totals are local to this snapshot, never sent or persisted.
@@ -49,6 +51,7 @@ public:
     // Only the receiving client rebases the replicated inventory for its HUD.
     // Rebase only the two root owners. Nested items retain their instance IDs.
     void rebaseSnapshot(int host) {
+        localHost=host;
         totals.clear();
         for(auto& s:location) if(s.slot!=Store::none && s.slot!=Store::ground) {
             if(s.host==host) s.host=Store::player;
@@ -376,7 +379,7 @@ private:
         return id;
     }
     bool exchange(Transfer t) const {
-        return wearable(t.to) || (t.from.host!=wearer && t.from.host!=Store::supply && t.from.host<0 && t.to.host==wearer &&
+        return wearable(t.to) || (t.to.slot>=Store::trousers && t.to.slot<=Store::facewear) || (t.from.host!=wearer && t.from.host!=Store::supply && t.from.host<0 && t.to.host==wearer &&
                t.from.slot==t.to.slot);
     }
     Result commit(Transfer t,const GroundAccess& accessNow) {

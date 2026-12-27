@@ -11,6 +11,7 @@
 #include "rifle.hpp"
 #include "vehicle.hpp"
 #include "care.hpp"
+#include "wardrobe.hpp"
 #include <sstream>
 #include <charconv>
 
@@ -452,7 +453,7 @@ inline constexpr const char* roles[]={"mag","helmet","goggles","radio","compass"
 static_assert(std::size(roles)==std::size(fixtureItems));
 inline Store::Slot slot(const std::string& key) {
     static constexpr const char* slots[]={"none","ground","crate","cargo","head","eyes","radio","compass",
-        "primary","observer","jacket","carrier","ruck","optic","muzzle","rail","well"};
+        "primary","observer","jacket","carrier","ruck","optic","muzzle","rail","well","trousers","gloves","boots","facewear"};
     for(size_t i=0;i<std::size(slots);++i) if(key==slots[i]) return Store::Slot(i);
     throw std::runtime_error("Unknown slot "+key);
 }
@@ -894,6 +895,7 @@ inline void dress(const Record& person,model::Instance& instance) {
     bool hasHead=false,selected=false;
     for(auto& material:instance.asset->materials) {
         auto name=person.get("wear."+material.name,"body");
+        if(name=="optional") {instance.layers.push_back(0);continue;}
         auto slot=std::find(std::begin(slots),std::end(slots),name);
         check(slot!=std::end(slots),person.id+" unknown clothing slot "+name);
         auto layer=1u<<unsigned(slot-slots);
@@ -1042,6 +1044,7 @@ struct Mission {
             }
         }
         stock=equipment.compile(c,kit,people.cast);
+        assemble(c,c.link(mission,"character","character"),mission,paths,*stock,visuals);
         for(size_t i=0;i<names.size();++i) if(stock->defaults[i]>=0) names[i]=stock->definitions->at(stock->defaults[i]).name;
         auto& w=c.link(mission,"world","world");
         world=w.id;
@@ -1139,7 +1142,7 @@ struct Mission {
         if(mission.values.contains("flare_shadows")) paths.flareShadows=flag(mission,"flare_shadows");
         presentationProfiles(c,mission,paths,*stock);
         auto& ui=c.link(mission,"interface","interface");
-        constexpr const char* labels[]={"head","eyes","radio","compass","jacket","carrier","ruck"};
+        constexpr const char* labels[]={"head","eyes","radio","compass","jacket","carrier","ruck","trousers","gloves","boots","facewear"};
         for(size_t i=0;i<paths.labels.size();++i) {
             auto label=ui.get(std::string(labels[i])+"_label",paths.labels[i]);
             check(!label.empty() && label.size()<=40,ui.id+" invalid slot label");
@@ -1222,7 +1225,18 @@ struct Mission {
             setting(w,prefix+"yaw_rad",instance.yaw,-6.29,6.29);
             if(visuals) {
                 instance.asset=c.models.at(asset.id).asset;
-                if(person) dress(*person,instance);
+                if(person && person->id==mission.get("character") && !paths.wearer.sections.empty()) {
+                    // Preserve each preview transform and clip while sharing the live mesh.
+                    auto motion=std::move(instance.motion);
+                    auto at=instance.at;
+                    auto scale=instance.scale,yaw=instance.yaw;
+                    instance=paths.wearer;
+                    instance.motion=std::move(motion);
+                    instance.at=at; instance.yaw=yaw; instance.scale=scale;
+                } else if(person) {
+                    check(person->get("fit").empty(),person->id+" fitted preview requires matching mission character");
+                    dress(*person,instance);
+                }
                 paths.models.push_back(std::move(instance));
             }
         }

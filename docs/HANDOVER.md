@@ -1,5 +1,48 @@
 # Development handover · 27 December 2026
 
+**C06 · Northern infantry.** The owner approved the six recommendations
+and B/B/C. See the [authoring notes](authoring/sandbox/Equipment.md).
+Koivu and Sandbox - Northern infantry use the public fit and wearable
+records. Existing Sandbox remains the legacy baseline. Start a fresh mission
+on the new content lock. No in-place migration of older saves.
+
+- 01–15. Recorded the existing woodland counts. Added four inventory
+  sockets, checked material references, shared pose and garment joint remap.
+- 16–30. Four faces and four scalp choices, optional moustache, covered
+  substitutes, independent slots, per-owner cached selection and shared
+  geometry. The real inventory is the authority, including after handover.
+- 31–45. Northern kit, two fitted masks, local and remote drawing, shadows,
+  inventory pose and loose geometry. The static example shows initial issue.
+  Individual pouch contents and every slung configuration are not modelled.
+  The loose mesh uses a tint. Optional rigid items can provide separate art.
+- 46–50. Close to distant counts for the dressed Sandbox subject with
+  moustache are 15,696 / 7,864 / 3,472 / 2,390 / 1,205 and 1,205 shadow.
+  Existing woodland is 9,806 / 5,428 / 4,188 / 4,176. The new full outfit
+  uses four contiguous colour ranges versus one. The benchmark below is a
+  Linux O2 CPU microbenchmark only. It warms shared bindings and runs 21
+  blocks of 100 pose and section updates per count, changing all heads.
+  No animation throttling or GPU timing. Existing asset loading still
+  prepares all registered models. Profile texture residency before expanding.
+- 51–60. Package tests include an independent garment from another model,
+  a missing-section rejection, equip, removal, ground retrieval, mask
+  concealment, save round trip and LOD budgets. Creator, range, content
+  parity, LAN rebase, reconnect and handover passed. Koivu restored a worn
+  mask in a separate campaign check. Captures used Linux Mesa OpenGL.
+  Check real Windows Vulkan, movement, grip fit and clipping during the
+  next scheduled hardware review. The broader campaign suite stopped at
+  Travel evidence on Meridia after 14 ticks at z -165.996. The previous
+  asset manifest with the same executable also stopped there. Investigate
+  the vehicle and soil fixture separately. Leave hardware sign-off open.
+
+| Characters | Woodland µs | Northern µs | Joint bytes in both |
+|---:|---:|---:|---:|
+| 1 | 0.23 | 0.26 | 2,544 |
+| 10 | 2.47 | 2.69 | 40,704 |
+| 50 | 13.24 | 13.80 | 162,816 |
+| 100 | 26.86 | 28.24 | 325,632 |
+| 200 | 54.85 | 56.97 | 508,800 |
+
+
 **C05 · appearance review.** [Sandbox mod v2](authoring/head_study/README.md)
 adds three faces with different hair and two fitted balaclavas. Select
 Sandbox - Faces and headwear. Each preset selects one complete head through

@@ -18,7 +18,7 @@ namespace top::range {
 // Negative IDs address non-item hosts. Neither pool recycles IDs in a session.
 struct Store {
     enum Slot : std::uint8_t { none,ground,crate,cargo,head,eyes,radio,compass,primary,observer,jacket,carrier,ruck,
-                optic,muzzle,rail,well };
+                optic,muzzle,rail,well,trousers,gloves,boots,facewear };
     static constexpr int player=-1,supply=-2;
     Slot slot;
     int host;
@@ -32,7 +32,7 @@ constexpr bool pocket(Store s) { return s.slot==Store::cargo; }
 constexpr bool wearable(Store s) { return s.slot>=Store::jacket && s.slot<=Store::ruck; }
 constexpr bool weaponSlot(Store s) { return mount(s) || s.slot==Store::well; }
 constexpr unsigned bit(Store::Slot slot) {
-    return slot>Store::none && slot<=Store::well ? 1u<<unsigned(slot) : 0;
+    return slot>Store::none && slot<=Store::facewear ? 1u<<unsigned(slot) : 0;
 }
 struct Capabilities {
     unsigned sockets{};
@@ -42,7 +42,7 @@ struct Capabilities {
     bool operator==(const Capabilities&) const = default;
 };
 constexpr Capabilities loadout{bit(Store::head)|bit(Store::eyes)|bit(Store::radio)|bit(Store::compass)|
-    bit(Store::primary)|bit(Store::observer)|bit(Store::jacket)|bit(Store::carrier)|bit(Store::ruck)};
+    bit(Store::primary)|bit(Store::observer)|bit(Store::trousers)|bit(Store::gloves)|bit(Store::boots)|bit(Store::facewear)|bit(Store::jacket)|bit(Store::carrier)|bit(Store::ruck)};
 constexpr Capabilities carbineSlots{bit(Store::optic)|bit(Store::muzzle)|bit(Store::rail)|bit(Store::well)};
 // Behaviour and fallback art roles only. Multiple definitions may share a role.
 enum class Item : std::uint8_t { mag,helmet,goggles,radio,compass,aid,water,dressing,tools,reflex,brake,grip,rifle,finder,uniform,vest,pack,fieldUniform,fieldVest,fieldPack,ammoBox,pressure,tourniquet,splint,seal,generic,count };

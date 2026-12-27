@@ -602,6 +602,7 @@ struct SurfaceData {
     std::span<const Dressed> subjects;
     bool skinChanged{};
     std::vector<unsigned> lastOutfit;
+    std::vector<model::Look> lastLooks;
     static void retarget(const infantry::Pose& p,model::Rows* rows) {
         const infantry::Frame* frame[]={&p.pelvis,&p.chest,&p.head,&p.thigh[0],&p.thigh[1],
             &p.shin[0],&p.shin[1],&p.boot[0],&p.boot[1],&p.sleeve[0],&p.sleeve[1],
@@ -642,9 +643,11 @@ struct SurfaceData {
     template<class Upload> void animate(std::span<const Dressed> people,Upload upload) {
         skinChanged=lastOutfit.size()!=people.size();
         lastOutfit.resize(people.size());
+        lastLooks.resize(people.size());
         for(size_t i=0;i<people.size();i++) {
             skinChanged|=lastOutfit[i]!=people[i].layers;
             lastOutfit[i]=people[i].layers;
+            if(lastLooks[i]!=people[i].look) {lastLooks[i]=people[i].look;skinChanged=true;}
         }
         subjects=people;
         auto joints=assets().skeleton.joints.size();
@@ -675,11 +678,12 @@ struct SurfaceData {
         }
     }
     // Adjacent visible pieces using the same atlas share an indexed draw.
-    template<class Draw> void drawLayers(Span span,const model::Instance& subject,unsigned show,Draw draw) const {
+    template<class Draw> void drawLayers(Span span,const model::Instance& subject,unsigned show,Draw draw,const model::Look* look=nullptr) const {
         Subset run{};
         for(unsigned k=0;k<span.count;++k) {
             auto sub=subsets[span.first+k];
             if(!subject.layers.empty() && !(subject.layers[sub.material]&show)) continue;
+            if(!subject.sections.empty() && !subject.sections[sub.material].visible(look ? *look : subject.defaults)) continue;
             if(run.count && run.image==sub.image && run.first+run.count==sub.first) run.count+=sub.count;
             else {if(run.count) draw(run);run=sub;}
         }

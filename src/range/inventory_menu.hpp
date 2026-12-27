@@ -33,6 +33,7 @@ struct PanelState {
     bool operator==(const PanelState&) const = default;
 
     static constexpr int width=1600,height=900,header=256,top=332,row=66,rows=7,bottom=top+rows*row+10;
+    static constexpr Store clothing[]{Store::trousers,Store::gloves,Store::boots,Store::facewear};
     static constexpr Store sockets[]{Store::head,Store::eyes,Store::radio,Store::compass};
     static constexpr int leftEdge(int col) { return 16+315*col; }
     static constexpr Store mounts[]{Store::muzzle,Store::rail,Store::optic};
@@ -162,6 +163,12 @@ struct InventoryMenu {
         state.hover=-1;
         state.column=Store::none;
         if(x<0 || y<0 || x>=1280 || y>=state.height) return;
+        for(int i=0;i<4;++i) {
+            int left=961+i*77;
+            auto socket=PanelState::clothing[i];
+            if(y>=32 && y<136 && x>=left && x<left+71 && state.kit.capabilities(Store::player).accepts(socket.slot))
+                state.column=socket;
+        }
         if(y>=32 && y<164 && x>=331 && x<949) state.column=Store::primary;
         if(y>=148 && y<240 && x>=16 && x<318) state.column=Store::observer;
         if(state.column!=Store::none) {

@@ -77,6 +77,8 @@ class InventorySheet : public KitArt {
     }
     void equipment(const PanelState& s) {
         for(int i=0;i<4;++i) slot(s,16+i*77,32,71,s.sockets[i],assets().labels[i].c_str());
+        for(int i=0;i<4;++i) if(s.kit.capabilities(Store::player).accepts(s.clothing[i].slot))
+            slot(s,961+i*77,32,71,s.clothing[i],assets().labels[7+i].c_str());
         auto surface=[&](Store slot) {
             int id=s.kit.first(slot);
             if(id>=0 && id==s.selected) return focus;

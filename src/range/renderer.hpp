@@ -197,7 +197,7 @@ class Renderer : private SurfaceData {
                 }
                 DrawElements(triangles,sub.count,0x1405,reinterpret_cast<void*>(uintptr_t(sub.first)*4));
                 counters.batch(sub.count);
-            });
+            },live ? &subjects[id].look : nullptr);
         }
         ActiveTexture(0x84C2);BindTexture(texture,depthCopy);ActiveTexture(0x84C0);
         if(!depth && !propTextures.empty()) {
