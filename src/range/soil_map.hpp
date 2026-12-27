@@ -267,9 +267,10 @@ struct SoilMap {
             }
         }
     }
-    const SoilColumn& at(float x,float z) const {
-        int road=routes.at(x,z).column;
-        if(road>=0) return columns[road];
+    const SoilColumn& at(float x,float z,RoadNetwork::Sample* route=nullptr) const {
+        auto hit=routes.at(x,z);
+        if(route) *route=hit;
+        if(hit.column>=0) return columns[hit.column];
         return baseAt(x,z);
     }
     const SoilColumn& baseAt(float x,float z) const {

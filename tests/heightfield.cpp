@@ -39,6 +39,29 @@ int main() {
     auto height=[&](int x,int z,int i,int j){
         return physics.rolling.at({x,z}).field->GetPosition(i,j).GetY();
     };
+    // Cold work must be bounded and invisible to collision until activation.
+    for(int i=0;i<16;++i) {
+        workStats={};
+        physics.activity(world.terrain,fleet,true);
+        check(workStats.heightSamples==81*81,"Expected one cold field per tick");
+        for(auto& [cell,patch]:physics.rolling)
+            check(patch.id.IsInvalid(),"Cold field entered physics early");
+    }
+    check(physics.preparedFields,"Cold fields never ready");
+    write(1,1,{30});
+    ++soil.revision;
+    tick();
+    check(workStats.heightSamples==81*81 && std::abs(height(0,0,10,10)-slope(1,1)+.03f)<.001f,
+          "Cold edit was stale or rebuilt unchanged neighbours");
+    write(1,1,{});
+    ++soil.revision;
+    tick();
+    // Start the first-edit checks below with pristine revision history.
+    soil=Soil{};
+    soil.area.map=&map;
+    fleet.truck.body.pose.o=fleet.others.front().body.pose.o={100,1,100};
+    tick();
+    fleet.truck.body.pose.o=fleet.others.front().body.pose.o={0,1,0};
     tick();
     // A broad box hit can precede the actual surface. Require the exact
     // body among candidates and compare its height to the authoritative soil.

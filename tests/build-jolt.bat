@@ -1,11 +1,12 @@
 @echo off
 rem Windows-Test.bat and build.py call this to prepare the vehicle library.
-rem PowerShell extracts bundled Jolt sources. MSVC builds them and the engine adapter.
+rem The shared Python helper prepares bundled Jolt sources. MSVC builds them and the engine adapter.
 setlocal
 set "OUT=build\jolt-5.3.0"
+if not defined TOP_PY set "TOP_PY=python"
+%TOP_PY% tests\jolt_wheels.py "%OUT%" || exit /b 1
 if exist "%OUT%\Jolt.lib" goto :adapter
 echo Building Jolt from bundled source. The first build takes longer.
-powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath 'third_party\Jolt-5.3.0.zip' -DestinationPath 'build\jolt-5.3.0' -Force" || exit /b 1
 pushd "%OUT%" || exit /b 1
 (for /r Jolt %%F in (*.cpp) do @echo "%%F") >sources.rsp
 cl.exe /nologo /c /std:c++20 /EHsc /O2 /DNDEBUG /bigobj /MP4 /I. @sources.rsp || goto :failed

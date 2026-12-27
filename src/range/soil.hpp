@@ -20,9 +20,12 @@ struct SoilArea {
     const SoilMap* map{}; // Owned by the immutable active Plan.
     std::shared_ptr<const WeatherLayout> climate{};
     bool enabled() const {return climate || map || !surfaces.empty();}
-    const SoilColumn* column(float a,float b) const {
-        if(!map || contains(a,b) || !map->contains(a,b)) return nullptr;
-        return &map->at(a+map->originX,b+map->originZ);
+    bool surveyed(float a,float b) const {
+        return map && !contains(a,b) && map->contains(a,b);
+    }
+    const SoilColumn* column(float a,float b,RoadNetwork::Sample* route=nullptr) const {
+        if(!surveyed(a,b)) return nullptr;
+        return &map->at(a+map->originX,b+map->originZ,route);
     }
     float base(int x,int z) const {
         if(!height) return 0;
@@ -267,14 +270,17 @@ struct Soil {
         mark(tile,x,z);
     }
     SoilNode sample(Vec p) const {
-        if(area.column(p.x,p.z)) {
+        if(area.surveyed(p.x,p.z)) {
             auto [k,i]=address(p);
             return entry(k,i);
         }
         return node(int(std::round((p.x-area.x)*10)),int(std::round((p.z-area.z)*10)));
     }
-    SoilProfile profile(Vec p,float pressure=0,SoilNode* contact=nullptr) const {
-        auto c=area.column(p.x,p.z);
+    SoilProfile profile(Vec p,float pressure=0,SoilNode* contact=nullptr,float* looseSnow=nullptr) const {
+        // A surface lookup already resolves the road span. Use it for
+        // drainage, rut depth and snow during this same pressure evaluation.
+        RoadNetwork::Sample hit{};
+        auto c=area.column(p.x,p.z,&hit);
         auto id=c ? c->cover : area.material(p.x,p.z);
         // Keep the lookup local to this one pressure evaluation. Traffic and
         // weather can change the next sample even at the same coordinates.
@@ -292,12 +298,11 @@ struct Soil {
             result.grip=std::lerp(result.grip,materials()[int(SurfaceType::dirt)].grip,wear);
             result.drag=std::lerp(result.drag,materials()[int(SurfaceType::dirt)].drag,wear);
         }
-        if(contact && result.depth) *contact=state();
+        if(contact && (result.depth || looseSnow)) *contact=state();
         if(!weather.layout) return result;
         auto& m=*weather.layout;
         auto& w=weather.at(p.x,p.z);
         float x=c ? p.x+area.map->originX : 0,z=c ? p.z+area.map->originZ : 0;
-        auto hit=c ? area.map->routes.at(x,z) : RoadNetwork::Sample{};
         float drainage=hit.drain;
         // Local drainage only redistributes the response to weather. The
         // regional reservoir remains the sole owner of stored precipitation.
@@ -328,6 +333,7 @@ struct Soil {
         result.drag+=water*.045f;
         result.grip=std::lerp(result.grip,materials()[int(SurfaceType::ice)].grip,saturate((m.rutFill>0 ? film.frozen : w.ice)/5));
         float load=c && w.snow>0 ? area.map->loose(x,z,hit,(drainage>0 || m.rutFill>0) ? hollow : -1.f) : 1;
+        if(looseSnow && c) *looseSnow=load;
         float snow=std::max(0.f,load*w.snow*m.snowRatio-state().snow);
         if(snow>0) {
             auto cover=materials()[int(SurfaceType::snow)];
@@ -339,7 +345,7 @@ struct Soil {
     }
     void submit(ContactPatch p) {
         if(!(p.length>0 && p.width>0 && p.seconds>0 && p.newtons>0)) return;
-        if(!regional() && area.map && area.column(p.at.x,p.at.z) && std::max(p.length,p.width)>area.map->spacing()) {
+        if(!regional() && area.map && area.surveyed(p.at.x,p.at.z) && std::max(p.length,p.width)>area.map->spacing()) {
             // Large loads can span multiple remote samples. Divide both force
             // and area so each contact retains its original pressure.
             int rows=int(std::ceil(p.length/area.map->spacing()));
@@ -381,13 +387,13 @@ struct Soil {
         return cut;
     }
     // Keep seasonal compression separate from the permanent mineral rut.
-    float pack(Vec at,SoilNode& n,float pressure,float seconds,float slip) const {
+    float pack(Vec at,SoilNode& n,float pressure,float seconds,float slip,float looseSnow=-1) const {
         if(!weather.layout) return pressure;
         auto& m=*weather.layout;
         float depth=weather.at(at.x,at.z).snow*m.snowRatio;
         if(depth>0 && regional()) {
             float x=at.x+area.map->originX,z=at.z+area.map->originZ;
-            depth*=area.map->loose(x,z,area.map->routes.at(x,z));
+            depth*=looseSnow>=0 ? looseSnow : area.map->loose(x,z,area.map->routes.at(x,z));
         }
         if(depth<1) return pressure;
         float fraction=pressure/(pressure+m.packPressure);
@@ -421,7 +427,7 @@ struct Soil {
         return value;
     }
     void press(const ContactPatch& p) {
-        if(!regional() && area.column(p.at.x,p.at.z)) {
+        if(!regional() && area.surveyed(p.at.x,p.at.z)) {
             auto [k,i]=address(p.at);
             auto n=entry(k,i);
             float pressure=pack(p.at,n,p.pressure(),p.seconds,p.sliding);
@@ -442,12 +448,13 @@ struct Soil {
                            saturate((.5f*p.length+.055f-std::abs(v))*10);
             // Reject the empty corners before route, weather and bed queries.
             if(!coverage) continue;
-            if(!interior(x,z) && !(regional() && area.column(at.x,at.z))) continue;
-            auto soil=profile(at);
+            if(!interior(x,z) && !(regional() && area.surveyed(at.x,at.z))) continue;
+            SoilNode n{};
+            float looseSnow=-1;
+            auto soil=profile(at,0,&n,&looseSnow);
             if(!soil.depth && !weather.layout) continue;
-            auto n=sample(at);
             int previous=n.snow;
-            float transmitted=pack(at,n,pressure,coverage*p.seconds,p.sliding);
+            float transmitted=pack(at,n,pressure,coverage*p.seconds,p.sliding,looseSnow);
             int displacement=(n.snow-previous)/3;
             int cut=soil.depth ? compress(n,soil,transmitted,coverage*p.seconds,p.sliding) : 0;
             if(regional() && weather.layout && coverage>.2f && (n.depth || n.packing || n.churn))
@@ -458,7 +465,7 @@ struct Soil {
                 float offset=(u<0 ? -1.f : 1.f)*(.5f*p.width+.11f)-u;
                 int i=x+int(std::round(r.x*offset*10)),j=z+int(std::round(r.z*offset*10));
                 Vec bank={area.x+.1f*i,0,area.z+.1f*j};
-                if(!interior(i,j) && !(regional() && area.column(bank.x,bank.z))) continue;
+                if(!interior(i,j) && !(regional() && area.surveyed(bank.x,bank.z))) continue;
                 auto ridge=sample(bank);
                 if(displacement) ridge.snow=std::max(-4000,ridge.snow-displacement);
                 if(cut>=3 && profile({area.x+.1f*i,0,area.z+.1f*j}).depth)

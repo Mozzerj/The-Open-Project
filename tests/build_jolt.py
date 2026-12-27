@@ -5,16 +5,13 @@ import concurrent.futures
 import os
 from pathlib import Path
 import subprocess
-import zipfile
+from jolt_wheels import extract
 
 root = Path(__file__).resolve().parents[1]
-archive = root / "third_party/Jolt-5.3.0.zip"
 out = root / "build/jolt-5.3.0"
 out.mkdir(parents=True, exist_ok=True)
 lib = out / "libJolt.a"
-if not lib.exists() or lib.stat().st_mtime < max(archive.stat().st_mtime, Path(__file__).stat().st_mtime):
-    with zipfile.ZipFile(archive) as source:
-        source.extractall(out)
+if extract(out, lib, __file__):
     def compile_one(path):
         obj = path.with_suffix(".o")
         subprocess.run([os.environ.get("CXX", "g++"), "-std=c++20", "-DNDEBUG",

@@ -60,8 +60,8 @@ class WheelContacts final : public VehicleCollisionTesterCastCylinder {
     mutable WheelPlane plane;
     mutable bool smooth{};
     mutable uint supported{};
-    mutable bool multiple{};
 #endif
+    mutable bool multiple{};
     struct Candidates final : CollideShapeBodyCollector {
         BodyID own,surface;
         bool multiple{};
@@ -79,8 +79,8 @@ class WheelContacts final : public VehicleCollisionTesterCastCylinder {
         auto bounds=footprint.Transformed(chassis.GetWorldTransform());
         system.GetBroadPhaseQuery().CollideAABox(bounds,nearby);
         target=BodyID{};
-#ifdef TOP_HYBRID_CONTACTS
         multiple=nearby.multiple;
+#ifdef TOP_HYBRID_CONTACTS
         smooth=false;
 #endif
         if(nearby.multiple || nearby.surface.IsInvalid()) return;
@@ -92,14 +92,12 @@ class WheelContacts final : public VehicleCollisionTesterCastCylinder {
         smooth=plane.prepare(*surface,bounds);
 #endif
     }
-#ifdef TOP_HYBRID_CONTACTS
     AABox sweep(Vec3Arg origin,Vec3Arg direction,float travel) const {
         AABox bounds(origin,origin);
         bounds.Encapsulate(origin+travel*direction);
         bounds.ExpandBy(Vec3::sReplicate(cylinder.GetRadius()+cylinder.GetHalfHeight()+.005f));
         return bounds;
     }
-#endif
     // Same convex radius, deepest-hit policy and contact frame as Jolt 5.3
     // VehicleCollisionTesterCastCylinder. Only skip the repeated tree walk.
     bool terrainCast(Body& surface,const VehicleConstraint& vehicle,uint i,RVec3Arg origin,
@@ -150,6 +148,7 @@ class WheelContacts final : public VehicleCollisionTesterCastCylinder {
         Mat44 rotation;
         SubShapeID sub;
         float length;
+        BodyID surface;
         bool valid=false;
     };
     BodyID ground;
@@ -163,6 +162,9 @@ public:
     }
     bool fullySupported(size_t count) const { return supported==count; }
 #endif
+    void invalidate(BodyID field) {
+        for(auto& hit:cache) if(hit.valid && hit.surface==field) hit.valid=false;
+    }
     std::vector<unsigned char> absent;
     WheelContacts(BodyID surface,const VehicleSpec& spec)
         : VehicleCollisionTesterCastCylinder(1),
@@ -176,28 +178,29 @@ public:
     bool Collide(PhysicsSystem& system,const VehicleConstraint& vehicle,uint i,RVec3Arg origin,
                  Vec3Arg direction,const BodyID& own,Body*& body,SubShapeID& sub,RVec3& point,
                  Vec3& normal,float& length) const override {
-        if(!absent.empty() && absent[i]) return false;
         // Jolt 5.3 visits wheels in order. Disable sharing if casts are staggered.
         // Only IDs survive the query. Recheck streaming, edits and proxies
-        // on every substep. Only the pinned sector may reuse a sleeping hit.
+        // on every substep. Bed writes invalidate sleeping hits before solving.
         const bool shared=vehicle.GetNumStepsBetweenCollisionTestActive()==1 &&
                           vehicle.GetNumStepsBetweenCollisionTestInactive()==1;
 #ifdef TOP_HYBRID_CONTACTS
         if(i==0 || !shared) supported=0;
 #endif
         if(shared && i==0) gather(system,*vehicle.GetVehicleBody());
+        if(!absent.empty() && absent[i]) return false;
         auto& hit=cache[i];
-        if(!ground.IsInvalid() && !vehicle.GetVehicleBody()->IsActive()) {
+        const bool asleep=!vehicle.GetVehicleBody()->IsActive();
+        if(asleep) {
             auto rotation=vehicle.GetWheelWorldTransform(i,Vec3::sAxisY(),Vec3::sAxisX()).GetRotation();
             if(hit.valid && origin==hit.origin && direction==hit.direction && rotation==hit.rotation) {
                 Nearby nearby;
                 nearby.own=own;
-                nearby.ground=ground;
+                nearby.ground=hit.surface;
                 auto w=vehicle.GetWheel(i)->GetSettings();
                 float reach=w->mSuspensionMaxLength+w->mWidth*.5f+w->mRadius+.05f;
-                if(!shared || target!=ground) system.GetBroadPhaseQuery().CollideSphere(origin,reach,nearby);
+                if(!shared || target!=hit.surface) system.GetBroadPhaseQuery().CollideSphere(origin,reach,nearby);
                 if(!nearby.blocked) {
-                    body=system.GetBodyLockInterfaceNoLock().TryGetBody(ground);
+                    body=system.GetBodyLockInterfaceNoLock().TryGetBody(hit.surface);
                     if(body) {
                         TOP_FLEET_COUNT(reuse);
                         sub=hit.sub; point=hit.point; normal=hit.normal; length=hit.length;
@@ -211,7 +214,8 @@ public:
         TOP_FLEET_COUNT(casts);
         TOP_FLEET_TIME(wheels);
         Body* surface=shared && !target.IsInvalid() ? system.GetBodyLockInterfaceNoLock().TryGetBody(target) : nullptr;
-#ifdef TOP_HYBRID_CONTACTS
+        // A chassis often spans several 8 m fields. Resolve a unique field
+        // for the individual tyre, retaining Jolt ordering for mixed hits.
         if(shared && multiple) {
             Candidates local;
             local.own=own;
@@ -222,12 +226,13 @@ public:
                    field->GetShape()->GetSubType()==EShapeSubType::HeightField) surface=field;
             }
         }
-#endif
         if(surface) {
             if(!terrainCast(*surface,vehicle,i,origin,direction,body,sub,point,normal,length)) return false;
         } else if(!VehicleCollisionTesterCastCylinder::Collide(system,vehicle,i,origin,direction,own,body,sub,point,normal,length))
             return false;
-        if(!vehicle.GetVehicleBody()->IsActive() && body->GetID()==ground) {
+        if(asleep && (body->GetID()==ground ||
+                      (body->IsStatic() && body->GetShape()->GetSubType()==EShapeSubType::HeightField))) {
+            hit.surface=body->GetID();
             hit.point=point; hit.normal=normal; hit.sub=sub; hit.length=length;
             hit.valid=true;
         }
@@ -407,7 +412,9 @@ struct RigidWorld {
 #endif
         // Wake every suspension that can reach the edited bed, including seams.
         auto base=system.GetBodyInterface().GetPosition(patch.id);
-        for(auto& r:rigs) if(!r->chassis->IsActive()) {
+        for(auto& r:rigs) {
+            r->tester->invalidate(patch.id);
+            if(r->chassis->IsActive()) continue;
             auto pos=r->chassis->GetPosition()-base;
             float margin=r->reach+.1f*patch.field->GetBlockSize();
             if(pos.GetX()>=x*.1f-margin && pos.GetX()<=(x+width)*.1f+margin &&
@@ -475,7 +482,8 @@ struct RigidWorld {
     // Stream the same 8 m, 10 cm heightfields used along the authored track.
     // Keep them under every chassis, including parked vehicles, independent
     // of the view. Only edited cells need another height upload.
-    void activity(const Terrain& terrain,VehiclePhysics& fleet) {
+    bool preparedFields{};
+    void activity(const Terrain& terrain,VehiclePhysics& fleet,bool warming=false) {
         auto& soil=*terrain.soil;
         auto& needed=nearCells.beginUse();
         for(size_t i=0;i<fleet.size();++i) {
@@ -483,18 +491,25 @@ struct RigidWorld {
             float reach=std::max(10.f,fleet.at(i).spec().halfLength+4);
             for(int z=int(std::floor((p.z-reach)/8));z<=int(std::floor((p.z+reach)/8));++z)
                 for(int x=int(std::floor((p.x-reach)/8));x<=int(std::floor((p.x+reach)/8));++x)
-                    if(soil.area.column(x*8+4,z*8+4)) needed.emplace_back(x,z);
+                    if(soil.area.surveyed(x*8+4,z*8+4)) needed.emplace_back(x,z);
         }
         auto& api=system.GetBodyInterface();
         std::sort(needed.begin(),needed.end());
         needed.erase(std::unique(needed.begin(),needed.end()),needed.end());
         std::erase_if(rolling,[&](const auto& pair){
             if(std::binary_search(needed.begin(),needed.end(),pair.first)) return false;
+            if(pair.second.id.IsInvalid()) return true;
+            for(auto& r:rigs) r->tester->invalidate(pair.second.id);
             api.RemoveBody(pair.second.id);
             api.DestroyBody(pair.second.id);
             return true;
         });
+        // Cook at most one field per cold tick. Defer body insertion until
+        // activation so body IDs, broad-phase order and saves stay unchanged.
+        bool cooked=false;
         for(auto cell:needed) {
+            if(warming && rolling.contains(cell)) continue;
+            if(warming && cooked) return;
             auto [it,added]=rolling.try_emplace(cell);
             auto& patch=it->second;
             int x=cell.first*8,z=cell.second*8;
@@ -504,11 +519,18 @@ struct RigidWorld {
                     patch.base[j][i]=terrain.node(x+i*2,z+j*2);
             }
             int key=soil.address({float(x),0,float(z)}).first;
+            if(!added && patch.id.IsInvalid()) {
+                // A cold edit must be cooked from scratch. SetHeights uses
+                // different quantisation from a newly created field.
+                auto edit=soil.bedEdits.find(key);
+                unsigned current=edit==soil.bedEdits.end()?0:edit->second.revision;
+                if(patch.revision!=current || patch.epoch!=soil.restoreEpoch) patch.field=nullptr;
+            }
             refresh(patch,soil,key,[&](int i,int j){
                 auto [tile,offset]=soil.address({x+.1f*i,0,z+.1f*j});
                 return patch.bed(i,j)-soil.area.map->initialWear(x+.1f*i,z+.1f*j)-.001f*soil.entry(tile,offset).depth;
             });
-            if(added) {
+            if(!patch.field) {
                 float low=patch.base[0][0],high=low;
                 for(auto& row:patch.base) for(float h:row) {
                     low=std::min(low,h); high=std::max(high,h);
@@ -520,6 +542,9 @@ struct RigidWorld {
                 auto result=config.Create();
                 if(result.HasError()) throw std::runtime_error("Invalid activity heightfield");
                 patch.field=static_cast<HeightFieldShape*>(result.Get().GetPtr());
+                cooked=true;
+            }
+            if(!warming && patch.id.IsInvalid()) {
                 auto* body=add(patch.field,{float(x),0,float(z)},EMotionType::Static);
                 patch.id=body->GetID();
 #ifdef TOP_HYBRID_CONTACTS
@@ -527,6 +552,7 @@ struct RigidWorld {
 #endif
             }
         }
+        if(warming) preparedFields=true;
     }
     void follow(const Terrain& surface,VehiclePhysics& fleet) {
         if(!surface.streamed) return;
@@ -757,7 +783,7 @@ struct RigidWorld {
         bool onSoil(const Wheel& wheel) const {
             if(!soil || !wheel.HasContact() || wheel.GetContactNormal().GetY()<=.55f) return false;
             auto p=read(wheel.GetContactPosition());
-            if(soil->area.column(p.x,p.z)) {
+            if(soil->area.surveyed(p.x,p.z)) {
                 auto id=wheel.GetContactBodyID();
                 if(soil->regional()) {
                     // A ray landing exactly on a seam can touch either neighbour.
@@ -987,14 +1013,15 @@ struct RigidWorld {
             system.RemoveConstraint(suspension);
         }
         void input(Truck& v,DriveInput in) {
+            in.camera=false; // controls() handles the view. It cannot wake the chassis.
             split(v);
             weigh(v);
             activity=!v.park ? Activity::driving : v.running ? Activity::powered : Activity::settling;
-#ifdef TOP_HYBRID_VEHICLES
-            if(hybrid) hybrid->listener.resting=false;
             // In neutral an idling engine cannot apply torque. Fuel, battery
             // and temperature still advance through consume() every tick.
             bool idle=activity==Activity::powered && !v.direction && v.rpm==spec->idleRpm;
+#ifdef TOP_HYBRID_VEHICLES
+            if(hybrid) hybrid->listener.resting=false;
             if(hybrid && !soil && !chassis->IsActive() && (activity==Activity::settling || idle) && !v.steer && in==DriveInput{} &&
                !suspension->IsActive() && v.gear==0 && v.soft==soft) {
                 bool same=true;
@@ -1059,11 +1086,10 @@ struct RigidWorld {
                 // Jolt requires non-zero ratios. Ground coupling owns drive loss.
                 tracks->SetDriverInput(pedal,1-.9f*std::max(-v.steer,0.f),1-.9f*std::max(v.steer,0.f),brake);
             } else wheels->SetDriverInput(pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
-            bool powered=v.running;
-#ifdef TOP_HYBRID_VEHICLES
-            if(hybrid && idle && in==DriveInput{}) powered=false;
-#endif
-            if(powered || in.brake || in.parking || in.steer || in.shift || in.ignition || v.speed()>.05f) system.GetBodyInterface().ActivateBody(chassis->GetID());
+            // Let Jolt settle a parked neutral chassis. An engaged drivetrain,
+            // a control change or a physical disturbance must still wake it.
+            if((v.running && !idle) || in!=DriveInput{} || v.speed()>.05f)
+                system.GetBodyInterface().ActivateBody(chassis->GetID());
             workStats.rolling=resistance;
             workStats.throttle=pedal;
             workStats.wheelCount=v.spec().count;
@@ -1390,7 +1416,17 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
         controls(w,v,inputs[i]);
         awake|=v.service.line.point>=0 || !v.loose.empty() || v.tow>=0 || !v.park || v.running || v.condition[2]!=1;
     }
-    if(!awake) return;
+    if(!awake) {
+        if(w.terrain.streamed && w.terrain.soil && w.terrain.soil->regional()) {
+            prepare(w);
+            if(!runtime->preparedFields) {
+                ScopeTime timer{workStats.collision};
+                runtime->activity(w.terrain,*this,true);
+                vehicleStepMs+=millisecondsSince(started);
+            }
+        }
+        return;
+    }
     prepare(w);
     if(runtime->rigs.empty()) {
         for(size_t i=0;i<size();++i) {

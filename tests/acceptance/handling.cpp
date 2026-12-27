@@ -1,6 +1,7 @@
 // Compare ground handling at fixed controls, including active save and replay.
 // Scene supplies identical road geometry, vehicle definitions and input for each adapter.
 #include "../../src/range/scene.hpp"
+#include "../../src/range/fleet_probe.hpp"
 #include <iostream>
 using namespace top::range;
 
@@ -131,6 +132,15 @@ int main() try {
     double fuel=parked.truck.fuel;
     float heat=parked.truck.temperatureC;
     for(int i=0;i<600;++i) parked.step(scene.world,{},{});
+    if(fleetProbe.casts) {
+        // The production adapter has no probe counters. A diagnostic build
+        // must show that stable neutral support actually reuses queries.
+        fleetProbe={};
+        DriveInput view{};
+        view.camera=true;
+        for(int i=0;i<20;++i) parked.step(scene.world,view,{});
+        if(!fleetProbe.reuse && !fleetProbe.idleTicks) throw std::runtime_error("Neutral never slept");
+    }
     if(parked.truck.direction || parked.truck.speed()>.01f || parked.truck.fuel>=fuel ||
        parked.truck.temperatureC<=heat || parked.truck.rpm!=parked.truck.spec().idleRpm)
         throw std::runtime_error("Stationary power");
