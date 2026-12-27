@@ -1408,3 +1408,35 @@ inspect the skeleton, set the exact role names and clips, then tick the
 playable export option. Save package.json beside the model and its local
 dependencies under Mods. Select the exported preview mission for playback.
 The browser canvas displays the bind pose.
+
+## Body proportions (C04 stage 30)
+
+Set dimensions on the character's skeleton preset, in metres. For example,
+an external package can give a character a rig derived from this record.
+
+```json
+{
+  "scout_rig": {
+    "preset":"core.human_rig",
+    "height_m":1.794, "eye_height_m":1.68,
+    "shoulder_span_m":0.428, "hip_span_m":0.196,
+    "upper_arm_m":0.30437, "forearm_m":0.27173,
+    "thigh_m":0.41051, "shin_m":0.43219
+  }
+}
+```
+
+The spans are distances between joint centres, independent of clothing.
+Measure the arm from shoulder to elbow and elbow to wrist. Measure the
+leg from hip to knee and knee to ankle. Use the rest skeleton for both,
+since the boot sole offset is a separate presentation setting. A legacy
+`arm_m` or `leg_m` takes precedence over the corresponding pair and sets
+both segments to the same length. Omit those keys to use unequal links.
+
+The solver uses these lengths for knees and elbows. Planted boots and
+grips stay anchored when a target is beyond reach, with the excess taken
+up at the hip or shoulder. A collapsed limb instead clamps the endpoint.
+Height and eye height are validated profile measurements at this checkpoint.
+They do not yet resize the collision shape or move the gameplay camera.
+The existing mass and boot settings remain on the character. Use the same
+package for player and AI characters. Edit the GLB to match a new shape.

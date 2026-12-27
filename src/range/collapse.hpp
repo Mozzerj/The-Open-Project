@@ -80,8 +80,8 @@ struct Collapse {
                 float extend=ease((age-18)*.019f);
                 float along=dot(points[leftFoot+i]-points[hip],towardsFeet);
                 if(along<extend*.64f) points[leftFoot+i]=points[leftFoot+i]+towardsFeet*((extend*.64f-along)*.08f);
-                constrain(hip,leftFoot+i,side*.105f,.896f);
-                constrain(shoulder,leftHand+i,side*.202f,.688f);
+                constrain(hip,leftFoot+i,side*person().hipHalf,person().leg.reach());
+                constrain(shoulder,leftHand+i,side*person().shoulderHalf,person().arm.reach());
             }
             for(int i=0;i<count;++i) {
                 float r=i==hip ? .155f : i==shoulder ? (packed ? .28f : .18f) :
@@ -97,14 +97,11 @@ struct Collapse {
     // The hinge travels on a circle perpendicular to the root-to-tip
     // axis. Clamp its vertical projection on that circle, preserving both
     // link lengths even when the normal knee or elbow pole points down.
-    Vec supported(Vec a,Vec& b,Vec pole,float bone) const {
-        Vec axis=unit(b-a);
-        float reach=std::min(length(b-a),2*bone);
-        b=a+axis*reach;
-        Vec mid=(a+b)*.5f;
-        float radius=std::sqrt(std::max(0.f,bone*bone-.25f*reach*reach));
-        Vec bend=unit(pole-axis*dot(pole,axis));
-        Vec joint=mid+bend*radius;
+    Vec supported(Vec a,Vec& b,Vec pole,Human::Chain chain) const {
+        auto circle=bendCircle(a,b,pole,chain);
+        b=circle.tip;
+        Vec axis=circle.axis,mid=circle.centre,bend=circle.direction,joint=circle.joint();
+        float radius=circle.radius;
         float floor=ground+.068f;
         if(joint.y>=floor || radius<.00001f) return joint;
         Vec up=unit(Vec{0,1,0}-axis*axis.y);
@@ -146,10 +143,10 @@ struct Collapse {
             Vec knee=root.z+root.x*(side*.22f);
             Vec elbow=root.x*side-root.y;
             if(knee.y<0) knee.y=-knee.y;
-            Vec hipAt=p.pelvis.point({side*.105f,0,0});
-            Vec shoulderAt=p.chest.point({side*.202f,.443f,0});
-            Vec k=supported(hipAt,p.boot[i].o,knee,.448f);
-            Vec e=supported(shoulderAt,p.hand[i].o,elbow,.344f);
+            Vec hipAt=p.pelvis.point({side*person().hipHalf,0,0});
+            Vec shoulderAt=p.chest.point({side*person().shoulderHalf,.443f,0});
+            Vec k=supported(hipAt,p.boot[i].o,knee,person().leg);
+            Vec e=supported(shoulderAt,p.hand[i].o,elbow,person().arm);
             p.thigh[i]=limb(hipAt,k,root.x);
             p.shin[i]=limb(k,p.boot[i].o,root.x);
             p.sleeve[i]=limb(shoulderAt,e,root.x);

@@ -88,7 +88,9 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         return Vec{dot(v,p.viewRight()),dot(v,p.viewUp()),dot(v,p.look())};
     };
     float swing=std::sin(phase), lift=std::cos(phase);
-    auto& gait=person().gait;
+    auto& anatomy=person();
+    auto& gait=anatomy.gait;
+    float legReach=anatomy.leg.reach()-.001f,armReach=anatomy.arm.reach()-.001f;
     float speed=std::sqrt(length2(p.velocity.x,p.velocity.z));
     float cycle=gait.sample(gait.cycle,speed,bend,crawl);
     float clearance=gait.sample(gait.clearance,speed,bend,crawl);
@@ -158,19 +160,19 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
             float weight=ease((phaseOffset-.14f)*5)*(1-ease((phaseOffset-.58f)*5));
             pose.boot[i].o=blend(pose.boot[i].o,local(p.boarding.step)+base.x*(s*.105f),weight);
         }
-        Vec hip=pose.pelvis.point({s*.104f,0,0});
+        Vec hip=pose.pelvis.point({s*anatomy.hipHalf,0,0});
         // Lower the leading hip on a long stride to keep the foot in reach.
         float reach=length(hip-pose.boot[i].o);
-        if(reach>.895f) hip=pose.boot[i].o+(hip-pose.boot[i].o)*(.895f/reach);
+        if(reach>legReach) hip=pose.boot[i].o+(hip-pose.boot[i].o)*(legReach/reach);
         solveLeg(pose,i,hip,base.z+base.x*(s*(.56f-.29f*bend)),base.x);
-        Vec shoulder=pose.chest.point({s*.2f,.43f,0});
+        Vec shoulder=pose.chest.point({s*anatomy.shoulderHalf,.43f,0});
         bool holding=p.armed && !p.occupied() && !action.active() && !p.pulling() && p.physical.grip(1-i);
         if (holding) {
             pose.hand[i]=i ? h.right : h.left;
             // Shoulders follow the weapon when sighting steeply up or down.
-            shoulder={s*.235f,-.23f,-.075f};
+            shoulder={s*(anatomy.shoulderHalf+.033f),-.23f,-.075f};
         } else {
-            Vec relaxed=shoulder+base.x*(s*.121f)-base.y*(.61f-.15f*bend)
+            Vec relaxed=shoulder+base.x*(s*.121f)-base.y*(.89f*armReach-.15f*bend)
                          +base.z*(.196f-.21f*s*swing*walk+.10f*bend);
             float reach=p.pulling() ? .62f : .31f;
             Vec crawlTarget=base.point({s*.26f,.087f+.08f*std::max(0.f,s*lift)*walk,reach-.18f*s*swing*walk});
@@ -186,16 +188,16 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         }
         if(p.boarding.portal>=0 && p.physical.grip(1-i)) {
             Vec reach=local(p.gripPoints[i])-shoulder;
-            pose.hand[i].o=shoulder+reach*std::min(1.f,.685f/std::max(.001f,length(reach)));
+            pose.hand[i].o=shoulder+reach*std::min(1.f,armReach/std::max(.001f,length(reach)));
         }
         if(p.rescuing || (p.gripping() && (p.grasp.hands==2 || 1-i==p.physical.trigger()))) {
             Vec reach=local(p.rescuing ? p.gripPoints[1-i] : p.grasp.point[1-i])-shoulder;
-            pose.hand[i].o=shoulder+reach*(.705f/std::max(.705f,length(reach)));
+            pose.hand[i].o=shoulder+reach*(armReach/std::max(armReach,length(reach)));
         }
         Vec wrist=holding ? pose.hand[i].point({s*.016f,-.027f,-.055f}) : pose.hand[i].o;
         Vec pole=holding ? Vec{s*.5f,-1,.18f} : base.x*(s*.54f)-base.z-base.y*.35f;
         float arm=length(wrist-shoulder);
-        if(arm>.687f) shoulder=wrist+(shoulder-wrist)*(.687f/arm);
+        if(arm>armReach) shoulder=wrist+(shoulder-wrist)*(armReach/arm);
         solveArm(pose,i,shoulder,wrist,pole,holding ? Vec{1,0,0} : base.x);
     }
     pose.weapon=p.armed && !p.occupied() && !action.active() && !p.pulling() ? h.rifle : pose.chest.at({.185f,.31f,-.23f}).pitch(1.52f);

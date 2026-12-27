@@ -597,3 +597,12 @@ between official and mod content. Drive live meshes from gameplay poses,
 preserving authoritative grips, injury, rescue and seat positions. Keep
 first-person visibility, mesh detail and palette residency local to
 presentation. Review in Sandbox and test crowds independently of AI.
+
+C04 · Base human anatomy and proportions. Use a fitted base layer and
+a male reference first. Support mission-selected physical profiles via
+the same skeleton package contract for stock and mod characters. The
+approved goal includes physical stature, eye height, reach, collision and
+hit regions. Do not derive strength or stamina from body composition.
+Allow roughly 12,000 triangles for the closest equipped character before
+separate weapons. Review the front, side and rear at stage 30 before the
+deformation and gameplay integration pass.

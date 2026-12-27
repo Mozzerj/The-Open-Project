@@ -1,5 +1,27 @@
 # Development handover · 27 December 2026
 
+**C04 · stages 1–30.** Await owner review of the fitted base layer from
+the front, side and rear before stages 31–60. See [body proportions](PACKAGES.md#body-proportions-c04-stage-30).
+The Blender review shows the shipped woodland GLB in its bind pose. In
+Sandbox remove the uniform and carrier to see the fitted clothing on the
+local body. The standing sample remains equipped.
+
+- The shared two-link solver supports unequal segments and legacy profiles.
+  The live pose, fracture and collapse paths use the same measurements.
+  The base clothing was rebuilt and stray carrier straps moved off the body.
+- Linux C++20 model and package tests, headless mod overrides, bind-joint
+  measurements, live limb checks, Creator export and range regressions
+  passed. A first run with a stale mission-script object crashed in replay.
+  Rebuilding the object from matching sources and using the normal O2
+  build passed. No Windows or GPU frame-time measurement this checkpoint.
+- Same package test before and after, equipped triangles 9,806 / 5,406 /
+  4,126 to 9,806 / 5,428 / 4,188 / 4,176. Check distant detail cost in
+  stages 51–55. Source GLB grew from 777,792 to 812,072 bytes.
+- The next pass should refine joint weighting, spine and shoulder movement,
+  then integrate profile height, collision, camera, hit regions and equipment.
+  Character selection remains session-wide and height fields are currently
+  descriptive. Avoid treating the bind-pose review as gameplay validation.
+
 **C03 · stages 41–80.** Play → Sandbox. The stationary reference at
 the origin plays rest and observe. Look down, move, crouch, go prone and
 reload to inspect the live body. F2 inspects the reference. No extra

@@ -35,6 +35,30 @@ int main() try {
         };
         fs::copy_file("docs/authoring/sandbox/scale.gltf",variant.path/"scale.gltf");
         fs::copy_file("docs/authoring/sandbox/package.json",variant.path/"base.json");
+        auto overrideRig=[&](const char* fields) {
+            std::ofstream(file)<<R"({"id":"mod","version":"1","requires":{"sandbox":"1"},"definitions":{
+              "rig":{"preset":"sandbox.roles",)"<<fields<<R"(},
+              "actor":{"preset":"sandbox.infantry","rig":"mod.rig"},
+              "test":{"preset":"sandbox.test","character":"mod.actor"}}})";
+        };
+        overrideRig(R"("forearm_m":-1)");
+        rejects([&]{data::Library invalid("assets/package.json",variant.path);});
+        overrideRig(R"("eye_height_m":1.91)");
+        rejects([&]{data::Library invalid("assets/package.json",variant.path);});
+        overrideRig(R"("upper_arm_m":0.33,"forearm_m":0.25,"leg_m":0.42)");
+        {
+            data::Library profile("assets/package.json",variant.path,false);
+            BindingScope scope(profile.missions.at("mod.test").resolve());
+            auto& h=infantry::person();
+            check(h.leg.upper==.42f && h.leg.lower==.42f && h.arm.upper==.33f && h.arm.lower==.25f,"Mod segment lengths");
+            for(auto target:{Vec{},Vec{0,.03f,0},Vec{0,.46f,0},Vec{0,1,0}}) {
+                auto arc=infantry::bendCircle({},target,{0,1,0},h.arm);
+                check(std::abs(infantry::length(arc.joint())-.33f)<1e-5f &&
+                      std::abs(infantry::length(arc.tip-arc.joint())-.25f)<1e-5f &&
+                      std::abs(infantry::length(arc.tip)-std::clamp(target.y,.08f,.58f))<1e-5f,
+                      "Unequal segments or unreachable endpoint");
+            }
+        }
         overrideWorld(R"("grid_major_m":0.5)");
         rejects([&]{data::Library invalid("assets/package.json",variant.path);});
         overrideWorld(R"("bank_x":499)");
@@ -67,7 +91,27 @@ int main() try {
         check(full>0 && full<=10000 && triangles(shape.levels[0],model::dressed & ~model::vest)<full,"Wardrobe visibility");
         auto medium=triangles(shape.levels[1],model::dressed),far=triangles(shape.levels[2],model::dressed);
         check(full>medium && medium>far && far>0,"Character LOD reduction");
-        auto& gait=infantry::person().gait;
+        // Stock art and its authored rest measurements must agree.
+        auto& human=infantry::person();
+        auto& nodes=assets().wearer.asset->nodes;
+        auto joint=[&](std::string name) {
+            auto it=std::find_if(nodes.begin(),nodes.end(),[&](auto& n){return n.name==name;});
+            check(it!=nodes.end(),"Missing woodland joint");
+            return model::point(it->world,{});
+        };
+        auto segment=[&](std::string a,std::string b,float expected){
+            float measured=infantry::length(joint(a)-joint(b));
+            check(std::abs(measured-expected)<.0001f,"Woodland rig measurement mismatch");
+        };
+        segment("armL","armR",human.shoulderHalf*2);
+        segment("thighL","thighR",human.hipHalf*2);
+        for(std::string side:{"L","R"}) {
+            segment("thigh"+side,"shin"+side,human.leg.upper);
+            segment("shin"+side,"boot"+side,human.leg.lower);
+            segment("arm"+side,"elbow"+side,human.arm.upper);
+            segment("elbow"+side,"hand"+side,human.arm.lower);
+        }
+        auto& gait=human.gait;
         check(gait.enabled && gait.sample(gait.cycle,gait.pace[0],0,0)==gait.cycle[0] &&
               std::abs(gait.sample(gait.cycle,gait.pace[2],1,1)-gait.cycle[4])<1e-5f,"Gait profile");
         std::cout<<"Woodland triangles";
@@ -81,6 +125,14 @@ int main() try {
             actor.velocity={0,0,3.6f};
             actor.stride=float(i%10)*.1f;
             people[i]={infantry::worldPose(actor,w,i%2?.5f:0.f),model::dressed,0};
+            auto& pose=people[i].joints;
+            for(int side:{0,1}) {
+                auto distance=[](auto a,auto b){return infantry::length(a.o-b.o);};
+                check(std::abs(distance(pose.thigh[side],pose.shin[side])-human.leg.upper)<.0001f &&
+                      std::abs(distance(pose.shin[side],pose.boot[side])-human.leg.lower)<.0001f &&
+                      std::abs(distance(pose.sleeve[side],pose.forearm[side])-human.arm.upper)<.0001f,
+                      "Live limb length changed");
+            }
         }
         unsigned uploads=0;
         auto upload=[&](unsigned,unsigned width,unsigned height,const model::Rows* rows){

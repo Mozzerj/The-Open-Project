@@ -692,8 +692,23 @@ struct CharacterProfile {
         if(character.values.contains("body_kg")) human.massKg=float(character.number("body_kg",20,300));
         if(character.values.contains("boot_length_m")) human.bootLength=float(character.number("boot_length_m",.1,.6));
         if(character.values.contains("boot_width_m")) human.bootWidth=float(character.number("boot_width_m",.04,.3));
-        human.arm=float(rig.number("arm_m",.15,.8));
-        human.leg=float(rig.number("leg_m",.15,.9));
+        // A legacy single length still overrides both segments on inherited presets.
+        auto chain=[&](const char* legacy,const char* upper,const char* lower,float limit) {
+            auto segment=[&](const char* key) {
+                return float(rig.number(rig.values.contains(legacy)?legacy:key,.15,limit));
+            };
+            return infantry::Human::Chain{segment(upper),segment(lower)};
+        };
+        human.arm=chain("arm_m","upper_arm_m","forearm_m",.8f);
+        human.leg=chain("leg_m","thigh_m","shin_m",.9f);
+        auto dimension=[&](const char* key,float fallback,double lo,double hi) {
+            return rig.values.contains(key)?float(rig.number(key,lo,hi)):fallback;
+        };
+        human.shoulderHalf=.5f*dimension("shoulder_span_m",2*human.shoulderHalf,.22,.65);
+        human.hipHalf=.5f*dimension("hip_span_m",2*human.hipHalf,.1,.42);
+        human.stature=dimension("height_m",human.stature,1.2,2.4);
+        human.eyeHeight=dimension("eye_height_m",human.eyeHeight,.9,2.35);
+        check(human.eyeHeight<human.stature,rig.id+" eye height must be below the crown");
         constexpr const char* names[]={"head","neck","chest","pelvis","upperarm","forearm","hand","thigh","shin","foot"};
         for(size_t i=0;i<human.hit.size();++i) {
             auto n=[&](std::string k,double min){return float(rig.number(std::string(names[i])+"."+k,min,2));};

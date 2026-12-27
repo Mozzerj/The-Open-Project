@@ -33,7 +33,13 @@ struct Human {
             return mix(mix(level,values[3],bend),values[4],prone);
         }
     };
-    float arm=.344f,leg=.448f,stride=.59f,lift=.115f,bob=.029f,sway=.036f;
+    struct Chain {
+        float upper,lower;
+        float reach() const {return upper+lower;}
+    };
+    Chain arm{.344f,.344f},leg{.448f,.448f};
+    float shoulderHalf=.202f,hipHalf=.105f,stature=1.794f,eyeHeight=1.68f;
+    float stride=.59f,lift=.115f,bob=.029f,sway=.036f;
     float bloodLoss=1,fracturePain=.67f,tissuePain=.32f,collapse=.55f,recover=.68f,debtLimit=8;
     int recoveryTicks=100;
     std::array<int,5> treatment{250,350,300,500,300};
