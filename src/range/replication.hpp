@@ -48,6 +48,42 @@ struct Packet {
         if(i<0 || i>int(last)) throw Invalid{};
         value=E(i);
     }
+    // Quantise local radii, extinction and heat. No emitter identities,
+    // fuel, future schedules or cosmetic particles cross this boundary.
+    void atmosphere(AirState& air,const Audience* view) {
+        auto count=[&](auto& out,auto member,size_t limit) {
+            int n=reading?0:int((view->*member).size());
+            field(n);
+            if(n<0 || size_t(n)>limit) throw Invalid{};
+            if(reading) out.resize(n);
+            return n;
+        };
+        int n=count(air.clouds,&Audience::clouds,AirState::limit);
+        for(int i=0;i<n;++i) {
+            auto& c=air.clouds[reading?unsigned(i):view->clouds[i]];
+            field(c.p);
+            auto radius=[](float x){return unsigned(std::ceil(x*200));};
+            unsigned packed=reading?0:radius(c.radius.x)|(radius(c.radius.y)<<10)|(radius(c.radius.z)<<20)|(unsigned(c.kind)<<30);
+            unsigned extinction=reading?0:unsigned(std::ceil(c.extinction*1000));
+            fields(packed,extinction);
+            if(reading) {
+                c.kind=Medium(packed>>30);
+                c.radius={float(packed&1023)*.005f,float((packed>>10)&1023)*.005f,float((packed>>20)&1023)*.005f};
+                if(c.kind>=Medium::fire || std::min({c.radius.x,c.radius.y,c.radius.z})<=0 || extinction>64000) throw Invalid{};
+                c.extinction=extinction*.001f;
+            }
+        }
+        n=count(air.fires,&Audience::fires,AirState::fireLimit);
+        for(int i=0;i<n;++i) {
+            auto& b=air.fires[reading?unsigned(i):view->fires[i]];
+            unsigned q=reading?0:unsigned(std::round(b.heat*1000))*2+unsigned(b.fuel>0);
+            fields(b.p,q);
+            if(q>10001) throw Invalid{};
+            if(reading) {b.heat=(q>>1)*.001f;b.fuel=float(q&1);}
+        }
+        n=count(air.scars,&Audience::scars,AirState::scarLimit);
+        for(int i=0;i<n;++i) field(air.scars[reading?unsigned(i):view->scars[i]]);
+    }
     void contactFace(ContactFace& f) {
         enumeration(f.skin,Skin::vegetation);
         field(f.host);
@@ -299,6 +335,7 @@ struct Packet {
         int host=roster.get(slot).host;
         if(!reading && (!view || view->host!=host)) throw Invalid{};
         fields(state.contacts.tick,state.actors.frozen,state.actors.active);
+        atmosphere(state.contacts.air,view);
         if(reading) {
             treatment(state.care);
             hands(state.weapon,state.inventory.work,state.lastTransfer);

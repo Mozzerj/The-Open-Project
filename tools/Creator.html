@@ -387,7 +387,16 @@ function build(){
     const grid=!["tree","vegetation","surfaces"].includes(kind) && !(kind==="vehicle"&&edit.entry==="walk") &&
       !(kind==="world"&&["finland","island"].includes(edit.layout));
     const mission=d.play={preset:grid?links.grid:links.island,name};
-    if(kind==="impact_material"){
+    if(["smoke_profile","combustion_profile","heat_profile","flame_profile","spread_profile","sensor_response"].includes(kind)){
+      const effects=resolve(local(links.impacts));
+      const role=Object.keys(effects).find(k=>effects[k]===namespace+key);
+      assert(role,"Select an atmosphere binding from the effects preset");
+      d.effects={preset:links.impacts,[role]:ref};
+      mission.effects=ns+".effects";
+      d.source={kind:"air_source",medium:role==="screen"?"smoke":role==="dust"?"dust":"fire",
+                x:0,y:1,z:5,tick:100,duration_ticks:600};
+      mission["air.preview"]=ns+".source";
+    } else if(kind==="impact_material"){
       const effects=resolve(local(links.impacts));
       const role=Object.keys(effects).find(k=>k.startsWith("material.") && effects[k]===namespace+key);
       assert(role,"Select an impact role from the effects preset");

@@ -168,6 +168,16 @@ struct StateArchive {
     void field(Participant& v) {
         fields(v.weapon, v.flight, v.work, v.care, v.result);
     }
+    void field(Cloud& c) {
+        fields(c.p,c.radius,c.extinction,c.age,c.kind);
+        requireSave(c.kind<Medium::fire && c.age>=0 && c.age<=90 && c.extinction>=0 && c.extinction<=64 &&
+            std::min({c.radius.x,c.radius.y,c.radius.z})>0 && std::max({c.radius.x,c.radius.y,c.radius.z})<=5);
+    }
+    void field(Burn& b) {
+        fields(b.p,b.fuel,b.heat,b.age,b.generation,b.object);
+        requireSave(b.fuel>=0 && b.fuel<=3600 && b.heat>=0 && b.heat<=5 && b.age>=0 &&
+                    b.generation>=0 && b.generation<=8192 && b.object>=-1);
+    }
     void field(Impact& v) {
         // V1 surface tags use only the low bits. Old contacts have no normal.
         auto tag=std::uint8_t(unsigned(v.surface)|(v.normal==Vec{}?0:128)|(v.face==ContactFace{}?0:64));
@@ -354,6 +364,16 @@ struct StateArchive {
         }
         fields(s.script.snapshot,s.script.objective,s.script.commands,s.script.changedRoutes);
         roster(s.script.routes,s.actors);
+        // Optional versioned tail preserves reads of earlier V1 checkpoints.
+        if(!reading || pos<bytes.size()) {
+            same(unsigned(0x41495201));
+            auto& air=c.air;
+            list(air.clouds,AirState::limit);
+            list(air.fires,AirState::fireLimit);
+            list(air.scars,AirState::scarLimit);
+            field(air.rejected);
+            for(auto& b:air.fires) requireSave(b.object<int(s.objects.size()));
+        }
         if(reading) {
             validateRoutes(s.script,s.actors,w);
             requireSave(pos==bytes.size());

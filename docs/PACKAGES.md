@@ -523,7 +523,7 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-LAN protocol 13 requires matching builds. Rebuild the server and all clients together.
+LAN protocol 14 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.
@@ -1202,3 +1202,46 @@ with `enabled`, `working`, `progress`, `connected`, `target`, `tensionN`,
 `materials`, `fuelStock` and `cargoLayout`. Use `mission.vehiclePart(host,name)`
 for individual faults. Scripts can query these records. Workers use ordinary
 character commands with the same checks for ownership, permissions and stock.
+
+## Smoke and fire
+
+See [NightSignals](../tools/templates/NightSignals/package.json) for timed sources on Meridia. Follow the [mission installation steps](#flares-sparks-and-tracers). Watch beside the vehicle for fire after about a second and a smoke screen after six seconds. Existing missions need no new map or launcher mode.
+
+In Creator choose a preset below, edit its fields and export. Each uses an inherited effects definition and a mission referencing it. A mission may override any number of bindings together. Use `atmosphere: false` on its effects record to disable the atmospheric provider. Legacy records without this switch remain inactive.
+
+| Effects binding | Public record | What it controls |
+|---|---|---|
+| screen, dust, soot | smoke_profile | Linear colour, initial radius, growth, wind coupling, vertical speed, decay, extinction and turbulence |
+| combustion | combustion_profile | Fuel, consumption, heat and smoke interval in multiples of 10 ticks |
+| flames | flame_profile | Colour, power, size and ember count |
+| heat | heat_profile | Cooling, injury, inhalation, local snow loss in mm/s and heat haze |
+| spread | spread_profile | Eligible fuel.* surface roles, ignition delay, reach and wetness threshold. Set enabled false for no spread. Set wide true for successive generations. |
+| sensors | sensor_response | Visible, infrared and laser extinction multipliers and minimum transmission |
+
+For example, these entries go under a package named `winter` in its definitions object, with core declared as a dependency.
+
+```json
+{
+  "mist": {"preset":"core.screen","decay":0.41},
+  "policy": {"preset":"core.spread","enabled":false},
+  "fx": {"preset":"core.impacts","screen":"winter.mist","spread":"winter.policy"},
+  "source": {"kind":"air_source","medium":"smoke","x":0,"y":1,"z":5,"tick":100,"duration_ticks":600},
+  "play": {"preset":"core.grid","effects":"winter.fx","air.example":"winter.source"}
+}
+```
+
+Use any unique air.* mission binding. Coordinates use world metres with Y up. The mission clock runs at 100 ticks/s. Sources are processed in groups of 10 ticks. Smoke, dust and soot repeat over the requested duration. Fire ignites once and burns according to fuel. The current budgets are 128 scheduled bindings, 256 clouds, 128 active fires and 8,192 persistent scars per mission. At capacity matching overlapping clouds can merge. Excess requests are dropped and counted.
+
+During a mission callback the authority may queue up to 32 operations per update. A true result means queued. Queries read the current state before queued writes. Unavailable providers, invalid coordinates, unsupported roles and excess commands throw an error.
+
+```js
+mission.onStart(() => {
+    mission.emitSmoke(0, 1, 5, "dust")
+    mission.ignite(3, 0.1, 5)
+})
+```
+
+- `mission.emitSmoke(x,y,z,type)` defaults to smoke and also accepts dust or soot.
+- `mission.extinguish(x,y,z,radius)` defaults to 2 m with a maximum of 50 m. Nearby vehicle sections and ground fires can be extinguished.
+- `mission.smokeDensity(x,y,z)` sums airborne extinction at a point. `mission.heatAt(x,y,z)` includes burning vehicle sections.
+- `mission.transmission(x,y,z,u,v,w,sensor)` returns the atmospheric fraction reaching the endpoint, from 0 to 1. Choose visible (default), infrared or laser. Solid visibility requires a separate geometry check.

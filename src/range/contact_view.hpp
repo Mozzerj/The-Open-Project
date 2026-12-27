@@ -2,6 +2,7 @@
 // Surface labels from sight.hpp and persistent entity IDs identify what each impact struck.
 #pragma once
 #include "sight.hpp"
+#include "air_state.hpp"
 #include "impact_material.hpp"
 #include "../entities.hpp"
 
@@ -37,6 +38,7 @@ struct ContactView {
     std::int64_t tick{};
     std::uint64_t stream{};
     std::uint64_t first{};
+    const AirState* air{};
     std::uint64_t endSequence() const { return first+entries.size(); }
 };
 

@@ -17,10 +17,12 @@ struct MissionProgram {
     bool campaign{};
 };
 struct VehiclePhysics;
+struct AirState;
 struct MissionInput {
     double tick,x,y,z;
     int score,vehicle;
     const VehiclePhysics* fleet{};
+    const AirState* air{};
 };
 struct MissionScript {
     struct Route {
@@ -33,6 +35,12 @@ struct MissionScript {
     bool changedRoutes=false;
     struct Engine;
     std::unique_ptr<Engine> engine;
+    struct AirCommand {
+        int action;
+        float x,y,z,radius;
+        bool operator==(const AirCommand&) const = default;
+    };
+    std::vector<AirCommand> pendingAir;
     int commands{};
     std::string objective,snapshot;
     MissionScript();

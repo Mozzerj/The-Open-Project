@@ -13,6 +13,7 @@
 #include "loose_view.hpp"
 #include "object_view.hpp"
 #include "vehicle_view.hpp"
+#include "fire_view.hpp"
 #include "soil_view.hpp"
 
 namespace top::range {
@@ -201,6 +202,11 @@ public:
         float distance=-1;
         if(p.observing)
             distance=Queries{world,geometry,view,objects,vehicle,soil,extras}.trace(eye,p.look(),500,.08f).distance;
+        if(distance>0 && contacts.air) {
+            auto& optics=assets().emitters.air;
+            if(contacts.air->transmission(eye,eye+p.look()*distance,optics.laser)<optics.cutoff)
+                distance=-1;
+        }
         local.clear();
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;
@@ -246,20 +252,7 @@ public:
         };
         if(flight) flight->streaks(streak);
         for(auto& t:others) streak(t);
-        auto fire=[&](const Truck& truck) {
-            for(int i=0;i<int(truck.sections.size());++i) if(float amount=truck.sections[i].fire) {
-                Vec point=truck.sectionFrame(i).o;
-                for(int j=0;j<6;++j) {
-                    float age=std::fmod(float(contacts.tick%180)*.01f+j*.3f,1.8f);
-                    float size=.18f+age*.35f;
-                    particles.particles.push_back({point+Vec{0,.4f+age,0}+flow*(age*.15f),
-                        {.4f,.2f,.5f},{0,1,0},{size,size,amount*(1-age/1.8f)},
-                        {float(ParticleKind::smoke),age,0}});
-                }
-            }
-        };
-        if(vehicle) fire(*vehicle);
-        for(auto& other:extras) fire(other);
+        drawAir(particles,contacts,eye,flow,vehicle,extras);
         if(soil) particles.snowfall(soil->weather,eye,contacts.tick,assets().snowflakes);
         workStats.prepare=millisecondsSince(beginPrepare);
         ScopeTime timer{workStats.record};

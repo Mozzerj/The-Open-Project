@@ -76,8 +76,8 @@ class Renderer : private SurfaceData {
     }
     UInt spriteVao{},spriteBuffer{},burstVao{},burstBuffer{},chipVao{},chipBuffer{};
     SmokeGrid smoke;
-    UInt densityMap{},curlMap{};
-    int volumeMin{},volumeSize{},flow{};
+    UInt airVao{},airBuffer{},curlMap{};
+    int flow{};
     UInt depthCopy{},turbulence{};
     int depthWidth{},depthHeight{},lightCount{};
     InventorySheet panel;
@@ -204,20 +204,11 @@ class Renderer : private SurfaceData {
     }
     void uploadSmoke(Vec drift) {
         constexpr UInt tex3D=0x806F;
-        constexpr int n=SmokeGrid::side;
-        static_assert(sizeof(SmokeGrid::Cell)==3*sizeof(float));
         auto bind=[&](UInt& id) {
             GenTextures(1,&id);
             BindTexture(tex3D,id);
             for(UInt key:{0x2800,0x2801}) TexParameteri(tex3D,key,0x2601);
         };
-        ActiveTexture(0x84C4);
-        if(!densityMap) {
-            bind(densityMap);
-            for(UInt key:{0x2802,0x2803,0x8072}) TexParameteri(tex3D,key,0x812D);
-            TexImage3D(tex3D,0,0x881B,n,n,n,0,0x1907,0x1406,nullptr); // RGB16F
-        }
-        TexSubImage3D(tex3D,0,0,0,0,n,n,n,0x1907,0x1406,smoke.cells.data());
         if(!curlMap) {
             ActiveTexture(0x84C5);
             bind(curlMap);
@@ -230,8 +221,6 @@ class Renderer : private SurfaceData {
             TexImage3D(tex3D,0,0x8058,32,32,32,0,0x1908,0x1401,field.data());
         }
         ActiveTexture(0x84C0);
-        Uniform3f(volumeMin,smoke.origin.x,smoke.origin.y,smoke.origin.z);
-        Uniform3f(volumeSize,smoke.size.x,smoke.size.y,smoke.size.z);
         Uniform3f(flow,drift.x,drift.y,drift.z);
     }
     // Copy opaque depth once per projection, only when a blast needs it.
@@ -375,10 +364,7 @@ public:
         lightCount=GetUniformLocation(program,"lightCount");
         Uniform1i(GetUniformLocation(program,"opaqueDepth"),2);
         Uniform1i(GetUniformLocation(program,"turbulence"),3);
-        Uniform1i(GetUniformLocation(program,"medium"),4);
         Uniform1i(GetUniformLocation(program,"curlField"),5);
-        volumeMin=GetUniformLocation(program,"volumeMin");
-        volumeSize=GetUniformLocation(program,"volumeSize");
         flow=GetUniformLocation(program,"flow");
         createTurbulence();
         status=GetUniformLocation(program,"status");
@@ -457,6 +443,7 @@ public:
                 VertexAttribDivisor(4+i,1);
             }
         };
+        instances(airVao,airBuffer);
         instances(spriteVao,spriteBuffer);
         instances(chipVao,chipBuffer);
         instances(burstVao,burstBuffer);
@@ -471,7 +458,8 @@ public:
         DeleteTextures(1,&radiance);
         DeleteTextures(1,&sceneDepth);
         DeleteFramebuffers(1,&fbo);
-        DeleteTextures(1,&densityMap);
+        DeleteVertexArrays(1,&airVao);
+        DeleteBuffers(1,&airBuffer);
         DeleteTextures(1,&curlMap);
         DeleteTextures(1,&turbulence);
         DeleteTextures(1,&depthCopy);
@@ -635,9 +623,15 @@ public:
             auto spec=frame.fx.burstParameters();
             Uniform4fv(GetUniformLocation(program,"burstData[0]"),4,spec[0].data());
         }
-        if(frame.fx.soft) smoke.build(frame.fx.particles);
+        Uniform4fv(GetUniformLocation(program,"hotZone"),1,frame.fx.hot.data());
+        Uniform1f(GetUniformLocation(program,"heatTime"),frame.fx.clock*.01f);
+        if(frame.fx.soft) smoke.build(frame.fx.particles,p.camera());
         bool volume=frame.fx.soft && !smoke.cells.empty();
-        if(volume) uploadSmoke(frame.fx.flow);
+        if(volume) {
+            uploadSmoke(frame.fx.flow);
+            BindBuffer(0x8892,airBuffer);
+            BufferData(0x8892,smoke.cells.size()*sizeof(ParticleSprite),smoke.cells.data(),0x88E0);
+        }
         const auto& sprites=volume ? smoke.sprites : frame.fx.particles;
         if(!sprites.empty()) {
             BindBuffer(0x8892,spriteBuffer);
@@ -689,7 +683,9 @@ public:
                 Enable(0x0BE2);
                 BlendFunc(1,0x0303); // premultiplied scattering and transmittance
                 Uniform1i(mode,10);
-                batch(triangles,0,3);
+                BindVertexArray(airVao);
+                repeated(triangles,0,6,int(smoke.cells.size()));
+                BindVertexArray(vao);
                 Disable(0x0BE2);
                 Enable(depth_test);
             }

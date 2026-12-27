@@ -2,6 +2,8 @@
 // Only the package compiler can resolve files. The VM sees an in-memory module table.
 #include "mission_script.hpp"
 #include "vehicle.hpp"
+#include "air_state.hpp"
+#include "session_assets.hpp"
 #include <quickjs.h>
 #include <chrono>
 #include <cmath>
@@ -13,7 +15,7 @@ namespace {
 // Keep scheduling on the simulation clock. Startup handlers can register more
 // timers without mutating the set being dispatched during the current tick.
 constexpr char bootstrap[]=R"JS(
-((saved,initialTick,campaign,inspect) => {
+((saved,initialTick,campaign,inspect,air) => {
   "use strict";
   for (const key of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"])
     delete globalThis[key];
@@ -109,6 +111,20 @@ constexpr char bootstrap[]=R"JS(
     },
     onStart(fn) { add(events,{type:"start",fn}); },
     onScore(fn) { add(events,{type:"score",fn}); },
+    emitSmoke(x,y,z,type="smoke") {
+      const k=["smoke","dust","soot"].indexOf(type);
+      if(k<0) throw TypeError("Unknown airborne material");
+      return air(k,x,y,z);
+    },
+    ignite(x,y,z) {return air(3,x,y,z);},
+    extinguish(x,y,z,radius=2) {return air(4,x,y,z,radius);},
+    smokeDensity(x,y,z) {return air(5,x,y,z);},
+    heatAt(x,y,z) {return air(6,x,y,z);},
+    transmission(x,y,z,u,v,w,sensor="visible") {
+      const k=["visible","infrared","laser"].indexOf(sensor);
+      if(k<0) throw TypeError("Unknown sensor");
+      return air(7+k,x,y,z,u,v,w);
+    },
     vehicleService(host) {
       if(!Number.isSafeInteger(host) || host<1 || host>2147483647)
         throw TypeError("Expected vehicle host");
@@ -222,6 +238,32 @@ struct MissionScript::Engine {
     Clock::time_point deadline{};
     bool stopped=false;
     const VehiclePhysics* fleet{};
+    const AirState* atmosphere{};
+    std::vector<AirCommand>* pending{};
+    static JSValue air(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
+        auto& vm=*static_cast<Engine*>(JS_GetContextOpaque(ctx));
+        auto& r=assets().emitters.air;
+        if(!vm.atmosphere || !vm.pending || !r.enabled) return JS_ThrowTypeError(ctx,"Atmosphere unavailable outside an enabled mission update");
+        int32_t op{};
+        if(!argc || JS_ToInt32(ctx,&op,argv[0])<0 || op<0 || op>9 || argc!=(op>=7?7:op==4?5:4))
+            return JS_ThrowTypeError(ctx,"Invalid atmosphere command");
+        float v[6]{};
+        for(int i=1;i<argc;++i) {
+            double value;
+            if(!JS_IsNumber(argv[i]) || JS_ToFloat64(ctx,&value,argv[i])<0 || !std::isfinite(value) || std::abs(value)>100000)
+                return JS_ThrowRangeError(ctx,"Expected finite world coordinates");
+            v[i-1]=float(value);
+        }
+        Vec p{v[0],v[1],v[2]};
+        if(op==5) return JS_NewFloat64(ctx,vm.atmosphere->concentration(p));
+        if(op==6) return JS_NewFloat64(ctx,vm.atmosphere->warmth(p,vm.fleet));
+        if(op>=7) return JS_NewFloat64(ctx,vm.atmosphere->transmission(p,{v[3],v[4],v[5]},
+            op==7?r.visible:op==8?r.infrared:r.laser));
+        if(op==4 && (v[3]<=0 || v[3]>50)) return JS_ThrowRangeError(ctx,"Suppression radius outside (0,50]");
+        if(vm.pending->size()>=32) return JS_ThrowRangeError(ctx,"Too many atmosphere commands this tick");
+        vm.pending->push_back({op,p.x,p.y,p.z,v[3]});
+        return JS_TRUE;
+    }
     // Only the authoritative mission dispatcher has access, for one call.
     static JSValue inspect(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
         auto* vm=static_cast<Engine*>(JS_GetContextOpaque(ctx));
@@ -294,8 +336,9 @@ struct MissionScript::Engine {
         if(JS_IsException(data.v)) fail(program);
         JS_SetContextOpaque(ctx,this);
         Value inspectFn{ctx,JS_NewCFunction(ctx,inspect,"vehiclePart",2)};
-        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v};
-        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,4,args);
+        Value airFn{ctx,JS_NewCFunction(ctx,air,"atmosphere",4)};
+        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v,airFn.v};
+        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,5,args);
         if(JS_IsException(dispatch)) fail(program);
         Value module{ctx,JS_Eval(ctx,program.source.c_str(),program.source.size(),"main.js",JS_EVAL_TYPE_MODULE)};
         if(JS_IsException(module.v)) fail(program);
@@ -322,8 +365,11 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     JSValue args[]={JS_NewFloat64(ctx,in.tick),JS_NewFloat64(ctx,in.x),JS_NewFloat64(ctx,in.y),
                     JS_NewFloat64(ctx,in.z),JS_NewInt32(ctx,in.score),JS_NewInt32(ctx,in.vehicle)};
     vm.fleet=in.fleet;
+    pendingAir.clear();
+    vm.atmosphere=in.air; vm.pending=&pendingAir;
     Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,6,args)};
     vm.fleet=nullptr;
+    vm.atmosphere=nullptr; vm.pending=nullptr;
     if(JS_IsException(result.v)) vm.fail(program);
     if(JS_IsJobPending(vm.rt)) throw std::runtime_error(program.name+" - unsupported asynchronous callback");
     Value bits{ctx,JS_GetPropertyUint32(ctx,result.v,0)};

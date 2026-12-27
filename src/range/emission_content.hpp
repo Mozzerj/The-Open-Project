@@ -32,6 +32,53 @@ inline Emission emission(const Record& r,std::string_view expected) {
 }
 inline void compileEmitters(EmitterSet& out,const Catalog& c,const Record& fx,const Record& mission,
                             const StockPlan& stock,int legacyCount) {
+    auto& air=out.air;
+    air.enabled=fx.values.contains("atmosphere") && flag(fx,"atmosphere");
+    if(air.enabled) {
+        auto colour=[](const Record& r) {
+            return Vec{float(r.number("red",0,1)),float(r.number("green",0,1)),float(r.number("blue",0,1))};
+        };
+        int i=0;
+        for(auto role:{"screen","dust","soot"}) {
+            auto& r=c.link(fx,role,"smoke_profile");
+            air.media[i++]={colour(r),float(r.number("radius_m",.1,3)),float(r.number("growth_mps",0,3)),
+                float(r.number("drift",0,2)),float(r.number("rise_mps",-4,5)),float(r.number("decay",.05,5)),
+                float(r.number("extinction",.01,12)),float(r.number("turbulence",0,1))};
+        }
+        auto& b=c.link(fx,"combustion","combustion_profile");
+        air.fuel=float(b.number("fuel",.1,3600)); air.burn=float(b.number("burn",.01,10));
+        air.heat=float(b.number("heat",0,5)); air.interval=b.integer("interval_ticks",10,500);
+        check(air.interval%10==0,b.id+" interval must be a multiple of ten ticks");
+        auto& f=c.link(fx,"flames","flame_profile");
+        air.flame=colour(f); air.power=float(f.number("power",0,60));
+        air.size=float(f.number("size_m",.05,6)); air.embers=f.integer("embers",0,16);
+        auto& h=c.link(fx,"heat","heat_profile");
+        air.melt=float(h.number("melt_mm_s",0,100));
+        air.cool=float(h.number("cool",.01,5)); air.injury=float(h.number("injury",0,1));
+        air.inhalation=float(h.number("inhalation",0,1)); air.haze=float(h.number("haze",0,1));
+        auto& s=c.link(fx,"spread","spread_profile");
+        air.spread=flag(s,"enabled"); air.wide=flag(s,"wide");
+        air.ignition=float(s.number("ignition_s",.1,120)); air.distance=float(s.number("distance_m",.5,6));
+        for(auto& [key,value]:s.values) if(key.starts_with("fuel.")) {
+            auto role=impactRole(key.substr(5));
+            check(role!=Skin::automatic,s.id+" invalid fuel material");
+            air.fuels[int(role)]=flag(s,key);
+        }
+        air.wet=float(s.number("wet_limit",0,1));
+        auto& v=c.link(fx,"sensors","sensor_response");
+        air.visible=float(v.number("visible",.1,10)); air.infrared=float(v.number("infrared",0,10));
+        air.laser=float(v.number("laser",0,10)); air.cutoff=float(v.number("cutoff",.001,.5));
+        for(auto& [key,value]:mission.values) if(key.starts_with("air.") && !value.empty()) {
+            auto& r=c.link(mission,key,"air_source");
+            auto type=r.require("medium");
+            check(type=="smoke" || type=="dust" || type=="soot" || type=="fire",r.id+" unknown medium");
+            auto pos=[&](const char* axis){return float(r.number(axis,-100000,100000));};
+            check(air.releases.size()<128,mission.id+" excessive simultaneous sources");
+            air.releases.push_back({{pos("x"),pos("y"),pos("z")},type=="smoke"?Medium::smoke:
+                type=="dust"?Medium::dust:type=="soot"?Medium::soot:Medium::fire,
+                r.integer("tick",0,2147483647),r.integer("duration_ticks",1,360000)});
+        }
+    }
     auto& table=out.impacts;
     if(fx.values.contains("chips")) table.chips=fx.integer("chips",0,6);
     if(fx.values.contains("clouds")) table.clouds=fx.integer("clouds",0,32);

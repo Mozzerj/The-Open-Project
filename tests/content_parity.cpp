@@ -52,8 +52,10 @@ int main() {
                        "position_x":0,"position_y":5,"position_z":0,"velocity_x":0,"velocity_y":10,"velocity_z":0},
             "chips":{"preset":"core.metal_sparks","count":12},
             "powder":{"preset":"core.impact_snow","cloud_m":0.51,"pitch":1.9},
-            "effects":{"preset":"core.impacts","sparks":"copy.chips","material.snow":"copy.powder"},
-            "group":{"preset":"core.grid","roster":"copy.team","flare.test":"copy.launch","effects":"copy.effects"},
+            "fog":{"preset":"core.screen","decay":0.41},
+            "mist":{"kind":"air_source","medium":"smoke","tick":200,"duration_ticks":90,"x":0,"y":2,"z":6},
+            "effects":{"preset":"core.impacts","screen":"copy.fog","sparks":"copy.chips","material.snow":"copy.powder"},
+            "group":{"preset":"core.grid","air.example":"copy.mist","roster":"copy.team","flare.test":"copy.launch","effects":"copy.effects"},
             "convoy":{"preset":"core.grid_world","vehicle.02.definition":"core.utility",
                       "vehicle.02.x":1,"vehicle.02.z":32},
             "fleet":{"preset":"core.grid","world":"copy.convoy"},
@@ -156,6 +158,8 @@ int main() {
     {
         auto& group=library.missions.at("copy.group");
         BindingScope setup(group.resolve());
+        auto& atmosphere=assets().emitters.air;
+        check(atmosphere.enabled && atmosphere.releases.size()==1 && atmosphere.media[0].decay==.41f,"Mod smoke and schedule");
         check(assets().emitters.sparkCount==12,"Mod burst count");
         auto& snow=assets().emitters.impacts.rows[int(Skin::snow)];
         check(snow.cloud==.51f && snow.pitch==1.9f && snow.chip==.025f,"Inherited material response");

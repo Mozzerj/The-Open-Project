@@ -32,15 +32,15 @@ class Renderer : public FrameCommands, private SurfaceData {
         } else previous.resize(next.size());
         return (end-begin)*sizeof(T);
     }
-    Buffer actors,local,sprites,bursts,fragments,portraitMesh,zero;
-    std::vector<ParticleSprite> lastBursts,lastFragments;
+    Buffer vapour,actors,local,sprites,bursts,fragments,portraitMesh,zero;
+    std::vector<ParticleSprite> lastBursts,lastFragments,lastVapour;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
     bool grid{};
     unsigned meterVersion{};
     Image composite,menuDepth,menuText,frozen;
     bool baked{};
-    Image meterImage,foliage,shadow,terrain,blank,noise,density,curl,inventoryImage,cardImage,promptImage;
+    Image meterImage,foliage,shadow,terrain,blank,noise,curl,inventoryImage,cardImage,promptImage;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
     Vec lastSun{},shadowEye{};
@@ -116,7 +116,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         if(!count || !instances) return;
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
-        if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,&opaque,&noise,&density,&curl,&terrain,
+        if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,&opaque,&noise,&curl,&curl,&terrain,
                                 mode==18 ? &colour : pass==Pass::resolve ? &scene : &blank,forest ? &foliage : &terrain});
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
@@ -461,7 +461,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(!batch.count) continue;
             if(bindTrees) {
                 u.mode=mode;
-                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,&density,&curl,&terrain,&blank,&foliage});
+                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,&curl,&curl,&terrain,&blank,&foliage});
                 bindTrees=false;
             }
             std::array buffers={*trees.handle,*batch.poses.handle};
@@ -552,9 +552,6 @@ class Renderer : public FrameCommands, private SurfaceData {
         };
         randomField(noise,8617,128,1,2);
         randomField(curl,13591,32,32,4);
-        constexpr int n=SmokeGrid::side;
-        density.create(host,Format::eR32G32B32A32Sfloat,n,n,{},1,1,n);
-        density.change(cmd,read);
     }
 public:
     Renderer(Device* h,const Mesh& mesh,Forest plants={},Renderer* shared=nullptr):FrameCommands(*h),
@@ -699,15 +696,12 @@ public:
         u.status={float(gun.ammo),float(gun.reserve),gun.fittings.reflex ? 1.f:0.f};
         lights(f.fx);
         sunlight(f,rigidMoved);
-        if(f.fx.soft) smoke.build(f.fx.particles);
+        u.hotZone=f.fx.hot;
+        u.heatTime=f.fx.clock*.01f;
+        if(f.fx.soft) smoke.build(f.fx.particles,p.camera());
         bool volume=f.fx.soft && !smoke.cells.empty();
         if(volume) {
-            std::vector<Four> cells;
-            cells.reserve(smoke.cells.size());
-            for(auto c:smoke.cells) cells.push_back({c.smoke,c.dust,c.soil,0});
-            upload(density,cells.data(),cells.size()*sizeof(Four));
-            u.volumeMin=smoke.origin;
-            u.volumeSize=smoke.size;
+            updateRange(vapour,lastVapour,std::span<const ParticleSprite>(smoke.cells));
             u.flow=f.fx.flow;
         }
         auto& fx=volume ? smoke.sprites : f.fx.particles;
@@ -755,7 +749,7 @@ public:
             auto impacts=uint32_t(f.fx.debris.size());
             if(impacts) drawBatch(Pass::fragments,6,nullptr,12*assets().emitters.impacts.chips,0,nullptr,impacts,&fragments);
             if(f.fx.soft) copyDepth();
-            if(volume) drawBatch(Pass::smoke,10);
+            if(volume) drawBatch(Pass::smoke,10,nullptr,6,0,nullptr,uint32_t(smoke.cells.size()),&vapour);
             drawBatch(Pass::sprites,6,nullptr,6,0,nullptr,uint32_t(fx.size()));
             if(impacts) drawBatch(Pass::sprites,6,nullptr,6*assets().emitters.impacts.clouds,EffectFrame::cloudStart,nullptr,impacts,&fragments);
             if(!f.fx.bursts.empty())

@@ -6,6 +6,7 @@
 #include "rifle.hpp"
 #include "ground_items.hpp"
 #include "contacts.hpp"
+#include "combustion.hpp"
 #include "score.hpp"
 #include "rescue.hpp"
 #include "crew.hpp"
@@ -300,7 +301,7 @@ struct RangeState {
     bool scriptReady=false;
     MissionInput scriptInput() const {
         auto p=player.feet;
-        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles};
+        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air};
     }
     // Local preview stages a complete replacement VM before publishing a new generation.
     void reloadPreview(World& scene,std::shared_ptr<const MissionProgram> replacement) {
@@ -476,6 +477,22 @@ struct RangeState {
         else if(scene.script) {
             if(!scriptReady) script.advance(*scene.script,scriptInput());
             scriptReady=false;
+            for(auto& c:script.pendingAir) {
+                Vec point{c.x,c.y,c.z};
+                auto& rules=assets().emitters.air;
+                if(c.action==4) {
+                    suppress(contacts.air,point,c.radius);
+                    for(size_t j=0;j<vehicles.size();++j) {
+                        auto& v=vehicles.at(j);
+                        for(int i=0;i<int(v.sections.size());++i)
+                            if(v.sections[i].fire && infantry::length(v.impactFrame(i).o-point)<=c.radius)
+                                v.sections[i].fire=0;
+                    }
+                }
+                else if(c.action==3) ignite(contacts.air,point,rules);
+                else contacts.air.emit(point,Medium(c.action),rules);
+            }
+            script.pendingAir.clear();
             int flags=script.commands;
             if(flags&3) in.toggleInfantry=actors.active!=bool(flags&2);
             if(flags&12) in.toggleFreeze=actors.frozen!=bool(flags&8);
@@ -643,7 +660,30 @@ struct RangeState {
                 actor.intent={};
             }
             soil.advanceWeather(contacts.tick);
+            environment(contacts,Queries{world,geometry,{},objects,vehicles.enabled?&vehicles.truck:nullptr,
+                                         &soil,vehicles.others},vehicles,soil);
             soil.commit();
+            if(contacts.tick%10==0 && (!contacts.air.clouds.empty() || !contacts.air.fires.empty() || !contacts.hotParts.empty())) {
+                auto expose=[&](Vec p,infantry::Patient& patient) {
+                    auto& v=patient.vitals;
+                    if(v.life==infantry::Life::dead) return;
+                    auto& r=assets().emitters.air;
+                    float heat=contacts.air.warmth(p);
+                    for(auto& source:contacts.hotParts) {
+                        auto d=source.p-p;
+                        heat+=source.intensity/(1+infantry::dot(d,d));
+                    }
+                    heat*=r.injury*.1f;
+                    v.oxygen=saturate(v.oxygen-contacts.air.concentration(p)*r.inhalation*.1f);
+                    v.pain=saturate(v.pain+heat);
+                    v.trauma=saturate(v.trauma+heat*.6f);
+                };
+                expose(player.camera(),health);
+                if(actors.active) for(size_t i=0;i<actors.size();++i) {
+                    int host=actors.at(i).host;
+                    expose(actors.motion(host).camera(),actors.actionPatient(host));
+                }
+            }
         }
         return true;
     }

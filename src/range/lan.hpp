@@ -17,7 +17,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-13");
+    add("top-lan-14");
     if(*vehicleModel()) add(vehicleModel());
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
@@ -581,7 +581,7 @@ public:
                 });
                 if(++peer.age>500) throw Invalid{};
             } catch(Invalid&) {
-                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 13 / content",false);
+                net->CloseConnection(h,0,peer.ready ? "Invalid command or timeout" : "No eligible slot or incompatible protocol 14 / content",false);
                 revoke(peer);
                 it=peers.erase(it);
                 continue;
@@ -769,7 +769,7 @@ public:
             auto clear=[&](Vec point) {
                 Vec d=point-camera.camera();
                 float distance=infantry::length(d);
-                return awake && distance>=.01f && infantry::dot(d,camera.gaze())>=0 &&
+                return awake && state.contacts.air.transmission(camera.camera(),point,assets().emitters.air.visible)>=assets().emitters.air.cutoff && distance>=.01f && infantry::dot(d,camera.gaze())>=0 &&
                     ray.trace(camera.camera(),d*(1/distance),distance-.01f).distance<0;
             };
             // Send visible luminous endpoints only. No shooter, flight ID,

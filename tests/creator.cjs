@@ -43,6 +43,12 @@ for(const key of keys){
     assert.equal(p.definitions.asset.preset,"core."+key);
     output(p);
 }
+for(const role of ["screen","dust","soot","flames","combustion","heat","spread","sensors"]){
+    choose(role);
+    const p=read().definitions;
+    assert.equal(p.effects[role],"test_"+role+".asset");
+    assert.equal(p.play["air.preview"],"test_"+role+".source");
+}
 choose("impact_snow");
 run('edit.cloud_m=.51;update()');
 assert.equal(read().definitions.asset.cloud_m,.51);

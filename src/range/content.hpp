@@ -1340,7 +1340,9 @@ struct Library {
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
             else if(kind=="structure") (void)structure(r);
             else check(kind=="menu_scene" || kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||
-                       kind=="impact_material" || kind=="emitter" || kind=="flare_launch" || kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
+                       kind=="smoke_profile" || kind=="sensor_response" || kind=="combustion_profile" ||
+                       kind=="flame_profile" || kind=="heat_profile" || kind=="spread_profile" ||
+                       kind=="air_source" || kind=="impact_material" || kind=="emitter" || kind=="flare_launch" || kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
                        kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
                        kind=="loadout" || kind=="vegetation" || kind=="habitat",id+" unknown kind "+kind);
         }

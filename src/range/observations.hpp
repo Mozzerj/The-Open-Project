@@ -45,6 +45,7 @@ struct Audience {
     int serviceHost{},servicePart=-1;
     unsigned allowedService{};
     std::vector<Detail> actors,cars,objects;
+    std::vector<unsigned> clouds,fires,scars;
     std::vector<unsigned char> items;
     bool sameGrants(const Audience& b) const {
         return host==b.host && actors==b.actors && cars==b.cars && objects==b.objects && items==b.items;
@@ -77,6 +78,30 @@ struct Audience {
         if(m.seated) if(auto truck=s.vehicles.find(m.vehicleHost))
             stationView(camera,m,truck,host,observing,geo);
         const View own{camera.camera(),camera.gaze(),0};
+        // Publish only intersecting volumes. Test the nearest edge against
+        // solid cover, never against the smoke it is about to describe.
+        auto reaches=[&](Vec p,float radius) {
+            auto check=[&](View v) {
+                auto d=p-v.eye;
+                float length=infantry::length(d);
+                if(length<=radius) return true;
+                if(infantry::dot(d,v.axis)+radius<v.cosine*length) return false;
+                return q.trace(v.eye,d*(1/length),length-radius).distance<0;
+            };
+            return awake && (check(own) || std::any_of(feeds.begin(),feeds.end(),check));
+        };
+        clouds.clear(); fires.clear(); scars.clear();
+        auto& air=s.contacts.air;
+        for(unsigned i=0;i<air.clouds.size();++i) {
+            auto& c=air.clouds[i];
+            if(reaches(c.p,std::max({c.radius.x,c.radius.y,c.radius.z}))) clouds.push_back(i);
+        }
+        for(unsigned i=0;i<air.fires.size();++i)
+            if(reaches(air.fires[i].p,.5f)) fires.push_back(i);
+        for(unsigned i=0;i<air.scars.size();++i) {
+            auto p=air.scars[i];
+            if(length2(p.x-own.eye.x,p.z-own.eye.z)<10000 && reaches(p,.2f)) scars.push_back(i);
+        }
         if(geo.outerGround) cache=nullptr;
         if(cache) cache->prepare(geo,own.eye,roster.size()+2);
         auto sees=[&](Vec p,int car=0,int object=-1,int index=-1) {
@@ -86,6 +111,8 @@ struct Audience {
                 if(length<.01f) return true;
                 d=d*(1/length);
                 if(infantry::dot(d,v.axis)<v.cosine) return false;
+                auto& optics=assets().emitters.air;
+                if(s.contacts.air.transmission(v.eye,p,optics.visible)<optics.cutoff) return false;
                 if(cache && index>=0 && v.eye==own.eye) {
                     auto& saved=cache->entries.at(index);
                     if(!saved.valid || saved.end!=p) saved={p,geo.trace(v.eye,d,length-.01f),true};

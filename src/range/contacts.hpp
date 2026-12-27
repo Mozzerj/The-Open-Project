@@ -16,21 +16,27 @@ public:
     std::uint64_t first{};
     std::uint64_t total() const {return first+entries.size();}
     std::uint64_t epoch() const {return resets;}
+    AirState air;
+    // Derived once per exposure step. The vehicle archive already owns fire.
+    struct HeatSource { Vec p; float intensity; };
+    std::vector<HeatSource> hotParts;
     BufferUsage memory;
     std::vector<Impact> entries;
     std::int64_t tick{};
     Contacts()=default;
     Contacts(const Contacts&)=delete;
     Contacts& operator=(const Contacts&)=delete;
-    ContactView view() const { return {entries,tick,stream,first}; }
+    ContactView view() const { return {entries,tick,stream,first,&air}; }
     // Runtime identities differ in a replay. Reset history must still match.
     bool operator==(const Contacts& other) const {
-        return first==other.first && resets==other.resets && tick==other.tick && entries==other.entries;
+        return first==other.first && resets==other.resets && tick==other.tick && entries==other.entries && air==other.air;
     }
     void reset() {
         stream=next_world();
         first=0;
         entries.clear();
+        air={};
+        hotParts.clear();
         memory.live=0;
         tick=0;
         ++resets;

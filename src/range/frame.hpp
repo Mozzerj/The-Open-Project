@@ -9,7 +9,7 @@
 #include "soil_view.hpp"
 
 namespace top::range {
-enum class ParticleKind { dust=1, smoke, spray, clod, flash, spark, mark, soil, luminous=11, trail=12 };
+enum class ParticleKind { dust=1, smoke, spray, clod, flash, spark, mark, soil, luminous=11, trail=12, volume=14 };
 // One immutable instance per live particle, shared by both projections.
 struct ParticleSprite {
     Vec point,variation,velocity;
@@ -59,6 +59,7 @@ struct EffectFrame {
     // One immutable 5-vec3 instance per burst. In tick order, modulo 65536.
     std::vector<ParticleSprite> bursts,debris;
     Vec wind{};
+    std::array<float,4> hot{};
     // Clouds follow the reserved chip vertices in the shared shader.
     static constexpr int cloudStart=72;
     float clock{};

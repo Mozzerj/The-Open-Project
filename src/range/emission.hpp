@@ -2,6 +2,7 @@
 // drives flare motion for headless queries and both renderers without integration.
 #pragma once
 #include "impact_material.hpp"
+#include "air_profiles.hpp"
 #include <cstdint>
 #include <vector>
 namespace top::range {
@@ -29,6 +30,7 @@ struct FlareLaunch {
     }
 };
 struct EmitterSet {
+    AirProfiles air;
     Reactions impacts;
     Emission sparks{},tracer{};
     std::vector<Emission> ammunition;

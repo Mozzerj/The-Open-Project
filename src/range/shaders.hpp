@@ -112,6 +112,26 @@ void main(){
         gl_Position=vec4(centre+offset*vec2(side,-1.)*scale/lens.xy,0.,1.);
         return;
     }
+    if(mode==10){
+        // Project the conservative box. Near-camera volumes cover the
+        // viewport even when the camera crosses the ellipsoid boundary.
+        vec3 rel=centre-eye;
+        float z=dot(rel,forwardDir),r=max(extent.x,max(extent.y,extent.z));
+        if(z+r<=0.) { gl_Position=vec4(2.,2.,2.,1.);return; }
+        vec2 xy=vec2(dot(rel,rightDir),dot(rel,up));
+        vec2 denom=vec2(aspect,1.)*halfFovTan;
+        vec2 lo=min((xy-r)/max(.001,z-r),(xy-r)/(z+r))/denom;
+        vec2 hi=max((xy+r)/max(.001,z-r),(xy+r)/(z+r))/denom;
+        int i=gl_VertexID%6;
+        vec2 p=clamp(vec2(i==0 || i==3 || i==5?lo.x:hi.x,i==0 || i==1 || i==3?lo.y:hi.y),-1.,1.);
+        passCoord=forwardDir+halfFovTan*(p.x*aspect*rightDir+p.y*up);
+        surfaceNormal=rel;
+        surfaceDetail=vec4(max(extent,vec3(.001)),style.y);
+        colour=variation;
+        particleInfo=vec2(style.z,0.);
+        gl_Position=vec4(p,0.,1.);
+        return;
+    }
     if(mode==6 || mode==7){
         // Six vertices per camera-facing particle, with depth from the scene.
         const vec2 corners[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),
@@ -386,6 +406,8 @@ uniform vec3 pose;
 uniform float lowReady;
 uniform float muzzleFlash;
 uniform sampler2D radiance;
+uniform vec4 hotZone;
+uniform float heatTime;
 uniform sampler2DArrayShadow shadowMap;
 uniform sampler2DArray terrainMaps;
 uniform sampler2DArray treeMaps;
@@ -701,7 +723,27 @@ void main(){
         return;
     }
     if(mode==16){
-        vec3 x=max(vec3(0.),sceneExposure*texelFetch(radiance,ivec2(gl_FragCoord.xy),0).rgb);
+        ivec2 pixel=ivec2(gl_FragCoord.xy);
+        vec4 sampleHDR=texelFetch(radiance,pixel,0);
+        // A single local distortion in the existing HDR resolve. Reject the
+        // weapon, foreground surfaces, viewport edges and the PiP boundary.
+        if(hotZone.w>0. && sampleHDR.a>.5){
+            vec3 v=hotZone.xyz-eye;
+            float z=dot(v,forwardDir);
+            if(z>.1){
+                vec2 offset=gl_FragCoord.xy-lens.xy;
+                vec2 local=offset*(z*halfFovTan/lens.y)-vec2(dot(v,rightDir),dot(v,cross(rightDir,forwardDir)));
+                float amount=1.-smoothstep(0.,hotZone.w,length(local));
+                if(amount>0. && (lens.z<=0. || length(offset)<lens.z-4.)){
+                    int dx=int(round(amount*2.5*sin(offset.y*.13+heatTime*8.+sin(offset.x*.08+heatTime))));
+                    ivec2 other=clamp(pixel+ivec2(dx,0),ivec2(0),textureSize(radiance,0)-1);
+                    float depth=min(linearDepth(texelFetch(opaqueDepth,pixel,0).r),linearDepth(texelFetch(opaqueDepth,other,0).r));
+                    vec4 warped=texelFetch(radiance,other,0);
+                    if(depth>z && warped.a>.5) sampleHDR=warped;
+                }
+            }
+        }
+        vec3 x=max(vec3(0.),sceneExposure*sampleHDR.rgb);
         // Linear midtones, continuous shoulder for highlights.
         vec3 high=max(x-.55,vec3(0.));
         x=min(x,vec3(.55))+.45*high/(.45+high);
@@ -1430,7 +1472,7 @@ void main(){
         vec3 response=falloff>0.?reflectance(base,n,normalize(view),direction):vec3(max(0.,dot(n,direction)));
         c+=lightTint[i].rgb*ignition[i].w*attenuation*response;
     }
-    outputColour=vec4(aerial(world,c,dist),1.);
+    outputColour=vec4(aerial(world,c,dist),mode==4?0.:1.);
 }
 )GLSL";
 } // namespace top::range
