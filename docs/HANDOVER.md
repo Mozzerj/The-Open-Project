@@ -1,5 +1,14 @@
 # Development handover · 27 December 2026
 
+**Live mission startup.** The loader creates QuickJS on one thread and
+the menu continues it on another. Refresh the stack top at dispatch as
+required by the pinned QuickJS header. The 256 KiB limit is unchanged.
+On Linux the cross-thread timer probe reproduced a stack overflow before
+the fix and passed 20 consecutive runs afterwards. Content parity checks
+both handover directions. Both backgrounds passed offscreen Vulkan checks
+with a 1 MiB stack limit, including the convoy wrap. Confirm native Windows
+startup separately. The reported process exit has no Windows crash trace yet.
+
 **Live menu missions.** The local host now runs the ordinary RangeState and
 QuickJS mission at 100 Hz. The default render rate is 60 FPS. Saved settings
 win. The Bothnia package supplies Winter Convoy alongside Winter Ambush.

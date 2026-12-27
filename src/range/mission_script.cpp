@@ -412,6 +412,9 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
         engine->start(program,snapshot,in.tick);
     }
     auto& vm=*engine;
+    // A loader can start the VM before the menu takes exclusive ownership.
+    // Bind the existing stack budget to the thread actually entering QuickJS.
+    JS_UpdateStackTop(vm.rt);
     auto ctx=vm.ctx;
     vm.deadline=Clock::now()+std::chrono::milliseconds(10);
     JSValue args[]={JS_NewFloat64(ctx,in.tick),JS_NewFloat64(ctx,in.x),JS_NewFloat64(ctx,in.y),

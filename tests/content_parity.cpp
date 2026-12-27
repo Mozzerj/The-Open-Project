@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <future>
 #include <tuple>
 
 using namespace top::range;
@@ -149,6 +150,13 @@ int main() {
         a.advance(p,{2,0,0,0,0,0});
         b.advance(p,{});
         check(a.commands==1 && b.commands==8,"Timer and VM isolation");
+        // Exercise both stack address orderings without concurrent VM access.
+        std::async(std::launch::async,[&] {
+            b.advance(p,{2,0,0,0,0,0});
+            check(b.commands==1,"Timer lost during mission handover");
+        }).get();
+        b.advance(p,{3,0,0,0,0,0});
+        check(b.commands==0,"Timer repeated after returning to the menu thread");
         for(auto source:{"import 'os'","import '../missing.js'","const broken ;","mission.onStart(()=>{while(true){}})"}) {
             bool rejected=false;
             try { MissionScript bad; bad.advance({"invalid",source,{}},{}); }
