@@ -17,11 +17,13 @@ A fixed camera is the default. Allow authored movement and a motion switch.
 Continue behind small pages, pause behind large browsers and when inactive.
 Keep scene playback separate from simulation and release it before starting a
 mission. The first [live composition](MENU_SCENES.md) is Winter Ambush.
-Use a fixed roadside view of a blue-grey winter night. The carrier approaches
-under headlights, a distant white flare lights the forest, short bursts strike
-and miss the armour, then the carrier reverses out of sight. Keep the scene
-understated. Author movement, timing, sound and effect bindings in the public
-package system. Reuse presentation effects and leave gameplay physics asleep.
+Use a fixed roadside view of a blue-grey winter night. The carrier passes
+from behind the camera towards the bend under headlights. A distant white
+flare lights the forest. Short bursts strike and miss the armour. The carrier
+brakes and reverses past the camera. Author driving inputs, timing, sound and
+effect bindings in the public package system. Record the gameplay vehicle
+solver against the scene road once during local preparation. Release physics
+before playback and reuse the recorded chassis and wheel transforms.
 
 ## 1. Game and priorities
 

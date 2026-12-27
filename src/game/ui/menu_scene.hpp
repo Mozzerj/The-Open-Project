@@ -5,6 +5,7 @@
 #include "../../range/vehicle_view.hpp"
 #include "scenic_track.hpp"
 #include "menu_events.hpp"
+#include "menu_drive.hpp"
 #include "../../range/sound.hpp"
 
 namespace top::range::backdrop {
@@ -20,6 +21,9 @@ struct Definition {
     std::vector<Burst> bursts;
     bool headlights{},shadows{};
     float stillTime{};
+    Vec exhaust{1.1f,.75f,-3.6f},tail{};
+    std::optional<Emission> rear;
+    float brakeGain=1;
     Definition(const content::Catalog& catalog,const content::Record& scene) {
         using namespace data;
         id=scene.id;
@@ -37,6 +41,13 @@ struct Definition {
             art.walkable=walk;
             art.vehicle=v.get("model").empty()?"":resource(catalog,v,"model");
         }
+        if(!scene.get("tail").empty()) {
+            rear=emission(catalog.link(scene,"tail","emitter"),"streak");
+            tail={value("tail_x",0,20),value("tail_y",-20,20),value("tail_z",-30,30)};
+            brakeGain=value("brake_gain",1,10);
+        }
+        if(scene.values.contains("exhaust_x"))
+            exhaust={value("exhaust_x",-20,20),value("exhaust_y",-20,20),value("exhaust_z",-30,30)};
         sky.hour=value("hour",0,24);
         sky.exposure=value("exposure",.01f,4);
         sky.azimuth=value("sun_rotation",-7,7);
@@ -95,7 +106,14 @@ struct Scene {
     Events events;
     Key lastPose{};
     std::vector<float> travel;
-    void place(Key k) {
+    Drive drive;
+    size_t lastTick{};
+    void place(Key k,float time) {
+        if(!drive.samples.empty()) {
+            lastTick=drive.tick(time);
+            drive.apply(prop,lastTick);
+            return;
+        }
         auto f=infantry::Frame{k.position}.turn(k.yaw).pitch(k.pitch);
         prop.body.pose=f;
         auto& keys=sequence.vehicle.keys;
@@ -120,18 +138,25 @@ struct Scene {
         pin=resources;
         BindingScope scope(pin);
         auto trees=std::make_shared<std::vector<Tree>>();
-        spec.terrain.build(ground,*trees,stop);
+        std::vector<std::array<Vec,3>> road;
+        spec.terrain.build(ground,*trees,stop,sequence.drive.keys.empty()?nullptr:&road);
         if(stop.stop_requested()) return;
         forest=trees;
         view.riding=true;
         if(!sequence.person.keys.empty()) person=std::make_unique<infantry::Model>(false);
         content::check(!spec.chassis || !sequence.vehicle.keys.empty(),"Missing vehicle track");
+        content::check(sequence.drive.keys.empty() || spec.chassis,"Drive requires a vehicle");
         if(spec.chassis) {
-            prop.definition=spec.chassis;
-            prop.type=prop.spec().walkable ? VehicleType::walk : VehicleType::direct;
-            prop.wheels.resize(prop.spec().count);
+            // Construct every component slot from this package's chassis,
+            // including those queried by the impact tracer.
+            prop=Truck(spec.chassis->walkable?VehicleType::walk:VehicleType::direct,{},spec.chassis);
+            prop.panels={};
             model=std::make_unique<UtilityModel>(prop.type,spec.art,spec.chassis.get());
             prop.running=spec.headlights;
+            if(!sequence.drive.keys.empty()) {
+                drive.record(prop,sequence.vehicle.keys.front(),sequence.drive,std::move(road),stop);
+                if(stop.stop_requested()) return;
+            }
             float distance=0;
             auto previous=sequence.vehicle.keys.front().position;
             for(auto k:sequence.vehicle.keys) {
@@ -140,21 +165,27 @@ struct Scene {
                 travel.push_back(distance);
                 previous=k.position;
             }
-            events.prepare(spec.bursts,prop,[&](float t){place(sequence.vehicle.at(t));});
+            events.prepare(spec.bursts,prop,[&](float t){place(sequence.vehicle.at(t),t);});
         }
     }
     Scene(const Scene&)=delete;
+    float motor(float t) const {
+        float level=sequence.motor.value(t,spec.idle);
+        if(drive.samples.empty()) return level;
+        float revs=drive.samples[drive.tick(t)].rpm;
+        return level*(.55f+.45f*saturate(revs/spec.chassis->maxRpm));
+    }
     RenderFrame frame(float t,bool motion=true) {
         float poseTime=motion?t:spec.stillTime;
         auto eye=sequence.camera.at(poseTime);
         view.passengerEye=eye.position;
         view.yaw=eye.yaw; view.pitch=eye.pitch;
         auto k=sequence.vehicle.at(poseTime);
-        if(!revision || person || (model && (k.position!=lastPose.position || k.yaw!=lastPose.yaw || k.pitch!=lastPose.pitch))) {
+        if(!revision || drive.tick(poseTime)!=lastTick || person || (model && (k.position!=lastPose.position || k.yaw!=lastPose.yaw || k.pitch!=lastPose.pitch))) {
             actors.clear();
             parts.clear();
             if(model) {
-                place(k);
+                place(k,poseTime);
                 lastPose=k;
                 model->append(actors,prop,false,&parts);
             }
@@ -176,11 +207,21 @@ struct Scene {
             ++revision;
         }
         auto& fx=events.sample(poseTime,prop);
-        weather(fx,poseTime,sequence.motor.value(poseTime,spec.idle));
+        float intensity=sequence.lamps.value(poseTime,1);
+        if(model && intensity>0 && spec.rear && spec.rear->enabled) {
+            float brake=drive.samples.empty()?0:drive.samples[lastTick].brake;
+            for(float sign:{-1.f,1.f})
+                fx.luminous(prop.body.pose.point({sign*spec.tail.x,spec.tail.y,spec.tail.z}),{},
+                            *spec.rear,intensity*std::lerp(1.f,spec.brakeGain,brake));
+        }
+        weather(fx,poseTime,motor(poseTime));
         auto sky=spec.sky;
         sky.exposure*=sequence.light.value(poseTime,1);
         Headlamps lamps;
-        if(model && spec.headlights) lamps.add(prop);
+        if(model && intensity>0 && spec.headlights) {
+            lamps.add(prop);
+            if(lamps.count) lamps.vectors[0][3]*=intensity;
+        }
         if(spec.shadows && fx.brightestFlare.intensity>0 && sky.sunlight().y<0) {
             auto& l=*std::max_element(fx.lights.begin(),fx.lights.end(),[](auto& a,auto& b){return a.intensity<b.intensity;});
             auto d=l.point-eye.position;
@@ -209,7 +250,9 @@ struct Scene {
         }
         if(model && motor>0) for(int i=0;i<24;++i) {
             float a=frac(phase*std::max(1.f,std::round(spec.duration*.41f))+i/24.f);
-            Vec p=prop.body.pose.point({1.1f,.75f,-3.6f})+Vec{a*1.5f,a*a*1.7f,.35f*a};
+            auto& origin=drive.samples.empty()?prop.body.pose:
+                drive.poses[drive.tick(time-a*.85f)*(1+prop.wheels.size())];
+            Vec p=origin.point(spec.exhaust)+spec.art.wind*(a*.85f)+Vec{0,a*a*1.7f,0};
             float r=.11f+.55f*a;
             fx.particles.push_back({p,{},{},{r,r,motor*.16f*(1-a)},{10,a,0}});
         }

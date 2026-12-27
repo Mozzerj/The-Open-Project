@@ -2,11 +2,10 @@
 
 ## Winter Ambush
 
-The core winter_track scene now runs a 60-second night loop. The BTR starts
-behind the bend, advances from 6 seconds, catches a rising flare at 15 seconds
-and takes three short bursts from 27 to 32 seconds. Seven of eleven rounds
-intersect the carrier in this composition. It backs out at 34 seconds. The
-opening and end frames match. The still is a 1920×1080 Vulkan capture at 26 s.
+The 20-second winter_track loop starts with the carrier behind the camera.
+It drives forwards past the viewer. The flare rises at 4.6 s, fire starts at
+6.59 s, braking starts at 6.85 s and reverse is requested at 10 s. The rear
+lights brighten under braking. The still uses the 8.19 s impact.
 
 The Windows player presents Home and Settings over the selected background.
 Settings saves the choice in background.ini. Defaults are a random enabled
@@ -15,7 +14,7 @@ ambience. The sheet of controls stays at window resolution. Turn Live scene
 off for the still alone. Disable Motion to hold the authored still_s pose. The global
 mute also silences the menu. Play and Content suspend playback. Returning
 resumes the same view. Switching scenes or launching a mission releases it.
-No preview owns a session, mission scripts, save, AI or vehicle simulation.
+No preview owns a session, mission scripts, save or AI.
 
 ## Authoring
 
@@ -24,8 +23,7 @@ definitions of a normal local package. Use a distinct ID, declare the core
 dependency for borrowed resources and enable the package in Content. Reload
 packages and select the ID in Settings. A scene uses the same record links
 as other package definitions. Use a resource for the preview (WIC-readable,
-up to 4096 pixels per dimension), terrain atlas and tree set. Omit vehicle
-and track.vehicle for an empty road. The included JPEG is a Vulkan frame
+up to 4096 pixels per dimension), terrain atlas and tree set. For an empty road omit the vehicle, its tracks, tail and bursts. The included JPEG is a Vulkan frame
 without UI. No frame readback runs during normal menu playback.
 
 This first environment is a bounded track preset. Its surface is presentation
@@ -44,6 +42,41 @@ body position. Its wheels follow the terrain. Light multiplies exposure.
 Wind and motor drive audio, motor also controls exhaust. These three tracks
 use time and a fraction. Playback interpolates linearly, holds the last key
 then wraps. Repeat the opening pose at the end for a seamless moving shot.
+
+### Recorded driving
+
+Set one track.vehicle key for the spawn, with the chassis facing local +Z.
+Give track.drive two to 64 rows of four values. These can also come from
+the same sequence script as any other track.
+
+| Value | Meaning |
+|---|---|
+| Seconds | Start at zero. Use distinct 10 ms ticks up to the lesser of 60 s and loop_s. |
+| Pedal | 0 to 1 for throttle, or −1 to hold the standard reverse control |
+| Steering | −1 to 1 |
+| Brake | 0 to 1 |
+
+Hold each input until the next row. The last row ends recording and its pose
+holds until the loop restarts. Allow time to settle, stop and clear the camera.
+For example, this starts on the brake, drives straight and stops.
+
+```js
+track("drive", [[0,0,0,1],[1,.4,0,0],[4,0,0,1],[6,0,0,1]])
+```
+
+The loader starts the selected vehicle with closed doors and releases the
+parking brake. VehiclePhysics steps at 100 Hz on the track triangles, including
+the shoulders and an 18 m run-up behind the camera. Stay on the track.
+Trees, loose scenery and the appearance of snow and mud supply no obstacle
+or soft-soil simulation here. No mission or persistent map is loaded.
+Wheel motion, suspension and steering replay from the same samples used to
+locate the body for impact tests. Recheck the drive after changing the chassis,
+terrain or solver. Without track.drive, ordinary pose tracks still work.
+
+Optional track.lamps scales headlamp and rear lamp power. Link tail to a
+streak emitter and set tail_x, tail_y, tail_z in local metres, mirrored at
+±X. Set brake_gain from 1 to 10. Set exhaust_x, exhaust_y, exhaust_z to
+the outlet. Recorded RPM scales the motor envelope for audio and exhaust.
 
 An optional sequence resource links a local JavaScript file. It runs once
 in a separate QuickJS context with no game or host bindings. It emits keys
@@ -64,9 +97,9 @@ manifest. Enable it through Content and choose patrol.watch under Scene.
 {
   "id":"patrol","version":"1","requires":{"core":"1"},
   "definitions":{
-    "short":{"preset":"core.incoming","tick":2300,"aim":"0 0.4 1  0 3 0"},
+    "short":{"preset":"core.incoming","tick":815,"aim":"0 0.4 1  0 3 0"},
     "watch":{"preset":"core.winter_track","name":"Watch",
-             "burst.01":"patrol.short","burst.02":"","burst.03":"","still_s":22}
+             "burst.01":"patrol.short","burst.02":"","burst.03":"","still_s":8.19}
   }
 }
 ```
@@ -121,9 +154,20 @@ Disable a faulty local package through Content. Existing saves are unaffected.
 
 ## Winter Ambush verification · 27 December 2026
 
-Use `build/menu_vulkan 1920 1 capture 0 14 18 26 27.244 29.39 31.736 37 46 60`
+Use `build/menu_vulkan 1920 1 capture 0 5.85 6.84 8.05 8.19 12.3 19 20`
 to capture the loop in increasing time order. Frame numbers start at zero in
-build/shot-*.ppm. Frame 3 supplies the still. The player never runs this tool.
+build/shot-*.ppm. Frame 4 supplies the still. The player never runs this tool.
+
+On the recorded drive based on adf22a2, the Linux GCC -O1 scene constructor
+including scenery and physics took 266 ms in one local run before renderer
+startup. The 1,601 samples used 710,844 bytes of vector storage. At 8 s the
+vehicle was at Z −14.0 m with eight wheel contacts, returning to Z +7.2 m
+at 16 s. Seven of eleven rounds hit. The opening and wrap matched byte for
+byte at 1080p on llvmpipe. The impact at 8.19 s submitted 1,083,482 triangles
+in 72 draws. Expect full redraws during the drive and flare. The earlier
+cached idle cost below does not represent these frames.
+
+### Previous pose-driven composition
 
 The first Linux check compared the earlier dusk package at 1559307 against
 the new menu integrated with vehicle revision 46e7814. GCC 14.2, C++20 -O1,

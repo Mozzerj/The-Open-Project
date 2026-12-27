@@ -16,6 +16,7 @@ struct Playback {
     int width{},height{};
     bool reuse=true,moving=true;
     std::uint64_t cachedPose{};
+    float cachedPower{};
     std::jthread loader; // join before destroying any state used by the worker
     Playback(gpu::Device& device,Definition spec,int w,int h) {
         loader=std::jthread([this,&device,input=std::move(spec),w,h](std::stop_token stop) mutable {
@@ -48,10 +49,12 @@ struct Playback {
         float t=clock.advance(elapsed,motion,scene->spec.duration);
         auto& seq=scene->sequence;
         auto frame=scene->frame(t,motion);
-        bool fixed=reuse && seq.camera.keys.size()==1 && seq.light.keys.size()<=1 && !scene->person &&
+        float power=frame.lamps.count?frame.lamps.vectors[0][3]:0;
+        bool fixed=reuse && seq.camera.keys.size()==1 && seq.light.keys.size()<=1 && power==cachedPower && !scene->person &&
                    frame.fx.lights.empty() && (!cachedPose || cachedPose==frame.rigidRevision);
         renderer->draw(frame,w,h,fixed);
         cachedPose=frame.rigidRevision;
+        cachedPower=power;
         width=w; height=h;
     }
 };

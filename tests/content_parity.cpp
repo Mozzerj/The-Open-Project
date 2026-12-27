@@ -159,6 +159,22 @@ int main() {
         backdrop::Definition demo(catalog,catalog.lookup("copy.preview","menu_scene"));
         check(!demo.headlights && demo.bursts.size()==1 && demo.bursts[0].targets.size()==1 &&
               demo.bursts[0].tick==1812 && demo.art.emitters.launches.size()==1,"Inherited menu events");
+        backdrop::Scene preview(demo);
+        {BindingScope scope(preview.pin); preview.frame(8.5f);}
+        check(preview.prop.body.pose.o.z<-10 && preview.drive.samples.size()==1601,"Mod drive recording");
+        auto tracks=demo.tracks;
+        tracks["drive"]="0 0 0 1  1 0 0 1";
+        demo.tracks=tracks;
+        backdrop::Scene parked(demo);
+        {BindingScope scope(parked.pin); parked.frame(8.5f);}
+        check(parked.prop.body.pose.o.z>8,"Override must control physics");
+        for(auto invalid:{"0 2 0 0 1 0 0 0","0 0 0 1 0.001 0 0 0","0 0 0 0","0 0 0 1 1 0 0 -1"}) {
+            tracks["drive"]=invalid;
+            bool rejected=false;
+            try {backdrop::Sequence sequence(tracks,"",demo.duration);}
+            catch(const std::runtime_error&) {rejected=true;}
+            check(rejected,"Invalid drive accepted");
+        }
         auto bad=catalog.lookup("copy.salvo","scene_burst");
         bad.values["aim"]="0 1";
         bool refused=false;

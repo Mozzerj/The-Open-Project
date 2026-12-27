@@ -40,7 +40,7 @@ struct Track {
         float mud=(.026f*ripple+tread)*(.35f+.65f*saturate((z+14)*.1f))+rut*(.43f*bump((std::abs(tyre)-.4f)*5.f)-groove);
         return {x,slope+bankHeight+.055f*snow*dust+std::max(-rut*.85f,mud),z};
     }
-    void build(Mesh& mesh,std::vector<Tree>& trees,std::stop_token cancel) {
+    void build(Mesh& mesh,std::vector<Tree>& trees,std::stop_token cancel,std::vector<std::array<Vec,3>>* collision=nullptr) {
         // Grade sample spacing outward, keeping consecutive rows stitched.
         std::vector<float> axis{0};
         for(float v=0;v<distance;) {
@@ -51,7 +51,7 @@ struct Track {
         size_t count=axis.size()*2-1;
         mesh.reserve(6*count*(axis.size()+12)+155000);
         prev.reserve(count); row.reserve(count);
-        for(int j=-10;j<int(axis.size());++j) {
+        for(int j=collision?-30:-10;j<int(axis.size());++j) {
             if(cancel.stop_requested()) return;
             float z=j<0 ? -j*.6f : -axis[j];
             row.clear();
@@ -61,7 +61,14 @@ struct Track {
                 Vec p=sample(x,z,&mix);
                 row.push_back({p,mix,13.5f});
                 size_t k=row.size()-1;
-                if(k && !prev.empty()) mesh.insert(mesh.end(),{prev[k-1],prev[k],row[k],prev[k-1],row[k],row[k-1]});
+                if(!k || prev.empty()) continue;
+                if(j>-10) mesh.insert(mesh.end(),{prev[k-1],prev[k],row[k],prev[k-1],row[k],row[k-1]});
+                // Keep the run-up behind the camera off the GPU. Retain only
+                // the road and shoulders for wheel and chassis contacts.
+                if(collision && edge(x,z)<width+2.56f) {
+                    collision->push_back({prev[k-1].pos,prev[k].pos,row[k].pos});
+                    collision->push_back({prev[k-1].pos,row[k].pos,row[k-1].pos});
+                }
             }
             prev.swap(row);
         }

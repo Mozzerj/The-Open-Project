@@ -23,7 +23,7 @@ int main(int argc,char** argv) try {
     bool capture=argc>3 && std::string_view(argv[3])=="capture";
     if(argc>3 && !capture) {
         spec.tracks["person"]="0 -1 0 -5 0 0 12 -1 0 -9 0 0";
-        spec.tracks["light"]="0 1 30 0.9";
+        spec.tracks["light"]="0 1 18 0.9";
     }
     {
         backdrop::Playback cancelled(device,spec,w,h);
@@ -77,23 +77,27 @@ int main(int argc,char** argv) try {
         auto opening=s.frame(0);
         auto startPose=s.prop.body.pose;
         auto openingRevision=opening.rigidRevision;
-        auto approach=s.frame(14);
+        check(s.drive.samples.size()==1601 && startPose.o.z>s.view.camera().z && startPose.z.z<0,"Drive spawn");
+        auto approach=s.frame(4);
         check(approach.rigidRevision!=openingRevision && s.prop.body.pose!=startPose &&
-              approach.lamps.count==1 && approach.fx.lights.empty(),"Moving vehicle and lamps");
-        auto lit=s.frame(22);
+              approach.lamps.count==1 && approach.fx.lights.size()==2 && s.prop.rpm>0,"Moving vehicle and lamps");
+        auto lit=s.frame(6);
         check(lit.lighting.nightCaster.y>0 && lit.fx.brightestFlare.intensity>0,"Night flare");
-        auto strike=s.frame(29.39f);
+        auto strike=s.frame(8.19f);
         check(!strike.fx.bursts.empty(),"No armour sparks");
         auto stopped=s.prop.body.pose;
-        auto moving=s.frame(37);
-        check(moving.rigidRevision!=strike.rigidRevision && s.prop.body.pose.o.z<stopped.o.z,"Reverse");
-        auto end=s.frame(55);
-        check(s.prop.body.pose==startPose && end.fx.lights.empty() && end.fx.bursts.empty(),"Loop cleanup");
+        auto wheel=s.prop.wheels.front().pose;
+        check(stopped.o.z<-10 && s.drive.samples[s.lastTick].contacts==8 &&
+              s.drive.samples[s.lastTick].brake>0 && s.spec.terrain.edge(stopped.o.x,stopped.o.z)<.5f,"Brake in ruts");
+        auto moving=s.frame(12);
+        check(moving.rigidRevision!=strike.rigidRevision && s.prop.body.pose.o.z>stopped.o.z && s.prop.wheels.front().pose!=wheel,"Reverse");
+        auto end=s.frame(19);
+        check(s.prop.body.pose.o.z>5 && s.prop.body.pose.z.z<0 && !end.lamps.count && end.fx.lights.empty() && end.fx.bursts.empty(),"Loop cleanup");
         auto still=s.frame(0,false);
-        check(still.lighting.nightCaster.y>0,"Paused preview");
+        check(s.prop.body.pose==stopped && s.prop.wheels.front().pose==wheel && still.lighting.nightCaster.y>0,"Paused preview");
         Mixer audio;
-        s.events.play(audio,s.view,28.9f,true);
-        s.events.play(audio,s.view,29.11f,true);
+        s.events.play(audio,s.view,7.6f,true);
+        s.events.play(audio,s.view,7.91f,true);
         Mixer::Block samples{};
         bool stereo=false;
         for(int i=0;i<30;++i) {

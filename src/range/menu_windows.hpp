@@ -222,7 +222,7 @@ struct Background {
             audio->stream([&](auto& block){
                 audio->mixer.mix(world.view,block);
                 bed.mix(block,world.sequence.wind.value(t,world.spec.wind),
-                        world.sequence.motor.value(t,world.spec.idle),prefs.volume*.01f,ears);
+                        world.motor(t),prefs.volume*.01f,ears);
             });
         } else audio.reset();
         DWORD delay=audio?18:INFINITE;

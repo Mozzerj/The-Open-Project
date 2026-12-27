@@ -18,7 +18,7 @@ struct Key {
 };
 struct Path {
     std::vector<Key> keys;
-    void load(const std::string& text,float duration,bool scalar=false) {
+    void load(const std::string& text,float duration,bool scalar=false,bool control=false) {
         std::istringstream input(text);
         while((input>>std::ws).peek()!=EOF) {
             Key k;
@@ -27,7 +27,12 @@ struct Path {
             };
             read(k.time,duration);
             read(k.position.x,scalar?1:256);
-            if(!scalar) {
+            if(control) {
+                read(k.position.y,1); read(k.position.z,1);
+                content::check(k.position.z>=0 && (k.position.x>=0 || k.position.x==-1) &&
+                               (keys.empty() || std::round(k.time*100)>std::round(keys.back().time*100)),
+                               "Invalid drive input or duplicate tick");
+            } else if(!scalar) {
                 read(k.position.y,100);
                 read(k.position.z,256);
                 read(k.yaw,100); read(k.pitch,1.55f);
@@ -50,7 +55,7 @@ struct Path {
     float value(float t,float fallback) const {return keys.empty()?fallback:saturate(at(t).position.x);}
 };
 struct Sequence {
-    Path camera,vehicle,person,light,motor,wind;
+    Path camera,vehicle,person,light,motor,wind,drive,lamps;
     Sequence(content::Fields tracks,const std::string& script,float duration) {
         if(!script.empty()) {
             auto size=std::filesystem::file_size(script);
@@ -65,12 +70,16 @@ struct Sequence {
         for(auto& [name,text]:tracks) {
             if(name=="camera") camera.load(text,duration);
             else if(name=="vehicle") vehicle.load(text,duration);
+            else if(name=="drive") drive.load(text,std::min(duration,60.f),true,true);
             else if(name=="person") person.load(text,duration);
             else if(name=="light") light.load(text,duration,true);
+            else if(name=="lamps") lamps.load(text,duration,true);
             else if(name=="motor") motor.load(text,duration,true);
             else if(name=="wind") wind.load(text,duration,true);
             else throw std::runtime_error("Unknown scene track "+name);
         }
+        content::check(drive.keys.empty() || (drive.keys.size()>1 && vehicle.keys.size()==1),
+                       "Drive requires one vehicle spawn and at least two input keys");
         content::check(!camera.keys.empty(),"Missing camera track");
     }
 };
