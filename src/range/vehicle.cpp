@@ -3,7 +3,6 @@
 #include "world.hpp"
 #include "fleet_probe.hpp"
 #include <map>
-#include <set>
 #include <chrono>
 #include <Jolt/Jolt.h>
 #include <Jolt/RegisterTypes.h>
@@ -371,7 +370,7 @@ struct RigidWorld {
     Layers layers;
     JobSystemSingleThreaded jobs{cMaxPhysicsJobs};
     TempAllocatorImplWithMallocFallback temp{4*1024*1024};
-    std::vector<float> heights;
+    std::vector<float> scratchHeights;
     PhysicsSystem system;
     std::vector<BodyID> proxies;
     Body* add(const Shape* shape,Vec p,EMotionType type,Quat q=Quat::sIdentity()) {
@@ -390,6 +389,9 @@ struct RigidWorld {
 #ifdef TOP_HYBRID_CONTACTS
         BedSupport support{};
 #endif
+        // Exact samples only for edited, resident regional fields. Jolt's
+        // compressed copy cannot provide the border without rounding drift.
+        std::vector<float> samples{};
         float base[5][5]{};
         float bed(int i,int j) const {
             int u=std::min(i/20,3),v=std::min(j/20,3);
@@ -398,11 +400,11 @@ struct RigidWorld {
                    (a>b ? base[v][u+1]*(a-b) : base[v+1][u]*(b-a));
         }
     };
-    void upload(Patch& patch,int x,int z,int width,int height) {
+    void upload(Patch& patch,int x,int z,int width,int height,const float* data) {
         auto com=patch.field->GetCenterOfMass();
         {
             ScopeTime timer{workStats.heightUpload};
-            patch.field->SetHeights(x,z,width,height,heights.data(),width,temp);
+            patch.field->SetHeights(x,z,width,height,data,size,temp);
         }
         ScopeTime timer{workStats.shapeNotify};
         system.GetBodyInterface().NotifyShapeChanged(patch.id,com,false,EActivation::DontActivate);
@@ -431,7 +433,7 @@ struct RigidWorld {
     static constexpr int fieldBlock=3,size=32*fieldBlock;
     static_assert(size>Soil::side);
     template<class Sample>
-    bool refresh(Patch& patch,const Soil& ground,int key,Sample sample) {
+    void refresh(Patch& patch,const Soil& ground,int key,Sample sample) {
         auto it=ground.bedEdits.find(key);
         const Soil::BedEdit empty{};
         const auto& edit=it==ground.bedEdits.end() ? empty : it->second;
@@ -439,14 +441,15 @@ struct RigidWorld {
         // them again on restore changes Jolt quantisation on pristine slopes.
         if(patch.field && !patch.revision && !edit.revision) {
             patch.epoch=ground.restoreEpoch;
-            return false;
+            return;
         }
         bool reset=!patch.field || patch.epoch!=ground.restoreEpoch;
-        if(!reset && patch.revision==edit.revision) return false;
+        if(!reset && patch.revision==edit.revision) return;
         int x=0,z=0,width=size,height=size;
         // Establish the same quantisation across a pristine field on its
         // first deformation. Jolt creation and SetHeights round differently.
-        if(!reset && patch.revision && edit.revision && patch.revision==edit.previous) {
+        bool incremental=!reset && patch.revision && edit.revision && patch.revision==edit.previous;
+        if(incremental) {
             int block=int(patch.field->GetBlockSize());
             // Jolt recompresses neighbouring samples. Supply an exact border
             // so repeated rut edits don't accumulate error at the contact.
@@ -455,18 +458,24 @@ struct RigidWorld {
             width=std::min(size,(edit.x1/block+2)*block)-x;
             height=std::min(size,(edit.z1/block+2)*block)-z;
         }
+        bool keep=ground.regional() && edit.revision;
+        auto& samples=keep ? patch.samples : scratchHeights;
         {
             ScopeTime timer{workStats.heightSampling};
-            heights.assign(width*height,HeightFieldShapeConstants::cNoCollisionValue);
-            int nx=std::min(width,Soil::side+1-x),nz=std::min(height,Soil::side+1-z);
-            for(int j=0;j<nz;++j) for(int i=0;i<nx;++i)
-                heights[j*width+i]=sample(x+i,z+j);
-            workStats.heightSamples+=nx*nz;
+            samples.resize(size*size,HeightFieldShapeConstants::cNoCollisionValue);
+            // SetHeights needs the aligned border, but only the dirty
+            // rectangle inside it needs fresh samples from the terrain.
+            int left=x,top=z,right=std::min(x+width,Soil::side+1),bottom=std::min(z+height,Soil::side+1);
+            if(incremental && keep) {
+                left=edit.x0; top=edit.z0; right=edit.x1+1; bottom=edit.z1+1;
+            }
+            for(int j=top;j<bottom;++j) for(int i=left;i<right;++i)
+                samples[j*size+i]=sample(i,j);
+            workStats.heightSamples+=(right-left)*(bottom-top);
         }
-        if(patch.field) upload(patch,x,z,width,height);
+        if(patch.field) upload(patch,x,z,width,height,samples.data()+z*size+x);
         patch.revision=edit.revision;
         patch.epoch=ground.restoreEpoch;
-        return true;
     }
     std::vector<Patch> patches;
     BodyID sector;
@@ -535,6 +544,7 @@ struct RigidWorld {
                 for(auto& row:patch.base) for(float h:row) {
                     low=std::min(low,h); high=std::max(high,h);
                 }
+                auto& heights=patch.revision ? patch.samples : scratchHeights;
                 HeightFieldShapeSettings config(heights.data(),Vec3::sZero(),Vec3(.1f,1,.1f),size);
                 config.mBlockSize=fieldBlock;
                 config.mMinHeightValue=low-1; config.mMaxHeightValue=high+1;
@@ -556,24 +566,28 @@ struct RigidWorld {
     }
     void follow(const Terrain& surface,VehiclePhysics& fleet) {
         if(!surface.streamed) return;
-        std::set<Cell> required;
         bool procedural=surface.landmarks && surface.landmarks->stream;
         bool fine=surface.soil && surface.soil->regional();
         if(fine) activity(surface,fleet);
+        auto& required=nearCells.beginUse();
         for(size_t i=0;i<fleet.size();++i) {
             Vec p=fleet.at(i).body.pose.o;
             if(!procedural && std::max(std::abs(p.x),std::abs(p.z))<480) continue;
             for(int z=int(std::floor((p.z-32)/64));z<=int(std::floor((p.z+32)/64));++z)
                 for(int x=int(std::floor((p.x-32)/64));x<=int(std::floor((p.x+32)/64));++x) {
                     if(!procedural && x>=-8 && x<8 && z>=-8 && z<8) continue;
-                    if(surface.contains(x*64+32,z*64+32)) required.emplace(x,z);
+                    if(surface.contains(x*64+32,z*64+32)) required.emplace_back(x,z);
                 }
         }
         auto& api=system.GetBodyInterface();
+        std::sort(required.begin(),required.end());
+        required.erase(std::unique(required.begin(),required.end()),required.end());
         for(auto it=groundCells.begin();it!=groundCells.end();) {
-            if(required.contains(it->first)) { ++it; continue; }
-            api.RemoveBody(it->second);
-            api.DestroyBody(it->second);
+            if(std::binary_search(required.begin(),required.end(),it->first)) { ++it; continue; }
+            if(!it->second.IsInvalid()) {
+                api.RemoveBody(it->second);
+                api.DestroyBody(it->second);
+            }
             it=groundCells.erase(it);
         }
         for(auto cell:required) {
@@ -604,7 +618,8 @@ struct RigidWorld {
                 face(0,2,3,1); face(4,5,7,6); face(0,4,6,2);
                 face(1,3,7,5); face(0,1,5,4); face(2,6,7,3);
               });
-            if(mesh.empty()) continue;
+            // Empty immutable cells are already resolved until they leave range.
+            if(mesh.empty()) { groundCells.emplace(cell,BodyID{}); continue; }
             auto shape=MeshShapeSettings(mesh).Create();
             if(shape.HasError()) throw std::runtime_error("Invalid terrain collision");
             groundCells.emplace(cell,add(shape.Get(),base,EMotionType::Static)->GetID());
@@ -631,14 +646,17 @@ struct RigidWorld {
             b->SetUserData(reinterpret_cast<uint64>(&patches.back().support));
 #endif
         }
+        float borderHeight=w.terrain.streamed ? 22000.f : 5.f;
+        bool sectorMesh=!a.map || a.map->habitats.empty();
         TriangleList triangles;
-        float borderHeight=5;
-        for(auto& t:w.landscape ? *w.landscape : w.roadMesh) {
-            triangles.emplace_back(j(t[0]),j(t[1]),j(t[2]));
-            for(auto p:t) if(std::max(std::abs(p.x),std::abs(p.z))>=w.terrain.limit)
-                borderHeight=std::max(borderHeight,std::abs(p.y)+4);
+        if(sectorMesh || !w.terrain.streamed) {
+            for(auto& t:w.landscape ? *w.landscape : w.roadMesh) {
+                if(sectorMesh) triangles.emplace_back(j(t[0]),j(t[1]),j(t[2]));
+                if(!w.terrain.streamed) for(auto p:t) if(std::max(std::abs(p.x),std::abs(p.z))>=w.terrain.limit)
+                    borderHeight=std::max(borderHeight,std::abs(p.y)+4);
+            }
         }
-        if(!a.map || a.map->habitats.empty()) {
+        if(sectorMesh) {
             MeshShapeSettings surface(triangles);
             auto shape=surface.Create();
             if(shape.HasError()) throw std::runtime_error("Missing or invalid vehicle collision surface");
@@ -648,7 +666,6 @@ struct RigidWorld {
         for(auto& b:w.solids) block((b.hi+b.lo)*.5f,(b.hi-b.lo)*.5f);
         float edge=w.terrain.limit+.5f;
         for(float sign:{-1.f,1.f}) {
-            if(w.terrain.streamed) borderHeight=22000;
             block({edge*sign-w.terrain.originX,0,float(-w.terrain.originZ)},{.5f,borderHeight,edge});
             block({float(-w.terrain.originX),0,edge*sign-w.terrain.originZ},{edge,borderHeight,.5f});
         }

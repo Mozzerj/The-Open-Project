@@ -25,8 +25,11 @@ struct Landmarks {
         cells[{index(p.x),index(p.z)}].push_back(item);
     }
     template<class F> void visit(float x,float z,float right,float end,F emit) const {
-        for(int i=index(x);i<=index(right);++i)
-            for(int j=index(z);j<=index(end);++j) {
+        // Match the half-open centre test below. A 64 m tile ending on a
+        // cell boundary must not generate its three neighbours.
+        int stopX=int(std::ceil(right/64)),stopZ=int(std::ceil(end/64));
+        for(int i=index(x);i<stopX;++i)
+            for(int j=index(z);j<stopZ;++j) {
                 auto it=cells.find({i,j});
                 auto each=[&](const auto& items){
                     for(auto& item:items) {

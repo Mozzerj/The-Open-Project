@@ -81,6 +81,7 @@ public:
             rotate=false;
         }
         auto beginPrepare=profileStart();
+        const Vec eye=p.camera();
         bool present=!view.bodies.empty();
         bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
                                bodyVertices!=0;
@@ -100,7 +101,7 @@ public:
         }
         bool moved=!std::equal(objects.begin(),objects.end(),lastObjects.begin(),lastObjects.end());
         bool nextDistant=vehicle && vehicle->spec().walkable && !p.observing && p.aim<.1f &&
-            infantry::length(p.camera()-vehicle->body.pose.o)>(distant ? 48.f : 56.f);
+            infantry::length(eye-vehicle->body.pose.o)>(distant ? 48.f : 56.f);
         bool rebuild=false;
         auto update=[&](VehicleVisual& cache,const Truck& car,const UtilityModel& model,bool far) {
             bool cable=cache.body.anchor>=0;
@@ -142,9 +143,9 @@ public:
         {
             ScopeTime timer{workStats.soil};
 #ifdef TOP_VULKAN
-            soilView.update(soil,p.camera());
+            soilView.update(soil,eye);
 #else
-            moved|=soilView.update(soil,p.camera());
+            moved|=soilView.update(soil,eye);
 #endif
         }
         if(changed || moved || gearChanged) {
@@ -178,12 +179,13 @@ public:
                 auto seg=[&](Vec from,Vec to,Vec width) {
                     for(auto p:{from-width,from+width,to+width,to+width,to-width,from-width}) add(p);
                 };
+                Vec up=infantry::cross(side,infantry::unit(d));
                 Vec start=a;
                 for(int n=1;n<=8;++n) {
                     float t=n/8.f;
                     Vec end=a+d*t-Vec{0,4*sag*t*(1-t),0};
                     seg(start,end,side);
-                    seg(start,end,infantry::cross(side,infantry::unit(d)));
+                    seg(start,end,up);
                     start=end;
                 }
             };
@@ -193,12 +195,12 @@ public:
 #ifndef TOP_VULKAN
             for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());
 #endif
-            lastKit=current;
+            if(gearChanged) lastKit=current;
         }
         if(changed || moved || gearChanged) ++revision;
         float distance=-1;
         if(p.observing)
-            distance=Queries{world,geometry,view,objects,vehicle,soil,extras}.trace(p.camera(),p.look(),500,.08f).distance;
+            distance=Queries{world,geometry,view,objects,vehicle,soil,extras}.trace(eye,p.look(),500,.08f).distance;
         local.clear();
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;
@@ -215,7 +217,6 @@ public:
         if(vehicle) collectLamp(*vehicle);
         for(auto& v:extras) collectLamp(v);
         if(count>Headlamps::capacity) {
-            Vec eye=p.camera();
             for(size_t i=0;i<count;++i) sources[i].range=infantry::length(sources[i].car->body.pose.o-eye);
             std::partial_sort(sources.begin(),sources.begin()+Headlamps::capacity,sources.begin()+count,
                 [](auto& a,auto& b){return a.range<b.range;});
@@ -225,7 +226,7 @@ public:
         Vec flow=assets().wind;
         if(soil && soil->weather.layout) {
             lighting.conditions(soil->weather);
-            auto air=soil->weather.air(p.camera().x,p.camera().z);
+            auto air=soil->weather.air(eye.x,eye.z);
             flow={air.windX,0,air.windZ};
             lighting.exposure*=1-.2f*air.cloud;
         }
@@ -235,7 +236,7 @@ public:
         const island::Pages* scenery=nullptr;
         if(landscape) {
             float zoom=p.observing ? Player::zoom : 1+p.sightAlignment()*.55f;
-            scenery=&landscape->update(p.camera(),p.gaze(),p.earAxis(),float(width)/height,
+            scenery=&landscape->update(eye,p.gaze(),p.earAxis(),float(width)/height,
                                       height/1.24f,assets().landscapeRange,assets().landscapePixels,zoom,soil,
                                       p.observing && pip ? 1+p.sightAlignment()*.55f : 0.f);
         }
@@ -259,7 +260,7 @@ public:
         };
         if(vehicle) fire(*vehicle);
         for(auto& other:extras) fire(other);
-        if(soil) particles.snowfall(soil->weather,p.camera(),contacts.tick,assets().snowflakes);
+        if(soil) particles.snowfall(soil->weather,eye,contacts.tick,assets().snowflakes);
         workStats.prepare=millisecondsSince(beginPrepare);
         ScopeTime timer{workStats.record};
         active->draw({p,gun,score,pip,review,float(bearing(p.yaw)),distance,

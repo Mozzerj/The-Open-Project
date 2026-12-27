@@ -508,6 +508,9 @@ class Landscape {
     Pages visible,structures,detail;
     Understory closeCover;
     uint64_t coverVersion{};
+    // Visit each square in row order. Only the first and last rows
+    // need all columns. Interior rows visit the two ends.
+    static int ringStride(int radius,int row) { return std::abs(row)==radius ? 1 : 2*radius; }
     void nearby(Vec eye) {
         float range=assets().detailRange;
         if(range<=0 || !activeMap().plan.ground.contains(eye.x,eye.z) ||
@@ -522,9 +525,9 @@ class Landscape {
         });
         int budget=5;
         int end=int(std::ceil(range/8))+1;
-        for(int r=0;r<=end;++r) for(int j=-r;j<=r;++j) for(int i=-r;i<=r;++i) {
-            if(std::max(std::abs(i),std::abs(j))!=r) continue;
-            int x=8*(int(std::floor(eye.x/8))+i),z=8*(int(std::floor(eye.z/8))+j);
+        int cx=int(std::floor(eye.x/8)),cz=int(std::floor(eye.z/8));
+        for(int r=0;r<=end;++r) for(int j=-r;j<=r;++j) for(int i=-r;i<=r;i+=ringStride(r,j)) {
+            int x=8*(cx+i),z=8*(cz+j);
             if(distance(x,z)>range+6 || closeCover.contains({x,z}) ||
                !activeMap().plan.ground.contains(x+4,z+4)) continue;
             if(!budget--) { ++pending; return; }
@@ -538,8 +541,7 @@ class Landscape {
         int x=Landmarks::index(eye.x),z=Landmarks::index(eye.z);
         int budget=12;
         for(int ring=0;ring<=cells;++ring)
-            for(int j=z-ring;j<=z+ring;++j) for(int i=x-ring;i<=x+ring;++i) {
-                if(std::max(std::abs(j-z),std::abs(i-x))!=ring) continue;
+            for(int j=z-ring;j<=z+ring;++j) for(int i=x-ring;i<=x+ring;i+=ringStride(ring,j-z)) {
                 float u=i*64+32,v=j*64+32;
                 if(!activeMap().plan.ground.contains(u,v)) continue;
                 float distance=std::hypot(eye.x-u,eye.z-v);
@@ -547,14 +549,15 @@ class Landscape {
                     float limit=layer==1 ? assets().rockRange : assets().coverRange;
                     if(distance>limit+46) continue;
                     PatchKey key{i*64,j*64,64,layer};
-                    if(!detail.contains(key)) {
+                    auto it=detail.find(key);
+                    if(it==detail.end()) {
                         if(!budget) {++pending;continue;}
                         --budget;
                         auto page=std::make_shared<Patch>();
                         page->mesh=floorDetail(i,j,layer==2);
-                        detail.emplace(key,page);
+                        it=detail.emplace(key,page).first;
                     }
-                    if(!detail.at(key)->mesh.empty()) visible.emplace(key,detail.at(key));
+                    if(!it->second->mesh.empty()) visible.emplace(key,it->second);
                 }
             }
         std::erase_if(detail,[&](const auto& row){

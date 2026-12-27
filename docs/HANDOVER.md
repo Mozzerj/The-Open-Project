@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**Vehicle and scenery work.** [Replay and limits](results/vehicle-sampling.md). Rebuild both endpoints normally. Existing packages and saves work unchanged. Check entry, idle and sustained driving frame times in the scheduled Windows batch, with one vehicle and the full Meridia scene. Compare collision preparation against total simulation, GPU and present waits. Track resident memory on long drives because edited collision fields retain exact borders until eviction.
+
 **Vehicle presentation V06–V10.** [Reference comparisons and limitations](results/vehicle-v10.md). Rebuild shaders and client with the current effects changes. Frames.csv now includes shadow_layers and rigid_upload_bytes. Compare a fixed view before entry, stationary driver, first drive and repeat on the next Windows run. Keep camera, optics and quality fixed within each comparison. Check GPU timings by gpuFrame. Vehicle presentation adds no LAN or save fields.
 
 **Reverse to forward.** [Reproduction and checks](results/vehicle-direction.md). Rebuild the client and server together. The direction selector and actual gear can differ while coasting. Forward input brakes out of reverse without a second hold. No package, save or protocol changes. Check pedal feel and slopes in the next Windows batch.

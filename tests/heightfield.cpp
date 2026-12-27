@@ -96,8 +96,8 @@ int main() {
         write(2.1f,2,{65});
         ++soil.revision;
         // Samples 20 and 21 straddle two 3-wide Jolt blocks. Only the
-        // first pass changes both. Include the one-block border on each side.
-        const unsigned expected=(pass==0 ? 12u : 9u)*9u;
+        // first pass changes both. Reuse the exact border on every upload.
+        const unsigned expected=pass==0 ? 2u : 1u;
         check(tick()==1 && workStats.heightSamples==expected,"Unmerged or oversized edit");
         for(int j=16;j<=24;++j) for(int i=16;i<=24;++i)
             error=std::max(error,std::abs(height(0,0,i,j)-world.terrain.ground(.1f*i,.1f*j)));
@@ -137,5 +137,18 @@ int main() {
     write(1023.9f,1023.9f,{100});
     ++soil.revision;
     check(tick()==1 && std::abs(height(127,127,80,80)-slope(1024,1024)+.1f)<.001f,"Map corner");
+    static unsigned visits;
+    Landmarks scenery;
+    scenery.stream=[](int,int)->const std::vector<Landmark>& {
+        static const std::vector<Landmark> empty;
+        ++visits;
+        return empty;
+    };
+    world.terrain.landmarks=&scenery;
+    fleet.truck.body.pose.o=fleet.others.front().body.pose.o={0,1,0};
+    physics.follow(world.terrain,fleet);
+    check(visits==4,"Overlapping fleets or aligned boundaries revisited scenery");
+    physics.follow(world.terrain,fleet);
+    check(visits==4,"Empty scenery cells rebuilt");
     std::cout<<"PASS shared collision, seams, skipped edits, streaming and restore\n";
 }

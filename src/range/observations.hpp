@@ -159,10 +159,13 @@ struct Audience {
         }
         items.assign(kit.count(),0);
         Inventory::Scope scope(kit,host);
-        for(int i:shared->ground) if(awake && sees(kit.placement(i)+Vec{0,.045f,0})) {
+        if(awake) for(int i:shared->ground) {
+            auto location=kit.placement(i);
+            if(!sees(location+Vec{0,.045f,0})) continue;
             items[i]=1;
-            auto d=kit.placement(i)-own.eye;
-            if(!m.aboard() && infantry::length(d)<=2.15f && infantry::dot(d,own.axis)>=.94f*infantry::length(d)) {
+            auto d=location-own.eye;
+            float range=infantry::length(d);
+            if(!m.aboard() && range<=2.15f && infantry::dot(d,own.axis)>=.94f*range) {
                 nearby.add(i); items[i]=2;
             }
         }
