@@ -3,6 +3,7 @@
 #pragma once
 #include "session_assets.hpp"
 #include "frame.hpp"
+#include "model_texture.hpp"
 #include "forest.hpp"
 #include "meridia.hpp"
 #include "card.hpp"
@@ -566,6 +567,71 @@ struct SurfaceData {
         }
     }
     struct LitVertex { infantry::BodyVertex source; Vec normal; };
+    // Bake node transforms once per unique resource. Instances only select
+    // an index range and supply a pose, including in the optic and shadow views.
+    struct Span { unsigned first{},count{}; };
+    struct Subset {unsigned first,count,image;};
+    std::vector<Subset> subsets;
+    std::vector<const std::vector<unsigned char>*> propImages;
+    struct Prop {
+        std::array<Span,6> levels{};
+        Vec at{};
+        float radius{};
+        Span select(Vec eye,float slope,bool shadow) const {
+            float size=radius/std::max(.001f,infantry::length(at-eye)*slope);
+            int i=shadow ? 5 : size>.24f ? 0 : size>.12f ? 1 : size>.06f ? 2 : size>.03f ? 3 : 4;
+            while(i && !levels[i].count) --i;
+            return levels[i];
+        }
+    };
+    std::vector<Prop> props;
+    std::vector<ParticleSprite> propPoses;
+    void packProps(std::vector<LitVertex>& verts,std::vector<unsigned>& indices) {
+        std::map<const model::Asset*,Prop> seen;
+        for(auto& item:assets().models) {
+            auto& a=*item.asset;
+            auto [it,fresh]=seen.try_emplace(&a);
+            auto& geometry=it->second;
+            if(fresh) for(unsigned i=0;i<6;++i) {
+                auto& span=geometry.levels[i];
+                span.first=unsigned(subsets.size());
+                for(auto& p:a.levels[i]) {
+                    auto& m=a.nodes[p.node].world;
+                    Vec x{m[0],m[1],m[2]},y{m[4],m[5],m[6]},z{m[8],m[9],m[10]};
+                    Vec u=infantry::cross(y,z),v=infantry::cross(z,x),w=infantry::cross(x,y);
+                    bool flip=infantry::dot(x,u)<0;
+                    auto& c=a.materials[p.material].colour;
+                    Vec colour{std::sqrt(c[0]),std::sqrt(c[1]),std::sqrt(c[2])};
+                    unsigned id=a.materials[p.material].images[0],first=unsigned(indices.size());
+                    if(id!=model::none) {
+                        auto* data=&a.images[id];
+                        auto found=std::find(propImages.begin(),propImages.end(),data);
+                        id=unsigned(found-propImages.begin());
+                        if(found==propImages.end()) propImages.push_back(data);
+                    }
+                    if(subsets.size()>span.first && subsets.back().image==id) subsets.back().count+=unsigned(p.indices.size());
+                    else subsets.push_back({first,unsigned(p.indices.size()),id});
+                    unsigned base=unsigned(verts.size());
+                    for(auto& vertex:p.vertices) {
+                        auto n=vertex.normal;
+                        n=u*n.x+v*n.y+w*n.z;
+                        n=n*((flip?-1.f:1.f)/std::max(1e-20f,infantry::length(n)));
+                        auto pos=model::point(m,vertex.position);
+                        geometry.radius=std::max(geometry.radius,infantry::length(pos));
+                        verts.push_back({{pos,colour,5,{vertex.uv[0],vertex.uv[1],id==model::none ? 0.f : 1.f}},n});
+                    }
+                    for(unsigned j=0;j<p.indices.size();j+=3)
+                        for(unsigned k=0;k<3;k++) indices.push_back(base+p.indices[j+(flip?2-k:k)]);
+                }
+                span.count=unsigned(subsets.size())-span.first;
+            }
+            auto prop=geometry;
+            prop.at=item.at;
+            prop.radius*=item.scale;
+            props.push_back(prop);
+            propPoses.push_back({item.at,{item.scale,std::cos(item.yaw),std::sin(item.yaw)},{},{},{}});
+        }
+    }
     std::vector<LitVertex> staging;
     template<class V>
     void prepare(std::span<const V> mesh) {

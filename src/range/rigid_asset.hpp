@@ -2,6 +2,7 @@
 // It uses shapes.hpp to emit consistently wound primitives for meshes and collision.
 #pragma once
 #include "shapes.hpp"
+#include "../content/model.hpp"
 #include <fstream>
 #include <map>
 #include <stdexcept>
@@ -11,6 +12,17 @@ namespace top::range {
 struct RigidAsset {
     std::map<std::string,Mesh> parts;
     explicit RigidAsset(const std::string& path) {
+        if(path.ends_with(".top2")) {
+            auto a=model::load(path);
+            for(auto& p:a.levels[0]) {
+                auto& node=a.nodes[p.node];
+                auto& mesh=parts[node.name];
+                auto& c=a.materials[p.material].colour;
+                for(auto i:p.indices) mesh.push_back({model::point(node.world,p.vertices[i].position),
+                    {std::sqrt(c[0]),std::sqrt(c[1]),std::sqrt(c[2])},0});
+            }
+            return;
+        }
         std::ifstream stream(path,std::ios::binary);
         if(!stream) stream.open("../"+path,std::ios::binary);
         auto fail=[&]{ throw std::runtime_error("Missing or invalid rigid model: "+path); };

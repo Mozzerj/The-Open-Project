@@ -196,13 +196,15 @@ Angles are in radians. Run a mission and inspect Traction.csv in the player
 folder for RPM, remaining litres and engine temperature. Jolt calculates
 actual engine speed under load. Temperature currently has no damage effect.
 
-For an optional model import flat glTF 2.0 with named mesh nodes, applied
-transforms and POSITION min/max bounds. Select a seat, door or box, choose
-a mesh and fit it. Check location, pivot and dimensions before exporting.
-The editor copies local bounds into editable fields. It does not bake art.
-Carrier seat and panel mesh names select matching parts in a compatible
-packed model. Use fallback geometry for an unmodelled vehicle. The packer
-in the source repository accepts flat named glTF with its material convention.
+Open Creator and choose a GLB or a glTF with its adjacent binary buffers.
+Drag to orbit and scroll to zoom. Select a named mesh to inspect material
+factors and the proposed dimensions in metres. Select a seat, door or box
+and apply the fit only if wanted. Check dimensions and hinge pivots before
+saving. The standalone preview uses transformed vertices and flat shading.
+Use **Export visual test in Sandbox** for in-engine lighting. Put the downloaded
+package.json and source files together in a new Mods directory and restart.
+Keep the main package separate from this test package.
+
 An explicit .mesh reference must exist beside the subfolder manifest.
 Both entry styles accept a packed body. Optional distant, cabin, turret,
 wheel, rolling, seat and panel parts use the vehicle anchors. Assign a wheel
@@ -1275,3 +1277,53 @@ mission.onStart(() => {
 - `mission.extinguish(x,y,z,radius)` defaults to 2 m with a maximum of 50 m. Nearby vehicle sections and ground fires can be extinguished.
 - `mission.smokeDensity(x,y,z)` sums airborne extinction at a point. `mission.heatAt(x,y,z)` includes burning vehicle sections.
 - `mission.transmission(x,y,z,u,v,w,sensor)` returns the atmospheric fraction reaching the endpoint, from 0 to 1. Choose visible (default), infrared or laser. Solid visibility requires a separate geometry check.
+
+## Models
+
+Use the same model record for official and community art. For example,
+put the following package.json and crate.glb in Mods/Crate. The mission
+inherits Sandbox and places two instances of one resource.
+
+```json
+{
+  "id":"crate","version":"1","requires":{"sandbox":"1"},
+  "definitions":{
+    "art":{"kind":"model","source":"crate.glb","lod":"automatic","lod_error":0.02},
+    "map":{"preset":"sandbox.floor",
+      "prop.a.model":"crate.art","prop.a.x":0,"prop.a.y":0,"prop.a.z":0,
+      "prop.b.model":"crate.art","prop.b.x":2,"prop.b.y":0,"prop.b.z":0,
+      "prop.b.scale":0.75,"prop.b.yaw_rad":1.57},
+    "play":{"preset":"sandbox.test","world":"crate.map","name":"Crate comparison"}
+  }
+}
+```
+
+- Use metres, glTF Y up, one unique name per node, uncompressed triangles
+  and UV0. Export GLB or glTF 2.0. Keep external buffers and images under
+  the model directory. Embedded binary buffers and GLB image views work.
+  Use separate PNGs for glTF images. Avoid sparse accessors, required
+  extensions, morphs and compressed meshes. Use at most four weights.
+- Static props use the default scene, opaque base colour and optional PNG
+  up to 4096 × 4096. Export opaque pixels. The compiler preserves normal
+  and metallic/roughness image slots, joints, bind transforms and animation
+  tracks for later use. These maps and animations do not yet drive shading
+  or movement. Creator previews base factors and supports 200,000 triangles.
+- Set `lod.1` through `lod.4` or `shadow` to alternative source filenames
+  for individual overrides. Match node names, transforms, material names and
+  skeleton. Automatic generation respects seams and a relative error from
+  zero to one. Use `"lod":"manual"` to disable generation. Gaps reuse the
+  previous available level. Level selection only affects presentation.
+- The game prepares installed visual packages on discovery. Source edits,
+  dependencies, compiler revision and settings determine the disposable
+  Cache/Models entry. Source imports still read dependencies to check for
+  edits. To distribute a precompiled asset, copy the generated .top2 from
+  a clean test cache, rename it and use that filename as source. Omit all
+  separate level files. Keep original editable art elsewhere. A bad source
+  reports an error and leaves the previous cache entry intact. Restore the
+  source to roll back. Cache files are never gameplay authority.
+- An item or vehicle can refer to a model ID via `model`. Its rigid adapter
+  expects a mesh node named `body` and uses material colours. Existing
+  TOP1 resources and data-only definitions remain valid. Visual props do
+  not create gameplay collision. For a separate solid, use the existing
+  structure box syntax with `collider` in place of `box` and the solid flag
+  set to 1. See sandbox.fixtures and sandbox.floor for an example.

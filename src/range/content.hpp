@@ -27,6 +27,44 @@ inline std::string resource(const Catalog& c,const Record& r,const std::string& 
           (directory ? fs::is_directory(target) : fs::is_regular_file(target)),asset.id+" invalid resource");
     return target.string()+(directory?"/":"");
 }
+// Resolve paths at the defining package, including inherited model fields.
+// No compiler or file reads occur in a simulation tick.
+inline void prepareModels(Catalog& c,bool visuals) {
+    for(auto& [id,r]:c.records) if(r.get("kind")=="model") {
+        try {
+            model::Recipe spec;
+            std::string lod=r.get("lod","automatic");
+            check(lod=="automatic" || lod=="manual","Expected automatic or manual lod");
+            spec.automatic=lod=="automatic";
+            if(r.values.contains("lod_error")) spec.error=float(r.number("lod_error",0,1));
+            for(int i=0;i<6;++i) {
+                std::string key=i==0 ? "source" : i==5 ? "shadow" : "lod."+std::to_string(i);
+                if(i && r.get(key).empty()) continue;
+                fs::path file=r.require(key);
+                check(!file.has_root_path() && file.string().find(':')==std::string::npos &&
+                      std::find(file.begin(),file.end(),"..")==file.end(),"Invalid "+key);
+                if(!visuals) continue;
+                auto dir=c.records.at(r.source(key)).directory;
+                auto root=fs::canonical(fs::absolute(dir.empty()?fs::path("."):dir));
+                auto src=fs::canonical(root/file);
+                auto rel=src.lexically_relative(root);
+                check(!rel.empty() && *rel.begin()!=".." && fs::is_regular_file(src),"Invalid "+key);
+                spec.files[i]=src;
+            }
+            if(visuals) c.models.emplace(id,model::compile(spec,"Cache/Models"));
+        } catch(const std::exception& e) {throw std::runtime_error(id+" ("+r.get("source")+"): "+e.what());}
+    }
+}
+inline std::string modelPath(const Catalog& c,const Record& r) {
+    auto id=r.require("model");
+    if(!c.models.contains(id)) return resource(c,r,"model");
+    c.link(r,"model","model");
+    auto& result=c.models.at(id);
+    auto& a=*result.asset;
+    check(std::any_of(a.levels[0].begin(),a.levels[0].end(),[&](auto& p){return a.nodes[p.node].name=="body";}),
+          r.id+" needs a named body mesh in "+id);
+    return result.path.string();
+}
 inline Vec vector3(const std::array<float,3>& a) {return {a[0],a[1],a[2]};}
 // Keep legacy channel numbers at the import boundary. Repeated hit boxes
 // can address one named component without contributing mass a second time.
@@ -502,7 +540,7 @@ struct InventoryCompiler {
                     prop.speed[a]=float(ammo.number("speed_mps",1,3000));
                 }
             }
-            auto art=visuals && !r.get("model").empty()?resource(c,r,"model"):"";
+            auto art=visuals && !r.get("model").empty()?modelPath(c,r):"";
             unsigned tools=0;
             std::istringstream capabilities(r.get("service_tools"));
             for(std::string name;capabilities>>name;) {
@@ -1056,6 +1094,19 @@ struct Mission {
         casualty=std::any_of(people.cast.begin(),people.cast.end(),[](const auto& a){return a.role==infantry::Role::casualty;});
         try { (void)Inventory(stock,casualty); }
         catch(const std::logic_error& e) { throw std::runtime_error(kit.id+": "+e.what()); }
+        for(auto& [field,ref]:w.values) if(field.starts_with("prop.") && field.ends_with(".model") && !ref.empty()) {
+            auto& asset=c.link(w,field,"model");
+            auto prefix=field.substr(0,field.size()-5);
+            model::Instance instance;
+            instance.at={float(w.number(prefix+"x",-100000,100000)),float(w.number(prefix+"y",-10000,10000)),
+                         float(w.number(prefix+"z",-100000,100000))};
+            setting(w,prefix+"scale",instance.scale,.001,1000);
+            setting(w,prefix+"yaw_rad",instance.yaw,-6.29,6.29);
+            if(visuals) {
+                instance.asset=c.models.at(asset.id).asset;
+                paths.models.push_back(std::move(instance));
+            }
+        }
         paths.seed=w.integer("seed",0,2147483647);
         if(visuals) paths.terrain=resource(c,w,"terrain");
         for(auto& [field,value]:w.values) if(field.starts_with("part.") && field.ends_with(".type")) {
@@ -1186,7 +1237,7 @@ struct Mission {
             setting(v,"turret_y",art.turret.y,-10,10);
             setting(v,"turret_z",art.turret.z,-20,20);
             art.walkable=spec->walkable;
-            art.vehicle=!visuals || v.get("model").empty()?"":resource(c,v,"model");
+            art.vehicle=!visuals || v.get("model").empty()?"":modelPath(c,v);
             float angle=0;
             setting(w,prefix+"yaw",angle,-6.29f,6.29f);
             auto parent=w.get(prefix+"tow");
@@ -1354,6 +1405,7 @@ struct Library {
             }
         }
         catalog.compile();
+        prepareModels(catalog,visuals);
         for(auto& [ns,p]:catalog.packages) for(auto& [name,target]:p.authoring) {
             catalog.reference(ns,target);
             check(catalog.records.contains(target),ns+" invalid authoring target "+name);
@@ -1394,7 +1446,7 @@ struct Library {
             }
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
             else if(kind=="structure") (void)structure(r);
-            else check(kind=="menu_scene" || kind=="scene_burst" || kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||
+            else check(kind=="model" || kind=="menu_scene" || kind=="scene_burst" || kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||
                        kind=="smoke_profile" || kind=="sensor_response" || kind=="combustion_profile" ||
                        kind=="flame_profile" || kind=="heat_profile" || kind=="spread_profile" ||
                        kind=="air_source" || kind=="impact_material" || kind=="emitter" || kind=="flare_launch" || kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||

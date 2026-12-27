@@ -1,5 +1,13 @@
 # Development handover · 27 December 2026
 
+**C02 model import.** See [public model authoring](PACKAGES.md#models)
+and [measurement and limits](results/c02.md). The single build includes cgltf
+and meshoptimizer. Sandbox now uses 216 static triangles plus 12 indexed
+triangles for the metre cube. The solid fixture still works without visuals.
+Check the portable Windows build and WIC path at the next owner test.
+Character animation playback, GPU skinning and converting the legacy
+vehicle and equipment render paths to indexed draws remain outstanding.
+
 **C01 Sandbox.** Play → Sandbox loads sandbox.test. The portable build copies
 manifest-only packages from docs/authoring alongside baked survey packages.
 Meridia remains the benchmark and Winter Convoy remains the live background.
@@ -7,7 +15,7 @@ The flat world uses two triangles per slab with local 2 m cells only on the
 bank. Geometry, sight queries and support share the same surface diagonal.
 The grid uses filtered world coordinates with no line meshes. The authored
 floor and fixtures total 228 static triangles. See docs/PACKAGES.md for
-overrides. C02 model import is next for discussion. No character replacement
+overrides. No character replacement
 or combat mission in C01.
 
 C01 checks passed for distribution, mod overrides, headless geometry, movement,

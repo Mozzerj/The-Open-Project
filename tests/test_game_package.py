@@ -23,8 +23,8 @@ class Distribution(unittest.TestCase):
             for path in ("assets", "tools/templates", "docs/authoring/sandbox"):
                 shutil.copytree(ROOT / path, root / path)
             for path in ("tools/portable.json", "tools/Creator.html", "docs/PACKAGES.md",
-                         "third_party/quickjs-LICENSE.txt"):
-                (root / path).parent.mkdir(exist_ok=True)
+                         "third_party/cgltf/LICENSE.txt", "third_party/meshoptimizer/LICENSE.md", "third_party/quickjs-LICENSE.txt"):
+                (root / path).parent.mkdir(parents=True,exist_ok=True)
                 shutil.copyfile(ROOT / path, root / path)
             for path in ("assets/Packages/bothnia/bothnia.map", "build/jolt-5.3.0/LICENSE",
                          "build/ridge.vert.spv", "build/ridge.frag.spv", "build/branches.frag.spv", "build/crowns.comp.spv",
@@ -71,6 +71,8 @@ class Distribution(unittest.TestCase):
                     self.assertIn(path, archive.namelist())
                 self.assertNotIn("Ridge.exe", archive.namelist())
                 sandbox = "assets/Packages/sandbox/package.json"
+                self.assertEqual(archive.read("assets/Packages/sandbox/scale.gltf"),
+                                 (root / "docs/authoring/sandbox/scale.gltf").read_bytes())
                 self.assertEqual(archive.read(sandbox), (root / "docs/authoring/sandbox/package.json").read_bytes())
                 entries = json.loads(archive.read("assets/package.json"))["definitions"]
                 effects = json.loads(archive.read("Templates/NightSignals/package.json"))["definitions"]

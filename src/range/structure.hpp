@@ -8,7 +8,7 @@ namespace top::range {
 struct PlacementBox {
     float x{},y{},z{},w{},h{},d{};
     unsigned colour{};
-    bool solid{},container{};
+    bool solid{},container{},collisionOnly{};
     int material{},surface{};
 };
 using Structure=std::vector<PlacementBox>;
@@ -34,7 +34,8 @@ inline Structure structure(const content::Record& record) {
         b.z=float(number(-500,500));
         b.container=kind=="container";
         if(!b.container) {
-            content::check(kind=="box",record.id+" unknown shape in "+key);
+            b.collisionOnly=kind=="collider";
+            content::check(kind=="box" || b.collisionOnly,record.id+" unknown shape in "+key);
             b.w=float(number(.001,500));
             b.h=float(number(.001,500));
             b.d=float(number(.001,500));

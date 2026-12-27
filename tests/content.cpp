@@ -30,6 +30,7 @@ int main() try {
             std::ofstream(file)<<R"({"id":"mod","version":"1","requires":{"sandbox":"1"},"definitions":{
               "map":{"preset":"sandbox.floor",)"<<fields<<R"(},"test":{"preset":"sandbox.test","world":"mod.map"}}})";
         };
+        fs::copy_file("docs/authoring/sandbox/scale.gltf",variant.path/"scale.gltf");
         fs::copy_file("docs/authoring/sandbox/package.json",variant.path/"base.json");
         overrideWorld(R"("grid_major_m":0.5)");
         rejects([&]{data::Library invalid("assets/package.json",variant.path);});
@@ -40,6 +41,8 @@ int main() try {
         auto& altered=mod.missions.at("mod.test");
         auto& mission=lib.missions.at("sandbox.test");
         BindingScope pin(mission.resolve());
+        check(assets().models.size()==1 && assets().models[0].at.x==-5 &&
+              mod.catalog.models.at("sandbox.scale").path==lib.catalog.models.at("sandbox.scale").path,"Sandbox model parity");
         Scene scene(mission.layout);
         mission.prepare(scene);
         auto& w=scene.world;

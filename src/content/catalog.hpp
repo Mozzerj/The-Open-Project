@@ -1,6 +1,7 @@
 // assembly.hpp uses this file to resolve package dependencies, namespaces and preset inheritance.
 // It uses filesystem paths for discovery and ordered tables for deterministic resolution.
 #pragma once
+#include "model.hpp"
 #include <algorithm>
 #include <cmath>
 #include <charconv>
@@ -167,6 +168,7 @@ struct PackageLock {
 };
 struct Catalog {
     PackageLock resolved;
+    std::map<std::string,model::Result> models;
     std::map<std::string,std::uint64_t> identities;
     std::map<std::string,Package> packages;
     std::map<std::string,Record> records;

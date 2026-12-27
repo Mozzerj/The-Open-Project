@@ -80,4 +80,22 @@ choose("six_wheel");
 run('active="wheel5";$("remove").onclick();active="wheel4";$("remove").onclick();update()');
 assert.equal(read().definitions.asset["remove.wheel4"],true);
 assert.equal(read().definitions.asset["remove.wheel5"],true);
-console.log("PASS",keys.length,"presets, powertrain and glTF fit");
+
+// The distributed source has interleaved vertices and a translated node.
+const cube=JSON.parse(fs.readFileSync("docs/authoring/sandbox/scale.gltf"));
+const bytes=Buffer.from(cube.buffers[0].uri.split(",")[1],"base64");
+context.cube=cube;
+context.buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length);
+const part=run("inspectModel(cube,[buffer])[0]");
+assert.equal(part.box.y,.5);
+assert.equal(part.box.hx,.5);
+assert.equal(part.faces.length,12);
+assert.match(part.materials[0],/Ochre/);
+choose("helmet");
+run('$("model").value="helmet.glb";update()');
+assert.equal(read().definitions.art.source,"helmet.glb");
+assert.equal(read().definitions.art.kind,"model");
+const sandbox=run("sandboxModel()");
+assert.equal(sandbox.definitions.floor["prop.demo.model"],sandbox.id+".visual");
+assert.equal(sandbox.definitions.visual.source,"helmet.glb");
+console.log("PASS",keys.length,"presets, powertrain, glTF fit, orbit input and Sandbox export");

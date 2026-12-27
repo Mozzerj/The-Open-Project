@@ -106,6 +106,10 @@ def package(root):
             dest = folder / "Licenses" / license_file.parent.name
             dest.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(license_file, dest / "copyright")
+        for licence in ("cgltf/LICENSE.txt", "meshoptimizer/LICENSE.md"):
+            dest = folder / "Licenses" / licence
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / "third_party" / licence, dest)
         for shader in ("ridge.vert.spv", "ridge.frag.spv", "branches.frag.spv", "crowns.comp.spv"):
             shutil.copyfile(build / shader, folder / "build" / shader)
         shutil.copyfile(build / "jolt-5.3.0/LICENSE", folder / "Jolt-LICENSE.txt")

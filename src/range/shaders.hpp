@@ -351,6 +351,12 @@ void main(){
         surfaceNormal=sign(determinant(basis))*(basis*faceNormal);
     }
 #endif
+    if(kind==5 && (mode==0 || mode==1)){
+        mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
+        placed.xz=rotation*placed.xz;
+        placed=centre+variation.x*placed;
+        surfaceNormal.xz=rotation*surfaceNormal.xz;
+    }
     if(kind==50){
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
         placed.xz=rotation*placed.xz;
@@ -989,13 +995,14 @@ void main(){
     vec3 world=eye+ray/gl_FragCoord.w;
     // Track grids (13.5) encode their fractional material in compressed.x.
     bool terrainFace=((kind>=20 && kind<32) || (kind==13 && compressed.x>5.)) && surfaceNormal.y>0.;
-    vec3 groundNormal=normalize(terrainFace ? terrainNormal : surfaceNormal);
+    vec3 groundNormal=normalize((terrainFace || kind==5) ? terrainNormal : surfaceNormal);
     vec3 n=groundNormal;
     vec3 view=eye-world;
     if(!terrainFace && dot(n,view)<0.) n=-n;
     float dist=length(view);
     if(kind==15){outputColour=vec4(colour,1.);return;}
     vec3 albedo=family==0 ? surfaceColour() : colour;
+    if(kind==5 && surfaceDetail.z>.5) albedo*=texture(sheet,fract(surfaceDetail.xy)).rgb;
     vec2 p=world.xz,dx=dFdx(p),dy=dFdy(p);
     float puddle=0.;
     // Part-space UVs hold the photographed paint grain and dirt to moving parts.

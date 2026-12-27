@@ -75,6 +75,7 @@ struct SessionAssets {
     Vec turret{0,1.18f,.78f};
     struct Block { float x,y,z,w,h,d; unsigned colour; };
     std::vector<Block> blocks;
+    std::vector<model::Instance> models;
 };
 inline const SessionAssets& assets() {
     static const SessionAssets fixture{};

@@ -580,3 +580,11 @@ M08 vehicle optimisation · 26 December 2026. The owner approved the [20-stage c
 M08 hybrid decision · 26 December 2026. Approve the [six recommendations and three decisions](architecture/M08_HYBRID_REVIEW.md) for controlled experiments. Permit cheaper contact on proven smooth support, retaining detailed fallback, 100 Hz and four substeps. Compare acceleration, braking and turning within 5% while preserving gameplay outcomes, authority, save continuity and repeatability. Review [evidence](results/m08-hybrid.md) before replacing the production solver. Treat timings as provisional.
 
 M08 hybrid follow-up · 26 December 2026. The owner approved the [30-stage follow-up](results/m08-hybrid-followup.md). A damaged belt can leave the other side powered, with mobility determined by actual ground contact and resistance. Allow articulated chains subject to validated connections and shared resource budgets. Promote the hybrid automatically only after handling, persistence, multiplayer and performance checks all pass. Keep rollback available and preserve one authority across all vehicle definitions.
+
+C02 · 27 December 2026. [Models](PACKAGES.md#models) remain optional.
+Use one public glTF 2.0 source compiler and versioned TOP2 reader for
+official and mod packages, with legacy TOP1 support. Prefer automatic
+detail levels with authored overrides. Preserve named hierarchy, skin and
+clip data for later animation work. Keep transforms, material inspection and
+explicitly approved collision fits available to creators. Visual detail and
+mesh availability cannot determine simulation behaviour.

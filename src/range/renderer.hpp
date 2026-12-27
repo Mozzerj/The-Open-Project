@@ -18,7 +18,7 @@ using UInt = unsigned;
  F(void,Viewport,int,int,int,int) F(void,Enable,UInt) F(void,Disable,UInt) \
  F(void,BlendFunc,UInt,UInt) F(void,DepthMask,Byte) \
  F(void,Scissor,int,int,int,int) F(void,Clear,UInt) F(void,DrawElements,UInt,int,UInt,const void*) F(void,DrawArrays,UInt,int,int) \
- F(void,DrawArraysInstanced,UInt,int,int,int) F(void,VertexAttribDivisor,UInt,UInt) \
+ F(void,VertexAttrib3f,UInt,float,float,float) F(void,DrawArraysInstanced,UInt,int,int,int) F(void,VertexAttribDivisor,UInt,UInt) \
  F(UInt,CreateShader,UInt) F(void,ShaderSource,UInt,int,const char* const*,const int*) \
  F(void,CompileShader,UInt) F(void,GetShaderiv,UInt,UInt,int*) \
  F(void,GetShaderInfoLog,UInt,int,int*,char*) F(void,DeleteShader,UInt) \
@@ -161,6 +161,31 @@ class Renderer : private SurfaceData {
             counters.landscapeBytes+=(it->second.indexed?page->mesh.size()/6*4:page->mesh.size())*sizeof(LitVertex);
         }
         if(quadIndex) counters.landscapeBytes+=quadLimit*12;
+        BindVertexArray(vao);
+    }
+    std::vector<UInt> propTextures;
+    UInt propVao{},propBuffer{},propIndex{};
+    void drawProps(Vec origin,float slope,bool depth) {
+        if(props.empty()) return;
+        BindVertexArray(propVao);
+        for(unsigned i=0;i<props.size();i++) {
+            auto span=props[i].select(origin,slope,depth);
+            auto& p=propPoses[i];
+            VertexAttrib3f(4,p.point.x,p.point.y,p.point.z);
+            VertexAttrib3f(5,p.variation.x,p.variation.y,p.variation.z);
+            for(unsigned k=0;k<span.count;k++) {
+                auto& sub=subsets[span.first+k];
+                if(!depth && sub.image!=model::none) {
+                    ActiveTexture(0x84C1);
+                    BindTexture(texture,propTextures[sub.image]);
+                }
+                DrawElements(triangles,sub.count,0x1405,reinterpret_cast<void*>(uintptr_t(sub.first)*4));
+                counters.batch(sub.count);
+            }
+        }
+        if(!depth && !propTextures.empty()) {
+            ActiveTexture(0x84C1);BindTexture(texture,sheet);ActiveTexture(0x84C0);
+        }
         BindVertexArray(vao);
     }
     UInt program{}, vao{}, buffer{}, shadow{}, fbo{};
@@ -404,6 +429,30 @@ public:
         vertices=int(mesh.size());
         uploadSurface(std::span<const Vertex>(mesh),0x88E4);
         layout();
+        if(!assets().models.empty()) {
+            std::vector<LitVertex> v;
+            std::vector<unsigned> ix;
+            packProps(v,ix);
+            for(auto* data:propImages) {
+                ModelPixels pixels(*data);
+                GenTextures(1,&propTextures.emplace_back());
+                BindTexture(texture,propTextures.back());
+                TexImage2D(texture,0,0x8058,pixels.width,pixels.height,0,0x1908,0x1401,pixels.rgba.data());
+                GenerateMipmap(texture);
+            }
+            propImages.clear();
+            GenVertexArrays(1,&propVao);
+            BindVertexArray(propVao);
+            GenBuffers(1,&propBuffer);
+            BindBuffer(0x8892,propBuffer);
+            BufferData(0x8892,v.size()*sizeof(LitVertex),v.data(),0x88E4);
+            layout();
+            GenBuffers(1,&propIndex);
+            BindBuffer(0x8893,propIndex);
+            BufferData(0x8893,ix.size()*sizeof(unsigned),ix.data(),0x88E4);
+            BindVertexArray(vao);
+            BindBuffer(0x8892,buffer);
+        }
         if(plants) {
             auto models=prototypes(plants);
             GenVertexArrays(1,&treeVao);
@@ -488,6 +537,12 @@ public:
         DeleteBuffers(1,&bodyBuffer);
         DeleteVertexArrays(1,&actorVao);
         DeleteBuffers(1,&actorBuffer);
+        if(propVao) {
+            for(auto id:propTextures) DeleteTextures(1,&id);
+            DeleteBuffers(1,&propBuffer);
+            DeleteBuffers(1,&propIndex);
+            DeleteVertexArrays(1,&propVao);
+        }
         DeleteVertexArrays(1,&vao);
         DeleteBuffers(1,&buffer);
         DeleteProgram(program);
@@ -573,6 +628,7 @@ public:
                 Uniform1i(GetUniformLocation(program,"layer"),i);
                 Clear(depth_bit);
                 batch(triangles,0,vertices);
+                drawProps(at,1,true);
                 for(auto& [key,tile]:scenery) if(tile.use!=island::ViewUse::surround && casts(key,at,i) && tile.bounds.inSun(sx,sy,maps[i])) {
                     BindVertexArray(tile.array);
                     drawPage(tile);
@@ -666,6 +722,7 @@ public:
             Enable(depth_test);
             Uniform1i(mode,1);
             batch(triangles,0,vertices);
+            drawProps(at,.62f/zoom,false);
             for(auto& [key,tile]:scenery) {
                 if(tile.use==(radius>0 ? island::ViewUse::surround : island::ViewUse::lens)) continue;
                 float slope=.62f/zoom*(radius>0 ? (radius+2)*2/height : 1.f);

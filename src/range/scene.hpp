@@ -220,8 +220,11 @@ struct Scene : Shapes<SceneOutput> {
     }
     void place(const Structure& rows) {
         for(auto& b:rows) {
+            bool draw=visuals;
+            if(b.collisionOnly) visuals=false;
             if(b.container) container(b.x,b.y,b.z,b.colour);
             else box(b.x,b.y,b.z,b.w,b.h,b.d,b.colour,b.solid,float(b.material),Surface(b.surface));
+            visuals=draw;
         }
     }
     template<class Part>

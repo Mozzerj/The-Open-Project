@@ -1,9 +1,10 @@
 {
   "id":"sandbox", "version":"1", "requires":{"core":"1"},
   "definitions":{
+    "scale":{"kind":"model","source":"scale.gltf"},
     "fixtures":{
       "kind":"structure",
-      "place.cube":"box -5 0 3 1 1 1 11253420 1 2 0",
+      "place.cube":"collider -5 0 3 1 1 1 11253420 1 2 0",
       "place.height":"box -7 0 3 0.4 1.8 0.4 15120700 1 2 0",
       "place.low":"box -9 0 -2 4 0.9 0.25 7829626 1 2 0",
       "place.wall":"box -9 0 -6 6 2.4 0.25 9475996 1 2 0",
@@ -19,6 +20,7 @@
     },
     "floor":{
       "kind":"world","layout":"flat","seed":1,"terrain":"core.atlas","surfaces":"core.surfaces",
+      "prop.scale.model":"sandbox.scale","prop.scale.x":-5,"prop.scale.y":0,"prop.scale.z":3,
       "extent_m":500,"grid_minor_m":1,"grid_major_m":10,"obstacles":"sandbox.fixtures",
       "bank_x":12,"bank_z":-4,"bank_width_m":8,"bank_run_m":6,"bank_top_m":4,"bank_height_m":1.5
     },

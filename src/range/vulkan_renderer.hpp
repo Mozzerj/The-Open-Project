@@ -111,8 +111,11 @@ class Renderer : public FrameCommands, private SurfaceData {
         if(image.extent.width!=w || image.extent.height!=h) image.create(host,rgba,w,h);
         upload(image,data,std::size_t(w)*h*4);
     }
+    Renderer* propOwner{};
+    std::vector<Image> propTextures;
+    Buffer propMesh,propIndex,propTransforms;
     void drawBatch(Pass pass,int mode,Buffer* mesh=nullptr,uint32_t count=3,uint32_t first=0,
-                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true,bool indexed=false) {
+                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true,bool indexed=false,Buffer* index=nullptr) {
         if(!count || !instances) return;
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
@@ -122,7 +125,10 @@ class Renderer : public FrameCommands, private SurfaceData {
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
         counters.batch(count,instances);
-        if(indexed) {
+        if(index) {
+            cmd.bindIndexBuffer(*index->handle,0,vk::IndexType::eUint32);
+            cmd.drawIndexed(count,instances,first,0,instanceStart);
+        } else if(indexed) {
             cmd.bindIndexBuffer(mesh==&trees ? *treeIndex.handle : *quadIndex.handle,0,vk::IndexType::eUint16);
             cmd.drawIndexed(count,instances,0,int(first),instanceStart);
         } else cmd.draw(count,instances,first,instanceStart);
@@ -391,7 +397,18 @@ class Renderer : public FrameCommands, private SurfaceData {
         float ratio=lens ? 1.f : u.aspect;
         if(pass==Pass::solid) worldBegin();
         drawBatch(pass,mode,&fixed,vertices);
-        bool bindGround=!vertices;
+        auto& source=propOwner ? *propOwner : *this;
+        for(unsigned i=0;i<source.props.size();++i) {
+            auto& p=source.props[i];
+            if(mode && !inView(p.at-u.eye,u.forwardDir,u.rightDir,slope,ratio,p.radius)) continue;
+            auto span=p.select(u.eye,slope,!mode);
+            for(unsigned k=0;k<span.count;k++) {
+                auto& sub=source.subsets[span.first+k];
+                auto* image=mode && sub.image!=model::none ? &source.propTextures[sub.image] : nullptr;
+                drawBatch(pass,mode,&source.propMesh,sub.count,sub.first,image,1,&source.propTransforms,i,true,false,&source.propIndex);
+            }
+        }
+        bool bindGround=!vertices || !source.props.empty();
         for(auto& region:regionsToDraw) {
             Vec d=region.centre-u.eye;
             if(pass!=Pass::shadow && !inView(d,u.forwardDir,u.rightDir,slope,ratio,region.radius)) continue;
@@ -566,6 +583,21 @@ public:
     Renderer(Device* h,const Mesh& mesh,Forest plants={},Renderer* shared=nullptr):FrameCommands(*h),
         fixed(shared ? shared->fixed : fixedStore),trees(shared ? shared->trees : treesStore) {
         start();
+        propOwner=shared;
+        if(!shared && !assets().models.empty()) {
+            std::vector<LitVertex> v;
+            std::vector<unsigned> ix;
+            packProps(v,ix);
+            propTextures.resize(propImages.size());
+            for(unsigned i=0;i<propImages.size();i++) {
+                ModelPixels pixels(*propImages[i]);
+                paint(propTextures[i],pixels.width,pixels.height,pixels.rgba.data());
+            }
+            propImages.clear();
+            propMesh.upload(host,v.data(),v.size()*sizeof(LitVertex));
+            propIndex.upload(host,ix.data(),ix.size()*sizeof(unsigned),vk::BufferUsageFlagBits::eIndexBuffer);
+            propTransforms.upload(host,propPoses.data(),propPoses.size()*sizeof(ParticleSprite));
+        }
         vertices=uint32_t(mesh.size());
         grid=std::any_of(mesh.begin(),mesh.end(),[](const Vertex& v){return v.material==16 || v.material==19;});
         if(shared) {

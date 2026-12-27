@@ -24,6 +24,7 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
+    libraries += (out / ("model.obj" if windows else "model.o"),)
     if name in ("atmosphere", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
@@ -59,6 +60,10 @@ if __name__ == "__main__":
     parser.add_argument("--m07", action="store_true", help="campaign persistence and regional snow")
     parser.add_argument("--m06", action="store_true", help="ordered spatial contacts and visibility")
     args = parser.parse_args()
+    if windows:
+        run("cl", "/nologo", "/std:c++20", "/EHsc", "/bigobj", "/O2", "/c", "src/content/model.cpp", f"/Fo{out / 'model.obj'}")
+    else:
+        run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-c", "src/content/model.cpp", "-o", out/"model.o")
     if (args.m01 or args.m02 or args.m03 or args.m04 or args.m05 or args.m06 or args.m07 or args.m08) and sum(vars(args).values()) != 1:
         parser.error("Run milestone checks separately")
     if not (args.m01 or args.m03 or args.m04 or args.m05 or args.m06 or args.m07 or args.m08):
@@ -129,6 +134,7 @@ if __name__ == "__main__":
     run(build("isolation", "tests/acceptance/isolation.cpp"))
     run(build("authority", "tests/acceptance/authority.cpp"))
     run(build("disclosure", "tests/acceptance/disclosure.cpp"))
+    run(build("models", "tests/models.cpp"))
     run(build("content", "tests/content.cpp"))
     if args.island:
         run(build("island_stream", "tests/island_stream.cpp"))

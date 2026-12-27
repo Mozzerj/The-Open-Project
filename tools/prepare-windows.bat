@@ -91,7 +91,10 @@ if errorlevel 1 goto :failed
 set "TOP_STAGE=embedded mission runtime"
 call tests\build-quickjs.bat >> "%TOP_LOG%" 2>&1
 if errorlevel 1 goto :failed
-set "TOP_FLAGS=build\mission_script.obj build\quickjs-ng-0.19.0\qjs.lib build\vehicle.obj build\jolt-5.3.0\Jolt.lib /std:c++20 /EHsc /O2 /W4"
+set "TOP_STAGE=model compiler"
+cl.exe /nologo /c /std:c++20 /EHsc /O2 /bigobj src\content\model.cpp /Fobuild\model.obj >> "%TOP_LOG%" 2>&1
+if errorlevel 1 goto :failed
+set "TOP_FLAGS=build\model.obj build\mission_script.obj build\quickjs-ng-0.19.0\qjs.lib build\vehicle.obj build\jolt-5.3.0\Jolt.lib /std:c++20 /EHsc /O2 /W4"
 
 exit /b 0
 
