@@ -192,6 +192,30 @@ protected:
         cmd.clearAttachments(vk::ClearAttachment(Aspect::eDepth,0,vk::ClearDepthStencilValue(value,0)),
                              vk::ClearRect({{},size},0,1));
     }
+    // Reversed depth. Block only fully covered pixels in the primary
+    // projection. The second view restores its own padded rectangle to zero.
+    void opticDepth(float radius,bool block) {
+        float cx=size.width*.5f,cy=size.height*.5f;
+        std::array<vk::ClearRect,16> strips;
+        unsigned count=0;
+        if(block) {
+            float r=radius-2;
+            if(r<2) return;
+            int low=int(std::ceil(cy-r)),height=int(std::floor(cy+r))-low;
+            for(int i=0;i<16;++i) {
+                int y=low+height*i/16,end=low+height*(i+1)/16;
+                float dy=std::max(cy-y,end-cy);
+                int x=int(std::ceil(cx-std::sqrt(std::max(0.f,r*r-dy*dy))));
+                if(end>y && 2*x<int(size.width))
+                    strips[count++]=vk::ClearRect({{x,y},{size.width-2*x,unsigned(end-y)}},0,1);
+            }
+        } else {
+            int x=std::max(0,int(cx-radius)-1),y=std::max(0,int(cy-radius)-1);
+            strips[count++]=vk::ClearRect({{x,y},{size.width-2*x,size.height-2*y}},0,1);
+        }
+        if(count) cmd.clearAttachments(vk::ClearAttachment(Aspect::eDepth,0,
+            vk::ClearDepthStencilValue(block ? 1.f : 0.f,0)),vk::ArrayProxy<const vk::ClearRect>(count,strips.data()));
+    }
     void copyDepth() {
         endPass();
         z.change(cmd,src);

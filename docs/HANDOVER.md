@@ -1,6 +1,8 @@
 # Development handover · 27 December 2026
 
-**Meridia winter pass.** Build.bat now stages Bothnia 8. Rebuild shaders, executables and map together. See [the winter field review](results/winter-island.md) for evidence and pending checks. Use a fresh mission. Keep the reference menu until the owner approves a playable replacement.
+**Winter optics and forest.** Build.bat stages Bothnia 9. Rebuild client, shaders, server and island together. Use a new mission for the regenerated alignments and tree positions. Keep old sessions with their original executable and assets. No migration is provided. See [review and outstanding checks](results/optics-and-forest.md). Keep the separate menu pending visual sign-off. Batch the moving-camera and hardware checks with the next scheduled Windows run.
+
+**Meridia winter pass.** Bothnia 8 introduced the winter profile. Rebuild shaders, executables and map together. See [the winter field review](results/winter-island.md) for evidence and pending checks. Use a fresh mission. Keep the reference menu until the owner approves a playable replacement.
 
 **Meridia and the World editor.** Bothnia 7 introduced the public authoring layers. See [the world authoring review](results/world-authoring.md) for the authoring workflow, performance, vehicle regression and pending work. The same compiler builds mod sources. Keep version 6 with its matching build for previous locked sessions. No migration is supplied. Rebuild the engine, shaders and package together. Keep the live menu reference while evaluating the playable track. Check the initial kilometre on foot, in the BTR, through optics and on return. The tile edge contact regression has a repeatable starting route. Investigate sustained reverse separately.
 

@@ -25,6 +25,11 @@ int main(int argc,char** argv) {
     auto& climate=ground.weather;
     check(climate.layout && climate.layout->fronts.size()>=2,"Missing climate");
     auto& m=*climate.layout;
+    Lighting display;
+    display.conditions(climate);
+    check(display.foliageSnow()>=0,"Uniform snow missed the foliage fast path");
+    display.seasons.back().z=display.foliageSnow()>0 ? 0.f : 65536.f;
+    check(display.foliageSnow()<0,"Patchy snow lost its local sample");
     Calendar leap{2028,2,28,23,1};
     check(unsigned(leap.date(1).day())==29 && unsigned(leap.date(25).month())==3,"Leap day");
     Calendar year{2027,12,31,23,1};
@@ -108,4 +113,5 @@ int main(int argc,char** argv) {
     check(state.tick(scene.world,scene.collision,{}) && climate.step==121,"Live clock");
     check(state.tick(scene.world,scene.collision,{reset}) && climate.step==0 && ground.prints.empty(),"Reset");
     std::cout<<"PASS moving fronts, canopy, frost, prints, thaw, checkpoints, LAN and seasons\n";
+    return 0;
 }

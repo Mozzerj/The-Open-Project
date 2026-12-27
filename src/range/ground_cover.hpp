@@ -12,10 +12,10 @@ inline Mesh clumpModel(int form) {
     Scatter rng(form,11,302);
     int count=form==tuft ? 11 : form==shortTuft ? 4 : form==frond ? 6 : form==root ? 3 : 5;
     for(int i=0;i<count;++i) {
-        float angle=2.4f*i;
+        float angle=2.4f*i+.65f*rng.next();
         Vec d{std::cos(angle),0,std::sin(angle)},s{d.z,0,-d.x};
         if(form==grit) {
-            auto point=[](int j){float a=(j%5)*1.256637f;return Vec{.081f*std::cos(a),-.012f,.057f*std::sin(a)};};
+            auto point=[](int j){float a=(j%5)*1.256637f;return Vec{.12f*std::cos(a),-.018f,.079f*std::sin(a)};};
             out.tri(point(i),{.013f,.055f,.018f},point(i+1),rgb(0x736e65)*(.76f+.31f*rng.next()));
         } else if(form==root) {
             Vec tip=d*(.16f+.23f*rng.next());
@@ -25,11 +25,12 @@ inline Mesh clumpModel(int form) {
             bool wide=form==frond;
             auto base=d*(wide ? .02f : .11f*rng.next());
             auto end=base+d*(.08f+.15f*rng.next())+Vec{0,.11f+.17f*rng.next(),0};
-            auto side=s*(wide ? .047f : form==shortTuft ? .026f : .015f);
+            // Taper bent leaves without extra triangles or alpha textures.
+            auto side=s*(wide ? .021f : form==shortTuft ? .014f : .009f);
             if(wide) {
-                Vec mid=(base+end)*.5f+Vec{0,.06f,0};
-                out.tri(base,mid-side,end,rgb(0x59612b));
-                out.tri(base,end,mid+side,rgb(0x71793d));
+                Vec mid=(base+end)*.5f+Vec{0,.026f+.052f*rng.next(),0};
+                out.tri(base-side,base+side,mid-side,rgb(0x59612b));
+                out.tri(mid-side,base+side,end,rgb(0x71793d));
             } else out.tri(base-side,base+side,end,rgb(i%3 ? 0x747b40 : 0x908053));
         }
     }
@@ -81,7 +82,7 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
             size*=form==tuft ? .78f : .55f;
         }
         else if(rule->shade>0 || rule->edgeGrowth>0) {
-            float shade=rule->shade*(grove(a,b,43)*.7f+grove(a,b,15)*.3f);
+            float shade=rule->shade*(grove(a,b,rule->groveMetres)*.7f+grove(a,b,15)*.3f);
             auto& m=activeMap().plan.ground;
             auto road=m.routes.at(a+m.originX,b+m.originZ);
             patch*=1+rule->edgeGrowth*road.weight;

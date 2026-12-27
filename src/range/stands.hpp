@@ -63,13 +63,20 @@ inline float grove(float x,float z,float metres) {
     return std::lerp(std::lerp(tap(i,j),tap(i+1,j),x-i),
                      std::lerp(tap(i,j+1),tap(i+1,j+1),x-i),z-j);
 }
+// One continuous field across cell boundaries for mature trees, infill
+// and roadside regrowth. Zero openings preserves the old distribution.
+inline float stocking(float density,float openings) {
+    if(openings<=0) return 1;
+    return saturate((density-openings)*5.f);
+}
 inline bool stem(int x,int z,Tree& t) {
     Scatter random(x,z,127);
     float a=x+1+random.next()*6,b=z+1+random.next()*6;
     auto rule=habitat(a,b,assets().clearing,true);
     if(!rule || !rule->trees) return false;
     float density=assets().density*rule->trees;
-    float canopy=grove(a,b,43)*.7f+grove(a,b,15)*.3f;
+    float local=grove(a,b,rule->groveMetres);
+    float canopy=local*.7f+grove(a,b,15)*.3f;
     float stand=std::lerp(1.f,saturate((canopy-.24f)*3.1f)*1.35f,rule->cluster);
     // Increase stocking near a route before enforcing dry ground and clearance.
     if(rule->edgeGrowth>0) {
@@ -77,7 +84,7 @@ inline bool stem(int x,int z,Tree& t) {
         auto route=m.routes.at(a+m.originX,b+m.originZ);
         density*=1+rule->edgeGrowth*route.weight;
     }
-    if(random.next()>=density*stand) return false;
+    if(random.next()>=density*stand*stocking(local,rule->openings)) return false;
     Vec p{a,standHeight(a,b),b};
     if(!dry(p)) return false;
     float size=std::lerp(assets().minScale,assets().maxScale,random.next())*assets().scale*rule->scale;
@@ -159,9 +166,10 @@ inline StandCell grow(int i,int j) {
             if(chance>=ceiling) continue;
             auto* h=habitat(a,b,assets().clearing,true);
             if(!h || chance>=h->infill*assets().density || !h->trees) continue;
-            float canopy=.7f*grove(a,b,43)+.3f*grove(a,b,15);
+            float local=grove(a,b,h->groveMetres);
+            float canopy=.7f*local+.3f*grove(a,b,15);
             float growth=std::lerp(1.f,saturate((canopy-.16f)*2.4f),h->cluster);
-            if(chance>=h->infill*growth*assets().density || !space(a,b,2.f)) continue;
+            if(chance>=h->infill*growth*assets().density*stocking(local,h->openings) || !space(a,b,2.f)) continue;
             Vec p{a,standHeight(a,b),b};
             if(!dry(p)) continue;
             auto& mix=h->mix[3]>0 ? h->mix : assets().threshold;
@@ -194,7 +202,7 @@ inline StandCell grow(int i,int j) {
             float d=hit.distance-.5f*s.width;
             if(!s.regrowth || d<s.young || d>s.strip || (s.ditch>0 && std::abs(d-s.shoulder-2)<.55f)) continue;
             auto& h=assets().habitats[map.habitat(u,v)];
-            if(!h.trees || !h.saplings || r.next()>=s.regrowth*h.saplings*assets().density || !space(a,b,1.f)) continue;
+            if(!h.trees || !h.saplings || r.next()>=s.regrowth*h.saplings*assets().density*stocking(grove(a,b,h.groveMetres),h.openings) || !space(a,b,1.f)) continue;
             Vec p{a,standHeight(a,b),b};
             if(!dry(p)) continue;
             auto& mix=h.mix[3]>0 ? h.mix : assets().threshold;

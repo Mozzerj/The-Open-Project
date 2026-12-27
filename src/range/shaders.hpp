@@ -208,6 +208,7 @@ uniform bool woodland;
 uniform float airDensity;
 uniform float sceneExposure;
 uniform vec3 weatherMap;
+uniform float foliageSnow;
 uniform vec3 reliefDepth;
 uniform float overcast;
 uniform vec3 waves;
@@ -731,7 +732,7 @@ void main(){
     float hollow=0.;
     bool seasonal=weatherMap.z>0.;
     vec4 weatherHere=vec4(0.);
-    if(seasonal && (kind==13 || (kind>=20 && kind<32) || kind==34 || kind==35 || kind==38))
+    if(family!=2 && seasonal && (kind==13 || (kind>=20 && kind<32) || kind==34 || kind==35 || kind==38))
         weatherHere=surfaceWeather(world.xz);
     if(family==0 && (kind==13 || kind==38)){
         float snow=kind==38 ? smoothstep(.60,.90,n.y)*smoothstep(-.84,.10,world.y) : surfaceDetail.x;
@@ -806,10 +807,14 @@ void main(){
         }
     }
     bool terrain=kind>=20 && kind<32;
-    if(terrain){
+    // Use one filtered, world-anchored break line for snow and gravel.
+    float margin=0.;
+    if(family!=2 && terrain){
+        if(colour.g<0. && compressed.w>0. && dist<64.)
+            margin=(groundMap(p,dx,dy,.27,4.).r-.5)*.34*(1.-smoothstep(32.,64.,dist));
         float hold=1.+compressed.y;
         if(colour.g<0. && compressed.z<0.){
-            float d=abs(surfaceDetail.x)-1.;
+            float d=abs(surfaceDetail.x)-1.+margin;
             float shoulder=max(.1,surfaceDetail.y);
             float bank=max(0.,1.-abs(d-shoulder)/shoulder);
             hold=mix(1.+compressed.z,hold,smoothstep(-.08,shoulder,d))-.32*compressed.z*bank;
@@ -819,7 +824,7 @@ void main(){
     float loose=terrain ? max(0.,weatherHere.y-compressed.x) : 0.;
     // Deep unbroken cover hides the underlying soil. Avoid searching the
     // gravel, mud and moss layers under a visibly opaque snow surface.
-    bool blanket=terrain && loose>1.24 && n.y>.92 && colour.g>=0.;
+    bool blanket=family!=2 && terrain && loose>1.24 && n.y>.92 && colour.g>=0.;
     if(blanket){
         float grain=groundMap(p,dx,dy,.68,0.).r;
         albedo=vec3(.82,.88,.94)*(.84+.28*grain);
@@ -845,8 +850,8 @@ void main(){
         float variation=1.;
         float feather=max(.018,.55*fwidth(surfaceDetail.x));
         float width=1.+surfaceDetail.y,d=abs(surfaceDetail.x);
-        float edgeWeight=1.-smoothstep(width-feather,width+feather,d);
-        float roadWeight=1.-smoothstep(1.-feather,1.+feather,d);
+        float edgeWeight=1.-smoothstep(width-feather,width+feather,d+margin);
+        float roadWeight=1.-smoothstep(1.-feather,1.+feather,d+margin);
         vec2 uv=smoothstep(vec2(.08),vec2(.92),surfaceDetail.xy);
         if(fine>0.){
             const vec3 weights[12]=vec3[12](vec3(0),vec3(0),vec3(1,0,0),vec3(.8,0,0),
@@ -911,7 +916,10 @@ void main(){
             vec3 edge=edgeWeight>0. && roadWeight<1. ? groundMap(p,dx,dy,.39,float(layers[shoulder]))*tint[shoulder] : vec3(0.);
             albedo=mix(mix(albedo,edge,edgeWeight),road,roadWeight);
             if(hollow>0.) albedo=mix(albedo,groundMap(p,dx,dy,.52,5.),hollow*.62);
-            if(compressed.w>0.) albedo*=1.-.38*hollow*smoothstep(15.,32.,dist);
+            if(compressed.w>0.) {
+                albedo*=1.-.38*hollow*smoothstep(15.,32.,dist);
+                albedo*=mix(vec3(1.),vec3(.88,.75,.64),hollow*weatherHere.x);
+            }
             materialRoughness=mix(mix(materialRoughness,grain[shoulder],edgeWeight),grain[centre],roadWeight);
         }
         if(colour.g<2. && k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
@@ -938,7 +946,7 @@ void main(){
         albedo*=.9+.12*noise(vec2(world.x+world.z,world.y)*vec2(8,1.1));
         albedo*=.77+.23*smoothstep(0.,.5,world.y);
     }
-    if(!blanket && seasonal && (kind==13 || terrain || kind==34 || kind==35 || kind==38)){
+    if(family!=2 && !blanket && seasonal && (kind==13 || terrain || kind==34 || kind==35 || kind==38)){
         vec4 w=weatherHere;
         float level=smoothstep(.92,.999,n.y);
         // Water highlights low, level patches. A dry regional budget cannot
@@ -985,7 +993,7 @@ void main(){
         if(kind>=41){
             // The outward top surface receives snow. Its underside stays dark.
             float snow=smoothstep(.40,.76,grain.a)*(kind>=43 ? .36 : smoothstep(.16,.8,n.y));
-            if(seasonal) snow*=min(1.,surfaceWeather(world.xz).y);
+            if(seasonal) snow*=foliageSnow>=0. ? foliageSnow : min(1.,surfaceWeather(world.xz).y);
             albedo=mix(albedo,vec3(.80,.87,.91)*surfaceDetail.w,snow);
             transmission=.27*(1.-snow)*max(0.,-dot(n,sun));
             albedo*=vec3(.96,1.04,1.02);

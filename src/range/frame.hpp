@@ -78,6 +78,20 @@ struct Lighting {
     // uniform block small. These are presentation samples, never contacts.
     Vec weatherMap{},waves{0,1,0};
     std::array<Vec,24> seasons{};
+    // Only take the constant branch when every decoded snow sample
+    // agrees. Keep the full interpolation as soon as a front arrives.
+    float foliageSnow() const {
+        if(weatherMap.z<=0) return 1;
+        int value=-1;
+        for(auto sample:seasons) for(float pair:{sample.x,sample.y,sample.z}) {
+            for(int bits:{4,16}) {
+                int code=std::min(9,(int(pair)>>bits)&15);
+                if(value>=0 && code!=value) return -1;
+                value=code;
+            }
+        }
+        return value/9.f;
+    }
     void conditions(const Weather& weather) {
         if(!weather.layout) return;
         auto& m=*weather.layout;
@@ -132,5 +146,19 @@ struct RenderFrame {
     const island::Understory* understory{};
     const Soil* marks{};
     uint64_t coverRevision{};
+    // Both projections share the eye's extinction. Sample the moving
+    // front at the eye instead of snapping between weather cell centres.
+    float airDensity() const {
+        if(!scenery && assets().overcast<=0) return 0;
+        float clear=3.912f/assets().visibilityMetres;
+        if(!marks || !marks->weather.layout || !assets().stormVisibility) return clear;
+        auto& w=marks->weather;
+        auto& m=*w.layout;
+        auto eye=player.camera();
+        double t=double(w.step)/Weather::perHour;
+        WeatherLayout::Region r{eye.x+m.originX,eye.z+m.originZ,eye.y,0,0,0,0};
+        float cloud=m.sample(r,t,float(m.clock.season(t,m.peakDay)),m.diurnal(t)).cloud;
+        return std::lerp(clear,3.912f/assets().stormVisibility,cloud);
+    }
 };
 } // namespace top::range

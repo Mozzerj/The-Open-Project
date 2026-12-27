@@ -21,16 +21,30 @@ struct Patch {
     Mesh mesh;
     float error{},low=1e9f,high=-1e9f;
 };
-using Pages=std::map<PatchKey,std::shared_ptr<const Patch>>;
+// One upload per unique page. Only split terrain needs a view tag.
+// Shadows use the finer leaves and never draw an overlapping parent.
+enum class ViewUse { shared, surround, lens };
+struct Pages : std::map<PatchKey,std::shared_ptr<const Patch>> {
+    std::map<PatchKey,ViewUse> split;
+    ViewUse use(PatchKey key) const {
+        auto it=split.find(key);
+        return it==split.end() ? ViewUse::shared : it->second;
+    }
+};
 
 // Keep skirts on fallback boundaries. Equal-resolution neighbours share
 // world samples, including any wear on the seam.
-inline unsigned drawSize(const Pages& pages,PatchKey key,const Patch& page) {
+inline unsigned drawSize(const Pages& pages,PatchKey key,const Patch& page,bool surround=false) {
     unsigned count=unsigned(page.mesh.size());
     auto [x,z,w,layer]=key;
+    auto excluded=surround ? ViewUse::lens : ViewUse::surround;
+    auto neighbour=[&](PatchKey p) {
+        if(!pages.contains(p)) return false;
+        return pages.use(p)!=excluded;
+    };
     if(!layer && w>=32 && assets().regional && count>=patchVertices &&
-       pages.contains({x-w,z,w}) && pages.contains({x+w,z,w}) &&
-       pages.contains({x,z-w,w}) && pages.contains({x,z+w,w})) count-=4*patchSide*6;
+       neighbour({x-w,z,w}) && neighbour({x+w,z,w}) &&
+       neighbour({x,z-w,w}) && neighbour({x,z+w,w})) count-=4*patchSide*6;
     return count;
 }
 
@@ -249,6 +263,13 @@ struct RoadCuts {
     std::vector<Quad> quads;
     int indices[16][16]{};
     void build(PatchKey key,const SoilMap& map) {
+        // Reject a whole 32 m page if none of its road-index cells is occupied.
+        float left=key.x+map.originX,top=key.z+map.originZ;
+        bool found=false;
+        for(int z=RoadNetwork::cell(top);z<=RoadNetwork::cell(top+31);++z)
+            for(int x=RoadNetwork::cell(left);x<=RoadNetwork::cell(left+31);++x)
+                found|=map.routes.buckets.contains(RoadNetwork::key(x,z));
+        if(!found) return;
         for(int j=0;j<16;++j) for(int i=0;i<16;++i) {
             int x=key.x+2*i,z=key.z+2*j;
             auto hit=map.routes.at(x+1+map.originX,z+1+map.originZ);
@@ -545,8 +566,9 @@ public:
     uint64_t coverRevision() const {return coverVersion;}
     const Understory& understory() const {return closeCover;}
     unsigned waiting() const { return pending; }
-    const Pages& update(Vec eye,Vec forward,Vec right,float aspect,float focal,float distance,float pixels,float zoom=1.f,const Soil* soil=nullptr) {
+    const Pages& update(Vec eye,Vec forward,Vec right,float aspect,float focal,float distance,float pixels,float zoom=1.f,const Soil* soil=nullptr,float surround=0) {
         visible.clear();
+        visible.split.clear();
         if(!soil || soilEpoch!=soil->restoreEpoch) traffic.clear();
         soilEpoch=soil ? soil->restoreEpoch : 0;
         ++tick;
@@ -562,7 +584,10 @@ public:
             if(!distance || std::hypot(dx,dz)<=distance+2*edge) visible.emplace(key,page);
         }
         auto& wanted=requests.beginUse();
-        auto visit=[&](auto&& self,PatchKey p)->void {
+        const Vec up=infantry::cross(right,forward);
+        const float horizontal=.62f*aspect,sidePad=std::hypot(1.f,horizontal);
+        const float diagonal=std::hypot(.62f,horizontal)/zoom;
+        auto visit=[&](auto&& self,PatchKey p,bool lensOnly=false)->void {
             auto& item=cache.at(p);
             item.used=tick;
             auto patch=item.job.get();
@@ -575,10 +600,10 @@ public:
             // Retain nearby off-camera casters. Refine just the lens footprint
             // when PiP shares the scene with a wider view.
             if((distance>0 && range>distance) || (range>256 && (depth < -radius ||
-               std::abs(infantry::dot(d,right))>depth*.62f*aspect+radius*std::hypot(1.f,.62f*aspect) ||
-               std::abs(infantry::dot(d,infantry::cross(right,forward)))>depth*.62f+radius*1.18f))) return;
-            float lateral=std::hypot(infantry::dot(d,right),infantry::dot(d,infantry::cross(right,forward)));
-            float lens=depth>0 && lateral<radius+depth*.62f*std::hypot(1.f,aspect)/zoom ? zoom : 1.f;
+               std::abs(infantry::dot(d,right))>depth*horizontal+radius*sidePad ||
+               std::abs(infantry::dot(d,up))>depth*.62f+radius*1.18f))) return;
+            float lateral=std::hypot(infantry::dot(d,right),infantry::dot(d,up));
+            float lens=depth>0 && lateral<radius+depth*diagonal ? zoom : 1.f;
             float error=std::max(patch->error,p.width/256.f)*focal*lens/range;
             float priority=error*range/std::max(1.f,infantry::length(d-ahead)-radius);
             // Hysteresis prevents repeated switches around an LOD boundary.
@@ -600,7 +625,15 @@ public:
                 }
                 if(ready) {
                     item.refined=true;
-                    for(auto child:children(p)) self(self,child);
+                    // Preserve a normal-resolution parent only when the
+                    // additional refinement was requested by the optic.
+                    if(!lensOnly && surround>0 && lens>surround && range*threshold>=p.width &&
+                       error*surround<=pixels*threshold*lens) {
+                        visible.emplace(p,patch);
+                        visible.split.emplace(p,ViewUse::surround);
+                        lensOnly=true;
+                    }
+                    for(auto child:children(p)) self(self,child,lensOnly);
                     return;
                 }
             }
@@ -632,6 +665,7 @@ public:
                 }
             }
             visible.emplace(p,patch);
+            if(lensOnly) visible.split.emplace(p,ViewUse::lens);
         };
         for(auto p:roots) visit(visit,p);
         std::erase_if(traffic,[&](const auto& pair){return !visible.contains(pair.first);});

@@ -173,7 +173,8 @@ public:
         if(landscape) {
             float zoom=p.observing ? Player::zoom : 1+p.sightAlignment()*.55f;
             scenery=&landscape->update(p.camera(),p.gaze(),p.earAxis(),float(width)/height,
-                                      height/1.24f,assets().landscapeRange,assets().landscapePixels,zoom,soil);
+                                      height/1.24f,assets().landscapeRange,assets().landscapePixels,zoom,soil,
+                                      p.observing && pip ? 1+p.sightAlignment()*.55f : 0.f);
         }
         auto& particles=contacts.stream ? effects.update(contacts,&world.terrain,flow) : empty;
         if(soil) particles.snowfall(soil->weather,p.camera(),contacts.tick,assets().snowflakes);

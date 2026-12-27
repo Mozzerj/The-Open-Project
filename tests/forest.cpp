@@ -136,10 +136,30 @@ int main(int argc,char** argv) try {
             float zoom=p.observing?Player::zoom:1.f;
             auto deadline=ProfileClock::now()+std::chrono::seconds(45);
             do {
-                frame.scenery=&land.update(p.camera(),p.gaze(),p.earAxis(),16.f/9,720/1.24f,10000,3,zoom,&soil);
+                frame.scenery=&land.update(p.camera(),p.gaze(),p.earAxis(),16.f/9,720/1.24f,10000,3,zoom,&soil,frame.pip ? 1.f : 0.f);
                 if(ProfileClock::now()>deadline) throw std::runtime_error("Landscape did not settle");
                 if(land.waiting()) std::this_thread::sleep_for(std::chrono::milliseconds(2));
             } while(land.waiting());
+            if(frame.pip) {
+                auto& split=frame.scenery->split;
+                size_t parents=0,leaves=0;
+                for(auto [key,use]:split) {
+                    if(!frame.scenery->contains(key) || key.layer)
+                        throw std::runtime_error("Invalid split page");
+                    if(use==island::ViewUse::surround) {++parents;continue;}
+                    ++leaves;
+                    unsigned owners=0;
+                    for(auto [other,which]:split)
+                        if(which==island::ViewUse::surround && key.x>=other.x && key.z>=other.z &&
+                           key.x+key.width<=other.x+other.width && key.z+key.width<=other.z+other.width) ++owners;
+                    if(owners!=1) throw std::runtime_error("Unpaired optic leaf");
+                }
+                if(assets().regional && assets().landscapeRange>=10000 && (!parents || !leaves))
+                    throw std::runtime_error("Expected independent optic terrain");
+                std::cout<<"OPTIC parents "<<parents<<" leaves "<<leaves<<std::endl;
+            }
+            if(!frame.pip && !frame.scenery->split.empty())
+                throw std::runtime_error("Leaked optic selection");
             frame.understory=&land.understory();
             frame.coverRevision=land.coverRevision();
             frame.marks=&soil;

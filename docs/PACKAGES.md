@@ -794,6 +794,8 @@ and so on. A habitat definition supports these numeric settings.
 | --- | --- | --- |
 | stocking | 0–2 | Multiplier on tree density |
 | infill | 0–1 | Chance of a secondary tree per 4 m square before density, clustering and root clearance. Default 0 |
+| grove_m | 4–512 | Large-scale spacing of the shared canopy and shade field in metres. Default 43 |
+| openings | 0–1 | Threshold below which the grove field suppresses mature trees, secondary cohorts and verge regrowth. The next 0.2 of the field fades in. Default 0 disables suppression |
 | secondary_scale | 0.25–1.25 | Secondary tree scale relative to habitat scale. Default 0.72 |
 | size | 0.1–2 | Tree scale multiplier |
 | grass, wood | 0–4 | Understory and deadwood abundance |
@@ -895,11 +897,28 @@ The same argument form works with `mission.every`. Anonymous timers cannot resum
 
 ## Winter forests and road margins
 
-Use [Bothnia 8](authoring/bothnia/package.json) as a working example. Editing
+Use [Bothnia 9](authoring/bothnia/package.json) as a working example. Editing
 the vegetation preset changes growth without editing the baked survey. Separate
 seeds protect established trees when changing infill. Every generated stem
 uses the same solid placement in the simulation and both renderers. Setting
 forest density to zero suppresses regrowth too.
+
+For finer automatic alignment add `station_m` (12–128, default 44) and
+`lateral_m` (2–64, default 16) to the route preset. These are longitudinal
+and cross-track search intervals in metres. Limit the search to 32 offsets
+per side. Search is offline and pins endpoints and shared junctions.
+Use `search_m` of zero to follow the guide with normal smoothing. The
+manual option also disables horizontal smoothing. A worn route may add
+`bank_wave_m` (1–100 m) to vary piles of soil along the verge. This writes
+a sixth value on `route_wear`. Omit it for the original bank profile.
+Rebuild clients and servers together before using the extended record.
+
+For changing atmospheric depth, set `visibility_m` on the world and
+optionally `storm_visibility_m` (10–1,000,000 m) on the environment.
+The renderer blends extinction by front coverage at the eye and applies
+its height falloff along each ray. Both projections see the same air.
+This does not change page range, sensing, projectile travel or collisions.
+Omission keeps the clear visibility setting.
 
 Add the following five fields together to a [route preset](authoring/bothnia/routes.json).
 Distances start at the edge of the road surface. Each preset has its own mix.

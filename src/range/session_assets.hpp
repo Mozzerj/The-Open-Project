@@ -16,12 +16,12 @@ struct SessionAssets {
     std::string terrain="assets/terrain.rgb",trees="assets/trees/",survey="assets/maps/meridia.map";
     std::string vehicle="assets/vehicles/btr80.mesh";
     float overcast=0;
-    float landscapeRange=10000,landscapePixels=3,visibilityMetres=10000;
+    float landscapeRange=10000,landscapePixels=3,visibilityMetres=10000,stormVisibility=0;
     int landscapeBudget=128;
     // Habitat keys index the survey mask. All distances use world metres.
     struct Habitat {
         float trees=1,scale=1,cover=1,rocks=1,wood=1,relief=.12f;
-        float infill=0,secondaryScale=.72f;
+        float infill=0,secondaryScale=.72f,groveMetres=43,openings=0;
         float microRelief=0,clumps=1,channel=0,edgeGrowth=0,shade=0;
         bool exclusion=false;
         float stones=1,shrubs=0,saplings=0,litter=0,reeds=0,hummock=0,spacing=6,cluster=0;

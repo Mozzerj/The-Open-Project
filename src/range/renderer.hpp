@@ -113,13 +113,14 @@ class Renderer : private SurfaceData {
     int deviation{},pose{},status{},lowReady{},ignition{};
     int injuries{},anchor{},scroll{},scale{},instrument{},lens{},muzzleFlash{},muzzleDepth{};
     UInt quadIndex{};
-    struct TerrainDraw { PageBounds bounds; bool indexed{}; UInt array{},data{}; int count{}; std::weak_ptr<const island::Patch> source; };
+    struct TerrainDraw { island::ViewUse use{}; PageBounds bounds; bool indexed{}; UInt array{},data{}; int count{},wide{}; std::weak_ptr<const island::Patch> source; };
     std::map<island::PatchKey,TerrainDraw> scenery;
-    void drawPage(const TerrainDraw& tile) {
+    void drawPage(const TerrainDraw& tile,bool wide=false) {
+        int count=wide ? tile.wide : tile.count;
         if(tile.indexed) {
-            DrawElements(triangles,tile.count,0x1403,nullptr);
-            counters.batch(tile.count);
-        } else batch(triangles,0,tile.count);
+            DrawElements(triangles,count,0x1403,nullptr);
+            counters.batch(count);
+        } else batch(triangles,0,count);
     }
     void stream(const island::Pages* pages) {
         std::erase_if(scenery,[&](auto& item){
@@ -153,7 +154,9 @@ class Renderer : private SurfaceData {
                 layout();
                 counters.landscapeUpload+=staging.size()*sizeof(LitVertex);
             }
+            it->second.use=pages->use(key);
             it->second.count=int(island::drawSize(*pages,key,*page));
+            it->second.wide=pages->split.empty() ? it->second.count : int(island::drawSize(*pages,key,*page,true));
             ++counters.landscapeTiles;
             counters.landscapeBytes+=(it->second.indexed?page->mesh.size()/6*4:page->mesh.size())*sizeof(LitVertex);
         }
@@ -523,7 +526,7 @@ public:
         }
         stream(frame.scenery);
         counters.pendingTiles=frame.pending;
-        Uniform1f(GetUniformLocation(program,"airDensity"),(frame.scenery || assets().overcast>0) ? 3.912f/assets().visibilityMetres : 0);
+        Uniform1f(GetUniformLocation(program,"airDensity"),frame.airDensity());
         auto at=p.camera();
         vegetation(frame,float(width)/height,[&](int i,const Plant* data,size_t bytes) {
             BindBuffer(0x8892,treeLocations[i]);
@@ -536,6 +539,7 @@ public:
         Uniform3f(GetUniformLocation(program,"waves"),waves.x,waves.y,waves.z);
         auto depth=assets().reliefDepth;
         Uniform3f(GetUniformLocation(program,"reliefDepth"),depth.x,depth.y,depth.z);
+        Uniform1f(GetUniformLocation(program,"foliageSnow"),frame.lighting.foliageSnow());
         auto region=frame.lighting.weatherMap;
         Uniform3f(GetUniformLocation(program,"weatherMap"),region.x,region.y,region.z);
         if(region.z>0) Uniform3fv(GetUniformLocation(program,"seasonData[0]"),24,&frame.lighting.seasons[0].x);
@@ -560,7 +564,7 @@ public:
                 Uniform1i(GetUniformLocation(program,"layer"),i);
                 Clear(depth_bit);
                 batch(triangles,0,vertices);
-                for(auto& [key,tile]:scenery) if(casts(key,at,i) && tile.bounds.inSun(sx,sy,maps[i])) {
+                for(auto& [key,tile]:scenery) if(tile.use!=island::ViewUse::surround && casts(key,at,i) && tile.bounds.inSun(sx,sy,maps[i])) {
                     BindVertexArray(tile.array);
                     drawPage(tile);
                 }
@@ -623,10 +627,12 @@ public:
             Uniform1i(mode,1);
             batch(triangles,0,vertices);
             for(auto& [key,tile]:scenery) {
-                if(!tile.bounds.visible(at,look,axis,.62f/zoom,float(width)/height)) continue;
-                counters.pageTriangles[key.width ? key.layer : 3]+=tile.count/3;
+                if(tile.use==(radius>0 ? island::ViewUse::surround : island::ViewUse::lens)) continue;
+                float slope=.62f/zoom*(radius>0 ? (radius+2)*2/height : 1.f);
+                if(!tile.bounds.visible(at,look,axis,slope,radius>0 ? 1.f : float(width)/height)) continue;
+                counters.pageTriangles[key.width ? key.layer : 3]+=(radius>0 ? tile.count : tile.wide)/3;
                 BindVertexArray(tile.array);
-                drawPage(tile);
+                drawPage(tile,radius<=0);
             }
             BindVertexArray(vao);
             drawTrees(radius>0 ? -2 : -1);

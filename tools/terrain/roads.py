@@ -19,17 +19,20 @@ def resample(points, step):
     return np.stack([np.interp(t, s, col) for col in points.T], axis=1)
 
 
-def corridor(line, radius, grade, heights, forbidden):
+def corridor(line, radius, grade, heights, forbidden, station=44, lateral=16):
+    # Bound the quadratic cost per station, including creator overrides.
+    if not (12 <= station <= 128 and 2 <= lateral <= 64 and 0 <= radius < lateral*33):
+        raise ValueError("Invalid corridor spacing or more than 65 candidates")
     # Dynamic programming across successive cross sections. Straight travel
     # wins on level ground. Backtrack once instead of steering at each hill.
     if radius == 0:
         return line
-    base = resample(line, 44)
+    base = resample(line, station)
     if len(base) < 4:
         return base
     tangent = np.gradient(gaussian_filter1d(base, 2, axis=0), axis=0)
     normal = tangent[:, ::-1]*[-1, 1]/np.maximum(.001, np.linalg.norm(tangent, axis=1)[:, None])
-    offsets = np.arange(-(radius//16), radius//16+1)*16
+    offsets = np.arange(-(radius//lateral), radius//lateral+1)*lateral
     mid = len(offsets)//2
     pts = base[:, None]+normal[:, None]*offsets[None, :, None]
     h = heights(pts)
@@ -40,7 +43,7 @@ def corridor(line, radius, grade, heights, forbidden):
     for i in range(1, len(base)):
         length = np.linalg.norm(pts[i-1,:,None]-pts[i], axis=-1)
         slope = abs(h[i-1,:,None]-h[i])/np.maximum(1, length)
-        cost = (length/44 + ((offsets[:,None]-offsets)/42)**2 +
+        cost = (length/station + ((offsets[:,None]-offsets)/(station*42/44))**2 +
                 .22*(slope/grade)**2 + 25*np.maximum(0, slope/grade-1)**2)
         total = score[:,None]+cost
         parents.append(total.argmin(axis=0))
@@ -73,7 +76,8 @@ def fit(source, config, bed, water, step):
                 if min(np.diff(chain(guide))) <= 0 or not 0 < style['grade'] <= 1:
                     raise ValueError('Expected distinct route points and positive grade')
                 grade = style['grade']
-                route = corridor(guide, style['search_m'], grade, height, obstacle)
+                route = corridor(guide, style['search_m'], grade, height, obstacle,
+                                 style.get("station_m",44), style.get("lateral_m",16))
                 # Smooth horizontal curvature independently of the vertical grade.
                 # Keep common junctions pinned and reject shortcuts across water.
                 for path in (route, guide):
@@ -134,6 +138,10 @@ def write(target, folder, bed, water, step):
             if not (0<depth<=.25 and .1<=width<=2 and width<gauge and gauge+width<style['width_m']
                     and 0<=bank<=1 and 0<=grass<=1):
                 raise ValueError('Check rut depth, gauge, width, bank and encroachment')
+            if 'bank_wave_m' in style:
+                if not 1 <= style['bank_wave_m'] <= 100:
+                    raise ValueError('Bank wavelength must be 1 to 100 metres')
+                values.append(style['bank_wave_m'])
             target.write(('route_wear '+' '.join(map(str,values))+'\n').encode('ascii'))
     shore = np.asarray(Image.open(folder/'shore.png'))
     for kind, points in fit(source, config, bed, water, step):

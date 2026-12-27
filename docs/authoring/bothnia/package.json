@@ -1,12 +1,12 @@
 {
   "id": "bothnia",
-  "version": "8",
+  "version": "9",
   "requires": {"core": "1"},
   "definitions": {
     "survey": {"kind":"resource", "path":"bothnia.map"},
     "world": {"preset":"core.island_world", "survey":"bothnia.survey", "forest":"bothnia.woods",
-              "water_absorption":1.4,"foam":0.68,"ripple_rate":1.65},
-    "taiga": {"kind":"habitat", "infill":0.51, "secondary_scale":0.73, "spruce":0.84, "pine":0.11, "birch":0.04, "snag":0.01, "channel_m":0.12, "shade":0.74, "edge_growth":0.86, "micro_relief_m":0.057, "clumps":3.9, "cluster":0.95, "saplings":0.84, "shrubs":0.42, "litter":0.76, "stocking":1.25, "size":1, "grass":1.1, "rocks":0.65, "wood":1.2, "relief_m":0.27},
+              "visibility_m":4200,"water_absorption":1.4,"foam":0.68,"ripple_rate":1.65},
+    "taiga": {"kind":"habitat", "grove_m":36, "openings":0.28, "infill":0.43, "secondary_scale":0.73, "spruce":0.84, "pine":0.11, "birch":0.04, "snag":0.01, "channel_m":0.12, "shade":0.74, "edge_growth":0.86, "micro_relief_m":0.057, "clumps":3.9, "cluster":0.95, "saplings":0.84, "shrubs":0.42, "litter":0.76, "stocking":1.25, "size":1, "grass":1.1, "rocks":1.36, "wood":1.2, "relief_m":0.27},
     "ridge": {"preset":"bothnia.taiga", "infill":0.23, "stocking":0.84, "size":0.92, "rocks":2.3, "relief_m":0.31,
               "spruce":0.17, "pine":0.74, "birch":0.05, "snag":0.04},
     "fen": {"preset":"bothnia.taiga", "infill":0.025, "saplings":0.11, "shrubs":0.17, "litter":0.12, "reeds":0.83, "micro_relief_m":0.038, "clumps":3.8, "hummock_m":0.31, "spacing_m":6.5, "stocking":0.21, "size":0.68, "grass":2.4, "wood":0.55,
@@ -23,7 +23,7 @@
               "habitat.d":"bothnia.fen", "habitat.e":"bothnia.field", "habitat.f":"bothnia.clear",
               "habitat.g":"bothnia.shingle","habitat.h":"bothnia.headland","habitat.i":"bothnia.bay"},
     "maritime": {
-      "preset":"core.winter", "overcast":1, "azimuth_rad":-1.20, "exposure":1.08, "snowflakes":1800,
+      "preset":"core.winter", "overcast":1, "azimuth_rad":-1.20, "storm_visibility_m":790, "exposure":1.16, "snowflakes":1800,
       "calendar_year":2028, "calendar_month":1, "calendar_day":23,
       "weather_side":12, "warmest_day":202, "daylight_swing_h":6.5,
       "mean_c":5, "annual_c":12, "diurnal_c":4.5, "south_c":1.8, "lapse_c_m":0.0065,
@@ -43,6 +43,6 @@
     },
     "explore": {"preset":"core.island", "world":"bothnia.world", "name":"Meridia / Free Roam",
                "noclip":true, "noclip_max_multiplier":5000,
-               "environment":"bothnia.maritime", "hour":14.45, "hours_per_second":0.016666667}
+               "environment":"bothnia.maritime", "hour":14.32, "hours_per_second":0.016666667}
   }
 }

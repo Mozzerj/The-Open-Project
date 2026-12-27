@@ -48,8 +48,9 @@
     "rut_m": 0.088,
     "wheel_spacing_m": 1.96,
     "wheel_width_m": 0.5,
-    "bank_m": 0.58,
+    "bank_m": 0.58, "bank_wave_m": 15.3,
     "encroachment": 0.76,
+    "station_m": 28, "lateral_m": 8,
     "search_m": 64,
     "bend_m": 24,
     "vertical_m": 24,
@@ -70,6 +71,7 @@
     "snow_hold": 0.105
   },
   "paths": {
+    "station_m": 24, "lateral_m": 6,
     "search_m": 48,
     "bend_m": 14,
     "vertical_m": 12,
@@ -95,6 +97,7 @@
     "wheel_width_m": 0.5,
     "bank_m": 0.32,
     "encroachment": 0.29,
+    "station_m": 28, "lateral_m": 8,
     "search_m": 64,
     "bend_m": 24,
     "vertical_m": 24,

@@ -15,7 +15,7 @@ struct RoadNetwork {
         float width,shoulder,crown,blend,ditch,drain;
         int centre,edge,bank;
         float snow=1,trunks=-1,young{},regrowth{},strip{};
-        float rut{},gauge{},tyre{},verge{},grass{};
+        float rut{},gauge{},tyre{},verge{},grass{},wave{};
     };
     struct Span {int section; float x,z,y,dx,dz,rise,inv;};
     struct Sample {
@@ -57,7 +57,10 @@ struct RoadNetwork {
         if(sections.empty()) throw std::runtime_error("Missing route section for wear");
         auto& s=sections.back();
         std::string extra;
-        if(s.rut || !(row>>s.rut>>s.gauge>>s.tyre>>s.verge>>s.grass) || row>>extra ||
+        if(s.rut || !(row>>s.rut>>s.gauge>>s.tyre>>s.verge>>s.grass))
+            throw std::runtime_error("Invalid route wear");
+        row>>std::ws;
+        if((!row.eof() && (!(row>>s.wave) || !(s.wave>=1 && s.wave<=100) || row>>extra)) ||
            !(s.rut>0 && s.rut<=.25f && s.tyre>=.1f && s.tyre<=2 && s.gauge>s.tyre &&
              s.gauge+s.tyre<s.width && s.verge>=0 && s.verge<=1 && s.grass>=0 && s.grass<=1))
             throw std::runtime_error("Invalid route wear");
@@ -103,7 +106,11 @@ struct RoadNetwork {
             hit.height=p.y+t*p.rise-s.crown*distance;
             if(s.verge && bank>0) {
                 float t=std::min(1.f,bank/s.blend);
-                float rough=.72f+.21f*std::sin(x*.77f+z*.44f)+.23f*std::sin(z*1.7f-x*.23f);
+                // Long, uneven piles taper to zero at either edge. Use the
+                // same world coordinates for tyres, footsteps and terrain.
+                float rough=s.wave>0 ?
+                    .78f+.36f*std::sin((x+.34f*z)*(6.283185f/s.wave))+.25f*std::sin(z*1.7f-x*.23f) :
+                    .72f+.21f*std::sin(x*.77f+z*.44f)+.23f*std::sin(z*1.7f-x*.23f);
                 hit.height+=s.verge*rough*4*t*(1-t);
             }
             hit.column=edge<=0 ? s.centre : bank<=0 ? s.edge : -1;

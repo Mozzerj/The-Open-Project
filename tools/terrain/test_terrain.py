@@ -62,6 +62,11 @@ class TerrainTests(unittest.TestCase):
                 roads.write(out,root,bed,bed-300,16)
                 return out.getvalue()
             self.assertIn(b'route_margin 2 0.5 0.6 3 0.2',export())
+            wear = dict(rut_m=.08,wheel_spacing_m=1.8,wheel_width_m=.45,bank_m=.4,encroachment=.2)
+            self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2\n',export(**wear))
+            self.assertIn(b'route_wear 0.08 1.8 0.45 0.4 0.2 12\n',export(**wear,bank_wave_m=12))
+            with self.assertRaises(ValueError):
+                export(**wear,bank_wave_m=0)
             for change in [dict(young_clearance_m=3),dict(snow_hold=-1),dict(strip_m=9),dict(regrowth=2)]:
                 with self.assertRaises(ValueError):
                     export(**change)
@@ -74,6 +79,11 @@ class TerrainTests(unittest.TestCase):
         def clear(xy):
             return np.zeros(xy.shape[:-1])
         straight = roads.corridor(line, 240, .06, clear, clear)
+        fine = roads.corridor(line, 96, .06, hill, clear, 24, 6)
+        np.testing.assert_allclose(fine[[0,-1]], line[[0,-1]])
+        self.assertGreater(len(fine),len(straight))
+        with self.assertRaises(ValueError):
+            roads.corridor(line, 240, .06, hill, clear, 24, 2)
         bent = roads.corridor(line, 240, .06, hill, clear)
         np.testing.assert_allclose(straight[:,1], 500)
         np.testing.assert_allclose(bent[[0,-1]], line)

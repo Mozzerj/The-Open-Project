@@ -35,6 +35,23 @@ class Renderer : public FrameCommands, private SurfaceData {
     void immutable(Buffer& target,const Mesh& data,bool rigid=false) {
         if(data.empty()) return;
         prepare(std::span<const Vertex>(data));
+        if(&target==&trees) {
+            // TreeBuilder emits ABC ACD. Keep the two flat normals on B
+            // and D, the provoking vertices. Clumps can be arbitrary triangles.
+            size_t write=0;
+            for(int i=0;i<instanceGroups;++i) {
+                auto& g=groups[i];
+                size_t base=g.first;
+                g.first=int(write);
+                if(i<treeGroups && (g.count%6 || unsigned(g.count)>quadLimit*6))
+                    throw std::runtime_error("Invalid tree quad mesh");
+                for(int j=0;j<g.count;++j) {
+                    if(i<treeGroups && (j%6==3 || j%6==4)) continue;
+                    staging[write++]=staging[base+j];
+                }
+            }
+            staging.resize(write);
+        }
         if(rigid) for(auto& v:staging) v.source.pattern=v.source.pos;
         using B=vk::BufferUsageFlagBits;
         auto bytes=staging.size()*sizeof(LitVertex);
@@ -62,8 +79,8 @@ class Renderer : public FrameCommands, private SurfaceData {
         cmd.bindVertexBuffers(0,buffers,offsets);
         counters.batch(count,instances);
         if(indexed) {
-            cmd.bindIndexBuffer(*quadIndex.handle,0,vk::IndexType::eUint16);
-            cmd.drawIndexed(count,1,0,0,0);
+            cmd.bindIndexBuffer(mesh==&trees ? *treeIndex.handle : *quadIndex.handle,0,vk::IndexType::eUint16);
+            cmd.drawIndexed(count,instances,0,int(first),instanceStart);
         } else cmd.draw(count,instances,first,instanceStart);
     }
     struct Part { Buffer mesh; uint32_t count{}; };
@@ -124,8 +141,8 @@ class Renderer : public FrameCommands, private SurfaceData {
     std::vector<DrawRegion> regionsToDraw;
     // Each in-flight renderer owns its buffers. start() waits on that
     // renderer's fence before retiring pages or writing any replacement.
-    Buffer quadIndex;
-    struct PageBuffer { PageBounds bounds; Buffer mesh; bool indexed{}; uint32_t count{}; std::weak_ptr<const island::Patch> source; };
+    Buffer quadIndex,treeIndex;
+    struct PageBuffer { island::ViewUse use{}; PageBounds bounds; Buffer mesh; bool indexed{}; uint32_t count{},wide{}; std::weak_ptr<const island::Patch> source; };
     std::map<island::PatchKey,PageBuffer> scenery;
     bool sceneryChanged{};
     std::array<std::vector<PageBuffer*>,8> groundBands;
@@ -150,7 +167,11 @@ class Renderer : public FrameCommands, private SurfaceData {
                 it->second.mesh.upload(host,staging.data(),bytes);
                 counters.landscapeUpload+=bytes;
             }
+            auto use=f.scenery->use(key);
+            sceneryChanged|=it->second.use!=use;
+            it->second.use=use;
             it->second.count=island::drawSize(*f.scenery,key,*page);
+            it->second.wide=f.scenery->split.empty() ? it->second.count : island::drawSize(*f.scenery,key,*page,true);
             ++counters.landscapeTiles;
             counters.landscapeBytes+=it->second.mesh.capacity;
         }
@@ -211,12 +232,15 @@ class Renderer : public FrameCommands, private SurfaceData {
     }
     void world(Pass pass) {
         int mode=pass==Pass::shadow ? 0 : 1;
+        bool lens=mode && u.lens.z>0;
+        float slope=lens ? u.halfFovTan*(u.lens.z+2)/u.lens.y : u.halfFovTan;
+        float ratio=lens ? 1.f : u.aspect;
         if(pass==Pass::solid) worldBegin();
         drawBatch(pass,mode,&fixed,vertices);
         bool bindGround=!vertices;
         for(auto& region:regionsToDraw) {
             Vec d=region.centre-u.eye;
-            if(pass!=Pass::shadow && !inView(d,u.forwardDir,u.rightDir,u.halfFovTan,u.aspect,region.radius)) continue;
+            if(pass!=Pass::shadow && !inView(d,u.forwardDir,u.rightDir,slope,ratio,region.radius)) continue;
             float threshold=region.radius+175;
             bool coarse=pass!=Pass::shadow && region.lowCount && infantry::dot(d,d)>threshold*threshold;
             drawBatch(pass,mode,&fixed,coarse ? region.lowCount : region.count,
@@ -229,10 +253,11 @@ class Renderer : public FrameCommands, private SurfaceData {
         for(auto& band:groundBands) band.clear();
         for(auto& [key,buffer]:scenery) {
             if(pass==Pass::shadow) {
-                if(!casts(key,u.eye,u.layer) || !buffer.bounds.inSun(sx,sy,u.maps[u.layer])) continue;
+                if(buffer.use==island::ViewUse::surround || !casts(key,u.eye,u.layer) || !buffer.bounds.inSun(sx,sy,u.maps[u.layer])) continue;
             } else {
-                if(!buffer.bounds.visible(u.eye,u.forwardDir,u.rightDir,u.halfFovTan,u.aspect)) continue;
-                counters.pageTriangles[key.width ? key.layer : 3]+=buffer.count/3;
+                if(buffer.use==(lens ? island::ViewUse::surround : island::ViewUse::lens)) continue;
+                if(!buffer.bounds.visible(u.eye,u.forwardDir,u.rightDir,slope,ratio)) continue;
+                counters.pageTriangles[key.width ? key.layer : 3]+=(lens ? buffer.count : buffer.wide)/3;
                 if(!key.layer && key.width && assets().regional) {
                     auto delta=buffer.bounds.centre-u.eye;
                     float front=infantry::dot(delta,u.forwardDir)-buffer.bounds.radius;
@@ -246,7 +271,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         }
         bool bindTerrain=true;
         for(auto& band:groundBands) for(auto* tile:band) {
-            drawBatch(Pass::terrain,mode,&tile->mesh,tile->count,0,nullptr,1,nullptr,0,bindTerrain,tile->indexed);
+            drawBatch(Pass::terrain,mode,&tile->mesh,lens ? tile->count : tile->wide,0,nullptr,1,nullptr,0,bindTerrain,tile->indexed);
             bindTerrain=false;
         }
         if(pass==Pass::solid) {worldEnd();worldBegin();}
@@ -257,7 +282,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(cascade<0 && i>=treeGroups) counters.clumpTriangles+=uint64_t(g.count/3)*g.instances(cascade);
             if(!g.instances(cascade)) continue;
             drawBatch(pass==Pass::shadow ? Pass::branches : Pass::plants,mode,&trees,g.count,g.first,
-                      nullptr,g.instances(cascade),&locations[i],g.offset(cascade),bindTrees);
+                      nullptr,g.instances(cascade),&locations[i],g.offset(cascade),bindTrees,i<treeGroups);
             bindTrees=false;
         }
         if(pass==Pass::solid) worldEnd();
@@ -272,7 +297,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                 auto m=u.maps[u.layer];
                 if(std::abs(infantry::dot(tile.centre,sx)-m[0])>m[2]+radius ||
                    std::abs(infantry::dot(tile.centre,sy)-m[1])>m[2]+radius) continue;
-            } else if(!inView(tile.centre-u.eye,u.forwardDir,u.rightDir,u.halfFovTan,u.aspect,radius)) continue;
+            } else if(!inView(tile.centre-u.eye,u.forwardDir,u.rightDir,slope,ratio,radius)) continue;
             drawBatch(pass,mode,&tile.mesh,tile.count,0,nullptr,1,nullptr,0,firstTile);
             firstTile=false;
         }
@@ -355,6 +380,15 @@ public:
             else immutable(fixed,mesh);
             if(plants) immutable(trees,prototypes(plants));
         }
+        if(forest) {
+            unsigned count=0;
+            for(int i=0;i<treeGroups;++i) count=std::max(count,unsigned(groups[i].count));
+            std::vector<uint16_t> indices;
+            indices.reserve(count);
+            for(unsigned i=0;indices.size()<count;i+=4)
+                for(unsigned k:{1,2,0,3,0,2}) indices.push_back(uint16_t(i+k));
+            treeIndex.upload(host,indices.data(),indices.size()*2,vk::BufferUsageFlagBits::eIndexBuffer);
+        }
         std::array<float,16> zeros{};
         zero.upload(host,zeros.data(),sizeof(zeros));
         shadow.create(host,depth,resolution,resolution,Usage::eDepthStencilAttachment,2);
@@ -385,7 +419,7 @@ public:
         u.gridRange=grid;
         u.woodland=forest!=nullptr;
         u.overcast=assets().overcast;
-        u.airDensity=(f.scenery || u.overcast>0) ? 3.912f/assets().visibilityMetres : 0;
+        u.airDensity=f.airDensity();
         stream(f);
         u.eye=p.camera();
         vegetation(f,float(width)/height,[&](int i,const Plant* data,size_t bytes){
@@ -398,6 +432,7 @@ public:
         u.sceneExposure=f.lighting.exposure;
         u.waves=f.lighting.waves;
         u.weatherMap=f.lighting.weatherMap;
+        u.foliageSnow=f.lighting.foliageSnow();
         u.reliefDepth=assets().reliefDepth;
         for(size_t i=0;i<f.lighting.seasons.size();++i) {
             auto sample=f.lighting.seasons[i];
@@ -457,7 +492,7 @@ public:
                 }
                 drawBatch(Pass::sky,2);
                 world(Pass::solid);
-                if(clip>0) cmd.setScissor(0,vk::Rect2D({},size));
+                if(clip>0 && (fixedPreview || f.fx.soft)) cmd.setScissor(0,vk::Rect2D({},size));
             }
             if(fixedPreview) {
                 endPass();
@@ -471,11 +506,17 @@ public:
             if(f.fx.soft) copyDepth();
             if(volume) drawBatch(Pass::smoke,10);
             drawBatch(Pass::sprites,6,nullptr,6,0,nullptr,uint32_t(fx.size()));
+            if(clip>0) cmd.setScissor(0,vk::Rect2D({},size));
         };
         float diameter=float(std::min(width,height));
+        if(p.observing && f.pip) opticDepth(diameter*.40f,true);
         if(!p.observing || f.pip) view(1+p.sightAlignment()*.55f,0);
         if(p.observing) {
-            if(f.pip) clearDepth();
+            if(f.pip) {
+                // Local sleeves are drawn after the optic and expect a clean exterior.
+                if(f.local.empty()) opticDepth(diameter*.40f,false);
+                else clearDepth();
+            }
             view(Player::zoom,f.pip ? diameter*.40f : 0);
         }
         mark();

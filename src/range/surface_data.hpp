@@ -316,6 +316,16 @@ struct SurfaceData {
             if(r<=individual*individual || r>assets().canopyRange*assets().canopyRange) continue;
             farTree(t,d,assets().canopyGroup/8.f);
         }
+        // Keep small near batches front to back. Do not sort thousands
+        // of remote crowns or change either shadow list.
+        if(config.regional) for(int i=0;i<cardStart;++i) {
+            auto order=[&](std::vector<Plant>& list){
+                auto depth=[&](const Plant& p){return infantry::dot(p.point-eye,forward);};
+                if(list.size()>1) std::sort(list.begin(),list.end(),[&](auto& a,auto& b){return depth(a)<depth(b);});
+            };
+            order(groups[i].placements);
+            order(groups[i].lens);
+        }
         // The two backends upload each group only once, in draw order.
         for(auto& g:groups) {
             g.visible=int(g.placements.size());
