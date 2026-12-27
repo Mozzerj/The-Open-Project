@@ -46,8 +46,38 @@ struct SurfaceData {
     // enters these lobes. No extra camera, characters or network visibility.
     struct SkyProbe { int x{},z{}; bool valid{}; std::array<float,32> horizon{}; };
     std::array<SkyProbe,4> probes{};
-    std::array<float,32> reflectedCanopy(const RenderFrame& frame) {
-        std::array<float,32> result{};
+    // Sample the two broadest octaves of sky() once. The cloud pattern
+    // is world-fixed. Sun, overcast and roughness remain live in the shader.
+    using ReflectionStrip=std::array<float,32*4>;
+    static ReflectionStrip cloudStrip() {
+        ReflectionStrip strip{};
+        auto fract=[](float t){return t-std::floor(t);};
+        auto hash=[&](float x,float y){
+            float a=fract(.1031f*x),b=fract(.1031f*y);
+            float d=a*(b+33.33f)+b*(a+33.33f)+a*(a+33.33f);
+            return fract((a+b+2*d)*(a+d));
+        };
+        auto noise=[&](float x,float y){
+            float i=std::floor(x),j=std::floor(y),u=x-i,v=y-j;
+            u=u*u*(3-2*u); v=v*v*(3-2*v);
+            return std::lerp(std::lerp(hash(i,j),hash(i+1,j),u),
+                             std::lerp(hash(i,j+1),hash(i+1,j+1),u),v);
+        };
+        for(int k=0;k<32;++k) {
+            float z=1-std::abs(1-(k%16)/8.f),x=1-z;
+            if(k>8 && k<24) x=-x;
+            if(k>16) z=-z;
+            for(int band=0;band<2;++band) {
+                float h=band ? .63f : .17f;
+                float s=3.5f*std::sqrt((1-h*h)/(x*x+z*z))/(h+.12f);
+                strip[4*k+2+band]=.54f*noise(s*x,s*z)+.27f*noise(2.03f*s*x,2.03f*s*z)+.095f;
+            }
+        }
+        return strip;
+    }
+    ReflectionStrip reflectedCanopy(const RenderFrame& frame) {
+        static const auto cloud=cloudStrip();
+        auto result=cloud;
         if(!assets().regional || !frame.scenery || !assets().wetLook.z) return result;
         auto eye=frame.player.camera();
         float u=eye.x/24,v=eye.z/24;
@@ -93,8 +123,11 @@ struct SurfaceData {
                 });
             }
             float weight=(1-std::abs(u-a))*(1-std::abs(v-b));
-            for(int n=0;n<32;++n) result[n]+=weight*probe.horizon[n];
+            for(int n=0;n<32;++n) result[n*4]+=weight*probe.horizon[n];
         }
+        // A wider angular filter for rough mud, sharing all four probes.
+        for(int k=0;k<32;++k)
+            result[4*k+1]=.5f*result[4*k]+.25f*(result[4*((k+31)&31)]+result[4*((k+1)&31)]);
         return result;
     }
     RenderStats totals() const {

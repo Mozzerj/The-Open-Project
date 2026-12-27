@@ -58,6 +58,12 @@ int main(int argc,char** argv) {
         for(float x:{-1.f,1.f})
             check(std::abs(retained(x,z)-.12f)<.001f,"Missing wheel track");
     }
+    check(style.lipRatio==.26f,"Legacy ridge changed");
+    style.rut=0;
+    std::istringstream worn(".088 2 .56 .4 .3 15 .012 .51 .43");
+    routes.wear(worn);
+    check(style.lipRatio==.43f && routes.cut(1.45f,0)<-.015f &&
+          routes.cut(1,0)>.025f && retained(1.45f,0)==1,"Raised lip or cut missing");
     Water hollow{};
     hollow.soil=m.capacity;
     check(hollow.film(80,0,.6f).liquid==0,"Saturation created standing water");
@@ -67,15 +73,24 @@ int main(int argc,char** argv) {
     hollow.ice=hollow.pond; hollow.pond=0;
     check(hollow.film(80,0,.6f).frozen==filled.liquid && !hollow.film(80,0,.6f).liquid,"Frozen rut");
     Lighting display;
+    auto mixed=climate;
+    for(auto& cell:mixed.cells) {cell.pond=3; cell.ice=12;}
+    display.conditions(mixed);
+    for(auto row:display.seasons) {
+        check(int(row[3])==0xffffff,"Lost ice coverage during thaw");
+        for(int i=0;i<3;++i)
+            check((int(row[i])&0xf00f00)==0x800800,"Lost liquid beneath ice");
+    }
     display.conditions(climate);
     check(display.foliageSnow()>=0,"Uniform snow missed the foliage fast path");
-    display.seasons.back().z=display.foliageSnow()>0 ? 0.f : 65536.f;
+    display.seasons.back()[2]=display.foliageSnow()>0 ? 0.f : 65536.f;
     check(display.foliageSnow()<0,"Patchy snow lost its local sample");
     Calendar leap{2028,2,28,23,1};
     check(unsigned(leap.date(1).day())==29 && unsigned(leap.date(25).month())==3,"Leap day");
     Calendar year{2027,12,31,23,1};
     check(int(year.date(1).year())==2028,"New year");
     auto a=climate.air(0,0),b=climate.air(9500,18000);
+    std::cout<<"Initial C "<<a.temperature<<" pond "<<climate.at(0,0).pond<<std::endl;
     check(a.temperature!=b.temperature && a.precip!=b.precip,"No regional difference");
     auto clock=[&](int steps){return std::int64_t(std::ceil(steps*100./(Weather::perHour*m.clock.rate)));};
     auto step=[&](Soil& s,int steps){s.advanceWeather(clock(steps)); s.commit();};
@@ -126,7 +141,7 @@ int main(int argc,char** argv) {
     check(w.snow>m.initialSnow/m.snowRatio && w.frost>0,"No snowfall or ground freeze");
     Lighting light;
     light.conditions(climate);
-    check(light.weatherMap.z>0 && light.seasons[0].x>0,"Missing visual field");
+    check(light.weatherMap.z>0 && light.seasons[0][0]>0,"Missing visual field");
     Soil peer;
     peer.start(ground.area);
     lan::Packet baseline;

@@ -1,6 +1,8 @@
 # Development handover · 27 December 2026
 
-**Wheel-only snow.** Build.bat stages Bothnia 13. Use matching game, server, shaders and map with a fresh mission. Preserve older campaigns with their original builds. The road-wide treatment below has been superseded. See [checks](results/wheel-snow.md).
+**Winter ruts.** Build.bat stages Bothnia 14. Rebuild the game, shaders, map and server together. Use a fresh mission. Keep existing campaigns with the matching previous build. The shader uniform layout changed. See [comparison and pending native checks](results/winter-ruts.md). Include moving low views and repeated PiP on the next scheduled Windows run.
+
+**Wheel-only snow.** Bothnia 13 introduced wheel-only snow. Use matching game, server, shaders and map with a fresh mission. Preserve older campaigns with their original builds. The road-wide treatment below has been superseded. See [checks](results/wheel-snow.md).
 
 **Snow edges.** Bothnia 12 introduced the opt-in side treatment. Rebuild both endpoints and shaders together, then start a new mission. Retain previous campaigns with their original packages and builds. See [snow edge checks](results/snow-edges.md) for the camera loop, authoring controls and pending native checks. Include motion along both shoulders in the next scheduled Windows comparison.
 

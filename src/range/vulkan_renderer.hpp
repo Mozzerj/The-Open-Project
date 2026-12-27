@@ -466,10 +466,9 @@ public:
         u.grainStrength=assets().grainStrength;
         u.rutFill=f.marks && f.marks->weather.layout ? f.marks->weather.layout->rutFill : 0;
         auto canopySample=reflectedCanopy(f);
-        for(int n=0;n<32;++n) u.canopySky[n/4][n%4]=canopySample[n];
+        for(int n=0;n<128;++n) u.canopySky[n/4][n%4]=canopySample[n];
         for(size_t i=0;i<f.lighting.seasons.size();++i) {
-            auto sample=f.lighting.seasons[i];
-            u.seasonData[i]={sample.x,sample.y,sample.z,0};
+            u.seasonData[i]=f.lighting.seasons[i];
         }
         static_assert(sizeof(u.lampData)/sizeof(u.lampData[0])==Headlamps::capacity*3);
         u.lampCount=f.lamps.count;

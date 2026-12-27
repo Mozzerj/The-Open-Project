@@ -373,9 +373,9 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
                 for(int j=2*by;j<=2*by+2;++j) for(int i=2*bx;i<=2*bx+2;++i)
                     if(road->depth[j][i]!=0) steps=2;
             }
-            // A 12.5 cm inner grid shares every 25 cm anchor. Preserve
-            // the original outer cells at transitions to coarse pages.
-            if(fine && steps==2 && bx>0 && bx<3 && by>0 && by<3) steps=4;
+            // Refine only half-metre cells containing a cut or displaced
+            // lip. Preserve the independent 10 cm live contact lattice.
+            if(fine && steps==2) steps=4;
             Vertex grid[6][6];
             for(int j=0;j<=steps;++j) for(int i=0;i<=steps;++i)
                 grid[j][i]=sample(5*bx+i*5.f/steps,5*by+j*5.f/steps);

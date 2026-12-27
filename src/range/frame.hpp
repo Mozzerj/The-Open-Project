@@ -77,13 +77,14 @@ struct Lighting {
     // Two 12-bit samples per exact integer float keep the shared fragment
     // uniform block small. These are presentation samples, never contacts.
     Vec weatherMap{},waves{0,1,0};
-    std::array<Vec,24> seasons{};
+    // The fourth component holds six independent 4-bit ice samples.
+    std::array<std::array<float,4>,24> seasons{};
     // Only take the constant branch when every decoded snow sample
     // agrees. Keep the full interpolation as soon as a front arrives.
     float foliageSnow() const {
         if(weatherMap.z<=0) return 1;
         int value=-1;
-        for(auto sample:seasons) for(float pair:{sample.x,sample.y,sample.z}) {
+        for(auto sample:seasons) for(float pair:{sample[0],sample[1],sample[2]}) {
             for(int bits:{4,16}) {
                 int code=std::min(9,(int(pair)>>bits)&15);
                 if(value>=0 && code!=value) return -1;
@@ -102,7 +103,7 @@ struct Lighting {
             6+12*(std::abs(offset)-span*.5f)/(24-span);
         hour=12+std::copysign(duration,offset);
         weatherMap={m.originX,m.originZ,6/m.half};
-        auto code=[&](int i) {
+        auto code=[&](int i,int& ice) {
             int x=(2*(i%12)+1)*m.side/24,z=(2*(i/12)+1)*m.side/24;
             auto& w=weather.cells[z*m.side+x];
             auto nibble=[](float v){return int(saturate(v)*15+.5f);};
@@ -111,12 +112,20 @@ struct Lighting {
             // snow without enlarging the shared weather uniform.
             float mm=w.snow*m.snowRatio;
             int cover=std::min(15,int(std::min(mm*.1f,9.f)+std::max(0.f,mm-90)*.02f+.5f));
-            // Give shallow water more of the existing three bits.
-            int pool=int(std::sqrt(saturate(std::max(w.pond,w.ice)/12))*7+.5f)+(w.ice>w.pond ? 8 : 0);
+            // Separate ice from liquid so thaw never flips a whole cell
+            // between the two finishes. Both fit in the existing std140 slot.
+            int pool=nibble(std::sqrt(saturate(w.pond/12)));
+            ice|=nibble(std::sqrt(saturate(w.ice/12)))<<(4*(i%6));
             return wet+16*cover+256*pool;
         };
-        auto pair=[&](int i){return float(code(i)+4096*code(i+1));};
-        for(int i=0;i<24;++i) seasons[i]={pair(6*i),pair(6*i+2),pair(6*i+4)};
+        for(int i=0;i<24;++i) {
+            int ice=0;
+            for(int j=0;j<3;++j) {
+                int a=6*i+2*j,first=code(a,ice);
+                seasons[i][j]=float(first+4096*code(a+1,ice));
+            }
+            seasons[i][3]=float(ice);
+        }
     }
     Vec sunlight() const {
         float a=(hour-12)*infantry::pi/12;

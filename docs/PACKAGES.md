@@ -897,7 +897,7 @@ The same argument form works with `mission.every`. Anonymous timers cannot resum
 
 ## Winter forests and road margins
 
-Use [Bothnia 13](authoring/bothnia/package.json) as a working example. Editing
+Use [Bothnia 14](authoring/bothnia/package.json) as a working example. Editing
 the vegetation preset changes growth without editing the baked survey. Separate
 seeds protect established trees when changing infill. Every generated stem
 uses the same solid placement in the simulation and both renderers. Setting
@@ -920,6 +920,14 @@ six coordinates of each route span. They follow the downslope outlet
 at each station, interpolating continuously between stations. The
 section drainage still controls the ditch. Old records without these
 fields remain readable. Build both endpoints with the same compiler.
+
+After `rut_variation`, the optional `rut_lip_ratio` sets the ridge
+height as a fraction of nominal groove depth before local wear. It
+accepts 0–0.6 and defaults to 0.26 when omitted. At 0.088 m depth and
+0.43 the nominal ridge rises 37.8 mm. The compiler appends the ratio
+to `route_wear` only when supplied. A zero ratio suppresses this ridge.
+The same bed feeds contacts and rendering. Bake again after editing
+[route profiles](authoring/bothnia/routes.json).
 
 ### Surface settings
 
@@ -978,7 +986,7 @@ Use a snow hold below 1 for the road treatment. Snow depth follows the
 current climate and local compression. The slush control changes
 presentation only. This does not shift the surveyed road or clear more
 trees. Rebuild the map after editing [routes.json](authoring/bothnia/routes.json).
-Bothnia 13 leaves the optional edge trio off all roads. Use `snow_hold`
+Bothnia 14 leaves the optional edge trio off all roads. Use `snow_hold`
 of 1 to inherit surrounding snow. With a worn route you can also set
 `rut_snow_hold` (0–1) to reduce retention only in existing wheel grooves.
 The writer appends `ruts` and this value to the five margin values.
@@ -1002,3 +1010,17 @@ around each camera, default 0. Setting it to zero leaves the weather simulation
 active. The same particle list supplies the main view and optic. The graphics
 weather field quantises snow to centimetres up to 90 mm and five centimetres
 above it, saturating at 390 mm. Saved simulation data keeps its own precision.
+
+
+### Winter surface example
+
+Bothnia 14 retains the annual cycle. Its repeating western front uses
+`front.west.cooling_c` of −5 to warm the affected area by up to 5°C.
+It begins with 1.75 mm of surface water and `rut_fill` of 0.26.
+These environment choices affect gameplay. Changing `canopy_reflection`
+or `water_roughness` only changes the image. A zero canopy strength
+keeps directional sky and skips local skyline queries.
+
+Liquid and ice each use four bits per weather sample with a square-root
+curve up to 12 mm before local retention. These are display limits only.
+The seasonal field and contacts retain their full precision.

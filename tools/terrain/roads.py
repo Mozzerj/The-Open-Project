@@ -146,6 +146,8 @@ def write(target, folder, bed, water, step):
             if 'rut_snow_hold' in style:
                 limits.extend(('ruts',style['rut_snow_hold']))
             target.write(('route_margin '+' '.join(map(str,limits))+'\n').encode('ascii'))
+        if 'rut_lip_ratio' in style and ('rut_variation' not in style or not 0 <= style['rut_lip_ratio'] <= .6):
+            raise ValueError('Provide rut_variation and a rut_lip_ratio from 0 to 0.6')
         if 'rut_variation' in style and not style.get('rut_m',0):
             raise ValueError('Rut variation requires a worn route')
         if style.get('rut_m',0):
@@ -166,6 +168,8 @@ def write(target, folder, bed, water, step):
                 if 'tread_m' not in style or not 0 <= style['rut_variation'] <= 1:
                     raise ValueError('Provide tread_m and rut variation from 0 to 1')
                 values.append(style['rut_variation'])
+                if 'rut_lip_ratio' in style:
+                    values.append(style['rut_lip_ratio'])
             target.write(('route_wear '+' '.join(map(str,values))+'\n').encode('ascii'))
     shore = np.asarray(Image.open(folder/'shore.png'))
     for kind, points in fit(source, config, bed, water, step):

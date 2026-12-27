@@ -43,7 +43,8 @@ int main(int argc,char** argv) try {
     // physical weather. This comparison never changes the published mission.
     std::string_view mode=argc>3 ? argv[3] : "";
     bool matched=mode=="matched" || mode=="matched-diagnostic";
-    bool edges=mode=="edges";
+    bool films=mode=="films";
+    bool edges=mode=="edges" || films;
     bool published=edges || mode=="survey" || mode=="published" || mode=="published-diagnostic";
     Lighting sky{15};
     if(matched) {
@@ -101,7 +102,18 @@ int main(int argc,char** argv) try {
         // Revisit the same bank after crossing pages and rotating the eye.
         // Select the milder track from authored spans so mods can run this too.
         if(edges) views={"edge","step","turnback","maintained","again"};
+        if(films) views={"dry","frozen","mixed","wet","drained"};
         for(auto& label:views) {
+            if(films) {
+                // Hold all geometry, illumination and snow fixed. Only
+                // vary the phase and supply in this isolated test scene.
+                for(auto& cell:soil.weather.cells) {
+                    cell.pond=label=="wet" ? 4.f : label=="mixed" ? 2.f : 0.f;
+                    cell.ice=label=="frozen" ? 4.f : label=="mixed" ? 2.f : 0.f;
+                }
+                frame.lighting=sky;
+                frame.lighting.conditions(soil.weather);
+            }
             if(edges) {
                 float x=0,z=label=="step" ? -5.f : 0;
                 p.yaw=label=="turnback" ? 0.f : infantry::pi;

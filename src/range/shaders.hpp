@@ -228,18 +228,18 @@ uniform vec3 reliefDepth;
 uniform vec3 wetLook;
 uniform float rutFill;
 uniform float grainStrength;
-uniform vec4 canopySky[8];
+uniform vec4 canopySky[32];
 uniform float overcast;
 uniform vec3 waves;
-uniform vec3 seasonData[24];
+uniform vec4 seasonData[24];
 vec4 seasonSample(ivec2 cell) {
     int i=cell.y*12+cell.x;
     int v=(int(seasonData[i/6][(i/2)%3])>>(12*(i%2)))&4095;
-    float pool=float((v>>8)&7)/7.;
-    pool*=pool;
+    float pool=float(v>>8)/15.;
+    float ice=float((int(seasonData[i/6].w)>>(4*(i%6)))&15)/15.;
     float code=float((v>>4)&15);
     float depth=(code+4.*max(0.,code-9.))/9.;
-    return vec4(float(v&15)/15.,depth,v>=2048?0.:pool,v>=2048?pool:0.);
+    return vec4(float(v&15)/15.,depth,pool*pool,ice*ice);
 }
 vec4 surfaceWeather(vec2 worldXZ) {
     vec2 p=clamp((worldXZ+weatherMap.xy)*weatherMap.z+5.5,vec2(0.),vec2(10.9999));
@@ -922,7 +922,11 @@ void main(){
                 w=mix(w,weights[id/16],edgeWeight);
                 w=mix(w,weights[id%16],roadWeight);
             }
-            w=mix(w,vec3(0,0,1),smoothstep(.04,.7,loose));
+            // A worn groove exposes mud even on a gravel route. Use the
+            // same relief search, including where live wheels cut the bed.
+            float cut=smoothstep(3.,32.,filmDetail.x);
+            w=mix(w,vec3(0,1,0),cut);
+            w=mix(w,vec3(0,0,1),smoothstep(.04,.7,loose)*(1.-cut));
             float depth=dot(w,reliefDepth)*(1.-clamp(weatherHere.w,0.,1.));
             if(depth>.0001){
                 float layer=w.z>.5 ? 9. : w.y>.5 ? 10. : 11.;
@@ -990,7 +994,9 @@ void main(){
                 float damp=clamp(grainStrength*weatherHere.x*fine*roadWeight*(1.25-mud.r),0.,1.);
                 gritHeight=fine*min(grainStrength,1.)*(mud.r-.28);
                 float amount=bedBlend(clamp(max(.80*hollow,damp),0.,1.),-clods-gritHeight);
-                albedo=mix(albedo,mud*(1.04+.56*clods),amount);
+                // Keep raised aggregate visible through the softer soil.
+                float grit=smoothstep(.05,.24,gritHeight+clods);
+                albedo=mix(albedo,mud*(1.04+.56*clods),amount*(1.-.46*grit));
             }
             if(compressed.w>0. && rutFill<=0.) {
                 albedo*=1.-.38*hollow*smoothstep(15.,32.,dist);
@@ -1033,7 +1039,7 @@ void main(){
         float basin=(kind==13 || kind==35) ? surfaceDetail.y : 0.;
         float relief=w.z>0. || w.y>0. ? groundMap(p,dx,dy,.27,4.).r : 0.;
         float pooled=level*w.z*smoothstep(.26,.68,.67-relief+basin*.57);
-        if(terrain && rutFill>0.) {
+        if(terrain && rutFill>0. && w.z+w.w>0.) {
             float supply=(w.z+w.w)*12.;
             float gain=max(0.,1.-filmDetail.y);
             float held=filmDetail.x*rutFill*min(1.,supply*gain*.25);
@@ -1041,11 +1047,15 @@ void main(){
             float liquid=w.z*12.*scale;
             // Submerge the micro-relief progressively as a rut fills.
             float sill=max(.6,3.8+(relief-.45)*19.+clods*21.+gritHeight*16.);
-            float surface=smoothstep(sill,sill+5.,liquid);
-            pooled=level*surface;
+            // A pool covers the low grains before its banks. Give a
+            // shallow film a narrow transition without wetting dry soil.
+            float surface=smoothstep(0.,3.5,liquid-sill);
+            float floorWeight=smoothstep(4.,42.,filmDetail.x);
+            float basinLevel=smoothstep(.92,.996,abs(surfaceNormal.y));
+            pooled=mix(level,basinLevel,floorWeight)*surface;
             w.w=clamp(w.w*scale*2.4,0.,1.);
             hollow=max(hollow,smoothstep(6.,48.,filmDetail.x));
-        } else pooled=max(pooled,hollow*level*clamp(w.x*.76+w.z,0.,1.));
+        } else if(!terrain || rutFill<=0.) pooled=max(pooled,hollow*level*clamp(w.x*.76+w.z,0.,1.));
         float printDepth=(kind==13 || kind==35) ? surfaceDetail.x : (kind>=20 && kind<32 ? compressed.x : 0.);
         float exposed=w.y-printDepth-.72*hollow+.56*(.45-relief);
         // Broken snow at the road edge uses the same world-fixed grain as
@@ -1062,11 +1072,16 @@ void main(){
         float dampness=terrain && rutFill>0. ? max(w.x,.85*pooled) : w.x;
         albedo*=max(.12,1.-wetLook.x*dampness-(terrain && rutFill>0. ? 0. : .15*pooled));
         if(terrain && rutFill>0.) {
-            materialRoughness=mix(materialRoughness,.48,w.x*.64);
+            // Saturated groove walls keep their shape and a rough sheen
+            // even where they sit above a local pool.
+            float sheen=w.x*hollow;
+            materialRoughness=mix(materialRoughness,.48-.18*sheen,w.x);
+            puddle=max(puddle,.38*sheen);
             // Retain the uneven banks. Only submerged grains lose relief.
-            n=normalize(mix(n,vec3(0,1,0),.84*pooled*(1.-snow)));
+            float film=pooled*(1.-snow);
+            n=normalize(mix(n,vec3(0,1,0),film*(.63+.27*film)));
         }
-        albedo=mix(albedo,vec3(.50,.62,.72),level*w.w*.72);
+        albedo=mix(albedo,vec3(.50,.62,.72),level*w.w*.72*(1.-pooled));
         vec3 frost=vec3(.82,.88,.94)*(.88+.17*albedo.r);
         if(snow>0. && dist<46.) frost*=.86+.28*groundMap(p,dx,dy,.68,0.).r;
         // Mud stains the fringe of melting or compressed snow. Deep
@@ -1144,28 +1159,48 @@ void main(){
     if(kind==7) c=vec3(1.,.99,.91);
     if(puddle>0.){
         vec3 v=normalize(view);
-        vec3 water=normalize(mix(n,vec3(0,1,0),kind==39 ? .12 : terrain ? .76 : .94));
+        // Terrain normals already flatten with immersion. A second
+        // flatten here would turn wet grains into a uniform mirror.
+        vec3 water=terrain ? n : normalize(mix(n,vec3(0,1,0),kind==39 ? .12 : .94));
         float grazing=1.-clamp(dot(v,water),0.,1.);
         float fresnel=.045+.78*grazing*grazing*grazing*grazing*grazing;
         vec3 ray=reflect(-v,water);
-        // The rough film integrates a broad patch of sky. Reuse diffuse
-        // irradiance instead of evaluating three cloud octaves again.
-        // Direct solar glints already pass through the shadowed GGX term.
-        vec3 reflected=terrain ? mix(horizon(),ambient,clamp(ray.y*1.6,0.,1.)) : sky(ray);
-        if(terrain && wetLook.z>0. && abs(ray.y)<.999){
-            // Interpolate the 32 cached directions without
-            // a per-fragment inverse trigonometric operation.
-            float a=8.*abs(ray.z)/(abs(ray.x)+abs(ray.z));
+        vec3 reflected;
+        if(!terrain) reflected=sky(ray);
+        else {
+            // Two adjacent directions cover the sky and the local skyline.
+            // No sun disc here: direct GGX already receives shadowed light.
+            float a=8.*abs(ray.z)/max(.0001,abs(ray.x)+abs(ray.z));
             if(ray.x<0.) a=16.-a;
             if(ray.z<0.) a=32.-a;
-            int k=int(a)&31,j=(k+1)&31;
-            float edge=mix(canopySky[k/4][k%4],canopySky[j/4][j%4],fract(a));
-            float blur=.035+.34*materialRoughness;
+            int k=int(a)&31;
+            vec4 strip=mix(canopySky[k],canopySky[(k+1)&31],fract(a));
+            float rough=materialRoughness;
+            // Reuse the altitude falloff for air and the narrow cloud
+            // horizon. A rational fit avoids two exponentials per glint.
+            float h=max(0.,ray.y);
+            float haze=1./(1.+h*(4.+h*(8.+18.*h)));
+            float low=haze*haze;
+            float cloud=mix(strip.z,strip.w,smoothstep(.17,.63,h));
+            cloud=mix(cloud,.5,smoothstep(.64,1.,h));
+            float mu=dot(ray,sun);
+            float glow=max(0.,mu);
+            glow*=glow; glow*=glow; glow*=glow; glow*=glow;
+            vec3 rim=horizon();
+            vec3 deck=mix(vec3(.17,.21,.285)*(.12+2.2*cloud*cloud),rim,low);
+            deck+=vec3(.48,.25,.11)*glow*low*(1.4-cloud);
+            float cloudCover=overcast*smoothstep(-.03,.11,sun.y);
+            reflected=deck;
+            if(cloudCover<1.){
+                vec3 air=mix(zenith()*(.75+.75*mu*mu),rim,haze);
+                reflected=mix(air,deck,cloudCover);
+            }
+            float edge=mix(strip.x,strip.y,rough);
+            float blur=.012+.24*rough;
             float mask=smoothstep(.01,.12,edge)*(1.-smoothstep(edge-blur,edge+blur,ray.y));
-            reflected=mix(reflected,ambient*vec3(.23,.30,.27),mask*wetLook.z);
+            reflected=mix(reflected,ambient*vec3(.18,.26,.22),mask*wetLook.z);
+            reflected=mix(reflected,ambient,rough*rough);
         }
-        // Broader wet soil highlights fade into the diffuse sky.
-        if(terrain) reflected=mix(reflected,ambient,.65*materialRoughness);
         c=mix(c,reflected,puddle*fresnel);
     }
     if(kind==37) c=mix(c,sky(reflect(-normalize(view),n)),.28);

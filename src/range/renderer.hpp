@@ -542,13 +542,13 @@ public:
         Uniform1f(GetUniformLocation(program,"grainStrength"),assets().grainStrength);
         Uniform1f(GetUniformLocation(program,"rutFill"),frame.marks && frame.marks->weather.layout ? frame.marks->weather.layout->rutFill : 0);
         auto canopySample=reflectedCanopy(frame);
-        Uniform4fv(GetUniformLocation(program,"canopySky[0]"),8,canopySample.data());
+        Uniform4fv(GetUniformLocation(program,"canopySky[0]"),32,canopySample.data());
         auto depth=assets().reliefDepth;
         Uniform3f(GetUniformLocation(program,"reliefDepth"),depth.x,depth.y,depth.z);
         Uniform1f(GetUniformLocation(program,"foliageSnow"),frame.lighting.foliageSnow());
         auto region=frame.lighting.weatherMap;
         Uniform3f(GetUniformLocation(program,"weatherMap"),region.x,region.y,region.z);
-        if(region.z>0) Uniform3fv(GetUniformLocation(program,"seasonData[0]"),24,&frame.lighting.seasons[0].x);
+        if(region.z>0) Uniform4fv(GetUniformLocation(program,"seasonData[0]"),24,frame.lighting.seasons[0].data());
         Uniform3f(GetUniformLocation(program,"sun"),sun.x,sun.y,sun.z);
         Uniform1i(GetUniformLocation(program,"lampCount"),frame.lamps.count);
         if(frame.lamps.count) Uniform3fv(GetUniformLocation(program,"lampData[0]"),

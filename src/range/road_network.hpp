@@ -15,7 +15,7 @@ struct RoadNetwork {
         float width,shoulder,crown,blend,ditch,drain;
         int centre,edge,bank;
         float snow=1,trunks=-1,young{},regrowth{},strip{};
-        float rut{},gauge{},tyre{},verge{},grass{},wave{},tread{},variation{};
+        float rut{},gauge{},tyre{},verge{},grass{},wave{},tread{},variation{},lipRatio=.26f;
         float snowEdge{},snowFrequency{},slush{},rutSnow=1;
         // Sample in survey metres. Oblique waves spaced across the road
         // give opposite banks distinct profiles without a route-side seam.
@@ -90,8 +90,11 @@ struct RoadNetwork {
             if(!row.eof() && (!(row>>s.tread) || !(s.tread>=0 && s.tread<=.03f)))
                 throw std::runtime_error("Invalid tread relief");
             row>>std::ws;
-            if(!row.eof() && (!(row>>s.variation) || !(s.variation>=0 && s.variation<=1) || row>>extra))
+            if(!row.eof() && (!(row>>s.variation) || !(s.variation>=0 && s.variation<=1)))
                 throw std::runtime_error("Invalid rut variation");
+            row>>std::ws;
+            if(!row.eof() && (!(row>>s.lipRatio) || !(s.lipRatio>=0 && s.lipRatio<=.6f) || row>>extra))
+                throw std::runtime_error("Invalid rut lip ratio");
         }
         if(!(s.rut>0 && s.rut<=.25f && s.tyre>=.1f && s.tyre<=2 && s.gauge>s.tyre &&
              s.gauge+s.tyre<s.width && s.verge>=0 && s.verge<=1 && s.grass>=0 && s.grass<=1))
@@ -184,7 +187,7 @@ struct RoadNetwork {
         float track=std::max(0.f,1-2.25f*d*d);
         float lip=std::max(0.f,1-3*std::abs(d-.81f));
         float pressure=.76f+.18f*std::sin(x*.31f-z*.54f)+.12f*std::sin(z*2.6f+x*1.7f);
-        float depth=s.rut*(track*pressure-.26f*lip);
+        float depth=s.rut*(track*pressure-s.lipRatio*lip);
         // Continuous across survey spans. Taper the broken ridges to the
         // rut edges so authored relief never changes a neighbouring road.
         if(s.tread && track>0)
