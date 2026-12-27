@@ -76,6 +76,15 @@ struct SessionAssets {
     struct Block { float x,y,z,w,h,d; unsigned colour; };
     std::vector<Block> blocks;
     std::vector<model::Instance> models;
+    model::Instance wearer;
+    struct JointMap {
+        struct Link {unsigned role;};
+        // Most assets already use character space. Only retain non-identity corrections.
+        struct Correction {unsigned joint; model::Matrix bind;};
+        std::vector<Correction> corrections;
+        std::array<Vec,15> anchors{};
+        std::vector<Link> joints;
+    } skeleton;
 };
 inline const SessionAssets& assets() {
     static const SessionAssets fixture{};

@@ -124,6 +124,11 @@ inline Mesh looseModel(Item item) {
     }
     return std::move(m.part.mesh);
 }
+// An authored rigid item replaces its corresponding integrated clothing layer.
+inline bool separateGear(const Inventory& kit,int id) {
+    auto def=kit.record(id);
+    return def && !def->model.empty();
+}
 inline const Mesh& gearModel(Item item,const Inventory& kit,int id=-1) {
     if(id<0 && item==Item::rifle) id=kit.primary();
     if(auto def=kit.record(id);def && !def->model.empty()) {

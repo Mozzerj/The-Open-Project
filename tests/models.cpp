@@ -104,7 +104,7 @@ int main(){
     assert(sampleChannel(movement,1)[0]==1.25f);
     assert(blend({0,0,0,1},{0,0,0,-1},.5f,true)[3]==1);
     Recipe soldier{};
-    soldier.files[0]="docs/authoring/sandbox/woodland.glb";
+    soldier.files[0]="assets/characters/woodland.glb";
     Instance preview{};
     preview.asset=compile(soldier,dir).asset;
     auto& body=*preview.asset;

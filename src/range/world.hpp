@@ -2,6 +2,7 @@
 // It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
 #include "bindings.hpp"
+#include "animation.hpp"
 #include "physical_objects.hpp"
 #include "mission_script.hpp"
 #include "traversal.hpp"
@@ -387,6 +388,8 @@ struct World {
         Vec motion{};
         if (p.grounded && distance>0) {
             float cycle=crawling ? .84f : running ? 2.55f : (k&crouch) ? 1.12f : 1.72f;
+            auto& gait=infantry::person().gait;
+            if(gait.enabled) cycle=gait.sample(gait.cycle,distance*100,infantry::ease((1.68f-p.eye)/.63f),infantry::ease((1.05f-p.eye)/.63f));
             if(!crawling) cycle*=.65f+.35f*limits.support();
             float last=p.stride;
             p.stride=std::fmod(p.stride+distance/cycle,1.f);

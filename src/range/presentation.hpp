@@ -26,7 +26,8 @@ class Presentation {
     std::uint64_t lastWorld{},lastRevision{};
     std::vector<infantry::BodyVertex> actors,local;
     std::uint64_t revision{};
-    std::size_t bodyVertices{};
+    std::size_t bodyVertices{},bodyCount{};
+    std::vector<Dressed> characters;
     Inventory lastKit;
     Objects lastObjects;
     SoilView soilView;
@@ -84,21 +85,26 @@ public:
         auto beginPrepare=profileStart();
         const Vec eye=p.camera();
         bool present=!view.bodies.empty();
-        bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || !bodyVertices :
-                               bodyVertices!=0;
+        bool changed=present ? view.world!=lastWorld || view.revision!=lastRevision || bodyCount!=view.bodies.size() :
+                               bodyCount!=0;
         // A stationary pickup should not invalidate a frozen actor buffer.
         static const Inventory emptyKit(true);
         const auto& current=kit ? *kit : emptyKit;
         bool gearChanged=!current.sameGround(lastKit);
+        bool skinned=bool(assets().wearer.asset);
+        characters.clear();
+        if(skinned) for(const auto& actor:view.bodies)
+            characters.push_back({actor.joints,outfit(actor.kit,current),0});
         if(changed) {
             actors.clear();
             for(const auto& actor:view.bodies) {
                 const auto& model=actor.role==infantry::Role::patrol ? patrol : guard;
-                soldierModel(actors,model,actor,current,body.undershirt);
+                soldierModel(actors,model,actor,current,body.undershirt,skinned);
             }
             lastWorld=view.world;
             lastRevision=view.revision;
             bodyVertices=actors.size();
+            bodyCount=view.bodies.size();
         }
         bool moved=!std::equal(objects.begin(),objects.end(),lastObjects.begin(),lastObjects.end());
         bool nextDistant=vehicle && vehicle->spec().walkable && !p.observing && p.aim<.1f &&
@@ -208,7 +214,13 @@ public:
                 distance=-1;
         }
         local.clear();
-        int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit) : 0;
+        if(skinned && showBody && !p.observing) {
+            auto layers=kit ? outfit(infantry::Kit::read(*kit,Store::player),*kit) : model::dressed;
+            unsigned hidden=model::head|model::helmet|model::glasses;
+            if(p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && p.physical.hands()==2) hidden|=model::hands;
+            characters.push_back({infantry::worldPose(p,world,gun.reload,gun.fittings),layers,hidden});
+        }
+        int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit,skinned) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;
         EffectFrame empty;
         Headlamps lamps;
@@ -256,7 +268,7 @@ public:
                        Vertices(actors),local,revision,lower,
                        particles,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0,
                        landscape ? &landscape->understory() : nullptr,soil,
-                       landscape ? landscape->coverRevision() : 0,rigidRevision,contacts.tick},width,height);
+                       landscape ? landscape->coverRevision() : 0,rigidRevision,contacts.tick,characters},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {

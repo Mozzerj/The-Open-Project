@@ -112,7 +112,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         upload(image,data,std::size_t(w)*h*4);
     }
     Renderer* propOwner{};
-    std::vector<Image> propTextures,jointImages;
+    std::vector<Image> propTextures,jointImages,liveImages;
     Buffer propMesh,propIndex,propTransforms;
     void drawBatch(Pass pass,int mode,Buffer* mesh=nullptr,uint32_t count=3,uint32_t first=0,
                    Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true,bool indexed=false,Buffer* index=nullptr,Image* joints=nullptr) {
@@ -398,16 +398,44 @@ class Renderer : public FrameCommands, private SurfaceData {
         if(pass==Pass::solid) worldBegin();
         drawBatch(pass,mode,&fixed,vertices);
         auto& source=propOwner ? *propOwner : *this;
-        for(unsigned i=0;i<source.props.size();++i) {
-            auto& p=source.props[i];
+        // Uniforms are constant through this pass. Only a texture or
+        // joint page change needs another descriptor binding.
+        Image *lastImage=nullptr,*lastJoints=nullptr;
+        bool firstProp=true;
+        auto fixedCount=unsigned(palettes.size());
+        for(unsigned i=0;i<fixedCount+subjects.size();++i) {
+            bool live=i>=fixedCount;
+            unsigned id=i-fixedCount;
+            auto p=source.props[live?fixedCount:i];
+            auto& instance=live ? assets().wearer : assets().models[i];
+            unsigned layers=model::dressed;
+            if(live) {
+                auto& wearer=subjects[id];
+                p.at=wearer.joints.pelvis.o;
+                layers=wearer.layers & ~(mode ? wearer.hidden : 0u);
+            }
             if(mode && !inView(p.at-u.eye,u.forwardDir,u.rightDir,slope,ratio,p.radius)) continue;
             auto span=p.select(u.eye,slope,!mode);
-            for(unsigned k=0;k<span.count;k++) {
-                auto& sub=source.subsets[span.first+k];
-                auto* image=mode && sub.image!=model::none ? &source.propTextures[sub.image] : nullptr;
-                drawBatch(pass,mode,&source.propMesh,sub.count,sub.first,image,1,&source.propTransforms,i,true,false,&source.propIndex,
-                          palettes[i].rows.empty() ? nullptr : &jointImages[i]);
+            unsigned copies=1;
+            if(live) while(id+copies<subjects.size() && (id+copies)%pageSize) {
+                auto& next=subjects[id+copies];
+                if((next.layers & ~(mode ? next.hidden : 0u))!=layers) break;
+                p.at=next.joints.pelvis.o;
+                if(mode && !inView(p.at-u.eye,u.forwardDir,u.rightDir,slope,ratio,p.radius)) break;
+                if(p.select(u.eye,slope,!mode).first!=span.first) break;
+                ++copies;
             }
+            source.drawLayers(span,instance,layers,[&](auto sub){
+                auto* image=mode && sub.image!=model::none ? &source.propTextures[sub.image] : nullptr;
+                auto* joints=live ? &liveImages[id/pageSize] : palettes[i].rows.empty() ? nullptr : &jointImages[i];
+                bool bind=firstProp || lastImage!=image || lastJoints!=joints;
+                drawBatch(pass,mode,&source.propMesh,sub.count,sub.first,image,copies,&source.propTransforms,
+                          live ? fixedCount+id%pageSize : i,bind,false,&source.propIndex,joints);
+                firstProp=false;
+                lastImage=image;
+                lastJoints=joints;
+            });
+            i+=copies-1;
         }
         bool bindGround=!vertices || !source.props.empty();
         for(auto& region:regionsToDraw) {
@@ -515,7 +543,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             revision=f.actorRevision;
             geometry(actors,f.actors);
         }
-        changed|=rigidMoved;
+        changed|=rigidMoved || skinChanged;
         changed|=ground(f);
         for(int i=0;i<2;++i) u.maps[i]=maps[i];
         mark();
@@ -589,7 +617,7 @@ public:
         jointImages.resize(palettes.size());
         for(unsigned i=0;i<palettes.size();i++) if(!palettes[i].rows.empty())
             jointImages[i].create(host,Format::eR32G32B32A32Sfloat,3,uint32_t(palettes[i].rows.size()));
-        if(!shared && !assets().models.empty()) {
+        if(!shared && (!assets().models.empty() || assets().wearer.asset)) {
             std::vector<LitVertex> v;
             std::vector<unsigned> ix;
             packProps(v,ix);
@@ -668,9 +696,18 @@ public:
         };
         vegetation(f,float(width)/height,collect);
         start();
+        animate(f.characters,[&](unsigned page,unsigned w,unsigned h,const void* data){
+            if(page>=liveImages.size()) liveImages.resize(page+1);
+            auto& image=liveImages[page];
+            if(image.extent.height!=h) image.create(host,Format::eR32G32B32A32Sfloat,w,h);
+            upload(image,data,size_t(w)*h*16);
+        });
         for(unsigned i=0;i<palettes.size();i++) {
             auto& p=palettes[i];
-            if(p.evaluate(double(f.animationTick)*.01)) upload(jointImages[i],p.rows.data(),p.rows.size()*sizeof(model::Rows));
+            if(p.evaluate(double(f.animationTick)*.01)) {
+                skinChanged=true;
+                upload(jointImages[i],p.rows.data(),p.rows.size()*sizeof(model::Rows));
+            }
         }
         // Large modded surveys must never truncate plants to a device limit.
         if(crowns && std::any_of(farRoots.begin(),farRoots.end(),[&](auto& v){return v.size()>64*crowns->maxBatches;})) {

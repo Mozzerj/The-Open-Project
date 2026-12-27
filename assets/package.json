@@ -1363,7 +1363,13 @@
       "supply.light": "core.light_helmet",
       "actor.1.helmet": "core.light_helmet"
     },
+    "woodland": {"kind":"model","source":"characters/woodland.glb"},
     "human": {
+      "model":"core.woodland","build_scale":1,"head_style":"mask",
+      "wear.smock":"uniform","wear.undersuit":"base","wear.fatigues":"field",
+      "wear.carrier":"vest","wear.ruck":"pack","wear.hands":"hands",
+      "wear.mask":"head","wear.hood":"head","wear.helmet":"helmet",
+      "wear.radio":"radio","wear.glasses":"glasses",
       "kind": "character",
       "body_kg": 79, "boot_length_m": 0.275, "boot_width_m": 0.12,
       "name": "Infantry",
@@ -1372,6 +1378,16 @@
       "motion": "core.walk"
     },
     "human_rig": {
+      "bone.hips":"pelvis","bone.chest":"chest","bone.head":"head",
+      "bone.left_hand":"handL","bone.right_hand":"handR",
+      "bone.left_arm":"armL","bone.right_arm":"armR",
+      "bone.left_forearm":"elbowL","bone.right_forearm":"elbowR",
+      "bone.left_thigh":"thighL","bone.right_thigh":"thighR",
+      "bone.left_shin":"shinL","bone.right_shin":"shinR",
+      "bone.left_foot":"bootL","bone.right_foot":"bootR",
+      "bone.spine":"spine","bone.ribs":"ribs","bone.neck":"neck",
+      "bone.left_shoulder":"clavicleL","bone.right_shoulder":"clavicleR",
+      "chest_anchor_m":1.035,"head_anchor_m":1.66,"sole_m":0.102,
       "kind": "skeleton",
       "arm_m": 0.344,
       "leg_m": 0.448,
@@ -1457,6 +1473,12 @@
       "seal_supply": "seal"
     },
     "walk": {
+      "walk_cycle_m":1.35,"jog_cycle_m":1.72,"sprint_cycle_m":2.55,
+      "crouch_cycle_m":1.12,"crawl_cycle_m":0.84,
+      "walk_speed_mps":1.65,"jog_speed_mps":3.6,"sprint_speed_mps":6.4,
+      "walk_lift_m":0.065,"jog_lift_m":0.115,"sprint_lift_m":0.18,
+      "crouch_lift_m":0.08,"crawl_lift_m":0.035,
+      "shoulder_swing_rad":0.058,"slope_limit_rad":0.42,
       "kind": "animation",
       "stride_m": 0.59,
       "lift_m": 0.115,

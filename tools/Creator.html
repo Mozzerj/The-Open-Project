@@ -215,6 +215,20 @@ el("mapWrite").onclick=()=>{
 <canvas id="orbit" width="760" height="340" style="width:100%"></canvas>
 <small>Drag to orbit · scroll to zoom · base colours</small><p id="slotInfo"></p>
 <label>Named mesh<select id="mesh"></select></label>
+<details id="rigPanel" hidden><summary>Character rig and Sandbox playback</summary>
+<p id="jointSummary"></p>
+<label><input type="checkbox" id="showBones"> Show skeleton</label>
+<label><input type="checkbox" id="asPerson"> Export as a playable character and standing sample</label>
+<label>Joint roles and material slots (JSON)<textarea rows="9" id="bindings"></textarea></label>
+<label>Head material<input id="faceSlot"></label>
+<label>Body width<input type="number" id="bodyWidth" min=".85" max="1.15" step=".01" value="1"></label>
+<label>Standing clip<select id="restClip"></select></label>
+<label>Overlay<select id="extraClip"></select></label>
+<label>Overlay role<input id="clipMask" value="head"></label>
+<label>Weight<input id="clipWeight" type="number" min="0" max="1" step=".05" value=".8"></label>
+<label>Playback speed<input id="clipSpeed" type="number" min="0" max="8" step=".1" value="1"></label>
+<small>Orbit shows the bind pose. Put the export and model files together in a mod folder and launch the preview mission for playback.</small>
+</details>
 <button id="sandboxModel">Export visual test in Sandbox</button>
 <small>Creates a separate mission with the model at the origin. Place its package.json and model files together in a new Mods folder. No collision is inferred.</small>
 <button id="fit">Apply suggested fit to selected part</button>
@@ -494,6 +508,25 @@ function readBounds(doc){
 // Local authoring preview. The native package compiler makes the final
 // validation decision. No external requests or scripts from model files.
 let preview=[],az=.55,el=.32,zoom=1;
+// Keep playback in the game. This inspector only needs the bind skeleton.
+let rigDoc=null;
+function rigControls(doc){
+  rigDoc=doc.skins?.length===1?doc:null;
+  $("rigPanel").hidden=!rigDoc;
+  $("asPerson").checked=false;
+  if(!rigDoc)return;
+  const names=doc.skins[0].joints.map(i=>doc.nodes[i].name);
+  $("jointSummary").textContent=names.length+" joints · "+names.join(", ");
+  const defaults=sourcePackage.definitions;
+  const fields={...defaults.human_rig,...defaults.human};
+  $("bindings").value=JSON.stringify(Object.fromEntries(Object.entries(fields).filter(([k])=>/^(bone|wear)\./.test(k))),null,2);
+  $("faceSlot").value=defaults.human?.head_style||"";
+  for(const id of ["restClip","extraClip"]){
+    const list=$(id);list.replaceChildren();option(list,"","None");
+    for(const clip of doc.animations||[])if(clip.name)option(list,clip.name,clip.name);
+  }
+}
+$("showBones").onchange=guard(()=>orbit());
 function inspectModel(doc,buffers){
   assert(doc.asset.version==="2.0","Expected glTF 2.0");
   function reader(index,size){
@@ -515,12 +548,17 @@ function inspectModel(doc,buffers){
     const t=cross(q,v),u=cross(q,t);
     return v.map((x,i)=>x+2*(q[3]*t[i]+u[i])+(n.translation?.[i]||0));
   }
-  const parts=[],seen=new Set();
+  const parts=[],seen=new Set(),joints=new Set(doc.skins?.[0]?.joints);
+  parts.bones=[];
   let total=0;
   function visit(index,parents){
     assert(!seen.has(index)&&parents.length<256,"Invalid hierarchy");
     seen.add(index);
     const n=doc.nodes[index],chain=[n,...parents];
+    if(joints.has(index)&&parents.length){
+      const origin=path=>path.reduce((v,node)=>local(node,v),[0,0,0]);
+      parts.bones.push([origin(chain),origin(parents)]);
+    }
     if(n.mesh!==undefined){
       const mesh=n.name||"node"+index,faces=[],materials=new Set(),lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
       for(const p of doc.meshes[n.mesh].primitives){
@@ -570,6 +608,12 @@ function orbit(){
     ctx.fillStyle="rgb("+rgb.slice(0,3).map(v=>Math.round(255*Math.sqrt(v)*light)).join(",")+")";
     ctx.beginPath();ctx.moveTo(...a.slice(0,2));ctx.lineTo(...b.slice(0,2));ctx.lineTo(...c.slice(0,2));ctx.closePath();ctx.fill();
   }
+  if($("showBones").checked){
+    ctx.strokeStyle="#77ffe1";ctx.lineWidth=2;
+    for(const [a,b] of preview.bones){
+      ctx.beginPath();ctx.moveTo(...project(a).slice(0,2));ctx.lineTo(...project(b).slice(0,2));ctx.stroke();
+    }
+  }
   $("slotInfo").textContent=part.faces.length+" triangles · "+part.materials.join(" / ")+" · suggested box "+[..."xyz"].map(k=>(2*part.box["h"+k]).toFixed(3)).join(" × ")+" m";
 }
 $("orbit").onpointermove=e=>{if(e.buttons===1){az+=e.movementX*.01;el+=e.movementY*.01;orbit()}};
@@ -590,7 +634,7 @@ $("file").onchange=guard(async()=>{
     if(b.uri.startsWith("data:"))return Uint8Array.from(atob(b.uri.split(",")[1]),c=>c.charCodeAt(0)).buffer;
     const f=files.find(f=>f.name===b.uri);assert(f,"Select the .bin alongside the model");return f.arrayBuffer();
   }));
-  preview=inspectModel(doc,buffers);bounds=preview.map(p=>p.box);zoom=1;
+  preview=inspectModel(doc,buffers);rigControls(doc);bounds=preview.map(p=>p.box);zoom=1;
   $("mesh").replaceChildren();bounds.forEach((b,i)=>option($("mesh"),i,b.mesh));
   $("model").value=file.name;$("plain").checked=false;orbit();update();
 });
@@ -630,9 +674,27 @@ function download(data,filename){
 function sandboxModel(){
   const id=$("author").value+"_preview",source=$("model").value;
   assert(valid(id)&&/^[a-zA-Z0-9_-]+\.(gltf|glb|top2)$/.test(source),"Choose a package ID and local model first");
+  if($("asPerson").checked){
+    assert(rigDoc&&preview.length,"Import a model with one skin");
+    const rig={preset:"sandbox.roles"},subject={preset:"sandbox.infantry",model:id+".visual",motion:id+".motion",rig:id+".rig",
+      build_scale:Number($("bodyWidth").value),head_style:$("faceSlot").value};
+    for(const [k,v] of Object.entries(JSON.parse($("bindings").value))){
+      assert(/^(bone|wear)\./.test(k)&&typeof v==="string","Expected bone.* or wear.* settings");
+      if(k.startsWith("bone.")){
+        assert(rigDoc.nodes.some(n=>n.name===v),"Missing "+k+" joint "+v);
+        rig[k]=v;
+      }else subject[k]=v;
+    }
+    const motion={preset:"sandbox.standing",idle:$("restClip").value,overlay:$("extraClip").value,
+      mask:$("clipMask").value,weight:Number($("clipWeight").value),speed:Number($("clipSpeed").value)};
+    assert(subject.build_scale>=.85&&subject.build_scale<=1.15&&motion.weight>=0&&motion.weight<=1&&motion.speed>=0&&motion.speed<=8,"Check width, weight and speed");
+    return {id,version:"1",requires:{sandbox:"1"},definitions:{visual:{kind:"model",source},rig,motion,subject,
+      floor:{preset:"sandbox.floor","prop.sample.character":id+".subject"},
+      play:{preset:"sandbox.test",name:"Preview "+source,world:id+".floor",character:id+".subject"}}};
+  }
   return {id,version:"1",requires:{sandbox:"1"},definitions:{
     visual:{kind:"model",source},
-    floor:{preset:"sandbox.floor","prop.demo.model":id+".visual","prop.demo.x":0,"prop.demo.y":0,"prop.demo.z":0},
+    floor:{preset:"sandbox.floor","prop.demo.model":id+".visual","prop.demo.x":2,"prop.demo.y":0,"prop.demo.z":0},
     play:{preset:"sandbox.test",name:"Preview "+source,world:id+".floor"}
   }};
 }

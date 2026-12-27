@@ -571,7 +571,7 @@ struct SurfaceData {
     // Bake node transforms once per unique resource. Instances only select
     // an index range and supply a pose, including in the optic and shadow views.
     struct Span { unsigned first{},count{}; };
-    struct Subset {unsigned first,count,image;};
+    struct Subset {unsigned first,count,image,material;};
     std::vector<Subset> subsets;
     std::vector<const std::vector<unsigned char>*> propImages;
     struct Prop {
@@ -591,9 +591,106 @@ struct SurfaceData {
     }
     std::vector<Prop> props;
     std::vector<ParticleSprite> propPoses;
+    // Pack changed poses in pages shared by all projections. A page contains
+    // three RGBA texels per joint and one row per wearer. No per-body images.
+    static constexpr unsigned pageSize=64;
+    struct SkinPage {
+        std::vector<model::Rows> data;
+        std::vector<infantry::Pose> previous;
+    };
+    std::vector<SkinPage> skins;
+    std::span<const Dressed> subjects;
+    bool skinChanged{};
+    std::vector<unsigned> lastOutfit;
+    static void retarget(const infantry::Pose& p,model::Rows* rows) {
+        const infantry::Frame* frame[]={&p.pelvis,&p.chest,&p.head,&p.thigh[0],&p.thigh[1],
+            &p.shin[0],&p.shin[1],&p.boot[0],&p.boot[1],&p.sleeve[0],&p.sleeve[1],
+            &p.forearm[0],&p.forearm[1],&p.hand[0],&p.hand[1]};
+        auto& source=assets();
+        // Align each authored segment with both solved ends. In particular
+        // a sloping bind arm may be shorter than the arm in the physical rig.
+        if(infantry::dot(p.thigh[1].o-p.thigh[0].o,p.pelvis.x)<0)
+            for(unsigned k=3;k<15;k+=2) std::swap(frame[k],frame[k+1]);
+        std::array<model::Rows,15> byRole;
+        for(unsigned k=0;k<15;k++) {
+            auto f=*frame[k];
+            auto o=source.skeleton.anchors[k];
+            if(k<=1) f.x=f.x*source.wearer.build;
+            if((k>=3 && k<=6) || (k>=9 && k<=12)) {
+                auto delta=source.skeleton.anchors[k+2]-o;
+                auto dir=frame[k+2]->o-f.o;
+                if(std::abs(delta.y)>.08f && infantry::length(dir)<.65f)
+                    f.y=(dir-f.x*delta.x-f.z*delta.z)*(1.f/delta.y);
+            }
+            auto t=f.o-f.x*o.x-f.y*o.y-f.z*o.z;
+            byRole[k]={model::Q{f.x.x,f.y.x,f.z.x,t.x},model::Q{f.x.y,f.y.y,f.z.y,t.y},
+                       model::Q{f.x.z,f.y.z,f.z.z,t.z}};
+        }
+        auto* dst=rows;
+        for(auto& link:source.skeleton.joints) *dst++=byRole[link.role];
+        for(auto& correction:source.skeleton.corrections) {
+            auto& result=rows[correction.joint];
+            for(auto& row:result) {
+                auto original=row;
+                for(unsigned c=0;c<4;++c) {
+                    auto* b=correction.bind.data()+4*c;
+                    row[c]=original[0]*b[0]+original[1]*b[1]+original[2]*b[2]+original[3]*b[3];
+                }
+            }
+        }
+    }
+    template<class Upload> void animate(std::span<const Dressed> people,Upload upload) {
+        skinChanged=lastOutfit.size()!=people.size();
+        lastOutfit.resize(people.size());
+        for(size_t i=0;i<people.size();i++) {
+            skinChanged|=lastOutfit[i]!=people[i].layers;
+            lastOutfit[i]=people[i].layers;
+        }
+        subjects=people;
+        auto joints=assets().skeleton.joints.size();
+        if(!joints || people.empty()) return;
+        unsigned n=unsigned((people.size()+pageSize-1)/pageSize);
+        if(n>skins.size()) skins.resize(n);
+        for(unsigned i=0;i<n;i++) {
+            auto& page=skins[i];
+            auto count=std::min<size_t>(pageSize,people.size()-i*pageSize);
+            bool dirty=false;
+            if(page.previous.size()<count) {
+                size_t capacity=1;
+                while(capacity<count) capacity*=2;
+                page.previous.resize(capacity);
+                page.data.resize(capacity*joints);
+                dirty=true;
+            }
+            bool resized=dirty;
+            for(unsigned k=0;k<count;k++) {
+                auto& next=people[i*pageSize+k].joints;
+                if(!resized && page.previous[k]==next) continue;
+                retarget(next,page.data.data()+k*joints);
+                page.previous[k]=next;
+                dirty=true;
+            }
+            skinChanged|=dirty;
+            if(dirty) upload(i,unsigned(joints)*3,unsigned(page.previous.size()),page.data.data());
+        }
+    }
+    // Adjacent visible pieces using the same atlas share an indexed draw.
+    template<class Draw> void drawLayers(Span span,const model::Instance& subject,unsigned show,Draw draw) const {
+        Subset run{};
+        for(unsigned k=0;k<span.count;++k) {
+            auto sub=subsets[span.first+k];
+            if(!subject.layers.empty() && !(subject.layers[sub.material]&show)) continue;
+            if(run.count && run.image==sub.image && run.first+run.count==sub.first) run.count+=sub.count;
+            else {if(run.count) draw(run);run=sub;}
+        }
+        if(run.count) draw(run);
+    }
     void packProps(std::vector<LitVertex>& verts,std::vector<unsigned>& indices) {
         std::map<const model::Asset*,Prop> seen;
-        for(auto& item:assets().models) {
+        auto& session=assets();
+        for(size_t slot=0;slot<session.models.size()+size_t(bool(session.wearer.asset));slot++) {
+            bool live=slot==session.models.size();
+            auto& item=live ? session.wearer : session.models[slot];
             auto& a=*item.asset;
             auto [it,fresh]=seen.try_emplace(&a);
             auto& geometry=it->second;
@@ -614,8 +711,8 @@ struct SurfaceData {
                         id=unsigned(found-propImages.begin());
                         if(found==propImages.end()) propImages.push_back(data);
                     }
-                    if(subsets.size()>span.first && subsets.back().image==id) subsets.back().count+=unsigned(p.indices.size());
-                    else subsets.push_back({first,unsigned(p.indices.size()),id});
+                    if(subsets.size()>span.first && subsets.back().image==id && subsets.back().material==p.material) subsets.back().count+=unsigned(p.indices.size());
+                    else subsets.push_back({first,unsigned(p.indices.size()),id,p.material});
                     unsigned base=unsigned(verts.size());
                     for(auto& vertex:p.vertices) {
                         auto n=vertex.normal;
@@ -645,7 +742,10 @@ struct SurfaceData {
             prop.at=item.at;
             prop.radius*=item.scale;
             props.push_back(prop);
-            propPoses.push_back({item.at,{item.scale,std::cos(item.yaw),std::sin(item.yaw)},{},{},{}});
+            if(live) {
+                for(unsigned row=0;row<pageSize;row++)
+                    propPoses.push_back({{},{1,1,0},{float(row),1,0},{},{}});
+            } else propPoses.push_back({item.at,{item.scale,std::cos(item.yaw),std::sin(item.yaw)},{},{},{}});
         }
     }
     std::vector<LitVertex> staging;

@@ -73,7 +73,13 @@ struct Playback {
     float speed=1,weight=1,phase=0;
     std::vector<std::pair<std::string,Key>> roles;
 };
+// Material partitions stay indexed. Outfit changes only switch their visibility.
+enum Layer : unsigned { body=1,uniform=2,base=4,field=8,vest=16,pack=32,helmet=64,
+                        glasses=128,radio=256,head=512,hands=1024,hidden=0 };
+constexpr unsigned dressed=body|uniform|vest|pack|helmet|glasses|radio|head|hands;
 struct Instance {
+    std::vector<unsigned> layers;
+    float build=1;
     Playback motion;
     std::shared_ptr<const Asset> asset;
     Vec at{};

@@ -21,6 +21,18 @@ struct Human {
         {{0.0f,-0.21f,0.0f},{0.096f,0.24f,0.104f}},
         {{0.0f,-0.21f,0.0f},{0.077f,0.22f,0.083f}},
         {{0.0f,-0.02f,0.04f},{0.073f,0.085f,0.137f}}}};
+    struct Gait {
+        bool enabled{};
+        std::array<float,5> cycle{1.35f,1.72f,2.55f,1.12f,.84f},clearance{.065f,.115f,.18f,.08f,.035f};
+        std::array<float,3> pace{1.65f,3.6f,6.4f};
+        float twist=.058f,slope=.42f;
+        float sample(const std::array<float,5>& values,float speed,float bend,float prone) const {
+            auto mix=[](float a,float b,float f){return a+(b-a)*saturate(f);};
+            auto level=speed<pace[1]?mix(values[0],values[1],(speed-pace[0])/(pace[1]-pace[0])):
+                                     mix(values[1],values[2],(speed-pace[1])/(pace[2]-pace[1]));
+            return mix(mix(level,values[3],bend),values[4],prone);
+        }
+    };
     float arm=.344f,leg=.448f,stride=.59f,lift=.115f,bob=.029f,sway=.036f;
     float bloodLoss=1,fracturePain=.67f,tissuePain=.32f,collapse=.55f,recover=.68f,debtLimit=8;
     int recoveryTicks=100;
@@ -29,6 +41,7 @@ struct Human {
     float patrolYaw{},guardYaw=-.48f,stanceWidth=.23f,scanScale=1;
     int strideTicks=50,steps=12;
     Vec patrol{-2.35f,0,6.6f},guard{2.35f,0,13.55f},casualty{1.94f,0,17.53f};
+    Gait gait;
 };
 inline const Human& person() {
     static const Human fixture{};

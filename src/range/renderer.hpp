@@ -164,29 +164,40 @@ class Renderer : private SurfaceData {
         if(quadIndex) counters.landscapeBytes+=quadLimit*12;
         BindVertexArray(vao);
     }
-    std::vector<UInt> propTextures,jointImages;
+    std::vector<UInt> propTextures,jointImages,liveImages,liveHeights;
     UInt propVao{},propBuffer{},propIndex{};
     void drawProps(Vec origin,float slope,bool depth) {
         if(props.empty()) return;
         BindVertexArray(propVao);
-        for(unsigned i=0;i<props.size();i++) {
-            if(jointImages[i]) {
-                ActiveTexture(0x84C2);
-                BindTexture(texture,jointImages[i]);
+        auto fixedCount=unsigned(palettes.size());
+        for(unsigned i=0;i<fixedCount+subjects.size();++i) {
+            bool live=i>=fixedCount;
+            unsigned id=i-fixedCount;
+            auto prop=props[live?fixedCount:i];
+            auto& instance=live ? assets().wearer : assets().models[i];
+            unsigned layers=model::dressed;
+            if(live) {
+                prop.at=subjects[id].joints.pelvis.o;
+                layers=subjects[id].layers & ~(depth ? 0u : subjects[id].hidden);
             }
-            auto span=props[i].select(origin,slope,depth);
-            auto& p=propPoses[i];
+            auto image=live ? liveImages[id/pageSize] : jointImages[i];
+            if(image) {
+                ActiveTexture(0x84C2);
+                BindTexture(texture,image);
+            }
+            auto span=prop.select(origin,slope,depth);
+            auto& p=propPoses[live?fixedCount+id%pageSize:i];
             VertexAttrib3f(4,p.point.x,p.point.y,p.point.z);
             VertexAttrib3f(5,p.variation.x,p.variation.y,p.variation.z);
-            for(unsigned k=0;k<span.count;k++) {
-                auto& sub=subsets[span.first+k];
+            VertexAttrib3f(6,p.velocity.x,p.velocity.y,0);
+            drawLayers(span,instance,layers,[&](auto sub){
                 if(!depth && sub.image!=model::none) {
                     ActiveTexture(0x84C1);
                     BindTexture(texture,propTextures[sub.image]);
                 }
                 DrawElements(triangles,sub.count,0x1405,reinterpret_cast<void*>(uintptr_t(sub.first)*4));
                 counters.batch(sub.count);
-            }
+            });
         }
         ActiveTexture(0x84C2);BindTexture(texture,depthCopy);ActiveTexture(0x84C0);
         if(!depth && !propTextures.empty()) {
@@ -435,7 +446,7 @@ public:
         vertices=int(mesh.size());
         uploadSurface(std::span<const Vertex>(mesh),0x88E4);
         layout();
-        if(!assets().models.empty()) {
+        if(!assets().models.empty() || assets().wearer.asset) {
             std::vector<LitVertex> v;
             std::vector<unsigned> ix;
             prepareSkins();
@@ -552,6 +563,7 @@ public:
         DeleteVertexArrays(1,&actorVao);
         DeleteBuffers(1,&actorBuffer);
         if(propVao) {
+            for(auto id:liveImages) DeleteTextures(1,&id);
             for(auto id:jointImages) DeleteTextures(1,&id);
             for(auto id:propTextures) DeleteTextures(1,&id);
             DeleteBuffers(1,&propBuffer);
@@ -574,9 +586,23 @@ public:
         static_assert(sizeof(Vec)==3*sizeof(float) && Score::maxShots==80);
         UseProgram(program);
         BindVertexArray(vao);
+        animate(frame.characters,[&](unsigned page,unsigned w,unsigned h,const void* data){
+            ActiveTexture(0x84C2);
+            if(page>=liveImages.size()) {liveImages.resize(page+1);liveHeights.resize(page+1);}
+            auto& id=liveImages[page];
+            if(!id) GenTextures(1,&id);
+            BindTexture(texture,id);
+            if(liveHeights[page]!=h) {
+                liveHeights[page]=h;
+                TexImage2D(texture,0,0x8814,w,h,0,0x1908,0x1406,data);
+                for(auto param:{0x2800,0x2801}) TexParameteri(texture,param,0x2600);
+            } else TexSubImage2D(texture,0,0,0,w,h,0x1908,0x1406,data);
+            BindTexture(texture,depthCopy);
+        });
         for(unsigned i=0;i<palettes.size();i++) {
             auto& palette=palettes[i];
             if(!palette.evaluate(double(frame.animationTick)*.01)) continue;
+            skinChanged=true;
             ActiveTexture(0x84C2);
             BindTexture(texture,jointImages[i]);
             TexSubImage2D(texture,0,0,0,3,int(palette.rows.size()),0x1908,0x1406,palette.rows.data());
@@ -630,7 +656,7 @@ public:
                                        frame.lamps.count*3,frame.lamps.vectors.front().data());
         Regions maps=regions(at,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
-        bool refresh=counters.landscapeUpload || upload || present!=movingShadow || cachedSun!=sun || coverChanged;
+        bool refresh=skinChanged || counters.landscapeUpload || upload || present!=movingShadow || cachedSun!=sun || coverChanged;
         if(sun.y<=0) cachedSun={};
         else if(refresh || cachedMaps!=maps) {
             auto previous=cachedMaps;

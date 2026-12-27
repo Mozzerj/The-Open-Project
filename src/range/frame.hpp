@@ -2,6 +2,7 @@
 // Mesh references and SoilView spans let both renderers borrow geometry without copying it.
 #pragma once
 #include "player.hpp"
+#include "animation.hpp"
 #include <span>
 #include "mesh.hpp"
 #include "landscape.hpp"
@@ -231,6 +232,13 @@ struct Lighting {
 };
 // Borrowed from one presentation instance through the synchronous draw.
 struct RigidDraw { const Mesh* mesh; infantry::Frame pose; };
+// A borrowed pose describes both colour and shadow passes. Only the
+// observer's own head and gripping hands are replaced in first person.
+struct Dressed {
+    infantry::Pose joints;
+    unsigned layers{},hidden{};
+    bool operator==(const Dressed&) const = default;
+};
 struct RenderFrame {
     const Player& player;
     WeaponView gun;
@@ -252,6 +260,7 @@ struct RenderFrame {
     const Soil* marks{};
     uint64_t coverRevision{},rigidRevision{};
     std::int64_t animationTick{};
+    std::span<const Dressed> characters{};
     // Both projections share the eye's extinction. Sample the moving
     // front at the eye instead of snapping between weather cell centres.
     float airDensity() const {

@@ -57,14 +57,17 @@ inline Frame bodyBase(const Player& p) {
 }
 // Sample each sole separately. The collision cylinder can already be
 // on the next tread while a trailing boot still rests on the lower one.
-inline float soleOffset(const World& world,const Player& p,Vec foot,float yaw) {
+inline float soleOffset(const World& world,const Player& p,Vec foot,float yaw,float* pitch=nullptr) {
     Vec right=p.lateral(),ahead{right.z,0,-right.x};
     Vec ankle=p.feet+right*foot.x+ahead*foot.z;
     Vec along=ahead*std::cos(yaw)+right*std::sin(yaw);
     float highest=p.feet.y-.20f;
     for(float z:{-.07f,.04f,.15f}) {
         Vec q=ankle+along*z;
-        highest=std::max(highest,world.terrain.ground(q.x,q.z));
+        float ground=world.terrain.ground(q.x,q.z);
+        highest=std::max(highest,ground);
+        if(pitch && z<0) *pitch=ground;
+        if(pitch && z>.1f) *pitch=std::atan2(*pitch-ground,.22f);
         for(const auto& b:world.solids)
             if(b.hi.y>highest && b.hi.y<=p.feet.y+.22f &&
                q.x>=b.lo.x && q.x<=b.hi.x && q.z>=b.lo.z && q.z<=b.hi.z)
@@ -85,12 +88,22 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         return Vec{dot(v,p.viewRight()),dot(v,p.viewUp()),dot(v,p.look())};
     };
     float swing=std::sin(phase), lift=std::cos(phase);
+    auto& gait=person().gait;
+    float speed=std::sqrt(length2(p.velocity.x,p.velocity.z));
+    float cycle=gait.sample(gait.cycle,speed,bend,crawl);
+    float clearance=gait.sample(gait.clearance,speed,bend,crawl);
     Pose pose;
     pose.pelvis=base.at({0,.91f-.43f*bend-.29f*crawl,-.155f-.09f*bend-.585f*crawl});
     pose.pelvis.o=pose.pelvis.o+base.y*(std::max(0.f,p.eye-1.68f)-.09f*ease((.42f-p.eye)/.14f));
     float limp=(1-p.physical.leg[lift>0 ? 1 : 0])*std::abs(lift)*walk*(1-crawl);
     pose.pelvis.o=pose.pelvis.o-base.y*(.084f*limp);
     pose.chest=pose.pelvis.at({.31f*p.lean,.085f,-.15f-.025f*bend+.175f*crawl}).pitch(.18f*bend+1.12f*crawl);
+    if(gait.enabled && !action.active()) {
+        // The camera represents the eyes. Bring the shoulders under the
+        // head when upright while leaving space for the rifle and stock.
+        pose.chest.o=pose.chest.o+base.z*(.105f*(1-crawl));
+        pose.chest=pose.chest.pitch(.135f*(1-crawl));
+    }
     if(action.active()) {
         // Move the shoulders towards the supporting palm before the
         // trailing leg swings through. Leave the view horizon level.
@@ -101,17 +114,32 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     float leanAngle=p.lean*1.1f;
     pose.chest.y=pose.chest.y*std::cos(leanAngle)+base.x*std::sin(leanAngle);
     pose.chest.x=base.x*std::cos(leanAngle)-base.y*std::sin(leanAngle);
+    if(gait.enabled && !action.active())
+        pose.chest=pose.chest.turn(gait.twist*swing*walk*(1-p.aim)*(1-crawl));
     for(int i:{0,1}) {
         float s=i ? 1.f : -1.f;
         float step=s*swing*(.285f-.09f*bend);
         float use=crawl>0 ? p.physical.leg[1-i] : .65f+.35f*p.physical.support();
         step*=use;
         float up=std::max(0.f,s*lift)*walk*use;
-        Vec foot={s*(.135f+.07f*bend)+p.gait.x*step*.38f,
-                  .105f+.112f*up+(p.grounded ? 0.f : .085f),
+        // The support interval travels backwards at walking speed. Swing
+        // returns the boot smoothly. One continuous direction handles diagonals.
+        if(gait.enabled) {
+            float phase01=p.stride+(i?.25f:.75f);
+            phase01-=std::floor(phase01);
+            float distance=std::min(cycle*.25f,.49f);
+            step=distance*(phase01<.5f ? 2*ease(2*phase01)-1 : 3-4*phase01)*use;
+        }
+        Vec foot={s*(.135f+.07f*bend)+p.gait.x*step*(gait.enabled?.71f:.38f),
+                  .105f+(gait.enabled?clearance:.112f)*up+(p.grounded ? 0.f : .085f),
                   .125f-s*.056f+p.gait.z*step-1.76f*crawl};
-        if(p.grounded && crawl<1 && !p.cabin) foot.y+=soleOffset(world,p,foot,s*.15f)*(1-crawl);
-        pose.boot[i]=base.at(foot).turn(s*.15f).pitch(-.22f*s*swing*up);
+        float slope=0;
+        if(p.grounded && crawl<1 && !p.cabin) {
+            float rise=soleOffset(world,p,foot,s*.15f,&slope);
+            slope=gait.enabled ? std::clamp(slope,-gait.slope,gait.slope)*(1-up)*(1-crawl) : 0;
+            foot.y+=rise*(1-crawl)-std::abs(std::sin(slope))*(slope>0?.07f:.15f);
+        }
+        pose.boot[i]=base.at(foot).turn(s*.15f).pitch(slope-.22f*s*swing*up);
         if(action.active()) {
             float rise=ease((progress-(i ? .26f : .12f))/.21f);
             float release=ease((progress-(i ? .62f : .49f))/.18f);

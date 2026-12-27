@@ -40,7 +40,7 @@ struct FirstPerson {
         for(auto& vertex:leftTrigger) vertex.pos.x=-vertex.pos.x;
     }
     int build(const Model& model,const World& world,const Player& p,float reload,std::vector<BodyVertex>& mesh,
-              bool showMagazine=true,Fittings fittings={},const Inventory* kit=nullptr) const {
+              bool showMagazine=true,Fittings fittings={},const Inventory* kit=nullptr,bool skinned=false) const {
         mesh.clear();
         auto worn=[&](Store socket) {
             int id=kit ? kit->first(socket) : -1;
@@ -60,30 +60,38 @@ struct FirstPerson {
         Handling h=handling(p,reload,fittings);
         Pose pose=bodyPose(p,h,world);
         const auto& parts=model.sections;
-        append(parts[0],pose.pelvis);
-        if(!kit || (jacket==Item::uniform && worn(Store::carrier)==Item::vest && worn(Store::ruck)==Item::pack)) {
-            append(parts[1],pose.chest);
-        } else {
-            if(jacket==Item::count) append(undershirt,pose.chest);
-            for(Store slot:{Store::jacket,Store::carrier,Store::ruck}) {
-                int id=kit->first(slot);
-                if(id>=0) append(gearModel(kit->kind(id),*kit),pose.chest);
+        if(!skinned) {
+            append(parts[0],pose.pelvis);
+            if(!kit || (jacket==Item::uniform && worn(Store::carrier)==Item::vest && worn(Store::ruck)==Item::pack)) {
+                append(parts[1],pose.chest);
+            } else {
+                if(jacket==Item::count) append(undershirt,pose.chest);
+                for(Store slot:{Store::jacket,Store::carrier,Store::ruck}) {
+                    int id=kit->first(slot);
+                    if(id>=0) append(gearModel(kit->kind(id),*kit),pose.chest);
+                }
+            }
+            for(int i:{0,1}) {
+                int k=4+i*6;
+                append(parts[k],pose.thigh[i]);
+                append(parts[k+1],pose.shin[i]);
+                append(parts[k+2],pose.boot[i]);
             }
         }
-        for(int i:{0,1}) {
-            int k=4+i*6;
-            append(parts[k],pose.thigh[i]);
-            append(parts[k+1],pose.shin[i]);
-            append(parts[k+2],pose.boot[i]);
+        if(skinned && kit) for(Store slot:{Store::jacket,Store::carrier,Store::ruck}) {
+            int id=kit->first(slot);
+            if(separateGear(*kit,id)) append(gearModel(kit->kind(id),*kit,id),pose.chest);
         }
         int lowerCount=int(mesh.size());
         for(int i:{0,1}) {
             int k=4+i*6;
-            append(parts[k+3],pose.sleeve[i]);
-            append(parts[k+4],pose.forearm[i]);
+            if(!skinned) {
+                append(parts[k+3],pose.sleeve[i]);
+                append(parts[k+4],pose.forearm[i]);
+            }
             bool holding=p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && p.physical.grip(1-i);
             auto& glove=!i && p.physical.trigger()==1 ? leftTrigger : gloves[i];
-            append(holding ? glove : parts[k+5],pose.hand[i]);
+            if(!skinned || (holding && p.physical.hands()==2)) append(holding ? glove : parts[k+5],pose.hand[i]);
         }
         if(p.armed && !p.occupied() && !p.crossing.active() && !p.pulling()) {
             append(fittings.reflex ? rifle : bare,h.rifle);

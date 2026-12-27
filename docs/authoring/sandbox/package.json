@@ -1,12 +1,11 @@
 {
   "id":"sandbox", "version":"1", "requires":{"core":"1"},
   "definitions":{
-    "woodland":{"kind":"model","source":"woodland.glb"},
     "roles":{"preset":"core.human_rig","bone.hips":"pelvis","bone.head":"head",
       "bone.chest":"chest","bone.left_hand":"handL","bone.right_hand":"handR",
       "bone.left_foot":"bootL","bone.right_foot":"bootR"},
     "standing":{"preset":"core.walk","idle":"rest","overlay":"observe","mask":"head","weight":0.8},
-    "infantry":{"preset":"core.human","rig":"sandbox.roles","motion":"sandbox.standing","model":"sandbox.woodland"},
+    "infantry":{"preset":"core.human","rig":"sandbox.roles","motion":"sandbox.standing"},
     "scale":{"kind":"model","source":"scale.gltf"},
     "fixtures":{
       "kind":"structure",

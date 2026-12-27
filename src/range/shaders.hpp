@@ -364,7 +364,8 @@ void main(){
             mat3x4 rows=mat3x4(0.);
             for(int k=0;k<4;k++) if(weights[k]>0.){
                 int j=int(packedSkin[k]&255u);
-                for(int r=0;r<3;r++) rows[r]+=texelFetch(opaqueDepth,ivec2(r,j),0)*weights[k];
+                ivec2 offset=velocity.y>0.5 ? ivec2(3*j,int(velocity.x)) : ivec2(0,j);
+                for(int r=0;r<3;r++) rows[r]+=texelFetch(opaqueDepth,offset+ivec2(r,0),0)*weights[k];
             }
             placed=vec4(position,1.)*rows;
             surfaceNormal=normalize(vec4(faceNormal,0.)*rows);

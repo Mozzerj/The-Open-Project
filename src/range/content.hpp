@@ -2,6 +2,7 @@
 // It uses the catalogue for stable references and Assembly for checked power links.
 #pragma once
 #include "../content/assembly.hpp"
+#include "../content/pose.hpp"
 #include "../engine/persistence/profile.hpp"
 #include "../engine/public/providers.hpp"
 #include "scene.hpp"
@@ -721,6 +722,20 @@ struct CharacterProfile {
                 procedures.push_back({action,supplies[i],human.treatment[i]});
         }
         const auto& motion=c.link(character,"motion","animation");
+        auto& gait=human.gait;
+        gait.enabled=motion.values.contains("walk_cycle_m");
+        if(gait.enabled) {
+            int i=0;
+            for(std::string action:{"walk","jog","sprint","crouch","crawl"}) {
+                gait.cycle[i]=float(motion.number(action+"_cycle_m",.2,4));
+                gait.clearance[i]=float(motion.number(action+"_lift_m",0,.4));
+                if(i<3) gait.pace[i]=float(motion.number(action+"_speed_mps",.1,20));
+                ++i;
+            }
+            check(gait.pace[0]<gait.pace[1] && gait.pace[1]<gait.pace[2],motion.id+" gaits need ascending speeds");
+            gait.twist=float(motion.number("shoulder_swing_rad",0,.3));
+            gait.slope=float(motion.number("slope_limit_rad",0,.8));
+        }
         human.stride=float(motion.number("stride_m",.05,1));
         human.lift=float(motion.number("lift_m",0,.5));
         human.bob=float(motion.number("bob_m",0,.25));
@@ -857,6 +872,65 @@ inline void presentationProfiles(const Catalog& c,const Record& mission,SessionA
     for(size_t i=0;i<paths.particles.size();++i) paths.particles[i]=fx.integer(counts[i],0,256);
     compileEmitters(paths.emitters,c,fx,mission,stock,paths.particles[3]);
 }
+// Both preview and live subjects use the same skin partitions. Gameplay
+// frames are semantic roles. Descendants inherit their closest mapped frame.
+inline void dress(const Record& person,model::Instance& instance) {
+    static constexpr const char* slots[]={"body","uniform","base","field","vest","pack","helmet","glasses","radio","head","hands"};
+    bool hasHead=false,selected=false;
+    for(auto& material:instance.asset->materials) {
+        auto name=person.get("wear."+material.name,"body");
+        auto slot=std::find(std::begin(slots),std::end(slots),name);
+        check(slot!=std::end(slots),person.id+" unknown clothing slot "+name);
+        auto layer=1u<<unsigned(slot-slots);
+        if(layer==model::head) {
+            hasHead=true;
+            if(material.name!=person.get("head_style",material.name)) layer=0;
+            else {check(!selected,person.id+" duplicate visible head");selected=true;}
+        }
+        instance.layers.push_back(layer);
+    }
+    check(!hasHead || selected,person.id+" missing head material");
+    if(person.values.contains("build_scale")) instance.build=float(person.number("build_scale",.85,1.15));
+}
+inline void wardrobe(const Catalog& c,const Record& mission,SessionAssets& paths,bool visuals) {
+    auto& person=c.link(mission,"character","character");
+    if(person.get("model").empty()) return;
+    auto& art=c.link(person,"model","model");
+    if(!visuals) return;
+    auto& rig=c.link(person,"rig","skeleton");
+    auto& suit=paths.wearer;
+    suit.asset=c.models.at(art.id).asset;
+    auto& a=*suit.asset;
+    dress(person,suit);
+    check(a.skins.size()==1 && a.skins[0].joints.size()<=256,art.id+" needs a single live skeleton with up to 256 joints");
+    static constexpr const char* roles[]={"hips","chest","head","left_thigh","right_thigh",
+        "left_shin","right_shin","left_foot","right_foot","left_arm","right_arm",
+        "left_forearm","right_forearm","left_hand","right_hand","spine","ribs","neck","left_shoulder","right_shoulder"};
+    std::vector<int> role(a.nodes.size(),-1);
+    for(int k=0;k<int(std::size(roles));k++) {
+        auto name=rig.get(std::string("bone.")+roles[k]);
+        if(k>=15 && name.empty()) continue;
+        auto it=std::find_if(a.nodes.begin(),a.nodes.end(),[&](auto& node){return node.name==name;});
+        check(it!=a.nodes.end() && role[it-a.nodes.begin()]<0,art.id+" missing or duplicate rig role "+roles[k]);
+        role[it-a.nodes.begin()]=k;
+    }
+    for(auto id:a.skins[0].joints) {
+        auto index=unsigned(paths.skeleton.joints.size());
+        auto bind=model::product(a.nodes[id].world,a.skins[0].inverseBind[index]);
+        for(unsigned i=0;i<16;i++) if(std::abs(bind[i]-float(i%5==0))>1e-5f) {
+            paths.skeleton.corrections.push_back({index,bind});
+            break;
+        }
+        while(id!=model::none && role[id]<0) id=a.nodes[id].parent;
+        int k=id==model::none?0:role[id];
+        Vec origin=id==model::none ? Vec{} : model::point(a.nodes[id].world,{});
+        if(k==1 || k>=15) {k=1;origin={0,float(rig.number("chest_anchor_m",0,3)),0};}
+        if(k==2) origin={0,float(rig.number("head_anchor_m",0,3)),0};
+        if(k==7 || k==8) origin.y=float(rig.number("sole_m",0,.5));
+        if(id!=model::none) paths.skeleton.anchors[k]=origin;
+        paths.skeleton.joints.push_back({unsigned(k)});
+    }
+}
 struct Mission {
     std::shared_ptr<const PackageLock> lock;
     CampaignProfile campaign;
@@ -889,6 +963,7 @@ struct Mission {
     int snapshotTicks=5,smoothingTicks=5;
     bool prediction=true;
     Mission(const Catalog& c,const Record& mission,const InventoryCompiler& equipment,bool visuals) : people(c,mission) {
+        wardrobe(c,mission,paths,visuals);
         id=mission.id; name=mission.require("name");
         auto flight=mission.get("noclip","false");
         check(flight=="true" || flight=="false",id+" invalid noclip flag");
@@ -1132,6 +1207,7 @@ struct Mission {
             setting(w,prefix+"yaw_rad",instance.yaw,-6.29,6.29);
             if(visuals) {
                 instance.asset=c.models.at(asset.id).asset;
+                if(person) dress(*person,instance);
                 paths.models.push_back(std::move(instance));
             }
         }

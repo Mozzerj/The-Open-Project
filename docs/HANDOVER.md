@@ -1,31 +1,32 @@
 # Development handover · 27 December 2026
 
-**C03 standing review · stages 1–40.** Launch Sandbox, look straight ahead
-and use F2 to inspect the figure at the origin. This is a visual reference,
-not an interactive or targetable participant. See [package settings](PACKAGES.md#standing-character-previews).
-The GLB contains one assembled study, 9,558 triangles and 53 joints including
-fingers. Independent wearables, body variation and head swapping remain for
-the next checkpoint. Wait for owner visual review before stage 41.
+**C03 · stages 41–80.** Play → Sandbox. The stationary reference at
+the origin plays rest and observe. Look down, move, crouch, go prone and
+reload to inspect the live body. F2 inspects the reference. No extra
+actors or test controls ship in the mission. See [character authoring](PACKAGES.md#live-character-art).
 
-- Audited the existing anatomical, rescue, IK and rigid presentation paths.
-  C02 already supplies validated clips, bind matrices and influences. Chose
-  a small native sampler over adding ozz-animation's conversion and runtime
-  dependencies for this test. No comparative ozz runtime benchmark was run.
-- Public character, skeleton and animation records bind named clips and a
-  subtree mask. Playback uses the simulation tick. Both renderers reuse the
-  indexed prop geometry and supply three float4 rows per joint. Four joint
-  indices and rounded weights share the existing surface vertex stride.
-  Skinning repeats in each geometry pass. One palette is retained per
-  instance per in-flight renderer. No crowd scheduling has been introduced.
-- Linux g++ -O2, 10,000 evaluations of the standing study, about 3.1 us
-  per pose, 2,544 bytes per changed palette. This excludes GPU work. The
-  compiler, mod parity, archive and Creator tests passed. Vulkan llvmpipe
-  at 1200 square drew the figure from multiple angles and changed pose
-  between ticks 0 and 200. OpenGL reference regressions passed. Windows,
-  direct OpenGL inspection of this model and target GPU costs remain open.
-- Next, separate equipment from the study and wire character bindings to
-  active participants. Preserve gameplay anchors, headless behaviour and
-  local visibility. No new owner benchmark requested.
+- 41–55. Shared woodland GLB, named material partitions, two covered head
+  variants and live build scale. Distance-based stride and blended clearance
+  feed directional movement and stance transitions.
+- 56–70. Heel and toe terrain samples tilt the boots. The common solved
+  joints supply grips, local body, injury, casualty and seat frames. The
+  local colour pass hides head gear and retains close handling gloves.
+  Existing rigid item attachments, treatment meshes and model-free
+  fallback remain. Check extreme crossings, seat and casualty clipping in
+  play. Live movement is procedural. Independent finger and facial animation
+  and a library of authored motion clips remain outside this pass.
+- 71–75. Creator bind skeleton and playable export. Equipped geometry
+  9,806 / 5,406 / 4,126 triangles before separate weapons. Joint data is
+  53 × 48 bytes per actor before page padding. Changed pages upload up to
+  64 poses, stationary repeats skip palette uploads. Vulkan instances
+  consecutive compatible rows and reuses bindings across outfit changes.
+  Multi-texture mods can still consume the existing descriptor budget.
+- 76–80. Linux model, package, archive, Creator and OpenGL checks.
+  Vulkan llvmpipe staged views and 132/264 bodies with a Creator-exported
+  package. The initial Vulkan crowd exhausted descriptor slots. The same
+  scenes rendered after batching. These are rendering fixtures without
+  AI load. GPU cost and Windows gameplay remain for the next scheduled
+  hardware review. No target FPS claim.
 
 **C02 model import.** See [public model authoring](PACKAGES.md#models)
 and [measurement and limits](results/c02.md). The single build includes cgltf

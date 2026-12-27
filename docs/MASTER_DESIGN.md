@@ -589,9 +589,11 @@ clip data for later animation work. Keep transforms, material inspection and
 explicitly approved collision fits available to creators. Visual detail and
 mesh availability cannot determine simulation behaviour.
 
-C03 · 27 December 2026. First review at stage 40. Aim for an original
-British-inspired woodland infantryman around 10,000 triangles equipped,
-with natural proportions, smooth skinning and deliberate military movement.
-Use one configurable body with interchangeable heads and equipment. Stage
-40 is a standing visual study. Seek review before modular kit, locomotion,
-first-person integration and replacing active soldier visuals.
+C03 · 27 December 2026. The owner approved the woodland study and
+stages 41–80. Use an original British-inspired infantryman around 10,000
+equipped triangles, configurable clothing, heads and build, and deliberate
+movement. Share one public character, rig, animation and model contract
+between official and mod content. Drive live meshes from gameplay poses,
+preserving authoritative grips, injury, rescue and seat positions. Keep
+first-person visibility, mesh detail and palette residency local to
+presentation. Review in Sandbox and test crowds independently of AI.

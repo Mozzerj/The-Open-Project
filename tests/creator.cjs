@@ -99,3 +99,18 @@ const sandbox=run("sandboxModel()");
 assert.equal(sandbox.definitions.floor["prop.demo.model"],sandbox.id+".visual");
 assert.equal(sandbox.definitions.visual.source,"helmet.glb");
 console.log("PASS",keys.length,"presets, powertrain, glTF fit, orbit input and Sandbox export");
+// Export a real skinned asset through the same controls as a local mod.
+const glb=fs.readFileSync("assets/characters/woodland.glb"),end=20+glb.readUInt32LE(12);
+context.rig=JSON.parse(glb.subarray(20,end));
+context.bin=glb.buffer.slice(glb.byteOffset+end+8,glb.byteOffset+glb.length);
+run('preview=inspectModel(rig,[bin]);rigControls(rig)');
+assert(run("preview.bones.length")>40);
+run('$("asPerson").checked=true;$("model").value="woodland.glb";$("bodyWidth").value="1";$("clipWeight").value=".8";$("clipSpeed").value="1";$("clipMask").value="head";$("restClip").value="rest";$("extraClip").value="observe"');
+const avatar=run("sandboxModel()");
+assert.equal(avatar.definitions.rig["bone.hips"],"pelvis");
+assert.equal(avatar.definitions.subject["wear.carrier"],"vest");
+assert.equal(avatar.definitions.play.character,avatar.definitions.floor["prop.sample.character"]);
+assert.equal(avatar.definitions.motion.overlay,"observe");
+run('$("bindings").value=JSON.stringify({"bone.head":"nonexistent"})');
+assert.throws(()=>run("sandboxModel()"),/Missing bone.head/);
+console.log("PASS playable character, roles, clothing and clip export");

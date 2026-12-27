@@ -1361,3 +1361,50 @@ translation, quaternion rotation and positive uniform scale. The current
 vertex layout supports four influences and 256 total joint entries per
 model. Split larger rigs before export. View-dependent mesh detail cannot
 advance an action. See sandbox.roles, sandbox.standing and sandbox.infantry.
+
+## Live character art
+
+Choose a mission's `character` record to bind the session's presentation.
+A character can omit art. For a skinned subject, start from `core.human`,
+`core.human_rig` and `core.walk`. The built-in woodland model is a normal
+model record. A package can use its own GLB with the same compiler. Use
+metres, Y up, positive Z forward and a standing bind pose. Use one skin.
+Map the hips, chest, head and paired thigh, shin, foot, arm, forearm and
+hand roles. Descendants inherit the closest mapped transform. The current
+spine, ribs, neck and shoulder roles follow the chest. Set `chest_anchor_m`,
+`head_anchor_m` and `sole_m` to suit the bind pose. For distinct finger
+motion in the stationary preview use clip channels.
+
+Assign `wear.<material name>` on the character. The default is `body`.
+The other slots are `uniform`, `field`, `base` (no uniform), `vest`, `pack`,
+`helmet`, `glasses`, `radio`, `head` and `hands`. Use separate primitives
+for independently visible pieces. An equipped rigid item with its own
+model takes precedence over the equivalent clothing. Use `head_style` to
+select one head material and `build_scale` (0.85–1.15) for live torso width.
+The woodland choices are `mask` and `hood`. Keep critical geometry out of
+unconditional body materials if it must disappear in first person.
+
+For example, add these definitions in a package called `north` requiring
+Sandbox 1. The sample and playable body share art. Only the sample plays
+the standing clips.
+
+```json
+{
+  "gait":{"preset":"sandbox.standing","walk_cycle_m":1.4,"jog_lift_m":0.1},
+  "scout":{"preset":"sandbox.infantry","motion":"north.gait","head_style":"hood"},
+  "floor":{"preset":"sandbox.floor","prop.sample.character":"north.scout"},
+  "play":{"preset":"sandbox.test","name":"Scout trial","world":"north.floor","character":"north.scout"}
+}
+```
+
+For walk, jog, sprint, crouch and crawl, set `_cycle_m` for the distance of
+one full stride and `_lift_m` for boot clearance. The first three also use
+ascending `_speed_mps` blend points. Set `shoulder_swing_rad` and
+`slope_limit_rad` in radians. The shared movement solver drives the live
+pose, including treatment and impaired movement. Mesh detail stays visual.
+
+In Creator import the GLB, open **Character rig and Sandbox playback**,
+inspect the skeleton, set the exact role names and clips, then tick the
+playable export option. Save package.json beside the model and its local
+dependencies under Mods. Select the exported preview mission for playback.
+The browser canvas displays the bind pose.

@@ -25,7 +25,7 @@ def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
     libraries += (out / ("model.obj" if windows else "model.o"),)
-    if name in ("atmosphere", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
+    if name in ("atmosphere", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -170,6 +170,7 @@ if __name__ == "__main__":
         run(sys.executable, "tests/vulkan_shaders.py")
         vk = build("range_vk", "tests/range_gl.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
         subprocess.run([vk, out / "ridge-vk.ppm"], cwd=root, check=True, timeout=480)
+        run(build("characters", "tests/characters.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2"))
         # Exercise the Windows SDK empty near and far macros on the Linux Vulkan build.
         menu = build("menu_vulkan", "tests/menu_vulkan.cpp", "-DTOP_VULKAN", "-Dnear=", "-Dfar=", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
         subprocess.run([menu], cwd=root, check=True, timeout=180)

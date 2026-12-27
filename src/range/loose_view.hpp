@@ -25,23 +25,36 @@ inline Mesh support(bool leg,Action action) {
     }
     return std::move(m.part.mesh);
 }
+inline unsigned outfit(const infantry::Kit& worn,const Inventory& kit) {
+    unsigned layers=model::body|model::head|model::hands;
+    auto integrated=[&](int id){return id>=0 && !separateGear(kit,id);};
+    layers|=!integrated(worn.shirt) ? model::base : kit.kind(worn.shirt)==Item::fieldUniform ? model::field : model::uniform;
+    if(integrated(worn.head)) layers|=model::helmet;
+    if(integrated(worn.eyes)) layers|=model::glasses;
+    if(integrated(worn.vest)) layers|=model::vest;
+    if(integrated(worn.radio)) layers|=model::radio;
+    if(integrated(worn.bag)) layers|=model::pack;
+    return layers;
+}
 inline void soldierModel(DynamicMesh& out,const infantry::Model& model,const infantry::Body& body,
-                         const Inventory& kit,const Mesh& undershirt) {
+                         const Inventory& kit,const Mesh& undershirt,bool skinned=false) {
     const auto& p=body.joints;
     const auto& worn=body.kit;
-    auto start=out.size();
-    model.baseLayer(p,out);
-    if(worn.shirt<0) infantry::appendSection(out,undershirt,p.chest);
-    bool field=worn.shirt>=0 && kit.kind(worn.shirt)==Item::fieldUniform;
-    for(auto i=start;i<out.size();++i) {
-        auto& v=out[i];
-        if(v.material!=10 && v.material!=11) continue;
-        v.material=worn.shirt<0 ? 0 : field ? 11 : 10;
-        v.colour=rgb(worn.shirt<0 ? 0x3f4844 : field ? 0x968362 : 0x747559);
-    }
     auto attach=[&](int id,const infantry::Frame& joint) {
-        if(id>=0) infantry::appendSection(out,gearModel(kit.kind(id),kit,id),joint);
+        if(id>=0 && (!skinned || id==worn.rifle || separateGear(kit,id))) infantry::appendSection(out,gearModel(kit.kind(id),kit,id),joint);
     };
+    if(!skinned) {
+        auto start=out.size();
+        model.baseLayer(p,out);
+        if(worn.shirt<0) infantry::appendSection(out,undershirt,p.chest);
+        bool field=worn.shirt>=0 && kit.kind(worn.shirt)==Item::fieldUniform;
+        for(auto i=start;i<out.size();++i) {
+            auto& v=out[i];
+            if(v.material!=10 && v.material!=11) continue;
+            v.material=worn.shirt<0 ? 0 : field ? 11 : 10;
+            v.colour=rgb(worn.shirt<0 ? 0x3f4844 : field ? 0x968362 : 0x747559);
+        }
+    }
     for(int id:{worn.shirt,worn.vest,worn.bag}) attach(id,p.chest);
     attach(worn.head,p.head);
     attach(worn.eyes,p.head);

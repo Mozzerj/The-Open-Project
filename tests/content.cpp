@@ -1,12 +1,15 @@
 // The regression runner checks package isolation and mod behaviour here.
 // Temporary manifests exercise the real registry, inventory and fallback geometry.
 #include "../src/range/content.hpp"
+#include "../src/range/surface_data.hpp"
+#include "../src/range/player_pose.hpp"
 #include "../src/range/vehicle_view.hpp"
 #include <chrono>
 #include <iostream>
 
 using namespace top::range;
 using namespace top::content;
+namespace model=top::model;
 namespace {
 template<class Fn> void rejects(Fn run) {
     try {run();} catch(const std::exception&) {return;}
@@ -31,7 +34,6 @@ int main() try {
               "map":{"preset":"sandbox.floor",)"<<fields<<R"(},"test":{"preset":"sandbox.test","world":"mod.map"}}})";
         };
         fs::copy_file("docs/authoring/sandbox/scale.gltf",variant.path/"scale.gltf");
-        fs::copy_file("docs/authoring/sandbox/woodland.glb",variant.path/"woodland.glb");
         fs::copy_file("docs/authoring/sandbox/package.json",variant.path/"base.json");
         overrideWorld(R"("grid_major_m":0.5)");
         rejects([&]{data::Library invalid("assets/package.json",variant.path);});
@@ -43,12 +45,62 @@ int main() try {
         auto& mission=lib.missions.at("sandbox.test");
         BindingScope pin(mission.resolve());
         check(assets().models.size()==2 && assets().models[1].at.x==-5 &&
-              assets().models[0].motion.roles.size()==7 &&
-              mod.catalog.models.at("sandbox.woodland").path==lib.catalog.models.at("sandbox.woodland").path &&
+              assets().models[0].asset==assets().wearer.asset && assets().models[0].motion.roles.size()>=7 &&
+              mod.catalog.models.at("core.woodland").path==lib.catalog.models.at("core.woodland").path &&
               mod.catalog.models.at("sandbox.scale").path==lib.catalog.models.at("sandbox.scale").path,"Sandbox model parity");
         Scene scene(mission.layout);
         mission.prepare(scene);
         auto& w=scene.world;
+        // The preview and every live subject share one set of mesh buffers.
+        auto gpu=std::make_unique<SurfaceData>();
+        std::vector<SurfaceData::LitVertex> vertices;
+        std::vector<unsigned> indices;
+        gpu->packProps(vertices,indices);
+        auto& shape=gpu->props.back();
+        check(shape.levels[0].first==gpu->props.front().levels[0].first,"Duplicate live geometry");
+        auto triangles=[&](SurfaceData::Span level,unsigned layers){
+            unsigned count=0;
+            gpu->drawLayers(level,assets().wearer,layers,[&](auto section){count+=section.count/3;});
+            return count;
+        };
+        auto full=triangles(shape.levels[0],model::dressed);
+        check(full>0 && full<=10000 && triangles(shape.levels[0],model::dressed & ~model::vest)<full,"Wardrobe visibility");
+        auto medium=triangles(shape.levels[1],model::dressed),far=triangles(shape.levels[2],model::dressed);
+        check(full>medium && medium>far && far>0,"Character LOD reduction");
+        auto& gait=infantry::person().gait;
+        check(gait.enabled && gait.sample(gait.cycle,gait.pace[0],0,0)==gait.cycle[0] &&
+              std::abs(gait.sample(gait.cycle,gait.pace[2],1,1)-gait.cycle[4])<1e-5f,"Gait profile");
+        std::cout<<"Woodland triangles";
+        for(auto level:shape.levels) if(level.count) std::cout<<" "<<triangles(level,model::dressed);
+        std::cout<<"\n";
+        std::vector<Dressed> people(264);
+        CharacterMotion actor;
+        for(size_t i=0;i<people.size();++i) {
+            actor.feet={float(i),0,8};
+            actor.eye=i%3==0?.42f:i%3==1?1.05f:1.68f;
+            actor.velocity={0,0,3.6f};
+            actor.stride=float(i%10)*.1f;
+            people[i]={infantry::worldPose(actor,w,i%2?.5f:0.f),model::dressed,0};
+        }
+        unsigned uploads=0;
+        auto upload=[&](unsigned,unsigned width,unsigned height,const model::Rows* rows){
+            check(width==3*assets().skeleton.joints.size() && height<=64 && rows,"Palette bounds");
+            ++uploads;
+        };
+        gpu->animate(std::span(people).first(132),upload);
+        check(uploads==3,"Standard crowd");
+        uploads=0;
+        gpu->animate(people,upload);
+        check(uploads==3,"Large crowd growth");
+        uploads=0;
+        gpu->animate(people,upload);
+        check(!uploads && !gpu->skinChanged,"Repeated crowd upload");
+        people[0].layers^=model::helmet;
+        gpu->animate(people,upload);
+        check(!uploads && gpu->skinChanged,"Wardrobe invalidation");
+        people.back().joints.head.o.x+=.1f;
+        gpu->animate(people,upload);
+        check(uploads==1,"Unrelated palettes uploaded");
         check(mission.noclip && !w.vehicles && !w.rangeActors && !w.forest && !mission.script &&
               w.daylight.sample(100000)==12 && w.clear(w.start,1.8f),"Sandbox setup");
         check(w.clear({499,0,499},1.8f) && !w.clear({501,0,0},1.8f) && scene.mesh.size()<1000,
