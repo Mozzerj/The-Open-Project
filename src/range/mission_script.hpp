@@ -16,9 +16,11 @@ struct MissionProgram {
     int version{},saveSeconds=30;
     bool campaign{};
 };
+struct VehiclePhysics;
 struct MissionInput {
     double tick,x,y,z;
     int score,vehicle;
+    const VehiclePhysics* fleet{};
 };
 struct MissionScript {
     struct Route {

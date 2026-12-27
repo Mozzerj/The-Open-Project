@@ -177,6 +177,20 @@ public:
                                       p.observing && pip ? 1+p.sightAlignment()*.55f : 0.f);
         }
         auto& particles=contacts.stream ? effects.update(contacts,&world.terrain,flow) : empty;
+        auto fire=[&](const Truck& truck) {
+            for(int i=0;i<int(truck.sections.size());++i) if(float amount=truck.sections[i].fire) {
+                Vec point=truck.sectionFrame(i).o;
+                for(int j=0;j<6;++j) {
+                    float age=std::fmod(float(contacts.tick%180)*.01f+j*.3f,1.8f);
+                    float size=.18f+age*.35f;
+                    particles.particles.push_back({point+Vec{0,.4f+age,0}+flow*(age*.15f),
+                        {.4f,.2f,.5f},{0,1,0},{size,size,amount*(1-age/1.8f)},
+                        {float(ParticleKind::smoke),age,0}});
+                }
+            }
+        };
+        if(vehicle) fire(*vehicle);
+        for(auto& other:extras) fire(other);
         if(soil) particles.snowfall(soil->weather,p.camera(),contacts.tick,assets().snowflakes);
         workStats.prepare=millisecondsSince(beginPrepare);
         ScopeTime timer{workStats.record};

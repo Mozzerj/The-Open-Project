@@ -24,7 +24,7 @@ def run(*args):
 def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
-    if name in ("fleet", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "menu_vulkan", "forest", "landscape_vk", "Ridge"):
+    if name in ("fleet", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "menu_vulkan", "forest", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -81,6 +81,7 @@ if __name__ == "__main__":
                 "-c", "src/range/vehicle.cpp", "-o", out/"vehicle.o")
         if args.m08:
             run(build("components","tests/acceptance/components.cpp"))
+            run(build("damage","tests/acceptance/damage.cpp"))
             run(build("fleet","tests/acceptance/fleet.cpp"))
             run(build("content_parity","tests/content_parity.cpp"))
             run(build("range_test","tests/range.cpp"))

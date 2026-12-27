@@ -226,6 +226,10 @@ struct StateArchive {
         }
         if(reading) a.publish();
     }
+    void field(LooseSection& p) {
+        fields(p.root,p.body,p.kg);
+        requireSave(p.kg>0 && p.kg<2000000);
+    }
     void field(Truck& v) {
         same(v.host);
         same(v.type);
@@ -235,8 +239,18 @@ struct StateArchive {
         for(auto& wheel:v.wheels) field(wheel);
         for(size_t i=v.wheels.size();i<8;++i) { WheelState pad{}; field(pad); }
         fields(v.occupants,v.driving,v.requestedBy,v.requestTicks,v.emergencyAllowed,v.operatorIncapacitated,v.lastOverride);
-        for(float& health:v.condition) field(health);
-        for(size_t i=v.condition.size();i<11;++i) { float pad=1; field(pad); }
+        same(v.sections.size());
+        field(v.condition);
+        for(float health:v.condition) requireSave(health>=0 && health<=1);
+        field(v.suppressant);
+        requireSave(v.suppressant>=0 && v.suppressant<=v.spec().damage.suppression);
+        for(auto& s:v.sections) {
+            fields(s.bond,s.fire,s.resource,s.dent,s.mark,s.detached,s.spent);
+            requireSave(s.bond>=0 && s.bond<=1 && s.fire>=0 && s.fire<=1 &&
+                        s.resource>=0 && s.dent>=0 && s.dent<=v.spec().damage.dent);
+        }
+        list(v.loose,v.sections.size());
+        requireSave(v.validPieces(),"Invalid detached section ownership");
         fields(v.fuel,
                v.temperatureC,v.chargeAh,v.mass,v.rpm,v.steer,v.shock,v.centre,v.loads,v.freightKg,
                v.walkingKg,v.walkingCentre,v.reversing,v.gear,v.direction,v.cargo,v.running,v.low,

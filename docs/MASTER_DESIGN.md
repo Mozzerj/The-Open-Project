@@ -227,6 +227,8 @@ Use automatic shifting, configurable drivetrains and differentials, independent 
 
 ### 7.4 Local damage, separation and repair
 
+Default to component damage. Missions may select an overall damage threshold or disable damage through the same provider selection used by mods. Use local dents, authored broken material variants and separable sections. Keep meaningful detached pieces persistent and recoverable. Damage and separation use the same definitions for every vehicle, regardless of controller or package origin.
+
 Model local armour coverage and simplified internal components. Position and exposure determine crew injury. Damage can impair individual systems, interrupt connections, cause leaks, spread fire or ignite stored ammunition. Support suppression equipment and efficient local body deformation. Failures follow damage or operating conditions. Avoid arbitrary malfunctions.
 
 **Destruction applies to individual parts and sections within a part.** A door, bonnet, wheel, external container, flight control surface or designated span of a wing can break away independently. For example, losing an outer wing section carries away only the surfaces and equipment attached to that section. The remaining wing continues to contribute according to its surviving area, condition and controls. A control surface can also detach while the surrounding wing remains. Define breakable boundaries and attachments through content for official and mod vehicles.

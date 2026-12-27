@@ -18,13 +18,18 @@ inline void appendVehicleParts(const RigidAsset& asset,Emit emit,const Truck& v,
         throw std::runtime_error("Vehicle model requires a body mesh");
     draw("turret",f.at(resources.turret).turn(v.turretYaw));
     for(int i=0;i<v.spec().count;++i) {
-        auto pose=v.wheels[i].pose;
+        auto pose=v.wheelFrame(i);
+        if(v.missing(3+i) && draw("wheel.broken",pose)) continue;
         if(distant && draw("rolling",pose)) continue;
         if(size_t(i)<resources.wheels.size() && !resources.wheels[i].empty() && draw(resources.wheels[i],pose)) continue;
         if(!draw("wheel",pose)) emit(tyre,pose.tilt(infantry::pi*.5f));
     }
-    if(v.spec().walkable) for(int i=0;i<int(v.panels.size());++i)
-        draw(resources.panels[i%panelsPerSide],v.panel(i));
+    if(v.spec().walkable) for(int i=0;i<int(v.panels.size());++i) {
+        auto& name=resources.panels[i%panelsPerSide];
+        auto frame=v.visiblePanel(i);
+        if(v.missing(v.panelSlot(i)) && draw(name+".broken",frame)) continue;
+        draw(name,frame);
+    }
     if(distant) return;
     draw("cabin",f);
     for(int i=0;i<v.spec().capacity;++i) {

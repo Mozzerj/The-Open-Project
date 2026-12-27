@@ -352,7 +352,7 @@ pouch and a practice item. Existing missions keep their chosen loadouts.
   Contacts count against the assembly budget of 256 parts.
   Specify a drive weight on the first slot of a pair or the last single wheel.
 
-Campaigns use the M08.1 compatibility lock. Keep earlier saves with their
+Campaigns use the M08.2 compatibility lock. Keep earlier saves with their
 matching executable and content. Use a new slot when testing this build.
 
 A world may use up to 64 vehicles. Each additional placement has a unique
@@ -486,7 +486,7 @@ for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
 Koivu demonstrates this. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
-LAN protocol 9 requires matching builds. Rebuild the server and all clients together.
+LAN protocol 10 requires matching builds. Rebuild the server and all clients together.
 
 The server owns shots, impacts, ammunition, equipment, wound state,
 treatments, vehicles, terrain and scripts. Use the usual solo controls.
@@ -1024,3 +1024,50 @@ keeps directional sky and skips local skyline queries.
 Liquid and ice each use four bits per weather sample with a square-root
 curve up to 12 mm before local retention. These are display limits only.
 The seasonal field and contacts retain their full precision.
+
+## Vehicle damage and separation
+
+A vehicle preset or derived mod record can set `damage_mode` to `components`
+(default), `threshold` (route damage to hull condition, stop propulsion at zero)
+or `disabled`. A mission may override the whole fleet with
+`provider.vehicle_damage` using the same values. Use a fresh campaign after
+changing content. The loader resolves names once for each definition.
+
+For example, merge these fields into a record inheriting `core.utility`.
+The existing wheel keeps its original geometry and mass.
+
+```json
+{
+  "preset": "core.utility",
+  "part.wheel0.armour": 0.1,
+  "part.wheel0.resistance": 1.2,
+  "part.wheel0.strength": 2.0
+}
+```
+
+- Give a collision box a `part.<id>.target` naming a component or `hull`.
+  Numbered damage slots remain compatible. Keep at least one permanent hull box.
+  Vehicle defaults include `hull_armour`, `hull_exposure`, `dent_m`,
+  `crash_damage`, `wheel_strength`, `panel_strength` and `panel_kg`.
+- Each hit subtracts armour from the normalised load and divides the positive
+  remainder by resistance. One cumulative unit disables the part. A positive
+  strength sets the cumulative load for separation. Zero keeps it attached.
+  Exposure runs from 0 to 1. Mirrored doors use the additional suffix `.right`.
+- Use `parent` for physical attachment and `input` for functional supply.
+  A detachable section needs positive `mass_kg` and half extents `hx`, `hy`,
+  `hz` in metres. Use local `x`, `y`, `z`. Wheels derive shape from the axle
+  setup. Assigned mass comes out of dry mass. Use a section for detachable
+  geometry, with the box targeting it. Avoid baking it into the main body mesh.
+  Optional detached mesh names append `.broken` to the panel or section mesh.
+  Wheels use `wheel.broken`. Keep TOP1 names within 15 bytes.
+- `ignition` sets the minimum single hit loss for direct ignition. Zero disables
+  direct ignition. `spread`, `heat`, `resource` and `loss` control linked fire,
+  heating and local stores. Vehicle fields include `overheat_c`, `thermal_loss`,
+  `fire_damage`, `burn_lps` and `suppression` (automatic discharge seconds).
+  Ammunition uses a one-shot authored store. Do not count it as inventory stock.
+- In authoritative mission callbacks, `mission.vehiclePart(host, "wheel0")`
+  returns a frozen snapshot with `condition`, `integrity`, `fire` and
+  `detached`. Unknown hosts and names raise errors. Avoid publishing private
+  diagnostics to players through mission UI.
+
+See [verification and outstanding work](results/m08-damage.md).

@@ -7,6 +7,7 @@
 #include "physical_objects.hpp"
 #include "soil.hpp"
 #include "profile.hpp"
+#include "../game/vehicles/damage.hpp"
 #include <memory>
 
 namespace top::content {struct Assembly;}
@@ -20,17 +21,13 @@ struct DriveInput {
 };
 // Experimental adapters must match across peers and active vehicle saves.
 const char* vehicleModel();
-struct RigidState {
-    infantry::Frame pose;
-    Vec velocity{},spin{};
-    bool operator==(const RigidState&) const = default;
-};
 struct Module { Vec center,half; int part; };
 // Compatibility spellings are reserved for diagnostic sources.
 enum class VehicleType { direct,walk,utility4x4=direct,btr80=walk };
 enum class Station { driver,commander,gunner,passenger };
 using Loads=std::vector<float>;
 struct VehicleSpec {
+    DamageProfile damage;
     std::shared_ptr<const content::Assembly> assembly;
     struct Hinge { Vec origin; float angle; Vec half; };
     std::array<Hinge,4> hinges{{
@@ -81,11 +78,11 @@ struct VehicleSpec {
     std::vector<Vec> mounts{{.81f,-.08f,1.42f},{-.81f,-.08f,1.42f},{.81f,-.08f,-1.42f},{-.81f,-.08f,-1.42f}};
     std::vector<Vec> seats{{.44f,.98f,.45f},{-.44f,.98f,.45f},{.44f,.98f,-.43f},{-.44f,.98f,-.43f}};
     int modules=8;
-    std::array<Module,24> shell{{
+    std::vector<Module> shell{
         {{0,0,0},{.96f,.23f,2.27f},0},{{0,.375f,1.585f},{.91f,.16f,.655f},1},
         {{0,.38f,-1.58f},{.84f,.145f,.63f},2},{{0,1.28f,.04f},{.93f,.06f,.93f},0},
         {{.92f,.42f,.04f},{.04f,.19f,.93f},0},{{-.92f,.42f,.04f},{.04f,.19f,.93f},0},
-        {{0,.87f,-.87f},{.9f,.36f,.04f},0},{{0,.54f,.89f},{.89f,.12f,.07f},0}}};
+        {{0,.87f,-.87f},{.9f,.36f,.04f},0},{{0,.54f,.89f},{.89f,.12f,.07f},0}};
 };
 inline const VehicleSpec utility{};
 inline const VehicleSpec carrier=[]{
@@ -121,6 +118,7 @@ inline const VehicleSpec carrier=[]{
               {.22f,.89f,-.39f},{-.22f,.89f,-.39f},{.22f,.89f,-.89f},{-.22f,.89f,-.89f},
               {.22f,.89f,-1.39f},{-.22f,.89f,-1.39f}};
     // Leave physical gaps for the side entries and roof hatches.
+    s.shell.resize(24);
     s.modules=0;
     auto add=[&](Vec p,Vec h,int part=0) { s.shell[s.modules++]={p,h,part}; };
     add({0,-.08f,0},{.89f,.10f,3.48f});
@@ -223,10 +221,77 @@ struct Truck {
         return result;
     }
     std::vector<float> condition;
+    std::vector<SectionState> sections;
+    std::vector<LooseSection> loose;
+    float suppressant{};
+    int panelSlot(int i) const {return 3+spec().count+i;}
+    bool missing(int i) const {return !sections.empty() && sections.at(i).detached>=0;}
+    float function(int i) const {return i<0 ? 1.f : missing(i) ? 0.f : condition.at(i);}
+    bool validPieces() const {
+        for(int i=0;i<int(loose.size());++i) {
+            int root=loose[i].root;
+            if(root<0 || root>=int(sections.size()) || sections[root].detached!=i ||
+                !spec().damage.zones[root].strength) return false;
+        }
+        for(int i=0;i<int(sections.size());++i) {
+            int k=sections[i].detached;
+            if(k< -1 || k>=int(loose.size())) return false;
+            int parent=spec().damage.zones[i].parent;
+            if(k>=0 && loose[k].root==i) continue;
+            if(k!=(parent<0?-1:sections[parent].detached)) return false;
+        }
+        return true;
+    }
+    bool usablePanel(int i) const {return sections.empty() || function(panelSlot(i))>0;}
+    float output(int slot) const {
+        float result=1;
+        for(int i=slot;i>=0;i=spec().damage.zones[i].input) {
+            if(i==2) return fuel>0 && !missing(i) ? result : 0;
+            result*=function(i);
+        }
+        return result;
+    }
+    float driveOutput() const {
+        if(sections.empty()) return condition[1];
+        return output(spec().damage.drive);
+    }
+    void separate(int root);
+    void damageStep(float dt);
+    // Inputs are normalised gameplay loads. Armour absorbs the first portion.
+    // Functional failure and breakage use independent response scales.
+    float impact(int i,float load) {
+        const auto& profile=spec().damage;
+        if(profile.mode==DamageMode::disabled || !(load>0) || missing(i)) return 0;
+        if(profile.mode==DamageMode::threshold) i=0;
+        if(sections.empty()) {
+            condition.at(i)=saturate(condition.at(i)-load);
+            return load;
+        }
+        const auto& z=profile.zones.at(i);
+        auto& state=sections.at(i);
+        float loss=std::max(0.f,load-z.armour)/z.resistance;
+        if(!loss) return 0;
+        condition[i]=saturate(condition[i]-loss);
+        state.dent=std::min(profile.dent,state.dent+profile.dent*loss);
+        if(z.ignition>0 && loss>=z.ignition && !state.spent) state.fire=1;
+        if(z.strength>0) {
+            state.bond=saturate(state.bond-loss/z.strength);
+            if(!state.bond) separate(i);
+        }
+        if(!engineAvailable()) running=false;
+        return loss;
+    }
+    float strike(int slot,float speed) {
+        bool hull=slot==0 || spec().damage.mode==DamageMode::threshold;
+        return impact(slot,speed*(hull?spec().hullDamage:spec().moduleDamage));
+    }
     double fuel=74;
     float temperatureC=15,chargeAh{};
+    bool engineAvailable() const {
+        return fuel>0 && function(1)>0 && (spec().damage.mode!=DamageMode::threshold || condition[0]>0);
+    }
     void startEngine() {
-        if(running || fuel<=0 || condition[0]<=0 || condition[1]<=0 || chargeAh<spec().startAh) return;
+        if(running || !engineAvailable() || !function(spec().damage.battery) || chargeAh<spec().startAh) return;
         chargeAh-=spec().startAh;
         running=true;
     }
@@ -253,7 +318,11 @@ struct Truck {
         chargeAh=spec().initialAh;
         if(spec().walkable) for(int i:{3,7}) panels[i]={1,true};
         wheels.resize(spec().count);
-        condition.assign(3+spec().count,1.f);
+        const auto& profile=spec().damage;
+        condition.assign(profile.zones.empty()?3+spec().count:profile.zones.size(),1.f);
+        sections.resize(profile.zones.size());
+        for(size_t i=0;i<sections.size();++i) sections[i].resource=profile.zones[i].capacity;
+        suppressant=profile.suppression;
         occupants.resize(spec().capacity);
         loads.resize(spec().capacity);
         weigh(loads,0);
@@ -284,6 +353,11 @@ struct Truck {
             mass+=loads[i];
             moment=moment+(spec().seats[i]-Vec{0,.46f,0})*loads[i];
         }
+        if(!loose.empty()) for(size_t i=0;i<sections.size();++i) if(sections[i].detached>=0) {
+            const auto& z=spec().damage.zones[i];
+            mass-=z.mass;
+            moment=moment-z.centre*z.mass;
+        }
         centre=moment*(1/mass);
     }
     float trace(Vec eye,Vec dir,float limit,float minimum,int& part) const {
@@ -295,17 +369,48 @@ struct Truck {
         };
         for(int i=0;i<spec().modules;++i) {
             auto m=spec().shell[i];
-            test(body.pose.at(m.center),m.half,m.part);
+            if(!missing(m.part)) test(body.pose.at(m.center),m.half,m.part);
         }
         if(spec().walkable) for(int i=0;i<int(panels.size());++i) {
-            test(panelBox(i),spec().hinges[i%panelsPerSide].half,0);
+            if(!missing(panelSlot(i))) test(panelBox(i),spec().hinges[i%panelsPerSide].half,sections.empty()?0:panelSlot(i));
         }
-        for(int i=0;i<spec().count;++i) test(wheels[i].pose,{spec().width*.5f,spec().radius,spec().radius},3+i);
+        for(int i=0;i<spec().count;++i) if(!missing(3+i)) test(wheels[i].pose,{spec().width*.5f,spec().radius,spec().radius},3+i);
+        for(int i=panelSlot(spec().walkable?8:0);i<int(sections.size());++i) {
+            const auto& z=spec().damage.zones[i];
+            if(z.half.x && !missing(i)) test(body.pose.at(z.centre),z.half,i);
+        }
+        for(auto& piece:loose) test(piece.body.pose,spec().damage.zones[piece.root].half,-1);
         return best;
     }
+    infantry::Frame sectionFrame(int i) const {
+        const auto& zones=spec().damage.zones;
+        if(!missing(i)) return body.pose.at(zones[i].centre);
+        const auto& part=loose.at(sections[i].detached);
+        return part.body.pose.at(zones[i].centre-zones[part.root].centre);
+    }
+    infantry::Frame wheelFrame(int i) const {
+        return missing(3+i)?sectionFrame(3+i):wheels[i].pose;
+    }
+    infantry::Frame visiblePanel(int i) const {
+        if(!missing(panelSlot(i))) return panel(i);
+        // Reconstruct the mesh pivot from the detached physical box.
+        auto f=sectionFrame(panelSlot(i));
+        if(i>=panelsPerSide) f.x=f.x*(-1);
+        switch(i%panelsPerSide) {
+        case upperDoor: return f.tilt(.522f).at({.182f,-.32f,.4f});
+        case lowerDoor: return f.tilt(-.43f).at({-.12f,-.26f,0});
+        case roofHatch: return f.at({0,-.035f,-.35f});
+        default: return f.pitch(.8f).at({0,.199f,-.193f});
+        }
+    }
     bool touches(Vec p,float height) const {
+        for(const auto& piece:loose) {
+            const auto& z=spec().damage.zones[piece.root];
+            auto d=piece.body.pose.o-p;
+            if(d.y+z.half.y>0 && d.y-z.half.y<height && length2(d.x,d.z)<std::pow(std::max(z.half.x,z.half.z)+.28f,2)) return true;
+        }
         auto& f=body.pose;
-        if(spec().walkable) for(int i:{0,4}) if(panels[i].amount>0) {
+        if(spec().walkable) for(int i:{0,4}) if(!missing(panelSlot(i)) && panels[i].amount>0) {
             auto door=panel(i);
             Vec d=p-door.o;
             float level=infantry::dot(d,door.y);
@@ -320,6 +425,72 @@ struct Truck {
         return false;
     }
 };
+// A detached subtree has one body. Never transfer an already separated child twice.
+inline void Truck::separate(int root) {
+    const auto& zones=spec().damage.zones;
+    if(missing(root) || !zones.at(root).strength) return;
+    auto pose=body.pose.at(zones[root].centre);
+    if(root>=3 && root<panelSlot(0)) pose=wheels[root-3].pose;
+    if(spec().walkable && root>=panelSlot(0) && root<panelSlot(8)) pose=panelBox(root-panelSlot(0));
+    // A mirrored panel basis cannot be represented by a Jolt quaternion.
+    pose.x=infantry::cross(pose.y,pose.z);
+    std::vector<int> branch;
+    float kg=0;
+    for(int i=0;i<int(sections.size());++i) if(!missing(i))
+        for(int k=i;k>=0;k=zones[k].parent) if(k==root) {
+            branch.push_back(i);
+            kg+=zones[i].mass;
+            break;
+        }
+    bool carriesFuel=std::find(branch.begin(),branch.end(),2)!=branch.end();
+    if(carriesFuel) kg+=float(fuel)*.83f;
+    Vec velocity=body.velocity+infantry::cross(body.spin,pose.o-body.pose.point(centre));
+    int index=int(loose.size());
+    loose.push_back({root,{pose,velocity,body.spin},kg});
+    if(carriesFuel) {sections[2].resource=float(fuel);fuel=0;running=false;}
+    for(int i:branch) {
+        sections[i].detached=index;
+        if(i>=3 && i<panelSlot(0)) wheels[i-3].contact=false;
+        if(spec().walkable && i>=panelSlot(0) && i<panelSlot(8)) panels[i-panelSlot(0)]={1,true};
+    }
+    weigh(loads,freightKg,walkingKg,walkingCentre*walkingKg);
+}
+// Secondary effects run on the authority even when a rig is parked.
+// Only authored parent links conduct heat. Empty stores cannot ignite twice.
+inline void Truck::damageStep(float dt) {
+    const auto& d=spec().damage;
+    if(d.mode!=DamageMode::components) return;
+    if(temperatureC>d.overheat && !sections.empty())
+        condition[1]=saturate(condition[1]-dt*d.thermalLoss);
+    for(int i=0;i<int(sections.size());++i) {
+        auto& s=sections[i];
+        auto& z=d.zones[i];
+        s.resource=std::max(0.f,s.resource-z.loss*(1-condition[i])*dt);
+        if(!s.fire) continue;
+        float used=std::min(suppressant,dt);
+        suppressant-=used;
+        s.fire=saturate(s.fire-used*2);
+        if(!s.fire) continue;
+        if(z.kind=="ammunition" && !s.spent && s.resource>0) {
+            s.spent=true;
+            float energy=s.resource*z.heat;
+            s.resource=0;
+            if(z.parent>=0 && sections[z.parent].detached==s.detached) impact(z.parent,energy);
+        }
+        if(i==2 && !missing(i)) {
+            fuel=std::max(0.,fuel-d.burnRate*dt);
+            if(!fuel) s.fire=0;
+        } else if(s.resource>0) s.resource=std::max(0.f,s.resource-d.burnRate*dt);
+        else s.fire=saturate(s.fire-dt*d.fireRate);
+        float dose=s.fire*dt;
+        condition[i]=saturate(condition[i]-dose*d.fireRate);
+        if(!missing(i)) temperatureC=std::min(2000.f,temperatureC+z.heat*dose);
+        if(z.spread>0) for(int k=0;k<int(sections.size());++k)
+            if((z.parent==k || d.zones[k].parent==i || d.zones[k].input==i) && sections[k].detached==s.detached &&
+                d.zones[k].ignition>0 && !sections[k].spent)
+                sections[k].fire=saturate(sections[k].fire+z.spread*dose);
+    }
+}
 // Continuous support motion is explicit. Anonymous obstruction snapshots
 // may teleport or reorder, so never infer velocities from their indices.
 struct MovingSupport { Vec centre,half,next; float yaw{},nextYaw{}; };

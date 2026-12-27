@@ -80,13 +80,15 @@ struct Assembly {
                 p.ratio=value("ratio",.01,1000);
             } else if(p.type=="rotor" || p.type=="axle") source="transmission";
             else if(p.type=="wheel") source="axle";
-            else check(p.type=="door" || p.type=="seat" || p.type=="box",n.id+" unsupported component "+p.type);
+            else check(p.type=="section" || p.type=="surface" || p.type=="rack" || p.type=="cooling" ||
+                       p.type=="steering" || p.type=="brakes" || p.type=="ammunition" || p.type=="door" || p.type=="seat" || p.type=="box",n.id+" unsupported component "+p.type);
             static const std::map<std::string,std::set<std::string>> fields{
                 {"tank",{"litres"}},{"battery",{"capacity_ah","charge_ah","start_ah","charge_a"}},{"engine",{"starter","idle_rpm","max_rpm","torque_nm","idle_lph","loaded_lph","ambient_c","operating_c","thermal_seconds"}},
                 {"axle",{"radius_m","width_m","track_pitch_m","wheel_kg","pressure_kpa","reduced_kpa","brake_nm","parking_nm","second_steer_rad","low_ratio"}},
                 {"wheel",{"steer_rad","parking","drive_weight"}},
-                {"transmission",{"ratio","forward","reverse","downshift","upshift"}},{"seat",{"role","facing_rad"}},{"door",{"angle_rad"}},{"box",{"damage","colour"}}};
-            static const std::set<std::string> common{"type","input","parent","mass_kg","slot","mesh","x","y","z","hx","hy","hz"};
+                {"transmission",{"ratio","forward","reverse","downshift","upshift"}},{"seat",{"role","facing_rad"}},{"door",{"angle_rad"}},{"box",{"damage","colour","target"}}};
+            static const std::set<std::string> common{"type","input","parent","mass_kg","slot","mesh","x","y","z","hx","hy","hz",
+                "exposure","armour","resistance","strength","ignition","resource","loss","heat","spread"};
             for(auto& [key,v]:n.values)
                 check(common.contains(key) || (fields.contains(p.type) && fields.at(p.type).contains(key)),n.id+" unknown field "+key);
             if(!source.empty()) {

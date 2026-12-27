@@ -1,6 +1,7 @@
 // MissionScript embeds QuickJS-NG for the game and headless tests. No shell or OS modules.
 // Only the package compiler can resolve files. The VM sees an in-memory module table.
 #include "mission_script.hpp"
+#include "vehicle.hpp"
 #include <quickjs.h>
 #include <chrono>
 #include <cmath>
@@ -12,7 +13,7 @@ namespace {
 // Keep scheduling on the simulation clock. Startup handlers can register more
 // timers without mutating the set being dispatched during the current tick.
 constexpr char bootstrap[]=R"JS(
-((saved,initialTick,campaign) => {
+((saved,initialTick,campaign,inspect) => {
   "use strict";
   for (const key of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"])
     delete globalThis[key];
@@ -108,6 +109,11 @@ constexpr char bootstrap[]=R"JS(
     },
     onStart(fn) { add(events,{type:"start",fn}); },
     onScore(fn) { add(events,{type:"score",fn}); },
+    vehiclePart(host,name) {
+      if(!Number.isSafeInteger(host) || host<1 || host>2147483647 || typeof name!=="string" || !name)
+        throw TypeError("Expected vehicle host and part name");
+      return Object.freeze(inspect(host,name));
+    },
     onVehicleChange(fn) { add(events,{type:"vehicle",fn}); },
     onEnter(x,z,radius,fn) {
       if (![x,z,radius].every(Number.isFinite) || radius<=0) throw RangeError("Invalid zone");
@@ -210,6 +216,30 @@ struct MissionScript::Engine {
     JSValue dispatch=JS_UNDEFINED;
     Clock::time_point deadline{};
     bool stopped=false;
+    const VehiclePhysics* fleet{};
+    // Only the authoritative mission dispatcher has access, for one call.
+    static JSValue inspect(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
+        auto* vm=static_cast<Engine*>(JS_GetContextOpaque(ctx));
+        int32_t host{};
+        if(!vm->fleet || argc!=2 || JS_ToInt32(ctx,&host,argv[0])<0)
+            return JS_ThrowTypeError(ctx,"Vehicle query outside mission update");
+        auto v=vm->fleet->find(host);
+        if(!v) return JS_ThrowRangeError(ctx,"Unknown vehicle host");
+        size_t size{};
+        auto name=JS_ToCStringLen(ctx,&size,argv[1]);
+        if(!name) return JS_EXCEPTION;
+        int i=v->spec().damage.index(std::string_view(name,size));
+        JS_FreeCString(ctx,name);
+        if(i<0) return JS_ThrowRangeError(ctx,"Unknown vehicle part");
+        auto& s=v->sections[i];
+        auto result=JS_NewObjectProto(ctx,JS_NULL);
+        if(JS_IsException(result)) return result;
+        JS_SetPropertyStr(ctx,result,"condition",JS_NewFloat64(ctx,v->condition[i]));
+        JS_SetPropertyStr(ctx,result,"integrity",JS_NewFloat64(ctx,s.bond));
+        JS_SetPropertyStr(ctx,result,"detached",JS_NewBool(ctx,s.detached>=0));
+        JS_SetPropertyStr(ctx,result,"fire",JS_NewFloat64(ctx,s.fire));
+        return result;
+    }
     ~Engine() {
         if(ctx) { JS_FreeValue(ctx,dispatch); JS_FreeContext(ctx); }
         if(rt) JS_FreeRuntime(rt);
@@ -242,8 +272,10 @@ struct MissionScript::Engine {
         if(JS_IsException(factory.v)) fail(program);
         Value data{ctx,JS_NewStringLen(ctx,saved.data(),saved.size())};
         if(JS_IsException(data.v)) fail(program);
-        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign)};
-        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,3,args);
+        JS_SetContextOpaque(ctx,this);
+        Value inspectFn{ctx,JS_NewCFunction(ctx,inspect,"vehiclePart",2)};
+        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v};
+        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,4,args);
         if(JS_IsException(dispatch)) fail(program);
         Value module{ctx,JS_Eval(ctx,program.source.c_str(),program.source.size(),"main.js",JS_EVAL_TYPE_MODULE)};
         if(JS_IsException(module.v)) fail(program);
@@ -269,7 +301,9 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     vm.deadline=Clock::now()+std::chrono::milliseconds(10);
     JSValue args[]={JS_NewFloat64(ctx,in.tick),JS_NewFloat64(ctx,in.x),JS_NewFloat64(ctx,in.y),
                     JS_NewFloat64(ctx,in.z),JS_NewInt32(ctx,in.score),JS_NewInt32(ctx,in.vehicle)};
+    vm.fleet=in.fleet;
     Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,6,args)};
+    vm.fleet=nullptr;
     if(JS_IsException(result.v)) vm.fail(program);
     if(JS_IsJobPending(vm.rt)) throw std::runtime_error(program.name+" - unsupported asynchronous callback");
     Value bits{ctx,JS_GetPropertyUint32(ctx,result.v,0)};

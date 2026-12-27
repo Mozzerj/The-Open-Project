@@ -28,6 +28,113 @@ inline std::string resource(const Catalog& c,const Record& r,const std::string& 
     return target.string()+(directory?"/":"");
 }
 inline Vec vector3(const std::array<float,3>& a) {return {a[0],a[1],a[2]};}
+// Keep legacy channel numbers at the import boundary. Repeated hit boxes
+// can address one named component without contributing mass a second time.
+inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,bool bench=false) {
+    auto& d=s.damage;
+    auto mode=r.get("damage_mode","components");
+    check(mode=="components" || mode=="threshold" || mode=="disabled",r.id+" invalid damage_mode");
+    d.mode=mode=="components" ? DamageMode::components :
+        mode=="threshold" ? DamageMode::threshold : DamageMode::disabled;
+    auto number=[&](const std::string& key,float fallback,float max=1e6f) {
+        return r.values.contains(key) ? float(r.number(key,0,max)) : fallback;
+    };
+    d.overheat=number("overheat_c",std::max(s.operatingC+30,135.f));
+    d.thermalLoss=number("thermal_loss",.02f);
+    check(d.overheat>s.operatingC,r.id+" overheat_c must exceed normal operating temperature");
+    d.crash=number("crash_damage",d.crash);
+    d.fireRate=number("fire_damage",d.fireRate);
+    d.burnRate=number("burn_lps",d.burnRate);
+    d.suppression=number("suppression",0);
+    d.dent=number("dent_m",d.dent,.5f);
+    auto& zones=d.zones;
+    zones.resize(3+s.count+(s.walkable?8:0));
+    zones[0].id="hull"; zones[0].kind="hull";
+    zones[0].exposure=number("hull_exposure",0,1);
+    zones[0].armour=number("hull_armour",0);
+    std::vector<int> slots(graph.parts.size(),-1);
+    float detachable=0;
+    for(size_t n=0;n<graph.parts.size();++n) {
+        const auto& p=graph.parts[n];
+        auto k="part."+p.id+".";
+        bool wheel=!bench && p.type=="wheel",door=!bench && p.type=="door";
+        if(!bench && (p.type=="box" || p.type=="seat")) {
+            check(!r.values.contains(k+"strength"),r.id+" attach breakable geometry to a section");
+            continue;
+        }
+        int slot;
+        if(wheel) slot=3+r.integer(k+"slot",0,s.count-1);
+        else if(door) slot=3+s.count+r.integer(k+"slot",0,3);
+        else if(p.type=="engine" && zones[1].id.empty()) slot=1;
+        else if(p.type=="tank" && zones[2].id.empty()) slot=2;
+        else {slot=int(zones.size());zones.emplace_back();}
+        slots[n]=slot;
+        auto& z=zones[slot];
+        check(p.id!="hull",r.id+" reserved damage name hull");
+        z.id=p.id; z.kind=p.type; z.mesh=p.mesh;
+        z.centre=vector3(p.centre);z.half=vector3(p.half);
+        z.exposure=number(k+"exposure",0,1);
+        z.armour=number(k+"armour",0);
+        z.resistance=number(k+"resistance",1);
+        check(z.resistance>0,r.id+" invalid resistance "+p.id);
+        z.mass=number(k+"mass_kg",wheel?s.wheelKg:door?number("panel_kg",12):0);
+        z.strength=number(k+"strength",wheel?number("wheel_strength",0):door?number("panel_strength",0):0);
+        z.ignition=number(k+"ignition",0);
+        z.spread=number(k+"spread",0);
+        z.capacity=number(k+"resource",0);
+        z.loss=number(k+"loss",0);
+        z.heat=number(k+"heat",0);
+        if(wheel) z.half={s.width*.5f,s.radius,s.radius};
+        if(z.strength) check(z.mass>0 && z.half.x>0,r.id+" breakable part needs mass and volume "+p.id);
+        if(z.mass) detachable+=z.mass*(door?2:1);
+        if(door) {
+            zones[slot+4]=z;
+            zones[slot+4].id+=".right";
+            zones[slot+4].centre.x*=-1;
+        }
+        if(p.type=="battery") d.battery=slot;
+        if(p.type=="axle") d.drive=slot;
+        if(p.type=="cooling") d.cooling=slot;
+        if(p.type=="steering") d.steering=slot;
+        if(p.type=="brakes") d.brakes=slot;
+        if(p.type=="rack") {
+            check(d.rack<0,r.id+" duplicate cargo rack");
+            d.rack=slot;
+        }
+    }
+    if(!bench) check(!zones[1].id.empty() && !zones[2].id.empty(),r.id+" incomplete propulsion");
+    check(detachable<s.dryKg,r.id+" assigned component mass exceeds dry mass");
+    for(size_t n=0;n<slots.size();++n) {
+        auto& p=graph.parts[n];
+        if(!bench && p.type=="box") {
+            auto k="part."+p.id+".";
+            auto& m=s.shell[r.integer(k+"slot",0,s.modules-1)];
+            if(r.values.contains(k+"target")) {
+                m.part=d.index(r.require(k+"target"));
+                check(m.part>=0,r.id+" unknown damage target "+p.id);
+            }
+            if(m.part>0 && !zones[m.part].half.x) zones[m.part].centre=m.center;
+        }
+        if(slots[n]<0) continue;
+        auto& z=zones[slots[n]];
+        if(p.input>=0) z.input=slots[p.input];
+        if(p.parent>=0) {
+            z.parent=slots[p.parent];
+            check(z.parent>=0,r.id+" unsupported structural parent "+p.id);
+            if(!bench && p.type=="door") zones[slots[n]+4].parent=z.parent;
+        }
+    }
+    // The chassis must retain collision even after every authored split.
+    if(!bench) {
+        bool fixed=false;
+        for(int n=0;n<s.modules;++n) {
+            int part=s.shell[n].part;
+            while(part>=0 && !zones[part].strength) part=zones[part].parent;
+            if(part<0) {fixed=true;break;}
+        }
+        check(fixed,r.id+" needs at least one permanent hull box");
+    }
+}
 inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=nullptr) {
     check(r.require("entry")== (walkable?"walk":"direct"),r.id+" invalid entry mode");
     // Always start clean. A previously installed mission cannot supply
@@ -71,6 +178,7 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     }
     s.dryKg=float(r.number("mass_kg",100,100000));
     auto graph=Assembly::compile(r);
+    s.shell.resize(std::count_if(graph.parts.begin(),graph.parts.end(),[](auto& p){return p.type=="box";}));
     s.count=0; s.capacity=0;
     for(auto& p:graph.parts) {
         s.count+=p.type=="wheel";
@@ -153,7 +261,8 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             int i=r.integer(key+"slot",0,int(s.shell.size())-1);
             check(boxes.insert(i).second,r.id+" duplicate box slot");
             check(*std::min_element(p.half.begin(),p.half.end())>=.02f,r.id+" box half extent below 0.02 m");
-            s.shell[i]={vector3(p.centre),vector3(p.half),r.integer(key+"damage",0,2)};
+            s.shell[i]={vector3(p.centre),vector3(p.half),
+                        r.values.contains(key+"target")?0:r.integer(key+"damage",0,2)};
         } else if(p.type=="door") {
             int i=r.integer(key+"slot",0,3);
             check(walkable && doors.insert(i).second,r.id+" invalid hinge");
@@ -190,6 +299,7 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     s.modules=int(boxes.size());
     check(axles==1 && int(wheels.size())==s.count && int(seats.size())==s.capacity && s.modules && *boxes.rbegin()==s.modules-1 &&
           (!walkable || doors.size()==4),r.id+" incomplete running gear, seat, panel or hull slots");
+    compileDamage(r,graph,s);
     s.assembly=std::make_shared<const Assembly>(std::move(graph));
     return s;
 }
@@ -892,6 +1002,10 @@ struct Mission {
             }
             if(visuals) paths.trees=resource(c,forest,"trees",true);
         }
+        // A mission can select one public damage policy across the fleet.
+        const auto policy=mission.get("provider.vehicle_damage");
+        check(policy.empty() || policy=="disabled" || policy=="components" || policy=="threshold",
+              id+" unknown vehicle damage provider");
         // The legacy single spawn and repeatable entries use the same compiler.
         std::map<std::string,int> placed;
         std::set<int> occupied;
@@ -900,6 +1014,8 @@ struct Mission {
             auto& v=c.link(w,field,"vehicle");
             auto& art=fleet.empty()?paths:paths.fleet.emplace_back();
             auto spec=std::make_shared<VehicleSpec>(vehicle(v,v.get("entry")=="walk",&art));
+            if(!policy.empty()) spec->damage.mode=policy=="disabled" ? DamageMode::disabled :
+                policy=="threshold" ? DamageMode::threshold : DamageMode::components;
             float lift=v.values.contains("spawn_height_m") ? float(v.number("spawn_height_m",0,10)) :
                        (spec->walkable?1.033f:.89f);
             setting(v,"turret_x",art.turret.x,-10,10);
@@ -939,7 +1055,7 @@ struct Mission {
         check(campaignSlots && identifier(slot) && slot.size()<=32,id+" invalid or disabled campaign slot");
         check(!p.offlineEnvironment || w.soilArea.climate,id+" campaign_offline_environment requires a calendar");
         p.slot=(network?"host-":"solo-")+slot;
-        p.lock="M08.1/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
+        p.lock="M08.2/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
         for(auto& package:lock->order)
             p.lock+="/"+package.id+"@"+package.version+"#"+std::to_string(package.content);
         if(script) {
@@ -1037,6 +1153,8 @@ struct Library {
     Catalog catalog;
     std::map<std::string,Mission> missions;
     std::map<std::string,Assembly> assemblies;
+    // Bench-only assemblies exercise damage before a mobility provider exists.
+    std::map<std::string,std::shared_ptr<const VehicleSpec>> benches;
     std::string diagnostic(std::string name) const {
         if(name.find('.')!=name.npos && missions.contains(name)) return name;
         if(name.empty()) name="default";
@@ -1089,7 +1207,15 @@ struct Library {
                 }
                 missions.try_emplace(id,catalog,config,equipment,visuals).first->second.lock=lock;
             }
-            else if(kind=="assembly") assemblies.emplace(id,Assembly::compile(r));
+            else if(kind=="assembly") {
+                auto& graph=assemblies.emplace(id,Assembly::compile(r)).first->second;
+                auto bench=std::make_shared<VehicleSpec>();
+                bench->count=bench->capacity=bench->modules=0;
+                bench->shell.clear();
+                if(r.values.contains("mass_kg")) bench->dryKg=float(r.number("mass_kg",1,1e6));
+                compileDamage(r,graph,*bench,true);
+                benches.emplace(id,std::move(bench));
+            }
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
             else if(kind=="structure") (void)structure(r);
             else check(kind=="menu_scene" || kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||

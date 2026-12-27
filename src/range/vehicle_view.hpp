@@ -101,10 +101,34 @@ struct UtilityModel {
     void append(std::vector<infantry::BodyVertex>& out,const Truck& v,bool distant=false,
                 std::vector<RigidDraw>* draws=nullptr) const {
         auto emit=[&](const Mesh& mesh,infantry::Frame pose) {
-            if(draws) draws->push_back({&mesh,pose});
+            // Deform the affected shell locally. Shared model vertices stay immutable.
+            if(!distant && pose==v.body.pose && !v.sections.empty() &&
+               std::any_of(v.sections.begin(),v.sections.end(),[](auto& s){return s.dent>0;})) {
+                for(auto& vertex:mesh) {
+                    auto p=vertex.pos;
+                    for(auto& section:v.sections) if(section.dent>0) {
+                        float weight=saturate(1-infantry::length(p-section.mark)/.45f);
+                        if(weight>0) p=p-infantry::unit(section.mark)*(weight*section.dent);
+                    }
+                    out.push_back({pose.point(p),vertex.colour,vertex.material,vertex.pos});
+                }
+            } else if(draws) draws->push_back({&mesh,pose});
             else infantry::appendSection(out,mesh,pose);
         };
         auto f=v.body.pose;
+        for(int i=v.panelSlot(v.spec().walkable?8:0);i<int(v.sections.size());++i) {
+            auto& z=v.spec().damage.zones[i];
+            if(!z.half.x) continue;
+            auto pose=v.sectionFrame(i);
+            if(model && v.missing(i) && model->parts.contains(z.mesh+".broken"))
+                emit(model->parts.at(z.mesh+".broken"),pose);
+            else if(model && model->parts.contains(z.mesh)) emit(model->parts.at(z.mesh),pose);
+            else {
+                infantry::Model shape;
+                shape.box({},z.half*2,v.function(i)>0?0x505644:0x343434);
+                infantry::appendSection(out,shape.part.mesh,pose);
+            }
+        }
         if(model) {
             appendVehicleParts(*model,emit,v,distant,tyre,*art);
             if(distant || !v.spec().walkable) return;
@@ -114,9 +138,9 @@ struct UtilityModel {
             return;
         }
         emit(hull,f);
-        for(int j=0;j<v.spec().count;++j) emit(tyre,v.wheels[j].pose.tilt(infantry::pi*.5f));
+        for(int j=0;j<v.spec().count;++j) emit(tyre,v.wheelFrame(j).tilt(infantry::pi*.5f));
         if(v.type==VehicleType::walk) {
-            for(int i=0;i<int(v.panels.size());++i) emit(panels[i%panelsPerSide],v.panelBox(i));
+            for(int i=0;i<int(v.panels.size());++i) emit(panels[i%panelsPerSide],v.missing(v.panelSlot(i))?v.sectionFrame(v.panelSlot(i)):v.panelBox(i));
             if(!distant) for(int i=0;i<v.spec().capacity;++i)
                 emit(seat,f.at(v.spec().seats[i]).turn(v.spec().facing(i)));
             return;

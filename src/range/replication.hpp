@@ -48,6 +48,26 @@ struct Packet {
         if(i<0 || i>int(last)) throw Invalid{};
         value=E(i);
     }
+    // Late join uses the current separated bodies. Never disclose private
+    // reservoir levels or internal damage to an outside observer.
+    void damage(Truck& v,bool crew) {
+        int count=int(v.loose.size());
+        field(count);
+        if(count<0 || count>int(v.sections.size())) throw Invalid{};
+        if(reading) v.loose.resize(count);
+        for(auto& piece:v.loose) fields(piece.root,piece.body.pose,piece.body.velocity,piece.body.spin);
+        for(int i=0;i<int(v.sections.size());++i) {
+            auto& s=v.sections[i];
+            if(count) field(s.detached);
+            if(crew) fields(v.condition[i],s.bond);
+            bool visible=s.dent>0 || s.fire>0;
+            field(visible);
+            if(visible) fields(s.dent,s.mark,s.fire);
+            if(s.fire<0 || s.fire>1 || s.dent<0 || s.dent>v.spec().damage.dent ||
+               v.condition[i]<0 || v.condition[i]>1 || s.bond<0 || s.bond>1) throw Invalid{};
+        }
+        if(!v.validPieces()) throw Invalid{};
+    }
     void field(Store& store) {
         enumeration(store.slot,Store::well);
         field(store.host);
@@ -347,6 +367,9 @@ struct Packet {
             auto level=reading?Detail::hidden:view->cars[i];
             enumeration(level,Detail::owner);
             if(reading) {
+                v.loose.clear();
+                std::fill(v.sections.begin(),v.sections.end(),SectionState{});
+                std::fill(v.condition.begin(),v.condition.end(),1.f);
                 v.driving={}; v.clearRequest(); std::fill(v.occupants.begin(),v.occupants.end(),0);
                 v.operatorIncapacitated=false; v.rpm=v.steer=0; v.park=false;
                 v.body={}; v.body.pose.o=absent;
@@ -358,6 +381,7 @@ struct Packet {
             fields(v.body.pose,v.body.velocity,v.running,v.external,v.turretYaw);
             for(auto& p:v.panels) fields(p.amount,p.opened);
             for(int j=0;j<v.spec().count;++j) field(v.wheels[j].pose);
+            damage(v,level==Detail::owner);
             if(level!=Detail::owner) continue;
             fields(v.driving.owner,v.driving.generation,v.requestedBy,v.requestTicks,v.operatorIncapacitated,v.rpm,v.park,v.steer);
             if(reading) {

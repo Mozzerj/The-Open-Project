@@ -1,5 +1,4 @@
-// Resolve local component failures and detached sections.
-// Used by ground, air and creator-defined vehicle providers.
-// Body connections and crew positions propagate functional effects.
-// Verify a separated wheel or wing section across late join.
-// Planned in M08 under Master Design §§4, 7–8. See docs/ROADMAP.md.
+// damage.hpp defines shared vehicle damage data. The existing Truck in
+// range/vehicle.hpp applies hits and transfers attached parts together.
+// range/vehicle.cpp consumes those results when rebuilding Jolt bodies.
+// Keep a single simulation owner during the M08 migration.

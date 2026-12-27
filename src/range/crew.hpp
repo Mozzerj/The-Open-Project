@@ -61,7 +61,7 @@ inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterM
     auto f=v.body.pose;
     Vec d=m.feet-f.o;
     float side=infantry::dot(d,f.x),along=infantry::dot(d,f.z);
-    if(along<-1.25f && v.type==VehicleType::direct) {
+    if(along<-1.25f && v.type==VehicleType::direct && v.function(v.spec().damage.rack)>0) {
         if(v.cargo>=0) options.add(Action::unloadCase);
         else for(auto& o:objects) if(o.has(storage) && !o.secured && !o.owner && o.sleeping &&
             infantry::length(o.center-f.point({0,-.48f,-3}))<1.65f) {
@@ -423,7 +423,7 @@ struct CrewStep {
         // Test moving edges against scenery, loose objects and nearby people.
         for(int i=0;i<int(v.panels.size());++i) {
             auto& p=v.panels[i];
-            if(!p.moving()) continue;
+            if(!p.moving() || !v.spec().walkable || !v.usablePanel(i)) continue;
             float next=std::clamp(p.amount+(p.opened ? .02f : -.02f),0.f,1.f);
             auto f=panelMount(v.body.pose,i,next,v.spec());
             constexpr Vec tips[]={{-.14f,.24f,-.76f},{.24f,.52f,0},{0,.03f,.68f},{0,-.39f,.38f}};
@@ -484,6 +484,18 @@ struct CrewStep {
         }
     }
     void finish(const CrewIndex& index) {
+        int rack=v.spec().damage.rack;
+        if(v.cargo>=0 && rack>=0 && v.missing(rack)) {
+            // Release the original inventory host, preserving every stored item.
+            auto& o=objects[v.cargo];
+            auto& piece=v.loose[v.sections[rack].detached];
+            o.center=v.sectionFrame(rack).o+Vec{0,o.half.y+v.spec().damage.zones[rack].half.y,0};
+            o.velocity=piece.body.velocity;
+            o.secured=o.sleeping=false;
+            ++o.revision;
+            v.cargo=-1;
+            v.weigh(v.loads,0,v.walkingKg,v.walkingCentre*v.walkingKg);
+        }
         if(v.cargo>=0) {
             auto& o=objects[v.cargo];
             o.center=v.body.pose.point({0,.525f+o.half.y,-1.55f});
@@ -501,7 +513,6 @@ struct CrewStep {
             actors.relocate(b.host,m,world,&pose);
             if(severity>0) actors.crash(b.host,severity);
         }
-        v.condition[0]=saturate(v.condition[0]-severity*.55f);
         for(int i=0;i<v.spec().capacity;++i) if(int host=v.occupants[i]) {
             if(host==Store::player) {
                 attach(player,i);

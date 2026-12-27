@@ -161,6 +161,7 @@ public:
     }
     bool fullySupported(size_t count) const { return supported==count; }
 #endif
+    std::vector<unsigned char> absent;
     WheelContacts(BodyID surface,const VehicleSpec& spec)
         : VehicleCollisionTesterCastCylinder(1),
           cylinder(.5f*spec.width,spec.radius,.1f*std::min(.5f*spec.width,spec.radius)),
@@ -173,6 +174,7 @@ public:
     bool Collide(PhysicsSystem& system,const VehicleConstraint& vehicle,uint i,RVec3Arg origin,
                  Vec3Arg direction,const BodyID& own,Body*& body,SubShapeID& sub,RVec3& point,
                  Vec3& normal,float& length) const override {
+        if(!absent.empty() && absent[i]) return false;
         // Jolt 5.3 visits wheels in order. Disable sharing if casts are staggered.
         // Only IDs survive the query. Recheck streaming, edits and proxies
         // on every substep. Only the pinned sector may reuse a sleeping hit.
@@ -674,6 +676,43 @@ struct RigidWorld {
         Soil*& soil;
         explicit Rig(RigidWorld& w) : world(w),system(w.system),soil(w.soil) {}
         RefConst<Shape> shell;
+        Ref<WheelContacts> tester;
+        std::vector<Body*> pieces;
+        void split(const Truck& v) {
+            if(pieces.size()==v.loose.size()) return;
+            tester->absent.resize(spec->count);
+            for(int i=0;i<spec->count;++i) tester->absent[i]=v.missing(3+i);
+            while(pieces.size()<v.loose.size()) {
+                const auto& part=v.loose[pieces.size()];
+                const auto& z=spec->damage.zones[part.root];
+                auto f=part.body.pose;
+                Mat44 transform=Mat44::sIdentity();
+                transform.SetAxisX(j(f.x)); transform.SetAxisY(j(f.y)); transform.SetAxisZ(j(f.z));
+                RefConst<Shape> shape;
+                if(z.kind=="wheel") {
+                    shape=new CylinderShape(.5f*spec->width,spec->radius,.01f);
+                    transform=transform*Mat44::sRotationZ(.5f*JPH_PI);
+                } else {
+                    StaticCompoundShapeSettings block;
+                    for(int i=0;i<int(v.sections.size());++i) if(v.sections[i].detached==int(pieces.size())) {
+                        auto& child=spec->damage.zones[i];
+                        if(child.half.x>0) block.AddShape(j(child.centre-z.centre),Quat::sIdentity(),new BoxShape(j(child.half),0));
+                    }
+                    auto made=block.Create();
+                    if(made.HasError()) throw std::runtime_error("Invalid detached shape");
+                    shape=made.Get();
+                }
+                auto b=world.add(shape,f.o,EMotionType::Dynamic,transform.GetQuaternion());
+                auto props=shape->GetMassProperties();
+                props.ScaleToMass(part.kg);
+                b->GetMotionProperties()->SetMassProperties(EAllowedDOFs::All,props);
+                b->SetLinearVelocityClamped(j(part.body.velocity));
+                b->SetAngularVelocityClamped(j(part.body.spin));
+                pieces.push_back(b);
+            }
+            rebuild(v);
+            kg=0;
+        }
         Body* chassis{};
 #ifdef TOP_HYBRID_VEHICLES
         HybridSuspension* hybrid{};
@@ -740,7 +779,10 @@ struct RigidWorld {
             system.GetBodyInterface().SetShape(chassis->GetID(),shifted,true,EActivation::Activate);
             // Dry shell plus payload point masses about the loaded centre.
             auto props=shell->GetMassProperties();
-            props.ScaleToMass(v.spec().dryKg);
+            float dry=v.spec().dryKg;
+            if(!v.loose.empty()) for(int i=0;i<int(v.sections.size());++i)
+                if(v.missing(i)) dry-=spec->damage.zones[i].mass;
+            props.ScaleToMass(dry);
             props.Translate(-j(centre));
             auto load=[&](float mass,Vec p) {
                 MassProperties point;
@@ -757,6 +799,20 @@ struct RigidWorld {
             chassis->GetMotionProperties()->SetMassProperties(EAllowedDOFs::All,props);
         }
         // The first active tick owns the loaded mass and centre of gravity.
+        void rebuild(const Truck& v) {
+            StaticCompoundShapeSettings compound;
+            for(int i=0;i<v.spec().modules;++i) {
+                auto m=v.spec().shell[i];
+                if(!v.missing(m.part)) compound.AddShape(j(m.center),Quat::sIdentity(),new BoxShape(j(m.half),.02f));
+            }
+            for(int i=v.panelSlot(spec->walkable?8:0);i<int(v.sections.size());++i) {
+                const auto& z=spec->damage.zones[i];
+                if(z.half.x>0 && !v.missing(i)) compound.AddShape(j(z.centre),Quat::sIdentity(),new BoxShape(j(z.half),0));
+            }
+            auto shape=compound.Create();
+            if(shape.HasError()) throw std::runtime_error("Invalid vehicle hull");
+            shell=shape.Get();
+        }
         void mount(const Truck& v) {
             spec=&v.spec();
             grip.resize(spec->count);
@@ -764,14 +820,7 @@ struct RigidWorld {
                 reach=std::max(reach,infantry::length(spec->mounts[i])+spec->suspensionMax+spec->width+spec->radius);
             for(int i=0;i<spec->modules;++i)
                 reach=std::max(reach,infantry::length(spec->shell[i].center)+infantry::length(spec->shell[i].half));
-            StaticCompoundShapeSettings compound;
-            for(int i=0;i<v.spec().modules;++i) {
-                auto m=v.spec().shell[i];
-                compound.AddShape(j(m.center),Quat::sIdentity(),new BoxShape(j(m.half),.02f));
-            }
-            auto shape=compound.Create();
-            if(shape.HasError()) throw std::runtime_error("Invalid vehicle hull");
-            shell=shape.Get();
+            rebuild(v);
             chassis=world.add(shell,v.body.pose.o,EMotionType::Dynamic,Quat::sRotation(Vec3::sAxisY(),std::atan2(v.body.pose.z.x,v.body.pose.z.z)));
             weigh(v);
             VehicleConstraintSettings settings;
@@ -851,7 +900,7 @@ struct RigidWorld {
                     axle.mEngineTorqueRatio=spec->authored ? spec->driveWeights[i/2] : 2.f/v.spec().count;
                 }
             }
-            Ref<WheelContacts> tester=new WheelContacts(world.sector,*spec);
+            tester=new WheelContacts(world.sector,*spec);
 #ifdef TOP_HYBRID_VEHICLES
             if(!belts) {
                 hybrid=new HybridSuspension(*chassis,settings,*tester);
@@ -914,6 +963,7 @@ struct RigidWorld {
             system.RemoveConstraint(suspension);
         }
         void input(Truck& v,DriveInput in) {
+            split(v);
             weigh(v);
             activity=!v.park ? Activity::driving : v.running ? Activity::powered : Activity::settling;
 #ifdef TOP_HYBRID_VEHICLES
@@ -949,7 +999,7 @@ struct RigidWorld {
                 diff.mDifferentialRatio=v.spec().finalDrive*(v.low ? v.spec().reduction : 1);
                 diff.mLimitedSlipRatio=bias;
             }
-            engine.mMaxTorque=v.running ? v.spec().torque*v.condition[1] : 0;
+            engine.mMaxTorque=v.running ? v.spec().torque*v.driveOutput() : 0;
             bool engaged=v.running && v.direction && (belt[0]>0 || belt[1]>0);
             gearbox.mMode=engaged && v.direction>0 ? ETransmissionMode::Auto : ETransmissionMode::Manual;
             if(!engaged || v.direction<0) gearbox.Set(engaged ? -1 : 0,engaged ? 1.f : 0.f);
@@ -967,7 +1017,8 @@ struct RigidWorld {
                 gearbox.Set(gearbox.GetCurrentGear()-1,1.f);
                 stalled=0;
             }
-            v.steerStep(in.steer);
+            v.steerStep(in.steer*v.function(spec->damage.steering));
+            in.brake*=v.function(spec->damage.brakes);
             soft=v.soft;
             float resistance=0;
             for(int i=0;i<v.spec().count;++i) {
@@ -1005,6 +1056,13 @@ struct RigidWorld {
                 chassis->AddForce(j(infantry::unit(planar)*(-kg*9.81f*resistance)));
         }
         void readback(Truck& v) {
+            for(size_t i=0;i<pieces.size();++i) {
+                auto& b=*pieces[i];
+                auto transform=b.GetWorldTransform();
+                if(spec->damage.zones[v.loose[i].root].kind=="wheel")
+                    transform=transform*Mat44::sRotationZ(-.5f*JPH_PI);
+                v.loose[i].body={frame(transform),read(b.GetLinearVelocity()),read(b.GetAngularVelocity())};
+            }
 #ifdef TOP_HYBRID_VEHICLES
             if(hybrid && hybrid->listener.resting && !chassis->IsActive()) {
                 v.shock=0;
@@ -1016,7 +1074,21 @@ struct RigidWorld {
             auto& gearbox=tracks ? tracks->GetTransmission() : wheels->GetTransmission();
             auto previous=v.body.velocity;
             v.body={frame(chassis->GetWorldTransform()),read(chassis->GetLinearVelocity()),read(chassis->GetAngularVelocity())};
-            v.shock=infantry::length(previous-v.body.velocity);
+            Vec impulse=previous-v.body.velocity;
+            v.shock=infantry::length(impulse);
+            if(v.shock>4) {
+                // Approximate the leading impact face from the change in velocity.
+                float load=saturate((v.shock-4)*.09f)*spec->damage.crash;
+                v.impact(0,load);
+                Vec outward=infantry::unit(impulse);
+                float reach=2*(spec->halfLength+spec->halfWidth);
+                int part=-1;
+                auto start=v.body.pose.o+outward*reach;
+                auto distance=v.trace(start,outward*(-1),reach,0,part);
+                if(part>0 && spec->damage.mode==DamageMode::components) v.impact(part,load);
+                if(part>=0 && distance>=0 && !v.sections.empty())
+                    v.sections[part].mark=v.local(start-outward*distance);
+            }
             v.rpm=v.running ? engine.GetCurrentRPM() : 0;
             v.gear=gearbox.GetCurrentGear();
             if(workStats.wheels.size()<v.wheels.size()) workStats.wheels.resize(v.wheels.size());
@@ -1180,12 +1252,14 @@ static void controls(const World& w,Truck& v,DriveInput& in) {
     }
     if(in.parking) v.park=!v.park;
     if(in.camera && w.externalCamera) v.external=!v.external;
-    if(v.fuel<=0 || v.condition[1]<=0 || v.condition[0]<=0) v.running=false;
+    if(!v.engineAvailable()) v.running=false;
 }
 static void consume(Truck& v,const DriveInput& in) {
     const auto& engine=v.spec();
-    if(v.running) v.chargeAh=std::min(engine.capacityAh,v.chargeAh+engine.chargeA*tickSeconds/3600);
+    if(v.running && v.function(engine.damage.battery)>0) v.chargeAh=std::min(engine.capacityAh,v.chargeAh+engine.chargeA*tickSeconds/3600);
     float target=v.running ? engine.operatingC : engine.ambientC;
+    if(v.running && engine.damage.cooling>=0)
+        target+=(engine.operatingC-engine.ambientC)*(1-v.function(engine.damage.cooling))*saturate(in.throttle);
     v.temperatureC+=(target-v.temperatureC)*(1-std::exp(-tickSeconds/engine.thermalSeconds));
     float burn=v.running ? (engine.idleLph+(engine.loadedLph-engine.idleLph)*
         saturate(in.throttle)*saturate(v.rpm/engine.maxRpm))/3600.f : 0;
@@ -1221,8 +1295,9 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
             inputs[i].parking=v.park!=parent.park;
             v.running=false;
         }
+        v.damageStep(tickSeconds);
         controls(w,v,inputs[i]);
-        awake|=v.tow>=0 || !v.park || v.running || v.condition[2]!=1;
+        awake|=!v.loose.empty() || v.tow>=0 || !v.park || v.running || v.condition[2]!=1;
     }
     if(!awake) return;
     prepare(w);

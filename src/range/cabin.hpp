@@ -36,7 +36,7 @@ inline Options cabinOptions(const Truck& v,const CharacterMotion& m,const Hit& h
         if(m.physical.stand() && (m.deck!=v.spec().seats[0] || v.speed()<.6f)) o.add(Action::standUp);
         if(m.physical.hands() && m.deck.z>1.9f) {
             int panel=(m.deck.x>0 ? 0 : panelsPerSide)+visionCover;
-            if(!v.panels[panel].moving())
+            if(v.usablePanel(panel) && !v.panels[panel].moving())
                 o.add(v.panels[panel].opened ? Action::closeShield : Action::openShield);
         }
         return o;
@@ -84,11 +84,17 @@ inline Options cabinOptions(const Truck& v,const CharacterMotion& m,const Hit& h
         if(portal>=2) {
             if(roof.moving()) return o;
             if(roof.opened && safe && !v.occupants[portal-2]) o.add(climb);
-            o.add(roof.opened ? Action::closeHatch : Action::openHatch);
+            if(v.usablePanel(base+2)) o.add(roof.opened ? Action::closeHatch : Action::openHatch);
         } else if(!upper.moving() && !lower.moving()) {
-            if(!upper.opened) o.add(Action::swing);
-            else if(!lower.opened) { o.add(Action::lowerStep); o.add(Action::shut); }
-            else { if(safe) o.add(climb); o.add(Action::raiseStep); }
+            if(!upper.opened) {
+                if(v.usablePanel(base)) o.add(Action::swing);
+            } else if(!lower.opened) {
+                if(v.usablePanel(base+1)) o.add(Action::lowerStep);
+                if(v.usablePanel(base)) o.add(Action::shut);
+            } else {
+                if(safe) o.add(climb);
+                if(v.usablePanel(base+1)) o.add(Action::raiseStep);
+            }
         }
     } else if(seat>=0) {
         o.target.mount=seat;

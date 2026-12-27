@@ -129,10 +129,17 @@ static void run(data::Mission& m,const fs::path& root) {
         auto advance=[&](RangeState& state) {
             auto live=w;
             live.terrain.soil=&state.soil;
+            if(w.terrain.streamed) {
+                auto& v=state.vehicles.truck;
+                auto p=v.body.pose.o,f=v.body.pose.z;
+                drive.steer=std::clamp(-2*(std::atan2(koivu::road(p.z+6)-p.x,6.f)-std::atan2(f.x,f.z)),-1.f,1.f);
+                drive.throttle=v.speed()<6 ? 1.f : .25f;
+            }
             state.vehicles.step(live,drive,{});
             state.soil.commit();
         };
-        auto region=[](const Truck& v){auto p=v.body.pose.o;return top::regionAt(p.x,p.z);};
+        // Travel along the route. The spawn can straddle the X cell seam at rest.
+        auto region=[](const Truck& v){auto p=v.body.pose.o;return top::regionAt(p.x,p.z).second;};
         auto start=region(truck);
         int n=0;
         while(region(truck)==start && n<1100) {

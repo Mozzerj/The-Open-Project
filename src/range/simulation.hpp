@@ -300,7 +300,7 @@ struct RangeState {
     bool scriptReady=false;
     MissionInput scriptInput() const {
         auto p=player.feet;
-        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0};
+        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles};
     }
     // Local preview stages a complete replacement VM before publishing a new generation.
     void reloadPreview(World& scene,std::shared_ptr<const MissionProgram> replacement) {
@@ -398,8 +398,28 @@ struct RangeState {
             if(hit.vehiclePart>=0) {
                 auto& target=hit.vehicleHost==vehicles.truck.host ? vehicles.truck :
                     vehicles.others.at(std::size_t(hit.vehicleHost-Truck::id-1));
-                auto& part=target.condition.at(hit.vehiclePart);
-                part=saturate(part-infantry::length(velocity)*(hit.vehiclePart==0 ? target.spec().hullDamage : target.spec().moduleDamage));
+                auto loss=target.strike(hit.vehiclePart,infantry::length(velocity));
+                if(loss>0 && !target.sections.empty()) {
+                    auto& profile=target.spec().damage;
+                    int slot=profile.mode==DamageMode::threshold ? 0 : hit.vehiclePart;
+                    target.sections[slot].mark=target.local(point);
+                    // Only bodies aboard this vehicle are exposed behind this hit zone.
+                    float residual=profile.zones[slot].exposure*saturate(loss);
+                    if(residual>0) {
+                        auto view=actors.view();
+                        float limit=2*target.spec().halfWidth;
+                        infantry::Contact crew;
+                        for(auto& body:view.bodies) {
+                            if(body.host==shooter) continue;
+                            auto m=actors.motion(body.host);
+                            if(m.aboard() && m.vehicleHost==target.host)
+                                body.trace(point,dir,0,limit,crew);
+                        }
+                        bool primary=shooter!=0 && player.aboard() && player.vehicleHost==target.host;
+                        if(!(primary && interceptPlayer(world,point,velocity*residual,dir,limit)) && crew)
+                            soldierId=actors.record(crew,point+dir*crew.distance,velocity*residual,contacts.tick,dir,.5f);
+                    }
+                }
             }
             if(hit.body) {
                 float cover=geometry.trace(point,dir,2.f);
