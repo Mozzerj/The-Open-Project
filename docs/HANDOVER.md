@@ -1,5 +1,7 @@
 # Development handover · 27 December 2026
 
+**Windows benchmark checks.** The test following Finland aborted at `loaded>empty` on Linux with the same final pass line as Windows. Compare loads before throttle or on matched unpowered runs. [Results and reproduction](results/vehicle-soil-checks.md). The launcher captures the failing range assertion and location on stderr. Repeat the pending pair on Windows. Game, maps, saves and network versions are unchanged.
+
 **Winter ruts.** Build.bat stages Bothnia 14. Rebuild the game, shaders, map and server together. Use a fresh mission. Keep existing campaigns with the matching previous build. The shader uniform layout changed. See [comparison and pending native checks](results/winter-ruts.md). Include moving low views and repeated PiP on the next scheduled Windows run.
 
 **Wheel-only snow.** Bothnia 13 introduced wheel-only snow. Use matching game, server, shaders and map with a fresh mission. Preserve older campaigns with their original builds. The road-wide treatment below has been superseded. See [checks](results/wheel-snow.md).

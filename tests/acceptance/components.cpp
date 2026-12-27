@@ -3,6 +3,7 @@
 #include "../../src/range/content.hpp"
 #include "../../src/engine/persistence/campaign.hpp"
 #include <iostream>
+#include "../contact_load.hpp"
 using namespace top::range;
 namespace fs=std::filesystem;
 using top::content::check;
@@ -126,6 +127,7 @@ int main() try {
     Scene grid(Scene::Layout::grid,false);
     for(auto& variant:{car,six}) {
         auto chassis=std::make_shared<VehicleSpec>(data::vehicle(variant,false));
+        check(contactLoadResponse(*chassis),"Wheel pressure or slip response");
         VehiclePhysics physics;
         physics.enabled=true;
         physics.truck=Truck(VehicleType::direct,{1,.89f,23},chassis);
@@ -159,6 +161,7 @@ int main() try {
         tracked.values[std::string(name)+"_z"]=std::string(name)=="hitch"?"-3":"3";
     }
     auto tractor=std::make_shared<VehicleSpec>(data::vehicle(tracked,false));
+    check(contactLoadResponse(*tractor),"Track pressure or slip response");
     auto invalid=tracked;
     invalid.values["part.wheel9.x"]="0.81";
     refused=false;

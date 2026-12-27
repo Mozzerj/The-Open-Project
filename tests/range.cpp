@@ -15,7 +15,12 @@
 
 using namespace top::range;
 using namespace std::chrono_literals;
-#define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while (false)
+// The Windows launcher redirects stderr to Windows-Test.log. Include
+// the call site even for checks compiled from the included suites.
+[[noreturn]] static void rangeFailure(const char* file,int line,const char* expression) {
+    throw std::runtime_error(std::string(file)+":"+std::to_string(line)+": "+expression);
+}
+#define CHECK(e) do { if (!(e)) rangeFailure(__FILE__,__LINE__,#e); } while (false)
 #include "../src/range/benchmark.hpp"
 #include "vehicles.hpp"
 #include "island.hpp"
@@ -2300,7 +2305,7 @@ void checkRescue() {
     CHECK(narrow.player.rescuing && narrow.rescues.pairs[0].pose.boot[0].o.x<boot.x+.18f);
 }
 
-int main() {
+int main() try {
     const top::range::DayCycle noon{},dusk{17.f,1.f/90};
     CHECK(noon.sample(9000)==12 && dusk.sample(0)==17 && dusk.sample(9000)==18);
     CHECK(std::abs(dusk.sample(72000)-1)<.0001f);
@@ -2873,4 +2878,8 @@ int main() {
     }
     CHECK(session.verify());
     std::cout<<"PASS infantry collision, pose hits, replay, 3D scoring, sound cues, rifle, lean, prone, stairs, clearance, ledges, rangefinder, terrain, camera, wall slide, sprint, jump, crouch and replay\n";
+    return 0;
+} catch(const std::exception& error) {
+    std::cerr<<"FAIL range test: "<<error.what()<<std::endl;
+    return 1;
 }

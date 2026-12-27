@@ -1,5 +1,6 @@
 // The range test includes these checks for deformation and replay.
 // It applies known contact loads to real soil tiles and compares the changed state.
+#include "contact_load.hpp"
 void checkSoil() {
     SoilColumn shallow{SurfaceType::grass,SurfaceType::dirt,.02f,.03f,0,true};
     auto dry=shallow.resolve(0,80);
@@ -78,8 +79,12 @@ void checkSoil() {
     weight.flags=movable;
     for(int i=0;i<170;++i) CHECK(walkers.tick(scene.world,scene.collision,{}));
     CHECK(walkers.soil.ground(8,64)<-.01f && weight.center.y<.1f);
-    // Same throttle input, different axle loads, no scripted stuck flag.
-    auto trial=[&](float load) {
+    CHECK(contactLoadResponse(utility));
+    CHECK(contactLoadResponse(carrier));
+    // Equal throttle does not guarantee equal slip. Compare load before
+    // applying power, then check each drivetrain against a matched unpowered run.
+    struct Result { int depth{},churn{}; float slip{}; };
+    auto trial=[&](float load,bool drive) {
         Soil ground;
         ground.area=w.soilArea;
         auto level=w;
@@ -91,18 +96,29 @@ void checkSoil() {
         truck.weigh({},load);
         truck.running=true;
         truck.park=false;
+        Result result;
         for(int i=0;i<450;++i) {
-            physics.step(level,{i<300 ? 0.f : 1.f},{});
+            bool powered=drive && i>=300;
+            physics.step(level,{powered ? 1.f : 0.f},{});
             ground.commit();
+            if(powered) for(int j=0;j<workStats.wheelCount;++j)
+                result.slip+=workStats.wheels[j].sliding*.01f;
         }
-        int depth=0;
-        for(auto& [key,tile]:ground.tiles) for(auto& [offset,n]:tile.nodes) depth=std::max(depth,n.depth);
-        CHECK(truck.body.pose.o.y<.8f && std::abs(truck.body.pose.o.z-64)<.6f && depth>200);
-        return depth;
+        for(auto& [key,tile]:ground.tiles) for(auto& [offset,n]:tile.nodes) {
+            result.depth=std::max(result.depth,n.depth);
+            result.churn+=n.churn;
+        }
+        std::cout<<"Soil cargo_kg="<<load<<" drive="<<drive<<" depth_mm="<<result.depth
+                 <<" slip_m="<<result.slip<<" churn="<<result.churn<<std::endl;
+        CHECK(truck.body.pose.o.y<.8f && std::abs(truck.body.pose.o.z-64)<.6f && result.depth>200);
+        return result;
     };
-    auto empty=trial(0);
-    auto loaded=trial(550);
-    CHECK(loaded>empty);
-    std::cout<<"PASS deformation, edge continuity, soil replay data, infantry, objects and bogging "
-             <<empty<<" / "<<loaded<<" mm\n";
+    auto empty=trial(0,false);
+    auto loaded=trial(550,false);
+    CHECK(loaded.depth>empty.depth);
+    auto spinning=trial(0,true);
+    auto hauling=trial(550,true);
+    CHECK(spinning.slip>0 && spinning.churn>empty.churn);
+    CHECK(hauling.slip>0 && hauling.churn>loaded.churn);
+    std::cout<<"PASS deformation, edge continuity, soil replay data, infantry, objects, load and wheel spin"<<std::endl;
 }

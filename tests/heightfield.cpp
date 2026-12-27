@@ -72,7 +72,10 @@ int main() {
         write(2,2,{pass%2 ? 110 : -70});
         write(2.1f,2,{65});
         ++soil.revision;
-        check(tick()==1 && workStats.heightSamples<100,"Unmerged or oversized edit");
+        // Samples 20 and 21 straddle two 3-wide Jolt blocks. Only the
+        // first pass changes both. Include the one-block border on each side.
+        const unsigned expected=(pass==0 ? 12u : 9u)*9u;
+        check(tick()==1 && workStats.heightSamples==expected,"Unmerged or oversized edit");
         for(int j=16;j<=24;++j) for(int i=16;i<=24;++i)
             error=std::max(error,std::abs(height(0,0,i,j)-world.terrain.ground(.1f*i,.1f*j)));
     }
