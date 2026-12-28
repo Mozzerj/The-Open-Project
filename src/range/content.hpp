@@ -8,6 +8,7 @@
 #include "../engine/persistence/profile.hpp"
 #include "../engine/public/providers.hpp"
 #include "scene.hpp"
+#include "../game/ai/navigation_tiles.hpp"
 #include "../game/characters/control.hpp"
 #include "../engine/network/visibility.hpp"
 #include "rifle.hpp"
@@ -1546,7 +1547,7 @@ struct Mission {
         return p;
     }
     // Both launch paths bind gameplay placement after terrain exists.
-    void prepare(Scene& scene) const {
+    void prepare(Scene& scene,bool publishNavigation=false) const {
         auto& w=scene.world;
         BindingScope scope(w.definitions());
         auto position=[&](float px,float pz,float lift) {
@@ -1588,6 +1589,14 @@ struct Mission {
                     return std::pair{climate.canopy[i],climate.permeability[i]};
                 });
             w.soilArea.climate=layout;
+        }
+        if(paths.perception.navigation.enabled()){
+            // Package order, mission, compiler version and survey identify
+            // disposable data outside the immutable package tree.
+            std::uint64_t key=paths.surveyRevision;
+            if(lock)for(auto& e:lock->order)key=(key^e.content)*1099511628211ULL;
+            auto folder=fs::path("build/navigation/v2")/std::to_string(key)/id;
+            w.navigation=nav::prepareAtlas(w,paths.perception.navigation,folder,publishNavigation);
         }
         w.daylight={hour,rate,azimuth}; w.timeline=timeline; w.script=script;
     }

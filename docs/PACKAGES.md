@@ -1718,8 +1718,9 @@ It does not expose a hidden target reference or bypass shared weapon handling.
 
 ## C11 navigation
 
-Play → Sandbox - Navigation runs two repeating patrols. One guard detours
-around the wall and the other operates a hinged door. Highlight the mission
+Play → Sandbox - Navigation runs three repeating patrols. One guard detours
+around a wall, another operates a hinged door and the third climbs the stairs
+to a raised walkway and returns. Highlight the mission
 and press P to preview it. F4 cycles the observers and displays the local
 route, status and repair count. These are the default bindings.
 
@@ -1737,6 +1738,11 @@ the Sandbox testing package. Coordinates are world X and Z in metres.
     "preset": "sandbox.navigation",
     "provider.navigation": "addon.scout",
     "patrol.1": "0 -9 0 4",
+    "patrol.3": "-16 -5 -16 6",
+    "patrol_y.3": "2.52 0",
+    "nav_preload": "0 4 11 4 -16 6",
+    "nav_requests_per_tick": 24,
+    "nav_searches_per_tick": 2,
     "cover_points": "-4 2 4 2",
     "script_navigation": true
   }
@@ -1765,8 +1771,42 @@ is for cost queries only. Keep infantry assigned to a foot profile.
 - retry_ticks, timeout_ticks and refresh_ticks govern retry, stalled
   movement and cover reservation. The simulation runs at 100 ticks/s.
 
+- road_factor multiplies the cost on surveyed road surfaces. Values below
+  one also attract regional samples to nearby roads. regional_weight is
+  the A* estimate multiplier (1–3, default 1). The stock example uses 1.6
+  to reduce exploration and can choose a more expensive route. Set
+  regional_refresh_ticks for the maximum time to reuse a direction.
+  A failed local leg releases it early. direct_cost sets the
+  threshold for trying an alternative to an unobstructed leg relative to
+  the cheaper endpoint. On live soil, a clear but costly leg is compared
+  with two short bends. Every leg still requires physical clearance. queue_spacing_m sets group separation
+  alongside avoid_m.
+- patrol_y.ID supplies one absolute height per patrol point. Use it when
+  two floors share X and Z. A replacement order inherits that height only
+  at the same indexed waypoint. nav_rooms optionally replaces automatic
+  room centres with space-separated X Y Z triples. Automatic detection
+  looks for enclosed components on the prepared pages. These markers are
+  hints and can include raised surfaces.
+- nav_preload lists X Z pairs before patrol points in preparation order.
+  Door positions also supply anchors within the page budget. A mission
+  without points starts with the spawn area. The normal build runs the packaged server with --prepare-navigation.
+  Authors can run the same command in their game directory after adding
+  local packages. The server and game read checked spans under
+  build/navigation/v2. A cache miss uses the same sampler. Keep the
+  generated files out of source packages.
+- nav_requests_per_tick limits first checks (default 8). A route requiring
+  a mesh or regional search enters a separate queue with
+  nav_searches_per_tick grants (default 2). nav_age_ticks sets the priority
+  advantage per level (default 10). Older requests eventually take priority.
+  nav_lease_ticks sets door reservation duration (default 75). The
+  controller has to keep moving to renew its lease.
+
 With script_navigation enabled, mission.navigation(id) returns status,
-cost, revision, repairs, nodes and corners for the current local leg.
+cost, revision, repairs, nodes, waits, priority, portal and corners for the
+current local leg. A queued request is pending. Portal -1 means unassigned.
+Use mission.navigationRooms(id) and mission.navigationEntrances(id)
+for public [x,y,z] markers on the authority. Call mission.move or
+mission.patrol to set a route and mission.hold to cancel movement.
 mission.replan(id) requests a fresh plan on the next movement command.
 A failed route waits for a new goal or an explicit replan. An unknown
 roster ID or a missing capability raises a script error.

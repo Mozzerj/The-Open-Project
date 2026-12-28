@@ -10,6 +10,10 @@ inline nav::Profile compileMobility(const content::Record& r){
     auto value=[&](std::string k,float& x,float lo,float hi){
         if(r.values.contains(k))x=float(r.number(k,lo,hi));
     };
+    value("road_factor",p.road,.1f,4);value("queue_spacing_m",p.spacing,.5f,5);
+    value("direct_cost",p.threshold,1,1000);
+    value("regional_weight",p.estimate,1,3);
+    if(r.values.contains("regional_refresh_ticks"))p.regionalTicks=r.integer("regional_refresh_ticks",1,60000);
     value("radius_m",p.radius,.1f,8);value("height_m",p.height,.4f,10);
     value("step_m",p.step,0,1);value("max_grade",p.grade,.01f,2);
     value("max_depth_m",p.depth,0,10);value("cell_m",p.cell,.25f,2);
@@ -169,6 +173,21 @@ template<class Cast> Plan compilePlan(const content::Catalog& c,const content::R
     if(mission.get("provider.navigation","disabled")!="disabled"){
         mobile("provider.navigation");
         nav.script=option("script_navigation");
+        if(mission.values.contains("nav_preload"))points("nav_preload",nav.preload);
+        if(mission.values.contains("nav_requests_per_tick"))nav.quota=mission.integer("nav_requests_per_tick",1,4096);
+        if(mission.values.contains("nav_searches_per_tick"))nav.searches=mission.integer("nav_searches_per_tick",1,4096);
+        if(mission.values.contains("nav_age_ticks"))nav.age=mission.integer("nav_age_ticks",1,1000);
+        if(mission.values.contains("nav_lease_ticks"))nav.lease=mission.integer("nav_lease_ticks",1,6000);
+        if(mission.values.contains("nav_rooms")){
+            std::istringstream input(mission.require("nav_rooms"));
+            Vec v;
+            while(input>>v.x){
+                content::check(bool(input>>v.y>>v.z) && std::abs(v.x)<1e6f && std::abs(v.y)<1e5f &&
+                    std::abs(v.z)<1e6f && nav.rooms.size()<256,mission.id+" invalid nav_rooms");
+                nav.rooms.push_back(v);
+            }
+            content::check(input.eof() && !nav.rooms.empty(),mission.id+" invalid nav_rooms");
+        }
         if(mission.values.contains("cover_points"))points("cover_points",nav.cover);
         for(auto& [key,v]:mission.values)if(key.starts_with("navigation."))mobile(key);
     }
@@ -194,6 +213,16 @@ template<class Cast> Plan compilePlan(const content::Catalog& c,const content::R
             nav.assignment.push_back(profile);
             auto& row=nav.patrol.emplace_back();
             if(mission.values.contains("patrol."+id))points("patrol."+id,row);
+            auto& floors=nav.floors.emplace_back();
+            if(mission.values.contains("patrol_y."+id)){
+                std::istringstream input(mission.require("patrol_y."+id));
+                float y;
+                while(input>>y){
+                    content::check(std::abs(y)<1e5f && floors.size()<row.size(),mission.id+" invalid patrol height");
+                    floors.push_back(y);
+                }
+                content::check(input.eof() && floors.size()==row.size(),mission.id+" expected height per waypoint");
+            }
         }
         plan.ids.push_back(int(actor.id));
         plan.assignment.push_back(index);plan.teams.push_back(team);plan.groups.push_back(group);

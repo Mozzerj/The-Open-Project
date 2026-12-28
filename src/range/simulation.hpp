@@ -318,10 +318,10 @@ struct RangeState {
     bool scriptReady=false;
     std::optional<PresentationInput> cameraHost;
     MissionInput scriptInput() {
-        if((assets().perception.script || assets().perception.decisions.script) && senses.data.minds.empty() && actors.active)
+        if((assets().perception.script || assets().perception.decisions.script || assets().perception.navigation.script) && senses.data.minds.empty() && actors.active)
             senses.begin(assets().perception,contacts.tick,actors.size());
         auto p=player.feet;
-        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr,&senses.data};
+        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr,&senses.data,navigation.topology.get()};
     }
     // Local preview stages a complete replacement VM before publishing a new generation.
     void reloadPreview(World& scene,std::shared_ptr<const MissionProgram> replacement) {
@@ -400,7 +400,17 @@ struct RangeState {
     void startRoutes(const World& world){
         auto& plan=assets().perception;
         if(!plan.navigation.enabled())return;
+        navigation.topology=world.navigation;
         senses.data.routes.resize(plan.ids.size());
+        if(world.navigation && !world.navigation->pages.empty()){
+            auto initial=world;
+            initial.dynamic=initial.initial;
+            for(auto& page:world.navigation->pages)for(auto& profile:plan.navigation.profiles)
+                if(page.profile==profile.id){
+                    float half=nav::width*profile.cell*.5f;
+                    navigation.get(initial,page.origin+Vec{half,0,half},profile,0);
+                }
+        }
         for(size_t i=0;i<plan.ids.size();++i){
             auto& points=plan.navigation.patrol[i];
             if(points.empty())continue;
@@ -597,6 +607,8 @@ struct RangeState {
             if(contacts.tick || !actors.active) throw std::runtime_error("seat requires active roster at mission start");
             startCrew(script,actors,vehicles,world);
         }
+        if(assets().perception.navigation.enabled())
+            navigation.begin(assets().perception.navigation,senses.data.routes,contacts.tick);
         bool deciding=assets().perception.decisions.enabled() && !(in.keys&reset) && !in.toggleFreeze && !in.toggleInfantry;
         if(deciding || !script.routes.empty() || !script.drivers.empty()) {
             if(script.changedRoutes) validateRoutes(script,actors,world);

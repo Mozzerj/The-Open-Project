@@ -33,6 +33,8 @@ struct Inspector : Meter {
         const auto* route=size_t(i)<d.routes.size()?&d.routes[i]:nullptr;
         if(route){
             lines.push_back(std::string("Route ")+nav::names[int(route->status)]+"   Cost "+to_string(int(route->cost)));
+            if(route->requested>=0)lines.push_back("Queued ticks "+to_string(d.now-route->requested)+"   Priority "+to_string(route->priority));
+            if(route->wait)lines.push_back("Yields "+to_string(route->wait)+"   Portal "+to_string(route->portal));
             lines.push_back("Nodes "+to_string(route->nodes)+"   Repairs "+to_string(route->repairs));
         }
         for(auto& raw:m.contacts){

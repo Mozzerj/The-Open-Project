@@ -62,6 +62,7 @@ struct DayCycle {
         return float(std::fmod(start+double(tick)*.01*hoursPerSecond,24.));
     }
 };
+namespace nav {struct Atlas;}
 struct World {
     DayCycle daylight{};
     bool preview{};
@@ -100,6 +101,7 @@ struct World {
     // Large immutable terrain stays shared when a tick binds dynamic objects.
     std::shared_ptr<const std::vector<std::array<Vec,3>>> landscape;
     Objects initial;
+    std::shared_ptr<const nav::Atlas> navigation;
     ObjectView dynamic{}; // Non-owning, bound only during the simulation tick.
     static bool overlaps(Vec p,const Box& b) {
         float dx=p.x-std::clamp(p.x,b.lo.x,b.hi.x);

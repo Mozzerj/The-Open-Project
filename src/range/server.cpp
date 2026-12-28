@@ -10,6 +10,16 @@
 using namespace top::range;
 static volatile std::sig_atomic_t stopping=0;
 int main(int argc,char** argv) try {
+    if(argc==2 && std::string_view(argv[1])=="--prepare-navigation"){
+        data::Library library("assets/package.json","Mods",false);
+        for(auto& [id,m]:library.missions)if(m.paths.perception.navigation.enabled()){
+            BindingScope selected(m.resolve());
+            Scene scene(m.layout,false);
+            m.prepare(scene,true);
+            std::cout<<"Navigation "<<id<<" pages "<<scene.world.navigation->pages.size()<<'\n';
+        }
+        return 0;
+    }
     if(argc<2 || argc>4) throw std::runtime_error("Pass a mission ID and optional campaign slot and fork destination");
     profiling=false;
     data::Library library("assets/package.json","Mods",false,{},argv[1]);

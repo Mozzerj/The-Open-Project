@@ -102,7 +102,7 @@ template<class State> void execute(State& state,const World& world,const Sight& 
                         }
                     }
                     if(r.claimed>now && nav::distance(m.feet,r.cover)>.4f)
-                        nav::follow(state.navigation,world,p,r,m,r.cover,cmd,now,data.routes,i);
+                        nav::follow(state.navigation,world,p,r,m,r.cover,cmd,state.contacts.tick,data.routes,i);
                 }else if(d.seen>=0 && !incoming && b.control!=Mode::strict && b.leash>0 && now==d.last){
                     for(int sign:{-1,1}){
                         auto side=m.camera()+m.viewRight()*float(sign);
@@ -120,7 +120,7 @@ template<class State> void execute(State& state,const World& world,const Sight& 
                 else if(now-d.progress>b.deadline){d.reason=Why::blocked;}
                 else if(plan.navigation.enabled()){
                     auto& p=plan.navigation.profiles[plan.navigation.assignment[i]];
-                    nav::follow(state.navigation,world,p,data.routes[i],m,d.point,cmd,now,data.routes,i);
+                    nav::follow(state.navigation,world,p,data.routes[i],m,d.point,cmd,state.contacts.tick,data.routes,i);
                 }else if(std::abs(cmd.mx)<12)cmd.keys|=forward|walkPace;
             }
         }

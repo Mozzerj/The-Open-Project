@@ -134,6 +134,8 @@ constexpr char bootstrap[]=R"JS(
       return air(7+k,x,y,z,u,v,w);
     },
     navigation(id) {return sense(id,7);},
+    navigationRooms(id) {return sense(id,9);},
+    navigationEntrances(id) {return sense(id,10);},
     replan(id) {return sense(id,8);},
     contacts(id) { return sense(id,0); },
     stimuli(id) { return sense(id,1); },
@@ -260,6 +262,7 @@ struct MissionScript::Engine {
     const VehiclePhysics* fleet{};
     const AirState* atmosphere{};
     ai::Knowledge* knowledge{};
+    const nav::Topology* topology{};
     // Arrays contain copies. Sound events omit identity, object handles and
     // exact origin. Only explicitly enabled authority scripts can query.
     static JSValue sense(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv){
@@ -274,16 +277,33 @@ struct MissionScript::Engine {
         if(actor==plan.ids.end())return JS_ThrowRangeError(ctx,"Unknown observer");
         size_t i=actor-plan.ids.begin();
         auto& data=*vm->knowledge;
-        if(op==7 || op==8){
+        if(op>=7 && op<=10){
             if(!plan.navigation.script || i>=data.routes.size())return JS_ThrowTypeError(ctx,"Mission lacks active script_navigation");
             auto& r=data.routes[i];
-            if(op==8){r.status=nav::Status::idle;return JS_TRUE;}
+            if(op==8){r={};return JS_TRUE;}
+            if(op>=9){
+                if(!vm->topology)return JS_ThrowTypeError(ctx,"Missing navigation topology");
+                auto& list=op==9?vm->topology->rooms:vm->topology->entrances;
+                auto result=JS_NewArray(ctx);
+                unsigned n=0;
+                for(auto v:list){
+                    auto item=JS_NewArray(ctx);
+                    JS_SetPropertyUint32(ctx,item,0,JS_NewFloat64(ctx,v.x));
+                    JS_SetPropertyUint32(ctx,item,1,JS_NewFloat64(ctx,v.y));
+                    JS_SetPropertyUint32(ctx,item,2,JS_NewFloat64(ctx,v.z));
+                    JS_SetPropertyUint32(ctx,result,n++,item);
+                }
+                return result;
+            }
             auto row=JS_NewObject(ctx);
             auto set=[&](const char* key,JSValue value){JS_SetPropertyStr(ctx,row,key,value);};
             set("status",JS_NewString(ctx,nav::names[int(r.status)]));
             set("cost",JS_NewFloat64(ctx,r.cost));
             set("revision",JS_NewInt32(ctx,r.revision));
             set("repairs",JS_NewInt32(ctx,r.repairs));
+            set("waits",JS_NewInt32(ctx,r.wait));
+            set("priority",JS_NewInt32(ctx,r.priority));
+            set("portal",JS_NewInt32(ctx,r.portal));
             set("nodes",JS_NewInt32(ctx,r.nodes));
             auto points=JS_NewArray(ctx);
             unsigned count=0;
@@ -561,12 +581,12 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     JSValue args[]={JS_NewFloat64(ctx,in.tick),JS_NewFloat64(ctx,in.x),JS_NewFloat64(ctx,in.y),
                     JS_NewFloat64(ctx,in.z),JS_NewInt32(ctx,in.score),JS_NewInt32(ctx,in.vehicle)};
     changedRoutes=false; vm.orders=this; vm.fleet=in.fleet;
-    vm.knowledge=in.senses;
+    vm.knowledge=in.senses;vm.topology=in.topology;
     vm.presentation=in.presentation;
     pendingAir.clear();
     vm.atmosphere=in.air; vm.pending=&pendingAir;
     Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,6,args)};
-    vm.knowledge=nullptr;vm.orders=nullptr; vm.fleet=nullptr;
+    vm.knowledge=nullptr;vm.topology=nullptr;vm.orders=nullptr; vm.fleet=nullptr;
     vm.presentation=nullptr;
     vm.atmosphere=nullptr; vm.pending=nullptr;
     if(JS_IsException(result.v)) vm.fail(program);

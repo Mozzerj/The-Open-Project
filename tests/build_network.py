@@ -20,13 +20,14 @@ if sp.check_output(["git", "-C", source, "rev-parse", "HEAD"]).strip() != b"505c
 sp.run(["cmake", "-S", source, "-B", out, "-DBUILD_SHARED_LIB=OFF", "-DBUILD_STATIC_LIB=ON",
         "-DBUILD_TESTS=ON", "-DCMAKE_BUILD_TYPE=Release"], check=True)
 sp.run(["cmake", "--build", out, "--target", "GameNetworkingSockets_s", "-j3"], check=True)
+sp.run(["python3", "tests/build_navigation.py"], cwd=root, check=True)
 server, client = build / "Server", build / "lan_test"
 check = build / "participant_test"
 recovery = build / "recovery"
 for target, file in [(check, "tests/participants.cpp"), (server, "src/range/server.cpp"), (client, "tests/lan.cpp"), (recovery, "tests/recovery.cpp")]:
     sp.run([os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-pthread", "-Wall", "-Wextra",
             "-Wpedantic", "-Werror", "-DSTEAMNETWORKINGSOCKETS_STATIC_LINK", "-DTOP_NETWORK",
-            "-isystem", source / "include", file, build / "vehicle.o", build / "jolt-5.3.0/libJolt.a",
+            "-isystem", source / "include", file, build / "vehicle.o", build / "model.o", build / "recast-1.6.0/libnavigation.a", build / "jolt-5.3.0/libJolt.a",
             build / "mission_script.o", build / "quickjs-ng-0.19.0/libqjs.a",
             out / "src/libGameNetworkingSockets_s.a", "-lprotobuf", "-lcrypto", "-o", target],
            cwd=root, check=True)
@@ -53,6 +54,7 @@ with tempfile.TemporaryDirectory() as tmp:
                      "vehicle.02.tow": "01"},
             "session": {"preset": "core.grid", "world": "trial.yard", "roster": "trial.team", "network_slots": "31 45",
                         "network_visibility": "friendly", "player_handover": True, "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1,
+                        "provider.navigation":"core.foot_navigation", "nav_preload":"0 0",
                         "campaign_offline_environment":True}
         }
     }))

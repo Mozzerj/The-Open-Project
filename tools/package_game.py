@@ -118,6 +118,8 @@ def package(root):
         shutil.copyfile(build / "jolt-5.3.0/LICENSE", folder / "Jolt-LICENSE.txt")
         template = (root / "tools/Creator.html").read_text(encoding="utf-8")
         base, release = stage_assets(root, folder)
+        # Run the headless public package loader against exactly the staged assets.
+        subprocess.run([folder / "Server.exe", "--prepare-navigation"], cwd=folder, check=True)
         presets = json.dumps(base).replace("<", r"\u003c")
         (folder / "Creator.html").write_text(template.replace("/*PRESETS*/{}", presets), encoding="utf-8")
         shutil.copyfile(root / "docs/PACKAGES.md", folder / "README.md")

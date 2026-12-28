@@ -30,6 +30,7 @@ struct MissionProgram {
 struct VehiclePhysics;
 struct AirState;
 namespace ai {struct Knowledge;}
+namespace nav {struct Topology;}
 struct MissionInput {
     double tick,x,y,z;
     int score,vehicle;
@@ -37,6 +38,7 @@ struct MissionInput {
     const AirState* air{};
     PresentationInput* presentation{};
     ai::Knowledge* senses{};
+    const nav::Topology* topology{};
 };
 struct MissionScript {
     struct Route {

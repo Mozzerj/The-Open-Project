@@ -347,7 +347,7 @@ struct StateArchive {
         list(r.corners,256);
         fields(r.goal,r.last,r.cover,r.status,r.cursor,r.repairs,r.nodes,r.wait,r.revision,
                r.next,r.progress,r.checked,r.claimed,r.cost);
-        requireSave(r.status>=nav::Status::idle && r.status<=nav::Status::failed &&
+        requireSave(r.status>=nav::Status::idle && r.status<=nav::Status::queued &&
                     size_t(r.cursor)<=r.corners.size() && r.cost>=0);
     }
     void field(ai::Choice& d){
@@ -474,6 +474,13 @@ struct StateArchive {
                     same(unsigned(0x4e415611));
                     list(d.routes,s.actors.size());
                     requireSave(d.routes.size()==s.actors.size());
+                    if(!reading || pos<bytes.size()){
+                        same(unsigned(0x4e415612));
+                        for(auto& route:d.routes){
+                            fields(route.requested,route.submitted,route.priority,route.via,route.validUntil,route.elevated,route.active,route.portal,route.reserved,route.complex);
+                            requireSave(route.requested>=-1 && route.submitted>=-1 && route.priority>=0 && route.priority<=3);
+                        }
+                    }
                 }
                 requireSave(d.roundDelay>=0 && d.roundDelay<=rules.respawn);
             }

@@ -44,45 +44,80 @@ inline bool shared(size_t i,size_t j){
 }
 inline void follow(Cache& cache,const World& w,const Profile& p,Route& r,
                    const CharacterMotion& m,Vec goal,Input& cmd,int64_t now,
-                   const std::vector<Route>& agents,size_t index){
+                   const std::vector<Route>& agents,size_t index,bool elevated=false){
     cmd={};
     auto pos=m.feet;
-    if(r.status==Status::idle || distance(goal,r.goal)>.35f){
-        r={};r.goal=goal;r.last=pos;r.progress=now;r.status=Status::moving;
+    if((r.active>=0 && r.active<now-1) || r.status==Status::idle || distance(goal,r.goal)>.35f || elevated!=r.elevated ||
+       (elevated && std::abs(goal.y-r.goal.y)>.1f)){
+        auto spare=std::move(r.corners);spare.clear();
+        r={};r.corners=std::move(spare);r.elevated=elevated;r.goal=goal;r.last=pos;r.progress=now;r.status=Status::moving;
     }
-    if(distance(pos,goal)<.4f){r.status=Status::reached;return;}
+    r.active=now;
+    if(distance(pos,goal)<.4f && (!elevated || std::abs(goal.y-pos.y)<.15f)){r.status=Status::reached;return;}
     if(r.status==Status::failed)return;
     if(distance(pos,r.last)>.32f){r.last=pos;r.progress=now;}
-    if(now-r.progress>p.timeout){r.status=Status::failed;r.claimed=0;return;}
+    if(r.status!=Status::queued && now-r.progress>p.timeout){r.status=Status::failed;r.claimed=0;return;}
     if(now<r.next)return;
-    while(r.cursor<int(r.corners.size()) && distance(pos,r.corners[r.cursor])<.32f)++r.cursor;
+    while(r.cursor<int(r.corners.size()) && distance(pos,r.corners[r.cursor])<.32f && std::abs(pos.y-r.corners[r.cursor].y)<p.step+.05f)++r.cursor;
     bool repair=false;
     if(r.cursor<int(r.corners.size()) && now>=r.checked){
         float cost;
         repair=!straight(w,pos,r.corners[r.cursor],p,cost);
         r.checked=now+std::min(15,p.refresh);
     }
-    if(repair || r.cursor>=int(r.corners.size()) || (now-r.progress>=p.retry*2 && (now-r.progress)%p.retry==0)){
+    if(r.status==Status::queued || repair || r.cursor>=int(r.corners.size()) || (now-r.progress>=p.retry*2 && (now-r.progress)%p.retry==0)){
+        if(r.status!=Status::queued && (repair || r.status==Status::blocked || now-r.progress>p.retry*2)){
+            ++r.repairs;r.validUntil=0;r.corners.clear();r.cursor=0;
+        }
+        if(!cache.admit(r,index,now,r.repairs?3:r.claimed>now?2:0))return;
+        bool search=r.complex;
+        r.complex=false;
+        auto& plan=assets().perception;
+        bool ok=cache.plan(w,pos,goal,p,r,now,plan.groups[index],plan.teams[index],search);
+        if(r.complex){
+            r.status=Status::queued;r.requested=now;return;
+        }
         ++r.revision;
-        if(repair || r.status==Status::blocked || now-r.progress>p.retry*2)++r.repairs;
-        if(!cache.plan(w,pos,goal,p,r,now)){
-            r.status=Status::blocked;r.next=now+p.retry;r.corners.clear();return;
+        if(!ok){
+            r.status=Status::blocked;r.validUntil=0;r.next=now+p.retry;r.corners.clear();r.cursor=0;return;
         }
         r.checked=now+10;
     }
     auto corner=r.corners[r.cursor];
+    int gate=-1;
+    auto v=corner-pos;
+    if(p.doors && distance(corner,pos)>.01f)for(size_t j=0;j<w.dynamic.size();++j){
+        auto& o=w.dynamic[j];
+        if(!o.has(hinged) || distance(pos,o.pivot)>2.5f)continue;
+        auto delta=(j<w.initial.size()?w.initial[j].center:o.center)-pos;
+        if(v.x*delta.x+v.z*delta.z>0 && std::abs(delta.y)<p.height){gate=int(j);break;}
+    }
+    // Consult only announced intentions of the same group. A stalled
+    // controller loses its claim and yields to the next waiting actor.
+    bool yield=false;
+    cache.neighbours(pos,gate>=0?5.f:std::max(p.avoid,p.spacing),[&](size_t k){
+        if(index==k || !shared(index,k))return false;
+        auto& other=agents[k];
+        if(std::abs(pos.y-other.last.y)>p.height)return false;
+        if(gate>=0 && other.portal==gate && other.reserved>now)return yield=true;
+        if(k<index && other.status==Status::moving && distance(pos,other.last)<std::max(p.avoid,p.spacing) &&
+           distance(other.last,corner)<distance(pos,corner) && distance(pos,corner)>.5f)return yield=true;
+        return false;
+    });
+    if(yield){
+        r.status=Status::waiting;r.next=now+10;++r.wait;
+        if(r.wait%3==0){
+            Vec side=pos+Vec{-v.z,0,v.x}*(p.spacing/std::max(.01f,distance(pos,corner)));
+            float price;
+            if(straight(w,pos,side,p,price) && std::abs(face(cmd,v,p,m))<.23f)cmd.keys=right|walkPace;
+        }
+        return;
+    }
+    r.portal=gate;
+    if(gate>=0 && now-r.progress<assets().perception.navigation.lease)
+        r.reserved=now+assets().perception.navigation.lease;
     if(doorway(w,p,m,corner,cmd)){r.status=Status::door;return;}
     r.status=Status::moving;
-    // Only planned space is reserved. Do not use hidden actor transforms.
-    for(size_t k=0;k<index;++k){
-        auto& other=agents[k];
-        if(!shared(index,k) || other.status!=Status::moving || other.cursor>=int(other.corners.size()) ||
-           distance(pos,other.last)>p.avoid || distance(pos,corner)<.5f)continue;
-        if(distance(other.last,corner)<distance(pos,corner)){
-            r.status=Status::waiting;r.next=now+10;++r.wait;return;
-        }
-    }
-    auto v=corner-pos;
     if(std::abs(face(cmd,v,p,m))<.23f)cmd.keys=forward|walkPace;
 }
 // Reject exposed points before ranking distance and reserving the best one.

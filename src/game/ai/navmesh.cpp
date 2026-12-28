@@ -7,7 +7,7 @@
 namespace top::range::nav {
 struct Mesh { dtNavMesh mesh;dtNavMeshQuery query; };
 Tile bake(Vec origin,int width,const Profile& p,const std::vector<Sample>& cells){
-    if(width<=0 || cells.size()!=size_t(width)*width)return {};
+    if(width<=0 || cells.empty())return {};
     float low=1e8f,high=-1e8f;
     for(auto& c:cells)if(c.area){low=std::min(low,c.floor);high=std::max(high,c.floor);}
     if(high<low || high-low>300)return {};
@@ -18,8 +18,9 @@ Tile bake(Vec origin,int width,const Profile& p,const std::vector<Sample>& cells
     rcContourSet contours;
     rcPolyMesh polys;
     if(!rcCreateHeightfield(&ctx,field,width,width,lo,hi,p.cell,.05f))return {};
-    for(int i=0;i<width*width;++i){
-        auto c=cells[i];
+    for(auto c:cells){
+        int i=c.column;
+        if(i>=width*width)return {};
         if(!c.area)continue;
         int y=int(std::round((c.floor-low)*20));
         if(!rcAddSpan(&ctx,field,i%width,i/width,y,y+1,c.area,0))return {};

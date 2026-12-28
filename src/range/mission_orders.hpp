@@ -35,15 +35,19 @@ inline void steer(MissionScript& script,const infantry::Actors& actors,
         auto& settings=assets().perception.navigation;
         size_t i=target.slot;
         bool use=settings.enabled() && i<data.routes.size();
+        if(use && route.points.empty())data.routes[i]={};
         if(route.next<route.points.size()) {
             auto [x,z]=route.points[route.next];
             float dx=x-m.feet.x,dz=z-m.feet.z;
-            if(dx*dx+dz*dz<.16f) {
+            bool elevated=use && route.next<settings.floors[i].size() &&
+                settings.patrol[i][route.next].x==x && settings.patrol[i][route.next].z==z;
+            float floor=elevated?settings.floors[i][route.next]:0;
+            if(dx*dx+dz*dz<.16f && (!elevated || std::abs(m.feet.y-floor)<.15f)) {
                 if(use)data.routes[i].status=nav::Status::reached;
                 if(++route.next==route.points.size() && route.loop) route.next=0;
             } else if(use){
                 auto& p=settings.profiles[settings.assignment[i]];
-                if(!p.vehicle)nav::follow(cache,world,p,data.routes[i],m,{x,0,z},input,now,data.routes,i);
+                if(!p.vehicle)nav::follow(cache,world,p,data.routes[i],m,{x,floor,z},input,now,data.routes,i,elevated);
             } else {
                 float angle=std::remainder(std::atan2(dx,-dz)-m.yaw,2*infantry::pi);
                 input.mx=std::clamp(int(std::round(angle/.0022f)),-24,24);

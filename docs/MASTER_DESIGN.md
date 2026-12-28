@@ -378,6 +378,8 @@ Use roads and regions for long journeys and local paths for terrain, buildings, 
 
 C11 uses public navigation profiles, automatic cover candidates and optional author hints. Keep regional costs separate from local clearance. Route following uses the same movement and interaction commands as human control. The initial vehicle scope covers traversal costs only. Autonomous driving remains separate. Validate local behaviour in Sandbox - Navigation and regional costs on Meridia.
 
+Prepare layered navigation from static map collision and update affected areas from live conditions. Share compatible regional directions within a group. Each character validates local movement and floor clearance independently. Infer rooms and entrances where geometry permits and accept optional author hints. Use local steering and expiring reservations at narrow passages. Schedule route work on the authority with bounded requests, priority ageing and cancellation. Persist outstanding requests and route progress. Derived caches are disposable and must never determine admission order. Use the same public profiles, preparation and mission API for stock and community packages.
+
 Reserve scarce interactions such as seats, loading points and treatment tasks. Release reservations on cancellation, invalidation, incapacity or reassignment. Use the same physical controls and checks as players. AI must support every player-operable vehicle and applicable equipment, care and transport actions.
 
 ### 9.5 Groups, command and civilians

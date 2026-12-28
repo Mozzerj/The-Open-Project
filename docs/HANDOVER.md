@@ -1,5 +1,85 @@
 # Development handover · 28 December 2026
 
+**C11 · Navigation expansion.** See [public fields](PACKAGES.md#c11-navigation).
+Play → Sandbox - Navigation. The third assigned guard now climbs to a
+2.52 m platform and returns. The other two exercise a wall and a door.
+Preview with P and cycle observers with F4 using default bindings.
+
+- 01–10. Kept the earlier binary for comparison. Profile, patrol and
+  scheduler data use the same package compiler for stock and mods.
+- 11–30. Layered collision samples feed Recast. The headless package step
+  writes compressed spans per mission and profile anchor. The game checks
+  ranges and prepares a bounded set of local meshes. Missing areas are
+  generated on demand. No whole-world polygon bake or disk reads per tick.
+- 31–50. Separate admission limits for cheap requests and expensive searches.
+  Pending age and priority survive restore. Compatible same-group orders
+  share regional directions in a tick. Regional nodes use the survey road
+  index, elevation, midpoint checks and surface costs. Validate every local
+  leg, including adjusted intermediate points. Keep the final goal exact.
+- 51–70. Page components give approximate room markers and doors supply
+  entrances. Optional author centres replace the automatic list. Support
+  stacked floors and authored patrol heights. Recheck legs against physical
+  changes. Regional edits resample affected soil cells. A changed span can
+  still require rebuilding its local mesh.
+- 71–90. Spatially index recent intentions. Same-group traffic yields and
+  can try a clear sidestep. Expire portal claims. Commands use the normal
+  movement and door paths. Expose topology and waiting state to authorised
+  JS and keep inspection in local preview.
+- 91–100. Extended the optional archive tail, keeping the old layout readable.
+  Verified queued and active restoration through 2,200 ticks. Linux checks
+  covered combat decisions, authority scripting, changed blockers, queue
+  ageing, claim expiry, stairs and underpass, staged cache reuse and the
+  release survey. Pinned GNS loopback passed with a navigation-enabled
+  add-on, two clients, reconnect, handover and campaign restart.
+
+**Measurements.** GCC -O1, Linux. Pass a Mods directory containing the
+compiled Bothnia package to the navigation test. The old probe only
+requested a regional direction. The extended test also walks 2 km using
+World::tick. It finishes within 0.4 m with two repairs and two local
+builds. The first regional search expanded 83 foot and 310 wheeled nodes
+against 200 and 311 on the prior binary. The weighted estimate can trade
+route cost for speed. In two final walks p95 navigation time was 32–42 µs.
+The worst single update took 20.8–25.8 ms building a local mesh.
+
+A sequential comparison during loopback used the same expanded Sandbox.
+Wall detours in µs p50/p95/p99, 100 calls per case
+
+| Case | Earlier | C11 |
+|---|---|---|
+| Cold | 2446/2504/2614 | 2230/3141/3906 |
+| Cached | 38/45/59 | 37/54/116 |
+
+Cold and cached tails increased in this run. Host timing varied between
+runs. The complete test process peaked at 112,992 KiB versus 61,020 KiB
+for the earlier, smaller test. The additional roster, synthetic workload
+and survey walk prevent attributing this difference to navigation alone.
+
+Synthetic simultaneous three-metre orders, 180 ticks, stationary inputs.
+Includes admission, local steering and clearance. Excludes actor physics,
+rendering, decisions, perception and combat. Times in ms.
+
+| Agents | Tick p50 | Tick p95 | Tick p99 | First leg wait p95 |
+|---:|---:|---:|---:|---:|
+| 30 | .004 | .048 | .058 | 20 |
+| 100 | .021 | .130 | .258 | 40 |
+| 200 | .086 | .264 | .405 | 80 |
+| 500 | .207 | .439 | 2.352 | 200 |
+| 1000 | .511 | 1.508 | 3.077 | 400 |
+
+The 100 and 200 agent p95 targets passed for this workload only. The
+initial 8-request limit gave a 1,190 ms p95 wait at 1,000. Sandbox now
+admits 24 initial checks and two separate searches per tick. Urgent
+latency under sustained contention still needs measurement.
+
+**Remaining qualification.** Admission bounds request counts. Individual
+searches and cold polygon builds can still occupy an authority tick.
+There is no background disk streamer. Cache keys invalidate at package
+granularity. The spatial test uses synthetic orders, not 1,000 simulated
+soldiers. The existing roster limit remains 256. Validate congested
+two-way doorways, weather and destruction under load, sustained memory,
+allocation counts and Windows frame tails before closing performance.
+Vehicle navigation remains cost and clearance only.
+
 **C11 · Walking pose follow-up.** See [movement profiles](PACKAGES.md#c07-movement-and-handling).
 The stance used to centre the boots 28 cm ahead of the hips and pull each
 thigh towards its boot. Both feet now constrain a common pelvis in upright
@@ -73,7 +153,7 @@ On this Linux host 100 Sandbox wall detours per case took 1204/1505/1714 µs
 cold and 17/18/34 µs cached at p50/p95/p99 with GCC -O1. This is one static
 query. Whole-frame and loaded server performance remain unmeasured.
 
-**Open before closure.** Offline tile compilation and streaming, bounded
+**Original first-pass gaps, superseded by the update above.** Offline tile compilation and streaming, bounded
 scheduling for concurrent searches, finer dynamic invalidation and road-aware
 regional routing remain. Verify multi-floor interiors, stairs, changing
 conditions, crowded crossings and full long-distance traversal. Current
