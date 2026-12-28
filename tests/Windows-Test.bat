@@ -5,10 +5,15 @@ setlocal EnableExtensions DisableDelayedExpansion
 set "TOP_PUSHED="
 set "TOP_ROOT=%~dp0..\"
 set "TOP_SCENE=preview"
+set "TOP_ROUTE="
+if /i "%~1"=="rescue" (
+    set "TOP_SCENE=benchmark"
+    set "TOP_ROUTE=rescue"
+)
 if /i "%~1"=="benchmark" set "TOP_SCENE=benchmark"
 set "TOP_LOG=%~dp0..\Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 37
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 38
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0..\.git" git -C "%~dp0..\." rev-parse HEAD >> "%TOP_LOG%" 2>nul
@@ -44,15 +49,18 @@ if not defined TOP_PY (
     if errorlevel 1 set "TOP_PY=python"
 )
 if /i "%TOP_SCENE%"=="benchmark" if /i "%TOP_RENDERER%"=="OpenGL" goto :failed
-if /i "%TOP_SCENE%"=="benchmark" echo [4/5] Meridia 1080p benchmark with optics and two drives. Leave the window open. Esc cancels.
+if defined TOP_ROUTE echo [4/5] Meridia Rescue Flight 1080p. Leave the window open. Esc cancels.
+if not defined TOP_ROUTE if /i "%TOP_SCENE%"=="benchmark" echo [4/5] Meridia 1080p benchmark with optics and two drives. Leave the window open. Esc cancels.
 if /i "%TOP_SCENE%"=="preview" echo [4/5] Meridia preview. Alt+Enter switches fullscreen. F3 displays telemetry. Esc exits.
->> "%TOP_LOG%" echo [4/5] Opening Meridia %TOP_SCENE%.
+>> "%TOP_LOG%" echo [4/5] Opening Meridia %TOP_SCENE% %TOP_ROUTE%.
 type nul > "build\test-start"
 if errorlevel 1 goto :failed
-%TOP_PY% tools\package_game.py %TOP_SCENE% >> "%TOP_LOG%" 2>&1
+if not defined TOP_ROUTE set "TOP_ROUTE=%TOP_SCENE%"
+%TOP_PY% tools\package_game.py %TOP_ROUTE% >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
 findstr /B /C:"Vulkan " /C:"Benchmark " /C:"Survey turn" /C:"Lighting " /C:"Range ticks=" /C:"PASS headless" "%TOP_LOG%"
 
+if /i "%TOP_ROUTE%"=="rescue" goto :finished
 set "TOP_STAGE=running additional regression tests"
 echo [5/5] Running the remaining tests. This can take a few minutes.
 >> "%TOP_LOG%" echo Starting additional tests

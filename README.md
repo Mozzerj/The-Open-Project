@@ -60,6 +60,8 @@ Koivu and Test range remain developer fixtures outside the playable release.
 Mods and Missions can add missions to the same list. Copy the [Outpost template](tools/templates/Outpost) into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [the migration status](docs/MIGRATION.md)
 for supported components and remaining limits.
 
+Run `.\tests\Windows-Test.bat rescue` for the [automated 1080p rescue flight](docs/WINDOWS.md#rescue-flight-benchmark).
+
 Run `.\tests\Windows-Test.bat benchmark` for the [Meridia 1080p performance check](docs/WINDOWS.md#automatic-benchmark). Run `.\tests\Windows-Test.bat` to explore the same map.
 
 [Open development tasks](docs/TODO.md)

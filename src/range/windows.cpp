@@ -10,6 +10,7 @@
 #include "audio_windows.hpp"
 #include "performance.hpp"
 #include "benchmark.hpp"
+#include "rescue_benchmark.hpp"
 #include "shell.hpp"
 #include "../game/ai/inspector.hpp"
 #include "mission_progress.hpp"
@@ -392,7 +393,17 @@ void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
                    <<','<<assets().surveyRevision<<','<<tq(.5)<<','<<tq(.95)<<','<<tq(.99)<<std::endl;
             std::cout<<"Benchmark "<<name<<" mode="<<device.modeName()<<" mean_ms="<<mean<<" p99_ms="<<q(.99)<<" z="<<v.body.pose.o.z<<std::endl;
         };
-        {
+        if(scene.world.response){
+            Benchmark run(scene);
+            RescueBenchmark pilot(run);
+            for(const auto& leg:RescueBenchmark::phases){
+                phase(run,leg.name,leg.frames,[&](int){pilot.tick();pilot.tick();},
+                      [&](int){return pilot.camera();});
+                if(!running)throw std::runtime_error("Rescue benchmark cancelled");
+            }
+            pilot.verify();
+            std::cout<<"Rescue verified treatment, boarding, handover and next dispatch"<<std::endl;
+        }else {
             Benchmark run(scene);
             auto& state=run.state;
             auto player=[&](int){return state.player;};
@@ -423,7 +434,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
         }
         // Reset simulation and soil between trials. Share the loaded survey
         // and renderer so both trials use the same release assets.
-        for(bool assisted:{false,true}) {
+        if(!scene.world.response)for(bool assisted:{false,true}) {
             if(!running) break;
             Benchmark run(scene);
             auto& v=run.state.vehicles.truck;

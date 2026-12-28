@@ -70,7 +70,11 @@ def diagnostic(root, mode):
     with tempfile.TemporaryDirectory(dir=build) as tmp:
         _, profile = stage_assets(root, Path(tmp))
         assets = Path(tmp) / "assets"
-        args = [mode, str((assets / "package.json").relative_to(root)), profile["benchmark_mission"]]
+        rescue = mode == "rescue"
+        if rescue:
+            mode = "benchmark"
+        mission = profile["rescue_mission" if rescue else "benchmark_mission"]
+        args = [mode, str((assets / "package.json").relative_to(root)), mission]
         if mode == "benchmark":
             digest = hashlib.sha256()
             for file in sorted(assets.rglob("*")):
@@ -82,7 +86,7 @@ def diagnostic(root, mode):
                             content.update(chunk)
                         digest.update(content.digest())
             print("Machine", os.environ.get("PROCESSOR_IDENTIFIER", "unknown"), "logical", os.cpu_count())
-            print("Workload", "release", "driving-v1", "assets", digest.hexdigest(),
+            print("Workload", "release", "rescue-v1" if rescue else "driving-v1", "assets", digest.hexdigest(),
                   "1920x1080", "Vulkan", flush=True)
         subprocess.run([build / "Ridge.exe", *args], cwd=root, check=True)
 
@@ -139,9 +143,9 @@ def package(root):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] in (["preview"], ["benchmark"], ["benchmark", "meridia"]):
+    if sys.argv[1:] in (["preview"], ["rescue"], ["benchmark"], ["benchmark", "meridia"]):
         diagnostic(ROOT, sys.argv[1])
     elif len(sys.argv) == 1:
         package(ROOT)
     else:
-        sys.exit("Expected preview or benchmark")
+        sys.exit("Expected preview, rescue or benchmark")

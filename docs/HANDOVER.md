@@ -1,5 +1,11 @@
 # Development handover · 28 December 2026
 
+**Rescue diagnostics.** [Windows instructions](WINDOWS.md#rescue-flight-benchmark).
+Three Linux headless runs of the rescue-v1 pilot completed all 20,392 ticks
+each, ending on Lost Walker. The release staging and ZIP validation tests
+passed, including rejection of missing handover evidence. Native Windows
+Vulkan frame times and hardware qualification are pending.
+
 **SAR04–10 · Pilot-led local rescue.** Bothnia 15 extends Meridia / Rescue
 Flight through the public mission registry. See the [guide](PACKAGES.md#meridia--rescue-flight).
 A call identifies a patient. Pick a clear touchdown outside both pads.

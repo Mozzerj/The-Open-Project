@@ -24,7 +24,10 @@ class Packaging(unittest.TestCase):
     def test_driving(self):
         self.capture(True)
 
-    def capture(self, driving):
+    def test_rescue(self):
+        self.capture(False, True)
+
+    def capture(self, driving, rescue=False):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "build").mkdir()
@@ -43,6 +46,11 @@ class Packaging(unittest.TestCase):
                 header = header.replace("release test", "release driving-v1 test")
                 names += ["optics", "stock_board", "stock_drive", "assisted_board", "assisted_drive"]
                 counts += [120, 176, 600, 176, 600]
+            if rescue:
+                header = header.replace("release test", "release rescue-v1 test")
+                header += "Rescue verified treatment, boarding, handover and next dispatch\n"
+                names = ["startup", "outbound", "collection", "return_flight", "hospital"]
+                counts = [696, 3300, 1400, 3100, 1700]
             header += "".join(f"Benchmark {name} mode=fifo\n" for name in names)
             log.write_text(header + "Benchmark complete\nEND Windows test\n")
             with phases.open("w") as summary, frames.open("w") as raw:
@@ -51,7 +59,7 @@ class Packaging(unittest.TestCase):
                 print("frame,mode,ticks,frame_ms,submitted,present_queued,gpu_ms,gpuFrame," + ",".join(f"tick{i}_ms" for i in range(1, 9)), file=raw)
                 frame = 0
                 for name, n in zip(names, counts):
-                    ticks = 2 if frame >= 2640 else 0
+                    ticks = 2 if rescue or frame >= 2640 else 0
                     z = -120 if name.endswith("_drive") else -166
                     print(f"{name},{frame+1},{n},{n},fifo,{ticks*n},5,5,5,5,{n*5},mission,1,0,1,0,complete,{z}",
                           file=summary)
@@ -67,6 +75,12 @@ class Packaging(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "forward progress"):
                     package(root, True)
                 phases.write_text(good)
+            elif rescue:
+                good = log.read_text()
+                log.write_text(good.replace("Rescue verified", "Interrupted"))
+                with self.assertRaisesRegex(ValueError, "Incomplete rescue"):
+                    package(root, True)
+                log.write_text(good)
             else:
                 log.write_text(log.read_text().replace("release test", "release driving-v1 test"))
                 with self.assertRaisesRegex(ValueError, "Missing release workload"):
@@ -77,7 +91,7 @@ class Packaging(unittest.TestCase):
                 compare(original, package(root, True))
             rows = frames.read_text()
             for bad in (rows[:rows.rfind("\n", 0, -1)], rows.replace("3000,fifo,2", "3000,fifo,0"),
-                        rows.replace("1,fifo,0,5,1,1", "1,fifo,0,5,1,0")):
+                        rows.replace(",5,1,1,-1,", ",5,1,0,-1,", 1)):
                 frames.write_text(bad)
                 with self.assertRaises(ValueError):
                     package(root, True)

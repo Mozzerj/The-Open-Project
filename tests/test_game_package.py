@@ -46,12 +46,12 @@ class Distribution(unittest.TestCase):
             self.assertTrue((game / "SDL3.dll").is_file())
             self.assertEqual((game / "assets/default-background.txt").read_text().strip(), "bothnia.convoy")
             # Inspect the live temporary tree before the launcher removes it.
-            for mode in ("preview", "benchmark"):
+            for mode in ("preview", "benchmark", "rescue"):
                 def check_launch(args, cwd, check):
                     self.assertTrue(check)
                     self.assertEqual(cwd, root)
-                    self.assertEqual(args[:2], [build / "Ridge.exe", mode])
-                    self.assertEqual(args[3], "bothnia.explore")
+                    self.assertEqual(args[:2], [build / "Ridge.exe", "benchmark" if mode == "rescue" else mode])
+                    self.assertEqual(args[3], "bothnia.flight" if mode == "rescue" else "bothnia.explore")
                     manifest = cwd / args[2]
                     self.assertEqual(manifest.read_bytes(), (game / "assets/package.json").read_bytes())
                     self.assertTrue((manifest.parent / "Packages/bothnia/bothnia.map").is_file())

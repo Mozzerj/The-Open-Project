@@ -30,7 +30,16 @@ def validate(log, phases, frames):
     names = [row["phase"] for row in rows]
     require([line.split(" mode=")[0][10:] for line in lines if line.startswith("Benchmark ") and " mode=" in line] == names,
             "Log and phase names differ")
-    if meta[0].startswith("Workload release "):
+    rescue = meta[0].startswith("Workload release rescue-v1 ")
+    if rescue:
+        require(names == ["startup", "outbound", "collection", "return_flight", "hospital"],
+                "Missing rescue workload")
+        require([int(r["requested_frames"]) for r in rows] == [696, 3300, 1400, 3100, 1700],
+                "Wrong rescue frame counts")
+        require(len({(r["mission"], r["survey_revision"]) for r in rows}) == 1, "Mixed missions")
+        require("Rescue verified treatment, boarding, handover and next dispatch" in lines,
+                "Incomplete rescue")
+    elif meta[0].startswith("Workload release "):
         expected_names = ["ground_first", "ground_repeat", "crossing_first", "crossing_repeat", "live"]
         counts = [360, 360, 960, 960, 360]
         # Keep pre-driving archives readable, but never accept them as a new run.
@@ -66,7 +75,7 @@ def validate(log, phases, frames):
                     "Mobility route unfinished. Retain raw logs for diagnosis")
         else:
             require(count == requested and row["end_reason"] == "complete", "Truncated phase " + name)
-        advancing = name in {"empty", "infantry", "forest", "optics", "boarding", "departure", "track",
+        advancing = rescue or name in {"empty", "infantry", "forest", "optics", "boarding", "departure", "track",
                              "ruts", "stock_boarding", "stock_departure", "stock_track", "live",
                              "stock_board", "stock_drive", "assisted_board", "assisted_drive"}
         for field in ("mean_ms", "p50_ms", "p95_ms", "p99_ms", "wall_ms"):

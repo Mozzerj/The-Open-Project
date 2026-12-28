@@ -75,6 +75,24 @@ Both benchmark commands also run the M04 controller test. Look for `PASS command
 
 Launcher regressions include the headless M03 test. Look for `PASS session isolation, replay, retirement and providers` in Windows-Test.log. The isolated test uses temporary packages. The optional `python tests/build.py --m03` command from an x64 Visual Studio developer shell also compares publication strategies. Timing differences alone do not fail a run.
 
+## Rescue flight benchmark
+
+Run `.\tests\Windows-Test.bat rescue` from the repository root in PowerShell.
+Use the same Vulkan prerequisites as the automatic benchmark. Leave the
+window in front and let the test pilot fly. Esc cancels. The launcher
+skips the unrelated regression suite for this targeted run. Send the
+new `Windows-Test-*.zip` from the repository root. If the flight fails,
+keep the log and partial CSV files.
+
+The rescue-v1 workload uses the shipped Meridia mission at 1920 × 1080,
+two 10 ms simulation ticks per frame. The five fixed sampling windows are
+startup (696 frames), outbound (3,300), collection (1,400), return flight
+(3,100) and hospital (1,700). Event timing can vary within these windows.
+The pilot uses the real controls. The camera looks outside during pickup
+and transfer. Completion requires care, both people back aboard, exactly
+one handover and the next call. Compare only matching workloads. These
+are diagnostic frame times with fixed work per frame and telemetry enabled.
+
 ## Automatic benchmark
 
 From PowerShell in the repo root, run `git pull --ff-only` and then
