@@ -1704,3 +1704,58 @@ mission.onStart(() => {
 The decision snapshot is private to the simulation authority. It uses the
 existing save and replay paths. This API supplies scoring and action requests.
 It does not expose a hidden target reference or bypass shared weapon handling.
+
+## C11 navigation
+
+Play → Sandbox - Navigation runs two repeating patrols. One guard detours
+around the wall and the other operates a hinged door. Highlight the mission
+and press P to preview it. F4 cycles the observers and displays the local
+route, status and repair count. These are the default bindings.
+
+Use a mission with perception and a roster. The following example inherits
+the Sandbox testing package. Coordinates are world X and Z in metres.
+
+```json
+{
+  "scout": {
+    "preset": "core.foot_navigation",
+    "cost.mud": 3,
+    "doors": true
+  },
+  "walk": {
+    "preset": "sandbox.navigation",
+    "provider.navigation": "addon.scout",
+    "patrol.1": "0 -9 0 4",
+    "cover_points": "-4 2 4 2",
+    "script_navigation": true
+  }
+}
+```
+
+Place these records in the definitions of the addon package with the Sandbox
+dependency. One patrol point means stop there. Multiple points repeat.
+The last matching assignment wins in provider, navigation.role.NAME,
+navigation.group.NUMBER and navigation.actor.ID order. An absent or disabled
+provider preserves the original direct waypoint behaviour. Existing move
+and patrol script orders use the selected foot profile. A vehicle profile
+is for cost queries only. Keep infantry assigned to a foot profile.
+
+- Geometry uses radius_m, height_m, step_m, max_grade and max_depth_m.
+  The depth limit uses the simulated ground material depth.
+- cell_m sets the local sample spacing. region_m sets minimum regional
+  spacing. cache_tiles bounds retained local meshes. Larger cells cost
+  detail and can close narrow passages.
+- Set cost.NAME for concrete, asphalt, gravel, grass, dirt, wet, mud, deep,
+  sand, snow, ice or rock. One is the minimum. drag_factor weights physical
+  drag for direct and regional choices. Local polygons use material costs.
+- turn_rad_s controls turning. avoid_m governs group spacing. cover_m
+  limits automatic cover searches. Optional cover_points pass the same
+  reach and obstruction checks as generated candidates.
+- retry_ticks, timeout_ticks and refresh_ticks govern retry, stalled
+  movement and cover reservation. The simulation runs at 100 ticks/s.
+
+With script_navigation enabled, mission.navigation(id) returns status,
+cost, revision, repairs, nodes and corners for the current local leg.
+mission.replan(id) requests a fresh plan on the next movement command.
+A failed route waits for a new goal or an explicit replan. An unknown
+roster ID or a missing capability raises a script error.

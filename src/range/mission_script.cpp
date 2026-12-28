@@ -133,6 +133,8 @@ constexpr char bootstrap[]=R"JS(
       if(k<0) throw TypeError("Unknown sensor");
       return air(7+k,x,y,z,u,v,w);
     },
+    navigation(id) {return sense(id,7);},
+    replan(id) {return sense(id,8);},
     contacts(id) { return sense(id,0); },
     stimuli(id) { return sense(id,1); },
     decision(id) {return sense(id,3);},
@@ -272,6 +274,28 @@ struct MissionScript::Engine {
         if(actor==plan.ids.end())return JS_ThrowRangeError(ctx,"Unknown observer");
         size_t i=actor-plan.ids.begin();
         auto& data=*vm->knowledge;
+        if(op==7 || op==8){
+            if(!plan.navigation.script || i>=data.routes.size())return JS_ThrowTypeError(ctx,"Mission lacks active script_navigation");
+            auto& r=data.routes[i];
+            if(op==8){r.status=nav::Status::idle;return JS_TRUE;}
+            auto row=JS_NewObject(ctx);
+            auto set=[&](const char* key,JSValue value){JS_SetPropertyStr(ctx,row,key,value);};
+            set("status",JS_NewString(ctx,nav::names[int(r.status)]));
+            set("cost",JS_NewFloat64(ctx,r.cost));
+            set("revision",JS_NewInt32(ctx,r.revision));
+            set("repairs",JS_NewInt32(ctx,r.repairs));
+            set("nodes",JS_NewInt32(ctx,r.nodes));
+            auto points=JS_NewArray(ctx);
+            unsigned count=0;
+            for(size_t j=r.cursor;j<r.corners.size();++j){
+                auto point=JS_NewArray(ctx);
+                JS_SetPropertyUint32(ctx,point,0,JS_NewFloat64(ctx,r.corners[j].x));
+                JS_SetPropertyUint32(ctx,point,1,JS_NewFloat64(ctx,r.corners[j].z));
+                JS_SetPropertyUint32(ctx,points,count++,point);
+            }
+            set("corners",points);
+            return row;
+        }
         if(op>=3){
             if(!plan.decisions.script)return JS_ThrowTypeError(ctx,"Mission lacks script_decisions");
             if(i>=data.choices.size())return JS_ThrowTypeError(ctx,"Controller inactive");

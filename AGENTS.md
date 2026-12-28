@@ -1,6 +1,7 @@
 # The Open Project
 
 ## Permanent design rules
+- Generate navigation, cover and environmental interactions from the public physical world and asset definitions. Manual annotations are optional. Invalidate only affected information. Current terrain conditions are shared knowledge. Keep character observations private.
 - AI may act only on authorised observations and orders. Drive the same controls and physical checks as human characters. Never grant hidden knowledge or privileged gameplay capabilities, including through mods.
 - Register every player-facing gameplay action through the shared input system and expose it in Settings → Controls. Official content and mods use the same registration path. Keep physical keys and mouse buttons out of gameplay code. Resolve prompts from the active player bindings.
 

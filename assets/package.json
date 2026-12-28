@@ -47,6 +47,13 @@
     "obstacles": "core.obstacles"
   },
   "definitions": {
+    "foot_navigation":{"kind":"navigation","radius_m":0.32,"height_m":1.82,"step_m":0.22,
+      "max_grade":0.7,"max_depth_m":0.8,"cell_m":0.5,"region_m":128,"cache_tiles":16,
+      "avoid_m":1.25,"cover_m":12,"retry_ticks":50,"timeout_ticks":300,"doors":true,
+      "cost.asphalt":1,"cost.grass":1.2,"cost.mud":2,"cost.snow":1.6,"cost.deep":5},
+    "wheel_navigation":{"preset":"core.foot_navigation","vehicle":true,"radius_m":1.3,
+      "height_m":2.6,"doors":false,"step_m":0.18,"max_grade":0.4,"max_depth_m":0.35,
+      "cost.grass":1.5,"cost.mud":5,"cost.snow":2.5},
     "infantry_decisions":{"kind":"decisions","control":"directed","engagement":"identified",
       "allow_investigation":false,"allow_pursuit":false,"allow_interrupt":true,"allow_protection":true,
       "idle_ticks":100,"routine_ticks":50,"alert_ticks":20,"combat_ticks":10,"reaction_ticks":28,

@@ -3,6 +3,7 @@
 #pragma once
 #include "actors.hpp"
 #include "mission_script.hpp"
+#include "../game/ai/steering.hpp"
 
 namespace top::range {
 inline void validateRoutes(const MissionScript& script,const infantry::Actors& actors,const World& world) {
@@ -20,19 +21,29 @@ inline void validateRoutes(const MissionScript& script,const infantry::Actors& a
     }
 }
 inline void steer(MissionScript& script,const infantry::Actors& actors,
-                  std::vector<infantry::MotionOrder>& orders) {
+                  std::vector<infantry::MotionOrder>& orders,const World& world,
+                  nav::Cache& cache,ai::Knowledge& data,int64_t now,const auto& participants) {
     if(!actors.active || actors.frozen) return;
     for(auto& [id,route]:script.routes) {
+        auto owner=participants.find(id);
+        if(owner!=participants.end() && owner->second.connected)continue;
         auto target=actors.handle(id);
         if(std::any_of(orders.begin(),orders.end(),[&](auto& o){return o.target==target;})) continue;
         auto m=actors.motion(actors.get(id).host);
         if(m.aboard() || m.occupied() || !m.physical.stand()) continue;
         Input input;
+        auto& settings=assets().perception.navigation;
+        size_t i=target.slot;
+        bool use=settings.enabled() && i<data.routes.size();
         if(route.next<route.points.size()) {
             auto [x,z]=route.points[route.next];
             float dx=x-m.feet.x,dz=z-m.feet.z;
             if(dx*dx+dz*dz<.16f) {
+                if(use)data.routes[i].status=nav::Status::reached;
                 if(++route.next==route.points.size() && route.loop) route.next=0;
+            } else if(use){
+                auto& p=settings.profiles[settings.assignment[i]];
+                if(!p.vehicle)nav::follow(cache,world,p,data.routes[i],m,{x,0,z},input,now,data.routes,i);
             } else {
                 float angle=std::remainder(std::atan2(dx,-dz)-m.yaw,2*infantry::pi);
                 input.mx=std::clamp(int(std::round(angle/.0022f)),-24,24);

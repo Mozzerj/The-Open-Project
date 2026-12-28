@@ -89,7 +89,21 @@ template<class State> void execute(State& state,const World& world,const Sight& 
             }else if(d.task==Task::protect){
                 cmd.keys|=crouch;
                 // A short sidestep is allowed only when adjacent cover exists.
-                if(d.seen>=0 && !incoming && b.control!=Mode::strict && b.leash>0 && now==d.last){
+                if(plan.navigation.enabled() && !incoming && d.seen>=0 && b.control!=Mode::strict && b.leash>0){
+                    auto& settings=plan.navigation;
+                    auto& p=settings.profiles[settings.assignment[i]];
+                    auto& r=data.routes[i];
+                    if(r.claimed<=now && now==d.last){
+                        Vec point;
+                        if(nav::cover(world,settings,p,m.feet,d.point,point,data.routes,i,now) &&
+                            nav::distance(point,d.anchor)<=b.leash){
+                            r={};r.cover=point;r.goal=point;r.status=nav::Status::moving;
+                            r.progress=now;r.last=m.feet;r.claimed=now+p.refresh;
+                        }
+                    }
+                    if(r.claimed>now && nav::distance(m.feet,r.cover)>.4f)
+                        nav::follow(state.navigation,world,p,r,m,r.cover,cmd,now,data.routes,i);
+                }else if(d.seen>=0 && !incoming && b.control!=Mode::strict && b.leash>0 && now==d.last){
                     for(int sign:{-1,1}){
                         auto side=m.camera()+m.viewRight()*float(sign);
                         auto v=d.point-side;float r=infantry::length(v);
@@ -104,7 +118,10 @@ template<class State> void execute(State& state,const World& world,const Sight& 
                 if(r+.25f<d.distance){d.progress=now;d.distance=r;}
                 if(r<=4){d.reason=Why::complete;d.next=now+1;}
                 else if(now-d.progress>b.deadline){d.reason=Why::blocked;}
-                else if(std::abs(cmd.mx)<12)cmd.keys|=forward|walkPace;
+                else if(plan.navigation.enabled()){
+                    auto& p=plan.navigation.profiles[plan.navigation.assignment[i]];
+                    nav::follow(state.navigation,world,p,data.routes[i],m,d.point,cmd,now,data.routes,i);
+                }else if(std::abs(cmd.mx)<12)cmd.keys|=forward|walkPace;
             }
         }
         if(roster.admit({body.handle,view.revision},cmd,true)!=Admission::accepted){d.reason=Why::blocked;continue;}

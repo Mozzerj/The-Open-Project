@@ -343,6 +343,13 @@ struct StateArchive {
         requireSave(v.kind>=0 && v.kind<=int(ai::Cue::count) && v.time>=0 && v.radius>=0);
         for(float x:{v.strength,v.signal,v.transmission,v.light,v.mask})requireSave(x>=0 && x<=1);
     }
+    void field(nav::Route& r){
+        list(r.corners,256);
+        fields(r.goal,r.last,r.cover,r.status,r.cursor,r.repairs,r.nodes,r.wait,r.revision,
+               r.next,r.progress,r.checked,r.claimed,r.cost);
+        requireSave(r.status>=nav::Status::idle && r.status<=nav::Status::failed &&
+                    size_t(r.cursor)<=r.corners.size() && r.cost>=0);
+    }
     void field(ai::Choice& d){
         fields(d.policy,d.focus,d.requested,d.release,d.paused,d.task,d.reason,d.point,d.anchor,
                d.next,d.last,d.ready,d.seen,d.danger,d.fire,d.progress,d.stimulus,
@@ -463,6 +470,11 @@ struct StateArchive {
                 list(d.choices,rules.enabled()?d.minds.size():0);
                 requireSave(d.choices.empty() || d.choices.size()==d.minds.size());
                 field(d.roundDelay);
+                if(assets().perception.navigation.enabled() && (!reading || pos<bytes.size())){
+                    same(unsigned(0x4e415611));
+                    list(d.routes,s.actors.size());
+                    requireSave(d.routes.size()==s.actors.size());
+                }
                 requireSave(d.roundDelay>=0 && d.roundDelay<=rules.respawn);
             }
         }

@@ -30,6 +30,11 @@ struct Inspector : Meter {
                 "Aim "+to_string(int(100*c.scores[int(Task::engage)]))+
                 "  Cover "+to_string(int(100*c.scores[int(Task::protect)]));
         }
+        const auto* route=size_t(i)<d.routes.size()?&d.routes[i]:nullptr;
+        if(route){
+            lines.push_back(std::string("Route ")+nav::names[int(route->status)]+"   Cost "+to_string(int(route->cost)));
+            lines.push_back("Nodes "+to_string(route->nodes)+"   Repairs "+to_string(route->repairs));
+        }
         for(auto& raw:m.contacts){
             auto c=Knowledge::aged(raw,p,d.now);
             if(c.belief>0 && lines.size()<6)lines.push_back(std::string(c.cue<0?sources[int(c.source)]:sounds[c.cue])+"  "+
@@ -38,6 +43,15 @@ struct Inspector : Meter {
         update(lines);
         int x=366-margin,y=74;
         float scale=64/std::max(1.f,p.range*s.zoom);
+        if(route){
+            scale=3;
+            int u=x,v=y;
+            for(size_t k=route->cursor;k<route->corners.size();++k){
+                auto delta=(route->corners[k]-s.eye)*scale;
+                int a=x+int(std::clamp(delta.x,-60.f,60.f)),b=y+int(std::clamp(delta.z,-60.f,60.f));
+                line(u,v,a,b,2,0x79e4dc);u=a;v=b;
+            }
+        }
         float heading=std::atan2(s.axis.x,-s.axis.z);
         for(int sign:{-1,1}){
             float a=heading+sign*p.cone*.00872664626f/s.zoom;

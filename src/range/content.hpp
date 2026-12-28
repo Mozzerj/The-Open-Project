@@ -1681,6 +1681,7 @@ struct Library {
                 benches.emplace(id,std::move(bench));
             }
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
+            else if(kind=="navigation") (void)ai::compileMobility(r);
             else if(kind=="decisions") (void)ai::compileBehaviour(r);
             else if(kind=="perception") (void)ai::compilePolicy(catalog,r);
             else if(kind=="sense") (void)r.require("stage");

@@ -1,5 +1,46 @@
 # Development handover · 28 December 2026
 
+**C11 · Navigation, first playable pass.** [Creator guide](PACKAGES.md#c11-navigation).
+Play → Sandbox - Navigation, or highlight it and press P then F4.
+
+- 01–20. Checked the authority, perception and control paths. Recast and
+  Detour 1.6.0 passed 804 upstream assertions in 43 cases. The pinned source
+  and licence ship in third_party. Public profiles compile with package
+  definitions. Local tiles currently bake on demand in the simulation.
+- 21–40. Coarse bounded regional search selects the next direction. Try
+  direct movement first, otherwise build a local heightfield from physical
+  terrain and obstacles. Detour produces corners. Recheck each leg against
+  actual clearance. Reject partial paths. Fixed tiles track nearby blockers.
+  Dynamic terrain resamples before mesh reuse.
+- 41–60. Foot controls turn, walk, yield, operate hinged doors, retry and
+  time out. Changed obstacles can invalidate the current leg. Normal
+  character collision and movement limits still apply.
+- 61–80. Test nearby geometric cover and optional author points against an
+  observed threat. Group members share short reservations. Vehicle profiles
+  provide cost and clearance foundations only.
+- 81–95. Investigation, protection and script routes use shared controls.
+  Save route progress and claims. Rebuild derived meshes. Script queries
+  require permission. Only local preview shows the diagnostic overlay.
+- 96–100. Linux GCC tests passed for content, perception, decisions, range
+  and navigation. The navigation test checks a locked portal, two patrols,
+  an actual door opening, cover selection, script replan and matching routes
+  through tick 2200 after a tick 150 checkpoint. The release survey compiled
+  with tools/terrain/build_world.py. Passing its package parent to the
+  navigation test exercised bothnia.explore over 2 km. The foot profile
+  expanded 200 regional nodes and the wheel profile 311.
+
+On this Linux host 100 Sandbox wall detours per case took 1204/1505/1714 µs
+cold and 17/18/34 µs cached at p50/p95/p99 with GCC -O1. This is one static
+query. Whole-frame and loaded server performance remain unmeasured.
+
+**Open before closure.** Offline tile compilation and streaming, bounded
+scheduling for concurrent searches, finer dynamic invalidation and road-aware
+regional routing remain. Verify multi-floor interiors, stairs, changing
+conditions, crowded crossings and full long-distance traversal. Current
+tiles have a single support height per cell. Cover checks a physical screen
+and a direct approach. Yielding uses group priority. Check Windows packaging,
+multiplayer, long-session memory and frame tails in the next grouped run.
+
 **C10 · Individual decisions.** [Creator guide](PACKAGES.md#c10-individual-combat-decisions).
 Play → Sandbox - Combat, or highlight it and press P then F4 for inspection.
 Training rounds restart together three seconds after incapacitation. Existing

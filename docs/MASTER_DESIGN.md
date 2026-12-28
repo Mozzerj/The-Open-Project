@@ -374,7 +374,9 @@ Share information through available voice, gestures, intercom, sensors and radio
 
 ### 9.4 Navigation and interaction
 
-Use roads and regions for long journeys and local paths for terrain, buildings, rooms, entrances, doors and stations. Plan according to the character's known world, injuries, load, clearance, permissions and vehicle capabilities. Aircraft need appropriate movement models. Reassess routes on new information. Enforce real collision at execution without revealing unseen changes through route queries.
+Use roads and regions for long journeys and local paths for terrain, buildings, rooms, entrances, doors and stations. All controllers can plan against current terrain and physical obstructions. Character locations and intentions remain private under §9 perception rules. Account for injuries, load, clearance, permissions and vehicle capabilities. Aircraft need appropriate movement models. Reassess routes on new information and enforce real collision at execution.
+
+C11 uses public navigation profiles, automatic cover candidates and optional author hints. Keep regional costs separate from local clearance. Route following uses the same movement and interaction commands as human control. The initial vehicle scope covers traversal costs only. Autonomous driving remains separate. Validate local behaviour in Sandbox - Navigation and regional costs on Meridia.
 
 Reserve scarce interactions such as seats, loading points and treatment tasks. Release reservations on cancellation, invalidation, incapacity or reassignment. Use the same physical controls and checks as players. AI must support every player-operable vehicle and applicable equipment, care and transport actions.
 

@@ -5,6 +5,31 @@
 #include <sstream>
 #include "../../content/catalog.hpp"
 namespace top::range::ai {
+inline nav::Profile compileMobility(const content::Record& r){
+    nav::Profile p;p.id=r.id;
+    auto value=[&](std::string k,float& x,float lo,float hi){
+        if(r.values.contains(k))x=float(r.number(k,lo,hi));
+    };
+    value("radius_m",p.radius,.1f,8);value("height_m",p.height,.4f,10);
+    value("step_m",p.step,0,1);value("max_grade",p.grade,.01f,2);
+    value("max_depth_m",p.depth,0,10);value("cell_m",p.cell,.25f,2);
+    value("region_m",p.region,16,1024);value("cover_m",p.cover,1,80);
+    value("drag_factor",p.drag,0,100);value("turn_rad_s",p.turn,.1f,10);value("avoid_m",p.avoid,.5f,5);
+    if(r.values.contains("retry_ticks"))p.retry=r.integer("retry_ticks",1,1000);
+    if(r.values.contains("timeout_ticks"))p.timeout=r.integer("timeout_ticks",1,60000);
+    if(r.values.contains("cache_tiles"))p.tiles=r.integer("cache_tiles",1,128);
+    if(r.values.contains("refresh_ticks"))p.refresh=r.integer("refresh_ticks",1,6000);
+    auto flag=[&](std::string k,bool def){
+        auto v=r.get(k,def?"true":"false");
+        content::check(v=="true" || v=="false",r.id+" invalid "+k);
+        return v=="true";
+    };
+    p.doors=flag("doors",true);p.vehicle=flag("vehicle",false);
+    int i=0;
+    for(auto name:{"concrete","asphalt","gravel","grass","dirt","wet","mud","deep","sand","snow","ice","rock"})
+        value(std::string("cost.")+name,p.costs[i++],1,1000);
+    return p;
+}
 inline Behaviour compileBehaviour(const content::Record& r){
     Behaviour b;
     b.id=r.id;
@@ -88,6 +113,7 @@ template<class Cast> Plan compilePlan(const content::Catalog& c,const content::R
     auto& decisions=plan.decisions;
     bool think=mission.get("provider.decisions","disabled")!="disabled";
     if(mission.get("provider.perception","disabled")=="disabled"){
+        content::check(mission.get("provider.navigation","disabled")=="disabled",mission.id+" navigation requires perception");
         content::check(!think,mission.id+" decisions require perception");
         return plan;
     }
@@ -124,6 +150,28 @@ template<class Cast> Plan compilePlan(const content::Catalog& c,const content::R
         }
         for(auto& [k,v]:mission.values)if(k.starts_with("decisions."))behaviour(k);
     }
+    auto& nav=plan.navigation;
+    auto mobile=[&](const std::string& key){
+        auto& r=c.link(mission,key,"navigation");
+        for(size_t i=0;i<nav.profiles.size();++i)if(nav.profiles[i].id==r.id)return int(i);
+        nav.profiles.push_back(compileMobility(r));return int(nav.profiles.size()-1);
+    };
+    auto points=[&](const std::string& k,std::vector<Vec>& result){
+        std::istringstream in(mission.require(k));
+        Vec v;
+        while(in>>v.x){
+            content::check(bool(in>>v.z) && std::abs(v.x)<=1e6f && std::abs(v.z)<=1e6f &&
+                           result.size()<256,mission.id+" invalid "+k);
+            result.push_back(v);
+        }
+        content::check(in.eof() && !result.empty(),mission.id+" invalid "+k);
+    };
+    if(mission.get("provider.navigation","disabled")!="disabled"){
+        mobile("provider.navigation");
+        nav.script=option("script_navigation");
+        if(mission.values.contains("cover_points"))points("cover_points",nav.cover);
+        for(auto& [key,v]:mission.values)if(key.starts_with("navigation."))mobile(key);
+    }
     for(auto& actor:roster){
         auto id=std::to_string(actor.id);
         int team=int(actor.subject)+1;
@@ -138,6 +186,14 @@ template<class Cast> Plan compilePlan(const content::Catalog& c,const content::R
             for(auto key:{"decisions.role."+role,"decisions.group."+std::to_string(group),"decisions.actor."+id})
                 if(mission.values.contains(key))profile=behaviour(key);
             decisions.assignment.push_back(profile);
+        }
+        if(nav.enabled()){
+            int profile=0;
+            for(auto key:{"navigation.role."+role,"navigation.group."+std::to_string(group),"navigation.actor."+id})
+                if(mission.values.contains(key))profile=mobile(key);
+            nav.assignment.push_back(profile);
+            auto& row=nav.patrol.emplace_back();
+            if(mission.values.contains("patrol."+id))points("patrol."+id,row);
         }
         plan.ids.push_back(int(actor.id));
         plan.assignment.push_back(index);plan.teams.push_back(team);plan.groups.push_back(group);

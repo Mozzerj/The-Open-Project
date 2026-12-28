@@ -3,6 +3,7 @@
 #pragma once
 #include "../../range/math.hpp"
 #include "decision_types.hpp"
+#include "navmesh.hpp"
 #include <vector>
 #include <array>
 #include <string>
@@ -37,6 +38,7 @@ struct Policy {
 };
 struct Plan {
     Decisions decisions;
+    nav::Settings navigation;
     bool enabled{},inspect{},script{};
     float cell=64;
     std::vector<Policy> presets;
@@ -78,6 +80,7 @@ struct Stimulus {
 };
 struct Knowledge {
     std::vector<Choice> choices;
+    std::vector<nav::Route> routes;
     int roundDelay{};
     std::vector<Mind> minds;
     std::vector<Report> reports;

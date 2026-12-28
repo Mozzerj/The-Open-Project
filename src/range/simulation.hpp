@@ -396,6 +396,20 @@ struct RangeState {
     Score score;
     Contacts contacts;
     ai::Perception senses;
+    nav::Cache navigation;
+    void startRoutes(const World& world){
+        auto& plan=assets().perception;
+        if(!plan.navigation.enabled())return;
+        senses.data.routes.resize(plan.ids.size());
+        for(size_t i=0;i<plan.ids.size();++i){
+            auto& points=plan.navigation.patrol[i];
+            if(points.empty())continue;
+            auto& route=script.routes[plan.ids[i]];
+            route.loop=points.size()>1;
+            for(auto v:points)route.points.emplace_back(v.x,v.z);
+        }
+        validateRoutes(script,actors,world);
+    }
     size_t nextOrder{};
     void initialise(const World& w) {
         BindingScope scope(w.definitions());
@@ -403,6 +417,7 @@ struct RangeState {
         objects=w.initial;
         soil.start(w.soilArea);
         actors.active=w.rangeActors;
+        startRoutes(w);
         player.feet=w.start;
         player.yaw=w.heading;
         vehicles.enabled=w.vehicles;
@@ -586,7 +601,7 @@ struct RangeState {
         if(deciding || !script.routes.empty() || !script.drivers.empty()) {
             if(script.changedRoutes) validateRoutes(script,actors,world);
             merged.assign(orders.begin(),orders.end());
-            steer(script,actors,merged);
+            steer(script,actors,merged,world,navigation,senses.data,contacts.tick,participants);
             if(!script.drivers.empty()) driveRoutes(script,actors,vehicles,geometry,objects,cameraHost?nullptr:&player,merged);
             if(deciding)ai::execute(*this,world,geometry,merged,orders.size());
             orders=merged;
@@ -674,7 +689,7 @@ struct RangeState {
             flight={};
             score={};
             contacts.reset();
-            senses={};
+            senses={};navigation={};startRoutes(world);
         } else {
             actions().handleEquipment(world,geometry,in);
             ++contacts.tick;
