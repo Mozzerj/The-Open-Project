@@ -1,5 +1,9 @@
 # Development handover · 28 December 2026
 
+**Controls policy.** Use Arma 3 defaults subject to agreed exceptions and
+preserve custom bindings. This policy update leaves the current SAR01
+bindings unchanged pending SAR02 design review.
+
 **SAR01 · Local rescue flight.** [Controls and creator contract](PACKAGES.md#meridia--rescue-flight).
 Play → Meridia / Rescue Flight. The H-45 uses the vehicle compiler, crew
 authority and one Jolt body. The older assembly remains a bench exercise.
