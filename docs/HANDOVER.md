@@ -1,5 +1,11 @@
 # Development handover · 28 December 2026
 
+**Asset sourcing · 28 December 2026.** CC BY 4.0 with credit is approved
+alongside verified CC0 and public domain assets. See Master Design §4.8
+and AGENTS.md. Automatic credits and export notices are pending. Check
+credits manually meanwhile. Helicopter selection remains under review.
+No models or importer changes are included in this policy update.
+
 **SAR03 · Functional H-45 cabin in local verification.** See
 [controls and authoring](PACKAGES.md#meridia--rescue-flight) and
 [delivery order](ROADMAP.md#sar03-helicopter-interiors-and-instruments).

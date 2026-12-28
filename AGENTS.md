@@ -14,12 +14,18 @@
   package tools without engine edits. Preserve rendering and animation
   capabilities. Retain current models as placeholders where usable.
 
-- Before making an asset from scratch, check for suitable CC0 or equivalent
-  sources permitting modification, commercial use and redistribution of
-  editable files without mandatory attribution. Prefer reuse when it improves
-  quality or saves work. Verify each mesh, texture and other input separately.
-  Record the source, version and licence evidence internally. Keep tool and
-  code licences distinct from asset licences. Use the public mod pipeline.
+- Search for reusable assets before making new ones. Prefer verified CC0
+  or public domain work. Accept CC BY 4.0 with credit. Require commercial
+  game use, modification and redistribution of editable and compiled assets.
+  Review other terms, including ShareAlike, individually before approval.
+  Exclude non-commercial, no-derivatives, Arma-only and unverified extracted
+  material. Verify provenance and rights for every mesh, texture, animation
+  and other input separately. Keep code and tool licences separate.
+- Use the same public asset pipeline for official content and mods. Record
+  creator, source, version, licence evidence, notices and changes. Generate
+  credits for the game, distribution and exports from those records per
+  Master Design §4.8. Until automation ships, verify and include credits
+  manually. Preserve recipients' rights to licensed material.
 
 
 Read [Master Design v2](docs/MASTER_DESIGN.md) first. Latest explicit owner corrections win, then the master, accepted engineering decisions and verified behaviour. For unreviewed subjects retain the earlier master with §§17–20 corrections. Flag missing evidence and conflicts. Keep accepted requirements, proposals and measured implementation status distinct. Record accepted changes in the master and update the handover.

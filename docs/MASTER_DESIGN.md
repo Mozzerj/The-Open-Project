@@ -137,6 +137,21 @@ Expose autonomous, directed, strict, scripted and passive AI control. Tasks repo
 5. Allow supported official and compatible ordinary updates automatically. Pin persistent campaigns. Server administrators control activation. Experimental updates require opt-in. External downloads cannot change a running session.
 6. Block incompatible restores and identify missing requirements. Migrate a copy, validate before switching and retain rollback. Document experimental breaks, protect creators' work and deprecate stable APIs with a transition path. Never silently discard state.
 
+**Asset sourcing and attribution.** Prefer verified public domain and CC0
+assets. CC BY 4.0 is approved with attribution. Require rights to modify,
+ship commercially and redistribute editable sources and compiled assets.
+Review other licences including ShareAlike individually. Exclude NC, ND,
+Arma-only and unverified extractions. Check each dependency independently,
+including textures, rigs and animations. A licence label alone cannot
+establish ownership.
+
+The shared package compiler should generate in-game credits, distribution
+notices and export attribution from the same provenance records for official
+and mod content. Keep title, author and requested credit, source URL, version,
+licence and link, notices, prior changes, our changes and evidence of rights.
+Preserve downstream permissions on licensed content in distribution terms
+and technical packaging. Flag missing or incompatible provenance before release.
+
 ## 5. World simulation and persistence
 
 ### 5.1 Shared maps and independent campaigns
