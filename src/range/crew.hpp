@@ -20,6 +20,11 @@ inline void stationView(Player& camera,const Player& listener,const Truck* truck
         camera.passengerEye=listener.camera()+(limit<0 ? delta : direction*std::max(0.f,limit-.22f));
         camera.pitch-=.25f+.028f*extra;
     }
+    if(truck && truck->spec().aircraft && listener.seated && !truck->external){
+        auto& f=truck->body.pose;
+        camera.pitch+=std::asin(std::clamp(f.z.y,-1.f,1.f));
+        camera.lean=std::atan2(f.x.y,f.y.y)/.61f;
+    }
     if(truck && truck->spec().walkable && listener.seated && observing &&
        !(truck->external && truck->seat(host)==0)) {
         int seat=truck->seat(host);
@@ -331,7 +336,7 @@ struct CrewStep {
                     m.aisle=m.deck;
                     m.deck=v.spec().seats[seat];
                     if(!seat) {
-                        v.startEngine();
+                        if(!v.spec().aircraft)v.startEngine();
                         v.direction=1;
                         v.park=false;
                     }
@@ -379,6 +384,11 @@ struct CrewStep {
         m.pitch=std::clamp(m.pitch-.0022f*input.my,-1.2f,.85f);
         if(!current || v.driving.owner!=host || !m.physical.hands()) return;
         pedals=input.drive;
+        if(v.spec().aircraft){
+            pedals.throttle+=float(bool(input.keys&forward))-float(bool(input.keys&back));
+            pedals.steer+=float(bool(input.keys&right))-float(bool(input.keys&left));
+            return;
+        }
         if(input.keys&forward) pedals.throttle=1;
         if(input.keys&back) pedals.reverse=true;
         if(input.keys&sprint) pedals.handbrake=true;

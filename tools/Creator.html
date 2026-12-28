@@ -294,7 +294,7 @@ function render(){
   $("bench").hidden=!(assembly||drive);
   $("visual").hidden=!(edit.kind==="item" || drive);
   $("kind").replaceChildren();
-  for(const type of assembly?Object.keys(types).filter(k=>k!=="wheel"):drive?["box","seat","wheel"]:["box"]) option($("kind"),type);
+  for(const type of assembly?Object.keys(types).filter(k=>k!=="wheel"):drive?(edit.motion==="rotorcraft"?["box","seat","engine","rotor"]:["box","seat","wheel"]):["box"]) option($("kind"),type);
   $("parts").replaceChildren();
   for(const id of ["",...ids()]){
     const b=document.createElement("button");
@@ -340,7 +340,7 @@ function add(){
   assert(valid(id)&&!ids().includes(id),"Choose a unique lower-case part ID");
   const values={type,...types[type]};
   if(edit.kind==="world") values.colour=5530439;
-  if(edit.kind==="vehicle"){
+  if(edit.kind==="vehicle" && ["box","seat","wheel"].includes(type)){
     values.slot=ids().filter(i=>field(i,"type")===type).length;
     assert(values.slot<({box:24,wheel:8,seat:10})[type],"Component slots full");
     if(type==="box") values.damage=0;
@@ -406,6 +406,10 @@ function build(){
     const grid=!["tree","vegetation","surfaces"].includes(kind) && !(kind==="vehicle"&&edit.entry==="walk") &&
       !(kind==="world"&&["finland","island"].includes(edit.layout));
     const mission=d.play={preset:grid?links.grid:links.island,name};
+    if(kind==="vehicle" && edit.motion==="rotorcraft"){
+      mission.network_slots="";mission.network_roster="";mission.campaign_slots=false;
+      mission.actors=false;mission.casualty=false;
+    }
     if(["smoke_profile","combustion_profile","heat_profile","flame_profile","spread_profile","sensor_response"].includes(kind)){
       const effects=resolve(local(links.impacts));
       const role=Object.keys(effects).find(k=>effects[k]===namespace+key);

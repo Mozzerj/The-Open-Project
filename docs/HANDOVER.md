@@ -1,11 +1,43 @@
 # Development handover · 28 December 2026
 
-**SAR01 · Design decisions only.** [Approved flight behaviour](MASTER_DESIGN.md#76-aircraft).
-All six options B selected. The helicopter preset remains an unloaded
-assembly demonstration. No flight implementation or benchmark is claimed.
-The next proposed work starts with vehicle baselines and aircraft interfaces.
-Keep the first pad temporary. The rescue base, dispatch and AI rescue
-duties belong to later phases.
+**SAR01 · Local rescue flight.** [Controls and creator contract](PACKAGES.md#meridia--rescue-flight).
+Play → Meridia / Rescue Flight. The H-45 uses the vehicle compiler, crew
+authority and one Jolt body. The older assembly remains a bench exercise.
+
+* 01–20 — Measured the existing ground adapter and added the rotorcraft
+  vehicle definition, shared component references and Creator preview.
+* 21–40 — Applied six-axis motion, fuel and payload moments, governor,
+  shared transmission, engine output, consumption and spool response.
+* 41–60 — Computed mean inflow, cyclic and tail forces at 100 Hz with
+  wind, density, translational lift and four ground-effect samples.
+* 61–80 — Modelled vortex loss, freewheel power and component failure.
+  The compound skid boxes make physical contacts. Blade sweeps sample
+  span, midspan and tip. Crash damage estimates the leading face.
+* 81–100 — Used placeholder geometry, shared bindings and the Meridia
+  airfield pad. Added tests/rotorcraft.cpp to tests/build.py. Running
+  the test binary with argument real from the staged game directory
+  also checks entry, power, climb, forward motion and shutdown.
+
+Linux proxy, EPYC 9V74, GCC -O1 test driver and -O2 vehicle object.
+Baseline 01cb5966 vs SAR01 development build, tests/vehicle_cost.cpp,
+300 moving ticks per independent world, two interleaved repeats each.
+All ended at Z 41.0301. One moving vehicle took 44–55 vs 38–74 µs.
+100 took 4.74–7.00 vs 4.64–5.44 ms. The shared host varied too much
+to resolve a small regression. The handling and LAN loopback suites
+passed during development. LAN tests cover existing network content.
+
+Final shared-world test, airborne aircraft, 20 warm-up and 200 measured
+ticks. Median / p95 physics time in ms was 0.010 / 0.015 for one,
+0.040 / 0.082 for six, 0.077 / 0.146 for twelve, 0.213 / 0.388 for
+thirty and 0.754 / 1.176 for one hundred. No rendering or mission AI.
+Staged flight reached 10.39 m above pad level and 34.11 m forward.
+
+Open checks include Windows controls and view, handling with changing
+loads and weather, slope limits, hard landings and piloted autorotation.
+This is a mean-disc approximation. Rotor strikes can miss thin obstacles.
+Flight stays local until snapshot, campaign and control formats carry
+rotor state. HOTAS, detailed interior, base, dispatch and rescue AI remain
+later work.
 
 **C13 · Continuous solo combat.** [Creator guide](PACKAGES.md#c13-individual-reinforcements).
 Play → Sandbox - Team Deathmatch. Leave spawn to the right, hold Tab

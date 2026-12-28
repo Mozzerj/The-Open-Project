@@ -40,7 +40,7 @@ struct Input {
         toggleFreeze=toggleInfantry=selectRifle=selectOptics=fire=reload=false;
         transfer={};
         use={};
-        drive.ignition=drive.range=drive.lock=drive.pressure=drive.shift=drive.parking=drive.camera=false;
+        drive.trim=drive.sas=drive.ignition=drive.range=drive.lock=drive.pressure=drive.shift=drive.parking=drive.camera=false;
         giveUp=testInjury=emergency=rescueDrill=cancelWork=vReleased=traverse=false;
         mx=my=fine=stanceSteps=0;
         keys&=~(jump|reset|toggleReady|weaponEdges);
@@ -48,7 +48,7 @@ struct Input {
     bool discrete() const {
         return fire || reload || cancelWork || transfer.id!=-1 || use.action!=Action::none ||
             selectRifle || selectOptics || vReleased || traverse || emergency || (keys&(jump|toggleReady|weaponEdges)) ||
-            drive.ignition || drive.range || drive.lock || drive.pressure || drive.shift || drive.parking || drive.camera;
+            drive.trim || drive.sas || drive.ignition || drive.range || drive.lock || drive.pressure || drive.shift || drive.parking || drive.camera;
     }
 };
 struct Grasp {

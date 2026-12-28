@@ -289,6 +289,8 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
         check(v=="true" || v=="false",r.id+" invalid "+key);
         return v=="true";
     };
+    const bool flying=r.get("motion","ground")=="rotorcraft";
+    check(flying || r.get("motion","ground")=="ground",r.id+" unknown motion provider");
     s.locking=toggle("locking",true);
     s.inflation=toggle("inflation",true);
     s.speedAssist=toggle("speed_assist",true);
@@ -309,13 +311,15 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     anchor("hitch",s.hitch);
     anchor("drawbar",s.drawbar);
     if(r.values.contains("swing_rad")) s.swing=float(r.number("swing_rad",.05,1.55));
-    s.bellyHeight=float(r.number("belly_y",-4,4));
-    s.bellyLength=float(r.number("belly_length_m",.1,s.halfLength));
-    s.suspensionMin=float(r.number("suspension_min_m",0,2));
-    s.suspensionMax=float(r.number("suspension_max_m",s.suspensionMin+.001,3));
-    s.sag=float(r.number("sag_m",.01,s.suspensionMax-s.suspensionMin));
-    s.damping=float(r.number("damping",.1,10));
-    s.maxSteer=float(r.number("steer_rad",0,1.5));
+    if(!flying){
+        s.bellyHeight=float(r.number("belly_y",-4,4));
+        s.bellyLength=float(r.number("belly_length_m",.1,s.halfLength));
+        s.suspensionMin=float(r.number("suspension_min_m",0,2));
+        s.suspensionMax=float(r.number("suspension_max_m",s.suspensionMin+.001,3));
+        s.sag=float(r.number("sag_m",.01,s.suspensionMax-s.suspensionMin));
+        s.damping=float(r.number("damping",.1,10));
+        s.maxSteer=float(r.number("steer_rad",0,1.5));
+    }
     s.hullDamage=float(r.number("hull_damage",0,1));
     s.moduleDamage=float(r.number("module_damage",0,1));
     s.leak=float(r.number("leak_lps",0,100));
@@ -333,7 +337,8 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
         s.capacity+=p.type=="seat";
     }
     // Assembly already bounds total parts. Allocate only authored contacts.
-    check(s.count>=3,r.id+" expected at least three wheels, single wheel last");
+    if(flying)check(s.count==0,r.id+" skid aircraft cannot have wheels");
+    else check(s.count>=3,r.id+" expected at least three wheels, single wheel last");
     s.mounts.resize(s.count);
     s.steering.resize(s.count);
     s.parkingTorque.resize(s.count);
@@ -416,7 +421,7 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             check(walkable && doors.insert(i).second,r.id+" invalid hinge");
             if(assets && !p.mesh.empty()) assets->panels[i]=p.mesh;
             s.hinges[i]={vector3(p.centre),float(r.number(key+"angle_rad",.01,3.14)),vector3(p.half)};
-        } else check(p.type!="rotor",r.id+" rotors require an aircraft assembly");
+        } else check(flying || p.type!="rotor",r.id+" rotors require an aircraft assembly");
     }
     // Resolve wheel overrides after the axle, independent of component names.
     float total=0;
@@ -442,12 +447,68 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
                 check(std::abs(s.mounts[k].z-a.z)>.01f,r.id+" duplicated track support");
         }
     }
-    check(total>0,r.id+" requires a driven axle");
+    check(flying || total>0,r.id+" requires a driven axle");
     for(auto& weight:s.driveWeights) weight/=total;
     s.modules=int(boxes.size());
-    check(axles==1 && int(wheels.size())==s.count && int(seats.size())==s.capacity && s.modules && *boxes.rbegin()==s.modules-1 &&
+    check(axles==(flying?0:1) && int(wheels.size())==s.count && int(seats.size())==s.capacity && s.modules && *boxes.rbegin()==s.modules-1 &&
           (!walkable || doors.size()==4),r.id+" incomplete running gear, seat, panel or hull slots");
     compileDamage(r,graph,s);
+    if(flying){
+        auto a=std::make_shared<Rotorcraft>();
+        auto value=[&](const char* key,float low,float high){return float(r.number(std::string("flight.")+key,low,high));};
+        auto component=[&](const char* name,const char* kind){
+            auto id=r.require(std::string("flight.")+name);
+            int slot=s.damage.index(id);
+            check(slot>=0 && s.damage.zones[slot].kind==kind,r.id+" invalid "+name+" component "+id);
+            return slot;
+        };
+        a->main=component("main","rotor");a->tail=component("tail","rotor");
+        a->stabiliser=component("stabiliser","surface");
+        check(std::count_if(graph.parts.begin(),graph.parts.end(),[](auto& p){return p.type=="rotor";})==2,
+              r.id+" expected one main rotor and one tail rotor");
+        auto& main=s.damage.zones[a->main];auto& tail=s.damage.zones[a->tail];
+        a->gear=main.input;
+        check(a->main!=a->tail && tail.input==a->gear && a->gear>=0,r.id+" expected two distinct rotors on one transmission");
+        a->hub=main.centre;a->fan=tail.centre;
+        check(a->hub.y>0 && a->fan.z<-.5f,r.id+" invalid rotor lever arms");
+        auto& gear=graph.at(s.damage.zones[a->gear].id);
+        auto& first=graph.parts[gear.input];
+        a->rpm=first.maximum/gear.ratio;
+        check(a->rpm>=50 && a->rpm<=2000,r.id+" invalid governed rotor RPM");
+        s.fuelLitres=graph.parts[first.input].litres;
+        a->tank=vector3(graph.parts[first.input].centre);
+        s.ambientC=first.cold;s.operatingC=first.hot;s.thermalSeconds=first.seconds;
+        auto add=[&](const auto& e){
+            check(e.type=="engine" && e.input==first.input,r.id+" expected engines on shared tank");
+            int slot=s.damage.index(e.id);
+            for(auto& m:a->engines)check(m.slot!=slot,r.id+" duplicate aircraft engine "+e.id);
+            a->engines.push_back({slot,e.torque*e.maximum*(infantry::pi/30),e.idleBurn,e.burn});
+        };
+        add(first);
+        std::istringstream extra(r.get("flight.additional_engines"));
+        for(std::string name;extra>>name;){
+            check(graph.indices.contains(name),r.id+" unknown engine "+name);
+            add(graph.at(name));
+        }
+        for(auto& p:graph.parts)if(p.type=="engine")
+            check(std::any_of(a->engines.begin(),a->engines.end(),[&](auto& e){return s.damage.zones[e.slot].id==p.id;}),r.id+" unconnected engine "+p.id);
+        a->radius=value("radius_m",.5f,25);a->tailRadius=value("tail_radius_m",.1f,5);
+        a->tailBlades=r.integer("flight.tail_blades",2,16);
+        a->tailRatio=value("tail_ratio",1,30);a->blades=r.integer("flight.blades",2,12);
+        a->inertia=value("inertia_kgm2",1,100000);
+        a->maxLift=value("thrust_n",100,2000000);a->cyclic=value("cyclic_rad",.01f,.6f);
+        a->tailForce=value("tail_n",10,200000);a->spool=value("spool_s",1,120);
+        a->friction=value("skid_friction",0,2);a->density=value("fuel_kg_l",.1f,2);
+        a->response=value("response_s",.02f,3);a->induced=value("induced_factor",1,3);
+        a->profile=value("profile_kw",.1f,2000)*1000;a->effect=value("ground_gain",0,.5f);
+        a->vortex=value("vortex_loss",0,.95f);a->autorotate=value("freewheel_gain",0,2);
+        a->assist=value("stability",0,20);a->damping=value("rate_damping",0,10);
+        a->drag={value("side_m2",0,100),value("vertical_m2",0,100),value("forward_m2",0,100)};
+        a->trim=toggle("flight.auto_pedal",true);a->sas=toggle("flight.sas",true);
+        a->cargo={value("cargo_x",-s.halfWidth,s.halfWidth),value("cargo_y",-4,4),
+                  value("cargo_z",-s.halfLength,s.halfLength)};
+        s.aircraft=a;
+    }
     serviceProfile(r,s,mission);
     s.assembly=std::make_shared<const Assembly>(std::move(graph));
     return s;
@@ -1515,6 +1576,8 @@ struct Mission {
             auto& v=c.link(w,field,"vehicle");
             auto& art=fleet.empty()?paths:paths.fleet.emplace_back();
             auto spec=std::make_shared<VehicleSpec>(vehicle(v,v.get("entry")=="walk",&art,&mission));
+            check(!spec->aircraft || (!campaignSlots && mission.get("network_slots").empty()),
+                  id+" aircraft currently require local, non-campaign missions");
             if(!policy.empty()) spec->damage.mode=policy=="disabled" ? DamageMode::disabled :
                 policy=="threshold" ? DamageMode::threshold : DamageMode::components;
             float lift=v.values.contains("spawn_height_m") ? float(v.number("spawn_height_m",0,10)) :
@@ -1584,8 +1647,11 @@ struct Mission {
             if(w.soilArea.contains(px,pz)) {
                 Soil soil; soil.area=w.soilArea; y=soil.ground(px,pz);
             }
+            if(!paths.obstacles.empty() && paths.obstacles.front().anchored)
+                y=std::max(y,w.support({px,y,pz},y+1.f));
             return Vec{px,y+lift,pz};
         };
+        w.breeze=paths.wind;
         w.vehicles=hasVehicle;
         w.control=control;
         auto extra=std::make_shared<std::vector<Truck>>();

@@ -305,6 +305,12 @@ public vehicle assembly, mission and control paths for stock and mods.
 6. Use a temporary pad at an existing Meridia airfield for the first
    playable flight and repeatable headless tests for physics validation.
 
+**SAR01 implementation scope.** The first local flight uses a conventional
+main and tail rotor, shared rigid body and package-defined powertrain.
+The [flight guide](PACKAGES.md#meridia--rescue-flight) covers the temporary
+pad. Flight handling and emergency behaviour still need pilot evaluation.
+Other aircraft configurations, network play and saved aircraft state remain open.
+
 The wider SAR mission will combine civilian and military response,
 generate incidents from geography, weather and time, and let the player
 take any crew role with AI filling the others.

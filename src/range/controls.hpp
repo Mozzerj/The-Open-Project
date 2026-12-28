@@ -10,8 +10,8 @@
 #include <cstdint>
 #include <stdexcept>
 namespace top::range::bind {
-enum class Op {forward,back,left,right,sprint,walk,combat,crouch,prone,lean_left,lean_right,stance_up,stance_down,fine_left,fine_right,stance_next,stance_prev,look,jump,ready,aim,focus,fire,reload,quick_reload,mode,safety,cycle,inspect_mag,inspect_chamber,zero_up,zero_down,zoom_in,zoom_out,backup,attachment,deploy,primary,sidearm,finder,inventory,interact,next,previous,release,select,cancel,single,scroll_up,scroll_down,gear,diff,pressure,camera,fly,rise,descend,faster,slower,review,pip,mute,cursor,stats,drill,freeze,actors,injure,reset,preview,save,perception,scoreboard,give_up,count};
-inline constexpr const char* names[]={"forward","back","left","right","sprint","walk","combat","crouch","prone","lean_left","lean_right","stance_up","stance_down","fine_left","fine_right","stance_next","stance_prev","look","jump","ready","aim","focus","fire","reload","quick_reload","mode","safety","cycle","inspect_mag","inspect_chamber","zero_up","zero_down","zoom_in","zoom_out","backup","attachment","deploy","primary","sidearm","finder","inventory","interact","next","previous","release","select","cancel","single","scroll_up","scroll_down","gear","diff","pressure","camera","fly","rise","descend","faster","slower","review","pip","mute","cursor","stats","drill","freeze","actors","injure","reset","preview","save","perception","scoreboard","give_up"};
+enum class Op {forward,back,left,right,sprint,walk,combat,crouch,prone,lean_left,lean_right,stance_up,stance_down,fine_left,fine_right,stance_next,stance_prev,look,jump,ready,aim,focus,fire,reload,quick_reload,mode,safety,cycle,inspect_mag,inspect_chamber,zero_up,zero_down,zoom_in,zoom_out,backup,attachment,deploy,primary,sidearm,finder,inventory,interact,next,previous,release,select,cancel,single,scroll_up,scroll_down,gear,diff,pressure,camera,fly,rise,descend,faster,slower,review,pip,mute,cursor,stats,drill,freeze,actors,injure,reset,preview,save,perception,scoreboard,give_up,collective_up,collective_down,pedal_left,pedal_right,engine,auto_pedal,stability,count};
+inline constexpr const char* names[]={"forward","back","left","right","sprint","walk","combat","crouch","prone","lean_left","lean_right","stance_up","stance_down","fine_left","fine_right","stance_next","stance_prev","look","jump","ready","aim","focus","fire","reload","quick_reload","mode","safety","cycle","inspect_mag","inspect_chamber","zero_up","zero_down","zoom_in","zoom_out","backup","attachment","deploy","primary","sidearm","finder","inventory","interact","next","previous","release","select","cancel","single","scroll_up","scroll_down","gear","diff","pressure","camera","fly","rise","descend","faster","slower","review","pip","mute","cursor","stats","drill","freeze","actors","injure","reset","preview","save","perception","scoreboard","give_up","collective_up","collective_down","pedal_left","pedal_right","engine","auto_pedal","stability"};
 enum Gesture {press,hold,toggle,tap,twice,delayed};
 inline constexpr const char* gestures[]={"press","hold","toggle","tap","double","long"};
 inline constexpr int wheelUp=256,wheelDown=257;
@@ -55,7 +55,7 @@ struct Profile {
                 std::istringstream in(value);
                 std::string command,key,gesture,extra;
                 int mask{};
-                if(!(in>>command>>key>>gesture>>mask) || mask<=0 || mask>31 || in>>extra)
+                if(!(in>>command>>key>>gesture>>mask) || mask<=0 || mask>63 || in>>extra)
                     throw std::runtime_error(id+" invalid "+field);
                 auto op=std::find(std::begin(names),std::end(names),command);
                 auto g=std::find(std::begin(gestures),std::end(gestures),gesture);

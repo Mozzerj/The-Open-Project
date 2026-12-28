@@ -11,6 +11,57 @@ paths in the profile. Re-enable dependencies before loading their dependants.
 A standalone replacement can supply its own complete package in Mods when
 assets/package.json is absent. Keep all of its referenced resources beside it.
 
+## Meridia / Rescue Flight
+
+Choose Play → Meridia / Rescue Flight. Face the H-45, use Space on Drive
+and press J once. Wait about 10–11 seconds. C changes the view. Hold R
+for roughly 1.7 seconds then use short taps to lift off. F lowers collective.
+Releasing either key holds the setting. W/S pitch, A/D bank and Q/E yaw.
+Use small inputs. Level the aircraft and arrest drift before lowering it.
+T toggles pedal compensation, B toggles onboard stabilisation and J
+shuts down. Change bindings under Settings → Controls. The flight context
+uses mask 32 alongside the vehicle context 4.
+
+### Creating a helicopter
+
+Use the H-45 Rescue vehicle preset in Creator or inherit `core.h45`.
+An example package for a slower startup and manual pedals follows.
+
+```json
+{
+  "id":"rescue", "version":"1", "requires":{"core":"1"},
+  "definitions":{
+    "aircraft":{"preset":"core.h45","flight.spool_s":15,"flight.auto_pedal":false},
+    "field":{"preset":"core.grid_world","vehicle":"rescue.aircraft"},
+    "practice":{"preset":"core.grid","world":"rescue.field","name":"Flight practice",
+                "campaign_slots":false,"network_slots":"","network_roster":"",
+                "actors":false,"casualty":false}
+  }
+}
+```
+
+Use `motion` = `rotorcraft`, direct seats, hull and skid boxes, and zero
+wheels. Positions use metres with +Z forward, +X left and +Y up. Check
+the whole rotor disc for clearance. Supply an optional visual model or
+use the box preview. Set `origin_x` and `origin_z` together on a structure
+to position a pad relative to the terrain at its centre.
+
+* Connect a tank, primary engine and transmission. Both rotors use that
+  transmission. List extra engines sharing that tank in the space-separated
+  `flight.additional_engines`. Primary maximum RPM divided by transmission
+  ratio sets main rotor RPM. Each engine contributes its own power and burn.
+* Set `flight.main`, `flight.tail` and `flight.stabiliser` to component IDs.
+  Rotor centres set the force arms. Use the preset for the required
+  `flight.` fields. Main and tail radii, blade counts and speed ratio
+  control the rendered blades and sampled strikes.
+* Tune thrust, tail force, inertia, cyclic, spool, drag areas, response,
+  induced and profile power, ground gain, vortex loss and freewheel gain.
+  Set the freight centre with `flight.cargo_x`, `flight.cargo_y` and
+  `flight.cargo_z`. The skid friction coefficient is shared by the compound body.
+  `flight.auto_pedal` and `flight.sas` select initial assist states.
+  Keep missions local with campaign slots off until aircraft state can
+  be saved and replicated.
+
 ## Sandbox
 
 Choose **Play → Sandbox**. The centre lane is clear. On the left are a
@@ -180,7 +231,7 @@ RPM, fuel use and temperature after a minute. A tank supplies an engine.
 The transmission divides engine speed by its ratio and drives rotors or
 a ground axle. The simple preview assumes constant throttle, no external
 load and exponential warming. A dry tank stops the C++ test engine.
-The helicopter is an assembly test, with no flight or mission entry.
+The helicopter assembly preset is a bench test. Use the H-45 vehicle preset for flight.
 
 Try utility, six_wheel or carrier. These examples use 4, 6 and 8 wheel slots.
 Seat zero drives. Direct entry supports 1–10 seats and walk-in entry

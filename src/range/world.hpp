@@ -72,6 +72,7 @@ struct Reinforcements {
     bool surrender{};
 };
 struct World {
+    Vec breeze{};
     std::shared_ptr<const Reinforcements> replacements;
     DayCycle daylight{};
     bool preview{};

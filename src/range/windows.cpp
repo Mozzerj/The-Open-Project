@@ -177,6 +177,13 @@ void action(HWND window,bind::Op op,bool down) {
         if(controls.spaceHeld)controls.fine+=delta;else if(!review)inventoryMenu.selector.wheel(delta);
         break;
     }
+    case O::collective_up:case O::collective_down:
+        controls.drive.collective+=(op==O::collective_up?1.f:-1.f)*(down?1.f:-1.f);break;
+    case O::pedal_left:case O::pedal_right:
+        controls.drive.pedal+=(op==O::pedal_right?1.f:-1.f)*(down?1.f:-1.f);break;
+    case O::engine:controls.drive.ignition=true;break;
+    case O::auto_pedal:controls.drive.trim=true;break;
+    case O::stability:controls.drive.sas=true;break;
     case O::gear:controls.drive.range=true;break;
     case O::diff:controls.drive.lock=true;break;
     case O::pressure:controls.drive.pressure=true;break;
@@ -534,6 +541,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         manualSave=false;
         const auto& avatar=simulation.player();
         playContext=avatar.seated?4:1;
+        if(avatar.seated && simulation.currentVehicle() && simulation.currentVehicle()->spec().aircraft)playContext|=32;
         if(avatar.occupied() || avatar.boarding.portal>=0 || inventoryMenu.selector.busy) playContext|=16;
         bind::profile.poll(GetTickCount64(),[&](bind::Op op,bool state){action(window,op,state);});
         bool pending=simulation.actors().pending;

@@ -219,7 +219,12 @@ struct Scene : Shapes<SceneOutput> {
         place(assets().packaged ? assets().targets : diagnosticStructure("targets"));
     }
     void place(const Structure& rows) {
-        for(auto& b:rows) {
+        for(auto b:rows) {
+            if(b.anchored){
+                if(!world.terrain.contains(b.originX,b.originZ,.01f))throw std::runtime_error("Structure origin outside terrain");
+                b.x+=b.originX;b.z+=b.originZ;
+                b.y+=world.terrain.ground(b.originX,b.originZ);
+            }
             bool draw=visuals;
             if(b.collisionOnly) visuals=false;
             if(b.container) container(b.x,b.y,b.z,b.colour);

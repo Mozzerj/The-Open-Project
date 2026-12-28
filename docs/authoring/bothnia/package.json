@@ -67,6 +67,37 @@
       "front.south.vx":2.1, "front.south.vz":-0.6, "front.south.radius_m":17000,
       "front.south.mm_h":9, "front.south.cooling_c":-6, "front.south.start_h":3, "front.south.repeat_h":53
     },
+    "landing_pad": {
+      "kind":"structure","origin_x":3186,"origin_z":12866,
+      "place.deck":"box 0 -0.5 0 18 0.85 18 4738902 1 2 0",
+      "place.left":"box -1.7 0.35 0 0.55 0.012 5 15328986 0 2 0",
+      "place.right":"box 1.7 0.35 0 0.55 0.012 5 15328986 0 2 0",
+      "place.middle":"box 0 0.35 0 2.85 0.012 0.55 15328986 0 2 0"
+    },
+    "airstrip": {
+      "obstacles":"bothnia.landing_pad",
+      "preset": "core.island_world",
+      "survey": "bothnia.survey",
+      "forest": "bothnia.woods",
+      "vehicle": "core.h45",
+      "vehicle_x": 3186,
+      "vehicle_z": 12866,
+      "vehicle_yaw": 0
+    },
+    "flight": {
+      "preset": "core.island",
+      "world": "bothnia.airstrip",
+      "name": "Meridia / Rescue Flight",
+      "campaign_slots": false,
+      "network_slots": "",
+      "network_roster": "",
+      "environment": "bothnia.maritime",
+      "spawn_x": 3188,
+      "spawn_z": 12866.3,
+      "heading_rad": -1.57,
+      "hour": 12,
+      "hours_per_second": 0
+    },
     "explore": {"preset":"core.island", "world":"bothnia.world", "name":"Meridia / Free Roam",
                "service.workshop_x":0,"service.workshop_z":-177,"service.workshop_radius":14,
                "noclip":true, "noclip_max_multiplier":5000,

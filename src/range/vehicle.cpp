@@ -1,10 +1,12 @@
-// VehiclePhysics callers use this file to advance the grounded chassis and return wheel contacts.
+// VehiclePhysics integrates ground and flight loads on the same dynamic bodies.
 // It uses Jolt for suspension and collision and Soil for terrain reaction.
-#include "world.hpp"
+#include "rotorcraft.hpp"
+#include <Jolt/Jolt.h>
+#include <Jolt/Physics/Collision/RayCast.h>
+#include <Jolt/Physics/Collision/CastResult.h>
 #include "fleet_probe.hpp"
 #include <map>
 #include <chrono>
-#include <Jolt/Jolt.h>
 #include <Jolt/RegisterTypes.h>
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/JobSystemSingleThreaded.h>
@@ -547,9 +549,10 @@ struct RigidWorld {
                 point.Translate(j(p-centre));
                 props.mInertia+=point.mInertia;
             };
-            load(fuelAtWeigh*.83f,{0,0,-1});
+            if(auto a=spec->aircraft.get())load(fuelAtWeigh*a->density,a->tank);
+            else load(fuelAtWeigh*.83f,{0,0,-1});
             if(v.walkingKg) load(v.walkingKg,v.walkingCentre);
-            load(v.freightKg,{0,.55f,-1.55f});
+            load(v.freightKg,spec->aircraft?spec->aircraft->cargo:Vec{0,.55f,-1.55f});
             for(int i=0;i<v.spec().capacity;++i) load(v.loads[i],v.spec().seats[i]-Vec{0,.46f,0});
             props.mInertia(3,3)=1;
             props.mMass=kg;
@@ -580,6 +583,10 @@ struct RigidWorld {
             rebuild(v);
             chassis=world.add(shell,v.body.pose.o,EMotionType::Dynamic,Quat::sRotation(Vec3::sAxisY(),std::atan2(v.body.pose.z.x,v.body.pose.z.z)));
             weigh(v);
+            if(spec->aircraft){
+                chassis->SetFriction(spec->aircraft->friction);
+                return;
+            }
             VehicleConstraintSettings settings;
             settings.mMaxPitchRollAngle=JPH_PI;
             auto power=[&](auto& controller) {
@@ -712,6 +719,45 @@ struct RigidWorld {
             system.RemoveStepListener(suspension);
             system.RemoveConstraint(suspension);
         }
+        void fly(Truck& v,DriveInput input,const World& scene){
+            split(v);
+            weigh(v);
+            auto& a=*spec->aircraft;
+            IgnoreSingleBodyFilter filter(chassis->GetID());
+            auto trace=[&](Vec origin,Vec delta){
+                RayCastResult hit;
+                return system.GetNarrowPhaseQuery().CastRay(RRayCast(j(origin),j(delta)),hit,{},{},filter)
+                       ?hit.mFraction:1.f;
+            };
+            auto& f=v.body.pose;
+            auto& r=v.rotor;
+            float previous=r.angle,previousTail=r.tailAngle;
+            auto loads=flightLoads(v,input,scene,trace);
+            if(r.speed>1){
+                // Check blades along their span and sweep the tip and midspan
+                // through the tick. Reuse the same broad phase as the skids.
+                auto sweep=[&](int slot,Vec pivot,float radius,float ratio,int blades,bool tail){
+                    if(v.function(slot)<=0)return;
+                    auto centre=f.point(pivot);
+                    auto blade=[&](float t){
+                        return ((tail?f.y:f.x)*std::cos(t)-f.z*std::sin(t))*radius;
+                    };
+                    for(int i=0;i<blades;++i){
+                        float t=(tail?previousTail:previous)+i*2*infantry::pi/blades;
+                        auto p=blade(t),q=blade(t+r.speed*tickSeconds*ratio);
+                        if(trace(centre,q)<1 || trace(centre+p,q-p)<1 ||
+                           trace(centre+p*.55f,(q-p)*.55f)<1){
+                            v.impact(slot,r.speed*radius*ratio*spec->moduleDamage);
+                            break;
+                        }
+                    }
+                };
+                sweep(a.main,a.hub,a.radius,1,a.blades,false);
+                sweep(a.tail,a.fan,a.tailRadius,a.tailRatio,a.tailBlades,true);
+            }
+            if(!chassis->IsActive() && !v.running && r.speed<.05f)return;
+            system.GetBodyInterface().AddForceAndTorque(chassis->GetID(),j(loads.force),j(loads.moment));
+        }
         void input(Truck& v,DriveInput in) {
             in.camera=false; // controls() handles the view. It cannot wake the chassis.
             tester->terrain=world.terrainSource;
@@ -815,8 +861,6 @@ struct RigidWorld {
                     transform=transform*Mat44::sRotationZ(-.5f*JPH_PI);
                 v.loose[i].body={frame(transform),read(b.GetLinearVelocity()),read(b.GetAngularVelocity())};
             }
-            auto& engine=tracks ? tracks->GetEngine() : wheels->GetEngine();
-            auto& gearbox=tracks ? tracks->GetTransmission() : wheels->GetTransmission();
             auto previous=v.body.velocity;
             v.body={frame(chassis->GetWorldTransform()),read(chassis->GetLinearVelocity()),read(chassis->GetAngularVelocity())};
             Vec impulse=previous-v.body.velocity;
@@ -834,6 +878,9 @@ struct RigidWorld {
                 if(part>=0 && distance>=0 && !v.sections.empty())
                     v.sections[part].mark=v.local(start-outward*distance);
             }
+            if(spec->aircraft)return;
+            auto& engine=tracks ? tracks->GetEngine() : wheels->GetEngine();
+            auto& gearbox=tracks ? tracks->GetTransmission() : wheels->GetTransmission();
             v.rpm=v.running ? engine.GetCurrentRPM() : 0;
             v.gear=gearbox.GetCurrentGear();
             if(workStats.wheels.size()<v.wheels.size()) workStats.wheels.resize(v.wheels.size());
@@ -967,7 +1014,7 @@ std::string VehiclePhysics::suspensionState() const {
         stream.Write(rig->centre);
         stream.Write(rig->fuelAtWeigh);
         rig->chassis->SaveState(stream);
-        rig->suspension->SaveState(stream);
+        if(rig->suspension)rig->suspension->SaveState(stream);
         stream.Write(rig->stalled);
         for(float value:rig->grip) stream.Write(value);
         for(size_t i=rig->grip.size();i<8;++i) stream.Write(0.f);
@@ -1007,7 +1054,7 @@ void VehiclePhysics::restoreSuspension(const std::string& saved) {
         rig->kg=0;
         rig->weigh(mounted);
         rig->chassis->RestoreState(stream);
-        rig->suspension->RestoreState(stream);
+        if(rig->suspension)rig->suspension->RestoreState(stream);
         stream.Read(rig->stalled);
         for(float& value:rig->grip) stream.Read(value);
         for(size_t i=rig->grip.size();i<8;++i) { float pad; stream.Read(pad); }
@@ -1029,6 +1076,13 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
     advance(w,controls,people);
 }
 static void controls(const World& w,Truck& v,DriveInput& in) {
+    if(v.spec().aircraft){
+        if(in.ignition){if(v.running)v.running=false;else v.startEngine();}
+        if(!v.engineAvailable())v.running=false;
+        if(in.camera && w.externalCamera)v.external=!v.external;
+        v.park=false;
+        return;
+    }
     // A sustained opposite pedal first stops the vehicle, then changes direction.
     if(in.reverse || in.throttle>0) {
         int requested=in.reverse ? -1 : 1;
@@ -1138,7 +1192,10 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
         ScopeTime t{workStats.solve};
         {
             TOP_FLEET_TIME(input);
-            for(size_t i=size();i--;) runtime->rigs[i]->input(at(i),inputs[i]);
+            for(size_t i=size();i--;){
+                if(at(i).spec().aircraft)runtime->rigs[i]->fly(at(i),inputs[i],w);
+                else runtime->rigs[i]->input(at(i),inputs[i]);
+            }
             runtime->links(*this);
             runtime->recover(*this);
         }
@@ -1150,7 +1207,7 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
         TOP_FLEET_TIME(readback);
         for(size_t i=size();i--;) {
             runtime->rigs[i]->readback(at(i));
-            consume(at(i),inputs[i]);
+            if(!at(i).spec().aircraft)consume(at(i),inputs[i]);
         }
     }
     vehicleStepMs+=millisecondsSince(started);

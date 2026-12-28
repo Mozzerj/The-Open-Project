@@ -10,6 +10,8 @@ struct PlacementBox {
     unsigned colour{};
     bool solid{},container{},collisionOnly{};
     int material{},surface{};
+    float originX{},originZ{};
+    bool anchored{};
 };
 using Structure=std::vector<PlacementBox>;
 
@@ -32,6 +34,11 @@ inline Structure structure(const content::Record& record) {
         b.x=float(number(-500,500));
         b.y=float(number(-100,500));
         b.z=float(number(-500,500));
+        if(record.values.contains("origin_x") || record.values.contains("origin_z")){
+            b.anchored=true;
+            b.originX=float(record.number("origin_x",-100000,100000));
+            b.originZ=float(record.number("origin_z",-100000,100000));
+        }
         b.container=kind=="container";
         if(!b.container) {
             b.collisionOnly=kind=="collider";

@@ -42,7 +42,7 @@ struct VehicleVisual {
         next.spec=&v.spec();
         next.type=v.type;
         next.pose=v.body.pose;
-        next.turret=v.turretYaw;
+        next.turret=v.spec().aircraft?v.rotor.angle:v.turretYaw;
         next.distant=distant;
         next.cargo=v.service.cargoLayout;
         if(authored ? v.spec().walkable && !distant : v.type==VehicleType::direct) {
@@ -83,7 +83,7 @@ struct VehicleVisual {
 
 struct UtilityModel {
     std::optional<RigidAsset> model;
-    Mesh hull,tyre,controls,needle,seat;
+    Mesh hull,tyre,controls,needle,seat,mainBlade,tailBlade;
     std::array<Mesh,panelsPerSide> panels;
     const SessionAssets* art;
     UtilityModel(VehicleType type=VehicleType::direct,const SessionAssets& resources=top::range::assets(),
@@ -94,6 +94,16 @@ struct UtilityModel {
             model.emplace(resources.vehicle);
         constexpr unsigned green=0x585e46,trim=0x303530,rubber=0x202223,steel=0x858779;
         infantry::Model m;
+        if(utility.aircraft){
+            auto& a=*utility.aircraft;
+            for(auto& b:utility.shell)m.box(b.center,b.half*2,b.center.y<-.7f?rubber:0xbc5328);
+            hull.swap(m.part.mesh);
+            m.box({a.radius*.5f,0,0},{a.radius,.04f,.26f},trim);
+            mainBlade.swap(m.part.mesh);
+            m.box({0,a.tailRadius*.5f,0},{.035f,a.tailRadius,.09f},trim);
+            tailBlade.swap(m.part.mesh);
+            return;
+        }
         if(type==VehicleType::direct) {
             for(int i=0;i<utility.modules;++i) {
                 auto part=utility.shell[i];
@@ -190,6 +200,15 @@ struct UtilityModel {
             else infantry::appendSection(out,mesh,pose);
         };
         auto f=v.body.pose;
+        if(auto a=v.spec().aircraft.get()){
+            if(model)appendVehicleParts(*model,emit,v,distant,tyre,*art);
+            else emit(hull,f);
+            if(!v.missing(a->main))for(int i=0;i<a->blades;++i)
+                emit(mainBlade,f.at(a->hub).turn(v.rotor.angle+2*infantry::pi*i/a->blades));
+            if(!v.missing(a->tail))for(int i=0;i<a->tailBlades;++i)
+                emit(tailBlade,f.at(a->fan).pitch(-v.rotor.tailAngle+i*2*infantry::pi/a->tailBlades));
+            return;
+        }
         for(int i=v.panelSlot(v.spec().walkable?8:0);i<int(v.sections.size());++i) {
             auto& z=v.spec().damage.zones[i];
             if(!z.half.x) continue;

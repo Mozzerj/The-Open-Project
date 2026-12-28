@@ -14,9 +14,26 @@ namespace top::content {struct Assembly;}
 namespace top::range {
 inline thread_local double vehicleStepMs{};
 struct World;
+// Compiled once per aircraft. Component references are damage-zone indices.
+struct Rotorcraft {
+    struct Motor {int slot;float watts,idle,full;};
+    std::vector<Motor> engines;
+    int main{},tail{},gear{},stabiliser{},blades{},tailBlades{};
+    Vec hub{},fan{},drag{},tank{},cargo{};
+    float radius{},tailRadius{},rpm{},inertia{},maxLift{},cyclic{},tailForce{},spool{},friction{};
+    float response{},induced{},profile{},effect{},vortex{},autorotate{},assist{},damping{},density{},tailRatio{};
+    bool trim{},sas{};
+};
+struct RotorState {
+    float collective{},spool{},speed{},angle{},tailAngle{},inflow{},pitch{},roll{},power{},lift{},vortex{},ground{},autoPower{};
+    bool trim{},sas{};
+    bool operator==(const RotorState&)const=default;
+};
 struct DriveInput {
     float throttle{},steer{},brake{};
     bool ignition{},range{},lock{},pressure{},shift{},parking{},camera{},handbrake{},reverse{};
+    float collective{},pedal{};
+    bool trim{},sas{};
     bool operator==(const DriveInput&) const = default;
 };
 struct Module { Vec center,half; int part; };
@@ -25,6 +42,7 @@ enum class VehicleType { direct,walk,utility4x4=direct,btr80=walk };
 enum class Station { driver,commander,gunner,passenger };
 using Loads=std::vector<float>;
 struct VehicleSpec {
+    std::shared_ptr<const Rotorcraft> aircraft;
     DamageProfile damage;
     ServiceProfile service;
     std::shared_ptr<const content::Assembly> assembly;
@@ -167,6 +185,7 @@ inline infantry::Frame panelMount(infantry::Frame f,int index,float amount,const
     return f;
 }
 struct Truck {
+    RotorState rotor{};
     std::array<PanelMotion,2*panelsPerSide> panels{};
     std::array<int,4> climbing{};
     float turretYaw{};
@@ -294,6 +313,7 @@ struct Truck {
     double fuel=74;
     float temperatureC=15,chargeAh{};
     bool engineAvailable() const {
+        if(auto* a=spec().aircraft.get())return fuel>0 && function(0)>0 && std::any_of(a->engines.begin(),a->engines.end(),[&](auto& e){return output(e.slot)>0;});
         return fuel>0 && function(1)>0 && (spec().damage.mode!=DamageMode::threshold || condition[0]>0);
     }
     void startEngine() {
@@ -321,6 +341,7 @@ struct Truck {
         installed && installed->chassis && installed->chassis->walkable==(model==VehicleType::walk) ? installed->chassis : nullptr),type(model) {
         body.pose=body.pose.turn(yaw);
         body.pose.o=origin;
+        if(auto* a=spec().aircraft.get()){rotor.trim=a->trim;rotor.sas=a->sas;}
         temperatureC=spec().ambientC;
         fuel=spec().fuelLitres;
         chargeAh=spec().initialAh;
@@ -356,9 +377,10 @@ struct Truck {
         else if(riders.size()!=loads.size()) throw std::invalid_argument("Seat load count");
         else if(&riders!=&loads) loads=riders;
         freightKg=freight;
-        float fuelKg=float(fuel)*.83f;
+        auto* a=spec().aircraft.get();
+        float fuelKg=float(fuel)*(a?a->density:.83f);
         mass=spec().dryKg+fuelKg+freight+walking;
-        moment=moment+Vec{0,.55f*freight,-1.55f*freight-fuelKg};
+        moment=moment+(a?a->cargo*freight+a->tank*fuelKg:Vec{0,.55f*freight,-1.55f*freight-fuelKg});
         for(int i=0;i<spec().capacity;++i) {
             mass+=loads[i];
             moment=moment+(spec().seats[i]-Vec{0,.46f,0})*loads[i];
