@@ -1,0 +1,84 @@
+"""Regression checks for Creator's geological layers, inland flood and public
+world build. Small generated surveys use the same compiler as bundled maps."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import numpy as np
+import author
+import build_world
+import geology
+import layers
+
+
+class MountainTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.source = self.root/'mod'
+        self.source.mkdir()
+        template = Path(__file__).resolve().parents[2]/'docs/authoring/fjell'
+        self.d = json.loads((template/'design.json').read_text())
+        self.d.update(half_extent=1024,focus=[0,0],step=16)
+        g = self.d['geology']
+        g.update(base_m=12345,warp_km=0,ranges=[],uplift=[],peaks=[],passes=[],lakes=[],
+                 bands=[],detail=[],valleys=[],fracture_m=0)
+        self.write('package',{'id':'ridge','version':'1','definitions':{
+            'survey':{'kind':'resource','path':'ridge.map'}}})
+        self.write('design',self.d)
+        self.write('ground',json.loads((template/'ground.json').read_text()))
+
+    def write(self,name,data):
+        (self.source/(name+'.json')).write_text(json.dumps(data))
+
+    def test_brush(self):
+        stroke=dict(kind='sculpt',id='cut',points=[[1.024,1.024]],radius_m=96,value=-43)
+        self.write('layers',dict(version=1,features=[stroke,dict(stroke,id='paint',kind='rock',preset='shale'),
+                                                    dict(stroke,id='reserve',kind='protect')]))
+        bed,rock,protected=geology.terrain(self.source,self.d)
+        self.assertEqual(bed[64,64],12302)
+        self.assertTrue(12302<bed[64,66]<12345)
+        self.assertEqual(rock[64,64],2)
+        self.assertTrue(protected[64,64])
+        self.assertFalse(protected[0,0])
+        self.assertEqual(bed[0,0],12345)
+        for bad in (dict(stroke,radius_m=0),dict(stroke,value=float('nan')),
+                    dict(stroke,kind='rock',preset='unknown')):
+            self.write('layers',dict(version=1,features=[bad]))
+            with self.assertRaises(ValueError):
+                layers.read(self.source,self.d)
+
+    def test_drainage(self):
+        self.d['geology']['lakes']=[dict(centre=[1.024,1.024],level_m=620)]
+        bed=np.full((129,129),720,dtype='f')
+        bed[32:97,32:97]=600
+        bed[10,10]=500
+        water,basins,flow,depth=geology.drainage(bed,self.d,author.fill)
+        self.assertEqual(water[64,64],620)
+        self.assertEqual(water[10,10],-200)
+        self.assertTrue(np.all(basins>0))
+        self.assertEqual(depth[16,16],100)
+        self.assertEqual(bed[64,64],600)
+        self.assertEqual(flow[[0,-1],:].sum()+flow[1:-1,[0,-1]].sum(),flow.size)
+        bed[:60,50]=500
+        with self.assertRaisesRegex(ValueError,'spills'):
+            geology.drainage(bed,self.d,author.fill)
+
+    def test_public_build(self):
+        out,cache=self.root/'output',self.root/'cache'
+        def compile_map():
+            build_world.compile_world(self.source,out,cache)
+            return (out/'ridge.map').read_bytes()
+        first=compile_map()
+        self.assertIn(b'12345.00',first)
+        self.assertEqual(compile_map(),first)
+        self.assertEqual(sorted(p.name for p in out.iterdir()),['package.json','ridge.map'])
+        self.write('layers',dict(version=1,features=[
+            dict(id='edit',kind='sculpt',points=[[1,1],[1.2,1.25]],radius_m=64,value=10)]))
+        self.assertNotEqual(compile_map(),first)
+        self.assertEqual(np.load(cache/'watershed/Bed.npy').max(),12355)
+
+
+if __name__=='__main__':
+    unittest.main()

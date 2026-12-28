@@ -41,10 +41,11 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 <article><section>
 <h2>Survey source</h2>
 <label>Open map source folder<input type="file" webkitdirectory id="surveyFolder"></label>
-<output id="mapNotice">Select a folder containing design.json and shore.png.</output>
+<output id="mapNotice">Select a folder containing design.json.</output>
 <label>Features<select id="mapList"></select></label>
 <div class="row"><button id="mapUndo">Undo</button><button id="mapRedo">Redo</button><button id="mapRemove">Delete</button></div>
 <label>Tool<select id="mapKind"><option value="road">Road</option><option value="erosion">Erosion</option><option value="level">Elevation offset</option><option value="habitat">Vegetation</option><option value="material">Ground material</option><option value="exclude">Clear vegetation</option></select></label>
+<label id="brushLabel" hidden>Brush radius (m)<input id="brushRadius" type="number" value="200"></label>
 <label id="choiceLabel">Preset<select id="mapStyle"></select></label>
 <label id="strengthLabel">Strength or offset in metres<input id="mapValue" type="number" step="0.1" value="1"></label>
 <label id="fadeLabel">Blend inside boundary (m)<input id="mapFade" type="number" min="0" value="64"></label>
@@ -55,7 +56,7 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 <p>Save beside design.json and rebuild. The preview shows guides. Fitting, drainage and physical surfaces are calculated during compilation.</p>
 </section>
 <div><canvas id="mapCanvas" width="1100" height="1100"></canvas>
-<p id="mapCoord">Click to place points. Drag points to adjust. Scroll to zoom under the cursor. Right-click to remove the last point. Double-click empty space with Shift to reset zoom.</p>
+<p id="mapCoord">Drag to paint a stroke, then Apply. Blue lowers, amber raises. Click to place polygon points. Drag points to adjust. Scroll to zoom under the cursor. Right-click to remove the last point. Double-click empty space with Shift to reset zoom.</p>
 </div></article></details>
 <script>
 (()=>{
@@ -63,22 +64,33 @@ const el=id=>document.getElementById(id), canvas=el("mapCanvas"), ctx=canvas.get
 const list=el("mapList"),kind=el("mapKind"),style=el("mapStyle"),notice=el("mapNotice");
 let design,shore,routes,columns,habitats,clearance,span,scale=1,ox=0,oz=0,drag=-1;
 let features=[],points=[],active=-1,past=[],future=[];
-const palette={road:"#e0bc76",habitat:"#9abe7a",material:"#dc8863",erosion:"#74cbd1",exclude:"#ddd",level:"#c99cdf"};
+const brushes={sculpt:"Sculpt (+ raise / − lower)",rock:"Paint geology",protect:"Protect from erosion"};
+const brush=t=>Object.hasOwn(brushes,t);
+const palette={sculpt:"#ffca7a",rock:"#b9ada5",protect:"#adbfec",road:"#e0bc76",habitat:"#9abe7a",material:"#dc8863",erosion:"#74cbd1",exclude:"#ddd",level:"#c99cdf"};
 function draw(){
  if(!shore)return;
  const k=canvas.width*scale/span;
  ctx.setTransform(k,0,0,k,-ox*k,-oz*k);
  ctx.fillStyle="#17272f";ctx.fillRect(0,0,span,span);
  ctx.drawImage(shore,0,0,span,span);
- function line(path,color,area,edit=false){
+ function line(path,color,area,edit=false,radius=0){
+  if(radius && path.length){
+   ctx.save();ctx.beginPath();ctx.lineCap=ctx.lineJoin="round";
+   ctx.moveTo(...path[0]);for(const p of path)ctx.lineTo(...p);
+   ctx.lineWidth=2*radius/1000;ctx.strokeStyle=color+"85";ctx.stroke();ctx.restore();return;
+  }
   ctx.beginPath();for(const p of path)ctx.lineTo(...p);
   if(area){ctx.closePath();ctx.fillStyle=color+"45";ctx.fill()}
   ctx.strokeStyle=color;ctx.lineWidth=(edit?3:1.4)/k;ctx.stroke();
   if(edit)for(const p of path){ctx.fillStyle="#fff";ctx.fillRect(p[0]-4/k,p[1]-4/k,8/k,8/k)}
  }
+ if(design.geology && !design.hasBackdrop){
+  for(const ridge of design.geology.ranges)line(ridge.points,"#918679",false);
+  for(const valley of design.geology.valleys)line(valley.points,"#577fae",false);
+ }
  for(const key of Object.keys(routes))for(const path of design[key]||[])line(path,"#ae9870",false);
- features.forEach((f,i)=>{if(i!==active && f.enabled!==false)line(f.points,palette[f.kind],f.kind!=="road")});
- line(points,palette[kind.value],kind.value!=="road",true);
+ features.forEach((f,i)=>{if(i!==active && f.enabled!==false)line(f.points,f.kind==="sculpt"&&f.value<0?"#79cbea":palette[f.kind],f.kind!=="road",false,f.radius_m)});
+ line(points,kind.value==="sculpt"&&+el("mapValue").value<0?"#79cbea":palette[kind.value],kind.value!=="road",true,brush(kind.value)?+el("brushRadius").value:0);
 }
 function fields(values={}){
  const box=el("routeInputs");box.replaceChildren();
@@ -91,13 +103,15 @@ function fields(values={}){
  }
 }
 function choices(f={}){
- const t=kind.value, numeric=["level","erosion"].includes(t);
- el("roadFields").hidden=t!=="road";el("choiceLabel").hidden=numeric||t==="exclude";
- el("strengthLabel").hidden=el("fadeLabel").hidden=!numeric;
+ const t=kind.value, numeric=["level","erosion","sculpt"].includes(t);
+ el("brushLabel").hidden=!brush(t);el("brushRadius").value=f.radius_m??200;
+ el("brushRadius").min=design?.step||1;el("brushRadius").max=design?.half_extent||1;
+ el("roadFields").hidden=t!=="road";el("choiceLabel").hidden=numeric||t==="exclude"||t==="protect";
+ el("strengthLabel").hidden=!numeric;el("fadeLabel").hidden=!numeric||brush(t);
  el("mapValue").value=f.value??1;el("mapFade").value=f.feather_m??64;
  el("routing").selectedIndex=f.manual?1:0;
  style.replaceChildren();
- const options=t==="road"?routes:t==="material"?columns:habitats;
+ const options=t==="rock"?design.geology.rocks:t==="road"?routes:t==="material"?columns:habitats;
  for(const [key,v] of Object.entries(options||{}))style.add(new Option(key+"  "+(Array.isArray(v)?v[0]:typeof v==="string"?v:""),key));
  if(f.preset)style.value=f.preset;
  fields(f.parameters);draw();
@@ -115,24 +129,31 @@ function history(from,to){if(from.length){to.push(features);features=from.pop();
 el("mapUndo").onclick=()=>history(past,future);el("mapRedo").onclick=()=>history(future,past);
 el("mapRemove").onclick=()=>{if(active>=0){remember();features.splice(active,1);select(-1)}};
 el("mapClear").onclick=()=>select(-1);list.onchange=()=>select(+list.value);
-kind.onchange=()=>choices();style.onchange=()=>fields();
+el("brushRadius").oninput=el("mapValue").oninput=draw;kind.onchange=()=>choices();style.onchange=()=>fields();
 el("surveyFolder").onchange=async e=>{
  try{
  const files=[...e.target.files].filter(f=>f.webkitRelativePath.split("/").length===2);
  const file=name=>files.find(f=>f.name===name),read=async name=>JSON.parse(await file(name).text());
  design=await read("design.json");span=design.half_extent/500;
- clearance=(await read("habitats.json")).runway;routes=await read("routes.json");columns=(await read("ground.json")).columns;
+ clearance=file("habitats.json")?(await read("habitats.json")).runway:null;
+ routes=file("routes.json")?await read("routes.json"):{};
+ for(const option of [...kind.options])if(brush(option.value))option.remove();
+ if(design.geology)for(const [key,label] of Object.entries(brushes))kind.add(new Option(label,key));
+ for(const option of kind.options)option.disabled=option.value==="road"?!file("routes.json"):["habitat","exclude"].includes(option.value)&&!clearance;
+ kind.value=design.geology?"sculpt":"road";columns=(await read("ground.json")).columns;
  const defs=(await read("package.json")).definitions;
  habitats={};
  for(const d of Object.values(defs))for(const [key,id] of Object.entries(d))
   if(key.startsWith("habitat."))habitats[key.slice(8).toUpperCase()]=id;
  const layers=file("layers.json")?await read("layers.json"):{version:1,features:[]};
  if(layers.version!==1)throw Error("Unsupported layer version");
- const bitmap=await createImageBitmap(file("shore.png"));
- shore=document.createElement("canvas");shore.width=bitmap.width;shore.height=bitmap.height;
- const c=shore.getContext("2d");c.drawImage(bitmap,0,0);
+ const backdrop=file(design.geology?"relief.jpg":"shore.png");
+ design.hasBackdrop=!!backdrop;
+ const bitmap=backdrop?await createImageBitmap(backdrop):null;
+ shore=document.createElement("canvas");shore.width=bitmap?.width||1024;shore.height=bitmap?.height||1024;
+ const c=shore.getContext("2d");if(bitmap)c.drawImage(bitmap,0,0);
  const image=c.getImageData(0,0,shore.width,shore.height);
- for(let i=0;i<image.data.length;i+=4)image.data.set(image.data[i]===1?[60,79,65]:[29,52,67],i);
+ if(bitmap&&!design.geology)for(let i=0;i<image.data.length;i+=4)image.data.set(image.data[i]===1?[60,79,65]:[29,52,67],i);
  c.putImageData(image,0,0);features=layers.features;past=[];future=[];scale=1;ox=oz=0;
  select(-1);notice.textContent=span+" km · "+features.length+" editable features";el("mapWrite").disabled=false;
  }catch(err){shore=null;el("mapWrite").disabled=true;notice.textContent=err.message}
@@ -150,23 +171,33 @@ canvas.onwheel=e=>{
 canvas.ondblclick=e=>{if(e.shiftKey){scale=1;ox=oz=0;draw()}};
 canvas.onpointerdown=e=>{
  if(!shore||e.button||e.shiftKey)return;
- const p=point(e);drag=points.findIndex(([x,z])=>Math.hypot(p[0]-x,p[1]-z)<span*9/scale/canvas.clientWidth);
+ const p=point(e);
+ if(brush(kind.value)){points=[p];drag=-2;canvas.setPointerCapture(e.pointerId);draw();return}
+ drag=points.findIndex(([x,z])=>Math.hypot(p[0]-x,p[1]-z)<span*9/scale/canvas.clientWidth);
  if(drag<0){points.push(p);drag=points.length-1}
  canvas.setPointerCapture(e.pointerId);draw();
 };
 canvas.onpointermove=e=>{
  if(!shore)return;const p=point(e);
  el("mapCoord").textContent=p.join(" / ")+" km · "+points.length+" points · "+scale.toFixed(1)+"×";
- if(drag>=0){points[drag]=p;draw()}
+ if(drag===-2){
+  const [x,z]=points.at(-1);
+  if(Math.hypot(x-p[0],z-p[1])*1000>=design.step/2){points.push(p);draw()}
+ }else if(drag>=0){points[drag]=p;draw()}
 };
 canvas.onpointercancel=canvas.onpointerup=()=>drag=-1;
 canvas.oncontextmenu=e=>{e.preventDefault();points.pop();draw()};
 el("mapApply").onclick=()=>{
  const t=kind.value;
- if(!shore||points.length<(t==="road"?2:3)){notice.textContent="Add more points first";return}
+ if(!shore||kind.selectedOptions[0]?.disabled||points.length<(brush(t)?1:t==="road"?2:3)){notice.textContent="Add more points first";return}
  let n=1;while(features.some(f=>f.id===t+n))n++;
  const f={id:features[active]?.id||t+n,kind:t,points:structuredClone(points)};
- if(["level","erosion"].includes(t)){f.value=+el("mapValue").value;f.feather_m=+el("mapFade").value}
+ if(brush(t)){
+  f.radius_m=+el("brushRadius").value;
+  if(!(f.radius_m>=design.step && f.radius_m<=design.half_extent)){notice.textContent="Check brush radius";return}
+  if(t==="sculpt")f.value=+el("mapValue").value;
+  if(t==="rock")f.preset=style.value;
+ }else if(["level","erosion"].includes(t)){f.value=+el("mapValue").value;f.feather_m=+el("mapFade").value}
  else f.preset=t==="exclude"?clearance:style.value;
  if(t==="road"){
   f.manual=!!el("routing").selectedIndex;f.parameters={};

@@ -1,0 +1,37 @@
+{
+  "half_extent":16384, "step":16, "seed":847291, "focus":[0,5120],
+  "geology":{
+    "version":1,"default":"gneiss","base_m":680,"warp_km":0.55,"branches":28,
+    "relief_m":850,"fracture_km":0.42,"fracture_m":4,"drainage_step_m":64,"guide_step_m":64,
+    "rocks":{
+      "gneiss":{"soil":"C","hardness":0.77,"erodibility":0.29,"strike_deg":32},
+      "granite":{"soil":"R","hardness":0.96,"erodibility":0.11,"strike_deg":-12},
+      "shale":{"soil":"S","hardness":0.42,"erodibility":0.71,"strike_deg":76}
+    },
+    "uplift":[
+      {"centre":[9,12],"axes_km":[7,17],"height_m":590,"angle_deg":13,"rock":"granite"},
+      {"centre":[21,16],"axes_km":[6,15],"height_m":550,"angle_deg":-18,"rock":"gneiss"},
+      {"centre":[16,6],"axes_km":[16,5],"height_m":395,"angle_deg":-9,"rock":"granite"},
+      {"centre":[6,29],"axes_km":[9,6],"height_m":280,"angle_deg":-34,"rock":"shale"}
+    ],
+    "ranges":[
+      {"points":[[4,0],[7,5],[11,7],[12.7,11],[13.6,15],[12.2,18],[12.7,20],[9,23],[5,26],[0,25]],"width_km":4.3,"height_m":765},
+      {"points":[[16,0],[17,5],[21,9],[20.3,13],[19.4,15],[20.1,18],[21.8,20],[20,25],[22,29],[19,32.768]],"width_km":4.6,"height_m":785},
+      {"points":[[0,6],[3,11],[5,14],[3,18],[0,21]],"width_km":4,"height_m":720},
+      {"points":[[25,0],[27,6],[26,10],[29,15],[26,19],[29,23],[32.768,24]],"width_km":5,"height_m":930},
+      {"points":[[7,32.768],[9,30],[13,27],[12,25]],"width_km":3.6,"height_m":640},
+      {"points":[[12,11],[15,9],[18,10],[20,13]],"width_km":3.2,"height_m":540}
+    ],
+    "peaks":[{"centre":[13.4,14.3],"radius_km":1.4,"height_m":155},{"centre":[19.7,17.6],"radius_km":1.1,"height_m":240}],
+    "passes":[{"centre":[12.3,17.9],"radius_km":2.3,"height_m":485},{"centre":[20.6,12],"radius_km":1.6,"height_m":430}],
+    "valleys":[
+      {"points":[[15.7,11.9],[16.13,13.4],[16.04,15.2],[16.88,17.5],[16.84,19.1],[16,20.5]],"width_km":2.76,"variation":0.23,"roughness_m":44,"floor_m":482},
+      {"points":[[16,21.35],[15.8,23],[17,26],[15,31],[15,32.768]],"width_km":2.2,"variation":0.23,"roughness_m":44,"floor_m":645},
+      {"points":[[0,15],[5,20],[8,21],[10,24],[14,25]],"width_km":1.7,"variation":0.23,"roughness_m":44,"floor_m":709},
+      {"points":[[25,10],[23.6,14],[24.3,19],[26,22],[25,25],[27,30],[32.768,31]],"width_km":1.95,"variation":0.23,"roughness_m":44,"floor_m":676}
+    ],
+    "lakes":[{"centre":[16.38,16.38],"level_m":598}],
+    "bands":[[3.4,151],[1.1,89],[0.46,37],[0.21,16],[0.092,6]],
+    "detail":[{"centre":[16.384,16.384],"size_km":8,"bands":[[0.057,3.1],[0.032,1.3]]}]
+  }
+}

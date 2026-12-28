@@ -32,8 +32,9 @@ def compile_world(folder, out, cache, env=None):
     cache.mkdir(parents=True, exist_ok=True)
     data = folder/'layers.json'
     layers = json.loads(data.read_text(encoding='utf8')) if data.exists() else {'version':1,'features':[]}
-    terrain = [f for f in layers['features'] if f['kind'] in ('level','erosion')]
-    source = [folder/'design.json',folder/'shore.png',TOOLS/'author.py',TOOLS/'grid.py',TOOLS/'layers.py']
+    terrain = [f for f in layers['features'] if f['kind'] in ('level','erosion','rock','sculpt','protect')]
+    inland = 'geology' in json.loads((folder/'design.json').read_text(encoding='utf8'))
+    source = [folder/'design.json',TOOLS/'geology.py' if inland else folder/'shore.png',TOOLS/'author.py',TOOLS/'grid.py',TOOLS/'layers.py']
     base = digest(source, [layers['version'],terrain])
     files = [folder/'ground.json',TOOLS/'materials.py',TOOLS/'roads.py',TOOLS/'build_world.py']
     files.extend(p for p in (folder/'routes.json',folder/'habitats.json',data) if p.exists())
@@ -45,7 +46,9 @@ def compile_world(folder, out, cache, env=None):
         with tempfile.TemporaryDirectory(dir=cache) as path:
             scratch = Path(path)
             bed = cache/'watershed'
-            required = ['Bed.png','Water.png','Runoff.png','survey.map']
+            required = ['Bed.npy','Water.npy','Runoff.png','survey.map']
+            if inland:
+                required.extend(['Rock.npy','flow.npz','relief.jpg'])
             if not (all((bed/file).exists() for file in required+['digest']) and (bed/'digest').read_text()==base):
                 tmp = scratch/'survey'
                 subprocess.run([sys.executable,TOOLS/'author.py',folder,tmp],env=env,check=True)

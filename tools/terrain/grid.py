@@ -12,7 +12,7 @@ import numpy as np
 
 def write(path, grid, half, focus=(0, 0), sector="plain"):
     n = len(grid)
-    if not 2 <= n <= 2049 or grid.shape != (n, n) or not np.isfinite(grid).all() or abs(grid).max() > 10000:
+    if not 2 <= n <= 2049 or grid.shape != (n, n) or not np.isfinite(grid).all() or abs(grid).max() > np.finfo(np.float32).max**0.5 / 4:
         raise ValueError("Expected a finite square elevation grid in metres")
     if half < 1024 or half > 131072 or half & (half-1):
         raise ValueError("Invalid half extent")

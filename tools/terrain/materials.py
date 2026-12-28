@@ -1,5 +1,5 @@
 """World authors turn a baked survey and editable ground rules into a mod.
-Pillow reads bed and water rasters. SciPy measures distance to the nearest
+NumPy maps floating point surveys. SciPy measures distance to the nearest
 water sample. Only the manifest and World 2 file are shipped to players.
 """
 import argparse
@@ -13,9 +13,10 @@ from PIL import Image
 from scipy import ndimage
 
 
-def classify(rules, bed, water, spacing):
+def classify(rules, bed, water, spacing, grade=None):
     wet = water > -200
-    grade = np.hypot(*np.gradient(bed, spacing))
+    if grade is None:
+        grade = np.hypot(*np.gradient(bed, spacing))
     distance, nearest = ndimage.distance_transform_edt(~wet, return_indices=True)
     values = dict(grade=grade, height=bed, bank_m=distance*spacing,
                   rise_m=bed-water[tuple(nearest)])
@@ -80,11 +81,15 @@ def habitats(target, folder, cells, fields, water, half):
         target.write(f'environment_grid {len(labels)}\n'.encode('ascii'))
         for row in np.rint(fields.clip(0, 90)).astype('uint8')+33:
             target.write(row.tobytes()+b'\n')
-    for z, row in enumerate(np.rint(np.maximum(0, water)*100).astype(int)):
+
+
+def write_water(target, water):
+    for z, heights in enumerate(water):
+        row = np.rint(np.maximum(0, heights.astype(float))*100)
         cuts = np.r_[0, np.flatnonzero(np.diff(row))+1, len(row)]
         for start,end in zip(cuts,cuts[1:]):
             if row[start]:
-                target.write(f'water_span {start} {z} {end-start} {row[start]}\n'.encode('ascii'))
+                target.write(f'water_span {start} {z} {end-start} {int(row[start])}\n'.encode('ascii'))
 
 
 def export(folder, survey, out):
@@ -93,11 +98,22 @@ def export(folder, survey, out):
         if source.readline().strip() != 'World 2':
             raise ValueError('Expected a World 2 bake')
         half = int(source.readline().split()[1])
-    bed, water = [np.asarray(Image.open(survey/file), dtype='f')/100-200
-                  for file in ('Bed.png', 'Water.png')]
+    bed, water = [np.load(survey/file, allow_pickle=False, mmap_mode='r')
+                  for file in ('Bed.npy', 'Water.npy')]
     if bed.shape != water.shape or bed.shape != (len(bed), len(bed)) or not 2 <= len(bed) <= 2049:
         raise ValueError('Expected matching square bed and water rasters')
-    cells = classify(rules, bed, water, 2*half/(len(bed)-1))
+    spacing = 2*half/(len(bed)-1)
+    grade = np.hypot(*np.gradient(bed,spacing))
+    cells = classify(rules,bed,water,spacing,grade)
+    design = json.loads((folder/'design.json').read_text(encoding='utf8'))
+    if 'geology' in design:
+        rock = np.load(survey/'Rock.npy',allow_pickle=False,mmap_mode='r')
+        presets = list(design['geology']['rocks'].values())
+        if any(p['soil'] not in rules['columns'] for p in presets):
+            raise ValueError('Rock references missing soil column')
+        exposed = (water<=-200) & (grade >= rules['outcrop_grade'])
+        cells[exposed] = np.array([ord(p['soil']) for p in presets],dtype='uint8')[rock[exposed]]
+    del grade
     # Apply the author's coastal rules before mapping soil to vegetation.
     fields = None
     if (folder/'habitats.json').is_file():
@@ -119,7 +135,6 @@ def export(folder, survey, out):
                 region &= (grade >= rule.get('min_grade', 0)) & (grade <= rule.get('max_grade', 100))
                 cells[region] = ord(rule['soil'])
     if (folder/'layers.json').is_file():
-        design = json.loads((folder/'design.json').read_text(encoding='utf8'))
         layers.paint(folder,design,cells,water,{'material'},rules['columns'])
     for code, count in zip(*np.unique(cells, return_counts=True)):
         print(chr(code), rules['columns'][chr(code)][0], count)
@@ -138,6 +153,7 @@ def export(folder, survey, out):
             target.write(row.tobytes()+b'\n')
         if (folder/'habitats.json').is_file():
             habitats(target, folder, cells, fields, water, half)
+        write_water(target, water)
         if (folder/'layers.json').is_file():
             layers.eroded_tiles(target,folder,bed,water)
         if (folder/'routes.json').is_file():

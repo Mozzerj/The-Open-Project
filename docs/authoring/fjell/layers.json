@@ -1,0 +1,5 @@
+{"version":1,"features":[
+  {"id":"East spur","kind":"sculpt","radius_m":720,"value":134,"points":[[18.43,16.14],[18.9,15.98],[19.5,15.56]]},
+  {"id":"Western outcrop","kind":"rock","radius_m":630,"preset":"gneiss","points":[[14.1,14.3],[14.5,15.3]]},
+  {"id":"South saddle","kind":"protect","radius_m":220,"points":[[15.94,21.7],[16.2,21.68]]}
+]}

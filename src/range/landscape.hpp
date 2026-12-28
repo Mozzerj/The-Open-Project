@@ -218,7 +218,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
                 if(std::max({u.colour.x,v.colour.x,w.colour.x,t.colour.x})>0)
                     page->mesh.insert(page->mesh.end(),{u,w,v,u,t,w});
             }
-        } else if(!map.plan.ground.water.empty()) {
+        } else if(!map.plan.ground.water.empty() || !map.plan.ground.highWater.empty()) {
             auto& m=map.plan.ground;
             float water=m.level(a.x+step*.5f+m.originX,a.z+step*.5f+m.originZ);
             if(water>0 && step<=32) {

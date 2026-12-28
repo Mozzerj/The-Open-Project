@@ -171,7 +171,7 @@ def write(target, folder, bed, water, step):
                 if 'rut_lip_ratio' in style:
                     values.append(style['rut_lip_ratio'])
             target.write(('route_wear '+' '.join(map(str,values))+'\n').encode('ascii'))
-    shore = np.asarray(Image.open(folder/'shore.png'))
+    shore = (water<=-200) if 'geology' in source else np.asarray(Image.open(folder/'shore.png'))
     for kind, points in fit(source, config, bed, water, step):
         # Reject shortcuts over sea or lake. Small stream crossings are raised
         # on the water datum by the same vertical profile as the approaches.

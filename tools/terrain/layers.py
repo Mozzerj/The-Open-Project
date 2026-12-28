@@ -9,6 +9,10 @@ import numpy as np
 from scipy import ndimage as nd
 
 
+BRUSHES = {'sculpt','rock','protect'}
+SHAPES = {'road','habitat','material','erosion','level','exclude'} | BRUSHES
+
+
 def read(folder, design, kinds=None):
     path = folder/'layers.json'
     if not path.exists():
@@ -21,11 +25,19 @@ def read(folder, design, kinds=None):
     ids = set()
     for item in data['features']:
         name, kind = item['id'], item['kind']
-        if not name or name in ids or kind not in ('road','habitat','material','erosion','level','exclude'):
+        if not name or name in ids or kind not in SHAPES:
             raise ValueError(f'Invalid or duplicate feature {name}')
         ids.add(name)
         pts = item['points']
         minimum = 2 if kind == 'road' else 3
+        if kind in BRUSHES:
+            minimum = 1
+            if 'geology' not in design or not design['step'] <= item['radius_m'] <= design['half_extent']:
+                raise ValueError(f'Invalid geology brush radius or survey on {name}')
+            if kind == 'sculpt' and not math.isfinite(item['value']):
+                raise ValueError(f'Expected signed metres on {name}')
+            if kind == 'rock' and item['preset'] not in design['geology']['rocks']:
+                raise ValueError(f'Unknown rock on {name}')
         if len(set(map(tuple, pts))) < minimum or any(len(p)!=2 or not all(0<=x<=limit for x in p) for p in pts):
             raise ValueError(f'Check points on {name}')
         if not 0 <= item.get('feather_m',0) <= design['half_extent']:
@@ -44,6 +56,21 @@ def mask(item, shape, step):
     points = [(round(x*1000/step), round(z*1000/step)) for x,z in item['points']]
     ImageDraw.Draw(image).polygon(points, fill=1)
     return np.asarray(image, dtype=bool)
+
+
+def stroke(item, shape, step):
+    """Rasterise the centreline once. Density of pointer events cannot change strength."""
+    radius = item['radius_m']/step
+    pts = np.rint(np.asarray(item['points'])*1000/step).astype(int)
+    x,z = np.maximum(0,pts.min(axis=0)-math.ceil(radius))
+    w,h = np.minimum(shape[::-1],pts.max(axis=0)+math.ceil(radius)+1)-(x,z)
+    image = Image.new('L',(int(w),int(h)))
+    path = [tuple(p) for p in (pts-(x,z)).tolist()]
+    draw = ImageDraw.Draw(image)
+    draw.point(path[0],fill=1)
+    draw.line(path,fill=1)
+    t = np.maximum(0,1-nd.distance_transform_edt(np.asarray(image)==0)/radius).astype('f')
+    return np.s_[z:z+h,x:x+w], t*t*(3-2*t)
 
 
 def field(folder, design, shape, kind, initial):
@@ -107,6 +134,9 @@ def eroded_tiles(target, folder, bed, water):
     step, half = design['step'], design['half_extent']
     gain = field(folder,design,bed.shape,'erosion',0)
     gain[water>-200] = 0
+    for item in read(folder,design,{'protect'}):
+        area, weight = stroke(item,bed.shape,step)
+        gain[area][weight>0] = 0
     # Protect every authored runway and its shoulders.
     axis = np.arange(len(bed))*step/1000
     for _,x,z,length,angle in design.get('airports',[]):

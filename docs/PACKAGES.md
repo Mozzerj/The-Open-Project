@@ -2052,3 +2052,54 @@ failed paths every ten seconds. It uses the ordinary navigation permission.
 The decision profile makes routine patrols outrank distant observation.
 Hold the scoreboard action (Tab) to see the figures. The display fits up
 to 16 entries per side. The give_up action defaults to a long K press.
+
+### Mountain surveys and manual sculpting
+
+Copy [Fjell](authoring/fjell) to a new source folder. Rename the package ID,
+survey path and world reference together. Keep the resource key `survey`.
+The public build command is
+`python tools/terrain/build_world.py SOURCE OUTPUT CACHE` with three separate
+directories. Use the output as a package in Mods. Official sources in
+docs/authoring go through this same command during the normal build.
+A mission can reference `fjell.world` or the equivalent ID from a mod.
+
+Open Creator.html → World editor and choose the source directory. The optional
+relief.jpg is a guide to the previous bake. Without one the editor draws the
+range and valley guides. After rebuilding, copy CACHE/watershed/relief.jpg
+back beside design.json to update the guide. It is never simulation input.
+
+- Select Sculpt, choose a radius in metres and a signed height change.
+  Drag one stroke or click once, then Apply. Overlapping strokes add.
+  Blue lowers the surface and amber raises it. A stroke tapers to zero
+  at its edge. Sampling the same point repeatedly does not increase depth.
+- Paint geology sets the rock preset under a stroke. Overlap uses the
+  last painted rock. Hardness affects relief, strike affects fractures and
+  the soil letter selects the surface above ground.json's outcrop_grade.
+  Erodibility is reserved for G02. Ground material polygons override classification.
+- Protect from erosion excludes the brushed ground from regional erosion.
+  Apply an Erosion polygon to direct the existing 2 m local detail pass.
+  G01 does not run the planned glacial or river erosion stages.
+- Edit or delete features using the list, undo or redo, export layers.json
+  beside design.json and rebuild. The editor draws guides. Only a bake
+  recomputes water and the final heights. Keep the original sources in version control.
+
+Geology version 1 in design.json selects inland generation. Omit it for
+shore-mask maps. Coordinates are X east and Z south in kilometres from
+the northwest corner. Focus is in metres relative to the centre. Step is
+in metres. Height fields use metres above sea level. Use a positive dry
+bed and an enclosed lake with the seed below the requested level. Lake
+flooding follows connected four-neighbour cells. Touching an open edge or
+another lake fails the bake. Catchments on the drainage lattice use eight
+neighbours and the perimeter as outlets. Set guide_step_m and drainage_step_m
+to divisors of the map width, at least the survey step. Drainage uses at
+most 512 intervals per side to bound scratch memory. The game reads only
+the final map and manifest.
+
+The example defines named rock presets, rotated uplift ellipses, range
+polylines and branch count, local peaks, passes and valley profiles.
+Bands are wavelength in km and vertical amplitude in metres. Detail windows
+add finer bands with a tapered border at the same survey resolution. Brush
+kinds sculpt, rock and protect use points and radius_m. Sculpt also takes
+value, rock takes preset. Each feature needs a unique id. Exported elevations
+must be finite and safe for squared float distances. Float precision decreases
+at extreme elevations. The old 10 km elevation ceiling does not apply.

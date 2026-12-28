@@ -1,5 +1,7 @@
 # Development handover · 28 December 2026
 
+**G01 stage 30 review.** [Fjell](results/g01.md) ships as a World 2 survey and world definition. No new mission or menu entry. The editor exports strokes to layers.json. The full map bakes with the portable game and Meridia is unchanged. Review the lake and surrounding ridges before G02. Pending Windows editor and hardware checks remain on the normal cadence.
+
 **Windows rescue build.** The Windows range tests passed at 3f80e77.
 The desktop build then failed because the Windows near macro removed a
 local variable name in response.hpp. Renamed it to atDoor. GCC with

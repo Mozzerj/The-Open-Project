@@ -111,7 +111,7 @@ def hydrograph(d, mask, km):
     return water, paths
 
 
-def fill(surface, basin=None):
+def fill(surface, basin=None, runoff=None):
     # Priority flood from the ocean. Each newly reached cell spills to a
     # previously visited neighbour, including across a flat floodplain.
     surface = np.pad(surface, 1)
@@ -119,11 +119,20 @@ def fill(surface, basin=None):
         labels = np.pad(basin, 1).ravel()
     seen = surface == 0
     rim = seen & nd.binary_dilation(~seen, np.ones((3, 3)))
+    if runoff is not None:
+        rim = np.zeros_like(seen)
+        rim[1:-1,1:-1] = True
+        rim[2:-2,2:-2] = False
+        seen |= rim
     h = surface.copy().ravel()
     n = len(surface)
-    queue = [(0., int(i)) for i in np.flatnonzero(rim)]
+    queue = [(float(h[i]), int(i)) for i in np.flatnonzero(rim)]
+    heapq.heapify(queue)
     seen = seen.ravel()
     offsets = (-n-1, -n, -n+1, -1, 1, n-1, n, n+1)
+    if runoff is not None:
+        edges = []
+        area = np.pad(runoff,1).ravel()
     while queue:
         z, i = heapq.heappop(queue)
         for off in offsets:
@@ -132,15 +141,24 @@ def fill(surface, basin=None):
                 seen[j] = True
                 if basin is not None and not labels[j]:
                     labels[j] = labels[i]
+                if runoff is not None:
+                    edges.append((j,i))
                 h[j] = max(z, h[j])
                 heapq.heappush(queue, (float(h[j]), j))
     if basin is not None:
         basin[:] = labels.reshape(surface.shape)[1:-1, 1:-1]
+    if runoff is not None:
+        for j,i in reversed(edges):
+            area[i] += area[j]
+        runoff[:] = area.reshape(surface.shape)[1:-1,1:-1]
     return h.reshape(surface.shape)[1:-1, 1:-1]
 
 
 def bake(folder, out):
     d = json.loads((folder/'design.json').read_text(encoding='utf8'))
+    if 'geology' in d:
+        import geology
+        return geology.bake(folder,out,d,fill)
     mask = np.asarray(Image.open(folder/'shore.png'))
     step = d['step']
     km = step/1000
@@ -280,10 +298,10 @@ def bake(folder, out):
     Image.fromarray(np.rint(255*np.clip(np.log1p(runoff)/5,0,1)).astype('uint8')).save(out/'Runoff.png')
     Image.fromarray(basin).save(out/'Receivers.png')
     grid.write(out/'survey.map', h, d['half_extent'], d['focus'], 'plain')
+    # Preserve the old centimetre rounding, including dry water samples.
     for key, values in [('Bed', h), ('Water', water)]:
         codes = np.where(np.isfinite(values), np.rint((values+200)*100), 0)
-        assert codes.min() >= 0 and codes.max() < 65536
-        Image.fromarray(codes.astype('uint16')).save(out/(key+'.png'))
+        np.save(out/(key+'.npy'), codes.astype('f')/100-200, allow_pickle=False)
 
 
 if __name__ == '__main__':

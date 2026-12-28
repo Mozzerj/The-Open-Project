@@ -16,6 +16,7 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <limits>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -137,7 +138,7 @@ struct Plan {
                 if(gridSide || !(row>>gridSide) || gridSide<2 || gridSide>2049 || row>>name)
                     throw std::runtime_error("Invalid height grid size");
                 grid.resize(gridSide*gridSide);
-                for(auto& h:grid) if(!(in>>h) || !std::isfinite(h) || std::abs(h)>10000)
+                for(auto& h:grid) if(!(in>>h) || !std::isfinite(h) || std::abs(h)>std::sqrt(std::numeric_limits<float>::max())/4)
                     throw std::runtime_error("Invalid height grid value");
                 std::getline(in,line);
                 if(line.find_first_not_of(" \t\r")!=std::string::npos) throw std::runtime_error("Extra heights");

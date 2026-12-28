@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#include <limits>
 
 namespace top::range {
 enum class SurfaceType { concrete,asphalt,gravel,grass,dirt,wet,mud,deep,sand,snow,ice,rock };
@@ -107,6 +108,8 @@ struct SoilMap {
     std::array<SoilColumn,26> columns{};
     std::vector<unsigned char> cells,habitats;
     std::vector<short> water;
+    // Only promote maps with high lakes. Keep legacy surveys at two bytes per node.
+    std::vector<float> highWater;
     // The same four survey weights feed relief, habitat sampling and wetness.
     struct Blend {
         int a,b,c,d;
@@ -207,11 +210,15 @@ struct SoilMap {
         return std::lerp(s.snow,factor,t)+.32f*(1-s.snow)*drift;
     }
     float level(float x,float z) const {
-        if(water.empty()) return 0;
-        if(environment.empty()) return .01f*water[slot(x,z)];
+        return highWater.empty()?levelFrom(water,x,z):levelFrom(highWater,x,z);
+    }
+    template<class T>
+    float levelFrom(const std::vector<T>& samples,float x,float z) const {
+        if(samples.empty()) return 0;
+        if(environment.empty()) return .01f*samples[slot(x,z)];
         auto w=blend(x,z);
-        float weight=w.sample([&](int k){return float(water[k]>0);});
-        return weight>0 ? w.sample([&](int k){return .01f*water[k];})/weight : 0;
+        float weight=w.sample([&](int k){return float(samples[k]>0);});
+        return weight>0 ? w.sample([&](int k){return .01f*samples[k];})/weight : 0;
     }
     void regions(std::istream& row,std::istream& in) {
         int n;
@@ -230,13 +237,22 @@ struct SoilMap {
         }
     }
     void lake(std::istream& row) {
-        int x,z,length,cm;
+        int x,z,length;
+        double cm;
         std::string extra;
         if(!(row>>x>>z>>length>>cm) || row>>extra || x<0 || z<0 || z>=side ||
-           length<1 || x>=side || length>side-x || cm<1 || cm>32767)
+           length<1 || x>=side || length>side-x || !std::isfinite(cm) || cm<1 || cm!=std::floor(cm) || cm>std::sqrt(std::numeric_limits<float>::max())*25.0)
             throw std::runtime_error("Invalid inland water span");
-        if(water.empty()) water.resize(side*side);
-        std::fill_n(water.begin()+z*side+x,length,short(cm));
+        if(cm>32767 && highWater.empty()) {
+            highWater.resize(side*side);
+            std::copy(water.begin(),water.end(),highWater.begin());
+            std::vector<short>().swap(water);
+        }
+        if(!highWater.empty()) std::fill_n(highWater.begin()+z*side+x,length,float(cm));
+        else {
+            if(water.empty()) water.resize(side*side);
+            std::fill_n(water.begin()+z*side+x,length,short(cm));
+        }
     }
     int side{},half{},originX{},originZ{};
     std::uint64_t revision{};
