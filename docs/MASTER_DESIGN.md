@@ -288,6 +288,27 @@ Permit in-mission changes at suitable facilities through the same compatible def
 
 ### 7.6 Aircraft
 
+**SAR01 · Agreed flight behaviour.** Target Arma 3 Advanced Flight Model
+handling for a fictional medium twin-engine rescue helicopter. Use the
+public vehicle assembly, mission and control paths for stock and mods.
+
+1. Offer configurable pedal compensation and basic stabilisation. The
+   pilot still controls the hover.
+2. Define onboard stability augmentation per aircraft. Allow it to be
+   switched off or lost through damage. Keep pilot assistance distinct
+   from onboard systems and avoid applying the same correction twice.
+3. Use a single start action with simulated spool-up and shutdown.
+4. Let available power, mass, airflow and structural loads determine
+   performance and the consequences of exceeding the flight envelope.
+5. Resolve individual skid contacts with friction, sliding, tipping and
+   impact damage.
+6. Use a temporary pad at an existing Meridia airfield for the first
+   playable flight and repeatable headless tests for physics validation.
+
+The wider SAR mission will combine civilian and military response,
+generate incidents from geography, weather and time, and let the player
+take any crew role with AI filling the others.
+
 Provide simple start and stop, ordinary taxiing, individual landing gear and braking. Preserve separate propulsion types and aircraft-specific onboard stabilisation. Offer selectable input assistance for keyboard, mouse, controllers and HOTAS, with mission and server restrictions. Assistance and AI use the same underlying flight limits and damage.
 
 Model local airflow and forces on individual surfaces, mass distribution, external drag, atmospheric effects, stalls, spins, supersonic effects, structural limits and forced landings. Support different rotor arrangements, ground effect, vortex ring state, autorotation and rotor damage. Include navigation, avionics, displays, autopilot, remote operation, multicrew, drones, transport, sling loads, in-flight refuelling, equipped ejection and controllable parachutes. Retain station compatibility, physical release and bay clearance. Exclude external store jettison and mandatory cockpit or elaborate ground-handling procedures.

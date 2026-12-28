@@ -1,5 +1,12 @@
 # Development handover · 28 December 2026
 
+**SAR01 · Design decisions only.** [Approved flight behaviour](MASTER_DESIGN.md#76-aircraft).
+All six options B selected. The helicopter preset remains an unloaded
+assembly demonstration. No flight implementation or benchmark is claimed.
+The next proposed work starts with vehicle baselines and aircraft interfaces.
+Keep the first pad temporary. The rescue base, dispatch and AI rescue
+duties belong to later phases.
+
 **C13 · Continuous solo combat.** [Creator guide](PACKAGES.md#c13-individual-reinforcements).
 Play → Sandbox - Team Deathmatch. Leave spawn to the right, hold Tab
 for standings, hold K while unconscious to give up, Ctrl + Tab for the
