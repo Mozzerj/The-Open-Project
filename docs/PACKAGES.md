@@ -2075,10 +2075,10 @@ back beside design.json to update the guide. It is never simulation input.
 - Paint geology sets the rock preset under a stroke. Overlap uses the
   last painted rock. Hardness affects relief, strike affects fractures and
   the soil letter selects the surface above ground.json's outcrop_grade.
-  Erodibility is reserved for G02. Ground material polygons override classification.
-- Protect from erosion excludes the brushed ground from regional erosion.
+  Erodibility scales historical incision and weathering. Ground material polygons override classification.
+- Protect from erosion excludes brushed ground from historical and regional erosion.
   Apply an Erosion polygon to direct the existing 2 m local detail pass.
-  G01 does not run the planned glacial or river erosion stages.
+  With historical erosion enabled the polygon also scales the earlier regional solve.
 - Edit or delete features using the list, undo or redo, export layers.json
   beside design.json and rebuild. The editor draws guides. Only a bake
   recomputes water and the final heights. Keep the original sources in version control.
@@ -2103,3 +2103,41 @@ kinds sculpt, rock and protect use points and radius_m. Sculpt also takes
 value, rock takes preset. Each feature needs a unique id. Exported elevations
 must be finite and safe for squared float distances. Float precision decreases
 at extreme elevations. The old 10 km elevation ceiling does not apply.
+
+### Historical erosion
+
+Copy [erosion.json](authoring/fjell/erosion.json) alongside a geological
+design. Version 1 runs after geological painting and signed height edits.
+Omit the file for the unweathered survey. Set any of ice, water or
+weathering to JSON null to skip it. Keep talus_deg keyed by every rock
+preset. No extra runtime module or map ID registration is needed.
+
+- Ice starts from initial_m scaled by height above snowline_m plus any
+  cover needed to reach inherited_surface_m. Set the latter to zero for
+  bare valleys. transition_m controls the altitude band. accumulation_m
+  and melt_m apply per iteration. flow controls face exchange from 0 to 1.
+  width_m controls valley smoothing. scour_m and cirque_m control incision.
+  till_fraction retains 0–1 of the debris before slope and motion losses.
+- Water combines relative rain and melt inputs. Set both to zero to suppress
+  incision. channel_km2 is the catchment scale for incision_m. Below
+  settling_grade (rise/run), rivers drop sediment up to max_deposit_m.
+  Drainage uses the public flood solver and open survey perimeter.
+- Weathering uses frostline_m and band_m as centre and half width of the
+  historical frost zone. break_m releases mobile rubble. talus_deg gives
+  the repose angle per rock. transport scales downhill transfer from 0 to 1.
+  Each enabled iterative stage uses 1–128 steps. Steps are artistic controls,
+  independent of real elapsed time or in-game seasons.
+- protect_fade_m tapers historical changes outside protected strokes.
+  The 2 m detail pass reserves additional interpolation clearance. Erosion
+  polygons set the historical strength from 0–4 with a default of 1 elsewhere.
+  Only painted areas request additional fine erosion tiles.
+- Optional ground.json sediment entries classify dry nodes by min_m of loose
+  debris and optional min_grade or max_grade. Later matches win. Soil must
+  name an existing column. Manual material paint keeps precedence.
+
+Rebuild after edits and refresh the editor guide as described above.
+The cached Loose.npy is mobile debris depth in metres. It stays in the
+compiler cache. Changes to soil thresholds reuse the watershed. Historical
+recipe edits invalidate the complete basin solve. A rejected bake leaves
+the previous published map available. Version packaged surveys when changing
+terrain and test with a fresh mission before using old saves.

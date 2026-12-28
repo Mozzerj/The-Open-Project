@@ -111,7 +111,7 @@ def hydrograph(d, mask, km):
     return water, paths
 
 
-def fill(surface, basin=None, runoff=None):
+def fill(surface, basin=None, runoff=None, edges=None):
     # Priority flood from the ocean. Each newly reached cell spills to a
     # previously visited neighbour, including across a flat floodplain.
     surface = np.pad(surface, 1)
@@ -131,7 +131,8 @@ def fill(surface, basin=None, runoff=None):
     seen = seen.ravel()
     offsets = (-n-1, -n, -n+1, -1, 1, n-1, n, n+1)
     if runoff is not None:
-        edges = []
+        if edges is None:
+            edges = []
         area = np.pad(runoff,1).ravel()
     while queue:
         z, i = heapq.heappop(queue)

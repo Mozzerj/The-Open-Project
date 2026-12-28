@@ -113,6 +113,15 @@ def export(folder, survey, out):
             raise ValueError('Rock references missing soil column')
         exposed = (water<=-200) & (grade >= rules['outcrop_grade'])
         cells[exposed] = np.array([ord(p['soil']) for p in presets],dtype='uint8')[rock[exposed]]
+        if (folder/'erosion.json').exists():
+            loose = np.load(survey/'Loose.npy',allow_pickle=False,mmap_mode='r')
+            for layer in rules.get('sediment',[]):
+                if layer['soil'] not in rules['columns'] or not layer['min_m']>0:
+                    raise ValueError('Check sediment thickness and soil column')
+                match = (water<=-200) & (loose>=layer['min_m'])
+                match &= grade>=layer.get('min_grade',0)
+                match &= grade<=layer.get('max_grade',np.inf)
+                cells[match] = ord(layer['soil'])
     del grade
     # Apply the author's coastal rules before mapping soil to vegetation.
     fields = None

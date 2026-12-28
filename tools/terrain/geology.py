@@ -206,7 +206,13 @@ def drainage(bed,d,fill):
 
 
 def bake(folder,out,d,fill):
+    import erosion
+    cfg = erosion.settings(folder,d)
     bed,rock,protected = terrain(folder,d)
+    if cfg:
+        bed,loose = erosion.evolve(folder,d,bed,rock,protected,cfg,fill)
+        out.mkdir(parents=True, exist_ok=True)
+        np.save(out/'Loose.npy',loose,allow_pickle=False)
     water,basins,flow,sinks = drainage(bed,d,fill)
     out.mkdir(parents=True,exist_ok=True)
     grid.write(out/'survey.map',bed,d['half_extent'],d['focus'])

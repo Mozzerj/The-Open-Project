@@ -1,5 +1,6 @@
 {"version":1,"features":[
   {"id":"East spur","kind":"sculpt","radius_m":720,"value":134,"points":[[18.43,16.14],[18.9,15.98],[19.5,15.56]]},
   {"id":"Western outcrop","kind":"rock","radius_m":630,"preset":"gneiss","points":[[14.1,14.3],[14.5,15.3]]},
+  {"id":"South inlet","kind":"erosion","value":1.15,"feather_m":240,"points":[[15.49,20.96],[16.52,21.18],[16.45,21.98],[15.41,21.82]]},
   {"id":"South saddle","kind":"protect","radius_m":220,"points":[[15.94,21.7],[16.2,21.68]]}
 ]}

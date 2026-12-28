@@ -1,5 +1,7 @@
 # Development handover · 28 December 2026
 
+**G02 stage 60 review.** [Fjell v2](results/g02.md) bakes historical erosion from optional public erosion.json. Source edits precede the solve. The central lake retained its level and expanded to 12.86 km². The independent mod, legacy map, protection masks, continuous reference and navigation preparation passed. No new mission. Review relief before further graphics work. Windows and end-to-end rendering remain pending. G01 below is historical.
+
 **G01 stage 30 review.** [Fjell](results/g01.md) ships as a World 2 survey and world definition. No new mission or menu entry. The editor exports strokes to layers.json. The full map bakes with the portable game and Meridia is unchanged. Review the lake and surrounding ridges before G02. Pending Windows editor and hardware checks remain on the normal cadence.
 
 **Windows rescue build.** The Windows range tests passed at 3f80e77.

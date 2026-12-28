@@ -1,0 +1,10 @@
+{
+  "version":1,"protect_fade_m":160,
+  "ice":{"steps":52,"snowline_m":1050,"transition_m":510,"accumulation_m":7,
+    "melt_m":2,"initial_m":235,"inherited_surface_m":1110,"flow":0.88,"scour_m":165,"cirque_m":90,
+    "width_m":330,"till_fraction":0.09},
+  "water":{"rain":1,"melt":1.8,"channel_km2":0.28,"incision_m":39,
+    "settling_grade":0.16,"max_deposit_m":7},
+  "weathering":{"steps":8,"frostline_m":1380,"band_m":690,"break_m":1.85,"transport":0.8},
+  "talus_deg":{"gneiss":35,"granite":39,"shale":29}
+}

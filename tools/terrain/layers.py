@@ -73,14 +73,38 @@ def stroke(item, shape, step):
     return np.s_[z:z+h,x:x+w], t*t*(3-2*t)
 
 
+def bounds(selected, pad):
+    """Limit distance transforms to the painted rectangle plus its falloff."""
+    rows, cols = (np.flatnonzero(selected.any(axis=k)) for k in (1,0))
+    if not len(rows):
+        return np.s_[0:0,0:0]
+    return tuple(slice(max(0,v[0]-pad),v[-1]+pad+1) for v in (rows,cols))
+
+
+def protect(gain, selected, step, fade, guard=0):
+    # A full extra cell keeps interpolated fine samples inside the brush at zero.
+    area = bounds(selected,math.ceil(fade/step)+guard+1)
+    if not gain[area].size:
+        return
+    if fade:
+        dist = nd.distance_transform_edt(~selected[area])
+        gain[area] *= np.clip((dist-guard)*step/fade,0,1)
+    else:
+        region = selected[area]
+        if guard:
+            region = nd.binary_dilation(region,np.ones((3,3)),iterations=guard)
+        gain[area][region] = 0
+
+
 def field(folder, design, shape, kind, initial):
     value = np.full(shape,initial,dtype='f')
     for item in read(folder, design, {kind}):
         selected = mask(item,shape,design['step'])
         width = item.get('feather_m',0)
         if width:
-            weight = np.minimum(1,nd.distance_transform_edt(selected)*design['step']/width)
-            value += (item['value']-value)*weight
+            area = bounds(selected,1)
+            weight = np.minimum(1,nd.distance_transform_edt(selected[area])*design['step']/width)
+            value[area] += (item['value']-value[area])*weight
         else:
             value[selected] = item['value']
     return value
@@ -134,9 +158,15 @@ def eroded_tiles(target, folder, bed, water):
     step, half = design['step'], design['half_extent']
     gain = field(folder,design,bed.shape,'erosion',0)
     gain[water>-200] = 0
-    for item in read(folder,design,{'protect'}):
-        area, weight = stroke(item,bed.shape,step)
-        gain[area][weight>0] = 0
+    brushes = read(folder,design,{'protect'})
+    if brushes:
+        selected = np.zeros(bed.shape,bool)
+        for item in brushes:
+            area, weight = stroke(item,bed.shape,step)
+            selected[area] |= weight>0
+        recipe = folder/'erosion.json'
+        fade = json.loads(recipe.read_text(encoding='utf8'))['protect_fade_m'] if recipe.exists() else 0
+        protect(gain,selected,step,fade,guard=2)
     # Protect every authored runway and its shoulders.
     axis = np.arange(len(bed))*step/1000
     for _,x,z,length,angle in design.get('airports',[]):
