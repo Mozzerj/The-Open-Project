@@ -12,6 +12,7 @@
 #include "crew.hpp"
 #include "mission_orders.hpp"
 #include "participant.hpp"
+#include "../game/ai/observe.hpp"
 #include "../game/characters/actions.hpp"
 #include <map>
 
@@ -316,8 +317,10 @@ struct RangeState {
     bool scriptReady=false;
     std::optional<PresentationInput> cameraHost;
     MissionInput scriptInput() {
+        if(assets().perception.script && senses.data.minds.empty() && actors.active)
+            senses.begin(assets().perception,contacts.tick,actors.size());
         auto p=player.feet;
-        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr};
+        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr,&senses.data};
     }
     // Local preview stages a complete replacement VM before publishing a new generation.
     void reloadPreview(World& scene,std::shared_ptr<const MissionProgram> replacement) {
@@ -326,8 +329,12 @@ struct RangeState {
             throw std::runtime_error("Preview requires a compatible local mission");
         MissionScript candidate;
         candidate.snapshot=script.snapshot;
-        candidate.advance(*replacement,scriptInput());
+        auto input=scriptInput();
+        auto staged=senses.data;
+        input.senses=&staged;
+        candidate.advance(*replacement,input);
         validateRoutes(candidate,actors,scene);
+        senses.data=std::move(staged);
         script=std::move(candidate);
         scene.script=std::move(replacement);
         scriptReady=true;
@@ -387,6 +394,7 @@ struct RangeState {
     Scratch<infantry::MotionOrder> routeScratch;
     Score score;
     Contacts contacts;
+    ai::Perception senses;
     size_t nextOrder{};
     void initialise(const World& w) {
         BindingScope scope(w.definitions());
@@ -663,6 +671,7 @@ struct RangeState {
             flight={};
             score={};
             contacts.reset();
+            senses={};
         } else {
             actions().handleEquipment(world,geometry,in);
             ++contacts.tick;
@@ -697,6 +706,7 @@ struct RangeState {
                     expose(actors.motion(host).camera(),actors.actionPatient(host));
                 }
             }
+            ai::observe(*this,world,geometry);
         }
         return true;
     }

@@ -1539,3 +1539,75 @@ For a worked mod example, see [Sandbox](authoring/sandbox/package.json).
   and switch back, then check that the chamber, safety and magazine persist.
   Check Ctrl chords, right-click versus hold, loss of focus and remaps after
   restart. Verify X releases a casualty without toggling crouch.
+
+## C09 perception
+
+In Play, highlight **Sandbox - Perception** and press **P** to enter local
+preview. Cycle observers and then close the overlay with **F4** (perception
+in Settings → Controls). Check actor 2 at spawn, move behind the tall wall,
+make a sound, then watch the last estimate age. The normal Sandbox stays empty.
+The overlay requires inspect_perception and local preview. It is unavailable
+in hosted and connected games.
+
+Use any package requiring core 1. Here are three entries for the definitions
+object in a package named watch.
+
+```json
+{
+  "eyes":{"preset":"core.eyes","range_m":140,"curve":"0 0.35 1"},
+  "sentry":{"preset":"core.human_senses","vision":"watch.eyes"},
+  "test":{"preset":"core.grid","name":"Watch","perception.actor.2":"watch.sentry",
+          "script_perception":true,"inspect_perception":true}
+}
+```
+
+Select a perception record with provider.perception. An absent or disabled
+provider leaves the system off. The stock missions select core.human_senses.
+More specific assignments override earlier ones in this order.
+
+1. Mission provider
+2. perception.role.guard, perception.role.patrol or perception.role.casualty
+3. perception.group.7 for members assigned group 7 via group.2 (actor ID 2)
+4. perception.actor.2
+
+A perception record links six sense definitions by stage. See the editable
+defaults at the start of assets/package.json. Each stage accepts response
+linear, soft or strict. An optional curve of 2–256 space-separated values
+between zero and one starts at zero and overrides that response. The runtime
+interpolates the table at evenly spaced inputs. Units are metres, seconds,
+degrees and 100 Hz simulation ticks.
+
+| Stage | Inputs and controls |
+| --- | --- |
+| vision | Range, cone, peripheral response, lighting floor, movement, prone exposure, camouflage, foliage, scan intervals, candidate count and priority slots |
+| hearing | Cue ranges, hearing gain, wall attenuation, positional error and masking by engines and precipitation |
+| sensors | Optical magnification and sensitivity to injury |
+| recognition | Acquisition time and increasing notice, detect, recognise and identify thresholds |
+| memory | Contact count, decay and uncertainty growth per second |
+| communication | Delay, quality and voice, gesture and radio ranges. Same-vehicle intercom takes precedence |
+
+Worn shirts and vests can set visual_contrast. Headgear can set hearing_gain.
+Both default to 1 and accept 0–3. The mission can set sense_cell_m from 8 to
+1024. Cell size changes search costs. Actual range tests remain in metres.
+
+### Authority scripts
+
+Opt in with script_perception. Pass a roster ID to the following functions.
+
+- mission.stimuli(2) returns up to 64 recent observations from the last
+  second, before recognition. Rows include an estimated x, y, z, tick,
+  radius, signal before the response curve, confidence after the curve,
+  transmission, light and mask. Source 0 is vision. Sources 1–9 correspond
+  to shot, step, reload, impact, engine, door, crack, blast and speech.
+  Sound rows include the cue name and omit the emitter identity.
+- mission.contacts(2) returns aged estimates. Stages 1–4 mean noticed,
+  detected, recognised and identified. Team 0 means unknown. Contact source
+  values 0–5 mean sight, sound, voice, gesture, radio and intercom.
+- mission.selectPerception(2,"watch.sentry") switches the observer to a
+  profile declared by this mission. Predeclare additional choices through
+  perception.choice.NAME links. Existing contacts carry over up to capacity.
+
+Queries return copies and never supply a live target handle. The authority
+runs the physical checks. Custom algorithms can consume estimates in mission
+scripts, and authored profiles can change the six responses. Arbitrary
+replacement of native query code is outside this implementation.

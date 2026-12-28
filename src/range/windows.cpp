@@ -11,6 +11,7 @@
 #include "performance.hpp"
 #include "benchmark.hpp"
 #include "shell.hpp"
+#include "../game/ai/inspector.hpp"
 #include "mission_progress.hpp"
 #include <stdexcept>
 #include <thread>
@@ -24,6 +25,7 @@ int playContext=1;
 InventoryMenu inventoryMenu;
 bool review=false, pip=true, muted=false;
 bool manualSave=false;
+bool cycleObserver=false;
 bool reloadPreview=false,allowFlight=false,scriptPreview=false;
 FreeCamera flight;
 bool running=true, focused=false, captured=false, restart=true;
@@ -100,6 +102,7 @@ void action(HWND window,bind::Op op,bool down) {
     if(op==O::save){manualSave=shell::campaignSlot!=0;return;}
     if(!captured)return;
     switch(op) {
+    case O::perception:cycleObserver=shell::preview;break;
     case O::forward:set(forward);break;
     case O::back:set(back);break;
     case O::left:set(left);break;
@@ -445,6 +448,8 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     if(!progress.saved().empty()) scene.world.initialProgress=std::make_shared<const std::string>(progress.saved());
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh,interactiveCapture(shell::player,metrics));
     auto& simulation=local.simulation;
+    ai::Inspector inspector;
+    cycleObserver=false;
     simulation.resume(campaign);
     if(menu && !menu->continueLoading()) return;
     if(shell::duplicateSlot && campaign.enabled()) {
@@ -533,7 +538,18 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         Viewport view(client.right,client.bottom);
         local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,
                     audio,muted,view.w,view.h,pip,review,&inventoryMenu,allowFlight ? &flight : nullptr);
-        if(metrics && performance.ready()) local.presentation.meter(performance.overlay);
+        auto senses=simulation.previewSenses();
+        if(cycleObserver && senses){
+            auto& plan=simulation.definitions()->assets->perception;
+            if(++senses->inspect>=int(plan.ids.size()))senses->inspect=-1;
+            senses->traces.clear();
+            inspector.refreshed=-1;
+        }
+        cycleObserver=false;
+        if(senses && senses->inspect>=0){
+            inspector.show(*senses,simulation.definitions()->assets->perception);
+            local.presentation.meter(inspector);
+        }else if(metrics && performance.ready()) local.presentation.meter(performance.overlay);
         double interval=std::chrono::duration<double,std::milli>(now-last).count();
         last=now;
         const auto& actors=simulation.actors();

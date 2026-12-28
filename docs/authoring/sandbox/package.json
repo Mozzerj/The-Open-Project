@@ -391,6 +391,8 @@
       "feed.12": "sandbox.pump_round",
       "feed.13": "sandbox.pump_round"
     },
+    "awareness":{"preset":"sandbox.test","name":"Sandbox - Perception","actors":true,
+      "inspect_perception":true,"script_perception":true,"spawn_z":6},
     "test":{
       "loadout":"sandbox.range_kit",
       "preset":"core.grid","name":"Sandbox","world":"sandbox.floor","environment":"sandbox.day",

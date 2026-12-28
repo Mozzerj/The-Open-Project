@@ -15,7 +15,7 @@ namespace {
 // Keep scheduling on the simulation clock. Startup handlers can register more
 // timers without mutating the set being dispatched during the current tick.
 constexpr char bootstrap[]=R"JS(
-((saved,initialTick,campaign,inspect,air,present,driveVehicle) => {
+((saved,initialTick,campaign,inspect,air,present,driveVehicle,sense) => {
   "use strict";
   for (const key of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"])
     delete globalThis[key];
@@ -133,6 +133,9 @@ constexpr char bootstrap[]=R"JS(
       if(k<0) throw TypeError("Unknown sensor");
       return air(7+k,x,y,z,u,v,w);
     },
+    contacts(id) { return sense(id,0); },
+    stimuli(id) { return sense(id,1); },
+    selectPerception(id,profile) { return sense(id,2,profile); },
     vehicleService(host) {
       if(!Number.isSafeInteger(host) || host<1 || host>2147483647)
         throw TypeError("Expected vehicle host");
@@ -247,6 +250,58 @@ struct MissionScript::Engine {
     bool stopped=false;
     const VehiclePhysics* fleet{};
     const AirState* atmosphere{};
+    ai::Knowledge* knowledge{};
+    // Arrays contain copies. Sound events omit identity, object handles and
+    // exact origin. Only explicitly enabled authority scripts can query.
+    static JSValue sense(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv){
+        auto vm=static_cast<Engine*>(JS_GetContextOpaque(ctx));
+        auto& plan=assets().perception;
+        double id=0;int op=0;
+        if(!plan.script || !vm->knowledge)return JS_ThrowTypeError(ctx,"Mission lacks script_perception");
+        if(argc<2 || !JS_IsNumber(argv[0]) || JS_ToFloat64(ctx,&id,argv[0])<0 ||
+            id<1 || id>2147483647 || id!=std::floor(id) || JS_ToInt32(ctx,&op,argv[1])<0)
+            return JS_ThrowRangeError(ctx,"Invalid perception request");
+        auto actor=std::find(plan.ids.begin(),plan.ids.end(),int(id));
+        if(actor==plan.ids.end())return JS_ThrowRangeError(ctx,"Unknown observer");
+        size_t i=actor-plan.ids.begin();
+        auto& data=*vm->knowledge;
+        if(op==2){
+            if(argc!=3 || !JS_IsString(argv[2]))return JS_ThrowTypeError(ctx,"Expected policy ID");
+            auto key=JS_ToCString(ctx,argv[2]);
+            if(!key)return JS_EXCEPTION;
+            auto it=std::find_if(plan.presets.begin(),plan.presets.end(),[&](auto& p){return p.id==key;});
+            JS_FreeCString(ctx,key);
+            if(it==plan.presets.end())return JS_ThrowRangeError(ctx,"Policy not selected by this mission");
+            if(i>=data.minds.size())return JS_ThrowTypeError(ctx,"Observer not active");
+            auto& observer=data.minds[i];
+            observer.policy=int(it-plan.presets.begin());
+            if(observer.contacts.size()>size_t(it->capacity))observer.contacts.resize(it->capacity);
+            return JS_TRUE;
+        }
+        JSValue result=JS_NewArray(ctx);
+        if(i>=data.minds.size())return result;
+        auto& mind=data.minds[i];auto& p=plan.presets[mind.policy];
+        unsigned n=0;
+        auto add=[&](Vec v,float belief,float error,int64_t tick,int stage,int source,int team,int cue,const ai::Stimulus* sample){
+            auto row=JS_NewObject(ctx);
+            auto set=[&](const char* k,double value){JS_SetPropertyStr(ctx,row,k,JS_NewFloat64(ctx,value));};
+            set("x",v.x);set("y",v.y);set("z",v.z);set("confidence",belief);set("radius",error);
+            set("tick",double(tick));set("stage",stage);set("source",source);set("team",team);
+            if(sample){
+                set("signal",sample->signal);set("transmission",sample->transmission);
+                set("light",sample->light);set("mask",sample->mask);
+            }
+            if(cue>=0)JS_SetPropertyStr(ctx,row,"cue",JS_NewString(ctx,ai::sounds[cue]));
+            JS_SetPropertyUint32(ctx,result,n++,row);
+        };
+        if(op==1 && i<data.samples.size()){
+            for(auto& v:data.samples[i])if(data.now-v.time<=100)add(v.estimate,v.strength,v.radius,v.time,0,v.kind,0,v.kind-1,&v);
+        }else if(!op)for(auto& c:mind.contacts){
+            auto v=ai::Knowledge::aged(c,p,data.now);
+            if(v.stage && v.belief>0)add(v.position,v.belief,v.radius,v.seen,v.stage,int(v.source),v.team,v.cue,nullptr);
+        }
+        return result;
+    }
     std::vector<AirCommand>* pending{};
     PresentationInput* presentation{};
     MissionScript* orders{};
@@ -395,12 +450,13 @@ struct MissionScript::Engine {
         Value data{ctx,JS_NewStringLen(ctx,saved.data(),saved.size())};
         if(JS_IsException(data.v)) fail(program);
         JS_SetContextOpaque(ctx,this);
+        Value sensesFn{ctx,JS_NewCFunction(ctx,sense,"sense",3)};
         Value inspectFn{ctx,JS_NewCFunction(ctx,inspect,"vehiclePart",2)};
         Value airFn{ctx,JS_NewCFunction(ctx,air,"atmosphere",4)};
         Value presentFn{ctx,JS_NewCFunction(ctx,present,"presentation",5)};
         Value driveFn{ctx,JS_NewCFunction(ctx,driveVehicle,"drive",4)};
-        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v,airFn.v,presentFn.v,driveFn.v};
-        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,7,args);
+        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v,airFn.v,presentFn.v,driveFn.v,sensesFn.v};
+        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,8,args);
         if(JS_IsException(dispatch)) fail(program);
         Value module{ctx,JS_Eval(ctx,program.source.c_str(),program.source.size(),"main.js",JS_EVAL_TYPE_MODULE)};
         if(JS_IsException(module.v)) fail(program);
@@ -430,11 +486,12 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     JSValue args[]={JS_NewFloat64(ctx,in.tick),JS_NewFloat64(ctx,in.x),JS_NewFloat64(ctx,in.y),
                     JS_NewFloat64(ctx,in.z),JS_NewInt32(ctx,in.score),JS_NewInt32(ctx,in.vehicle)};
     changedRoutes=false; vm.orders=this; vm.fleet=in.fleet;
+    vm.knowledge=in.senses;
     vm.presentation=in.presentation;
     pendingAir.clear();
     vm.atmosphere=in.air; vm.pending=&pendingAir;
     Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,6,args)};
-    vm.orders=nullptr; vm.fleet=nullptr;
+    vm.knowledge=nullptr;vm.orders=nullptr; vm.fleet=nullptr;
     vm.presentation=nullptr;
     vm.atmosphere=nullptr; vm.pending=nullptr;
     if(JS_IsException(result.v)) vm.fail(program);

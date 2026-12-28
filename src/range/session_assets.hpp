@@ -2,6 +2,7 @@
 // It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
 #include "bindings.hpp"
+#include "../game/ai/senses.hpp"
 #include "emission.hpp"
 #include <string>
 #include <cstdint>
@@ -14,6 +15,7 @@ namespace top::range {
 // A world and its streaming jobs pin the same immutable resource selection.
 struct Track;
 struct SessionAssets {
+    ai::Plan perception;
     std::shared_ptr<const Track> track;
     std::vector<SessionAssets> fleet;
     std::string terrain="assets/terrain.rgb",trees="assets/trees/",survey="assets/maps/meridia.map";

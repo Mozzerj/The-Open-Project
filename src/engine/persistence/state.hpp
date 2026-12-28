@@ -331,6 +331,23 @@ struct StateArchive {
     }
     // Restore into a newly initialised session only. The caller discards the
     // entire candidate if any check fails. Peer leases and input never survive.
+    void field(ai::Contact& v){
+        fields(v.key,v.stage,v.team,v.origin,v.source,v.position,v.seen,v.shared,v.belief,v.radius,v.cue);
+        requireSave(v.cue>=-1 && v.cue<int(ai::Cue::count));
+        requireSave(v.stage>=0 && v.stage<=4 && v.source>=ai::Source::sight && v.source<=ai::Source::sensor &&
+                    v.belief>=0 && v.belief<=1 && v.radius>=0 && v.seen>=0);
+    }
+    void field(ai::Report& r){fields(r.sender,r.receiver,r.due,r.evidence);}
+    void field(ai::Stimulus& v){
+        fields(v.kind,v.estimate,v.strength,v.radius,v.time,v.signal,v.transmission,v.light,v.mask);
+        requireSave(v.kind>=0 && v.kind<=int(ai::Cue::count) && v.time>=0 && v.radius>=0);
+        for(float x:{v.strength,v.signal,v.transmission,v.light,v.mask})requireSave(x>=0 && x<=1);
+    }
+    void field(ai::Mind& m){
+        fields(m.next,m.shots,m.reloads,m.step,m.policy,m.cursor,m.lastScan,m.nextReport);
+        requireSave(m.policy>=0 && size_t(m.policy)<assets().perception.presets.size() && m.cursor>=0 && m.cursor<10000000);
+        list(m.contacts,assets().perception.presets[m.policy].capacity);
+    }
     void state(RangeState& s,const World& w) {
         BindingScope scope(w.definitions());
         auto& c=s.contacts;
@@ -415,6 +432,22 @@ struct StateArchive {
             action(s.weapon);
             for(auto& pair:s.participants)action(pair.second.weapon);
             fields(s.player.weaponZoom,s.player.focusZoom);
+        }
+        // Keep old checkpoints readable. Never serialise derived grids or debug state.
+        if(!reading || pos<bytes.size()){
+            same(unsigned(0x41493001));
+            auto& d=s.senses.data;
+            fields(d.now,d.playerShots,d.playerReloads,d.playerStep);
+            requireSave(d.now>=0 && d.now<=c.tick);
+            list(d.minds,s.actors.size());
+            list(d.doors,s.objects.size());
+            list(d.reports,d.minds.size()*d.minds.size());
+            for(auto& r:d.reports)requireSave(size_t(r.sender)<d.minds.size() && size_t(r.receiver)<d.minds.size() && r.due>=d.now);
+            size_t count=d.samples.size();
+            field(count);
+            requireSave(!count || (assets().perception.script && count==d.minds.size()));
+            d.samples.resize(count);
+            for(auto& events:d.samples)list(events,64);
         }
         if(reading) {
             validateRoutes(s.script,s.actors,w);

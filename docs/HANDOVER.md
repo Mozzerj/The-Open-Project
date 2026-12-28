@@ -1,4 +1,52 @@
-# Development handover · 27 December 2026
+# Development handover · 28 December 2026
+
+**C09 · Perception.** [Configuration, API and local preview](PACKAGES.md#c09-perception).
+The shared authority samples poses and gameplay events after motion and impacts.
+The new records feed estimates to scripts. Existing patrol and guard behaviour
+is unchanged. The next decision layer still needs to consume this knowledge.
+
+- 01–25. Reviewed roster, controls, query, event, mission, archive and
+  disclosure paths. Resolved the six records through the public catalog.
+  Reuse a sorted cell list and stagger observers by simulation tick.
+- 26–45. Reject out-of-cone candidates before limited visibility checks.
+  Prioritise the closest candidates and rotate the remainder. Sample chest
+  and head, then limbs if both are covered. Use current collision, smoke,
+  foliage attenuation, weather, sunlight, moon, posture and equipment.
+- 46–60. Authority events feed cue-specific searches for shots, steps,
+  reloads, impacts, engines, doors, passing rounds, blasts and speech.
+  Hearing uses distance, attenuation, mask and stable positional error.
+- 61–80. Four recognition levels, bounded personal memory, estimate ageing,
+  delayed group reports with delivery rechecks, health and crew viewpoints.
+- 81–95. Authority JS reads stimuli and contacts and selects compiled profiles.
+  Optional checkpoint tail preserves previous reads. No private replication.
+  Local preview uses the shared action registry and meter canvas.
+- 96–100. Linux GCC C++20 -O1 checks passed for perception, content, range,
+  participants and disclosure. tests/perception.cpp covers a separate
+  package, the actual Sandbox guard at spawn, physical cover, anonymous
+  sound, radio loss, stale positions, JS, inspector and checkpoint replay.
+  The broader campaign check still stops at the known Meridia Travel evidence
+  assertion documented below. Recheck that separately before campaign signoff.
+
+Diagnostic CPU sample on AMD EPYC 9V74, one isolated run, 100 warmup and 200
+measured ticks, stationary 9 m grid in open air. Includes synthetic pose setup,
+indexing, scanning, memory and reports. Excludes live body extraction, sound
+traffic, rendering, networking and the rest of simulation. Times in ms per tick.
+
+| Observers | Median | P95 | P99 | Deferred candidates/tick |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 0.028 | 0.034 | 0.060 | 34 |
+| 200 | 0.115 | 0.137 | 0.181 | 589 |
+| 500 | 0.725 | 0.939 | 1.174 | 10,463 |
+| 1,000 | 2.990 | 18.413 | 24.833 | 63,545 |
+
+The designated 9 m contact reached detection on tick 16 for 10, 50, 100,
+200, 500 and 1,000 observers. This does not bound delay for distant contacts.
+The current package roster limit is 256. Larger runs exercise the kernel only.
+Profile dense tails separately. Batch native Windows, live network and
+full-scene performance checks with the next hardware run. Stage tables and
+script queries support custom responses. General algorithm plug-ins, dedicated
+thermal or NV sensors and detailed sound propagation remain open. Foliage is
+an approximation based on the loaded forest. No target hardware signoff.
 
 **C08 · Weapons and controls.** [Package and test guide](PACKAGES.md#c08-weapons-and-controls).
 The regular Sandbox carries six placeholders in one loadout. Northern Sandbox

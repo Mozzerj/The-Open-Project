@@ -346,7 +346,7 @@ int main() try {
             actor.eye=i%3==0?.42f:i%3==1?1.05f:1.68f;
             actor.velocity={0,0,3.6f};
             actor.stride=float(i%10)*.1f;
-            people[i]={infantry::worldPose(actor,w,i%2?.5f:0.f),model::dressed,0};
+            people[i]={infantry::worldPose(actor,w,i%2?.5f:0.f),model::dressed,0,{},{}};
             auto& pose=people[i].joints;
             for(int side:{0,1}) {
                 auto distance=[](auto a,auto b){return infantry::length(a.o-b.o);};

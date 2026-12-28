@@ -92,6 +92,7 @@ struct ItemInfo {
     int category{},acceptCategory{},mounts{},pieces{};
     WeaponFit fit{};
     Mechanism mechanism{};
+    float visibility=1,hearing=1;
 };
 inline constexpr ItemInfo fixtureItems[]={
     {"Rifle magazine",5,110,Store::none,0,0,true,false,0,20,Calibre::rifle},

@@ -47,6 +47,13 @@
     "obstacles": "core.obstacles"
   },
   "definitions": {
+    "human_senses":{"kind":"perception","vision":"core.eyes","hearing":"core.ears","sensors":"core.sense_equipment","recognition":"core.recognise","memory":"core.memory","communication":"core.reports"},
+    "eyes":{"kind":"sense","stage":"vision","range_m":300,"fov_deg":120,"night":0.025,"peripheral":0.32,"prone":0.45,"motion":0.6,"camouflage":1,"foliage":0.5,"routine_ticks":20,"alert_ticks":10,"track_ticks":5,"candidates":8},
+    "ears":{"kind":"sense","stage":"hearing","wall":0.28,"mask":0.55,"error":0.18,"shot_m":450,"step_m":18,"reload_m":9,"impact_m":90,"engine_m":170,"door_m":18,"crack_m":25,"blast_m":800,"speech_m":30},
+    "sense_equipment":{"kind":"sense","stage":"sensors","optics":3,"injury":0.65},
+    "recognise":{"kind":"sense","stage":"recognition","acquisition_s":0.85,"notice":0.12,"detect":0.35,"recognise":0.62,"identify":0.9},
+    "memory":{"kind":"sense","stage":"memory","contacts":32,"decay":0.04,"uncertainty":1},
+    "reports":{"kind":"sense","stage":"communication","voice_m":25,"gesture_m":10,"radio_m":2000,"quality":0.8,"delay_ticks":50},
     "controls": {
       "kind":"controls",
       "bind.forward":"forward W hold 1",
@@ -129,6 +136,7 @@
       "bind.injure":"injure F8 press 3",
       "bind.reset":"reset F9 press 3",
       "bind.preview":"preview F10 press 15",
+      "bind.perception":"perception F4 press 9",
       "bind.save":"save F11 press 15"
     },
     "winter_still": {"kind": "resource", "path": "scenes/winter.jpg"},
@@ -1350,6 +1358,7 @@
     },
     "range_script": {"kind":"resource","path":"scripts/range.js"},
     "grid": {
+      "provider.perception":"core.human_senses",
       "kind": "mission",
       "campaign_slots": true,
       "campaign_seconds": 300,
@@ -1413,6 +1422,7 @@
     },
     "island": {
       "kind": "mission",
+      "provider.perception":"core.human_senses",
       "campaign_slots": true,
       "campaign_seconds": 300,
       "campaign_offline_environment": false,

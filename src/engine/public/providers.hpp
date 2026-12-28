@@ -11,7 +11,7 @@ inline Record weatherProvider(const Catalog& c,const Record& mission) {
     Record result=disabled || !mission.values.contains("provider.weather")
         ? base : c.link(mission,"provider.weather","environment");
     for(auto& [key,value]:mission.values) {
-        if(key.starts_with("provider.") && key!="provider.weather" && key!="provider.vehicle_damage")
+        if(key.starts_with("provider.") && key!="provider.weather" && key!="provider.vehicle_damage" && key!="provider.perception")
             check(false,mission.id+" unsupported provider "+key);
         if(!key.starts_with("extend.")) continue;
         check(key.starts_with("extend.weather.") && key.size()>15,mission.id+" unsupported extension "+key);

@@ -67,6 +67,11 @@ int main(int argc,char** argv) {
         p.snapshot(s,scene.world,slot,person,&view);
         return p.words;
     };
+    auto originalWords=capture();
+    s.senses.data.minds.resize(1);
+    s.senses.data.minds[0].contacts.push_back({42,4,1,9,ai::Source::sight,{50,2,60},1,-1,1,0});
+    require(capture()==originalWords,"Private AI evidence changed a peer packet");
+    s.senses={};
     auto initial=capture();
     s.health.vitals.pain+=.1f;
     require(initial==capture(),"Other patient's pain reached the wire");

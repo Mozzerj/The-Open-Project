@@ -2,6 +2,7 @@
 // It uses the catalogue for stable references and Assembly for checked power links.
 #pragma once
 #include "controls.hpp"
+#include "../game/ai/policy.hpp"
 #include "../content/assembly.hpp"
 #include "../content/pose.hpp"
 #include "../engine/persistence/profile.hpp"
@@ -483,6 +484,8 @@ struct InventoryCompiler {
             ItemInfo prop{};
             prop.socket=slot(r.get("socket","none"));
             prop.grams=r.integer("grams",0,100000);
+            if(r.values.contains("visual_contrast"))prop.visibility=float(r.number("visual_contrast",0,3));
+            if(r.values.contains("hearing_gain"))prop.hearing=float(r.number("hearing_gain",0,3));
             prop.volume=r.integer("volume_dl",0,10000);
             if(r.values.contains("resistance")) prop.resistance=float(r.number("resistance",0,100));
             prop.equipmentOnly=r.values.contains("equipment_only") && flag("equipment_only");
@@ -1140,6 +1143,7 @@ struct Mission {
                 slots.push_back(id);
             }
         }
+        paths.perception=ai::compilePlan(c,mission,people.cast);
         stock=equipment.compile(c,kit,people.cast);
         assemble(c,c.link(mission,"character","character"),mission,paths,*stock,visuals);
         for(size_t i=0;i<names.size();++i) if(stock->defaults[i]>=0) names[i]=stock->definitions->at(stock->defaults[i]).name;
@@ -1677,6 +1681,8 @@ struct Library {
                 benches.emplace(id,std::move(bench));
             }
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
+            else if(kind=="perception") (void)ai::compilePolicy(catalog,r);
+            else if(kind=="sense") (void)r.require("stage");
             else if(kind=="structure") (void)structure(r);
             else check(kind=="model" || kind=="menu_scene" || kind=="scene_burst" || kind=="object" || kind=="tree" || kind=="environment" || kind=="weather_front" || kind=="surfaces" ||
                        kind=="smoke_profile" || kind=="sensor_response" || kind=="combustion_profile" ||

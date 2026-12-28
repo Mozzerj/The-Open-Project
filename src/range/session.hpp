@@ -56,6 +56,13 @@ public:
     void duplicate(Campaign& campaign,const std::string& mission,const std::string& slot) {
         campaign.fork(mission,slot,state_,world_,ticks());
     }
+    ai::Perception* previewSenses(){
+        if(!world_.preview || !world_.definitions() || !world_.definitions()->assets->perception.inspect)return nullptr;
+#ifdef TOP_NETWORK
+        if(network)return nullptr;
+#endif
+        return &state_.senses;
+    }
     bool recording() const { return bool(tape_); }
     bool sameState(const Simulation& other) const {
         return ticks()==other.ticks() && state_==other.state_;

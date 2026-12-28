@@ -29,12 +29,14 @@ struct MissionProgram {
 };
 struct VehiclePhysics;
 struct AirState;
+namespace ai {struct Knowledge;}
 struct MissionInput {
     double tick,x,y,z;
     int score,vehicle;
     const VehiclePhysics* fleet{};
     const AirState* air{};
     PresentationInput* presentation{};
+    ai::Knowledge* senses{};
 };
 struct MissionScript {
     struct Route {

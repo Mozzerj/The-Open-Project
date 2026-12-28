@@ -348,6 +348,8 @@ Use rule-based, event-driven AI by default. Separate perception, memory, decisio
 
 Expose inputs early enough to replace the default calculation. A final list of already detected actors cannot support custom vision. Provide bounded queries for candidate stimuli and relevant world conditions before recognition. Keep raw queries scoped to the active simulation authority and granted capabilities. Return ordinary action requests through shared validation. A custom rule cannot grant a client hidden information, fabricate a successful action or bypass physics. Keep mission scripting sandboxed under §4.4. Use mods for new engine-facing systems and their APIs.
 
+**C09 agreed scope.** Give each observer separate evidence, recognition, ageing estimates and delayed reports. Use physical sight, equipment and gameplay sound events on the shared authority. Keep scheduling independent of the camera. Apply the same public stage profiles to official and community missions. Local preview can inspect reasoning. Hidden knowledge stays off the wire. See [current contracts and limits](PACKAGES.md#c09-perception).
+
 ### 9.2 Reliable orders
 
 Default to directed tasks. Autonomous AI chooses goals within policy. Directed AI chooses how to reach an assigned goal. Strict AI follows the specified instructions and reports blockers. Scripted AI takes its steps from mission logic. Passive AI initiates no independent tasks. Allow per-task changes. Human players retain direct control.

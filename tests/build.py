@@ -25,7 +25,7 @@ def build(name, source, *libraries):
     print(f"Building {name}", flush=True)
     target = out / (name + (".exe" if windows else ""))
     libraries += (out / ("model.obj" if windows else "model.o"),)
-    if name in ("atmosphere", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
+    if name in ("perception", "atmosphere", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -136,6 +136,7 @@ if __name__ == "__main__":
     run(build("disclosure", "tests/acceptance/disclosure.cpp"))
     run(build("models", "tests/models.cpp"))
     run(build("content", "tests/content.cpp"))
+    run(build("perception", "tests/perception.cpp", *(("Gdi32.lib","User32.lib") if windows else ("-l:libcairo.so.2",))))
     if args.island:
         run(build("island_stream", "tests/island_stream.cpp"))
         run(build("landscape", "tests/landscape.cpp"))
