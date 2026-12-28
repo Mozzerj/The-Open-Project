@@ -1,5 +1,30 @@
 # Development handover · 28 December 2026
 
+**EC 135 selection · hold for adaptation.** Keep the H-45 playable. The
+owner selected [GRIP420’s EC 135](https://sketchfab.com/3d-models/ec-135-ec30f802c6ac43a8843948fbadb674d2).
+The listing and embedded [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+metadata agree. The [Objaverse copy](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-111/ec30f802c6ac43a8843948fbadb674d2.glb)
+has SHA-256 `711d58fe5d3e6addd2895405fabf3d38ab8b2fedb3832ab45635ec0c4d90230d`.
+Only inspected outside game content. Verify retained component provenance
+and include author, source, licence and changes before distribution.
+
+* Counting indexed GLB triangles gives 201,260 including two pilots and
+  115,296 without them. The catalogue figure is unsuitable for budgeting.
+  The two pilot seats and cockpit buttons alone cost 62,534. Replace
+  those with simple seats and live instruments. Remove fixed people.
+* Aim for 50,000 triangles at the closest level including cabin, moving
+  parts and controls, excluding occupants. This is an aircraft art target,
+  not a mod limit or measured performance result. Preserve curved glazing,
+  skids, four blades and the enclosed fan. Proposed finish uses off-white,
+  rescue orange and charcoal with original Meridia markings.
+* The two animation channels rotate the rotors. No independent doors.
+  Side rays hit continuous outer geometry on both sides. Separate the
+  cabin openings and check clearance with all six seats. Correct scale
+  and origin. The H-45 has five blades and an exposed tail rotor.
+  Use matching public vehicle data and validate rotor pivots, collision,
+  damage, views, door travel and live displays before replacement.
+  Check lower detail levels and frame cost through the same tools as mods.
+
 **Asset sourcing · 28 December 2026.** CC BY 4.0 with credit is approved
 alongside verified CC0 and public domain assets. See Master Design §4.8
 and AGENTS.md. Automatic credits and export notices are pending. Check
