@@ -54,8 +54,8 @@ struct RescueDispatch {
         auto mount=v.spec().seats[seat];
         Vec target{std::copysign(v.spec().halfWidth+1.f,mount.x),0,mount.z};
         Vec delta=f.point(target)-m.feet;
-        bool near=std::hypot(delta.x,delta.z)<.36f;
-        if(near){
+        const bool atDoor=std::hypot(delta.x,delta.z)<.36f;
+        if(atDoor){
             auto door=v.cabinLayout()->doors[v.cabinLayout()->access[seat]].centre;
             door.z=mount.z;
             delta=f.point(door)-m.camera();
@@ -65,7 +65,7 @@ struct RescueDispatch {
         }
         float yaw=std::remainder(std::atan2(delta.x,-delta.z)-m.yaw,2*infantry::pi);
         cmd.mx=std::clamp(int(std::round(yaw/.0022f)),-30,30);
-        if(!near && std::abs(yaw)<.32f)cmd.keys=forward;
+        if(!atDoor && std::abs(yaw)<.32f)cmd.keys=forward;
         return cmd;
     }
 

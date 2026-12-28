@@ -1,5 +1,11 @@
 # Development handover · 28 December 2026
 
+**Windows rescue build.** The Windows range tests passed at 3f80e77.
+The desktop build then failed because the Windows near macro removed a
+local variable name in response.hpp. Renamed it to atDoor. GCC with
+empty near and far macros passed three headless rescue shifts through
+the next dispatch. Native MSVC and Vulkan results are still pending.
+
 **Rescue benchmark prerequisite.** MSVC C2664 blocked the range test before
 Vulkan startup. Ground vehicle tests now name throttle, steer and brake
 so they cannot initialise the cockpit switch accidentally. The Linux range
