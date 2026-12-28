@@ -343,6 +343,15 @@ struct StateArchive {
         requireSave(v.kind>=0 && v.kind<=int(ai::Cue::count) && v.time>=0 && v.radius>=0);
         for(float x:{v.strength,v.signal,v.transmission,v.light,v.mask})requireSave(x>=0 && x<=1);
     }
+    void field(ai::Choice& d){
+        fields(d.policy,d.focus,d.requested,d.release,d.paused,d.task,d.reason,d.point,d.anchor,
+               d.next,d.last,d.ready,d.seen,d.danger,d.fire,d.progress,d.stimulus,
+               d.stress,d.distance,d.scores,d.bias,d.revision);
+        requireSave(size_t(d.policy)<assets().perception.decisions.profiles.size() &&
+                    d.requested>=-1 && d.requested<ai::actions && d.task>=ai::Task::duty && d.task<ai::Task::count &&
+                    d.reason>=ai::Why::routine && d.reason<=ai::Why::complete && d.stress>=0 && d.stress<=1);
+        for(auto bias:d.bias)requireSave(std::abs(bias)<=10);
+    }
     void field(ai::Mind& m){
         fields(m.next,m.shots,m.reloads,m.step,m.policy,m.cursor,m.lastScan,m.nextReport);
         requireSave(m.policy>=0 && size_t(m.policy)<assets().perception.presets.size() && m.cursor>=0 && m.cursor<10000000);
@@ -448,6 +457,14 @@ struct StateArchive {
             requireSave(!count || (assets().perception.script && count==d.minds.size()));
             d.samples.resize(count);
             for(auto& events:d.samples)list(events,64);
+            if(!reading || pos<bytes.size()){
+                same(unsigned(0x41493130));
+                auto& rules=assets().perception.decisions;
+                list(d.choices,rules.enabled()?d.minds.size():0);
+                requireSave(d.choices.empty() || d.choices.size()==d.minds.size());
+                field(d.roundDelay);
+                requireSave(d.roundDelay>=0 && d.roundDelay<=rules.respawn);
+            }
         }
         if(reading) {
             validateRoutes(s.script,s.actors,w);

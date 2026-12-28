@@ -135,6 +135,13 @@ constexpr char bootstrap[]=R"JS(
     },
     contacts(id) { return sense(id,0); },
     stimuli(id) { return sense(id,1); },
+    decision(id) {return sense(id,3);},
+    selectDecisions(id,profile) {return sense(id,4,profile);},
+    commandAI(id,task) {return sense(id,5,task);},
+    scoreAI(id,action,fn) {
+      if(typeof fn!=="function")throw TypeError("Expected a scoring function");
+      return sense(id,6,action,fn(sense(id,3)));
+    },
     selectPerception(id,profile) { return sense(id,2,profile); },
     vehicleService(host) {
       if(!Number.isSafeInteger(host) || host<1 || host>2147483647)
@@ -257,7 +264,7 @@ struct MissionScript::Engine {
         auto vm=static_cast<Engine*>(JS_GetContextOpaque(ctx));
         auto& plan=assets().perception;
         double id=0;int op=0;
-        if(!plan.script || !vm->knowledge)return JS_ThrowTypeError(ctx,"Mission lacks script_perception");
+        if(!vm->knowledge)return JS_ThrowTypeError(ctx,"Missing simulation authority");
         if(argc<2 || !JS_IsNumber(argv[0]) || JS_ToFloat64(ctx,&id,argv[0])<0 ||
             id<1 || id>2147483647 || id!=std::floor(id) || JS_ToInt32(ctx,&op,argv[1])<0)
             return JS_ThrowRangeError(ctx,"Invalid perception request");
@@ -265,6 +272,50 @@ struct MissionScript::Engine {
         if(actor==plan.ids.end())return JS_ThrowRangeError(ctx,"Unknown observer");
         size_t i=actor-plan.ids.begin();
         auto& data=*vm->knowledge;
+        if(op>=3){
+            if(!plan.decisions.script)return JS_ThrowTypeError(ctx,"Mission lacks script_decisions");
+            if(i>=data.choices.size())return JS_ThrowTypeError(ctx,"Controller inactive");
+            auto& d=data.choices[i];
+            if(op==3){
+                auto row=JS_NewObject(ctx);
+                auto set=[&](const char* key,JSValue value){JS_SetPropertyStr(ctx,row,key,value);};
+                set("task",JS_NewString(ctx,ai::tasks[int(d.task)]));
+                set("reason",JS_NewString(ctx,ai::reasons[int(d.reason)]));
+                set("revision",JS_NewUint32(ctx,d.revision));
+                set("stress",JS_NewFloat64(ctx,d.stress));
+                set("profile",JS_NewString(ctx,plan.decisions.profiles[d.policy].id.c_str()));
+                auto scores=JS_NewObject(ctx);
+                for(int k=0;k<ai::actions;++k)JS_SetPropertyStr(ctx,scores,ai::tasks[k],JS_NewFloat64(ctx,d.scores[k]));
+                set("scores",scores);
+                return row;
+            }
+            if(argc<3 || !JS_IsString(argv[2]))return JS_ThrowTypeError(ctx,"Expected decision command");
+            const char* key=JS_ToCString(ctx,argv[2]);
+            if(!key)return JS_EXCEPTION;
+            std::string name(key);JS_FreeCString(ctx,key);
+            int k=0;while(k<ai::actions && name!=ai::tasks[k])++k;
+            if(op==4){
+                auto& list=plan.decisions.profiles;
+                auto found=std::find_if(list.begin(),list.end(),[&](auto& p){return p.id==name;});
+                if(found==list.end())return JS_ThrowRangeError(ctx,"Undeclared decision profile");
+                d.policy=int(found-list.begin());d.release=false;d.requested=-1;d.bias={};
+            }else if(op==6){
+                double bias;
+                if(k==ai::actions || argc!=4 || !JS_IsNumber(argv[3]) ||
+                    JS_ToFloat64(ctx,&bias,argv[3])<0 || !std::isfinite(bias) || std::abs(bias)>10)
+                    return JS_ThrowRangeError(ctx,"Expected action and finite score adjustment in [-10,10]");
+                d.bias[k]=float(bias);
+            }else if(name=="pause")d.paused=true;
+            else if(name=="resume")d.paused=false;
+            else if(name=="cancel"){d.requested=-1;d.paused=false;d.release=false;}
+            else if(name=="authorise")d.release=true;
+            else if(name=="withhold")d.release=false;
+            else if(k<ai::actions)d.requested=k;
+            else return JS_ThrowRangeError(ctx,"Unknown AI command");
+            ++d.revision;d.next=0;
+            return JS_TRUE;
+        }
+        if(!plan.script)return JS_ThrowTypeError(ctx,"Mission lacks script_perception");
         if(op==2){
             if(argc!=3 || !JS_IsString(argv[2]))return JS_ThrowTypeError(ctx,"Expected policy ID");
             auto key=JS_ToCString(ctx,argv[2]);

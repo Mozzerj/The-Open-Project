@@ -13,6 +13,7 @@
 #include "mission_orders.hpp"
 #include "participant.hpp"
 #include "../game/ai/observe.hpp"
+#include "../game/ai/execution.hpp"
 #include "../game/characters/actions.hpp"
 #include <map>
 
@@ -317,7 +318,7 @@ struct RangeState {
     bool scriptReady=false;
     std::optional<PresentationInput> cameraHost;
     MissionInput scriptInput() {
-        if(assets().perception.script && senses.data.minds.empty() && actors.active)
+        if((assets().perception.script || assets().perception.decisions.script) && senses.data.minds.empty() && actors.active)
             senses.begin(assets().perception,contacts.tick,actors.size());
         auto p=player.feet;
         return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr,&senses.data};
@@ -581,11 +582,13 @@ struct RangeState {
             if(contacts.tick || !actors.active) throw std::runtime_error("seat requires active roster at mission start");
             startCrew(script,actors,vehicles,world);
         }
-        if(!script.routes.empty() || !script.drivers.empty()) {
+        bool deciding=assets().perception.decisions.enabled() && !(in.keys&reset) && !in.toggleFreeze && !in.toggleInfantry;
+        if(deciding || !script.routes.empty() || !script.drivers.empty()) {
             if(script.changedRoutes) validateRoutes(script,actors,world);
             merged.assign(orders.begin(),orders.end());
             steer(script,actors,merged);
             if(!script.drivers.empty()) driveRoutes(script,actors,vehicles,geometry,objects,cameraHost?nullptr:&player,merged);
+            if(deciding)ai::execute(*this,world,geometry,merged,orders.size());
             orders=merged;
         }
         if(!(in.keys&reset)) reserve(world,geometry,in,orders);
@@ -707,6 +710,17 @@ struct RangeState {
                 }
             }
             ai::observe(*this,world,geometry);
+            auto delay=assets().perception.decisions.respawn;
+            if(delay && !paused && actors.active){
+                auto& timer=senses.data.roundDelay;
+                if(timer>1)--timer;
+                else if(!timer){
+                    bool down=!health.vitals.awake();
+                    for(size_t i=0;i<actors.size();++i)
+                        if(actors.placement(i).role!=infantry::Role::casualty && !actors.patient(actors.at(i).host)->vitals.awake())down=true;
+                    if(down)timer=delay;
+                }
+            }
         }
         return true;
     }

@@ -56,6 +56,11 @@ struct Perception {
         cost={};data.now=tick;subjects.clear();events.clear();grid.sorted.clear();
         grid.inverse=1/plan.cell;
         if(plan.script)data.samples.resize(count);
+        if(plan.decisions.enabled()){
+            size_t start=data.choices.size();
+            data.choices.resize(count);
+            for(size_t j=start;j<count;++j)data.choices[j].policy=plan.decisions.assignment[j];
+        }
         auto old=data.minds.size();
         data.minds.resize(count);
         for(size_t i=old;i<data.minds.size();++i){
@@ -175,6 +180,12 @@ struct Perception {
     }
     void remember(int i,const Policy& p,Contact c){
         auto& list=data.minds[i].contacts;
+        if(!data.choices.empty()){
+            auto& choice=data.choices[i];
+            auto prior=find(data.minds[i],c.key);
+            if(!prior || prior->team!=c.team || prior->stage!=c.stage || (choice.focus && choice.focus==c.key && c.source!=Source::sight))
+                choice.next=data.now;
+        }
         if(!c.key)for(auto& old:list)if(!old.key && old.source==c.source && old.cue==c.cue &&
            infantry::length(old.position-c.position)<std::max(c.radius,old.radius)){
             old=c;return;
@@ -198,7 +209,7 @@ struct Perception {
         float value=saturate(prior+p.response(3,evidence)*elapsed/p.acquisition);
         int stage=int(value>=p.notice)+int(value>=p.detect)+int(value>=p.recognise)+int(value>=p.identify);
         float radius=(1-value)*infantry::length(subjects[i].eye-target.chest)*p.error;
-        remember(i,p,{target.key,stage,stage==4?target.team:0,subjects[i].key,Source::sight,
+        remember(i,p,{target.key,stage,stage==4?(target.awake?target.team:int(Subject::unconscious)+1):0,subjects[i].key,Source::sight,
             target.chest+offset(i,data.now,radius*.5f),data.now,old?old->shared:-1,value,radius});
     }
     void scan(int i,const Policy& p,const Queries& q,const Contacts& log,float light,float weather){

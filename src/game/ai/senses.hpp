@@ -2,6 +2,7 @@
 // without catalog lookups. Scripts and local inspection only see estimates.
 #pragma once
 #include "../../range/math.hpp"
+#include "decision_types.hpp"
 #include <vector>
 #include <array>
 #include <string>
@@ -35,6 +36,7 @@ struct Policy {
     }
 };
 struct Plan {
+    Decisions decisions;
     bool enabled{},inspect{},script{};
     float cell=64;
     std::vector<Policy> presets;
@@ -75,6 +77,8 @@ struct Stimulus {
     bool operator==(const Stimulus&)const=default;
 };
 struct Knowledge {
+    std::vector<Choice> choices;
+    int roundDelay{};
     std::vector<Mind> minds;
     std::vector<Report> reports;
     std::vector<std::vector<Stimulus>> samples;

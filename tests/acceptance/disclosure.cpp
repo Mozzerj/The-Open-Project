@@ -70,6 +70,9 @@ int main(int argc,char** argv) {
     auto originalWords=capture();
     s.senses.data.minds.resize(1);
     s.senses.data.minds[0].contacts.push_back({42,4,1,9,ai::Source::sight,{50,2,60},1,-1,1,0});
+    s.senses.data.choices.resize(1);
+    s.senses.data.choices.front().task=ai::Task::engage;
+    s.senses.data.choices.front().point={11,5,12};
     require(capture()==originalWords,"Private AI evidence changed a peer packet");
     s.senses={};
     auto initial=capture();

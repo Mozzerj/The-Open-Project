@@ -1,5 +1,57 @@
 # Development handover · 28 December 2026
 
+**C10 · Individual decisions.** [Creator guide](PACKAGES.md#c10-individual-combat-decisions).
+Play → Sandbox - Combat, or highlight it and press P then F4 for inspection.
+Training rounds restart together three seconds after incapacitation. Existing
+missions keep their former controllers until they select provider.decisions.
+
+- 01–20. Reviewed C09 estimates, authority input arbitration, script routes,
+  roster identity and weapon state. Compiled profiles and assignments through
+  the package loader. Private choices live alongside individual knowledge.
+- 21–40. New evidence and changed recognition wake decisions. Stagger scheduled
+  reviews and preserve eligible work with a switch margin. Route controls resume
+  when interruptions end. Never replace human commands. Available modes are
+  directed, strict, scripted, autonomous and passive.
+- 41–60. Gate trigger requests on permission and recent visual identification.
+  Rank contact estimates, wait for reactions, steer normal view controls and
+  check remaining obstruction before requesting fire. An initial experiment
+  fired zero shots because reviews came after evidence expiry. Review confirmed
+  contacts within their freshness window. Compare sighting timestamps when
+  testing reacquisition. The same fixture now produced three and two shots.
+- 61–80. Use real ammunition, reload actions and physical limitations. Respond
+  to danger cues with decaying stress. Support bounded investigation, crouching,
+  short protection requests and movement blockage reporting.
+- 81–95. Authority scripts can query decisions, adjust scores, request tasks,
+  pause, resume, cancel or select profiles. Private state has an optional
+  archive tail. Inspect one actor locally using the existing perception bind.
+- 96–100. GCC Linux checks passed for decisions, perception, participants,
+  package content, peer disclosure and range. tests/decisions.cpp includes
+  a community override, human takeover, JS, checkpoint comparison, empty
+  reload, live shots and replay through a training restart. Windows network
+  client translation unit cross-compiled with Zig without Vulkan. Existing
+  Placement role warning remains. Native Windows and live LAN remain unverified.
+
+Decision microbenchmark on AMD EPYC 9V74, GCC C++20 -O1. Eight synthetic
+visual contacts per observer, staggered combat reviews, 100 warmup then
+500 measured ticks. These figures cover the choice loop only. They exclude
+world queries, extraction, C09, execution, ballistics, scripts and rendering.
+
+| Observers | Reviews | Median µs/tick | P95 | P99 |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 5,000 | 1.082 | 1.412 | 1.943 |
+| 200 | 10,000 | 2.324 | 2.514 | 2.975 |
+| 500 | 25,000 | 5.758 | 6.099 | 19.138 |
+| 1,000 | 50,000 | 11.867 | 17.887 | 98.107 |
+
+The existing 256-member package limit still applies. Larger tests exercise
+isolated choices only. Do not infer full battle cost. Batch Windows, live LAN,
+long-duration memory and real scenario measurements with the next hardware run.
+The C09 Meridia travel regression remains open. Return fire uses a passing
+round cue and does not identify the attacker. Autonomous and directed use
+the same local scoring when no route is present. Full task queues, alternative
+route planning, long-distance cover search, squad plans and independently
+timed per-character respawns remain outside this training implementation.
+
 **C09 · Perception.** [Configuration, API and local preview](PACKAGES.md#c09-perception).
 The shared authority samples poses and gameplay events after motion and impacts.
 The new records feed estimates to scripts. Existing patrol and guard behaviour

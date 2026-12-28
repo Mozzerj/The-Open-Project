@@ -204,6 +204,7 @@ public:
             } else
 #endif
             {
+                if(state_.senses.data.roundDelay==1 && !state_.actors.frozen)input=Input{reset};
                 if(input.keys&reset) life_.restart();
                 if(tape_ && (input.keys&reset)) tape_->beforeReset(state_.actors,state_.health);
                 if(!state_.tick(world_,geometry_,input,orders)) return false;

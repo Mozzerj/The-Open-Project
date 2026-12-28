@@ -391,6 +391,13 @@
       "feed.12": "sandbox.pump_round",
       "feed.13": "sandbox.pump_round"
     },
+    "opponents":{"preset":"core.team","member.00.behaviour":"guard",
+      "member.00.x":-3,"member.00.z":6,"member.00.yaw":0.2,
+      "member.01.x":1,"member.01.z":-15,"member.01.yaw":-2.96},
+    "combat_floor":{"preset":"sandbox.floor","prop.sample.x":20},
+    "combat":{"preset":"sandbox.awareness","name":"Sandbox - Combat","roster":"sandbox.opponents",
+      "world":"sandbox.combat_floor","spawn_x":2,"spawn_z":9,
+      "provider.decisions":"core.infantry_decisions","script_decisions":true,"round_respawn_ticks":300},
     "awareness":{"preset":"sandbox.test","name":"Sandbox - Perception","actors":true,
       "inspect_perception":true,"script_perception":true,"spawn_z":6},
     "test":{

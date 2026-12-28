@@ -23,6 +23,13 @@ struct Inspector : Meter {
             "AI "+to_string(plan.ids[i])+"   "+p.id,
             "Queries "+to_string(ai.cost.rays)+"   queued "+to_string(ai.cost.deferred),
             "Last test   "+std::string(reason[int(ai.traces.empty()?Reason::idle:ai.traces.back().reason)])};
+        if(size_t(i)<d.choices.size()){
+            auto& c=d.choices[i];
+            lines[1]=std::string(tasks[int(c.task)])+" / "+reasons[int(c.reason)];
+            lines[2]="Stress "+to_string(int(c.stress*100))+"%  "+
+                "Aim "+to_string(int(100*c.scores[int(Task::engage)]))+
+                "  Cover "+to_string(int(100*c.scores[int(Task::protect)]));
+        }
         for(auto& raw:m.contacts){
             auto c=Knowledge::aged(raw,p,d.now);
             if(c.belief>0 && lines.size()<6)lines.push_back(std::string(c.cue<0?sources[int(c.source)]:sounds[c.cue])+"  "+

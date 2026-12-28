@@ -1,6 +1,7 @@
 # The Open Project
 
 ## Permanent design rules
+- AI may act only on authorised observations and orders. Drive the same controls and physical checks as human characters. Never grant hidden knowledge or privileged gameplay capabilities, including through mods.
 - Register every player-facing gameplay action through the shared input system and expose it in Settings → Controls. Official content and mods use the same registration path. Keep physical keys and mouse buttons out of gameplay code. Resolve prompts from the active player bindings.
 
 - Prioritise functionality, performance and moddability. Unless the owner

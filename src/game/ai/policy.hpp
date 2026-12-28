@@ -5,6 +5,32 @@
 #include <sstream>
 #include "../../content/catalog.hpp"
 namespace top::range::ai {
+inline Behaviour compileBehaviour(const content::Record& r){
+    Behaviour b;
+    b.id=r.id;
+    auto select=[&](const char* key,std::initializer_list<const char*> options){
+        auto value=r.require(key);
+        int i=0;
+        for(auto s:options){if(value==s)return i;++i;}
+        throw std::runtime_error(r.id+" invalid "+key+" "+value);
+    };
+    b.control=Mode(select("control",{"autonomous","directed","strict","scripted","passive"}));
+    b.engagement=Permission(select("engagement",{"never","hold","return","identified","custom"}));
+    auto flag=[&](const char* k,bool& v){if(r.values.contains(k))v=select(k,{"false","true"})==1;};
+    flag("allow_investigation",b.investigate);flag("allow_pursuit",b.pursue);
+    flag("allow_protection",b.protect);flag("allow_interrupt",b.interrupt);
+    auto n=[&](const char* k,int& v){if(r.values.contains(k))v=r.integer(k,1,60000);};
+    n("idle_ticks",b.idle);n("routine_ticks",b.routine);n("alert_ticks",b.alert);n("combat_ticks",b.combat);
+    n("reaction_ticks",b.reaction);n("fresh_ticks",b.fresh);n("interval_ticks",b.interval);n("deadline_ticks",b.deadline);
+    auto f=[&](std::string k,float& v,float hi=1){if(r.values.contains(k))v=float(r.number(k,0,hi));};
+    f("accuracy",b.accuracy);f("awareness",b.awareness);f("confidence",b.confidence);
+    f("initiative",b.initiative);f("discipline",b.discipline);f("caution",b.caution);
+    f("composure",b.composure);f("experience",b.experience);f("turn_rad_s",b.turn,12);
+    f("recovery_s",b.settle,10);f("suppression",b.disturb);f("switch_margin",b.margin);
+    f("leash_m",b.leash,1000);f("range_m",b.reach,10000);f("aim_tolerance",b.tolerance,.2f);
+    for(int i=0;i<actions;++i)f(std::string("weight.")+tasks[i],b.weights[i],10);
+    return b;
+}
 inline Policy compilePolicy(const content::Catalog& c,const content::Record& profile){
     using namespace content;
     Policy p;
@@ -59,7 +85,12 @@ inline Policy compilePolicy(const content::Catalog& c,const content::Record& pro
 }
 template<class Cast> Plan compilePlan(const content::Catalog& c,const content::Record& mission,const Cast& roster){
     Plan plan;
-    if(mission.get("provider.perception","disabled")=="disabled")return plan;
+    auto& decisions=plan.decisions;
+    bool think=mission.get("provider.decisions","disabled")!="disabled";
+    if(mission.get("provider.perception","disabled")=="disabled"){
+        content::check(!think,mission.id+" decisions require perception");
+        return plan;
+    }
     plan.enabled=true;
     auto option=[&](std::string key){
         auto v=mission.get(key,"false");
@@ -77,6 +108,22 @@ template<class Cast> Plan compilePlan(const content::Catalog& c,const content::R
     };
     select("provider.perception");
     for(auto& [k,v]:mission.values)if(k.starts_with("perception."))select(k);
+    auto behaviour=[&](std::string key){
+        auto& r=c.link(mission,key,"decisions");
+        for(size_t i=0;i<decisions.profiles.size();++i)if(decisions.profiles[i].id==r.id)return int(i);
+        decisions.profiles.push_back(compileBehaviour(r));
+        return int(decisions.profiles.size()-1);
+    };
+    if(think){
+        behaviour("provider.decisions");
+        decisions.script=option("script_decisions");
+        if(mission.values.contains("round_respawn_ticks")){
+            content::check(mission.get("network_slots").empty() && !option("campaign_slots"),
+                           mission.id+" automatic round reset requires a local training mission");
+            decisions.respawn=mission.integer("round_respawn_ticks",0,60000);
+        }
+        for(auto& [k,v]:mission.values)if(k.starts_with("decisions."))behaviour(k);
+    }
     for(auto& actor:roster){
         auto id=std::to_string(actor.id);
         int team=int(actor.subject)+1;
@@ -86,6 +133,12 @@ template<class Cast> Plan compilePlan(const content::Catalog& c,const content::R
         int index=0;
         for(auto key:{"perception.role."+role,"perception.group."+std::to_string(group),"perception.actor."+id})
             if(mission.values.contains(key))index=select(key);
+        if(think){
+            int profile=0;
+            for(auto key:{"decisions.role."+role,"decisions.group."+std::to_string(group),"decisions.actor."+id})
+                if(mission.values.contains(key))profile=behaviour(key);
+            decisions.assignment.push_back(profile);
+        }
         plan.ids.push_back(int(actor.id));
         plan.assignment.push_back(index);plan.teams.push_back(team);plan.groups.push_back(group);
     }

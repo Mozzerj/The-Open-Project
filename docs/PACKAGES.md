@@ -1611,3 +1611,96 @@ Queries return copies and never supply a live target handle. The authority
 runs the physical checks. Custom algorithms can consume estimates in mission
 scripts, and authored profiles can change the six responses. Arbitrary
 replacement of native query code is outside this implementation.
+
+## C10 individual combat decisions
+
+**Play → Sandbox - Combat** starts a local training round with two opposing
+guards, raised obstacles and the normal Sandbox loadout. The player is on the
+friendly side. A downed participant starts a three-second countdown to a
+whole-round reset. For inspection highlight the mission in Play and press
+**P**. In preview use the perception action (default **F4**) to cycle the
+observers. Noclip is available through the existing binding. The overlay shows
+the current task, reason, stress, engagement and protection scores. Negative
+scores mark ineligible actions. The point markers are remembered estimates.
+
+An absent or disabled provider.decisions preserves existing behaviour. Enable
+perception and link a decisions record to opt in. The profile, actor and
+group links use the public package catalog. A complete mod example follows.
+
+```json
+{
+  "id":"watch", "version":"1", "requires":{"core":"1"},
+  "definitions":{
+    "sentry":{"preset":"core.infantry_decisions","control":"directed",
+              "engagement":"hold","allow_pursuit":false,"weight.observe":1.2},
+    "test":{"preset":"core.grid","name":"Sentry test",
+            "provider.decisions":"core.infantry_decisions",
+            "decisions.role.guard":"watch.sentry",
+            "script_decisions":true,"inspect_perception":true}
+  }
+}
+```
+
+### Policy selection
+
+The mission, decisions.role.guard, decisions.group.7 and decisions.actor.2
+apply in increasing order of specificity. Use group.2 to assign actor 2 to
+group 7. Declare extra profiles with decisions.choice.NAME. Stock examples
+include core.reserve_decisions, core.veteran_decisions and core.civilian_decisions.
+A mission may set round_respawn_ticks only for local training without network
+or campaign slots. Zero disables automatic reset. This resets everyone together.
+
+| Control | Behaviour |
+| --- | --- |
+| directed | Follow authored routes and permit configured interruptions |
+| autonomous | Score independent actions within permissions and the movement leash |
+| strict | Preserve route commands and prohibit independent position changes |
+| scripted | Run requested eligible actions or wait for mission commands |
+| passive | Initiate no actions. Explicit route controls remain available |
+
+Use engagement values never, hold, return, identified or custom. Hold and
+custom require script authorisation. Return uses a recent passing-round cue
+as a danger signal. It cannot attribute the shot to an individual. All modes
+require fresh direct visual identification for a new trigger request. A
+contact report, sound or stale position alone cannot authorise a shot.
+
+The core profile is the field reference. Decision intervals, reaction,
+freshness, firing cadence and deadlines use 100 Hz ticks. Distances are in
+metres, turn speed in radians per second and aim tolerance in radians.
+Personality parameters accept 0–1. Set weight.ACTION from 0 to 10, with 0
+disabling selection of that action. Physical eligibility takes priority over
+scores. The previous eligible task receives switch_margin to avoid oscillation.
+Protection is crouching with a local lateral cover check. Investigation and
+pursuit are short direct movements using physical controls. Neither supplies
+long-distance pathfinding.
+
+### Mission scripting
+
+Enable script_decisions to use these authority calls. To read C09 stimuli and
+contacts also enable script_perception. Select a roster ID, independent of the
+inventory host ID. For example, from an existing mission module:
+
+```js
+mission.onStart(() => {
+  mission.selectDecisions(2, "watch.sentry");
+  mission.commandAI(2, "authorise");
+  mission.scoreAI(2, "observe", state => state.stress * 0.4);
+});
+```
+
+- mission.decision(id) returns a copy of the task, reason, revision, profile,
+  stress and last evaluated scores.
+- mission.scoreAI evaluates the supplied function on demand and retains its
+  finite adjustment from −10 to 10. Invoke again from a mission event or
+  timer to change it. This avoids running JavaScript on every simulation step.
+- mission.commandAI accepts duty, observe, investigate, protect, reload and
+  engage. A request remains selected until replaced or cancelled. An ineligible
+  request waits and reports a restriction. Pause and resume use "pause" and
+  "resume". "cancel" clears the request and firing release. "authorise" and
+  "withhold" control the release used in hold and custom.
+- mission.selectDecisions switches to a declared profile and clears adjustments,
+  requested task and firing release. Connected human controls retain precedence.
+
+The decision snapshot is private to the simulation authority. It uses the
+existing save and replay paths. This API supplies scoring and action requests.
+It does not expose a hidden target reference or bypass shared weapon handling.

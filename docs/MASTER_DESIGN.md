@@ -350,6 +350,14 @@ Expose inputs early enough to replace the default calculation. A final list of a
 
 **C09 agreed scope.** Give each observer separate evidence, recognition, ageing estimates and delayed reports. Use physical sight, equipment and gameplay sound events on the shared authority. Keep scheduling independent of the camera. Apply the same public stage profiles to official and community missions. Local preview can inspect reasoning. Hidden knowledge stays off the wire. See [current contracts and limits](PACKAGES.md#c09-perception).
 
+**C10 agreed scope.** Individual infantry select eligible actions through
+event-driven utility scoring, with variable reaction time, stress and recovery,
+configurable initiative, order restrictions and physical weapon handling.
+Use the existing action interfaces for movement, aim, loading and firing.
+Offer a separate Sandbox combat mission for repeated encounters. Keep this
+layer independent of future squad planning. See [contracts and current
+limits](PACKAGES.md#c10-individual-combat-decisions).
+
 ### 9.2 Reliable orders
 
 Default to directed tasks. Autonomous AI chooses goals within policy. Directed AI chooses how to reach an assigned goal. Strict AI follows the specified instructions and reports blockers. Scripted AI takes its steps from mission logic. Passive AI initiates no independent tasks. Allow per-task changes. Human players retain direct control.
