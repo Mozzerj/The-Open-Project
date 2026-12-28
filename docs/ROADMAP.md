@@ -45,6 +45,41 @@ Work down the table. Each milestone builds on the verified result above it. A fi
 3. Eliminate wasted work before tuning loops or adding threads. Compare simple and optimised paths on the same accepted inputs. Reject speedups that hide work, weaken permissions or change outcomes. Record a reason for any retained regression.
 4. Run focused checks, then the shared Meridia scenario and the applicable scale tests. Update the handover with the revision, evidence, unresolved failures and next owner. Keep verification pending where the target machine is unavailable.
 
+## SAR03 Helicopter interiors and instruments
+
+[Approved scope](MASTER_DESIGN.md#76-aircraft) · [Evidence and open work](HANDOVER.md).
+Use Meridia / Rescue Flight for the baseline and repeat the checks with a
+renamed mod variant. The rows describe planned work in order.
+
+| Stages | Work and verification |
+| --- | --- |
+| 01–05 | Audit cameras, geometry and sight lines at all six seats. |
+| 06–10 | Capture comparable cockpit, external and distant fleet costs. |
+| 11–15 | Define shared public interior records and validate references. |
+| 16–20 | Correct cabin collision, door travel and rear access. |
+| 21–25 | Check seat entry, exit, eye positions and head clearance. |
+| 26–30 | Fit replaceable interior geometry and verify model-free anchors. |
+| 31–35 | Animate cyclic, collective and pedals under each control method. |
+| 36–40 | Expose authorised readings with units, validity and source identity. |
+| 41–45 | Validate instrument definitions, limits and failure dependencies. |
+| 46–50 | Exercise reusable analogue needles, scales and lamps. |
+| 51–55 | Batch digital instruments and measure cached updates. |
+| 56–60 | Check attitude, heading, speed, altitude and climb indications. |
+| 61–65 | Display actual rotor, power, fuel, engine and assist state. |
+| 66–70 | Verify map position, zoom, orientation and information permissions. |
+| 71–75 | Verify drift, surface clearance and hover target cues over uneven ground. |
+| 76–80 | Test supply loss, restoration, night lighting and dimming. |
+| 81–85 | Check switches, cursor, bindings and return to flight input. |
+| 86–90 | Exercise sensor and display failures, warnings and acknowledgement. |
+| 91–95 | Export Creator presets and compare stock and mod behaviour. |
+| 96–100 | Profile, optimise, run regressions and document manual checks and limits. |
+
+Proposed incremental targets for one active cockpit are below 0.10 ms CPU,
+0.30 ms GPU, 16 MiB display memory and 15 additional draw calls. Aim for
+zero steady-state allocations and no dedicated-server rendering. Report
+measured costs separately and check equal simulation outcomes with panels
+visible, hidden and disabled by presentation settings.
+
 ## Performance contract
 
 Use the workload counts in [§2](MASTER_DESIGN.md#2-performance-and-scale) without imposing population caps. Freeze the profile, view distance, seed, commands, package lock and test duration for each comparison. Include cold start, steady motion, bursts, late join and sustained travel. Compare solo, host plus player, remote client and dedicated roles where applicable.

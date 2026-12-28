@@ -1,5 +1,15 @@
 # Development handover · 28 December 2026
 
+**SAR03 · Design approved, implementation pending.** All eight B decisions
+are recorded in [§7.6](MASTER_DESIGN.md#76-aircraft) and the
+[100-stage roadmap](ROADMAP.md#sar03-helicopter-interiors-and-instruments).
+At baseline 51850ca, H-45 seat anchors 2–5 fall inside the solid body1 box.
+Recheck all six views and resolve rear clearance before fitting panels.
+Verify the map altitude reference and distinguish surface clearance from
+world height. The current powertrain has shared temperature and spool
+state. Use individual engine availability without fabricating separate
+temperature or RPM readings. SAR02 Windows and physical HOTAS checks remain open.
+
 **SAR02 · Mouse flight and HOTAS.** [Setup and bindings](PACKAGES.md#meridia--rescue-flight).
 The local H-45 now uses Arma-style defaults. Shift starts and raises
 collective, Z lowers, Alt looks around, X holds hover, Numpad Enter changes

@@ -314,6 +314,33 @@ mission constraints. Expose axis calibration, live graphs, per-device
 bindings and separate contexts in Settings. Resolve local hardware before
 simulation and retain shared public actions for official and mod packages.
 
+**SAR03 · Approved interiors and instruments.** Use the H-45 as the first
+example of shared vehicle components. Follow the [delivery order](ROADMAP.md#sar03-helicopter-interiors-and-instruments).
+
+1. Provide a complete simplified cabin with replaceable geometry. Keep seat
+   viewpoints, clearance, interaction and collision independent of artwork.
+   Animate cyclic, collective and pedals from actual control positions.
+2. Fit three multifunction displays for primary flight, aircraft systems and
+   navigation. Include low-speed hover guidance. Support analogue gauges
+   through the same public instrument definitions.
+3. Provide physical switch interactions, an optional mouse cursor and
+   rebindable keyboard and HOTAS equivalents. All request the same authorised
+   actions. Preserve simple startup and mouse flight when the cursor is off.
+4. Show terrain, roads, waypoints and authorised mission information on a
+   moving map. Enforce station and mission permissions.
+5. Use simple battery, generator and supply connections. Allow display and
+   sensor damage, warnings, acknowledgement and adjustable panel and cabin
+   lighting. Show unavailable readings explicitly. Never invent telemetry.
+6. Use physical doors, direct access to adjacent seats and an accessible
+   rear cabin. Apply shared access checks to human and AI characters.
+7. Configure units per instrument. Default to knots, feet and feet per minute.
+8. Default to the physical instruments. Allow missions to enable a simplified HUD.
+
+Creator presets and mods share the same validated sources, units, anchors,
+ranges, warning limits, permissions, power links and refresh policies.
+Keep supply and sensor state in simulation. Cache presentation work and
+use §11.3 for actual camera feeds. Visibility cannot change the readings.
+
 **SAR01 implementation scope.** The first local flight uses a conventional
 main and tail rotor, shared rigid body and package-defined powertrain.
 The [flight guide](PACKAGES.md#meridia--rescue-flight) covers the temporary
