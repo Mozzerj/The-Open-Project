@@ -1229,8 +1229,14 @@
       "kind": "resource",
       "path": "maps/meridia.map"
     },
+    "rescue_airframe": {
+      "kind": "model",
+      "source": "vehicles/rescue.glb",
+      "lod": "manual"
+    },
     "h45": {
       "kind": "vehicle",
+      "model": "core.rescue_airframe",
       "motion": "rotorcraft",
       "name": "H-45 Rescue",
       "part.battery.type": "battery",
@@ -1570,7 +1576,7 @@
       "flight.radius_m": 5.4,
       "flight.tail_radius_m": 0.59,
       "flight.tail_ratio": 8,
-      "flight.blades": 5,
+      "flight.blades": 4,
       "flight.tail_blades": 4,
       "flight.inertia_kgm2": 1550,
       "flight.thrust_n": 53000,

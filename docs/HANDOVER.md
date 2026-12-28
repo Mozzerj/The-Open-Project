@@ -1,5 +1,22 @@
 # Development handover · 28 December 2026
 
+**Meridia rescue placeholder · 28 December 2026.** The H-45 now uses an
+original [editable airframe](../assets/README.md#rescue-airframe) with
+EC 135 styling via the public GLB path. The third-party model below
+remains excluded. Four main blades instead of five also change the
+blade sweep count. Kept flight tuning, collision boxes, the four-blade
+tail rotor, six seats, controls, door travel and live displays. The
+tail shroud is visual only. Windows are open apertures.
+
+Linux package, Creator, flight and staged Meridia checks passed, including
+opening the door, entry, cockpit controls, takeoff and forward flight.
+OpenGL software captures checked the exterior and seated view. In the
+rotorcraft geometry test with the flight model loaded, near and far draws
+contain 2,936 and 712 triangles excluding occupants and dynamic display
+pages. GCC -O1 CPU expansion over 10,000 iterations measured about 53 and
+10 microseconds versus 15 and 5 with the four-blade box fallback on this
+host. These are mesh expansion timings only. Windows Vulkan is pending.
+
 **EC 135 selection · hold for adaptation.** Keep the H-45 playable. The
 owner selected [GRIP420’s EC 135](https://sketchfab.com/3d-models/ec-135-ec30f802c6ac43a8843948fbadb674d2).
 The listing and embedded [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

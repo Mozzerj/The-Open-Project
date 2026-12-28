@@ -11,6 +11,19 @@ presentation meshes. The terrain colour array supplies material layers.
 Headless loads still need the survey when a world uses it. Preserve the
 relative folders when copying a standalone package.
 
+## Rescue airframe
+
+The H-45 uses `core.rescue_airframe` in package.json. The editable
+`vehicles/rescue.glb` is original placeholder art for The Open Project.
+No geometry, materials, decals or animation were taken from the reviewed
+EC 135 download. The GLB uses metres, Y up and forward along +Z.
+
+To replace it, assign your model ID to the vehicle's `model` field.
+Use `body` and `distant` for the two exterior meshes, `cabin` for the
+near interior and `seat` for one seat relative to its eye anchor.
+The vehicle supplies the four sliding panels, controls, live displays
+and spinning blades. Leave their travel and the windows clear.
+
 # Terrain colour maps
 
 Eight existing Poly Haven colour textures under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
