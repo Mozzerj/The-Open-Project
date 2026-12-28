@@ -23,7 +23,7 @@ class Distribution(unittest.TestCase):
             for path in ("assets", "tools/templates", "docs/authoring/sandbox"):
                 shutil.copytree(ROOT / path, root / path)
             for path in ("tools/portable.json", "tools/Creator.html", "docs/PACKAGES.md",
-                         "third_party/cgltf/LICENSE.txt", "third_party/meshoptimizer/LICENSE.md", "third_party/quickjs-LICENSE.txt"):
+                         "third_party/recast-1.6.0.zip", "third_party/cgltf/LICENSE.txt", "third_party/meshoptimizer/LICENSE.md", "third_party/quickjs-LICENSE.txt"):
                 (root / path).parent.mkdir(parents=True,exist_ok=True)
                 shutil.copyfile(ROOT / path, root / path)
             for path in ("assets/Packages/bothnia/bothnia.map", "build/jolt-5.3.0/LICENSE",
@@ -37,7 +37,13 @@ class Distribution(unittest.TestCase):
             dll = build / "lan/x64-windows/bin/GameNetworkingSockets.dll"
             dll.parent.mkdir()
             dll.touch()
-            package_game.package(root)
+            with self.assertRaisesRegex(FileNotFoundError, "SDL3"):
+                package_game.package(root)
+            (dll.parent / "SDL3.dll").touch()
+            with patch.object(package_game.subprocess, "run") as prepare:
+                package_game.package(root)
+                self.assertEqual(prepare.call_args.args[0][-1], "--prepare-navigation")
+            self.assertTrue((game / "SDL3.dll").is_file())
             self.assertEqual((game / "assets/default-background.txt").read_text().strip(), "bothnia.convoy")
             # Inspect the live temporary tree before the launcher removes it.
             for mode in ("preview", "benchmark"):
@@ -60,7 +66,9 @@ class Distribution(unittest.TestCase):
             for path in private:
                 (game / path).parent.mkdir(exist_ok=True)
                 (game / path).write_text("keep")
-            package_game.package(root)
+            with patch.object(package_game.subprocess, "run") as prepare:
+                package_game.package(root)
+                self.assertEqual(prepare.call_args.args[0][-1], "--prepare-navigation")
             with zipfile.ZipFile(build / "TheOpenProject.zip") as archive:
                 self.assertIsNone(archive.testzip())
                 for path in private:

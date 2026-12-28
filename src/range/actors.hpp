@@ -15,7 +15,7 @@ namespace top::range::infantry {
 constexpr PersistentId patrolId=1, guardId=2, casualtyId=3;
 struct Placement {
     PersistentId id;
-    Role role;
+    Role role=Role::patrol;
     Subject subject;
     Path path=defaultPath(role);
     int issue=0;

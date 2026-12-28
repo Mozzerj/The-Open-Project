@@ -305,6 +305,15 @@ public vehicle assembly, mission and control paths for stock and mods.
 6. Use a temporary pad at an existing Meridia airfield for the first
    playable flight and repeatable headless tests for physics validation.
 
+**SAR02 · Approved controls.** Default to relative mouse cyclic with
+virtual stick and camera-only alternatives. Support simultaneous flight
+sticks, gamepads, throttle quadrants and pedals. Require smooth pickup of
+the collective. Offer instant, release and reset trim. Auto-hover works
+through ordinary flight controls within equipment, damage, power and
+mission constraints. Expose axis calibration, live graphs, per-device
+bindings and separate contexts in Settings. Resolve local hardware before
+simulation and retain shared public actions for official and mod packages.
+
 **SAR01 implementation scope.** The first local flight uses a conventional
 main and tail rotor, shared rigid body and package-defined powertrain.
 The [flight guide](PACKAGES.md#meridia--rescue-flight) covers the temporary

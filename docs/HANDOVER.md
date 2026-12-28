@@ -1,8 +1,41 @@
 # Development handover · 28 December 2026
 
-**Controls policy.** Use Arma 3 defaults subject to agreed exceptions and
-preserve custom bindings. This policy update leaves the current SAR01
-bindings unchanged pending SAR02 design review.
+**SAR02 · Mouse flight and HOTAS.** [Setup and bindings](PACKAGES.md#meridia--rescue-flight).
+The local H-45 now uses Arma-style defaults. Shift starts and raises
+collective, Z lowers, Alt looks around, X holds hover, Numpad Enter changes
+view. Existing J remains available. Settings → Controls → Flight / HOTAS
+stages assignments per device. Choose Done then Apply.
+
+* 01–20 — Baseline, SDL3 joystick probe and player-only build integration,
+  public analogue channels and connection handling.
+* 21–40 — Multiple devices, calibration, curves, flight context 32,
+  gesture migration and separate helicopter defaults.
+* 41–60 — Fixed-tick relative and virtual cyclic, camera-only mode,
+  keyboard and physical lever paths, pedals, buttons and hats.
+* 61–80 — Collective pickup, trim, assist permissions, low-speed hover
+  using the flight model, calibration panel, curve and raw input display.
+* 81–100 — Profile import, export and upgrade, mission restrictions,
+  virtual device, package, flight, network and distribution regressions.
+  The Windows syntax check also found a default-initialised character
+  placement reading its role before assignment. Default it to patrol.
+
+Linux EPYC 9V74 proxy, GCC -O2, baseline 4e558f9a. With 100 synthetic
+hold bindings, 200,000 polls and one event every ten polls, three paired
+runs averaged 0.18–0.28 µs per update before and 0.19–0.31 µs after.
+The shared host cannot distinguish a small regression. SDL 3.2.28 with
+a virtual flight stick and gamepad, four axes, one hat and one button,
+10,000 samples per run, gave 0.50–0.86 µs median and 0.52–0.99 µs p95
+across three runs. This measures warmed input polling and mapping only.
+The 100-aircraft physics test measured 0.742 ms median, 0.896 ms p95.
+The still-air hover test started with a diagonal drift and finished
+within 5 cm after 16 seconds. The staged mission checked startup, climb,
+free look, mouse cyclic, forward travel and shutdown by interaction.
+
+Windows x64 Clang syntax passed with Vulkan, SDL and networking enabled.
+Verify MSVC build, settings interaction and axis directions on the physical
+T.Flight HOTAS X. Hardware mapping is manual. Identical devices without
+serials can depend on connection order. Check gusts, payload extremes and
+pilot feel. Flight remains local. Network tests cover existing LAN modes.
 
 **SAR01 · Local rescue flight.** [Controls and creator contract](PACKAGES.md#meridia--rescue-flight).
 Play → Meridia / Rescue Flight. The H-45 uses the vehicle compiler, crew

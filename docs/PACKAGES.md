@@ -13,14 +13,72 @@ assets/package.json is absent. Keep all of its referenced resources beside it.
 
 ## Meridia / Rescue Flight
 
-Choose Play → Meridia / Rescue Flight. Face the H-45, use Space on Drive
-and press J once. Wait about 10–11 seconds. C changes the view. Hold R
-for roughly 1.7 seconds then use short taps to lift off. F lowers collective.
-Releasing either key holds the setting. W/S pitch, A/D bank and Q/E yaw.
-Use small inputs. Level the aircraft and arrest drift before lowering it.
-T toggles pedal compensation, B toggles onboard stabilisation and J
-shuts down. Change bindings under Settings → Controls. The flight context
-uses mask 32 alongside the vehicle context 4.
+Choose Play → Meridia / Rescue Flight. Face the H-45 and use Space on
+Drive. Tap Left Shift briefly to start. Wait about 10–11 seconds before
+increasing collective. Holding Shift throughout startup also raises the
+lever. From minimum, hold for about 1.7 seconds then use short taps.
+Z lowers collective and releasing the keys holds the current position.
+
+| Default | Flight action |
+| --- | --- |
+| Mouse or W/S and A/D | Cyclic pitch and roll |
+| Q/E | Left and right pedals |
+| Alt held | Free look with mouse |
+| Arrows / Home | Look around / centre view |
+| Numpad Enter | External camera |
+| X | Engage or cancel auto-hover |
+| U / hold V / Ctrl+U | Capture cyclic trim / capture on release / clear trim |
+| T / B | Toggle automatic pedal compensation / onboard stabilisation |
+| J | Alternate engine toggle |
+
+Scroll the interactions to Shut down engines and press Space. In flight
+X captures the current position at low speed with power and stabilisation
+available. Use X again to resume manual collective. Significant cyclic
+input, keyboard collective, force trim or loss of required systems also
+disengages hover. Check for drift in wind. After trimming, return a physical
+stick to centre before making another input.
+
+### Mouse, HOTAS and gamepad setup
+
+Under Settings → Controls use the category button to cycle through the
+contexts. Open Flight / HOTAS. Relative mode recentres the virtual cyclic
+at the selected return rate. Virtual stick holds the deflection. Camera only
+leaves the mouse for looking around. Adjust horizontal and vertical gain
+independently. The default gain is 0.003 per mouse count.
+
+1. Select a device and an action. Move a control and watch the input list.
+2. Select the corresponding axis, button or hat direction. The graph shows
+   the calibrated curve and current position before temporal filtering.
+3. For a T.Flight HOTAS X, use stick X for cyclic roll and Y for cyclic
+   pitch. Invert pitch if pushing forward gives a negative value. Bind
+   twist or rocker to pedals. Bind the throttle to collective and check
+   the endpoints read 0 at minimum and 1 at maximum. Use camera-only
+   mouse mode if you fly entirely with the stick.
+4. Set binding for each change, then Done → Apply. Use Clear binding before
+   reassigning a control. Only one collective is active. Import and Export
+   include device mappings and calibration in the controls file.
+
+Minimum, centre and maximum use normalised hardware values from -1 to 1.
+Dead zone and saturation are fractions. Curve ranges from linear (0) to
+cubic (1). Filter sets smoothing time in seconds (0 disables smoothing).
+The physical lever takes over when it meets or crosses the current position.
+Reconnect or use Shift/Z to return to this pickup behaviour. On disconnect,
+collective holds and directional input from the device releases. Identical
+devices without serials may need checking if connection order changes.
+
+### Authoring flight controls
+
+Flight uses context mask 32, separate from ground vehicles (4). Include
+both bits for shared actions. A public `controls` record can declare, for
+example, `"axis.longitudinal":"pitch"` or `"bind.station_hover":"hover Ctrl+H press 32"`.
+Use an unused binding when adding a second action. Axis endpoints are
+`pitch`, `roll`, `pedals`, `collective`, `look_x` and `look_y`. Keep the
+record ID and field names stable for player profiles. Physical device IDs
+stay local. The H-45 shows how to set `flight.collective_rate` in full travels
+per second, `flight.hover_speed_mps` for engagement and `flight.hover_gain`
+for the position controller. Aircraft and missions can restrict
+`flight.allow_hover`, `flight.allow_auto_pedal`, `flight.allow_sas` and
+`flight.allow_trim`. Either side can disable a capability.
 
 ### Creating a helicopter
 

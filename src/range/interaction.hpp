@@ -15,7 +15,7 @@ enum class Action : std::uint8_t {
     swing,shut,lowerStep,raiseStep,openHatch,closeHatch,climbIn,climbOut,
     commander,gunner,standUp,openShield,closeShield,requestDrive,grantDrive,takeDrive,
     inspectVehicle,patch,fieldRepair,rebuild,putOut,refuel,recharge,resupply,foam,
-    stopWork,takeCable,hook,attachAnchor,reel,payOut,unhook,towBar,secureLoad,releaseLoad,configure,count
+    stopWork,takeCable,hook,attachAnchor,reel,payOut,unhook,towBar,secureLoad,releaseLoad,configure,stopEngine,count
 };
 struct Target {
     int host{};

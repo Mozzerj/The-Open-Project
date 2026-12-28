@@ -1077,7 +1077,8 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
 }
 static void controls(const World& w,Truck& v,DriveInput& in) {
     if(v.spec().aircraft){
-        if(in.ignition){if(v.running)v.running=false;else v.startEngine();}
+        if(in.stopEngine)v.running=false;
+        else if(in.ignition){if(v.running)v.running=false;else v.startEngine();}
         if(!v.engineAvailable())v.running=false;
         if(in.camera && w.externalCamera)v.external=!v.external;
         v.park=false;

@@ -138,6 +138,14 @@ if __name__ == "__main__":
     run(build("disclosure", "tests/acceptance/disclosure.cpp"))
     run(build("models", "tests/models.cpp"))
     run(build("content", "tests/content.cpp"))
+    # Player builds already supply SDL3. Headless-only builders can still
+    # verify bindings, calibration and takeover without loading device code.
+    sdl = out / "lan/x64-windows"
+    if windows and (sdl / "lib/SDL3.lib").is_file():
+        os.environ["PATH"] = str(sdl / "bin") + os.pathsep + os.environ["PATH"]
+        run(build("flight_input", "tests/flight_input.cpp", "/DTOP_SDL", f"/I{sdl / 'include'}", sdl / "lib/SDL3.lib"))
+    else:
+        run(build("flight_input", "tests/flight_input.cpp"))
     run(build("rotorcraft", "tests/rotorcraft.cpp"))
     run(build("deathmatch", "tests/deathmatch.cpp"))
     run(build("navigation", "tests/navigation.cpp"))

@@ -28,6 +28,11 @@ bool manualSave=false;
 bool cycleObserver=false,showScores=false;
 bool reloadPreview=false,allowFlight=false,scriptPreview=false;
 FreeCamera flight;
+bind::Pickup leverPickup;
+// Independent held levels prevent a late release after focus loss from
+// commanding the opposite direction or cancelling the other device.
+struct FlightLevels {bool up{},down{},left{},right{};};
+FlightLevels keyboardLevels,deviceLevels;
 bool running=true, focused=false, captured=false, restart=true;
 
 bool fullscreen=true,metrics=false;
@@ -65,7 +70,10 @@ void require(bool ok,const char* operation) {
 
 void capture(HWND window,bool enabled) {
     bool cancel=controls.cancelWork || controls.spaceHeld || inventoryMenu.open || inventoryMenu.selector.busy;
-    controls={};showScores=false;
+    controls={};showScores=false;leverPickup={};keyboardLevels=deviceLevels={};
+#ifdef TOP_SDL
+    bind::hardware.dirty=true;
+#endif
     bind::profile.clear();oneRound=combatPace=slowWalk=false;
     controls.cancelWork=cancel;
     inventoryMenu={};
@@ -92,7 +100,8 @@ void closeInventory() {
     SetCursor(nullptr);
 }
 
-void action(HWND window,bind::Op op,bool down) {
+void action(HWND window,bind::Op op,bool down,bool device=false) {
+    auto& levels=device?deviceLevels:keyboardLevels;
     using O=bind::Op;
     auto set=[&](unsigned bit){if(down)controls.keys|=bit;else controls.keys&=~bit;};
     auto pulse=[&](unsigned bit){if(down)controls.keys|=bit;};
@@ -177,10 +186,19 @@ void action(HWND window,bind::Op op,bool down) {
         if(controls.spaceHeld)controls.fine+=delta;else if(!review)inventoryMenu.selector.wheel(delta);
         break;
     }
-    case O::collective_up:case O::collective_down:
-        controls.drive.collective+=(op==O::collective_up?1.f:-1.f)*(down?1.f:-1.f);break;
-    case O::pedal_left:case O::pedal_right:
-        controls.drive.pedal+=(op==O::pedal_right?1.f:-1.f)*(down?1.f:-1.f);break;
+    case O::collective_up:levels.up=down;break;
+    case O::collective_down:levels.down=down;break;
+    case O::pedal_left:levels.left=down;break;
+    case O::pedal_right:levels.right=down;break;
+    case O::hover:controls.drive.hover=true;break;
+    case O::set_trim:controls.drive.setTrim=true;break;
+    case O::force_trim:controls.drive.forceTrim=down;break;
+    case O::clear_trim:controls.drive.clearTrim=true;break;
+    case O::centre_view:controls.centreView=true;break;
+    case O::view_left:controls.viewLeft=down;break;
+    case O::view_right:controls.viewRight=down;break;
+    case O::view_up:controls.viewUp=down;break;
+    case O::view_down:controls.viewDown=down;break;
     case O::engine:controls.drive.ignition=true;break;
     case O::auto_pedal:controls.drive.trim=true;break;
     case O::stability:controls.drive.sas=true;break;
@@ -223,7 +241,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
         return 0;
     }
     if(msg==WM_SYSKEYDOWN && key==VK_F4)return DefWindowProcW(window,msg,key,data);
-    if(int vk=bind::button(msg,key)) {
+    if(int vk=bind::button(msg,key,data)) {
         if(!captured && msg==WM_LBUTTONDOWN){capture(window,true);return 0;}
         if((msg==WM_KEYDOWN||msg==WM_SYSKEYDOWN) && (data&(1L<<30)))return 0;
         auto& map=bind::profile;
@@ -231,7 +249,7 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
         auto emit=[&](bind::Op op,bool state){action(window,op,state);};
         auto now=GetTickCount64();
         map.event(vk,!bind::released(msg),now,emit);
-        if(vk>=bind::wheelUp)map.event(vk,false,now,emit);
+        if(vk==bind::wheelUp || vk==bind::wheelDown)map.event(vk,false,now,emit);
         return 0;
     }
     switch(msg) {
@@ -484,6 +502,10 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         UpdateWindow(window);
     }
     bind::profile.load(library.catalog);bind::profile.read();
+#ifdef TOP_SDL
+    if(std::any_of(mission.fleet.begin(),mission.fleet.end(),[](auto& entry){return bool(entry.config->aircraft);}))
+        bind::hardware.update();
+#endif
     focused=GetFocus()==window;
     capture(window,focused);
     Performance performance(interactiveCapture(shell::player,metrics));
@@ -541,7 +563,37 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         manualSave=false;
         const auto& avatar=simulation.player();
         playContext=avatar.seated?4:1;
-        if(avatar.seated && simulation.currentVehicle() && simulation.currentVehicle()->spec().aircraft)playContext|=32;
+        auto aircraft=avatar.seated?simulation.currentVehicle():nullptr;
+        if(aircraft && aircraft->spec().aircraft && aircraft->driving.owner==Store::player)playContext=32;
+        bool wasFlying=controls.pilotMouse;
+        controls.pilotMouse=playContext==32 && captured && !inventoryMenu.open && !flight.active;
+        bind::Axes axes;
+        if(controls.pilotMouse){
+#ifdef TOP_SDL
+            axes=bind::hardware.sample(bind::profile,std::chrono::duration<float>(now-last).count(),
+                [&](bind::Op op,bool down){action(window,op,down,true);});
+#endif
+            controls.drive.collective=float(keyboardLevels.up || deviceLevels.up)-float(keyboardLevels.down || deviceLevels.down);
+            controls.drive.pedal=float(keyboardLevels.right || deviceLevels.right)-float(keyboardLevels.left || deviceLevels.left);
+            auto& rotor=aircraft->rotor;
+            controls.drive.lever=leverPickup.sample(axes.leverSource,axes.values[bind::collectiveAxis],
+                rotor.collective,controls.drive.collective!=0 || rotor.hover);
+            controls.lookHorizontal=axes.values[bind::lookX]+controls.viewRight-controls.viewLeft;
+            controls.lookVertical=axes.values[bind::lookY]+controls.viewUp-controls.viewDown;
+        }else{
+#ifdef TOP_SDL
+            if(wasFlying)bind::hardware.release([&](bind::Op op,bool down){action(window,op,down,true);});
+#else
+            (void)wasFlying;
+#endif
+            keyboardLevels=deviceLevels={};
+            controls.drive.collective=controls.drive.pedal=0;
+            leverPickup={};controls.drive.lever=-1;
+            controls.lookHorizontal=controls.lookVertical=0;
+        }
+        controls.drive.throttle=axes.values[bind::pitchAxis];
+        controls.drive.steer=axes.values[bind::rollAxis];
+        controls.stickYaw=axes.values[bind::pedalAxis];
         if(avatar.occupied() || avatar.boarding.portal>=0 || inventoryMenu.selector.busy) playContext|=16;
         bind::profile.poll(GetTickCount64(),[&](bind::Op op,bool state){action(window,op,state);});
         bool pending=simulation.actors().pending;

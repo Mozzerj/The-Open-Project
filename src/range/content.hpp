@@ -504,7 +504,21 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
         a->vortex=value("vortex_loss",0,.95f);a->autorotate=value("freewheel_gain",0,2);
         a->assist=value("stability",0,20);a->damping=value("rate_damping",0,10);
         a->drag={value("side_m2",0,100),value("vertical_m2",0,100),value("forward_m2",0,100)};
-        a->trim=toggle("flight.auto_pedal",true);a->sas=toggle("flight.sas",true);
+        auto permitted=[&](const std::string& key,bool fallback){
+            auto name="flight."+key;
+            auto flag=mission?mission->get(name,"true"):"true";
+            check(flag=="true" || flag=="false",r.id+" invalid mission "+name);
+            return toggle(name,fallback) && flag=="true";
+        };
+        a->allowHover=permitted("allow_hover",false);
+        a->allowTrim=permitted("allow_trim",true);
+        a->allowPedal=permitted("allow_auto_pedal",true);
+        a->allowSas=permitted("allow_sas",true);
+        a->trim=toggle("flight.auto_pedal",true) && a->allowPedal;
+        a->sas=toggle("flight.sas",true) && a->allowSas;
+        if(r.values.contains("flight.collective_rate"))a->collectiveRate=value("collective_rate",.01f,3);
+        if(r.values.contains("flight.hover_speed_mps"))a->hoverSpeed=value("hover_speed_mps",.1f,30);
+        if(r.values.contains("flight.hover_gain"))a->hoverGain=value("hover_gain",.01f,2);
         a->cargo={value("cargo_x",-s.halfWidth,s.halfWidth),value("cargo_y",-4,4),
                   value("cargo_z",-s.halfLength,s.halfLength)};
         s.aircraft=a;

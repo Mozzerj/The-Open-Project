@@ -14,20 +14,24 @@ int main(int argc,char**){
     Scene scene(m.layout,argc>1);m.prepare(scene);
     auto& w=scene.world;
     if(argc>1){
-        auto state=std::make_unique<RangeState>(nullptr,false);
+        auto state=std::make_unique<Simulation>(w,scene.collision);
         auto& s=*state;
-        s.initialise(w);
-        auto step=[&](Input cmd={}){if(!s.tick(w,scene.collision,cmd))throw std::runtime_error("tick rejected");};
+        auto step=[&](Input cmd={}){
+            if(!s.pump(std::chrono::milliseconds(10),cmd))throw std::runtime_error("tick rejected");
+        };
         for(int i=0;i<50;++i)step();
-        auto hit=s.interactionHit(w,scene.collision);
-        auto& v=s.vehicles.truck;
-        auto options=vehicleOptions(v,s.objects,s.player,hit);
-        std::cout<<"pad "<<w.start.y<<" feet "<<s.player.feet.y<<" body "<<v.body.pose.o.y
+        auto focus=s.interactionFocus(false);
+        auto hit=focus.hit;
+        auto& v=*s.currentVehicle();
+        auto options=focus.choices;
+        std::cout<<"pad "<<w.start.y<<" feet "<<s.player().feet.y<<" body "<<v.body.pose.o.y
                  <<" contact "<<hit.vehiclePart<<" range "<<hit.distance<<std::endl;
         assert(options.index(Action::drive)>=0);
-        Input cmd;cmd.use={options.target,Action::drive,s.inventory.revision};step(cmd);
-        assert(s.player.seated && !v.running);
-        cmd={};cmd.drive.ignition=true;step(cmd);
+        Input cmd;cmd.use={options.target,Action::drive,s.inventory().revision};step(cmd);
+        assert(s.player().seated && !v.running);
+        cmd={};cmd.drive.collective=1;step(cmd);
+        assert(v.running);
+        cmd.drive.collective=-1;step(cmd);
         for(int i=0;i<1100;++i)step();
         assert(v.rpm>370 && v.running);
         cmd={};cmd.drive.collective=1;
@@ -35,11 +39,17 @@ int main(int argc,char**){
         for(int i=0;i<320;++i)step();
         std::cout<<"takeoff "<<v.body.pose.o.y-w.start.y<<" m, rpm "<<v.rpm<<std::endl;
         assert(v.body.pose.o.y>w.start.y+4 && v.body.pose.y.y>.9f);
-        cmd={};cmd.keys=forward;
+        cmd={};cmd.pilotMouse=true;cmd.freeLook=true;cmd.mx=80;
+        step(cmd);assert(s.player().seatLook>.1f);
+        cmd={};cmd.pilotMouse=true;cmd.my=-60;
+        step(cmd);assert(std::abs(s.player().seatLook)<.001f && v.rotor.pitch>0);
+        cmd.my=-5;
         for(int i=0;i<500;++i)step(cmd);
         std::cout<<"forward "<<v.body.pose.o.z-w.start.z<<" m, up "<<v.body.pose.y.y<<std::endl;
         assert(v.body.pose.o.z>w.start.z+5);
-        cmd={};cmd.drive.ignition=true;step(cmd);
+        auto stop=s.interactionFocus(false).choices;
+        assert(stop.index(Action::stopEngine)>=0);
+        cmd={};cmd.use={stop.target,Action::stopEngine,s.inventory().revision};step(cmd);
         assert(!v.running && v.rpm>300);
         return 0;
     }
@@ -56,10 +66,12 @@ int main(int argc,char**){
           "definitions":{"asset":{"preset":"core.h45","flight.spool_s":12,"flight.sas":false},
           "map":{"preset":"core.grid_world","vehicle":"sample.asset"},
           "play":{"preset":"core.grid","world":"sample.map","network_slots":"","network_roster":"",
-                  "campaign_slots":false,"actors":false,"casualty":false}}})";
+                  "campaign_slots":false,"actors":false,"casualty":false,"flight.allow_hover":false}}})";
         data::Library mod("assets/package.json",root,false,{},"sample.play");
         auto variant=mod.catalog.lookup("sample.asset","vehicle");
-        auto copy=data::vehicle(variant,false);
+        auto rule=mod.catalog.lookup("sample.play","mission");
+        auto copy=data::vehicle(variant,false,nullptr,&rule);
+        assert(!copy.aircraft->allowHover && a.allowHover);
         assert(copy.aircraft->spool==12 && !copy.aircraft->sas && copy.aircraft->rpm==a.rpm);
         variant.values["flight.main"]=variant.require("flight.tail");
         bool refused=false;
@@ -90,6 +102,19 @@ int main(int argc,char**){
     auto sink=v;sink.body.velocity.y=-12;
     for(int i=0;i<100;++i)flightLoads(sink,{},w,clear);
     assert(sink.rotor.vortex>.4f);
+    auto trimmed=v;
+    DriveInput hand;
+    hand.setTrim=true;hand.throttle=.2f;
+    flightLoads(trimmed,hand,w,clear);
+    assert(trimmed.rotor.centring && trimmed.rotor.trimPitch==.2f);
+    hand={};hand.forceTrim=true;hand.steer=.1f;
+    flightLoads(trimmed,hand,w,clear);
+    hand.forceTrim=false;
+    flightLoads(trimmed,hand,w,clear);
+    assert(trimmed.rotor.trimRoll==.1f);
+    hand={};hand.clearTrim=true;hand.lever=.43f;
+    flightLoads(trimmed,hand,w,clear);
+    assert(!trimmed.rotor.trimRoll && !trimmed.rotor.trimPitch && trimmed.rotor.collective==.43f);
     auto assisted=v;
     DriveInput toggles; toggles.sas=toggles.trim=true;
     flightLoads(assisted,toggles,w,clear);
@@ -105,6 +130,26 @@ int main(int argc,char**){
         auto& pose=rig.truck.body.pose;
         std::cout<<"touchdown "<<pose.o.y<<" up "<<pose.y.y<<std::endl;
         assert(std::abs(pose.o.y-12.17f)<.15f && pose.y.y>.98f);
+    }
+    {
+        VehiclePhysics rig;rig.enabled=true;
+        auto& car=rig.truck;car=v;car.body.pose.o.y=45;
+        car.body.velocity={1,0,-1};
+        DriveInput cmd;cmd.hover=true;
+        rig.step(w,cmd,{});
+        assert(car.rotor.hover);
+        for(int i=0;i<1600;i++)rig.step(w,{},{});
+        auto delta=car.body.pose.o-car.rotor.target;
+        std::cout<<"hover drift "<<delta.x<<" "<<delta.y<<" "<<delta.z<<" speed "<<car.speed()<<std::endl;
+        assert(car.rotor.hover && infantry::length(delta)<2 && car.speed()<1);
+        cmd={};cmd.steer=1;
+        rig.step(w,cmd,{});
+        assert(!car.rotor.hover);
+        cmd={};cmd.hover=true;
+        rig.step(w,cmd,{});
+        car.condition[a.stabiliser]=0;
+        rig.step(w,{},{});
+        assert(!car.rotor.hover);
     }
     for(int count:{1,6,12,30,100}){
         VehiclePhysics rig;

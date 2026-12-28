@@ -2,6 +2,7 @@
 // It uses replay.hpp to verify recorded commands against an independent simulation.
 #pragma once
 #include "replay.hpp"
+#include "controls.hpp"
 #include "../engine/persistence/campaign.hpp"
 #include "../engine/diagnostics/metrics.hpp"
 #ifdef TOP_NETWORK
@@ -28,6 +29,8 @@ class Simulation {
     SessionClock clock_;
     std::int64_t restored_{};
     std::unique_ptr<ReplayTape> tape_;
+    bind::MouseStick cyclic_;
+    bool looking_=false,forceHeld_=false;
 public:
 #ifdef TOP_NETWORK
     std::unique_ptr<lan::Session> network;
@@ -209,8 +212,30 @@ public:
                 if(state_.senses.data.roundDelay==1 && !state_.actors.frozen)input=Input{reset};
                 if(input.keys&reset) life_.restart();
                 if(tape_ && (input.keys&reset)) tape_->beforeReset(state_.actors,state_.health);
-                if(!state_.tick(world_,geometry_,input,orders)) return false;
-                if(tape_) tape_->record(input,state_,orders);
+                // Consume relative deltas once, decay at simulation frequency
+                // and record resolved controls so replay needs no input devices.
+                auto step=[&](Input& cmd){
+                    if(!state_.tick(world_,geometry_,cmd,orders))return false;
+                    if(tape_)tape_->record(cmd,state_,orders);
+                    return true;
+                };
+                if(input.pilotMouse){
+                    auto cmd=input;
+                    auto& pref=bind::profile.pilot.mouse;
+                    bool looking=input.freeLook || pref.mode==2;
+                    cyclic_.tick(pref,input.mx,input.my,looking);
+                    if(!looking){cmd.mx=cmd.my=0;cmd.centreView|=looking_;}
+                    looking_=looking;
+                    cmd.drive.throttle=std::clamp(cmd.drive.throttle+cyclic_.pitch,-1.f,1.f);
+                    cmd.drive.steer=std::clamp(cmd.drive.steer+cyclic_.roll,-1.f,1.f);
+                    if(cmd.drive.setTrim || cmd.drive.clearTrim || (forceHeld_ && !cmd.drive.forceTrim))cyclic_={};
+                    forceHeld_=cmd.drive.forceTrim;
+                    cmd.pilotMouse=false;
+                    if(!step(cmd))return false;
+                }else{
+                    cyclic_={};looking_=forceHeld_=false;
+                    if(!step(input))return false;
+                }
             }
             workStats.completedTick(beginTick);
             orders={};

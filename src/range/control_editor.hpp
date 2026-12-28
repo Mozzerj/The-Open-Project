@@ -1,11 +1,11 @@
 // Settings and the pause prompt use this Win32 binding editor. Only the input
 // adapter sees virtual keys. Preserve unmounted package overrides in the profile.
 #pragma once
-#include "controls.hpp"
+#include "flight_editor.hpp"
 namespace top::range::bind {
-inline int button(UINT msg,WPARAM key) {
+inline int button(UINT msg,WPARAM key,LPARAM data) {
     switch(msg) {
-    case WM_KEYDOWN:case WM_KEYUP:case WM_SYSKEYDOWN:case WM_SYSKEYUP:return int(key);
+    case WM_KEYDOWN:case WM_KEYUP:case WM_SYSKEYDOWN:case WM_SYSKEYUP:return key==VK_RETURN && (data&(1L<<24)) ? numEnter : int(key);
     case WM_LBUTTONDOWN:case WM_LBUTTONUP:return 1;
     case WM_RBUTTONDOWN:case WM_RBUTTONUP:return 2;
     case WM_MBUTTONDOWN:case WM_MBUTTONUP:return 4;
@@ -35,6 +35,13 @@ inline void editor(HWND parent) {
     auto gesture=btn(L"Trigger",220,412,90),del=btn(L"Clear",314,412,80);
     auto reset=btn(L"Default",398,412,86),all=btn(L"Reset all",488,412,100),delay=btn(L"",592,412,126);
     auto load=btn(L"Import",12,460,92),write=btn(L"Export",108,460,92);
+#ifdef TOP_SDL
+    auto devices=btn(L"Flight / HOTAS",216,460,142);
+#endif
+    auto category=btn(L"All actions",362,460,136);
+    constexpr int masks[]={0,1,2,4,32,8,16};
+    constexpr const wchar_t* groups[]={L"All actions",L"Infantry",L"Inventory",L"Ground vehicles",L"Helicopters",L"Camera",L"Interaction"};
+    unsigned group=0;
     auto apply=btn(L"Apply",506,460,100),cancel=btn(L"Cancel",610,460,108);
     EnableWindow(parent,FALSE);
     int index=0,slot=0,modifier=0;
@@ -46,6 +53,7 @@ inline void editor(HWND parent) {
         int selected=-1;
         for(int i=0;i<int(rows.size());i++) {
             auto& row=rows[i];
+            if(group && !(row.contexts&masks[group]))continue;
             std::string line=row.id;
             line.resize(std::max<size_t>(32,line.size()),' ');
             for(auto k:row.keys) {
@@ -74,7 +82,7 @@ inline void editor(HWND parent) {
         }
         if(msg.message==WM_SYSKEYDOWN && msg.wParam==VK_F4)break;
         auto target=msg.hwnd;
-        int vk=button(msg.message,msg.wParam);
+        int vk=button(msg.message,msg.wParam,msg.lParam);
         if(listening && vk) {
             if(!released(msg.message) && vk>=16 && vk<=18){modifier=vk;continue;}
             if(released(msg.message) && modifier!=vk) continue;
@@ -91,6 +99,10 @@ inline void editor(HWND parent) {
         if(filter!=buffer){filter=buffer;refresh();}
         if(msg.message!=WM_LBUTTONUP)continue;
         if(target==cancel)break;
+        if(target==category){group=(group+1)%std::size(groups);SetWindowTextW(category,groups[group]);refresh();continue;}
+#ifdef TOP_SDL
+        if(target==devices){flightEditor(box);refresh();continue;}
+#endif
         if(target==apply) {
             bool clash=false;
             for(auto& a:profile.rows) for(auto k:a.keys) clash|=profile.conflicts(a,k);
@@ -98,7 +110,10 @@ inline void editor(HWND parent) {
             try {profile.save();accepted=true;break;}catch(...){SetWindowTextW(status,L"Cannot write controls.ini");continue;}
         }
         if(target==delay)profile.delay=profile.delay>=500?150:std::min(500,profile.delay+20);
-        if(target==all)for(auto& a:profile.rows){a.keys[0]=a.original;a.keys[1]={};}
+        if(target==all){
+            for(auto& a:profile.rows){a.keys[0]=a.original;a.keys[1]={};}
+            profile.pilot={};++profile.revision;
+        }
         if(target==load || target==write) {
             try {if(target==load)profile.read("controls-export.ini");else profile.save("controls-export.ini");
                  SetWindowTextW(status,L"Profile file: controls-export.ini");}

@@ -87,7 +87,9 @@ function Find-Vulkan {
 
 function Test-NetworkLibraries {
     $base = $env:TOP_LAN_ROOT
-    return (Test-Path "$base\lib\GameNetworkingSockets.lib") -and
+    return (Test-Path "$base\lib\SDL3.lib") -and (Test-Path "$base\bin\SDL3.dll") -and
+           (Test-Path "$base\include\SDL3\SDL_joystick.h") -and
+           (Test-Path "$base\lib\GameNetworkingSockets.lib") -and
            (Test-Path "$base\bin\GameNetworkingSockets.dll") -and
            ((Test-Path "$base\include\GameNetworkingSockets\steam\steamnetworkingsockets.h") -or
             (Test-Path "$base\include\steam\steamnetworkingsockets.h"))
@@ -129,9 +131,9 @@ function Initialize-Network {
     }
     $env:VCPKG_ROOT = $tool
     Add-Content $env:TOP_LOG "Using vcpkg from $tool"
-    Write-Host 'Preparing networking libraries. The first build may take several minutes.'
-    & "$tool\vcpkg.exe" install gamenetworkingsockets:x64-windows "--x-install-root=$root\build\lan"
-    if ($LASTEXITCODE -ne 0 -or !(Test-NetworkLibraries)) { throw 'GameNetworkingSockets installation failed.' }
+    Write-Host 'Preparing networking and joystick libraries. The first build may take several minutes.'
+    & "$tool\vcpkg.exe" install gamenetworkingsockets:x64-windows sdl3:x64-windows "--x-install-root=$root\build\lan"
+    if ($LASTEXITCODE -ne 0 -or !(Test-NetworkLibraries)) { throw 'GameNetworkingSockets or SDL3 installation failed.' }
 }
 
 try {

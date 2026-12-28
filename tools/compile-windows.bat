@@ -11,7 +11,7 @@ cl.exe %TOP_FLAGS% src\range\server.cpp /Fobuild\Server.obj /Febuild\Server.exe 
 if errorlevel 1 goto :failed
 set "TOP_STAGE=building the game"
 echo Building game...
-cl.exe %TOP_FLAGS% /DTOP_PLAYER src\range\windows.cpp /Fobuild\TheOpenProject.obj /Febuild\TheOpenProject.exe User32.lib Gdi32.lib %TOP_GRAPHICS% Psapi.lib XAudio2.lib Ole32.lib Windowscodecs.lib Shell32.lib /link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup >> "%TOP_LOG%" 2>&1
+cl.exe %TOP_FLAGS% /DTOP_PLAYER /DTOP_SDL "%TOP_LAN_ROOT%\lib\SDL3.lib" src\range\windows.cpp /Fobuild\TheOpenProject.obj /Febuild\TheOpenProject.exe User32.lib Gdi32.lib %TOP_GRAPHICS% Psapi.lib XAudio2.lib Ole32.lib Windowscodecs.lib Shell32.lib /link /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup >> "%TOP_LOG%" 2>&1
 if errorlevel 1 goto :failed
 set "TOP_STAGE=packaging the game and maps"
 echo Preparing assets and maps...

@@ -22,18 +22,23 @@ struct Rotorcraft {
     Vec hub{},fan{},drag{},tank{},cargo{};
     float radius{},tailRadius{},rpm{},inertia{},maxLift{},cyclic{},tailForce{},spool{},friction{};
     float response{},induced{},profile{},effect{},vortex{},autorotate{},assist{},damping{},density{},tailRatio{};
+    float collectiveRate=.28f,hoverSpeed=12,hoverGain=.3f;
+    bool allowHover=false,allowTrim=true,allowPedal=true,allowSas=true;
     bool trim{},sas{};
 };
 struct RotorState {
     float collective{},spool{},speed{},angle{},tailAngle{},inflow{},pitch{},roll{},power{},lift{},vortex{},ground{},autoPower{};
-    bool trim{},sas{};
+    Vec target{};
+    float trimPitch{},trimRoll{},hoverPower{};
+    bool trim{},sas{},hover{},forceHeld{},centring{};
     bool operator==(const RotorState&)const=default;
 };
 struct DriveInput {
     float throttle{},steer{},brake{};
     bool ignition{},range{},lock{},pressure{},shift{},parking{},camera{},handbrake{},reverse{};
     float collective{},pedal{};
-    bool trim{},sas{};
+    float lever=-1;
+    bool trim{},sas{},hover{},setTrim{},forceTrim{},clearTrim{},stopEngine{};
     bool operator==(const DriveInput&) const = default;
 };
 struct Module { Vec center,half; int part; };

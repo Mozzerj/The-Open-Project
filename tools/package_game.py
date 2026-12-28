@@ -101,6 +101,8 @@ def package(root):
         deps = build / "lan/x64-windows"
         if not (deps / "bin/GameNetworkingSockets.dll").is_file():
             raise FileNotFoundError("Missing GameNetworkingSockets runtime. Run Build.bat.")
+        if not (deps / "bin/SDL3.dll").is_file():
+            raise FileNotFoundError("Missing SDL3 joystick runtime. Run Build.bat.")
         for name in ("TheOpenProject.exe", "Server.exe"):
             shutil.copyfile(build / name, folder / name)
         for dll in (deps / "bin").glob("*.dll"):

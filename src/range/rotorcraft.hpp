@@ -14,9 +14,42 @@ AirLoads flightLoads(Truck& v,DriveInput input,const World& world,Trace trace){
     auto project=[&](Vec u){return Vec{infantry::dot(u,f.x),infantry::dot(u,f.y),infantry::dot(u,f.z)};};
     auto rotate=[&](Vec u){return f.x*u.x+f.y*u.y+f.z*u.z;};
     auto& b=v.body;
-    if(input.trim)r.trim=!r.trim;
-    if(input.sas)r.sas=!r.sas;
-    r.collective=saturate(r.collective+input.collective*dt*.28f);
+    if(input.trim && a.allowPedal)r.trim=!r.trim;
+    if(input.sas && a.allowSas)r.sas=!r.sas;
+    // Capture the commanded cyclic, then wait for spring sticks to centre.
+    // Releasing force trim and tapping instant trim share this path.
+    auto limitStick=[](float n){return std::clamp(n,-1.f,1.f);};
+    float deflection=std::max(std::abs(input.throttle),std::abs(input.steer));
+    if(input.clearTrim){r.trimRoll=r.trimPitch=0;r.centring=false;}
+    else if(a.allowTrim && (input.setTrim || (r.forceHeld && !input.forceTrim))){
+        r.trimPitch=limitStick(r.trimPitch+input.throttle);
+        r.trimRoll=limitStick(r.trimRoll+input.steer);
+        r.centring=true;
+    }
+    r.forceHeld=input.forceTrim && a.allowTrim;
+    if(deflection<.04f)r.centring=false;
+    input.throttle=limitStick(r.trimPitch+(r.centring?0.f:input.throttle));
+    input.steer=limitStick(r.trimRoll+(r.centring?0.f:input.steer));
+    float sas=r.sas && a.allowSas?a.assist*v.function(a.stabiliser):0;
+    if(input.hover && !r.hover && a.allowHover && v.speed()<=a.hoverSpeed){
+        r.target=f.o;r.hoverPower=r.collective;r.hover=true;
+    }else if(input.hover)r.hover=false;
+    if(!v.running || sas<=0 || !v.function(a.main) || !v.function(a.tail) ||
+       !v.function(a.gear) || r.speed<a.rpm*pi/40 || r.forceHeld || deflection>.12f ||
+       std::abs(input.collective)>.01f)r.hover=false;
+    float step=a.collectiveRate*dt;
+    if(r.hover){
+        // The controller only moves the same cyclic and collective as the
+        // pilot. Close position feedback through measured world velocity.
+        auto error=r.target-f.o;
+        auto demand=project(error*a.hoverGain-b.velocity*(1.8f*std::sqrt(a.hoverGain)));
+        input.throttle=std::clamp(sas*demand.z/9.81f,-.75f,.75f);
+        input.steer=std::clamp(-sas*demand.x/9.81f,-.75f,.75f);
+        r.hoverPower=saturate(r.hoverPower+dt*.015f*std::clamp(error.y,-2.f,2.f));
+        float desired=saturate(r.hoverPower+.09f*demand.y);
+        r.collective+=std::clamp(desired-r.collective,-step,step);
+    }else if(input.lever>=0 && !input.collective)r.collective=saturate(input.lever);
+    else r.collective=saturate(r.collective+limitStick(input.collective)*step);
     r.spool=std::clamp(r.spool+(v.running?1:-1)*dt/a.spool,0.f,1.f);
     float power=0;
     for(auto& motor:a.engines)power+=motor.watts*v.output(motor.slot);
@@ -75,7 +108,6 @@ AirLoads flightLoads(Truck& v,DriveInput input,const World& world,Trace trace){
     v.temperatureC+=((v.running?v.spec().operatingC:temp)-v.temperatureC)*dt/v.spec().thermalSeconds;
     // Stability augmentation commands the same bounded cyclic and tail as
     // the pilot. Zero cyclic levels attitude, without cancelling drift.
-    float sas=r.sas?a.assist*v.function(a.stabiliser):0;
     auto cyclic=[&](float pilot,float tilt,float spin){
         return a.cyclic*std::clamp(pilot-sas*(tilt+spin*.36f),-1.f,1.f);
     };
@@ -83,7 +115,7 @@ AirLoads flightLoads(Truck& v,DriveInput input,const World& world,Trace trace){
     r.roll+=(cyclic(input.steer,f.x.y,rate.z)-r.roll)*dt/a.response;
     float limit=a.tailForce*speed*speed*v.function(a.tail)*(rho/1.225f);
     float compensate=r.trim?torque/(-a.fan.z):0;
-    float side=std::clamp(limit*(input.pedal+rate.y*sas*.3f)-compensate,-limit,limit);
+    float side=std::clamp(limit*(limitStick(input.pedal)+rate.y*sas*.3f)-compensate,-limit,limit);
     Vec tail{side,0,0};
     // Counter the lateral tail thrust with the automatic pedal mixer.
     // Keep the full unbalanced force when the helper is switched off.

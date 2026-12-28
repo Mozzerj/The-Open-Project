@@ -113,6 +113,7 @@ int main() try {
             std::ofstream(file)<<R"({"id":"mod","version":"1","requires":{"sandbox":"1"},"definitions":{
               "map":{"preset":"sandbox.floor",)"<<fields<<R"(},"wind":{"preset":"sandbox.day","wind_x":4},"test":{"preset":"sandbox.test","world":"mod.map","environment":"mod.wind","exact_ammo":true}}})";
         };
+        fs::copy_file("docs/authoring/sandbox/deathmatch.js",variant.path/"deathmatch.js");
         fs::copy_file("docs/authoring/sandbox/scale.gltf",variant.path/"scale.gltf");
         fs::copy_file("docs/authoring/sandbox/package.json",variant.path/"base.json");
         auto overrideRig=[&](const char* fields) {

@@ -43,11 +43,16 @@ inline void stationView(Player& camera,const Player& listener,const Truck* truck
 
 inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterMotion& m,const Hit& hit,Vec* anchor=nullptr) {
     if(!m.aboard() && hit.vehicleHost && hit.vehicleHost!=v.host) return {};
+    auto engineOption=[&](Options& options){
+        if(v.spec().aircraft && v.running && m.physical.hands() && v.driving.owner &&
+           m.deck==v.spec().seats[0] && v.driving.owner==v.occupants[0])options.add(Action::stopEngine);
+    };
     if(m.seated && v.spec().alternateDriver>=0) {
         Options shared=v.spec().walkable ? cabinOptions(v,m,hit,anchor) : Options{};
         shared.target.host=v.host;
         if(!m.physical.conscious) return {};
         if(!v.spec().walkable && v.speed()<=.6f) shared.add(Action::leave);
+        engineOption(shared);
         if(!m.physical.hands()) return shared;
         for(int i:{0,v.spec().alternateDriver}) {
             if(m.deck!=v.spec().seats[i] || !v.occupants[i]) continue;
@@ -61,8 +66,13 @@ inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterM
     if(v.spec().walkable) return cabinOptions(v,m,hit,anchor);
     Options options;
     options.target.host=v.host;
-    if(v.speed()>.6f || !m.physical.conscious) return options;
-    if(m.seated) { options.add(Action::leave); return options; }
+    if(!m.physical.conscious)return options;
+    if(m.seated){
+        if(v.speed()<=.6f)options.add(Action::leave);
+        engineOption(options);
+        return options;
+    }
+    if(v.speed()>.6f)return options;
     if(m.occupied() || !m.grounded || m.crossing.active() || m.stumble || !m.physical.hands()) return options;
     if(hit.vehiclePart<0 && (hit.object<0 || hit.object!=v.cargo)) return options;
     auto f=v.body.pose;
@@ -302,7 +312,7 @@ struct CrewStep {
         auto use=input.use;
         int seat=v.seat(host);
         bool current=!input.remoteDrive || input.driveGeneration==v.driving.generation;
-        if(use.action>=Action::inspectVehicle && use.target.host==v.host && !busy &&
+        if(use.action>=Action::inspectVehicle && use.action<=Action::configure && use.target.host==v.host && !busy &&
            use.revision==kit.revision && !m.occupied() && m.physical.hands() && m.physical.conscious) {
             auto hit=Queries{world,sight,actors.view(),objects,&physics.truck,nullptr,physics.others}.trace(m.camera(),m.gaze(),2.15f,0,host);
             ServiceAccess access{physics,kit,v,host};
@@ -317,6 +327,10 @@ struct CrewStep {
             auto hit=Queries{world,sight,actors.view(),objects}.trace(m.camera(),m.gaze(),2.15f,0,host);
             auto available=vehicleOptions(v,objects,m,hit);
             if(available.target==use.target && available.index(use.action)>=0) {
+                if(use.action==Action::stopEngine && v.driving.owner==host){
+                    pedals.stopEngine=true;
+                    return;
+                }
                 if(use.action>=Action::requestDrive && v.driverSeat(seat)) {
                     if(use.action==Action::requestDrive && host!=v.driving.owner) {
                         v.requestedBy=host;
@@ -380,11 +394,18 @@ struct CrewStep {
             m.pitch=std::clamp(m.pitch-.0022f*input.my,-.45f,.65f);
             return;
         }
+        if(v.spec().aircraft){
+            m.seatLook=std::clamp(m.seatLook+.02f*input.lookHorizontal,-1.86f,1.86f);
+            m.pitch=std::clamp(m.pitch+.02f*input.lookVertical,-1.2f,.85f);
+            if(input.centreView){m.seatLook=0;m.pitch=-.14f;}
+        }
         m.seatLook=std::clamp(m.seatLook+.0022f*input.mx,-1.86f,1.86f);
         m.pitch=std::clamp(m.pitch-.0022f*input.my,-1.2f,.85f);
         if(!current || v.driving.owner!=host || !m.physical.hands()) return;
         pedals=input.drive;
         if(v.spec().aircraft){
+            pedals.pedal=std::clamp(pedals.pedal+input.stickYaw,-1.f,1.f);
+            if(pedals.collective>0 && !v.running)pedals.ignition=true;
             pedals.throttle+=float(bool(input.keys&forward))-float(bool(input.keys&back));
             pedals.steer+=float(bool(input.keys&right))-float(bool(input.keys&left));
             return;
