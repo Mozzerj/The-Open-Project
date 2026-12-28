@@ -28,7 +28,8 @@ struct Human {
         // Optional movement profile shared by controllers and visual contacts.
         float acceleration=29,brake=29,air=3.5f,reverse=1,strafe=1,crouched=1.8f;
         float response=.19f,turnLimit=0,plant=0,cameraBob=0,landingDip=0;
-        bool patrolControls=false;
+        bool patrolControls=false,patrolLow=false;
+        float shift=.025f,hipTurn=.085f,brace=.36f;
         // Cosmetic skeleton updates only. Gameplay always uses the current pose.
         std::array<float,3> ranges{25,65,150};
         std::array<int,4> rates{60,30,15,8};

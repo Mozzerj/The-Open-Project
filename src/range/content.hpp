@@ -849,6 +849,10 @@ struct CharacterProfile {
                 ++i;
             }
             check(gait.pace[0]<gait.pace[1] && gait.pace[1]<gait.pace[2],motion.id+" gaits need ascending speeds");
+            if(motion.values.contains("patrol_low_ready")) gait.patrolLow=motion.integer("patrol_low_ready",0,1)!=0;
+            tune("weight_shift_m",gait.shift,0,.10f);
+            tune("hip_swing_rad",gait.hipTurn,0,.35f);
+            tune("rifle_brace_rad",gait.brace,0,.8f);
             gait.twist=float(motion.number("shoulder_swing_rad",0,.3));
             gait.slope=float(motion.number("slope_limit_rad",0,.8));
         }
@@ -1031,7 +1035,13 @@ inline void wardrobe(const Catalog& c,const Record& mission,SessionAssets& paths
         check(it!=a.nodes.end() && role[it-a.nodes.begin()]<0,art.id+" missing or duplicate rig role "+roles[k]);
         role[it-a.nodes.begin()]=k;
     }
+    // Resolve optional finger chains once in bind space. Each joint bends
+    // about its own pivot, inheriting the previous knuckle's rotation.
+    auto& skeleton=paths.skeleton;
+    float curl=rig.values.contains("grip_curl_rad") ? float(rig.number("grip_curl_rad",0,1.5)) : 0;
+    if(curl>0)skeleton.palm=float(rig.number("palm_m",.01,.2));
     for(auto id:a.skins[0].joints) {
+        auto node=id;
         auto index=unsigned(paths.skeleton.joints.size());
         auto bind=model::product(a.nodes[id].world,a.skins[0].inverseBind[index]);
         for(unsigned i=0;i<16;i++) if(std::abs(bind[i]-float(i%5==0))>1e-5f) {
@@ -1046,6 +1056,18 @@ inline void wardrobe(const Catalog& c,const Record& mission,SessionAssets& paths
         if(k==7 || k==8) origin.y=float(rig.number("sole_m",0,.5));
         if(id!=model::none) paths.skeleton.anchors[k]=origin;
         paths.skeleton.joints.push_back({unsigned(k)});
+        if(curl>0 && (k==13 || k==14) && node!=id){
+            float angle=k==13?curl:-curl;
+            float c=std::cos(angle),s=std::sin(angle);
+            model::Matrix grip{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1};
+            for(;node!=id;node=a.nodes[node].parent){
+                Vec v=model::point(a.nodes[node].world,{});
+                model::Matrix rotation{c,s,0,0,-s,c,0,0,0,0,1,0,
+                    v.x*(1-c)+v.y*s,v.y*(1-c)-v.x*s,0,1};
+                grip=model::product(rotation,grip);
+            }
+            skeleton.fingers.push_back({index,grip[0],grip[1],grip[12],grip[13]});
+        }
     }
 }
 struct Mission {

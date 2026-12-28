@@ -1426,6 +1426,17 @@ through the loadout's `item.rifle`. These examples go inside
 - `blend_per_tick` controls response at 100 Hz. `turn_limit_rad` caps
   hip lag. `plant_weight` scales lateral support and pelvis correction.
   `view_bob_m` and `landing_dip_m` only affect the rendered eye.
+- On the motion profile, `weight_shift_m` sets lateral hip travel,
+  `hip_swing_rad` controls pelvic rotation and `rifle_brace_rad` turns
+  the chest towards the supporting arm. `patrol_low_ready` set to 1
+  lowers rifles on looping waypoint orders. Investigation and engagement
+  can raise them using the usual readiness control. Human control takes priority.
+- On the skeleton, `grip_curl_rad` enables a simple closed grip for
+  hand descendants. Use it with fingers hanging down the bind Y axis,
+  curling inward about Z. Set `palm_m` to the wrist-to-knuckle distance.
+  Set curl to zero for rigs with different axes or other hand attachments.
+  Omission on a new skeleton keeps rigid hands. The default human rig
+  uses 0.91 radians per joint and a 0.075 m palm.
 - Cosmetic updates use increasing `skin_range_m_0` through `skin_range_m_2`
   and `skin_hz_0` through `skin_hz_3` (1–100). The local body updates every
   frame. Gameplay joints stay current. A new identity or large head movement

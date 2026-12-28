@@ -269,7 +269,7 @@ public:
             auto layers=kit ? outfit(worn,*kit) : model::dressed;
             unsigned hidden=model::head|model::helmet|model::glasses;
             if(assets().wearer.sections.empty() && p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && p.physical.hands()==2) hidden|=model::hands;
-            characters.push_back({infantry::worldPose(p,world,gun.reload,gun.fittings),layers,hidden,wardrobeCache.resolve(worn,current,Store::player)});
+            characters.push_back({infantry::worldPose(p,world,gun.reload,gun.fittings),layers,hidden,wardrobeCache.resolve(worn,current,Store::player),{}});
         }
         int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit,skinned) : 0;
         using Vertices=std::span<const infantry::BodyVertex>;

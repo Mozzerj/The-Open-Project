@@ -18,13 +18,13 @@ inline Frame weaponFrame(const Player& p,float settle,float lowered,const Fittin
     Frame gunFrame=Frame{}.pitch(fit.angle*low);
     Vec pivot=fit.stock;
     gunFrame.o=pivot-gunFrame.point(pivot)
-              +Vec{p.shoulderSide()*(fit.side*(1-p.aim)+.065f*low)-fit.sightX*p.aim,
-                   -fit.drop*(1-p.aim)-.085f*low-fit.sightY*p.aim,-p.kick*1.3f};
-    // Small motion around the muzzle leaves the camera and aimed sight still.
-    Vec tip{0,fit.bore,parts.muzzle()},muzzle=gunFrame.point(tip);
+              +Vec{p.shoulderSide()*(fit.side*(1-p.aim)+.018f*low)-fit.sightX*p.aim,
+                   -fit.drop*(1-p.aim)-.025f*low-fit.sightY*p.aim,-p.kick*1.3f};
+    // Rotate walking sway around the stock. Full aim removes gait motion.
+    Vec shoulder=gunFrame.point(pivot);
     float phase=p.stride*2*pi,amount=length(p.gait)*(1-p.aim)*(1-.6f*settle);
     if(amount>0) gunFrame=gunFrame.turn(.023f*amount*std::sin(phase)).pitch(.016f*amount*std::cos(2*phase));
-    gunFrame.o=gunFrame.o+(muzzle-gunFrame.point(tip));
+    gunFrame.o=gunFrame.o+(shoulder-gunFrame.point(pivot));
     float sway=p.physical.sway(p.supported);
     if(sway!=0) {
         // Rotate around the eye so the sight tracks the simulated bore.
@@ -103,15 +103,22 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     float speed=std::sqrt(length2(p.velocity.x,p.velocity.z));
     float cycle=p.stepCycle>0 && walk>0 ? p.stepCycle : gait.sample(gait.cycle,speed,bend,crawl);
     float clearance=gait.sample(gait.clearance,speed,bend,crawl);
+    const float upright=gait.enabled && !action.active() && p.grounded && !p.cabin ? 1-bend : 0;
+    const float weight=walk*upright;
     Pose pose;
-    pose.pelvis=base.at({0,.91f-.43f*bend-.29f*crawl,-.155f-.09f*bend-.585f*crawl});
+    // Keep the hips behind the eyes by roughly a third of a boot length.
+    float centre=std::lerp(-.155f,-.32f*anatomy.bootLength,upright);
+    pose.pelvis=base.at({0,.91f-.43f*bend-.29f*crawl,centre-.09f*bend-.585f*crawl});
     pose.pelvis.o=pose.pelvis.o+base.y*(std::max(0.f,p.eye-1.68f)-.09f*ease((.42f-p.eye)/.14f));
     // Rotate the lower layer independently while the shoulders follow aim.
     float lag=p.turnLag*(1-crawl);
     float pivot=gait.turnLimit>0 ? std::abs(lag)/gait.turnLimit*(1-walk) : 0;
     float limp=(1-p.physical.leg[lift>0 ? 1 : 0])*std::abs(lift)*walk*(1-crawl);
     pose.pelvis.o=pose.pelvis.o-base.y*(.084f*limp);
-    pose.chest=pose.pelvis.at({.31f*p.lean,.085f,-.15f-.025f*bend+.175f*crawl}).pitch(.18f*bend+1.12f*crawl);
+    // Transfer weight towards the supporting boot. Keep the camera and
+    // collision cylinder independent of this local adjustment.
+    pose.pelvis.o=pose.pelvis.o-base.x*(gait.shift*weight*lift);
+    pose.chest=pose.pelvis.at({.31f*p.lean,.085f+.04f*upright,-.15f-.025f*bend+.175f*crawl}).pitch(.18f*bend+1.12f*crawl);
     if(gait.enabled && !action.active()) {
         // The camera represents the eyes. Bring the shoulders under the
         // head when upright while leaving space for the rifle and stock.
@@ -128,9 +135,11 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     float leanAngle=p.lean*1.1f;
     pose.chest.y=pose.chest.y*std::cos(leanAngle)+base.x*std::sin(leanAngle);
     pose.chest.x=base.x*std::cos(leanAngle)-base.y*std::sin(leanAngle);
-    if(gait.enabled && !action.active())
-        pose.chest=pose.chest.turn(gait.twist*swing*walk*(1-p.aim)*(1-crawl));
-    pose.pelvis=pose.pelvis.turn(-lag);
+    if(gait.enabled && !action.active()){
+        float brace=p.armed && !p.occupied() ? gait.brace*p.shoulderSide()*(1-bend) : 0;
+        pose.chest=pose.chest.turn(brace+gait.twist*swing*walk*(1-p.aim)*(1-crawl));
+    }
+    pose.pelvis=pose.pelvis.turn(-lag-gait.hipTurn*weight*swing);
     float lower=0;
     for(int i:{0,1}) {
         float s=i ? 1.f : -1.f;
@@ -149,6 +158,13 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         Vec foot={s*(.135f+.07f*bend)+p.gait.x*step*(gait.enabled?.71f+.29f*gait.plant:.38f),
                   .105f+(gait.enabled?clearance:.112f)*up+(p.grounded ? 0.f : .085f),
                   .125f-s*.056f+p.gait.z*step-1.76f*crawl};
+        if(upright>0){
+            // Neutral feet share the hip centre. On the support half of the
+            // cycle cancel forward travel even at the slow walk pace.
+            float scale=1/std::max(walk,.8f);
+            foot.x=std::lerp(foot.x,s*.5f*anatomy.stanceWidth+p.gait.x*step*scale,upright);
+            foot.z=std::lerp(foot.z,centre+p.gait.z*step*scale,upright);
+        }
         float yaw=s*.15f-lag;
         if(pivot>0 && !action.active()) {
             foot.z+=s*std::sin(lag)*.14f;
@@ -162,6 +178,13 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
             foot.y+=rise*(1-crawl)-std::abs(std::sin(slope))*(slope>0?.07f:.15f);
         }
         pose.boot[i]=base.at(foot).turn(yaw).pitch(slope-.22f*s*swing*up);
+        if(upright>0){
+            Vec delta=pose.pelvis.point({s*anatomy.hipHalf,0,0})-pose.boot[i].o;
+            float height=dot(delta,base.y);
+            float available=legReach*legReach-dot(delta,delta)+height*height;
+            if(available<height*height)
+                lower=std::min(lower,(std::sqrt(std::max(0.f,available))-height)*upright);
+        }
         if(action.active()) {
             float rise=ease((progress-(i ? .26f : .12f))/.21f);
             float release=ease((progress-(i ? .62f : .49f))/.18f);
@@ -188,7 +211,7 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
     for(int i:{0,1}) {
         float s=i ? 1.f : -1.f;
         Vec hip=pose.pelvis.point({s*anatomy.hipHalf,0,0});
-        // Lower the leading hip on a long stride to keep the foot in reach.
+        // Exceptional poses such as climbing can still exceed anatomical reach.
         float reach=length(hip-pose.boot[i].o);
         if(reach>legReach) hip=pose.boot[i].o+(hip-pose.boot[i].o)*(legReach/reach);
         solveLeg(pose,i,hip,base.z+base.x*(s*(.56f-.29f*bend)),base.x);
@@ -196,8 +219,10 @@ inline Pose bodyPose(const Player& p,const Handling& h,const World& world) {
         bool holding=p.armed && !p.occupied() && !action.active() && !p.pulling() && p.physical.grip(1-i);
         if (holding) {
             pose.hand[i]=i ? h.right : h.left;
-            // Shoulders follow the weapon when sighting steeply up or down.
-            shoulder={s*(anatomy.shoulderHalf+.033f),-.23f,-.075f};
+            // Let the clavicle follow steep sight lines. At walking pitch
+            // both arms originate on the moving chest.
+            float follow=ease((std::abs(p.pitch)-.35f)/.8f);
+            shoulder=blend(shoulder,{s*(anatomy.shoulderHalf+.033f),-.23f,-.075f},follow);
         } else {
             Vec relaxed=shoulder+base.x*(s*.121f)-base.y*(.89f*armReach-.15f*bend)
                          +base.z*(.196f-.21f*s*swing*walk+.10f*bend);

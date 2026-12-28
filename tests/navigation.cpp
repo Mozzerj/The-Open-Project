@@ -55,6 +55,10 @@ int main(int argc,char** argv){
     auto step=[&](auto& state){assert(state.tick(w,map.collision,{}));};
     for(int t=0;t<2200;++t){
         step(*a);
+        if(t==70)for(int i:{0,1}){
+            auto guard=a->actors.motion(a->actors.at(i).host);
+            assert(guard.lowReady && guard.lowered>.99f);
+        }
         if(t==150){
             Bytes save;StateArchive{save,false}.state(*a,w);StateArchive{save,true}.state(*copy,w);
         }else if(t>150){

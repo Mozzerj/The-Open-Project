@@ -50,6 +50,10 @@ inline void steer(MissionScript& script,const infantry::Actors& actors,
                 if(std::abs(angle)<.32f) input.keys=forward;
             }
         }
+        // Patrol readiness goes through the ordinary weapon toggle. A combat
+        // decision can still replace this order before the weapon tick.
+        if(infantry::person().gait.patrolLow && route.loop && m.armed && !m.lowReady &&
+           !m.crossing.active() && !m.pulling() && !m.reloadPose)input.keys|=toggleReady;
         // A zero intent holds the position instead of resuming the fixture patrol.
         if(actors.admit({target,actors.view().revision},input,true)!=Admission::accepted)
             throw std::runtime_error("Invalid mission motion target "+std::to_string(id));

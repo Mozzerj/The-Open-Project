@@ -89,6 +89,9 @@ struct SessionAssets {
         std::vector<Correction> corrections;
         std::array<Vec,15> anchors{};
         std::vector<Link> joints;
+        struct Finger {unsigned joint;float cosine,sine,x,y;};
+        std::vector<Finger> fingers;
+        float palm{};
     } skeleton;
 };
 inline const SessionAssets& assets() {

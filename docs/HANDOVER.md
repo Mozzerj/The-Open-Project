@@ -1,5 +1,40 @@
 # Development handover · 28 December 2026
 
+**C11 · Walking pose follow-up.** See [movement profiles](PACKAGES.md#c07-movement-and-handling).
+The stance used to centre the boots 28 cm ahead of the hips and pull each
+thigh towards its boot. Both feet now constrain a common pelvis in upright
+walking. Chest rotation, shoulder placement, the carbine stock pivot and
+finger chains share the public rig and weapon data. Looping mission patrols
+use low ready when enabled. Investigation and engagement can raise the rifle.
+The manual readiness binding is unchanged.
+
+Checked the gait and readiness paths through world, player_pose, rifle,
+mission orders, AI execution, skinning and the existing two-link solver.
+The [two-bone IK reference](https://dev.epicgames.com/documentation/en-us/unreal-engine/animation-blueprint-two-bone-ik-in-unreal-engine)
+supports retaining end targets and explicit bend directions. Reused the
+existing solver. Grip matrices are prepared from the authored bind pivots.
+
+Linux content, navigation, combat decisions, participant and range tests
+passed during the change. The final content test measured less than 0.001 mm
+of peak hip separation and planted-boot movement per tick over 170 steady
+flat walking ticks. Captured 41 frames of Sandbox - Navigation in software
+OpenGL at 25 fps. Check native Windows Vulkan, slopes and grip fit on other
+weapons in the next grouped run. Finger curling assumes the documented bind
+axes. Individual fingers have no contact simulation. Running, climbing and
+crouching still need their own visual passes.
+
+GCC -O1 character_cost with 100 armed walkers at 1.65 m/s, 61 blocks of 100
+samples, one sequential comparison on this host, µs per update.
+
+| Skin schedule | Previous median / p95 / p99 | Updated median / p95 / p99 |
+|---|---:|---:|
+| Every tick | 220 / 340 / 576 | 248 / 381 / 538 |
+| 15 Hz | 186 / 248 / 297 | 179 / 290 / 398 |
+
+Uploads stayed at 325632 and 48844 bytes per update respectively. The
+extra pose work raised the full-rate median and reduced-rate tail times
+varied. Recheck at scale before drawing whole-frame conclusions.
+
 **C11 · Navigation, first playable pass.** [Creator guide](PACKAGES.md#c11-navigation).
 Play → Sandbox - Navigation, or highlight it and press P then F4.
 

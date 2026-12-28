@@ -124,6 +124,8 @@ template<class State> void execute(State& state,const World& world,const Sight& 
                 }else if(std::abs(cmd.mx)<12)cmd.keys|=forward|walkPace;
             }
         }
+        if(m.lowReady && (d.task==Task::engage || d.task==Task::investigate))
+            cmd.keys|=toggleReady;
         if(roster.admit({body.handle,view.revision},cmd,true)!=Admission::accepted){d.reason=Why::blocked;continue;}
         if(incoming){
             merged[index(body.handle.slot)].intent=cmd;

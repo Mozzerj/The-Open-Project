@@ -613,10 +613,18 @@ struct SurfaceData {
         // a sloping bind arm may be shorter than the arm in the physical rig.
         if(infantry::dot(p.thigh[1].o-p.thigh[0].o,p.pelvis.x)<0)
             for(unsigned k=3;k<15;k+=2) std::swap(frame[k],frame[k+1]);
+        // Handling copies the weapon axes to each attached grip. Keep
+        // released hands and skeletons without a grip profile unchanged.
+        bool closed[2]{};
         std::array<model::Rows,15> byRole;
         for(unsigned k=0;k<15;k++) {
             auto f=*frame[k];
             auto o=source.skeleton.anchors[k];
+            if(k>=13 && source.skeleton.palm>0 && f.z==p.weapon.z && f.x==p.weapon.x){
+                closed[k-13]=true;
+                f.o=f.o-f.z*source.skeleton.palm;
+                auto up=f.y;f.y=f.z*(-1);f.z=up;
+            }
             if(k<=1) f.x=f.x*source.wearer.build;
             if((k>=3 && k<=6) || (k>=9 && k<=12)) {
                 auto delta=source.skeleton.anchors[k+2]-o;
@@ -630,6 +638,15 @@ struct SurfaceData {
         }
         auto* dst=rows;
         for(auto& link:source.skeleton.joints) *dst++=byRole[link.role];
+        if(closed[0] || closed[1])for(auto& finger:source.skeleton.fingers){
+            if(!closed[source.skeleton.joints[finger.joint].role-13])continue;
+            for(auto& row:rows[finger.joint]){
+                float x=row[0],y=row[1];
+                row[0]=x*finger.cosine+y*finger.sine;
+                row[1]=y*finger.cosine-x*finger.sine;
+                row[3]+=x*finger.x+y*finger.y;
+            }
+        }
         for(auto& correction:source.skeleton.corrections) {
             auto& result=rows[correction.joint];
             for(auto& row:result) {

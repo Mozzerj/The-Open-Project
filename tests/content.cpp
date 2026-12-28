@@ -289,6 +289,27 @@ int main() try {
             for(int i=0;i<35;++i) check(w.tick(p,{forward|walkPace}),"Walk command");
             check(std::abs(p.velocity.z+gait.pace[0])<.001f && std::abs(p.feet.x-w.start.x)<.0001f,"Walk pace or drift");
             check(p.stepCycle>0 && p.renderEye()!=p.camera(),"Presentation motion");
+            // Two complete flat strides. Both thighs must remain attached
+            // to one pelvis. Check world-space slip during each support phase.
+            check(!assets().skeleton.fingers.empty(),"Missing grip chains");
+            auto walker=p;
+            float slip=0,separation=0;
+            auto previous=infantry::worldPose(walker,w);
+            for(int tick=0;tick<170;++tick){
+                float phase=walker.stride;
+                check(w.tick(walker,{forward|walkPace}),"Walk cycle");
+                auto pose=infantry::worldPose(walker,w);
+                for(int i:{0,1}){
+                    auto hip=pose.pelvis.point({(i?1.f:-1.f)*human.hipHalf,0,0});
+                    separation=std::max(separation,infantry::length(hip-pose.thigh[i].o));
+                    auto planted=[&](float t){return (i?1:-1)*std::cos(2*infantry::pi*t)>0;};
+                    if(planted(phase) && planted(walker.stride))
+                        slip=std::max(slip,infantry::length(pose.boot[i].o-previous.boot[i].o));
+                }
+                previous=pose;
+            }
+            std::cout<<"Walk hip separation "<<separation<<" support slip "<<slip<<std::endl;
+            check(separation<.001f && slip<.001f,"Detached hip or sliding boot");
             p.aim=1;
             check(p.renderEye()==p.camera(),"Sight stabilisation");
             for(int i=0;i<35;++i) w.tick(p,{back});
