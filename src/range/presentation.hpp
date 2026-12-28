@@ -13,12 +13,14 @@
 #include "loose_view.hpp"
 #include "object_view.hpp"
 #include "vehicle_view.hpp"
+#include "instruments.hpp"
 #include "fire_view.hpp"
 #include "soil_view.hpp"
 
 namespace top::range {
 // A single owner prepares all view-independent work before either projection.
 class Presentation {
+    CockpitView instruments;
     const World& world;
     const Sight& geometry;
     infantry::Model patrol{true},guard{false};
@@ -157,7 +159,7 @@ public:
             bodyCount=view.bodies.size();
         }
         bool moved=!std::equal(objects.begin(),objects.end(),lastObjects.begin(),lastObjects.end());
-        bool nextDistant=vehicle && vehicle->spec().walkable && !p.observing && p.aim<.1f &&
+        bool nextDistant=vehicle && (vehicle->spec().walkable || vehicle->cabinLayout()) && !p.observing && p.aim<.1f &&
             infantry::length(eye-vehicle->body.pose.o)>(distant ? 48.f : 56.f);
         bool rebuild=false;
         auto update=[&](VehicleVisual& cache,const Truck& car,const UtilityModel& model,bool useDistantModel) {
@@ -188,7 +190,7 @@ public:
         } else if(lastVehicle) {lastVehicle.reset();moved=rebuild=true;}
         if(previousExtras.size()!=extras.size()) {previousExtras.resize(extras.size());moved=rebuild=true;}
         for(size_t i=0;i<extras.size();++i)
-            update(previousExtras[i],extras[i],extraModels.at(i),false);
+            update(previousExtras[i],extras[i],extraModels.at(i),extras[i].cabinLayout() && infantry::length(eye-extras[i].body.pose.o)>56);
         distant=nextDistant;
         if(rebuild) {
             rigid.clear();
@@ -219,7 +221,7 @@ public:
             for(auto& v:previousExtras) append(v);
 #else
             if(vehicle) vehicleModel->append(actors,*vehicle,distant);
-            for(size_t i=0;i<extras.size();++i) extraModels.at(i).append(actors,extras[i]);
+            for(size_t i=0;i<extras.size();++i) extraModels.at(i).append(actors,extras[i],previousExtras[i].body.distant);
 #endif
             // Draw a light ribbon for slack. The solver only needs the two ends.
             auto cable=[&](const Truck& car) {
@@ -271,7 +273,12 @@ public:
             if(assets().wearer.sections.empty() && p.armed && !p.occupied() && !p.crossing.active() && !p.pulling() && p.physical.hands()==2) hidden|=model::hands;
             characters.push_back({infantry::worldPose(p,world,gun.reload,gun.fittings),layers,hidden,wardrobeCache.resolve(worn,current,Store::player),{}});
         }
-        int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit,skinned) : 0;
+        if(p.seated && vehicle){
+            auto add=[&](const Truck& v){instruments.append(local,world,p,v,contacts.tick);};
+            if(p.vehicleHost==vehicle->host)add(*vehicle);
+            else for(auto& other:extras)if(other.host==p.vehicleHost)add(other);
+        }
+        int lower=showBody && !p.observing ? body.build(patrol,world,p,gun.reload,local,gun.showMagazine,gun.fittings,kit,skinned) : int(local.size());
         using Vertices=std::span<const infantry::BodyVertex>;
         EffectFrame empty;
         Headlamps lamps;
@@ -302,6 +309,19 @@ public:
             count=Headlamps::capacity;
         }
         for(size_t i=0;i<count;++i) lamps.add(*sources[i].car);
+        auto cabinLight=[&](const Truck& v){
+            if(!v.avionics.powered || !v.avionics.light || lamps.count==Headlamps::capacity)return;
+            auto c=v.cabinLayout();
+            if(!c || infantry::length(v.body.pose.o-eye)>56)return;
+            auto& f=v.body.pose;
+            auto a=f.point(c->lamp),b=f.point({-c->lamp.x,c->lamp.y,c->lamp.z});
+            int row=3*lamps.count++;
+            lamps.vectors[row]={a.x,a.y,a.z,c->intensity};
+            lamps.vectors[row+1]={b.x,b.y,b.z,.23f};
+            lamps.vectors[row+2]={-f.y.x,-f.y.y,-f.y.z,.8f};
+        };
+        if(vehicle)cabinLight(*vehicle);
+        for(auto& other:extras)cabinLight(other);
         lighting.azimuth=world.daylight.azimuth;
         Vec flow=lighting.environment(soil?&soil->weather:nullptr,eye,assets().wind,
                                       contacts.tick+(soil?soil->environmentTicks:0),assets().overcast);

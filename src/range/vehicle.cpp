@@ -1077,6 +1077,35 @@ void VehiclePhysics::step(const World& w,DriveInput in,std::span<const Box> peop
 }
 static void controls(const World& w,Truck& v,DriveInput& in) {
     if(v.spec().aircraft){
+        if(auto c=v.cabinLayout()){
+            auto& p=v.avionics;
+            switch(in.panel){
+                case Switch::bus:p.bus=!p.bus;break;
+                case Switch::light:p.light=!p.light;break;
+                case Switch::brighter:p.brightness=std::min(5,p.brightness+1);break;
+                case Switch::dimmer:p.brightness=std::max(1,p.brightness-1);break;
+                case Switch::zoomIn:p.zoom=std::min(3,p.zoom+1);break;
+                case Switch::zoomOut:p.zoom=std::max(-2,p.zoom-1);break;
+                case Switch::orient:p.north=!p.north;break;
+                case Switch::ack:if(p.powered)p.accepted=p.alarms;break;
+                case Switch::engine:in.ignition=true;break;
+                case Switch::pedal:in.trim=true;break;
+                case Switch::sas:in.sas=true;break;
+                case Switch::hover:in.hover=true;break;
+                default:break;
+            }
+            p.pedals=std::clamp(in.pedal,-1.f,1.f);
+            auto& spec=v.spec();
+            p.generating=v.running && v.rotor.spool>=c->cutIn && v.function(c->generator)>0;
+            bool battery=v.function(spec.damage.battery)>0;
+            p.powered=p.bus && (p.generating || (battery && v.chargeAh>0));
+            if(battery)v.chargeAh=std::clamp(v.chargeAh+((p.generating?spec.chargeA:0)-(p.powered?c->load:0))/360000.f,0.f,spec.capacityAh);
+            p.alarms=(v.fuel<c->fuelLimit?1:0) | (v.running && v.rpm<c->rotorLimit?2:0)
+                     | (v.running && !p.generating?4:0);
+            for(auto& e:spec.aircraft->engines)if(v.output(e.slot)<=0)p.alarms|=8;
+            for(auto& d:c->screens)if(!v.function(d.slot) || !v.function(d.sensor))p.alarms|=16;
+            p.accepted&=p.alarms;
+        }
         if(in.stopEngine)v.running=false;
         else if(in.ignition){if(v.running)v.running=false;else v.startEngine();}
         if(!v.engineAvailable())v.running=false;

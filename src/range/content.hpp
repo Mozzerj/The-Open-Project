@@ -521,6 +521,95 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
         if(r.values.contains("flight.hover_gain"))a->hoverGain=value("hover_gain",.01f,2);
         a->cargo={value("cargo_x",-s.halfWidth,s.halfWidth),value("cargo_y",-4,4),
                   value("cargo_z",-s.halfLength,s.halfLength)};
+        if(toggle("interior.enabled",false)){
+            auto c=std::make_shared<Interior>();
+            auto valid=[&](bool ok,std::string key){check(ok,r.id+" invalid interior "+key);};
+            auto slot=[&](std::string id){int n=s.damage.index(id);valid(n>=0,id);return n;};
+            auto position=[&](std::istream& in){
+                Vec p{};
+                in>>p.x>>p.y>>p.z;
+                valid(in && std::abs(p.x)<=s.halfWidth+.2f && std::abs(p.y)<5 && std::abs(p.z)<=s.halfLength,"anchor");
+                return p;
+            };
+            auto done=[&](std::istream& in,std::string key){
+                std::string extra;
+                valid(in && !(in>>extra),key);
+            };
+            c->stations=r.integer("interior.stations",1,std::min(30,s.capacity));
+            valid(first.starter>=0,"starter battery");
+            auto& battery=graph.parts.at(first.starter);
+            s.capacityAh=battery.capacityAh;s.initialAh=battery.initialAh;s.startAh=battery.startAh;s.chargeA=battery.chargeA;
+            c->generator=slot(r.require("interior.generator"));
+            c->cutIn=r.number("interior.cut_in",0,1);
+            c->load=r.number("interior.draw_a",0,s.chargeA);
+            c->fuelLimit=r.number("interior.low_l",0,s.fuelLitres);
+            c->rotorLimit=r.number("interior.low_rpm",0,a->rpm);
+            c->clearance=r.number("interior.skid_m",0,10);
+            c->mapRange=r.number("interior.range_m",50,100000);
+            c->navigation=permitted("allow_map",true);
+            auto hud=mission?mission->get("flight.hud","false"):"false";
+            valid(hud=="true" || hud=="false","flight.hud");
+            c->hud=hud=="true";
+            if(mission && c->navigation){
+                std::istringstream points(mission->get("flight.points"));
+                while(points>>std::ws && !points.eof()){
+                    Vec p{};
+                    valid((points>>p.x>>p.z) && c->points.size()<64,"flight.points");
+                    c->points.push_back(p);
+                }
+            }
+            std::istringstream controls(r.require("interior.controls"));
+            c->stick=position(controls);c->lever=position(controls);c->pedals=position(controls);
+            done(controls,"controls");
+            std::istringstream lamp(r.require("interior.lamp"));
+            c->lamp=position(lamp);lamp>>c->intensity;
+            done(lamp,"lamp");
+            valid(c->intensity>=0 && c->intensity<=100,"lamp intensity");
+            for(int i=0;i<r.integer("interior.doors",1,8);++i){
+                std::istringstream in(r.require("interior.door."+std::to_string(i)));
+                Interior::Door d{};
+                d.centre=position(in);d.half=position(in);d.slide=position(in);
+                in>>d.rate;
+                valid(d.half.x>0 && d.half.y>0 && d.half.z>0 && std::abs(d.slide.z)>=2*d.half.z && d.rate>0 && d.rate<=10,"door travel");
+                done(in,"door");c->doors.push_back(d);
+            }
+            std::istringstream links(r.require("interior.access"));
+            for(int i=0;i<s.capacity;++i){
+                size_t index{};
+                valid((links>>index) && index<c->doors.size(),"access");
+                auto& d=c->doors[index];
+                auto eye=s.seats[i];
+                valid(eye.x*d.centre.x>0 && std::abs(eye.z-d.centre.z)<d.half.z,"seat "+std::to_string(i));
+                c->access.push_back(int(index));
+            }
+            done(links,"access");
+            for(int i=0;i<r.integer("interior.displays",1,16);++i){
+                Interior::Display d{};
+                std::istringstream in(r.require("interior.display."+std::to_string(i)));
+                std::string page,unit,screen,sensor;
+                in>>page;
+                constexpr std::string_view pages[]={"flight","systems","map","rotor","fuel","altitude"};
+                auto it=std::find(std::begin(pages),std::end(pages),page);
+                valid(it!=std::end(pages),page);d.page=Interior::Page(it-pages);
+                d.centre=position(in);
+                in>>d.width>>d.height>>unit>>d.low>>d.high>>screen>>sensor>>d.period;
+                done(in,page);
+                valid((unit=="metric" || unit=="aviation") && d.width>.01f && d.width<3 && d.height>.01f && d.height<3 &&
+                      d.low<d.high && d.period>=1 && d.period<=1000,page);
+                d.metric=unit=="metric";d.slot=slot(screen);d.sensor=slot(sensor);
+                c->screens.push_back(d);
+            }
+            for(int i=0;i<r.integer("interior.switches",0,32);++i){
+                std::istringstream in(r.require("interior.switch."+std::to_string(i)));
+                std::string key;in>>key;
+                constexpr std::string_view labels[]={"bus","light","brighter","dimmer","zoom_in","zoom_out","orient","ack","engine","sas","pedal","hover"};
+                auto it=std::find(std::begin(labels),std::end(labels),key);
+                valid(it!=std::end(labels),key);
+                c->switches.push_back({Switch(1+(it-labels)),position(in)});
+                done(in,key);
+            }
+            a->interior=c;
+        }
         s.aircraft=a;
     }
     serviceProfile(r,s,mission);

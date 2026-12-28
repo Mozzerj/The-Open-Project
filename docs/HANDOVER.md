@@ -1,14 +1,47 @@
 # Development handover · 28 December 2026
 
-**SAR03 · Design approved, implementation pending.** All eight B decisions
-are recorded in [§7.6](MASTER_DESIGN.md#76-aircraft) and the
-[100-stage roadmap](ROADMAP.md#sar03-helicopter-interiors-and-instruments).
-At baseline 51850ca, H-45 seat anchors 2–5 fall inside the solid body1 box.
-Recheck all six views and resolve rear clearance before fitting panels.
-Verify the map altitude reference and distinguish surface clearance from
-world height. The current powertrain has shared temperature and spool
-state. Use individual engine availability without fabricating separate
-temperature or RPM readings. SAR02 Windows and physical HOTAS checks remain open.
+**SAR03 · Functional H-45 cabin in local verification.** See
+[controls and authoring](PACKAGES.md#meridia--rescue-flight) and
+[delivery order](ROADMAP.md#sar03-helicopter-interiors-and-instruments).
+
+* 01–25. Replaced the solid box covering four rear eyes with a bulkhead.
+  Checked all six anchors and door offers. The shared crew path checks the
+  adjacent seat, physical capability, reach, speed and sliding door state.
+  Rear seats use direct access. Panels have ray boxes and travel obstruction
+  checks. They do not add independent Jolt bodies.
+* 26–50. Placeholder seats, panel housings, pedals, cyclic and collective
+  follow the assembly. Public rows select sources, sensor and screen
+  sections, scale, units and refresh period. Analogue rotor, altitude and
+  fuel gauges use the same panel path as digital instruments.
+* 51–75. Project cached pages into one local geometry stream. Map refresh
+  reads terrain and route spans with a 256-segment display budget. Points
+  are mission-published coordinates only. Heading, ground speed, datum,
+  skid clearance, drift and captured hover target use the simulation pose.
+* 76–95. Tested physical cursor activation and recentering, power cycling,
+  generator cut-in, sensor loss, acknowledgement and recovery on staged
+  Meridia. The pilot can also use contextual Space and assigned controls.
+  The centre cursor turns the view while held. The combined power load
+  and temperature are simplified. No independent engine temperatures.
+  Renamed mod, broken door reference, disabled map, alternate gauge,
+  package regressions, Creator's 152 presets and virtual SDL devices passed.
+* 96–100. Linux GCC -O1 display preparation averaged 67.4 microseconds for
+  600 samples at the pad, including map refreshes. One sample used 3,252
+  local vertices. Separate CPU mesh expansion measured 28.9 microseconds
+  nearby and 9.0 distant versus 8.4 and 8.5 before. Vulkan uses rigid
+  draws for intact parts. The 100-aircraft baseline median/p95 was
+  1.24/2.13 ms. The first run gave 1.18/3.34 and three repeats ranged
+  1.21–1.26 median and 1.39–1.89 p95. No consistent change established.
+  Staged flight climbed 10.39 m and advanced 7.38 m. Checked the pilot
+  view in offscreen Mesa OpenGL and syntax-checked the Windows Vulkan
+  client. Neither measures native Vulkan GPU time.
+
+**Open checks for the next batched Windows run.** Inspect each seat,
+door obstruction and egress, day/night lighting, approach readability,
+physical HOTAS and view switching. Measure GPU time, draw and allocation
+counts and memory on hardware. The display CPU figure excludes submission
+and rendering. The map currently scans authored spans on refresh and
+projects cached geometry each frame. Check dense mod maps separately.
+Aircraft remain local only. SAR02 physical device checks also remain open.
 
 **SAR02 · Mouse flight and HOTAS.** [Setup and bindings](PACKAGES.md#meridia--rescue-flight).
 The local H-45 now uses Arma-style defaults. Shift starts and raises

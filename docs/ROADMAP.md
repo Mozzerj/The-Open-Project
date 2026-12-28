@@ -49,7 +49,8 @@ Work down the table. Each milestone builds on the verified result above it. A fi
 
 [Approved scope](MASTER_DESIGN.md#76-aircraft) · [Evidence and open work](HANDOVER.md).
 Use Meridia / Rescue Flight for the baseline and repeat the checks with a
-renamed mod variant. The rows describe planned work in order.
+renamed mod variant. The rows describe the implementation and acceptance order.
+See the handover for measured results and the remaining platform checks.
 
 | Stages | Work and verification |
 | --- | --- |

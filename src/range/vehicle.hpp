@@ -15,7 +15,31 @@ namespace top::range {
 inline thread_local double vehicleStepMs{};
 struct World;
 // Compiled once per aircraft. Component references are damage-zone indices.
+enum class Switch { none,bus,light,brighter,dimmer,zoomIn,zoomOut,orient,ack,engine,sas,pedal,hover };
+struct Interior {
+    struct Door {Vec centre,half,slide;float rate;};
+    enum Page {flight,systems,map,rotor,fuel,altitude};
+    struct Display {Page page;Vec centre;float width,height,low,high;int slot,sensor,period;bool metric;};
+    struct Button {Switch command;Vec centre;};
+    std::vector<Door> doors;
+    std::vector<int> access;
+    std::vector<Display> screens;
+    std::vector<Button> switches;
+    std::vector<Vec> points;
+    Vec stick,lever,pedals,lamp;
+    float intensity{};
+    int stations{},generator{};
+    float load{},cutIn{},fuelLimit{},rotorLimit{},mapRange{},clearance{};
+    bool hud{},navigation{};
+};
+struct AvionicsState {
+    bool bus=true,light{},north=true,powered{},generating{};
+    int brightness=4,zoom{},alarms{},accepted{};
+    float pedals{};
+    bool operator==(const AvionicsState&)const=default;
+};
 struct Rotorcraft {
+    std::shared_ptr<const Interior> interior;
     struct Motor {int slot;float watts,idle,full;};
     std::vector<Motor> engines;
     int main{},tail{},gear{},stabiliser{},blades{},tailBlades{};
@@ -34,6 +58,7 @@ struct RotorState {
     bool operator==(const RotorState&)const=default;
 };
 struct DriveInput {
+    Switch panel{};
     float throttle{},steer{},brake{};
     bool ignition{},range{},lock{},pressure{},shift{},parking{},camera{},handbrake{},reverse{};
     float collective{},pedal{};
@@ -190,6 +215,8 @@ inline infantry::Frame panelMount(infantry::Frame f,int index,float amount,const
     return f;
 }
 struct Truck {
+    AvionicsState avionics;
+    const Interior* cabinLayout()const{return spec().aircraft?spec().aircraft->interior.get():nullptr;}
     RotorState rotor{};
     std::array<PanelMotion,2*panelsPerSide> panels{};
     std::array<int,4> climbing{};
@@ -415,6 +442,10 @@ struct Truck {
         for(int i=0;i<spec().modules;++i) {
             auto m=spec().shell[i];
             if(!missing(m.part)) test(body.pose.at(m.center),m.half,m.part);
+        }
+        if(auto c=cabinLayout())for(size_t i=0;i<c->doors.size();++i){
+            auto& d=c->doors[i];
+            test(body.pose.at(d.centre+d.slide*panels[i].amount),d.half,0);
         }
         if(spec().walkable) for(int i=0;i<int(panels.size());++i) {
             if(!missing(panelSlot(i))) test(panelBox(i),spec().hinges[i%panelsPerSide].half,sections.empty()?0:panelSlot(i));

@@ -164,10 +164,10 @@ template<bool ReadOnly> struct ActorActions {
             auto* truck=vehicles.find(u.target.host);
             if(!truck || u.revision!=inventory.revision) return;
             auto hit=interactionHit(world,geometry);
-            auto offer=vehicleOptions(*truck,objects,player,hit);
+            auto offer=vehicleOptions(*truck,objects,player,hit,nullptr,&world);
             if(offer.target!=u.target || offer.index(u.action)<0) return;
             needs.vehicle=truck->host;
-            needs.seat=truck->spec().walkable ? u.target.mount :
+            needs.seat=(truck->spec().walkable || truck->cabinLayout()) ? u.target.mount :
                 u.action==Action::drive ? 0 : truck->passenger(truck->local(player.feet).x>0);
         } else return;
         pool.fresh.values.push_back({needs,&cmd,&lastTransfer});

@@ -93,7 +93,8 @@
       "network_roster": "",
       "environment": "bothnia.maritime",
       "spawn_x": 3188,
-      "spawn_z": 12866.3,
+      "spawn_z": 12867.45,
+      "flight.allow_map":true,"flight.hud":false,"flight.points":"3186 12866",
       "heading_rad": -1.57,
       "hour": 12,
       "hours_per_second": 0

@@ -13,8 +13,10 @@ assets/package.json is absent. Keep all of its referenced resources beside it.
 
 ## Meridia / Rescue Flight
 
-Choose Play → Meridia / Rescue Flight. Face the H-45 and use Space on
-Drive. Tap Left Shift briefly to start. Wait about 10–11 seconds before
+Choose Play → Meridia / Rescue Flight. At the forward door, press Space
+to open it. Once it slides clear, press Space on Drive. Scroll to Close door
+and press Space. The rear doors lead directly to the nearest adjacent seat.
+Open your door on the ground before leaving. Tap Left Shift briefly to start. Wait about 10–11 seconds before
 increasing collective. Holding Shift throughout startup also raises the
 lever. From minimum, hold for about 1.7 seconds then use short taps.
 Z lowers collective and releasing the keys holds the current position.
@@ -30,6 +32,12 @@ Z lowers collective and releasing the keys holds the current position.
 | U / hold V / Ctrl+U | Capture cyclic trim / capture on release / clear trim |
 | T / B | Toggle automatic pedal compensation / onboard stabilisation |
 | J | Alternate engine toggle |
+| Hold Y and aim with mouse, then LMB | Operate a labelled switch using the centre cursor |
+| Ctrl+J / L | Toggle instrument supply / cabin lighting |
+| Ctrl+K / Ctrl+L | Increase / decrease instrument brightness |
+| O / K | Zoom map in / out |
+| N | Toggle north up / heading up |
+| H | Acknowledge current warnings |
 
 Scroll the interactions to Shut down engines and press Space. In flight
 X captures the current position at low speed with power and stabilisation
@@ -37,6 +45,20 @@ available. Use X again to resume manual collective. Significant cyclic
 input, keyboard collective, force trim or loss of required systems also
 disengages hover. Check for drift in wind. After trimming, return a physical
 stick to centre before making another input.
+
+Look down using Alt and operate switches with Space, or hold Y for the
+centre cursor. Release Y to return to mouse flight. Look right for the full
+map. Reassign these actions in Controls, including joystick buttons.
+A saved custom key takes precedence if a new default overlaps it.
+
+The pilot display shows horizontal ground speed, heading, altitude above
+sea level, clearance under the skids and vertical speed. The cyan drift dot
+shows actual motion. The amber dot points towards the captured hover target.
+The systems display shows rotor RPM, fuel litres, power and collective
+percentages, shared temperature in Celsius, battery Ah and engine availability.
+Green assist labels indicate enabled systems. Acknowledgement changes red
+warnings to amber until the fault clears. A failed sensor shows NO DATA.
+A damaged screen or unpowered bus leaves the display blank.
 
 ### Mouse, HOTAS and gamepad setup
 
@@ -119,6 +141,42 @@ to position a pad relative to the terrain at its centre.
   `flight.auto_pedal` and `flight.sas` select initial assist states.
   Keep missions local with campaign slots off until aircraft state can
   be saved and replicated.
+
+### Cabin authoring
+
+In Creator select H-45 Rescue → General. Export a preset and override only
+the desired fields. The same catalogue resolves the shipped and mod versions.
+Coordinates in metres use local +X left, +Y up and +Z forward. The seat
+position is the eye, independent of model geometry.
+
+* `interior.enabled` opts an aircraft into this layout. Supply a starter
+  battery and name a generator drive section in `interior.generator`.
+  Set spool fraction `cut_in`, load `draw_a`, warning thresholds `low_l`
+  and `low_rpm`, skid offset `skid_m` and initial half range `range_m`
+  under the same prefix. The bus uses a single combined load.
+* `interior.doors` counts numbered `interior.door.N` rows. Each gives
+  centre XYZ, half extents XYZ, sliding displacement XYZ and travel per
+  second. `interior.access` lists one zero-based door index per seat.
+  The first `interior.stations` seats see instrumentation. The active
+  pilot operates switches.
+* `interior.displays` counts `interior.display.N` rows. Each gives page,
+  centre XYZ, width, height, unit family, minimum, maximum, screen
+  component, sensor component and refresh interval in milliseconds.
+  Flight uses aviation units or metric m/s and metres. Digital systems
+  use component units. Analogue scales use the supplied limits.
+  For example, replace the standby rotor dial with
+  `fuel .742 .17 2.19 .134 .134 metric 0 610 primary tank 100`.
+  Supported pages are flight, systems, map, rotor, altitude and fuel.
+* `interior.controls` gives three XYZ anchors for cyclic, collective and
+  pedals. `interior.lamp` gives a mirrored pair's XYZ and intensity.
+  Set `interior.switches` and number `interior.switch.N` from zero.
+  Each contains a command and XYZ. Commands are engine, bus, light,
+  brighter, dimmer, sas, pedal, hover, ack, zoom_in, zoom_out and orient.
+* On the mission, `flight.allow_map` may disable navigation. Supply
+  `flight.points` as up to 64 space-separated local world X Z pairs.
+  Only publish points intended for both front stations. No live actor
+  locations are read. `flight.hud` defaults to false and optionally
+  repeats pilot ground speed and clearance.
 
 ## Sandbox
 

@@ -3,6 +3,8 @@
 #include "../src/range/content.hpp"
 #include "../src/range/session.hpp"
 #include "../src/range/rotorcraft.hpp"
+#include "../src/range/instruments.hpp"
+#include "../src/range/vehicle_view.hpp"
 #include <cassert>
 #include <chrono>
 #include <iostream>
@@ -26,14 +28,62 @@ int main(int argc,char**){
         auto options=focus.choices;
         std::cout<<"pad "<<w.start.y<<" feet "<<s.player().feet.y<<" body "<<v.body.pose.o.y
                  <<" contact "<<hit.vehiclePart<<" range "<<hit.distance<<std::endl;
+        assert(options.index(Action::drive)<0 && options.index(Action::swing)>=0);
+        Input open;open.use={options.target,Action::swing,s.inventory().revision};step(open);
+        for(int i=0;i<85;++i)step();
+        options=s.interactionFocus(false).choices;
         assert(options.index(Action::drive)>=0);
         Input cmd;cmd.use={options.target,Action::drive,s.inventory().revision};step(cmd);
         assert(s.player().seated && !v.running);
+        Input pointer;pointer.pilotMouse=pointer.panelCursor=true;
+        pointer.my=179;pointer.mx=-18;step(pointer);
+        auto switches=s.interactionFocus(false).choices;
+        assert(switches.index(Action::panelSwitch)>=0 && switches.detail=="Cabin lights");
+        pointer.mx=pointer.my=0;
+        pointer.use={switches.target,Action::panelSwitch,s.inventory().revision};step(pointer);
+        assert(v.avionics.light);
+        pointer={};pointer.pilotMouse=true;step(pointer);
+        assert(!s.player().panelPointer && std::abs(s.player().pitch+.14f)<.01f);
+        auto& cabin=*v.cabinLayout();
+        assert(cabin.points.size()==1 && v.avionics.powered && !v.avionics.generating);
+        auto t=FlightReadings::read(v,w,true);
+        assert(t.clearance<.05f && std::abs(t.altitude-v.body.pose.o.y-island::activeMap().roadLevel)<.01f);
+        CockpitView cockpit;
+        std::vector<infantry::BodyVertex> mesh;
+        auto start=std::chrono::steady_clock::now();
+        for(int i=0;i<600;++i){
+            mesh.clear();cockpit.append(mesh,w,s.player(),v,i*2);
+        }
+        std::cout<<"cockpit mean us "<<std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count()/600
+                 <<" vertices "<<mesh.size()<<" map "<<cockpit.pages.at(2).vertices.size()<<std::endl;
+        assert(mesh.size()>900);
+        for(int i=0;i<v.spec().capacity;++i){
+            auto viewer=s.player();viewer.deck=v.spec().seats[i];
+            viewer.passengerEye=v.body.pose.point(viewer.deck);
+            mesh.clear();cockpit.append(mesh,w,viewer,v,1200);
+            assert(mesh.empty()==(i>=cabin.stations));
+        }
+        auto toggle=[&](Switch sw){
+            Input action;action.drive.panel=sw;step(action);
+        };
+        toggle(Switch::bus);assert(!v.avionics.powered);
+        mesh.clear();cockpit.append(mesh,w,s.player(),v,1201);
+        for(auto& page:cockpit.pages)assert(page.vertices.empty());
+        toggle(Switch::bus);toggle(Switch::zoomIn);toggle(Switch::orient);
+        assert(v.avionics.powered && v.avionics.zoom==1 && !v.avionics.north && v.avionics.light);
+        auto slot=cabin.screens.front().sensor;
+        VehiclePhysics bench;bench.enabled=true;
+        auto& fault=bench.truck;fault=v;
+        fault.condition[slot]=0;bench.step(w,{},{});
+        mesh.clear();cockpit.append(mesh,w,s.player(),fault,1202);
+        assert(!cockpit.pages[0].valid && (fault.avionics.alarms&16));
+        DriveInput ack;ack.panel=Switch::ack;bench.step(w,ack,{});assert(fault.avionics.accepted&16);
+        fault.condition[slot]=1;bench.step(w,{},{});assert(!(fault.avionics.accepted&16));
         cmd={};cmd.drive.collective=1;step(cmd);
         assert(v.running);
         cmd.drive.collective=-1;step(cmd);
         for(int i=0;i<1100;++i)step();
-        assert(v.rpm>370 && v.running);
+        assert(v.rpm>370 && v.running && v.avionics.generating);
         cmd={};cmd.drive.collective=1;
         for(int i=0;i<205;++i)step(cmd);
         for(int i=0;i<320;++i)step();
@@ -73,12 +123,51 @@ int main(int argc,char**){
         auto copy=data::vehicle(variant,false,nullptr,&rule);
         assert(!copy.aircraft->allowHover && a.allowHover);
         assert(copy.aircraft->spool==12 && !copy.aircraft->sas && copy.aircraft->rpm==a.rpm);
+        assert(copy.aircraft->interior->doors.size()==4);
+        variant.values["interior.display.0"]="fuel 0 .2 2 .2 .2 metric 0 600 primary tank 80";
+        rule.values["flight.allow_map"]="false";
+        auto panel=data::vehicle(variant,false,nullptr,&rule).aircraft->interior;
+        assert(!panel->navigation && panel->screens[0].page==Interior::fuel);
+        auto broken=variant;
+        broken.values["interior.access"]="0 1 2 3 8 3";
+        bool rejected=false;
+        try{(void)data::vehicle(broken,false);}catch(const std::runtime_error&){rejected=true;}
+        assert(rejected);
         variant.values["flight.main"]=variant.require("flight.tail");
         bool refused=false;
         try{(void)data::vehicle(variant,false);}catch(const std::runtime_error&){refused=true;}
         assert(refused);
     }
     Truck v(VehicleType::direct,{0,15,0},spec);
+    {
+        auto& c=*v.cabinLayout();
+        for(int i=0;i<spec->capacity;++i){
+            auto eye=spec->seats[i];
+            for(auto& box:spec->shell){
+                Vec q=eye-box.center;
+                assert(std::abs(q.x)>box.half.x+.08f || std::abs(q.y)>box.half.y+.08f || std::abs(q.z)>box.half.z+.08f);
+            }
+            auto door=c.access.at(i);
+            Player visitor;visitor.grounded=true;visitor.eye=1.68f;
+            float side=std::copysign(1.f,eye.x);
+            visitor.feet=v.body.pose.point({2*side,-1.16f,eye.z});
+            auto dir=v.body.pose.x*(-side);
+            visitor.yaw=std::atan2(dir.x,-dir.z);
+            auto closed=vehicleOptions(v,{},visitor,{});
+            assert(closed.target.mount==i && closed.index(Action::swing)>=0);
+            v.panels[door]={1,true};
+            auto open=vehicleOptions(v,{},visitor,{});
+            assert(open.index(i?Action::ride:Action::drive)>=0);
+            v.panels[door]={};
+        }
+        UtilityModel geometry(v.type,assets(),spec.get());
+        std::vector<infantry::BodyVertex> mesh;
+        for(bool far:{false,true}){
+            auto start=std::chrono::steady_clock::now();
+            for(int i=0;i<10000;++i){mesh.clear();geometry.append(mesh,v,far);}
+            std::cout<<"geometry distant "<<far<<" vertices "<<mesh.size()<<" us "<<std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count()/10000<<std::endl;
+        }
+    }
     auto clear=[](Vec,Vec){return 1.f;};
     auto nearGround=[](Vec,Vec){return .2f;};
     v.rotor.speed=a.rpm*infantry::pi/30;

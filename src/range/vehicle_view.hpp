@@ -16,7 +16,8 @@ struct VehicleVisual {
         const VehicleSpec* spec{};
         VehicleType type{};
         infantry::Frame pose{};
-        float turret{},steer{},rpm{},speed{};
+        float turret{},steer{},rpm{},speed{},pitch{},roll{},lever{},pedal{},fan{};
+        bool cabinLight{};
         bool distant{},cargo{};
         unsigned lights{};
         int anchor=-1;
@@ -43,6 +44,14 @@ struct VehicleVisual {
         next.type=v.type;
         next.pose=v.body.pose;
         next.turret=v.spec().aircraft?v.rotor.angle:v.turretYaw;
+        if(v.spec().aircraft){
+            next.fan=v.rotor.tailAngle;
+            if(!distant){
+                next.pitch=v.rotor.pitch;next.roll=v.rotor.roll;
+                next.lever=v.rotor.collective;next.pedal=v.avionics.pedals;
+                next.cabinLight=v.avionics.light && v.avionics.powered;
+            }
+        }
         next.distant=distant;
         next.cargo=v.service.cargoLayout;
         if(authored ? v.spec().walkable && !distant : v.type==VehicleType::direct) {
@@ -83,7 +92,8 @@ struct VehicleVisual {
 
 struct UtilityModel {
     std::optional<RigidAsset> model;
-    Mesh hull,tyre,controls,needle,seat,mainBlade,tailBlade;
+    Mesh hull,tyre,controls,needle,seat,mainBlade,tailBlade,cockpit,pedal,lever,light;
+    std::vector<Mesh> sliding,farDoors;
     std::array<Mesh,panelsPerSide> panels;
     const SessionAssets* art;
     UtilityModel(VehicleType type=VehicleType::direct,const SessionAssets& resources=top::range::assets(),
@@ -102,6 +112,35 @@ struct UtilityModel {
             mainBlade.swap(m.part.mesh);
             m.box({0,a.tailRadius*.5f,0},{.035f,a.tailRadius,.09f},trim);
             tailBlade.swap(m.part.mesh);
+            if(auto c=a.interior.get()){
+                for(auto& d:c->doors){
+                    m.box({},d.half*2,0xb34e26);
+                    farDoors.push_back(m.part.mesh);
+                    for(float side:{-1.f,1.f})m.box({0,.48f,side*(d.half.z-.022f)},{.046f,.56f,.041f},trim);
+                    m.box({0,.73f,0},{.05f,.055f,2*d.half.z},rubber);
+                    sliding.emplace_back().swap(m.part.mesh);
+                }
+                for(auto p:utility.seats){
+                    m.box(p+Vec{0,-.49f,0},{.43f,.095f,.43f},trim);
+                    m.box(p+Vec{0,-.23f,-.23f},{.43f,.55f,.09f},rubber);
+                    m.box(p+Vec{0,.09f,-.24f},{.25f,.14f,.09f},trim);
+                }
+                for(auto& d:c->screens)m.box(d.centre+Vec{0,0,.034f},{d.width+.02f,d.height+.02f,.06f},0x151d22);
+                for(auto& b:c->switches)m.box(b.centre+Vec{0,0,.023f},{.126f,.059f,.041f},rubber);
+                cockpit.swap(m.part.mesh);
+                m.box({0,.13f,0},{.025f,.26f,.025f},steel);
+                m.box({0,.26f,0},{.045f,.085f,.05f},rubber);
+                controls.swap(m.part.mesh);
+                m.box({0,0,.15f},{.036f,.037f,.3f},trim);
+                m.box({0,0,.28f},{.07f,.06f,.14f},rubber);
+                lever.swap(m.part.mesh);
+                m.box({},{.14f,.03f,.095f},steel);
+                pedal.swap(m.part.mesh);
+                auto lamp=c->lamp;
+                for(float side:{-1.f,1.f})m.box({side*lamp.x,lamp.y,lamp.z},{.15f,.016f,.06f},0xffcf92);
+                for(auto& vertex:m.part.mesh)vertex.material=92;
+                light.swap(m.part.mesh);
+            }
             return;
         }
         if(type==VehicleType::direct) {
@@ -203,6 +242,19 @@ struct UtilityModel {
         if(auto a=v.spec().aircraft.get()){
             if(model)appendVehicleParts(*model,emit,v,distant,tyre,*art);
             else emit(hull,f);
+            if(auto c=a->interior.get()){
+                for(size_t i=0;i<sliding.size();++i){
+                    auto& d=c->doors[i];
+                    emit(distant?farDoors[i]:sliding[i],f.at(d.centre+d.slide*v.panels[i].amount));
+                }
+                if(!distant){
+                    if(!model)emit(cockpit,f);
+                    emit(controls,f.at(c->stick).pitch(v.rotor.pitch).tilt(v.rotor.roll));
+                    emit(lever,f.at(c->lever).pitch(-.8f*v.rotor.collective));
+                    for(float s:{1.f,-1.f})emit(pedal,f.at(c->pedals+Vec{s*.13f,0,-s*.06f*v.avionics.pedals}));
+                    if(v.avionics.powered && v.avionics.light)emit(light,f);
+                }
+            }
             if(!v.missing(a->main))for(int i=0;i<a->blades;++i)
                 emit(mainBlade,f.at(a->hub).turn(v.rotor.angle+2*infantry::pi*i/a->blades));
             if(!v.missing(a->tail))for(int i=0;i<a->tailBlades;++i)

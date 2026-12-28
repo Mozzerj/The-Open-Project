@@ -19,6 +19,8 @@ int main(){
     key(32,16,Op::collective_up);key(4,16,Op::sprint);key(32,'Z',Op::collective_down);
     key(32,numEnter,Op::camera);key(32,'X',Op::hover);key(48,'X',Op::release);
     key(32,'W',Op::forward);key(32,'V',Op::force_trim);
+    key(32,'Y',Op::panel_cursor);key(32,'H',Op::panel_ack);
+    key(32,'N',Op::map_orientation);key(32,'L',Op::panel_light);
     Calibration c;
     assert(c.valid() && c.apply(.01f,false)==0 && c.apply(-1,true)==0 && c.apply(1,true)==1);
     c.invert=true;assert(c.apply(1,false)==-1 && c.apply(-1,true)==1);

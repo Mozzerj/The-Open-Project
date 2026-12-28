@@ -242,7 +242,7 @@ public:
             "Open door","Close door","Lower step","Raise step","Open hatch","Close hatch",
             "Climb in","Climb out","Commander","Gunner","Leave seat","Open visor","Close visor","Request controls","Give controls","Emergency takeover",
             "Inspect","Basic repair","Field repair","Reconstruct / repair","Extinguish","Refuel","Charge battery","Restock","Refill extinguisher",
-            "Stop work","Take cable","Attach cable","Anchor cable","Winch / stop","Pay out","Disconnect","Fit tow bar","Secure load","Release load","Swap seat / rack","Shut down engines"};
+            "Stop work","Take cable","Attach cable","Anchor cable","Winch / stop","Pay out","Disconnect","Fit tow bar","Secure load","Release load","Swap seat / rack","Shut down engines","Operate"};
         static_assert(std::size(labels)==int(Action::count));
         constexpr const char* sites[]{"","head","torso","left arm","right arm","left leg","right leg"};
         constexpr const char* reports[]{"","No visible wound","Bleeding","Possible fracture","Treated",

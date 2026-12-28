@@ -104,7 +104,14 @@ public:
         if(vehicle() && !browsing && !care().active() && !inventory().work.active() && !actors().frozen) {
             const Vec at=player().camera()+player().gaze()*result.hit.distance;
             Vec anchor=at;
-            result.choices=vehicleOptions(*currentVehicle(result.hit.vehicleHost,result.hit.object),objects(),player(),result.hit,&anchor);
+            result.choices=vehicleOptions(*currentVehicle(result.hit.vehicleHost,result.hit.object),objects(),player(),result.hit,&anchor,&world_);
+            // An open doorway can have no solid directly under the reticle.
+            if(!result.choices.size && !player().aboard() && !result.hit.vehicleHost){
+                for(auto& other:otherVehicles())if(other.cabinLayout()){
+                    auto offer=vehicleOptions(other,objects(),player(),result.hit,&anchor,&world_);
+                    if(offer.size){result.choices=std::move(offer);break;}
+                }
+            }
             if(!player().occupied() && player().physical.hands() && player().physical.conscious) {
                 auto* held=state_.vehicles.carriedLine(Store::player);
                 auto* v=state_.vehicles.find(result.hit.vehicleHost);
@@ -121,7 +128,7 @@ public:
                 }
             }
             if(result.choices.size || player().aboard()) {
-                result.anchor=player().seated ? player().camera()+player().gaze()-player().gazeUp()*.38f
+                result.anchor=player().seated && result.choices.index(Action::panelSwitch)<0 ? player().camera()+player().gaze()-player().gazeUp()*.38f
                     : anchor;
                 if(result.hit.object>=0) result.choices.add(Action::equipment);
                 return result;
@@ -222,7 +229,7 @@ public:
                 if(input.pilotMouse){
                     auto cmd=input;
                     auto& pref=bind::profile.pilot.mouse;
-                    bool looking=input.freeLook || pref.mode==2;
+                    bool looking=input.panelCursor || input.freeLook || pref.mode==2;
                     cyclic_.tick(pref,input.mx,input.my,looking);
                     if(!looking){cmd.mx=cmd.my=0;cmd.centreView|=looking_;}
                     looking_=looking;

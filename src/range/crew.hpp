@@ -41,12 +41,70 @@ inline void stationView(Player& camera,const Player& listener,const Truck* truck
     }
 }
 
-inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterMotion& m,const Hit& hit,Vec* anchor=nullptr) {
+inline Options vehicleOptions(const Truck& v,ObjectView objects,const CharacterMotion& m,const Hit& hit,Vec* anchor=nullptr,const World* world=nullptr) {
     if(!m.aboard() && hit.vehicleHost && hit.vehicleHost!=v.host) return {};
     auto engineOption=[&](Options& options){
         if(v.spec().aircraft && v.running && m.physical.hands() && v.driving.owner &&
            m.deck==v.spec().seats[0] && v.driving.owner==v.occupants[0])options.add(Action::stopEngine);
     };
+    if(auto c=v.cabinLayout()){
+        Options o;
+        if(!m.physical.conscious || !m.physical.hands())return o;
+        auto f=v.body.pose;
+        auto pos=v.local(m.feet);
+        bool parked=v.speed()<=.6f && (!world || f.o.y-world->support(f.o,f.o.y)<=c->clearance+.45f);
+        int seat=-1;
+        float best=1.2f;
+        for(int i=0;i<v.spec().capacity;++i){
+            auto eye=v.spec().seats[i];
+            if(m.seated){if(m.deck==eye)seat=i;continue;}
+            auto& d=c->doors[c->access[i]];
+            float dz=std::abs(pos.z-eye.z);
+            if(dz<best && pos.x*eye.x>0 && std::abs(pos.z-d.centre.z)<d.half.z){
+                seat=i;best=dz;
+            }
+        }
+        if(seat<0)return o;
+        o.target.host=v.host;
+        o.target.mount=seat;
+        auto id=c->access[seat];
+        auto& d=c->doors[id];
+        auto& door=v.panels[id];
+        auto handle=f.point({d.centre.x,d.centre.y,v.spec().seats[seat].z});
+        if(!m.seated){
+            Vec delta=handle-m.camera();
+            if(m.occupied() || !m.grounded || m.crossing.active() || m.stumble || !parked ||
+               infantry::length(delta)>2.15f || infantry::dot(infantry::unit(delta),m.gaze())<.72f ||
+               (hit.vehiclePart<0 && hit.distance>0 && hit.distance<infantry::length(delta)-.12f))return {};
+            if(anchor)*anchor=handle;
+            if(door.amount>=.99f && !v.occupants[seat] && v.seatEnabled(seat))o.add(seat?Action::ride:Action::drive);
+        }else{
+            if(!seat && v.driving.owner && v.driving.owner==v.occupants[0] && !v.external){
+                float distance=.072f;
+                auto view=m;
+                view.pitch+=std::asin(std::clamp(f.z.y,-1.f,1.f));
+                auto ray=view.gaze();
+                for(size_t i=0;i<c->switches.size();++i){
+                    Vec target=f.point(c->switches[i].centre),delta=target-m.camera();
+                    float depth=infantry::dot(delta,ray);
+                    float error=infantry::length(delta-ray*depth);
+                    if(depth<=0 || error>=distance)continue;
+                    distance=error;
+                    o.target.mount=v.spec().capacity+int(i);
+                    if(anchor)*anchor=target;
+                }
+                if(o.target.mount>=v.spec().capacity){
+                    constexpr const char* names[]={"","Avionics","Cabin lights","Brighter","Dimmer","Zoom in","Zoom out","Map orientation","Acknowledge","Engines","Stability","Auto pedal","Hover"};
+                    o.detail=names[int(c->switches[o.target.mount-v.spec().capacity].command)];
+                    o.add(Action::panelSwitch);
+                }
+            }
+            if(parked && door.amount>=.99f)o.add(Action::leave);
+        }
+        if(parked)o.add(door.opened?Action::shut:Action::swing);
+        if(m.seated)engineOption(o);
+        return o;
+    }
     if(m.seated && v.spec().alternateDriver>=0) {
         Options shared=v.spec().walkable ? cabinOptions(v,m,hit,anchor) : Options{};
         shared.target.host=v.host;
@@ -305,6 +363,7 @@ struct CrewStep {
         apply(m,host,input,busy);
         v.reconcileDriver();
         if(prior!=v.driving.generation) pedals={};
+        m.panelPointer=m.seated && input.panelCursor && v.driving.owner==host;
         m.vehicleHost=m.aboard() ? v.host : 0;
     }
     void apply(CharacterMotion& m,int host,const Input& input,bool busy) {
@@ -325,8 +384,20 @@ struct CrewStep {
         }
         if(!busy && (use.action<Action::requestDrive || current) && use.target.host==v.host && use.revision==kit.revision) {
             auto hit=Queries{world,sight,actors.view(),objects}.trace(m.camera(),m.gaze(),2.15f,0,host);
-            auto available=vehicleOptions(v,objects,m,hit);
+            auto available=vehicleOptions(v,objects,m,hit,nullptr,&world);
             if(available.target==use.target && available.index(use.action)>=0) {
+                if(auto c=v.cabinLayout()){
+                    if(use.action==Action::swing || use.action==Action::shut){
+                        int i=m.seated?seat:use.target.mount;
+                        if(i>=0)v.panels[c->access[i]].opened=use.action==Action::swing;
+                        return;
+                    }
+                    if(use.action==Action::panelSwitch && v.driving.owner==host){
+                        pedals=input.drive;
+                        pedals.panel=c->switches[use.target.mount-v.spec().capacity].command;
+                        return;
+                    }
+                }
                 if(use.action==Action::stopEngine && v.driving.owner==host){
                     pedals.stopEngine=true;
                     return;
@@ -343,7 +414,7 @@ struct CrewStep {
                 } else if(use.action==Action::drive || use.action==Action::ride ||
                    use.action==Action::commander || use.action==Action::gunner) {
                     bool leftSide=infantry::dot(m.feet-f.o,f.x)>0;
-                    seat=v.spec().walkable ? use.target.mount : use.action==Action::drive ? 0 : v.passenger(leftSide);
+                    seat=(v.spec().walkable || v.cabinLayout()) ? use.target.mount : use.action==Action::drive ? 0 : v.passenger(leftSide);
                     if(seat<0 || seat>=v.spec().capacity || !v.seatEnabled(seat) || v.occupants[seat]) return;
                     v.occupants[seat]=host;
                     m.cabin=false;
@@ -361,7 +432,7 @@ struct CrewStep {
                 } else if(v.spec().walkable) {
                     cabinUse(m,host,use,seat);
                 } else if(use.action==Action::leave && seat>=0) {
-                    float side=seat%2 ? -1.f : 1.f;
+                    float side=v.cabinLayout()?std::copysign(1.f,v.spec().seats[seat].x):(seat%2 ? -1.f : 1.f);
                     for(float offset:{0.f,-.65f,.65f}) {
                         Vec p=f.point({side*(v.spec().halfWidth+.75f),0,v.spec().seats[seat].z+offset});
                         p.y=world.support(p,m.feet.y+.5f);
@@ -477,7 +548,28 @@ struct CrewStep {
         // Test moving edges against scenery, loose objects and nearby people.
         for(int i=0;i<int(v.panels.size());++i) {
             auto& p=v.panels[i];
-            if(!p.moving() || !v.spec().walkable || !v.usablePanel(i)) continue;
+            if(!p.moving())continue;
+            if(auto c=v.cabinLayout(); c && i<int(c->doors.size())){
+                auto& d=c->doors[i];
+                float next=std::clamp(p.amount+(p.opened?.01f:-.01f)*d.rate,0.f,1.f);
+                auto centre=d.centre+d.slide*next;
+                auto blocks=[&](const CharacterMotion& m){
+                    if(m.aboard())return false;
+                    auto q=v.local(m.feet)-centre;
+                    return q.y<d.half.y && q.y+m.eye>-d.half.y &&
+                        std::abs(q.x)<d.half.x+.3f && std::abs(q.z)<d.half.z+.3f;
+                };
+                bool blocked=blocks(player);
+                for(auto& b:actors.view().bodies)blocked|=blocks(actors.motion(b.host));
+                for(int edge:{-1,1}){
+                    auto tip=v.body.pose.point(centre+Vec{0,0,d.half.z*edge});
+                    for(auto& box:world.solids)blocked|=tip.y>=box.lo.y && tip.y<=box.hi.y && World::overlaps(tip,box);
+                    for(auto& o:objects)blocked|=o.touches(tip,.1f,.07f);
+                }
+                if(!blocked)p.amount=next;
+                continue;
+            }
+            if(!v.spec().walkable || !v.usablePanel(i)) continue;
             float next=std::clamp(p.amount+(p.opened ? .02f : -.02f),0.f,1.f);
             auto f=panelMount(v.body.pose,i,next,v.spec());
             constexpr Vec tips[]={{-.14f,.24f,-.76f},{.24f,.52f,0},{0,.03f,.68f},{0,-.39f,.38f}};

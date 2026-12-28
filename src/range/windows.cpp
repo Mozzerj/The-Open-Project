@@ -190,6 +190,19 @@ void action(HWND window,bind::Op op,bool down,bool device=false) {
     case O::collective_down:levels.down=down;break;
     case O::pedal_left:levels.left=down;break;
     case O::pedal_right:levels.right=down;break;
+    case O::panel_cursor:controls.panelCursor=down;break;
+    case O::panel_click:
+        if(down && controls.panelCursor && inventoryMenu.canInteract &&
+           inventoryMenu.selector.action()==Action::panelSwitch)controls.use=inventoryMenu.selector.request();
+        break;
+    case O::panel_bus:if(down)controls.drive.panel=Switch::bus;break;
+    case O::panel_light:if(down)controls.drive.panel=Switch::light;break;
+    case O::panel_up:if(down)controls.drive.panel=Switch::brighter;break;
+    case O::panel_down:if(down)controls.drive.panel=Switch::dimmer;break;
+    case O::map_in:if(down)controls.drive.panel=Switch::zoomIn;break;
+    case O::map_out:if(down)controls.drive.panel=Switch::zoomOut;break;
+    case O::map_orientation:if(down)controls.drive.panel=Switch::orient;break;
+    case O::panel_ack:if(down)controls.drive.panel=Switch::ack;break;
     case O::hover:controls.drive.hover=true;break;
     case O::set_trim:controls.drive.setTrim=true;break;
     case O::force_trim:controls.drive.forceTrim=down;break;

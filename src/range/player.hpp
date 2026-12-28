@@ -32,7 +32,7 @@ struct Input {
     bool spaceHeld{},emergency{},rescueDrill{};
     int fine{};
     DriveInput drive{};
-    bool pilotMouse{},centreView{},viewLeft{},viewRight{},viewUp{},viewDown{};
+    bool panelCursor{},pilotMouse{},centreView{},viewLeft{},viewRight{},viewUp{},viewDown{};
     float lookHorizontal{},lookVertical{},stickYaw{};
     // Live network input must name the driving generation it observed.
     std::uint64_t driveGeneration{};
@@ -42,6 +42,7 @@ struct Input {
         toggleFreeze=toggleInfantry=selectRifle=selectOptics=fire=reload=false;
         transfer={};
         use={};
+        drive.panel=Switch::none;
         centreView=drive.hover=drive.setTrim=drive.clearTrim=drive.stopEngine=false;
         drive.trim=drive.sas=drive.ignition=drive.range=drive.lock=drive.pressure=drive.shift=drive.parking=drive.camera=false;
         giveUp=testInjury=emergency=rescueDrill=cancelWork=vReleased=traverse=false;
@@ -51,7 +52,7 @@ struct Input {
     bool discrete() const {
         return fire || reload || cancelWork || transfer.id!=-1 || use.action!=Action::none ||
             selectRifle || selectOptics || vReleased || traverse || emergency || (keys&(jump|toggleReady|weaponEdges)) ||
-            centreView || drive.hover || drive.setTrim || drive.clearTrim || drive.stopEngine || drive.trim || drive.sas || drive.ignition || drive.range || drive.lock || drive.pressure || drive.shift || drive.parking || drive.camera;
+            drive.panel!=Switch::none || centreView || drive.hover || drive.setTrim || drive.clearTrim || drive.stopEngine || drive.trim || drive.sas || drive.ignition || drive.range || drive.lock || drive.pressure || drive.shift || drive.parking || drive.camera;
     }
 };
 struct Grasp {
@@ -98,6 +99,7 @@ struct CharacterMotion {
         if(in.vReleased && holdTicks<18) in.keys|=jump;
         if(!in.vDown || in.vReleased) holdTicks=0;
     }
+    bool panelPointer{};
     float headYaw{},headPitch{};
     bool turned() const { return headYaw!=0 || headPitch!=0; }
     Vec gaze() const {

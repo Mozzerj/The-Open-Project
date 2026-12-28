@@ -297,6 +297,7 @@ void main(){
     }
     if(mode==4){
         kind=int(material);
+        if(kind==91)compressed=vec4(pattern,0.);
         vec3 local=position;
         surfaceNormal=rightDir*faceNormal.x+up*faceNormal.y+forwardDir*faceNormal.z;
         colour=tint;
@@ -1006,6 +1007,12 @@ void main(){
         }
         if(radius>1.) discard;
     } else if(mode==3){outputColour=vec4(optics(passCoord.xy),1.);return;}
+    // One unlit quad per cockpit glyph. Z carries the exact 15-bit bitmap.
+    if(mode==4 && kind==91){
+        ivec2 cell=clamp(ivec2(compressed.xy),ivec2(0),ivec2(2,4));
+        if((int(round(compressed.z)) & (1<<(14-cell.y*3-cell.x)))==0)discard;
+        outputColour=vec4(colour,1.);return;
+    }
     if(mode==2){outputColour=vec4(sky(normalize(passCoord)),1.);return;}
     // The projection sets clip W to forward depth. Invert it once at
     // the pixel centre, using the active projection for either lens.
@@ -1019,7 +1026,7 @@ void main(){
     vec3 view=eye-world;
     if(!terrainFace && dot(n,view)<0.) n=-n;
     float dist=length(view);
-    if(kind==15){outputColour=vec4(colour,1.);return;}
+    if(kind==15 || kind==92){outputColour=vec4(colour,1.);return;}
     vec3 albedo=family==0 ? surfaceColour() : colour;
     if(kind==5 && surfaceDetail.z>.5) albedo*=texture(sheet,fract(surfaceDetail.xy)).rgb;
     vec2 p=world.xz,dx=dFdx(p),dy=dFdy(p);
