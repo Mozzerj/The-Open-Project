@@ -356,6 +356,13 @@ ranges, warning limits, permissions, power links and refresh policies.
 Keep supply and sensor state in simulation. Cache presentation work and
 use §11.3 for actual camera feeds. Visibility cannot change the readings.
 
+**SAR04–10 · Pilot-first rescue.** The pilot chooses where to land. The AI medic
+exits, walks to the patient, provides basic care and escorts them back
+through the door. Start with walking patients and hospital transfer. Repeat calls in the same evolving world. Missions own site
+selection, staffing, destinations, service and timing through the same
+public definitions as mods. Keep care, seats and interactions authoritative.
+The cockpit reports the current task and verified deliveries.
+
 **SAR01 implementation scope.** The first local flight uses a conventional
 main and tail rotor, shared rigid body and package-defined powertrain.
 The [flight guide](PACKAGES.md#meridia--rescue-flight) covers the temporary

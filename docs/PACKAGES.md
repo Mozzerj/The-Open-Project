@@ -21,6 +21,40 @@ increasing collective. Holding Shift throughout startup also raises the
 lever. From minimum, hold for about 1.7 seconds then use short taps.
 Z lowers collective and releasing the keys holds the current position.
 
+**Flying the rescue shift.** Follow the amber route on the powered moving
+map. BRG is a compass bearing and M is horizontal distance in metres.
+The first call is AIRFIELD FALL about 814 m east. Use Alt to look right
+at the map. Choose your own level landing spot with a clear rear door
+and a walkable route to the patient. The marker locates the patient.
+There is no pickup radius. Stay stationary for two seconds away from
+the base and hospital pads. Keep the helicopter there while the medic
+gets out, reaches the patient, dresses the wound and escorts them back.
+Wait for HOSPITAL before taking off. Land within 8 m of the hospital cross 40 m east of the starting
+pad. Hold through the five-second transfer until HANDOVER OK. The counter
+advances on exit. The next call arrives after 20 seconds. Shut down at the
+starting pad and let the rotors stop for fuel and charging. Reset (default
+F9) restarts the shift if the medic or patient becomes unavailable.
+
+**Creator settings.** In a package requiring bothnia version 15, inherit
+`bothnia.flight` and override fields in the mission definition. Set
+`response.enabled` to false to disable dispatch. Use `response.medic` and
+`response.patient` for distinct friendly guard IDs and `medic_seat` and
+`patient_seat` under the same prefix for neighbouring seats sharing a door.
+Enable perception and foot navigation for both. Give the medic a dressing.
+Use the same prefix for `base` and `hospital` (X Z), `pad_m` for hospital
+and service, `fuel_lps`, `charge_aps` (Ah per second), `settle_s`,
+`unload_s`, `interval_s` and `seed`. Keep treatment reach (`reach_m`)
+at or below the following distance (`escort_m`). The medic waits at
+`wait_m`, which must be greater than the following distance.
+
+For example, `"response.site.02":"1360 14620 0.24 0.00005 2 1 FARM ACCIDENT"`
+supplies X, Z, wound severity, bleeding, wet weight, night weight and a
+short display label. Place walking patients on accessible ground with potential landing sites nearby.
+Empty strings remove inherited sites. The first sorted entry opens the
+shift. Further calls exclude the last site if possible and multiply
+the applicable weights during precipitation and between 18:00 and 06:00.
+The stock package uses six locations and advances time at four times real time.
+
 | Default | Flight action |
 | --- | --- |
 | Mouse or W/S and A/D | Cyclic pitch and roll |
@@ -1154,7 +1188,7 @@ The same argument form works with `mission.every`. Anonymous timers cannot resum
 
 ## Winter forests and road margins
 
-Use [Bothnia 14](authoring/bothnia/package.json) as a working example. Editing
+Use [Bothnia 15](authoring/bothnia/package.json) as a working example. Editing
 the vegetation preset changes growth without editing the baked survey. Separate
 seeds protect established trees when changing infill. Every generated stem
 uses the same solid placement in the simulation and both renderers. Setting
@@ -1243,7 +1277,7 @@ Use a snow hold below 1 for the road treatment. Snow depth follows the
 current climate and local compression. The slush control changes
 presentation only. This does not shift the surveyed road or clear more
 trees. Rebuild the map after editing [routes.json](authoring/bothnia/routes.json).
-Bothnia 14 leaves the optional edge trio off all roads. Use `snow_hold`
+Bothnia 15 leaves the optional edge trio off all roads. Use `snow_hold`
 of 1 to inherit surrounding snow. With a worn route you can also set
 `rut_snow_hold` (0–1) to reduce retention only in existing wheel grooves.
 The writer appends `ruts` and this value to the five margin values.
@@ -1271,7 +1305,7 @@ above it, saturating at 390 mm. Saved simulation data keeps its own precision.
 
 ### Winter surface example
 
-Bothnia 14 retains the annual cycle. Its repeating western front uses
+Bothnia 15 retains the annual cycle. Its repeating western front uses
 `front.west.cooling_c` of −5 to warm the affected area by up to 5°C.
 It begins with 1.75 mm of surface water and `rut_fill` of 0.26.
 These environment choices affect gameplay. Changing `canopy_reflection`

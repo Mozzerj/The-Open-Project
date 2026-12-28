@@ -81,6 +81,19 @@ zero steady-state allocations and no dedicated-server rendering. Report
 measured costs separately and check equal simulation outcomes with panels
 visible, hidden and disabled by presentation settings.
 
+## SAR04–10 Meridia rescue shift
+
+1. SAR04 – Establish the base, service pad and receiving hospital.
+2. SAR05 – Dispatch to the pilot through moving-map guidance.
+3. SAR06 – Select a seeded incident from authored landing sites.
+4. SAR07 – Assign the AI medic and create an injured walking patient.
+5. SAR08 – Walk from the pilot’s chosen landing spot, dress the wound, escort and board.
+6. SAR09 – Confirm the patient has disembarked before counting a handover.
+7. SAR10 – Dispatch again with time and weather affecting call weights.
+
+See the [flight guide](PACKAGES.md#meridia--rescue-flight) for operation
+and package fields. The first shift is local and uses one aircraft.
+
 ## Performance contract
 
 Use the workload counts in [§2](MASTER_DESIGN.md#2-performance-and-scale) without imposing population caps. Freeze the profile, view distance, seed, commands, package lock and test duration for each comparison. Include cold start, steady motion, bursts, late join and sustained travel. Compare solo, host plus player, remote client and dedicated roles where applicable.

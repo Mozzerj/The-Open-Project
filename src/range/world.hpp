@@ -71,7 +71,21 @@ struct Reinforcements {
     float exclusion{};
     bool surrender{};
 };
+// Local mission contract. Coordinates use the same metres as roster and vehicle spawns.
+struct ResponsePlan {
+    struct Site {
+        Vec point;
+        std::string label;
+        float injury{},bleed{},wetWeight{},nightWeight{};
+    };
+    std::vector<Site> sites;
+    unsigned medic{},patient{},seed{};
+    int medicSeat{},patientSeat{},settle{},unload{},interval{};
+    Vec base,hospital;
+    float padRadius{},fuelRate{},chargeRate{},reach{},spacing{},wait{};
+};
 struct World {
+    std::shared_ptr<const ResponsePlan> response;
     Vec breeze{};
     std::shared_ptr<const Reinforcements> replacements;
     DayCycle daylight{};

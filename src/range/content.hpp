@@ -1250,6 +1250,7 @@ struct Mission {
     std::shared_ptr<const std::vector<World::Order>> timeline;
     std::array<SoilProfile,12> soils{};
     VehicleSpec chassis;
+    std::shared_ptr<const ResponsePlan> response;
     bool hasVehicle=false;
     struct Placement {
         std::shared_ptr<const VehicleSpec> config;
@@ -1713,6 +1714,56 @@ struct Mission {
         if(hasVehicle) {
             chassis=*fleet.front().config;
         }
+        if(mission.values.contains("response.enabled") && flag(mission,"response.enabled")){
+            check(paths.perception.navigation.enabled() && actors && !replacements && !campaignSlots && mission.get("network_slots").empty() &&
+                hasVehicle && chassis.aircraft && chassis.aircraft->interior && chassis.aircraft->interior->navigation,
+                id+" response needs navigation, a local crew, primary aircraft and working map");
+            auto plan=std::make_shared<ResponsePlan>();
+            auto& a=*plan;
+            auto point=[&](const char* key){
+                Vec v{};std::istringstream in(mission.require(key));std::string extra;
+                check((in>>v.x>>v.z) && !(in>>extra) && std::isfinite(v.x) && std::isfinite(v.z),id+" invalid "+key);
+                return v;
+            };
+            a.base=point("response.base");a.hospital=point("response.hospital");
+            a.padRadius=float(mission.number("response.pad_m",2,50));
+            a.fuelRate=float(mission.number("response.fuel_lps",0,100));
+            a.chargeRate=float(mission.number("response.charge_aps",0,50));
+            a.reach=float(mission.number("response.reach_m",.9,2));
+            a.spacing=float(mission.number("response.escort_m",1,5));
+            a.wait=float(mission.number("response.wait_m",2,10));
+            check(a.wait>a.spacing && a.spacing>=a.reach,id+" invalid escort spacing");
+            a.seed=mission.integer("response.seed",0,2147483647);
+            auto duration=[&](const char* key){return int(std::round(mission.number(key,.1,3600)*100));};
+            a.settle=duration("response.settle_s");a.unload=duration("response.unload_s");
+            a.interval=duration("response.interval_s");
+            auto role=[&](const char* key){
+                unsigned who=mission.integer(key,1,2147483647);
+                check(std::any_of(people.cast.begin(),people.cast.end(),[&](auto& row){
+                    return row.id==who && row.subject==Subject::friendly && row.role==infantry::Role::guard;
+                }),id+" expected friendly guard for "+key);
+                return who;
+            };
+            a.medic=role("response.medic");a.patient=role("response.patient");
+            a.medicSeat=mission.integer("response.medic_seat",1,chassis.capacity-1);
+            a.patientSeat=mission.integer("response.patient_seat",1,chassis.capacity-1);
+            auto& access=chassis.aircraft->interior->access;
+            check(a.medic!=a.patient && a.medicSeat!=a.patientSeat && access[a.medicSeat]==access[a.patientSeat] &&
+                  infantry::length(chassis.seats[a.medicSeat]-chassis.seats[a.patientSeat])<=2,
+                  id+" response requires two distinct people and adjacent seats sharing a door");
+            for(auto& [key,value]:mission.values)if(key.starts_with("response.site.") && !value.empty()){
+                ResponsePlan::Site site;std::istringstream in(value);
+                check((in>>site.point.x>>site.point.z>>site.injury>>site.bleed>>site.wetWeight>>site.nightWeight) &&
+                    std::getline(in>>std::ws,site.label) && !site.label.empty() && site.label.size()<=19 &&
+                    site.label.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -")==std::string::npos &&
+                    site.injury>0 && site.injury<=.5f && site.bleed>0 && site.bleed<=.001f &&
+                    site.wetWeight>0 && site.wetWeight<=100 && site.nightWeight>0 && site.nightWeight<=100 &&
+                    a.sites.size()<128,id+" invalid "+key);
+                a.sites.push_back(site);
+            }
+            check(!a.sites.empty(),id+" response requires a landing site");
+            response=plan;
+        }
     }
     // Authoritative launches only. Packaged missions and inherited mod
     // presets take this same path. Solo and network rosters may differ.
@@ -1754,6 +1805,15 @@ struct Mission {
                 y=std::max(y,w.support({px,y,pz},y+1.f));
             return Vec{px,y+lift,pz};
         };
+        w.response=response;
+        if(response){
+            auto verify=[&](Vec p,float margin){
+                check(w.terrain.contains(p.x,p.z,margin),id+" response location outside terrain");
+            };
+            verify(response->base,response->padRadius);
+            verify(response->hospital,response->padRadius);
+            for(auto& site:response->sites) verify(site.point,1.f);
+        }
         w.breeze=paths.wind;
         w.vehicles=hasVehicle;
         w.control=control;

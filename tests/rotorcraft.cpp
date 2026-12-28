@@ -15,6 +15,84 @@ int main(int argc,char**){
     m.install();
     Scene scene(m.layout,argc>1);m.prepare(scene);
     auto& w=scene.world;
+    if(argc>2){
+        // Short ground fixtures use real Meridia heights, doors, crew commands,
+        // gear and medical ticks. Co-locate handover to isolate each approach.
+        assert(w.response && w.response->sites.size()>=2);
+        namespace fs=std::filesystem;
+        auto root=fs::temp_directory_path()/("dispatch-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        top::content::check(fs::create_directory(root),"Temporary response mod directory");
+        struct Cleanup {fs::path p;~Cleanup(){std::error_code ec;fs::remove_all(p,ec);}} cleanup{root};
+        auto write=[&](int seat){
+            std::ofstream(root/"package.json")<<R"({"id":"shift","version":"1","requires":{"bothnia":"15"},
+              "definitions":{"play":{"preset":"bothnia.flight","response.interval_s":6,"response.site.02":"",
+              "response.patient_seat":)"<<seat<<"}}}";
+        };
+        write(w.response->patientSeat);
+        {
+            data::Library mod("assets/package.json",root,true,{},"shift.play");
+            auto copy=mod.missions.at("shift.play").response;
+            assert(copy && copy->interval==600 && copy->sites.size()+1==w.response->sites.size());
+        }
+        write(w.response->medicSeat);
+        bool rejected=false;
+        try{data::Library bad("assets/package.json",root,true,{},"shift.play");}
+        catch(const std::runtime_error& error){rejected=std::string_view(error.what()).find("adjacent seats")!=std::string_view::npos;}
+        assert(rejected);
+        m.install();
+        for(size_t i=0;i<=w.response->sites.size();++i){
+            auto plan=std::make_shared<ResponsePlan>(*w.response);
+            if(i==plan->sites.size()){
+                plan->sites.front().point=plan->hospital;
+                plan->sites.front().label="HOSPITAL PAD";
+            }else std::swap(plan->sites[0],plan->sites[i]);
+            auto spot=plan->sites[0].point;
+            auto test=w;
+            test.response=plan;
+            plan->sites.front().point.x+=i==plan->sites.size()?6.f:i<2?32.f:11.f;
+            plan->hospital=plan->base;
+            plan->interval=100;
+            float yaw=i%2?infantry::pi:0;
+            auto& aircraft=test.initialVehicle;
+            spot.y=test.support(spot,test.terrain.ground(spot.x,spot.z)+1.f);
+            aircraft=Truck(VehicleType::direct,spot+Vec{0,aircraft.cabinLayout()->clearance,0},aircraft.definition,yaw);
+            test.start=aircraft.body.pose.point({2,0,1.45f});
+            test.start.y=test.support(test.start,spot.y+1.f);
+            test.heading=yaw-infantry::pi*.5f;
+            auto run=std::make_unique<Simulation>(test,scene.collision);
+            auto& sim=*run;
+            auto& v=*sim.vehicle();
+            auto step=[&](Input in={}){if(!sim.pump(std::chrono::milliseconds(10),in))throw std::runtime_error("response tick");};
+            for(int j=0;j<50;++j)step();
+            int patient=sim.actors().get(plan->patient).host;
+            auto count=sim.inventory().count();
+            assert(v.seat(sim.actors().get(plan->medic).host)==plan->medicSeat);
+            for(auto action:{Action::swing,Action::drive,Action::shut}){
+                auto o=sim.interactionFocus(false).choices;
+                assert(o.index(action)>=0);
+                Input cmd;cmd.use={o.target,action,sim.inventory().revision};step(cmd);
+                for(int j=0;j<90;++j)step();
+            }
+            bool treated=false,walked=false;
+            for(int j=0;j<15000 && !v.guidance.delivered;++j){
+                step();
+                int medic=sim.actors().get(plan->medic).host;
+                if(v.seat(medic)<0 && infantry::length(sim.actors().motion(medic).feet-sim.actors().motion(patient).feet)<1.6f)walked=true;
+                if(v.seat(patient)<0 && sim.actors().patient(patient)->vitals.bleeding==0)treated=true;
+                if(std::string_view(v.guidance.label.data())=="HOSPITAL")plan->hospital=spot;
+            }
+            auto q=v.local(sim.actors().motion(patient).feet);
+            std::cout<<plan->sites.front().label<<" "<<v.guidance.label.data()<<" "<<q.x<<","<<q.z<<" medic "<<v.local(sim.actors().motion(sim.actors().get(plan->medic).host).feet).x<<" speed "<<v.speed()<<" seat "<<v.seat(patient)<<std::endl;
+            assert(walked && treated && v.guidance.delivered==1 && v.seat(patient)<0);
+            for(int j=0;j<110;++j)step();
+            assert(sim.inventory().count()==count && v.guidance.target!=plan->sites.front().point);
+            assert(sim.actors().patient(patient)->vitals.bleeding>0);
+            step(Input{reset});step();
+            assert(!sim.vehicle()->guidance.delivered && sim.vehicle()->guidance.target==plan->sites.front().point);
+        }
+        return 0;
+    }
+
     if(argc>1){
         auto state=std::make_unique<Simulation>(w,scene.collision);
         auto& s=*state;
@@ -45,7 +123,7 @@ int main(int argc,char**){
         pointer={};pointer.pilotMouse=true;step(pointer);
         assert(!s.player().panelPointer && std::abs(s.player().pitch+.14f)<.01f);
         auto& cabin=*v.cabinLayout();
-        assert(cabin.points.size()==1 && v.avionics.powered && !v.avionics.generating);
+        assert(cabin.points.size()==2 && v.avionics.powered && !v.avionics.generating);
         auto t=FlightReadings::read(v,w,true);
         assert(t.clearance<.05f && std::abs(t.altitude-v.body.pose.o.y-island::activeMap().roadLevel)<.01f);
         CockpitView cockpit;

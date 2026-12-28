@@ -11,6 +11,7 @@
 #include "rescue.hpp"
 #include "crew.hpp"
 #include "mission_orders.hpp"
+#include "response.hpp"
 #include "participant.hpp"
 #include "reinforcements.hpp"
 #include "../game/ai/observe.hpp"
@@ -316,6 +317,7 @@ struct RangeState {
         }
         reservations.settle(contacts.tick,&inventory);
     }
+    RescueDispatch response;
     MissionScript script;
     bool scriptReady=false;
     std::optional<PresentationInput> cameraHost;
@@ -632,6 +634,15 @@ struct RangeState {
             if(!script.drivers.empty()) driveRoutes(script,actors,vehicles,geometry,objects,cameraHost?nullptr:&player,merged);
             if(deciding)ai::execute(*this,world,geometry,merged,orders.size());
             orders=merged;
+        }
+        if(world.response){
+            in.toggleInfantry=false;
+            if(in.keys&reset)response={};
+            else if(actors.frozen==in.toggleFreeze){
+                if(orders.data()!=merged.data())merged.assign(orders.begin(),orders.end());
+                response.tick(world,vehicles,actors,inventory,soil,contacts.tick,navigation,senses.data,merged);
+                orders=merged;
+            }
         }
         if(!(in.keys&reset)) reserve(world,geometry,in,orders);
         actors.lookup.build(orders,actors.view().bodies);

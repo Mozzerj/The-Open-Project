@@ -100,11 +100,28 @@ struct CockpitView {
             auto p=project(point.x,point.z);
             if(std::abs(p.x)<90 && std::abs(p.y)<46)g.rect(p.x,p.y,6,6,amber);
         }
+        auto& cue=v.guidance;
+        if(cue.label[0]){
+            auto p=project(cue.target.x,cue.target.z);
+            float k=std::max({1.f,std::abs(p.x)/87,std::abs(p.y)/14});
+            g.line(0,0,p.x/k,p.y/k,amber);
+            g.rect(p.x/k,p.y/k,7,7,amber,.005f);
+            g.rect(0,37,196,32,{.02f,.035f,.04f},.005f);
+            g.text(-94,50,cue.label.data(),amber);
+            g.number(63,50,float(cue.delivered),cyan);
+            auto delta=cue.target-f.o;
+            float bearing=std::atan2(delta.x,-delta.z)*180/infantry::pi;
+            g.text(-94,35,"BRG");g.number(-62,35,bearing<0?bearing+360:bearing);
+            g.number(-26,35,std::hypot(delta.x,delta.z));g.text(17,35,"M");
+            g.text(40,35,v.avionics.north?"N UP":"HDG UP");
+        }
         float h=std::atan2(f.z.x,-f.z.z)-a;
         g.line(0,0,10*std::sin(h),10*std::cos(h),ink);
         g.rect(0,0,4,4,cyan,.005f);
-        g.text(-91,48,v.avionics.north?"N UP":"HDG UP");
-        g.number(31,48,range);g.text(83,48,"M");
+        if(!cue.label[0]) {
+            g.text(-91,48,v.avionics.north?"N UP":"HDG UP");
+            g.number(31,48,range);g.text(83,48,"M");
+        }
     }
     static void paint(Canvas& g,const World& w,const Truck& v,const Interior::Display& d){
         auto& f=v.body.pose;

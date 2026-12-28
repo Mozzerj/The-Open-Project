@@ -437,7 +437,10 @@ struct CrewStep {
                         Vec p=f.point({side*(v.spec().halfWidth+.75f),0,v.spec().seats[seat].z+offset});
                         p.y=world.support(p,m.feet.y+.5f);
                         if(std::abs(p.y-f.o.y)>1.55f || !vacant(p,host)) continue;
-                        Vec sill=f.point({side*(v.spec().halfWidth+.33f),0,v.spec().seats[seat].z});
+                        // Allow for the upright character capsule against a
+                        // banked cabin. Keep the entire outside path checked.
+                        float gap=.33f+(v.cabinLayout()?std::abs(f.x.y)*1.82f:0.f);
+                        Vec sill=f.point({side*(v.spec().halfWidth+gap),0,v.spec().seats[seat].z});
                         sill.y=p.y;
                         bool clear=true;
                         for(int j=0;j<5;++j) clear&=vacant(sill+(p-sill)*(j*.2f),host);

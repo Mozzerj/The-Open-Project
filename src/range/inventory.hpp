@@ -358,6 +358,15 @@ public:
         ++revision;
         return true;
     }
+    // A resupply point can refill a consumed medical slot without minting
+    // a fresh item ID every trip. Never overwrite moved or occupied stock.
+    bool replenishMedical(int id,Store dest) {
+        if(!valid(id) || !treatments(id) || where(id)!=Store::none || !pocket(dest) ||
+           !accepts(kinds[id],dest) || !room(kinds[id],dest)) return false;
+        location[id]=dest;
+        ++revision;
+        return true;
+    }
     bool consume(int id,Store expected) {
         if(!valid(id) || !treatments(id) || where(id)!=expected || !pocket(expected)) return false;
         location[id]=Store::none;

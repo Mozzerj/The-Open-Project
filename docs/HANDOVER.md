@@ -1,5 +1,33 @@
 # Development handover · 28 December 2026
 
+**SAR04–10 · Pilot-led local rescue.** Bothnia 15 extends Meridia / Rescue
+Flight through the public mission registry. See the [guide](PACKAGES.md#meridia--rescue-flight).
+A call identifies a patient. Pick a clear touchdown outside both pads.
+The medic leaves via crew interaction, uses foot navigation, dresses
+the wound and leads the patient back. Keep the aircraft in place with
+the rear door clear. Wait for HOSPITAL before flying back. The hospital
+takes the patient on exit, resupplies a dressing and dispatches again.
+This version covers walking casualties, one aircraft and one local pilot.
+It does not include stretcher, hoist, multiplayer or save support.
+A blocked route retries. Use reset if a member of the crew cannot continue.
+
+The staged rotorcraft test accepts arguments flight response. Ground
+fixtures move the receiving point after boarding to isolate pickup and
+handover. They do not simulate full cross-country sorties. The package
+test inherits a changed call interval and site list in a separate mod
+and rejects two occupants assigned to the same seat.
+All six locations and the hospital pad passed. The first two pickups
+started 32 metres away on opposite sides of the aircraft. Lowering the
+hospital slab to 16 cm kept it within the foot navigation step limit.
+
+Linux Mesa OpenGL offscreen at 1920 × 1080, 10 km view, actual crew and
+scene passes, no menu or presentation. With streaming caught up, recorded
+141,044 submitted triangles / 155 draws on the pad, 129,988 / 149 external
+at about 27 m and 129,412 / 157 in the cockpit. Turning to the cockpit
+produced 227,757 / 339 on the first frame. The earlier external capture
+without crew was 115,592 / 134 at about 31 m. Those are different
+heights and workloads. No native Vulkan timing or laptop FPS claim.
+
 **Meridia rescue placeholder · 28 December 2026.** The H-45 now uses an
 original [editable airframe](../assets/README.md#rescue-airframe) with
 EC 135 styling via the public GLB path. The third-party model below

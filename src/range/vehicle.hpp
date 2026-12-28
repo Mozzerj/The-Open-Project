@@ -214,7 +214,15 @@ inline infantry::Frame panelMount(infantry::Frame f,int index,float amount,const
     f.x=f.x*s;
     return f;
 }
+// Mission guidance is written by the authority. A blank label hides it on the map.
+struct FlightCue {
+    Vec target{};
+    std::array<char,20> label{};
+    int delivered{};
+    bool operator==(const FlightCue&) const=default;
+};
 struct Truck {
+    FlightCue guidance{};
     AvionicsState avionics;
     const Interior* cabinLayout()const{return spec().aircraft?spec().aircraft->interior.get():nullptr;}
     RotorState rotor{};
