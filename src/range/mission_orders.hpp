@@ -47,7 +47,10 @@ inline void steer(MissionScript& script,const infantry::Actors& actors,
                 if(++route.next==route.points.size() && route.loop) route.next=0;
             } else if(use){
                 auto& p=settings.profiles[settings.assignment[i]];
-                if(!p.vehicle)nav::follow(cache,world,p,data.routes[i],m,{x,floor,z},input,now,data.routes,i,elevated);
+                // A combat interruption replaces this order. Leave the route
+                // inactive so its stuck timeout excludes time spent fighting.
+                bool busy=i<data.choices.size() && data.choices[i].task!=ai::Task::duty;
+                if(!p.vehicle && !busy)nav::follow(cache,world,p,data.routes[i],m,{x,floor,z},input,now,data.routes,i,elevated);
             } else {
                 float angle=std::remainder(std::atan2(dx,-dz)-m.yaw,2*infantry::pi);
                 input.mx=std::clamp(int(std::round(angle/.0022f)),-24,24);

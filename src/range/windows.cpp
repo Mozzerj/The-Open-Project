@@ -25,7 +25,7 @@ int playContext=1;
 InventoryMenu inventoryMenu;
 bool review=false, pip=true, muted=false;
 bool manualSave=false;
-bool cycleObserver=false;
+bool cycleObserver=false,showScores=false;
 bool reloadPreview=false,allowFlight=false,scriptPreview=false;
 FreeCamera flight;
 bool running=true, focused=false, captured=false, restart=true;
@@ -65,7 +65,7 @@ void require(bool ok,const char* operation) {
 
 void capture(HWND window,bool enabled) {
     bool cancel=controls.cancelWork || controls.spaceHeld || inventoryMenu.open || inventoryMenu.selector.busy;
-    controls={};
+    controls={};showScores=false;
     bind::profile.clear();oneRound=combatPace=slowWalk=false;
     controls.cancelWork=cancel;
     inventoryMenu={};
@@ -102,6 +102,8 @@ void action(HWND window,bind::Op op,bool down) {
     if(op==O::save){manualSave=shell::campaignSlot!=0;return;}
     if(!captured)return;
     switch(op) {
+    case O::scoreboard:showScores=down;break;
+    case O::give_up:if(down)controls.giveUp=true;break;
     case O::perception:cycleObserver=shell::preview;break;
     case O::forward:set(forward);break;
     case O::back:set(back);break;
@@ -449,7 +451,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh,interactiveCapture(shell::player,metrics));
     auto& simulation=local.simulation;
     ai::Inspector inspector;
-    cycleObserver=false;
+    cycleObserver=false;showScores=false;
     simulation.resume(campaign);
     if(menu && !menu->continueLoading()) return;
     if(shell::duplicateSlot && campaign.enabled()) {
@@ -536,6 +538,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         bind::profile.poll(GetTickCount64(),[&](bind::Op op,bool state){action(window,op,state);});
         bool pending=simulation.actors().pending;
         Viewport view(client.right,client.bottom);
+        local.showScores=showScores;
         local.frame(std::chrono::duration_cast<std::chrono::nanoseconds>(now-last),controls,
                     audio,muted,view.w,view.h,pip,review,&inventoryMenu,allowFlight ? &flight : nullptr);
         auto senses=simulation.previewSenses();

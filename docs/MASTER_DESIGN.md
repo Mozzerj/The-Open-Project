@@ -232,6 +232,16 @@ Anchor actions over the affected area with wheel selection and Space by default.
 
 A conscious character may be incapacitated yet still able to crawl, communicate or operate accessible equipment. Unconsciousness removes voluntary control. Default to a dark view, no external camera, positional intelligence or in-character voice or radio transmission, and a subtle indication of assistance. Preserve pause, accessibility and connection controls.
 
+**C13 · First continuous combat mission.** The sandbox package supplies
+a daylight 250 m square arena for one player, seven allies and eight
+opponents. The mission has no round end. Use ordinary navigation, weapons,
+friendly fire, equipment and medical outcomes. A role determines initial
+kit. It grants no special combat abilities. Only death starts an individual
+reinforcement delay. Keep the score with the participant and leave the old
+equipment behind. Delay replacements if all starting positions are unsafe.
+Expose standings on demand through rebindable controls. Keep network
+admission and persistent matches out of this first solo mission.
+
 Condition determines recovery and death without a universal countdown. Death ends that character's life. Missions govern respawn, spectating and reassignment. Equipment stays with its physical owner until transferred. Complete saves preserve injuries, equipment ownership and committed action steps.
 
 See the [character review](architecture/CHARACTER_REVIEW.md) for evidence and verification ideas.

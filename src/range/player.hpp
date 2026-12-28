@@ -34,14 +34,14 @@ struct Input {
     DriveInput drive{};
     // Live network input must name the driving generation it observed.
     std::uint64_t driveGeneration{};
-    bool remoteDrive{};
+    bool remoteDrive{},giveUp{};
     bool operator==(const Input&) const = default;
     void consumeEdges() {
         toggleFreeze=toggleInfantry=selectRifle=selectOptics=fire=reload=false;
         transfer={};
         use={};
         drive.ignition=drive.range=drive.lock=drive.pressure=drive.shift=drive.parking=drive.camera=false;
-        testInjury=emergency=rescueDrill=cancelWork=vReleased=traverse=false;
+        giveUp=testInjury=emergency=rescueDrill=cancelWork=vReleased=traverse=false;
         mx=my=fine=stanceSteps=0;
         keys&=~(jump|reset|toggleReady|weaponEdges);
     }

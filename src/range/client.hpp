@@ -13,7 +13,12 @@ namespace top::range {
 class LocalClient {
     const Sight& geometry;
     RangeAudio sounds;
+    std::vector<infantry::Body> display;
+    std::optional<PanelState> board;
+    uint64_t boardVersion=0;
+    bool boardOpen=false;
 public:
+    bool showScores=false;
     double simulationMs{};
     Simulation simulation;
     Presentation presentation;
@@ -77,8 +82,19 @@ public:
         auto truck=simulation.currentVehicle();
         if(truck) stationView(camera,listener,truck,Store::player,input.observing,geometry);
         if(detached) camera=flight->advance(camera,input,std::chrono::duration<float>(elapsed).count());
+        auto visible=actors.view();
+        auto& match=simulation.match();
+        if(!match.fallen.empty()){
+            display.assign(visible.bodies.begin(),visible.bodies.end());
+            for(auto& f:match.fallen){
+                display.push_back(f.body);
+                display.back().host=f.owner;
+            }
+            visible.bodies=display;
+            visible.revision+=match.revision;
+        }
         presentation.draw(camera,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
-                          review,actors.view(),!detached && !listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),simulation.vehicle(),&simulation.soil(),
+                          review,visible,!detached && !listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),simulation.vehicle(),&simulation.soil(),
                           Lighting{simulation.solarHour()},simulation.otherVehicles(),simulation.otherStreaks());
         if(!detached && awake && !browsing && listener.armed && simulation.inventory().hasRifle() &&
            simulation.weapon().reportTicks && width>0 && height>0)
@@ -92,6 +108,27 @@ public:
             menu->self.sync(simulation,std::chrono::duration<float>(elapsed).count());
             menu->state.objective=simulation.objective();
             presentation.inventory(menu->state,menu->self,simulation.health(),care);
+        }else if(!match.slots.empty() && (showScores || !awake)){
+            if(!board)board.emplace(Inventory(loadout,RangeStock::supply));
+            if(boardOpen!=showScores || boardVersion!=match.revision){
+                for(auto& group:board->standings)group.clear();
+                board->totals=match.score;
+                if(showScores)for(size_t i=0;i<match.slots.size();++i){
+                    auto& row=match.slots[i];
+                    auto name=i?"AI "+std::to_string(actors.placement(i-1).id):std::string("You");
+                    board->standings[row.team].push_back({name,row.kills,row.deaths,row.assists});
+                }
+                boardOpen=showScores;boardVersion=match.revision;
+            }
+            board->notice.clear();
+            auto& row=match.slots.front();
+            if(row.due){
+                auto seconds=(row.due-contacts.tick+99)/100;
+                board->notice=row.due>row.died+simulation.replacements()->delay?"Waiting for a safe spawn":
+                    "Reinforcements in "+std::to_string(seconds)+" s";
+            }else if(!awake)board->notice=simulation.replacements()->surrender?
+                "Unconscious    Give up  ["+bind::profile.prompt(bind::Op::give_up)+"]":"Unconscious";
+            presentation.standings(*board);
         }
     }
 };

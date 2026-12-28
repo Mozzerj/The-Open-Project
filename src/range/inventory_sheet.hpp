@@ -277,6 +277,35 @@ public:
     void paint(const PanelState& s) {
         pixels.resize(s.width*s.height);
         margin=320;
+        if(!s.standings[0].empty() || !s.notice.empty()){
+            std::fill(pixels.begin(),pixels.end(),0u);
+            using std::to_string;
+            if(!s.standings[0].empty())for(int team:{0,1}){
+                int x=-172+team*660;
+                auto& list=s.standings[team];
+                int rows=std::min(16,int(list.size()));
+                auto accent=team?0xf0ad8d:0x91dfcb;
+                box(x,92,644,108+rows*34,0x0b1217,230);
+                box(x,92,644,3,accent);
+                text(x+22,137,team?"OPPOSITION":"FRIENDLY",24,accent,true);
+                text(x+531,137,to_string(s.totals[team]),26,white,true);
+                text(x+22,174,"PLAYER",15,dim);
+                text(x+336,174,"KILLS          DEATHS        ASSISTS",15,dim);
+                for(int j=0;j<rows;++j){
+                    auto& a=list[j];int y=204+j*34;
+                    if(j%2==0)box(x+10,y-20,624,31,0x253036,186);
+                    text(x+22,y,a.name,17,j==0 && !team?accent:white);
+                    text(x+340,y,to_string(a.kills),17,white);
+                    text(x+436,y,to_string(a.deaths),17,white);
+                    text(x+558,y,to_string(a.assists),17,white);
+                }
+            }
+            if(!s.notice.empty()){
+                box(190,779,580,58,0x0c1419,230);
+                text(215,816,s.notice,21,white,true);
+            }
+            return;
+        }
         box(-margin,0,s.width,s.height,0x060a0d,85);
         box(-304,32,304,s.bottom-32,base,194);
         outline(-304,32,304,s.bottom-32,edge,100);

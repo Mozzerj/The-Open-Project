@@ -1,5 +1,52 @@
 # Development handover · 28 December 2026
 
+**C13 · Continuous solo combat.** [Creator guide](PACKAGES.md#c13-individual-reinforcements).
+Play → Sandbox - Team Deathmatch. Leave spawn to the right, hold Tab
+for standings, hold K while unconscious to give up, Ctrl + Tab for the
+cursor. F9 still deliberately resets the whole session.
+
+- Rules, teams and lives. The public sandbox package opts into authority
+  replacements. Individual deaths use recorded wounds, team penalties
+  and a separate assist interval. Replacement invalidates the old actor
+  generation, clears care and contact references and preserves other lives.
+- Spawns, recovery and kit. Search only on a due replacement. Reject
+  occupied, obstructed, exposed and close enemy positions. Retry without
+  forcing an unsafe spawn. Old kits stay accessible under dead-body
+  permissions. Released gear expires unless transferred. Reuse vacant
+  slots of the same equipment definition. No campaign or LAN slots.
+- Arena and AI. The daytime arena uses 140 box primitives and five
+  packaged navigation pages. Rifle, automatic, marksman and extra medical
+  issues use ordinary stock. The medic issue adds supplies only. Script
+  patrols retry failed routes. Suspend path progress during combat so
+  fighting does not consume the stuck timeout. Initial observation weights
+  stopped both sides at about 200 m. Patrol now outranks observation and
+  the mission sets a 68 m engagement range.
+- Standings and scripting. Local HUD reads authority totals and per-life
+  state. Script events expose both scores. No separate combat VM or
+  executable. A legacy unchanged cursor default migrates on profile read.
+- Verification. tests/deathmatch.cpp exercises scoring, delayed replacement,
+  unsafe sites, give up, loot, cleanup, repeated reuse and full reset.
+  Linux also passed decisions, navigation, package staging, client syntax,
+  legacy key gestures and LAN regression. The LAN check covered existing
+  missions before the final patrol and reset adjustments.
+
+Linux AMD EPYC 9V74 shared host, GCC -O1, 100 Hz authority, one stationary
+player and 15 AI. Three alternating 5,000-tick runs per configuration
+using the same arena and orders produced 50 shots each. Median of run
+p50/p95/p99 in ms was 0.794/1.178/3.560 with replacement rules off and
+0.748/1.057/2.822 on. Variable host load prevents a speedup claim.
+An instrumented 180,000-tick run with visual assets loaded, no rendering,
+ended at 41–48 with 0.443/0.894/1.216 ms and 26.4 MiB peak process RSS.
+Equipment slots went from 369 to 653 including reusable slots. This run
+preceded the reset-only ordering fix. It did not test unlimited accumulation
+of collected gear or GPU cost. Reproduce with the deathmatch test executable
+and arguments `180000 trace visuals`.
+
+Outstanding checks include Windows HUD and handling under actual play,
+longer loot stress and map balance. No multiplayer match, AI medic
+behaviour or role selection screen in this pass. The standings layout
+shows 16 entries per side. Check Windows with the next grouped playtest.
+
 **C11 · Navigation expansion.** See [public fields](PACKAGES.md#c11-navigation).
 Play → Sandbox - Navigation. The third assigned guard now climbs to a
 2.52 m platform and returns. The other two exercise a wall and a door.

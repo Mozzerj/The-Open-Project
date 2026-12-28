@@ -724,7 +724,7 @@ You should be at normal zoom. Press F9 before trying the movement route.
    of barriers, turn off the road. Walk up a grassy hill, then look back.
    Your feet should track the slope. Tap **X** to crouch. Press
    **V** to jump while standing.
-4. Press **Tab** to pause and release the mouse. Click inside to resume.
+4. Press **Ctrl + Tab** to pause and release the mouse. Click inside to resume.
    Try Alt+Tab while moving, then release the key before coming back.
    Resize the window. Check for stuck input or a distorted picture.
 5. Press **F9** to reset. Press **Esc** to exit. Wait for the console to

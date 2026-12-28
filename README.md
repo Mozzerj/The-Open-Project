@@ -269,8 +269,14 @@ Hold **Left Alt** to look around independently of the rifle. Use
 rail are beyond the low walls to the left of spawn. See the
 [movement walkthrough](docs/WINDOWS.md#advanced-movement).
 
-**Space** interacts, **F8** runs a grid injury trial, **F9** resets, **Tab** releases the mouse,
+**Space** interacts, **F8** runs a grid injury trial, **F9** resets, **Ctrl + Tab** releases the mouse,
 and **Esc** opens the session prompt.
+
+For an endless daylight match, open **Play → Sandbox - Team Deathmatch**.
+Move right around your spawn wall and follow your team into the arena.
+Hold **Tab** for team scores and individual kills, deaths and assists.
+While unconscious, hold **K** to give up or wait for treatment.
+See the [mission settings](docs/PACKAGES.md#c13-individual-reinforcements).
 
 [Leaning past the container](docs/ridge-peek.jpg) · [Crawling under cover](docs/ridge-bench.jpg)
 

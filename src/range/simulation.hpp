@@ -12,6 +12,7 @@
 #include "crew.hpp"
 #include "mission_orders.hpp"
 #include "participant.hpp"
+#include "reinforcements.hpp"
 #include "../game/ai/observe.hpp"
 #include "../game/ai/execution.hpp"
 #include "../game/characters/actions.hpp"
@@ -47,6 +48,7 @@ template<bool ReadOnly> struct ActorActions {
         return hit.distance>=0 && hit.surface==Surface::crate && (hit.object<0 || !objects[hit.object].owner);
     }
     void focus(const World& world,const Sight& geometry,Nearby& nearby) const {
+        if(!inventory.remains.empty())loose(world,geometry).remains(nearby);
         focus(world,interactionHit(world,geometry),nearby);
     }
     void focus(const World& world,const Hit& hit,Nearby& nearby) const {
@@ -321,7 +323,8 @@ struct RangeState {
         if((assets().perception.script || assets().perception.decisions.script || assets().perception.navigation.script) && senses.data.minds.empty() && actors.active)
             senses.begin(assets().perception,contacts.tick,actors.size());
         auto p=player.feet;
-        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr,&senses.data,navigation.topology.get()};
+        return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr,&senses.data,navigation.topology.get(),
+                double(match.score[0]),double(match.score[1])};
     }
     // Local preview stages a complete replacement VM before publishing a new generation.
     void reloadPreview(World& scene,std::shared_ptr<const MissionProgram> replacement) {
@@ -394,6 +397,7 @@ struct RangeState {
     }
     Scratch<infantry::MotionOrder> routeScratch;
     Score score;
+    Match match;
     Contacts contacts;
     ai::Perception senses;
     nav::Cache navigation;
@@ -427,6 +431,7 @@ struct RangeState {
         objects=w.initial;
         soil.start(w.soilArea);
         actors.active=w.rangeActors;
+        if(w.replacements)match.start(actors,inventory);
         startRoutes(w);
         player.feet=w.start;
         player.yaw=w.heading;
@@ -502,13 +507,20 @@ struct RangeState {
                     float d=o.trace(point,dir,2.f);
                     if(d>=0 && (cover<0 || d<cover)) cover=d;
                 }
+                int victim=actors.view().bodies[hit.body.target.slot].host;
+                auto before=actors.patient(victim)->wounds.size();
                 soldierId=actors.record(hit.body,point,velocity,contacts.tick,dir,cover<0 ? 2.f : cover);
+                if(world.replacements && actors.patient(victim)->wounds.size()>before)
+                    match.hit(victim,shooter,contacts.tick);
                 if(!soldierId) throw std::logic_error("Invalid contact during flight step");
             }
             if(hit.surface==Surface::panel) score.record(point);
             contacts.add(point,material,soldierId,velocity,normal,face);
         },[&](Vec start,Vec velocity,Vec dir,float limit) {
-            return interceptPlayer(world,start,velocity,dir,limit,shooter!=0);
+            auto before=health.wounds.size();
+            bool stopped=interceptPlayer(world,start,velocity,dir,limit,shooter!=0);
+            if(world.replacements && health.wounds.size()>before)match.hit(Store::player,shooter,contacts.tick);
+            return stopped;
         },shooter);
     }
     bool tick(const World& scene,const Sight& geometry,Input in,
@@ -547,6 +559,7 @@ struct RangeState {
                 else in.toggleFreeze=actors.frozen==order.enabled;
             }
         }
+        if(scene.replacements){in.toggleInfantry=false;in.toggleFreeze=false;in.testInjury=false;}
         if(objects.empty() || (in.keys&reset)) objects=scene.initial;
         std::optional<World> live;
         if(in.keys&reset) { vehicles={}; soil={}; vehicles.truck=scene.initialVehicle;
@@ -574,6 +587,8 @@ struct RangeState {
             health={};
             drillStep=0;
         } else {
+            if(world.replacements && in.giveUp && world.replacements->surrender && !health.vitals.awake() && !actors.frozen)
+                health.vitals.die();
             if(in.testInjury && world.injuryDrill && health.vitals.awake()) drill(world,geometry);
             bool frozen=actors.frozen!=in.toggleFreeze;
             if((!health.wounds.empty() || health.vitals.exertion>0) && !frozen) {
@@ -702,6 +717,7 @@ struct RangeState {
             score={};
             contacts.reset();
             senses={};navigation={};startRoutes(world);
+            if(world.replacements)match.start(actors,inventory);
         } else {
             actions().handleEquipment(world,geometry,in);
             ++contacts.tick;
@@ -736,6 +752,7 @@ struct RangeState {
                     expose(actors.motion(host).camera(),actors.actionPatient(host));
                 }
             }
+            if(world.replacements && !paused)match.tick(*this,world,geometry);
             ai::observe(*this,world,geometry);
             auto delay=assets().perception.decisions.respawn;
             if(delay && !paused && actors.active){

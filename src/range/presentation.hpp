@@ -353,6 +353,7 @@ public:
         }
         active->prompt(p,{-160,310,0},0,0);
     }
+    void standings(const PanelState& panel){active->inventory(panel);}
     void blackout() { active->blackout(); }
     void inventory(const PanelState& state,const SelfView& view,const infantry::Patient& patient,const Care& care) {
         BindingScope scope(world.definitions());

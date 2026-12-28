@@ -1096,6 +1096,7 @@ struct Mission {
     std::array<std::string,std::size(roles)> names;
     std::shared_ptr<const StockPlan> stock;
     std::shared_ptr<const MissionProgram> script;
+    std::shared_ptr<const Reinforcements> replacements;
     ControlPolicy control;
     bool allowHandover{};
     lan::Visibility visibility;
@@ -1167,6 +1168,33 @@ struct Mission {
             }
         }
         paths.perception=ai::compilePlan(c,mission,people.cast);
+        if(mission.values.contains("respawn_ticks")){
+            check(flag(mission,"actors") && !campaignSlots && mission.get("network_slots").empty() && !paths.perception.decisions.respawn &&
+                  !people.cast.empty() && paths.perception.enabled,id+" individual replacements require a local roster with perception, without campaign slots or round reset");
+            auto rules=std::make_shared<Reinforcements>();
+            rules->delay=mission.integer("respawn_ticks",1,60000);
+            rules->retry=mission.integer("spawn_retry_ticks",1,6000);
+            rules->body=mission.integer("corpse_ticks",rules->delay,360000);
+            rules->abandoned=mission.integer("abandoned_ticks",rules->body,360000);
+            rules->assist=mission.integer("assist_ticks",1,360000);
+            rules->credit=mission.integer("kill_credit_ticks",rules->assist,360000);
+            rules->kill=mission.integer("enemy_points",0,1000);
+            rules->penalty=mission.integer("friendly_penalty",0,1000);
+            rules->exclusion=float(mission.number("enemy_clearance_m",0,10000));
+            rules->surrender=flag(mission,"allow_give_up");
+            for(int team:{0,1}){
+                auto& row=rules->spawns[team];
+                std::istringstream input(mission.require(team?"hostile_spawns":"friendly_spawns"));
+                Vec v;
+                while(input>>v.x){
+                    check(bool(input>>v.z) && std::abs(v.x)<100000 && std::abs(v.z)<100000 && row.size()<256,id+" invalid spawn coordinate");
+                    row.push_back(v);
+                }
+                check(input.eof() && !row.empty(),id+" missing team spawn positions");
+            }
+            for(auto& member:people.cast)check(member.subject==Subject::friendly || member.subject==Subject::hostile,id+" expected two active teams");
+            replacements=rules;
+        }
         stock=equipment.compile(c,kit,people.cast);
         assemble(c,c.link(mission,"character","character"),mission,paths,*stock,visuals);
         for(size_t i=0;i<names.size();++i) if(stock->defaults[i]>=0) names[i]=stock->definitions->at(stock->defaults[i]).name;
@@ -1577,6 +1605,9 @@ struct Mission {
             else w.initialVehicle=v;
         }
         w.spawns=extra;
+        w.replacements=replacements;
+        if(replacements)for(auto& row:replacements->spawns)for(auto v:row)
+            check(w.terrain.contains(v.x,v.z,.4f),id+" spawn outside map");
         w.start=position(x,z,0); w.heading=heading; w.rangeActors=actors; w.casualty=casualty;
         if(climate.clock.year) {
             auto layout=std::make_shared<WeatherLayout>();

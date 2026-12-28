@@ -9,6 +9,14 @@ namespace top::range {
 struct PanelState {
     Inventory kit;
     std::string objective{};
+    struct Standing {
+        std::string name;
+        int64_t kills{},deaths{},assists{};
+        bool operator==(const Standing&)const=default;
+    };
+    std::array<std::vector<Standing>,2> standings{};
+    std::array<int64_t,2> totals{};
+    std::string notice{};
     bool nearCrate{},loading{},ground{};
     Nearby nearby{};
     static constexpr Store garments[]{Store::none,Store::jacket,Store::carrier,Store::ruck};

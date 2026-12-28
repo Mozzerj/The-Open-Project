@@ -182,6 +182,8 @@ public:
     }
     const std::string& progress() const { return state_.script.snapshot; }
     const std::string& objective() const { return state_.script.objective; }
+    const Match& match() const {return state_.match;}
+    const Reinforcements* replacements() const {return world_.replacements.get();}
     const Score& score() const { return state_.score; }
     float solarHour() const {
         if(state_.soil.weather.layout) return world_.daylight.sample(state_.contacts.tick+state_.soil.environmentTicks);

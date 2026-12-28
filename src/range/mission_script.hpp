@@ -39,6 +39,7 @@ struct MissionInput {
     PresentationInput* presentation{};
     ai::Knowledge* senses{};
     const nav::Topology* topology{};
+    double friendlyScore{},hostileScore{};
 };
 struct MissionScript {
     struct Route {

@@ -33,7 +33,7 @@ constexpr char bootstrap[]=R"JS(
   let streamCount=Object.keys(streams).length, nextDue=Infinity;
   if(streamCount>1024 || Object.values(streams).some(v=>!Number.isInteger(v) || v<1 || v>4294967295))
     throw Error("Invalid mission random state");
-  let first=true, tick=initialTick, flags=0, objective=data.objective, changed=true, lastVehicle=0, lastScore=0;
+  let first=true, tick=initialTick, flags=0, objective=data.objective, changed=true, lastVehicle=0, lastScore=0, lastFriendly=0, lastHostile=0;
   function add(list, event) {
     if(campaign && list===events && !registering) throw Error("Register campaign events at module load");
     if (typeof event.fn !== "function" || events.length + timers.length >= 1024)
@@ -178,7 +178,7 @@ constexpr char bootstrap[]=R"JS(
     }
   });
   Object.defineProperty(globalThis,"mission",{value:api});
-  return (now,x,y,z,score,vehicle) => {
+  return (now,x,y,z,score,vehicle,friendlyScore,hostileScore) => {
     if(registering && campaign && data.resume) {
       const r=data.resume;
       if(events.length!==r.inside.length) throw Error("Campaign event definitions changed");
@@ -194,7 +194,7 @@ constexpr char bootstrap[]=R"JS(
     registering=false;
     tick=now;
     if(campaign && (score!==lastScore || vehicle!==lastVehicle)) changed=true;
-    const state=Object.freeze({seconds:now/100,x,y,z,score,vehicle});
+    const state=Object.freeze({seconds:now/100,x,y,z,score,vehicle,friendlyScore,hostileScore});
     for(let i=0,n=events.length;i<n;i++) {
       const e=events[i];
       if(e.type==="zone") {
@@ -202,11 +202,11 @@ constexpr char bootstrap[]=R"JS(
         if(inside && !e.inside) e.fn(state);
         if(campaign && e.inside!==inside) changed=true;
         e.inside=inside;
-      } else if((e.type==="start" && first) || (e.type==="score" && score!==lastScore) ||
+      } else if((e.type==="start" && first) || (e.type==="score" && (score!==lastScore || friendlyScore!==lastFriendly || hostileScore!==lastHostile)) ||
                 (e.type==="vehicle" && vehicle!==lastVehicle)) e.fn(state);
     }
     first=false;
-    lastScore=score;
+    lastScore=score; lastFriendly=friendlyScore; lastHostile=hostileScore;
     lastVehicle=vehicle;
     // Keep registration order on ties and defer timers created inside callbacks.
     if(tick>=nextDue) {
@@ -579,13 +579,14 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     auto ctx=vm.ctx;
     vm.deadline=Clock::now()+std::chrono::milliseconds(10);
     JSValue args[]={JS_NewFloat64(ctx,in.tick),JS_NewFloat64(ctx,in.x),JS_NewFloat64(ctx,in.y),
-                    JS_NewFloat64(ctx,in.z),JS_NewInt32(ctx,in.score),JS_NewInt32(ctx,in.vehicle)};
+                    JS_NewFloat64(ctx,in.z),JS_NewInt32(ctx,in.score),JS_NewInt32(ctx,in.vehicle),
+                    JS_NewFloat64(ctx,in.friendlyScore),JS_NewFloat64(ctx,in.hostileScore)};
     changedRoutes=false; vm.orders=this; vm.fleet=in.fleet;
     vm.knowledge=in.senses;vm.topology=in.topology;
     vm.presentation=in.presentation;
     pendingAir.clear();
     vm.atmosphere=in.air; vm.pending=&pendingAir;
-    Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,6,args)};
+    Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,8,args)};
     vm.knowledge=nullptr;vm.topology=nullptr;vm.orders=nullptr; vm.fleet=nullptr;
     vm.presentation=nullptr;
     vm.atmosphere=nullptr; vm.pending=nullptr;

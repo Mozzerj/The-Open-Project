@@ -517,7 +517,7 @@ Hosted games, guests and automated benchmarks do not expose flight.
   for five times the selected speed up to the mission limit. Set
   `noclip_max_multiplier` from 1 to 5000 (default 25). Meridia uses
   5000, or 100 km/s. Streaming may lag behind the camera at that speed.
-* **F3** toggles telemetry. **Tab** releases the mouse.
+* **F3** toggles telemetry. **Ctrl + Tab** releases the mouse.
 
 The camera passes through terrain and structures. Terrain detail follows
 the camera. The character receives neutral controls and remains subject
@@ -1810,3 +1810,44 @@ mission.patrol to set a route and mission.hold to cancel movement.
 mission.replan(id) requests a fresh plan on the next movement command.
 A failed route waits for a new goal or an explicit replan. An unknown
 roster ID or a missing capability raises a script error.
+
+## C13 individual reinforcements
+
+See [the sandbox package](authoring/sandbox/package.json) and its
+[patrol script](authoring/sandbox/deathmatch.js). The same package can be
+staged by the build or loaded from Mods. Copy the mission under a new ID
+and reference your own world, roster, equipment, decision profile and
+script. There is no check for a specific mission ID in the simulation.
+
+Declaring `respawn_ticks` enables the following required settings. Time
+uses the 100 Hz authority clock. Use active actors, friendly and hostile
+roster entries, perception, no round reset, no network or campaign slots.
+The player occupies the friendly side. Each roster member's issue number
+selects equipment. The player uses the loadout's player stock.
+
+| Setting | Sandbox | Meaning |
+|---|---:|---|
+| respawn_ticks | 1000 | Minimum delay after death |
+| spawn_retry_ticks | 50 | Retry when every site is unsafe or the body is being moved |
+| enemy_clearance_m | 25 | Minimum distance from live opponents, in addition to the sight check |
+| friendly_spawns, hostile_spawns | 16 each | Separate strings of world X Z pairs in metres |
+| allow_give_up | true | Allow the local unconscious character to surrender their life |
+| enemy_points, friendly_penalty | 1 each | Add points for an enemy kill or deduct for a team kill |
+| kill_credit_ticks | 18000 | Credit the last recorded wound, including delayed death |
+| assist_ticks | 3000 | Count other qualifying attackers once per victim life |
+| corpse_ticks | 6000 | Release remaining gear at the body position |
+| abandoned_ticks | 12000 | Retire abandoned gear, preserving items taken by another character |
+
+Body and remaining kit lifetimes start at death. Separately dropped items
+start their own timer on the ground. Keep corpse lifetime at least as long
+as respawn delay and gear lifetime at least as long as corpse lifetime.
+Set kill credit at least as long as assist credit. Scores persist through
+individual replacements until the session resets. In a mission callback
+read `state.friendlyScore` and `state.hostileScore`. Changes trigger
+`mission.onScore`. The existing `state.score` still counts practice targets.
+
+The example patrols leave cover and cross the centre. The script retries
+failed paths every ten seconds. It uses the ordinary navigation permission.
+The decision profile makes routine patrols outrank distant observation.
+Hold the scoreboard action (Tab) to see the figures. The display fits up
+to 16 entries per side. The give_up action defaults to a long K press.

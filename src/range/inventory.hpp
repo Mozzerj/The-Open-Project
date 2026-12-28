@@ -2,6 +2,7 @@
 // Equipment owns the items. RangeStock fills ammunition and supplies the diagnostic fallback.
 #pragma once
 #include "range_stock.hpp"
+#include <bitset>
 
 namespace top::range {
 struct Inventory : Equipment {
@@ -46,7 +47,7 @@ public:
         return m.grams+(distribution?m.penalty:0);
     }
     bool operator==(const Inventory& other) const {
-        return static_cast<const Equipment&>(*this)==other && work==other.work;
+        return static_cast<const Equipment&>(*this)==other && work==other.work && remains==other.remains;
     }
     // Only the receiving client rebases the replicated inventory for its HUD.
     // Rebase only the two root owners. Nested items retain their instance IDs.
@@ -114,7 +115,11 @@ public:
                 for(int i=0;i<amount;++i) m.order[i]=(pattern[i%pattern.size()]<<16)|(++serial);
             };
             int lot=0;
-            for(auto& m:ammunition) fill(m,info(m.id).rounds,std::to_string(lot++));
+            for(auto& m:ammunition){
+                auto& name=plan->definitions->at(definition(m.id)).key;
+                auto key=std::to_string(lot++);
+                fill(m,info(m.id).rounds,plan->feeds.contains(name)?name:key);
+            }
             auto box=[&](int amount,const char* key) {
                 if(!amount) return;
                 int id=add(Item::ammoBox,Store::crate);
@@ -134,6 +139,77 @@ public:
             RangeStock::pouches(*this);
         }
         for(auto& weapon:weapons) if(loaded(weapon.id)) weapon.chamber=pop(seated(weapon.id));
+    }
+    // Keep old loadouts on independently accessible corpse hosts. Only
+    // retired slots of the same definition can be reused for a new life.
+    struct Remains {int host;Vec point;bool operator==(const Remains&)const=default;};
+    std::vector<Remains> remains;
+    int replaceIssue(const Inventory& initial,int owner,Vec point){
+        // Medical supplies consumed between lives have no parent either.
+        std::vector<int> retired;
+        for(int i=0;i<count();++i)if(location[i]==Store::none)retired.push_back(i);
+        auto vacant=std::find_if(remains.begin(),remains.end(),[](auto& r){return !r.host;});
+        int corpse;
+        if(vacant==remains.end()){
+            corpse=addHost(loadout);
+            remains.push_back({corpse,point});
+        }else{
+            // Corpse hosts follow the fixed roster in allocation order.
+            corpse=-int(initial.hosts.size())-1-int(vacant-remains.begin());
+            *vacant={corpse,point};
+        }
+        for(auto& slot:location)if(slot.host==owner && slot!=Store::ground && slot!=Store::none)slot.host=corpse;
+        std::vector<int> mapping(initial.count(),-1);
+        for(int i=0;i<initial.count();++i){
+            auto root=initial.location[i];
+            while(root.host>=0)root=initial.location[root.host];
+            if(root.host!=owner || root==Store::ground || root==Store::none)continue;
+            int kind=initial.kinds[i];
+            auto spare=std::find_if(retired.begin(),retired.end(),[&](int id){return kinds[id]==kind;});
+            if(spare==retired.end())mapping[i]=append(kind,Store::none);
+            else{mapping[i]=*spare;*spare=retired.back();retired.pop_back();}
+        }
+        // Preserve ammunition types and assign fresh serials among live rounds.
+        std::bitset<65536> used;
+        for(auto& m:ammunition)for(int j=0;j<m.count;++j)used.set(m.order[j]&65535);
+        for(auto& gun:weapons)used.set(gun.chamber&65535);
+        unsigned serial=1;
+        auto fresh=[&](Cartridge token)->Cartridge{
+            if(!token)return 0;
+            while(serial<65536 && used[serial])++serial;
+            if(serial>=65536)throw std::runtime_error("Mission exhausted active ammunition serials");
+            return (token&0xffff0000u)|serial++;
+        };
+        for(int i=0;i<initial.count();++i)if(mapping[i]>=0){
+            int id=mapping[i];auto slot=initial.location[i];
+            if(slot.host>=0)slot.host=mapping.at(slot.host);
+            location[id]=slot;ground[id]={};
+            if(holdsAmmo(id)){
+                auto& m=ammoStore(id);auto& source=initial.ammoStore(i);
+                m.count=source.count;
+                for(int j=0;j<m.count;++j)m.order[j]=fresh(source.order[j]);
+            }
+        }
+        for(auto& gun:initial.weapons)if(mapping[gun.id]>=0)
+            for(auto& target:weapons)if(target.id==mapping[gun.id]){
+                target.selector=gun.selector;target.chamber=fresh(gun.chamber);break;
+            }
+        ++revision;
+        return corpse;
+    }
+    void releaseIssue(int host){
+        for(auto& r:remains)if(r.host==host){
+            for(int i=0;i<count();++i)if(location[i].host==host){
+                location[i]=Store::ground;ground[i]=r.point;
+            }
+            r.host=0;++revision;break;
+        }
+    }
+    void retireTree(int id){
+        for(int i=0;i<count();++i)if(location[i].host==id)retireTree(i);
+        if(holdsAmmo(id))ammoStore(id).count=0;
+        for(auto& gun:weapons)if(gun.id==id)gun.chamber=0;
+        location[id]=Store::none;ground[id]={};++revision;
     }
     int add(Item kind,Store destination) {
         return kind>=Item::count ? none : addDefinition(resolveRole(kind),destination);

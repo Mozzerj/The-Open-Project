@@ -10,8 +10,8 @@
 #include <cstdint>
 #include <stdexcept>
 namespace top::range::bind {
-enum class Op {forward,back,left,right,sprint,walk,combat,crouch,prone,lean_left,lean_right,stance_up,stance_down,fine_left,fine_right,stance_next,stance_prev,look,jump,ready,aim,focus,fire,reload,quick_reload,mode,safety,cycle,inspect_mag,inspect_chamber,zero_up,zero_down,zoom_in,zoom_out,backup,attachment,deploy,primary,sidearm,finder,inventory,interact,next,previous,release,select,cancel,single,scroll_up,scroll_down,gear,diff,pressure,camera,fly,rise,descend,faster,slower,review,pip,mute,cursor,stats,drill,freeze,actors,injure,reset,preview,save,perception,count};
-inline constexpr const char* names[]={"forward","back","left","right","sprint","walk","combat","crouch","prone","lean_left","lean_right","stance_up","stance_down","fine_left","fine_right","stance_next","stance_prev","look","jump","ready","aim","focus","fire","reload","quick_reload","mode","safety","cycle","inspect_mag","inspect_chamber","zero_up","zero_down","zoom_in","zoom_out","backup","attachment","deploy","primary","sidearm","finder","inventory","interact","next","previous","release","select","cancel","single","scroll_up","scroll_down","gear","diff","pressure","camera","fly","rise","descend","faster","slower","review","pip","mute","cursor","stats","drill","freeze","actors","injure","reset","preview","save","perception"};
+enum class Op {forward,back,left,right,sprint,walk,combat,crouch,prone,lean_left,lean_right,stance_up,stance_down,fine_left,fine_right,stance_next,stance_prev,look,jump,ready,aim,focus,fire,reload,quick_reload,mode,safety,cycle,inspect_mag,inspect_chamber,zero_up,zero_down,zoom_in,zoom_out,backup,attachment,deploy,primary,sidearm,finder,inventory,interact,next,previous,release,select,cancel,single,scroll_up,scroll_down,gear,diff,pressure,camera,fly,rise,descend,faster,slower,review,pip,mute,cursor,stats,drill,freeze,actors,injure,reset,preview,save,perception,scoreboard,give_up,count};
+inline constexpr const char* names[]={"forward","back","left","right","sprint","walk","combat","crouch","prone","lean_left","lean_right","stance_up","stance_down","fine_left","fine_right","stance_next","stance_prev","look","jump","ready","aim","focus","fire","reload","quick_reload","mode","safety","cycle","inspect_mag","inspect_chamber","zero_up","zero_down","zoom_in","zoom_out","backup","attachment","deploy","primary","sidearm","finder","inventory","interact","next","previous","release","select","cancel","single","scroll_up","scroll_down","gear","diff","pressure","camera","fly","rise","descend","faster","slower","review","pip","mute","cursor","stats","drill","freeze","actors","injure","reset","preview","save","perception","scoreboard","give_up"};
 enum Gesture {press,hold,toggle,tap,twice,delayed};
 inline constexpr const char* gestures[]={"press","hold","toggle","tap","double","long"};
 inline constexpr int wheelUp=256,wheelDown=257;
@@ -75,10 +75,18 @@ struct Profile {
         saved.clear();
         while(stream>>id>>a.vk>>a.mod>>a.how>>b.vk>>b.mod>>b.how)
             if(a.valid() && b.valid()) saved[id]={a,b};
+        // A pre-scoreboard profile saved every default. Migrate only the
+        // unchanged cursor binding so a held scoreboard keeps mouse capture.
+        bool legacy=std::none_of(rows.begin(),rows.end(),[&](auto& row){
+            return row.op==Op::scoreboard && saved.contains(row.id);
+        });
         for(auto& row:rows) {
             auto it=saved.find(row.id);
             row.keys[0]=it==saved.end()?row.original:it->second[0];
             row.keys[1]=it==saved.end()?Key{}:it->second[1];
+            if(legacy && row.op==Op::cursor && row.keys[0]==Key{9,0,press} && !row.keys[1].vk &&
+               std::any_of(rows.begin(),rows.end(),[](auto& r){return r.op==Op::scoreboard && r.original.vk==9;}))
+                row.keys[0]=row.original;
         }
         clear();
     }

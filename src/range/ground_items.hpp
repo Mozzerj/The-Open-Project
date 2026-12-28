@@ -29,8 +29,18 @@ struct GroundItems {
         if(looking && infantry::dot(player.gaze(),ray)<.94f) return false;
         return queries.trace(player.camera(),ray,dist-.01f).distance<0;
     }
+    void remains(Nearby& result) const {
+        auto access=queries.world.equipment(Subject::dead);
+        if(access==Access::denied)return;
+        for(auto& r:kit.remains)if(r.host && visible(r.point,true)){
+            if(access==Access::full)result.soldier=r.host;
+            else result.sharedPack=kit.first({Store::ruck,r.host});
+            break;
+        }
+    }
     Nearby nearby() const {
         Nearby result;
+        remains(result);
         for(int i=0;i<kit.count();++i)
             if(kit.where(i)==Store::ground && visible(kit.placement(i),true)) result.add(i);
         return result;

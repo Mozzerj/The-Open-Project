@@ -206,6 +206,12 @@ public:
     }
     // All domains share one generation check. Their compact typed records
     // stay with their owners and need no Soldier or Medical storage.
+    void extendEquipment(size_t first,size_t end){
+        if(first==end)return;
+        store.reserveIdentities(count+external.size()+end-first);
+        for(size_t i=first;i<end;++i)
+            external.push_back(store.bind(componentKey(Domain::equipment,std::uint32_t(i))).value());
+    }
     void bindOwners(size_t vehicles,size_t objects,size_t equipment) {
         const auto total=1+vehicles+objects+equipment;
         if(vehicles>UINT32_MAX || objects>UINT32_MAX || equipment>UINT32_MAX)
@@ -237,10 +243,29 @@ public:
     const Placement& placement(size_t i) const { return cast.at(i); }
     const Soldier& at(size_t i) const { return get(placement(i).id); }
 
+    // A roster identity survives replacement. Old handles and old orders
+    // must fail the same generation check as any removed world entity.
+    void replaceLife(size_t i,Vec feet,const Inventory& inventory){
+        auto& entry=cast.at(i);
+        auto old=handle(entry.id);
+        int host=RangeStock::host(int(i));
+        Soldier fresh{entry.role,Kit::read(inventory,host),host,entry.subject};
+        fresh.path=entry.path;
+        fresh.motion.emplace();
+        fresh.motion->feet=feet;fresh.motion->yaw=entry.path.yaw;
+        fresh.motion->armed=fresh.kit.rifle>=0;
+        conditions.at(i)={};
+        if(!store.erase(old))throw std::logic_error("Replacement lost roster identity");
+        auto next=store.create(entry.id,fresh);
+        if(!next || next->slot!=i)throw std::logic_error("Replacement lost roster slot");
+        publish();
+    }
     void restart(const Inventory& inventory=Inventory{}) {
         conditions.assign(count,Medical{});
-        // Remove the whole cast in reverse order, then rebuild in placement order.
-        while(!store.rows().empty()) store.erase(store.rows().back().handle);
+        // Individual removals can reorder dense rows. Reverse placement
+        // order restores the slot-to-roster mapping on a full reset.
+        if(!store.rows().empty())
+            for(auto it=cast.rbegin();it!=cast.rend();++it)store.erase(handle(it->id));
         for(std::size_t i=0;i<count;++i) {
             auto placement=cast[i];
 

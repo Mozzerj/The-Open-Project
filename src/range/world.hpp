@@ -63,7 +63,16 @@ struct DayCycle {
     }
 };
 namespace nav {struct Atlas;}
+// Public mission rules. A missing definition leaves training and campaign
+// sessions on their existing lifecycle.
+struct Reinforcements {
+    std::array<std::vector<Vec>,2> spawns;
+    int delay{},retry{},body{},abandoned{},assist{},credit{},kill{},penalty{};
+    float exclusion{};
+    bool surrender{};
+};
 struct World {
+    std::shared_ptr<const Reinforcements> replacements;
     DayCycle daylight{};
     bool preview{};
     std::shared_ptr<const MissionProgram> script;
