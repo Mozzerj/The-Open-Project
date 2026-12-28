@@ -48,7 +48,7 @@ void checkIsland() {
     fleet.truck.park=false;
     fleet.others.push_back(spawn(-2048));
     fleet.truck.running=true;
-    for(int i=0;i<600;++i) fleet.step(s.world,{.8f},{});
+    for(int i=0;i<600;++i) fleet.step(s.world,{.throttle=.8f},{});
     CHECK(fleet.truck.body.pose.o.z>100);
     for(size_t i=0;i<fleet.size();++i) {
         auto p=fleet.at(i).body.pose.o;

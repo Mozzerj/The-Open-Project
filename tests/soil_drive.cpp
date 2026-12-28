@@ -30,7 +30,7 @@ int main() {
         int settled=0;
         auto start=std::chrono::steady_clock::now();
         for(int k=0;k<800;++k) {
-            physics.step(world,{k<300 ? 0.f : 1.f},{});
+            physics.step(world,{.throttle=k<300 ? 0.f : 1.f},{});
             soil.commit();
             if(k==299) settled=rut();
         }

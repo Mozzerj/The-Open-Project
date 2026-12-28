@@ -1,5 +1,11 @@
 # Development handover · 28 December 2026
 
+**Rescue benchmark prerequisite.** MSVC C2664 blocked the range test before
+Vulkan startup. Ground vehicle tests now name throttle, steer and brake
+so they cannot initialise the cockpit switch accidentally. The Linux range
+suite passed, five additional translation units passed syntax checks and
+three rescue simulations reached the next call. Windows retest pending.
+
 **Rescue diagnostics.** [Windows instructions](WINDOWS.md#rescue-flight-benchmark).
 Three Linux headless runs of the rescue-v1 pilot completed all 20,392 ticks
 each, ending on Lost Walker. The release staging and ZIP validation tests

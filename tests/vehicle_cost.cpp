@@ -23,7 +23,7 @@ int main() {
         DriveInput start;
         start.ignition=start.parking=true;
         double cold=sample(1,start)/count;
-        double drive=sample(300,{.92f});
+        double drive=sample(300,{.throttle=.92f});
         for(auto& v:worlds) if(v.truck!=worlds.front().truck || v.truck.speed()<3) return 1;
         std::cout<<"count="<<count<<" parked_us="<<idle<<" startup_us_each="<<cold
                  <<" driving_us="<<drive<<" z="<<worlds.front().truck.body.pose.o.z<<std::endl;

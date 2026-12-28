@@ -19,7 +19,7 @@ static void checkReplay(const World& world,VehiclePhysics& source) {
     copy.prepare(world);
     copy.restoreSuspension(saved);
     for(int i=0;i<100;++i) {
-        DriveInput in=i<50 ? DriveInput{.55f,.1f} : DriveInput{0,0,1};
+        DriveInput in=i<50 ? DriveInput{.throttle=.55f,.steer=.1f} : DriveInput{.brake=1};
         source.step(world,in,{});
         copy.step(world,in,{});
         if(!(source==copy)) throw std::runtime_error("Moving restore diverged");
@@ -51,16 +51,16 @@ static void drive(const World& world,VehicleType type,int mode) {
     };
     step(start());
     int ticks=0;
-    while(truck.speed()<6 && ticks<1500) {step({.85f});++ticks;}
+    while(truck.speed()<6 && ticks<1500) {step({.throttle=.85f});++ticks;}
     if(ticks==1500) throw std::runtime_error("Acceleration");
     auto begin=truck.body.pose.o;
-    for(int i=0;i<500 && truck.speed()>.1f;++i) step({0,0,1});
+    for(int i=0;i<500 && truck.speed()>.1f;++i) step({.brake=1});
     if(truck.speed()>.1f) throw std::runtime_error("Braking");
     float stop=infantry::length(truck.body.pose.o-begin);
-    for(int i=0;i<400;++i) step({truck.speed()<4?.65f:0.f,.65f});
+    for(int i=0;i<400;++i) step({.throttle=truck.speed()<4?.65f:0.f,.steer=.65f});
     float distance=0,angle=0;
     for(int i=0;i<300;++i) {
-        step({truck.speed()<4?.65f:0.f,.65f});
+        step({.throttle=truck.speed()<4?.65f:0.f,.steer=.65f});
         distance+=truck.speed()*.01f;
         angle+=std::abs(truck.body.spin.y)*.01f;
     }
@@ -84,17 +84,17 @@ static void changeDirection(const World& world,VehicleType type) {
     step({});
     if(v.gear) throw std::runtime_error("Reverse clutch stayed engaged");
     step(back);
-    step({1});
+    step({.throttle=1});
     if(v.gear || v.direction!=-1) throw std::runtime_error("Unsafe direction change");
-    for(int i=0;i<200 && v.speed()>.25f;++i) step({1});
-    step({1});
+    for(int i=0;i<200 && v.speed()>.25f;++i) step({.throttle=1});
+    step({.throttle=1});
     if(v.direction!=1) throw std::runtime_error("Forward shift delayed after stop");
-    for(int i=0;i<10;++i) step({1});
+    for(int i=0;i<10;++i) step({.throttle=1});
     step({});
     if(v.gear) throw std::runtime_error("First gear drove after release");
     for(int i=0;i<300;++i) step({});
     if(v.speed()>.1f) throw std::runtime_error("Powered creep on level ground");
-    for(int i=0;i<200;++i) step({1});
+    for(int i=0;i<200;++i) step({.throttle=1});
     if(infantry::dot(v.body.velocity,v.body.pose.z)<1) throw std::runtime_error("Forward drive");
 }
 
@@ -124,7 +124,7 @@ static void support() {
     edge.enabled=true;
     edge.truck=Truck(VehicleType::direct,{0,.89f,-8});
     edge.step(world,start(),{});
-    for(int i=0;i<450 && edge.truck.body.pose.o.y>-2;++i) edge.step(world,{.9f},{});
+    for(int i=0;i<450 && edge.truck.body.pose.o.y>-2;++i) edge.step(world,{.throttle=.9f},{});
     if(!(edge.truck.body.pose.o.y<=-2)) throw std::runtime_error("False support beyond edge");
 }
 
@@ -179,7 +179,7 @@ int main() try {
     DriveInput go{};
     go.parking=true;
     parked.step(scene.world,go,{});
-    for(int i=0;i<200;++i) parked.step(scene.world,{1},{});
+    for(int i=0;i<200;++i) parked.step(scene.world,{.throttle=1},{});
     if(parked.truck.speed()<1) throw std::runtime_error("Neutral wake");
     for(auto type:{VehicleType::direct,VehicleType::walk}) changeDirection(scene.world,type);
     support();

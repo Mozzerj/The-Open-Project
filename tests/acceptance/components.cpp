@@ -134,10 +134,10 @@ int main() try {
         DriveInput start;
         start.ignition=start.parking=true;
         physics.step(grid.world,start,{});
-        for(int i=0;i<300;++i) physics.step(grid.world,{.92f},{});
+        for(int i=0;i<300;++i) physics.step(grid.world,{.throttle=.92f},{});
         check(physics.truck.speed()>1 && physics.truck.fuel<chassis->fuelLitres,"Differential drive");
         physics.truck.condition[1]=0;
-        physics.step(grid.world,{.92f},{});
+        physics.step(grid.world,{.throttle=.92f},{});
         check(!physics.truck.running,"Lost engine remained active");
         physics.truck.condition[1]=1;
         physics.truck.startEngine();
@@ -187,7 +187,7 @@ int main() try {
         begin.ignition=begin.parking=true;
         fleet.step(world,begin,{});
         for(int i=0;i<350;++i) {
-            fleet.step(world,{1,i>250?.32f:0.f},{});
+            fleet.step(world,{.throttle=1,.steer=i>250?.32f:0.f},{});
             if(soil) world.terrain.soil->commit();
         }
         auto& lead=fleet.truck;
@@ -207,8 +207,8 @@ int main() try {
         replay.restoreSuspension(fleet.suspensionState());
         float speed=lead.speed();
         for(int i=0;i<120;++i) {
-            fleet.step(world,{0,0,1},{});
-            replay.step(world,{0,0,1},{});
+            fleet.step(world,{.brake=1},{});
+            replay.step(world,{.brake=1},{});
             check(fleet==replay,"Coupled restore diverged");
         }
         check(lead.speed()<speed,"Trailer brake");
@@ -218,7 +218,7 @@ int main() try {
             fleet.step(world,reverse,{});
         }
         check(lead.direction<0 && lead.body.velocity.z<0 && fleet.at(2).body.velocity.z<0,"Trailer reverse");
-        fleet.step(world,{1},{});
+        fleet.step(world,{.throttle=1},{});
         check(lead.gear==0,"Tracked reverse clutch stayed engaged under braking");
         fleet.couple(2,-1);
         check(fleet.at(2).park && fleet.at(2).tow<0,"Trailer release");
@@ -236,10 +236,10 @@ int main() try {
         DriveInput begin{};
         begin.ignition=begin.parking=true;
         test.step(road.world,begin,{});
-        for(int i=0;i<180;++i) test.step(road.world,{1},{});
+        for(int i=0;i<180;++i) test.step(road.world,{.throttle=1},{});
         std::cout<<"Broken belts "<<broken<<" speed "<<test.truck.speed()<<std::endl;
         if(!broken) {
-            for(int i=0;i<100;++i) test.step(road.world,{.65f,.8f},{});
+            for(int i=0;i<100;++i) test.step(road.world,{.throttle=.65f,.steer=.8f},{});
             check(std::abs(test.truck.body.pose.z.x)>.05f,"No differential steering");
         }
         check(broken==2 ? test.truck.speed()<.1f : test.truck.speed()>.1f,"Track damage drive");

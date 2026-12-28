@@ -99,7 +99,7 @@ void checkSoil() {
         Result result;
         for(int i=0;i<450;++i) {
             bool powered=drive && i>=300;
-            physics.step(level,{powered ? 1.f : 0.f},{});
+            physics.step(level,{.throttle=powered ? 1.f : 0.f},{});
             ground.commit();
             if(powered) for(int j=0;j<workStats.wheelCount;++j)
                 result.slip+=workStats.wheels[j].sliding*.01f;

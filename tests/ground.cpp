@@ -145,7 +145,7 @@ int main(int argc,char** argv) {
                 workStats={};
             };
             for(int i=0;i<420;++i) {
-                rig.step(scene.world,{i<120 ? 0.f : 1.f},{});
+                rig.step(scene.world,{.throttle=i<120 ? 0.f : 1.f},{});
                 soil.commit();
                 if(i==119) report("settle",120);
             }
@@ -159,7 +159,7 @@ int main(int argc,char** argv) {
                      <<distance<<" rut mm "<<rut<<std::endl;
             if(spawn) {
                 for(int i=0;i<1200;++i) {
-                    rig.step(scene.world,{1.f},{});
+                    rig.step(scene.world,{.throttle=1.f},{});
                     soil.commit();
                 }
                 report("extended",1200);
