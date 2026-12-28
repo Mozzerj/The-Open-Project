@@ -110,11 +110,11 @@ inline bool cover(const World& w,const Settings& settings,const Profile& p,Vec p
     };
     for(auto v:settings.cover)candidate(v);
     auto around=[&](Box b){
-        auto near=Vec{std::clamp(pos.x,b.lo.x,b.hi.x),0,std::clamp(pos.z,b.lo.z,b.hi.z)};
-        if(distance(near,pos)>score)return;
+        auto closestPoint=Vec{std::clamp(pos.x,b.lo.x,b.hi.x),0,std::clamp(pos.z,b.lo.z,b.hi.z)};
+        if(distance(closestPoint,pos)>score)return;
         float pad=p.radius+.24f;
-        candidate({b.lo.x-pad,0,near.z});candidate({b.hi.x+pad,0,near.z});
-        candidate({near.x,0,b.lo.z-pad});candidate({near.x,0,b.hi.z+pad});
+        candidate({b.lo.x-pad,0,closestPoint.z});candidate({b.hi.x+pad,0,closestPoint.z});
+        candidate({closestPoint.x,0,b.lo.z-pad});candidate({closestPoint.x,0,b.hi.z+pad});
     };
     for(auto& b:w.solids)around(b);
     for(auto& o:w.dynamic)around({o.center-o.half,o.center+o.half});

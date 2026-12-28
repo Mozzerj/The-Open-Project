@@ -3,6 +3,11 @@
 **C11 · Navigation, first playable pass.** [Creator guide](PACKAGES.md#c11-navigation).
 Play → Sandbox - Navigation, or highlight it and press P then F4.
 
+Windows build fix. The Windows SDK macro removed the local identifier
+`near` in steering.hpp. Renamed it to `closestPoint`. The navigation test
+compiled with GCC and `-Dnear=` and passed on core.island and the compiled
+bothnia.explore survey. Native MSVC verification remains pending.
+
 - 01–20. Checked the authority, perception and control paths. Recast and
   Detour 1.6.0 passed 804 upstream assertions in 43 cases. The pinned source
   and licence ship in third_party. Public profiles compile with package
