@@ -66,3 +66,51 @@ class RidgeTests(unittest.TestCase):
         line['half_width_m']=-1
         with self.assertRaises(ValueError):
             self.bake()
+
+    def test_structure(self):
+        before=self.bake()
+        options=dict(asymmetry=0,irregularity=0,foundation_m=0,blend_m=0,floor_grade=0)
+        self.spec['structure']=options
+        np.testing.assert_array_equal(self.bake(),before)
+        options.update(foundation_m=100,blend_m=32)
+        broad=self.bake()
+        self.assertTrue(np.all(broad>=before))
+        self.assertEqual(broad.max(),before.max())
+        options.update(asymmetry=.35,irregularity=.8)
+        np.testing.assert_array_equal(self.bake(),self.bake())
+        self.assertGreater(abs(self.bake()-broad).max(),5)
+        for key,value in [('asymmetry',2),('irregularity',-1),('foundation_m',15),
+                          ('blend_m',101),('floor_grade',float('nan')),('unknown',1)]:
+            self.spec['structure']=dict(options,**{key:value})
+            with self.assertRaises(ValueError):
+                self.bake()
+
+    def test_warped_bounds(self):
+        # Include a fold and a distant outlier in each axis. The bounds
+        # must retain every sample of a full-grid reference calculation.
+        from unittest.mock import patch
+        z,x=np.mgrid[:129,:129].astype('f')*.016
+        x+=.23*np.sin(15*x+z)
+        z+=.3*np.sin(18*z-x)
+        x[10,1]=z[1,10]=1.1
+        self.spec['structure']=dict(asymmetry=.4,irregularity=.75,
+                                    foundation_m=110,blend_m=32,floor_grade=.5)
+        actual=np.zeros_like(x)
+        expected=np.zeros_like(x)
+        ridges.apply(actual,x,z,self.spec,1,16)
+        with patch.object(ridges,'_bounds',return_value=lambda *args:slice(None)):
+            ridges.apply(expected,x,z,self.spec,1,16)
+        np.testing.assert_array_equal(actual,expected)
+
+    def test_floor_mask_preserves_sharp_summit(self):
+        # This fresh seed produced a 93 m one-cell peak when the grade
+        # mask cancelled opposing slopes. Check local relief in metres.
+        import json
+        from pathlib import Path
+        from scipy.ndimage import median_filter
+        import geology
+        folder=Path(__file__).parent/'fixtures'/'mountains'/'natural'
+        d=json.loads((folder/'A.json').read_text())
+        d['seed']=237069
+        bed=geology.terrain(folder,d)[0]
+        self.assertLess(float(np.max(bed-median_filter(bed,3))),30)

@@ -3,10 +3,11 @@ these heights before valley cutting, sculpting and erosion. No runtime graph.
 """
 import math
 import numpy as np
+from scipy import ndimage as nd
 
 
 def validate(spec, extent):
-    if not isinstance(spec, dict) or spec.keys() != {'lines','spacing_m','reach','drop','secondary','toe'}:
+    if not isinstance(spec, dict) or spec.keys()-{'structure'} != {'lines','spacing_m','reach','drop','secondary','toe'}:
         raise ValueError('Expected ridge lines, spacing_m, reach, drop, secondary and toe')
     def valid(x):
         return type(x) in (int,float) and math.isfinite(x)
@@ -15,6 +16,15 @@ def validate(spec, extent):
             or not 0 < spec['drop'] <= 1 or not 0 <= spec['secondary'] <= 1 or not 0 <= spec['toe'] <= 1
             or not isinstance(spec['lines'],list) or not spec['lines']):
         raise ValueError('Invalid spur spacing, reach, drop, secondary or empty lines')
+    if 'structure' in spec:
+        shape=spec['structure']
+        keys={'asymmetry','irregularity','foundation_m','blend_m','floor_grade'}
+        if (not isinstance(shape,dict) or shape.keys()!=keys
+                or not all(valid(v) for v in shape.values())
+                or not 0<=shape['asymmetry']<=1 or not 0<=shape['irregularity']<=1
+                or shape['floor_grade']<0
+                or not 0<=shape['blend_m']<=shape['foundation_m']<=extent*500):
+            raise ValueError('Invalid ridge structure strengths or smoothing radii')
     for line in spec['lines']:
         if (not isinstance(line,dict) or set(line)-{'grade','points','half_width_m'}
                 or not {'grade','points'} <= line.keys()
@@ -34,6 +44,7 @@ def validate(spec, extent):
 def segments(spec, seed, step):
     """Sample spurs by arc length. Start children on their parent, with
     shallower longitudinal grade so the new ribs emerge from the face."""
+    variation=spec.get("structure",{}).get("irregularity",0)
     for index,line in enumerate(spec['lines']):
         rng=np.random.default_rng([seed,index])
         grade=line['grade']
@@ -60,11 +71,15 @@ def segments(spec, seed, step):
                         j=np.searchsorted(length,s)
                         vec=(parent[j]-parent[j-1])/(length[j]-length[j-1])
                         a=parent[j-1]+vec*(s-length[j-1])
-                        s+=gap*rng.uniform(.68,1.32)
-                        run=min(a[2]/grade,spacing*2.6)*scale*spec['reach']*rng.uniform(.62,1.2)
+                        s+=gap*rng.uniform(.68-.35*variation,1.32+.8*variation)
+                        run=min(a[2]/grade,spacing*2.6)*scale*spec['reach']*rng.uniform(.62-.27*variation,1.2+.19*variation)
                         if run < 3*step:
                             continue
                         angle=math.atan2(vec[1],vec[0])+side*rng.uniform(1.05,2.09)
+                        if variation:
+                            # Bias branch growth towards the lower end of a
+                            # sloping guide. Avoid a regular comb on both sides.
+                            angle+=side*variation*(.64*vec[2]/grade+rng.uniform(-.24,.24))
                         fall=min(.93*grade*spec['drop']*rng.uniform(.8,1.02),.93*a[2]/run)
                         b=a+run*np.array([math.cos(angle),math.sin(angle),-fall])
                         yield a,b,grade*rng.uniform(.96,1.25),run,0
@@ -72,22 +87,71 @@ def segments(spec, seed, step):
                             children.append(np.stack((a,b)))
 
 
+def _bounds(field):
+    # Monotone prefix maxima and suffix minima bound any warped coordinate.
+    # A remote extreme displacement cannot inflate every spur's rectangle.
+    low=np.minimum.accumulate(field.min(axis=0)[::-1])[::-1]
+    high=np.maximum.accumulate(field.max(axis=0))
+    def interval(a,b,r):
+        return slice(np.searchsorted(high,min(a,b)-r),np.searchsorted(low,max(a,b)+r,'right'))
+    return interval
+
+
+def _shape(field, shape, seed, step, scale):
+    """Bend connected crests together. Broaden their feet and soften valley
+    junctions, retaining the sharper convex edges above the valley floor."""
+    size=len(field)
+    if shape['asymmetry']:
+        rng=np.random.default_rng([seed,0x4741])
+        # Bands share a displacement grid. Resolve the shortest bend
+        # with at least four samples, then upsample each component once.
+        waves=[(min(size,scale*span/step),gain) for span,gain in
+               ((2.4,.19),(.88,.16),(.34,.115)) if scale*span>=4*step]
+        spacing=min((w for w,_ in waves),default=4)/4
+        side=1+math.ceil((size-1)/spacing)
+        displacement=np.zeros((2,side,side),dtype='f')
+        for wave,weight in waves:
+            n=max(2,round(size/wave)+1)
+            for axis in displacement:
+                offsets=rng.standard_normal((n,n),dtype='f')
+                axis+=nd.zoom(offsets,side/n,order=3,mode='reflect')*(shape['asymmetry']*weight*wave)
+        coords=np.indices(field.shape,dtype='f')
+        for coord,shift in zip(coords,displacement):
+            coord+=nd.zoom(shift,size/side,order=1)
+        field[:]=nd.map_coordinates(field,coords,order=1,mode='reflect')
+    for key,gain in (('foundation_m',.63),('blend_m',.84)):
+        radius=shape[key]/step
+        if radius<.5:
+            continue
+        # Evaluate broad support on a reduced grid, keeping the original
+        # height at narrow summits. Positive curvature fills valley seams.
+        stride=1
+        while stride*6<=radius and (size-1)%(stride*2)==0:
+            stride*=2
+        coarse=field[::stride,::stride]
+        avg=nd.gaussian_filter(coarse,radius/stride)
+        if stride>1:
+            avg=nd.zoom(avg,size/len(avg),order=1)
+        delta=avg-field
+        field+=np.maximum(delta,0)*gain
+
+
 def apply(uplift, u, v, spec, seed, step):
     """Maximise interpolated crest height minus grade times horizontal
     distance analytically. Clamp the optimum along the segment. Restrict
     work to the footprint plus actual warp displacement in each axis."""
-    axis=np.arange(len(u),dtype='f')*step
     x,z=u*1000,v*1000
-    pad=np.array([np.max(abs(x-axis)),np.max(abs(z-axis[:,None]))])+step
+    cols,rows=_bounds(x),_bounds(z.T)
+    shape=spec.get('structure')
+    field=np.zeros_like(uplift) if shape else uplift
     toe=spec['toe']
     for a,b,grade,run,width in segments(spec,seed,step):
         radius=(1+toe)*max(a[2],b[2])/grade
-        margin=(min(radius,run) if run else radius)+pad+width
-        lo=np.searchsorted(axis,np.minimum(a[:2],b[:2])-margin)
-        hi=np.searchsorted(axis,np.maximum(a[:2],b[:2])+margin)
-        if np.any(hi<=lo):
+        margin=(min(radius,run) if run else radius)+step+width
+        region=(rows(a[1],b[1],margin),cols(a[0],b[0],margin))
+        target=field[region]
+        if not target.size or target.min()>=max(a[2],b[2]):
             continue
-        region=np.s_[lo[1]:hi[1],lo[0]:hi[0]]
         dx=x[region]-float(a[0])
         dz=z[region]-float(a[1])
         length=math.dist(a[:2],b[:2])
@@ -116,4 +180,7 @@ def apply(uplift, u, v, spec, seed, step):
             dist2=across*across+np.maximum(end,0)**2
             fade=np.clip((1-dist2/(run*run))*1.4,0,1)
             candidate*=fade*fade*(3-2*fade)
-        np.maximum(uplift[region],candidate,out=uplift[region])
+        np.maximum(target,candidate,out=target)
+    if shape:
+        _shape(field,shape,seed,step,spec['spacing_m'])
+        np.maximum(uplift,field,out=uplift)

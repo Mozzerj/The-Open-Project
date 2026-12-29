@@ -2386,3 +2386,22 @@ valleys and sculpting. The coordinates share the geological warp.
   branches. Zero disables the second generation. toe (0–1) softens the base.
 - The design seed and line order determine branch placement. Retain order to
   keep an existing layout. Rebuild and version edited packages before sharing.
+
+### Natural ridge structure
+
+Use the optional geology.ridges.structure object in [this basin design](../tools/terrain/fixtures/mountains/natural/C.json).
+Supply all five numbers. Omit the object for the G10 behaviour. The public
+compiler bakes these changes into ordinary terrain before final sculpting.
+
+| Field | Range | Effect |
+| --- | --- | --- |
+| asymmetry | 0–1 | Bends connected ridges together at scales relative to spacing_m. Large values can move the apparent summit. |
+| irregularity | 0–1 | Varies spur gaps, lengths and directions and favours downhill branching. Changes which branches appear. |
+| foundation_m | 0–half extent in metres | Broadens the base by raising concave parts of the ridge field. |
+| blend_m | 0–foundation_m | Softens local junctions and sets the neighbourhood for evaluating the floor. |
+| floor_grade | ≥ 0 | Below this mean rise over run, progressively reduce the regional noise bands. Zero leaves those bands unchanged. |
+
+For a clean comparison, keep the same seed and lines and toggle the whole
+object. The smoothing acts on the new ridge layer before it is combined with
+older range uplift. The grade control applies to regional noise across the
+survey. Inspect low slopes elsewhere before publishing a new map version.

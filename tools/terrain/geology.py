@@ -149,8 +149,20 @@ def terrain(folder,d):
     factor = np.clip((bed-g['base_m'])/g['relief_m'],.05,1)
     # Smooth the influence on geometry across rock contacts while retaining hard soil labels.
     strength = nd.gaussian_filter(.4+.6*prop('hardness'),1.5)*factor
+    # Reduce only the procedural detail bands on low-gradient shelves and
+    # basin floors. Leave the regional height, sculpt brushes and rock intact.
+    floor=g.get('ridges',{}).get('structure',{}).get('floor_grade',0)
+    band_strength=strength
+    if floor:
+        # Average slope magnitudes, not opposing normals. A narrow summit
+        # otherwise reads as flat and cuts a one-sample hole in the mask.
+        grade=np.hypot(*np.gradient(bed,step))
+        window=2*max(1,round(g['ridges']['structure']['blend_m']/step))+1
+        mean=nd.uniform_filter(grade,window)
+        t=np.minimum(nd.uniform_filter(mean,window)/floor,1)
+        band_strength=strength*t*t*(3-2*t)
     for scale,amplitude in g['bands']:
-        bed += amplitude*strength*(.65-np.abs(noise(scale)))
+        bed += amplitude*band_strength*(.65-np.abs(noise(scale)))
     angle = np.deg2rad(prop('strike_deg'))
     phase = (u*np.cos(angle)+v*np.sin(angle))*math.tau/g['fracture_km']
     bed += strength*g['fracture_m']*nd.gaussian_filter(np.sin(phase+noise(.36)),1)

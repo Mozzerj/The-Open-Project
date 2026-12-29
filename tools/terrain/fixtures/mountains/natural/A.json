@@ -1,0 +1,72 @@
+{
+  "half_extent": 2048,
+  "step": 8,
+  "seed": 74431,
+  "focus": [0,0],
+  "geology": {
+    "version": 1,
+    "default": "gneiss",
+    "base_m": 100,
+    "warp_km": 0.2,
+    "branches": 28,
+    "relief_m": 510,
+    "fracture_km": 0.42,
+    "fracture_m": 0,
+    "drainage_step_m": 64,
+    "guide_step_m": 16,
+    "rocks": {
+      "gneiss": {
+        "soil": "C",
+        "hardness": 0.77,
+        "erodibility": 0.29,
+        "strike_deg": 32
+      },
+      "granite": {
+        "soil": "R",
+        "hardness": 0.96,
+        "erodibility": 0.11,
+        "strike_deg": -12
+      },
+      "shale": {
+        "soil": "S",
+        "hardness": 0.42,
+        "erodibility": 0.71,
+        "strike_deg": 76
+      }
+    },
+    "uplift": [
+      {"centre":[1.48,3.52],"axes_km":[1.55,0.88],"height_m":149,"angle_deg":0,"rock":"gneiss"},
+      {"centre":[3.38,3],"axes_km":[0.95,1.12],"height_m":218,"angle_deg":0,"rock":"gneiss"},
+      {"centre":[2.17,1.47],"axes_km":[0.71,0.56],"height_m":97,"angle_deg":0,"rock":"gneiss"}
+    ],
+    "ranges": [],
+    "peaks": [],
+    "passes": [],
+    "valleys": [],
+    "lakes": [],
+    "bands": [[0.58,55],[0.24,31],[0.105,18],[0.051,9],[0.024,4.6]],
+    "detail": [],
+    "ridges": {
+      "spacing_m": 230,
+      "reach": 0.74,
+      "drop": 0.7198,
+      "toe": 0.91,
+      "secondary": 0.32,
+      "lines": [
+        {"grade":1.18,"points":[[0.05,1.45,460],[1,1.55,710],[1.54,1.38,740],[2.16,1.65,1080],[3.12,1.46,365],[4,1.44,460]]},
+        {"grade":1.45,"points":[[2.16,1.65,1080],[2.06,1.83,925],[2.25,2.21,780],[2.21,2.39,671],[2.51,2.68,509],[2.68,3.22,169]]},
+        {"grade":1.64,"points":[[1,1.55,710],[1.14,2.09,669],[1.06,2.45,577],[0.77,2.69,533],[0.61,3.31,158]]},
+        {"grade":1.2,"points":[[1.1,2,678],[1.61,2.68,311]]},
+        {"grade":1.54,"points":[[2.32,1.69,934],[2.51,1.99,691],[2.77,2.34,449],[3.12,2.41,346]]},
+        {"grade":1.8,"points":[[1.35,1.94,601],[1.52,2.39,476],[1.92,2.96,218]]}
+      ],
+      "structure": {
+        "asymmetry": 0.33,
+        "irregularity": 0.86,
+        "foundation_m": 158,
+        "blend_m": 25,
+        "floor_grade": 0.63
+      }
+    }
+  }
+}

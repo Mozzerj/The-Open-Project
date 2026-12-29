@@ -1,5 +1,7 @@
 # Development handover · 29 December 2026
 
+**G10.1** · [Bare geometry review](results/g101.md) covers three seeds and a structure-off control across eight cases. The production Fjell map remains at v10. Review the weaker A and E chutes and the D shelf before adding erosion. Private images stay outside the project.
+
 **Terrain review** · Use [mountain cases A–H](results/mountain-references.md) on each iteration. The initial photo study is a fitted single view. Compare future geometry against all eight private photos and prior results. [G10 bare geometry](results/g10.md) adds opt-in crest guides to the public compiler. The eight study inputs are separate from the game. Review repeated fins, the D shelf and G ramps before adding erosion or changing Fjell.
 
 **G04–G09** · [Fjell v10 evidence and open limits](results/g04-g09.md). Rebuild through the normal package tools. Official and renamed community bakes match. Six wide captures cost 0.2% more triangles overall. Check the pass, distant snow, ledge repetition and mixed-resolution joins in motion on Windows Vulkan. Profile packed page residency and ground lookups before raising detail again. Keep the 288 m study for comparison.
