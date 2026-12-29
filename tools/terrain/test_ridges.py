@@ -17,6 +17,30 @@ class RidgeTests(unittest.TestCase):
         ridges.apply(bed,x,z,self.spec,seed,8)
         return bed
 
+    def test_morphology(self):
+        baseline=self.bake()
+        m=dict(aspect_deg=90,contrast=0,shoulder=0,coherence=0,apron=0)
+        self.spec['morphology']=m
+        np.testing.assert_array_equal(baseline,self.bake())
+        m['apron']=.5
+        b=self.bake()
+        self.assertTrue(np.all(b>=baseline))
+        self.assertGreater(b.mean(),baseline.mean())
+        for patch in [dict(extra=1),dict(contrast=.36),dict(shoulder=-1),dict(coherence=True),
+                      dict(apron=1.01),dict(aspect_deg=float('nan'))]:
+            with self.assertRaises(ValueError):
+                ridges.validate(dict(self.spec,morphology=dict(m,**patch)),2)
+
+    def test_aspect_is_independent_of_guide_direction(self):
+        self.spec.update(reach=0,toe=0,morphology=dict(
+            aspect_deg=90,contrast=.2,shoulder=0,coherence=0,apron=0))
+        line=self.spec['lines'][0]
+        line.update(points=[[.25,1,400],[1.75,1,400]])
+        b=self.bake()
+        self.assertGreater(b[135,125],b[115,125])
+        line['points'].reverse()
+        np.testing.assert_allclose(self.bake(),b,atol=.001)
+
     def test_crest_and_floor(self):
         self.spec.update(reach=0,toe=0)
         b=self.bake()

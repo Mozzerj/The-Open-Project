@@ -22,14 +22,14 @@ def digest(files, extra):
     return h.hexdigest()
 
 
-def compile_world(folder, out, cache, env=None):
-    if len({path.resolve() for path in (folder,out,cache)}) != 3:
-        raise ValueError('Use separate source, output and cache directories')
+def source_keys(folder):
+    """Allow tools such as atlas to reject stale bakes without compiling.
+    Cartographic annotations have no effect on terrain or the cache.
+    """
     manifest = folder/'package.json'
     name = json.loads(manifest.read_text(encoding='utf8'))['definitions']['survey']['path']
     if Path(name).name!=name or not name.endswith('.map'):
         raise ValueError('Expected a local .map filename')
-    cache.mkdir(parents=True, exist_ok=True)
     data = folder/'layers.json'
     layers = json.loads(data.read_text(encoding='utf8')) if data.exists() else {'version':1,'features':[]}
     terrain = [f for f in layers['features'] if f['kind'] in ('level','erosion','rock','sculpt','protect')]
@@ -60,6 +60,15 @@ def compile_world(folder, out, cache, env=None):
         if (folder/"cliff.json").exists():
             files.extend([folder/"cliff.json",Path(__file__).with_name("cliff.py")])
     key = digest(files,[name,base])
+    return name,design,base,key
+
+
+def compile_world(folder, out, cache, env=None):
+    if len({path.resolve() for path in (folder,out,cache)}) != 3:
+        raise ValueError('Use separate source, output and cache directories')
+    name,design,base,key = source_keys(folder)
+    cache.mkdir(parents=True, exist_ok=True)
+    manifest = folder/'package.json'
     stamp = cache/'digest'
     result = cache/'survey.map'
     if not (result.exists() and stamp.exists() and stamp.read_text()==key):
@@ -68,9 +77,9 @@ def compile_world(folder, out, cache, env=None):
             scratch = Path(path)
             bed = cache/'watershed'
             required = ['Bed.npy','Water.npy','Runoff.png','survey.map']
-            if inland:
+            if 'geology' in design:
                 required.extend(['Rock.npy','flow.npz','relief.jpg'])
-            if erosion.exists():
+            if (folder/'erosion.json').exists():
                 required.append('Loose.npy')
             if not (all((bed/file).exists() for file in required+['digest']) and (bed/'digest').read_text()==base):
                 tmp = scratch/'survey'

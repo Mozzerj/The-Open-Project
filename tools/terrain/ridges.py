@@ -7,7 +7,7 @@ from scipy import ndimage as nd
 
 
 def validate(spec, extent):
-    if not isinstance(spec, dict) or spec.keys()-{'structure'} != {'lines','spacing_m','reach','drop','secondary','toe'}:
+    if not isinstance(spec, dict) or spec.keys()-{'structure','morphology'} != {'lines','spacing_m','reach','drop','secondary','toe'}:
         raise ValueError('Expected ridge lines, spacing_m, reach, drop, secondary and toe')
     def valid(x):
         return type(x) in (int,float) and math.isfinite(x)
@@ -16,6 +16,12 @@ def validate(spec, extent):
             or not 0 < spec['drop'] <= 1 or not 0 <= spec['secondary'] <= 1 or not 0 <= spec['toe'] <= 1
             or not isinstance(spec['lines'],list) or not spec['lines']):
         raise ValueError('Invalid spur spacing, reach, drop, secondary or empty lines')
+    if 'morphology' in spec:
+        m=spec['morphology']
+        if (not isinstance(m,dict) or m.keys()!={'aspect_deg','contrast','shoulder','coherence','apron'}
+                or not all(map(valid,m.values())) or not 0<=m['contrast']<=.35
+                or not 0<=m['shoulder']<=1 or not 0<=m['coherence']<=1 or not 0<=m['apron']<=1):
+            raise ValueError('Expected aspect_deg, contrast 0..0.35, shoulder, apron and coherence 0..1')
     if 'structure' in spec:
         shape=spec['structure']
         keys={'asymmetry','irregularity','foundation_m','blend_m','floor_grade'}
@@ -45,6 +51,9 @@ def segments(spec, seed, step):
     """Sample spurs by arc length. Start children on their parent, with
     shallower longitudinal grade so the new ribs emerge from the face."""
     variation=spec.get("structure",{}).get("irregularity",0)
+    m=spec.get('morphology',{})
+    shoulder=m.get('shoulder',0)
+    strike=math.radians(m.get('aspect_deg',0))
     for index,line in enumerate(spec['lines']):
         rng=np.random.default_rng([seed,index])
         grade=line['grade']
@@ -81,10 +90,27 @@ def segments(spec, seed, step):
                             # sloping guide. Avoid a regular comb on both sides.
                             angle+=side*variation*(.64*vec[2]/grade+rng.uniform(-.24,.24))
                         fall=min(.93*grade*spec['drop']*rng.uniform(.8,1.02),.93*a[2]/run)
+                        # Related outcrops follow a common structural axis.
+                        # Keep branch attachments and random streams stable.
+                        if shoulder:
+                            angle+=.42*shoulder*math.sin(2*(strike-angle))
                         b=a+run*np.array([math.cos(angle),math.sin(angle),-fall])
-                        yield a,b,grade*rng.uniform(.96,1.25),run,0
+                        side_grade=grade*rng.uniform(.96,1.25)
+                        split=shoulder and not level and run>gap and b[2]>2*step
+                        if split:
+                            # A shallow saddle gives way to a resistant knob.
+                            # Limit both gradients to the valid crest envelope.
+                            middle=(a+b)*.5
+                            room=.46*run*(side_grade-fall)
+                            middle[2]-=min(room,run*fall*.42)*shoulder
+                            b[2]+=min(.4*room,run*fall*.46)*shoulder
+                            yield a,middle,side_grade,run,0
+                            yield middle,b,side_grade,run,0
+                        else:
+                            yield a,b,side_grade,run,0
                         if not level:
-                            children.append(np.stack((a,b)))
+                            children.append(np.stack((a,middle,b)) if split
+                                            else np.stack((a,b)))
 
 
 def _bounds(field):
@@ -143,10 +169,14 @@ def apply(uplift, u, v, spec, seed, step):
     x,z=u*1000,v*1000
     cols,rows=_bounds(x),_bounds(z.T)
     shape=spec.get('structure')
-    field=np.zeros_like(uplift) if shape else uplift
+    field=np.zeros_like(uplift) if shape or spec.get('morphology',{}).get('apron') else uplift
     toe=spec['toe']
+    m=spec.get('morphology',{})
+    apron=m.get('apron',0)
+    bearing=math.radians(m.get('aspect_deg',0))
     for a,b,grade,run,width in segments(spec,seed,step):
-        radius=(1+toe)*max(a[2],b[2])/grade
+        contrast=m.get('contrast',0) if not run else 0
+        radius=(1+toe)*max(a[2],b[2])/(grade*(1-contrast))
         margin=(min(radius,run) if run else radius)+step+width
         region=(rows(a[1],b[1],margin),cols(a[0],b[0],margin))
         target=field[region]
@@ -158,14 +188,27 @@ def apply(uplift, u, v, spec, seed, step):
         tx,tz,slope=map(float,(b-a)/length)
         along=tx*dx+tz*dz
         across=np.abs(tx*dz-tz*dx)
-        offset=slope/math.sqrt((grade-slope)*(grade+slope))
-        t=np.clip(along+offset*(np.maximum(across-width,0) if width else across),0,length)
+        along_grade=slope
+        if contrast and not width:
+            # A tilted cone is still a linear envelope. Its apparent
+            # longitudinal slope changes in the opposite direction.
+            lean_x=contrast*math.cos(bearing)
+            lean_z=contrast*math.sin(bearing)
+            along_grade-=grade*(tx*lean_x+tz*lean_z)
+        if abs(along_grade)>=grade:
+            # The extremum for a steep crest is at the higher endpoint.
+            t=length if along_grade>0 else 0
+        else:
+            offset=along_grade/math.sqrt((grade-along_grade)*(grade+along_grade))
+            t=np.clip(along+offset*(np.maximum(across-width,0) if width else across),0,length)
         crest=float(a[2])+slope*t
         distance=np.hypot(across,along-t)
         if width:
             # Widen a crest into a bench. Along a sloping segment use
             # perpendicular sections so the shelf follows the guide.
             distance=np.maximum(distance-width,0)
+        if contrast and not width:
+            distance-=lean_x*(dx-tx*t)+lean_z*(dz-tz*t)
         candidate=crest-grade*distance
         if toe:
             # Join the linear face to the floor with a quadratic tangent
@@ -183,4 +226,16 @@ def apply(uplift, u, v, spec, seed, step):
         np.maximum(target,candidate,out=target)
     if shape:
         _shape(field,shape,seed,step,spec['spacing_m'])
+    if apron:
+        # Broader uplift beneath a chain of crests. Keep drainage and
+        # explicit valleys downstream of this regional contribution.
+        stride=1
+        sigma=spec['spacing_m']/step
+        while stride*8<=sigma and (len(field)-1)%(stride*2)==0:
+            stride*=2
+        support=nd.gaussian_filter(field[::stride,::stride],min(sigma,len(field))/stride)
+        if stride>1:
+            support=nd.zoom(support,len(field)/len(support),order=1)
+        field+=apron*support
+    if field is not uplift:
         np.maximum(uplift,field,out=uplift)

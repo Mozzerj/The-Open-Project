@@ -1023,13 +1023,31 @@ Omit it or use zero for pneumatic tyres. Character fields `body_kg`,
 
 ## World editor and shared map build
 
-Open Creator → World editor. Pick the source folder containing design.json,
-shore.png, ground.json, routes.json, habitats.json and package.json. The
-[Bothnia example](authoring/bothnia/layers.json) uses the same format as mods.
-Edit a feature or choose New. Click to add points, drag to move them, right-click
-to remove the last, and scroll to zoom. Apply records an undoable change.
-Export layers.json into the source folder. Keep original files under version
-control. The preview shows source guides. The compiled alignment is visible in play.
+Open Creator.html → World editor. Choose the source directory containing
+design.json and package.json. The [Bothnia](authoring/bothnia) coast uses
+shore.png. The [Skarv](authoring/skarv) inland map uses geological guides
+and an optional relief.jpg. Bundled maps and mods use the same editor.
+
+- Select a layer or ridge, or choose New. Click to add points, drag a handle
+  to move it, right-click to remove the last, scroll to zoom and Shift-drag
+  to pan. Fit resets the view. Coordinates are kilometres east and south
+  of the north-west corner. Snap uses the survey spacing.
+- Under Ridge guide, edit the point uplift in metres above the base terrain,
+  insert a midpoint or remove a point. Set the flank grade and bench half
+  width. Geological settings exposes numeric parameters present in the source.
+  Use Apply settings there or Apply in the inspector before changing selection.
+- Undo and Redo operate on applied edits for the open source. Export design.json
+  for ridges and geology and layers.json for strokes, roads and areas. Keep the
+  originals under version control. Put the exported files in the source folder
+  with their original names. Rebuild before relying on the result.
+- Inspect compiled .map opens the package's World 2 file. Show survey bed
+  toggles the last compiled surface. Hover to read nearest-node elevation
+  and local slope. A selected road or ridge draws a section from first to last
+  point along its guide, with bilinear samples up to 2,049 per section.
+  It follows the drawn path over the static bed before fitted roads, local
+  erosion tiles, snow or other overlays. The editor checks the filename and
+  grid header. It cannot date a matching older build. Reopen the new .map
+  after rebuilding.
 
 Build.bat bakes core sources automatically. To compile a separate mod source
 using Python with NumPy, SciPy and Pillow, use three separate directories.
@@ -2440,3 +2458,32 @@ Add an optional facets member to geology.networks in design.json. This [study re
 - detail ranges from 0 to 1. Zero directs all depth to large faces. Increasing it assigns more to fine cuts and tip trimming. A positive tip_grade sets the local rise relative to the shoulders before trimming. Raise it to preserve high crowns.
 
 These cuts affect the compiled bed and all its consumers. Inspect the actual survey, especially near high peaks. [G10.4 results](results/g104.md) document the limits.
+
+## G10.5 · Ridge morphology and terrain checks
+
+In design.json, optionally add this complete group under geology.ridges.
+Omitting it preserves older ridge behaviour. All generation runs offline.
+
+```json
+"morphology": {
+  "aspect_deg": 122, "contrast": 0.12, "shoulder": 0.52,
+  "coherence": 0.7, "apron": 0.14
+}
+```
+
+- aspect_deg points from east towards south in degrees. contrast (0–0.35)
+  makes that flank shallower and the opposite flank steeper on narrow guides.
+  Bench guides retain their width and symmetric cross section.
+- shoulder (0–1) aligns related spurs and breaks long ones into a saddle
+  and outer shoulder. coherence (0–1) tones down short bands and fine cuts
+  on connected faces. apron (0–1) adds broad support under the range. It
+  also raises summits. Check levels, water and roads after changing it.
+- An optional max_earthwork_m in a route style limits the absolute difference
+  between the fitted height and the sampled ground in metres at each station.
+  A failed fit reports the section and position. Move the guide, change the
+  corridor or adjust the limit. The check does not cover the entire road width.
+- [Skarv](authoring/skarv) includes a printable atlas recipe. Optional atlas.json
+  version 1 sets title, subtitle, interval_m and labels. Each label has a name,
+  a kind (peak, pass, place, valley or lake) and at [east, south] in kilometres.
+  The atlas tool needs the current build cache and reads fitted route spans.
+  Sheet annotations have no effect on terrain, missions or cache keys.

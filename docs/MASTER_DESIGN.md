@@ -569,6 +569,8 @@ Geological worlds · 28 December 2026. Preserve Meridia. A second fictional nort
 
 [G03.9](results/g039.md) extends the seasonal bed over Fjell. Derive optional cliff cuts from sustained steep terrain, respect protected areas and retain the locally authored study. Resolve the same immutable chart for collision and rendering. Far terrain uses the survey and material fields. Keep the map editor as a separate milestone.
 
+[G10.5](results/g105.md) keeps directional ridges, connected shoulders, broad uplift and geological coherence optional in public geological sources. Check competing forms against all eight photographs and independent elevation windows at comparable scales. Keep observational inputs out of game packages. Terrain editing operates on the same reversible sources for bundled maps and mods. Inspect the compiled survey separately from its guides. [Skarv](authoring/skarv) is a separate alpine survey for this work.
+
 [G10.4](results/g104.md) cuts intersecting fracture planes into exposed bedrock offline. Share bedding, joints, erosion masks and drainage limits with the geological compiler. Bound fine cuts by local relief and keep runtime survey sampling unchanged.
 
 [G10.3](results/g103.md) uses local cross-slope profiles and rock erodibility to lower flanks and deepen gullies while retaining ridge crests. Share the drainage lattice, protected areas and final interpolation with network shaping. Keep this optional and offline.

@@ -19,6 +19,18 @@ import roads
 
 
 class TerrainTests(unittest.TestCase):
+    def test_cut_and_fill_budget(self):
+        source={'tracks':[[[.05,.5],[.95,.5]]]}
+        bed=np.zeros((129,129))
+        bed[:,54:70]=45
+        water=np.full_like(bed,-200)
+        style=dict(grade=.08,search_m=0,bend_m=0,vertical_m=18)
+        self.assertTrue(list(roads.fit(source,{'tracks':style},bed,water,8)))
+        for limit in (4, -1, None, True, float('nan')):
+            style['max_earthwork_m']=limit
+            with self.assertRaisesRegex(ValueError,'cut or fill' if limit==4 else 'max_earthwork_m'):
+                list(roads.fit(source,{'tracks':style},bed,water,8))
+
     def test_layers(self):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)

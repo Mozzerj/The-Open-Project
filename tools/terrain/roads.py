@@ -66,6 +66,10 @@ def fit(source, config, bed, water, step):
     lines = [(kind, line) for kind in config for line in source[kind]]
     counts = Counter(tuple(p) for _, line in lines for p in line)
     for kind, style in config.items():
+        earthwork = style.get('max_earthwork_m')
+        if 'max_earthwork_m' in style and (type(earthwork) not in (int,float)
+                or not np.isfinite(earthwork) or earthwork<0):
+            raise ValueError(f'{kind} needs a finite nonnegative max_earthwork_m')
         peak = length = 0
         for name, line in lines:
             if name != kind:
@@ -112,6 +116,15 @@ def fit(source, config, bed, water, step):
                 for i in range(1,len(s)-1):
                     delta, rem = limit*(s[i]-s[i-1]), limit*(s[-1]-s[i])
                     y[i] = np.clip(y[i], max(y[i-1]-delta,y[-1]-rem), min(y[i-1]+delta,y[-1]+rem))
+                # A fitted grade can still bury a track or lift it far above
+                # a valley. Report the worst station in Creator coordinates.
+                if earthwork is not None:
+                    delta = np.abs(y-h)
+                    worst = delta.argmax()
+                    if delta[worst] > earthwork:
+                        x,z = xy[worst]/1000
+                        raise ValueError(f'{kind} needs {delta[worst]:.2f} m of cut or fill '
+                                         f'at ({x:.3f}, {z:.3f}) km. Move the route or extend its approach.')
                 peak = max(peak, np.max(abs(np.diff(y)/np.diff(s))))
                 length += s[-1]
                 yield kind, np.column_stack((xy-(len(bed)-1)*step/2, y))

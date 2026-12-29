@@ -1,5 +1,7 @@
 # Development handover · 29 December 2026
 
+**World editor and G10.5** · [Skarv / Alpine Survey](authoring/skarv) is a separate winter exploration mission. [Creator](../tools/Creator.html) edits source layers, ridges and geological controls, with optional compiled elevation, slope and guide profiles. See [authoring](PACKAGES.md#world-editor-and-shared-map-build) and [eight cases, cost and real terrain](results/g105.md). The old Fjell source stays unchanged. Check the F spire, A and E chutes, D and H hollows and steep northern Skarv faces before further rollout. Verify spawn, ice margins, routes and visibility in the next Windows play session. A survey with an unchanged header can be out of date. Rebuild and reload it after edits.
+
 **G10.4** · [Rock fracture and angularity](results/g104.md) reviewed across eight cases and five seeds. Keep Fjell unchanged. Preserve broad crowns on D, address excessive face detail on G and review thin spires on F before rollout.
 
 **G10.3** · [Differential erosion](results/g103.md) used one setting across A–H and four seeds. Check excessive sharpening in F and repeated grooves in G before extending beyond studies. Production Fjell remains unchanged.

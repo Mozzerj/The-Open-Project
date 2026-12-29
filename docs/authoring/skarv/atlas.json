@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "title": "Skarv",
+  "subtitle": "The Open Project   /   Alpine survey   \u2022   Sheet 01",
+  "interval_m": 50,
+  "labels": [
+    {
+      "kind": "peak",
+      "at": [
+        3.016,
+        0.464
+      ],
+      "name": "Nordtind"
+    },
+    {
+      "kind": "peak",
+      "at": [
+        1.808,
+        2.2
+      ],
+      "name": "Ravnefjellet"
+    },
+    {
+      "kind": "peak",
+      "at": [
+        1.92,
+        3.264
+      ],
+      "name": "Vesthorn"
+    },
+    {
+      "kind": "peak",
+      "at": [
+        7.2,
+        2.96
+      ],
+      "name": "Storskarv"
+    },
+    {
+      "kind": "peak",
+      "at": [
+        6.472,
+        3.84
+      ],
+      "name": "Austtind"
+    },
+    {
+      "kind": "peak",
+      "at": [
+        6.824,
+        0.2
+      ],
+      "name": "Kvitryggen"
+    },
+    {
+      "kind": "peak",
+      "at": [
+        2.296,
+        7.176
+      ],
+      "name": "S\u00f8re Bukk"
+    },
+    {
+      "kind": "peak",
+      "at": [
+        6.536,
+        7.08
+      ],
+      "name": "Gr\u00e5h\u00f8"
+    },
+    {
+      "kind": "peak",
+      "at": [
+        1.504,
+        6.288
+      ],
+      "name": "Varden"
+    },
+    {
+      "kind": "peak",
+      "at": [
+        5.36,
+        1.984
+      ],
+      "name": "Skaret"
+    },
+    {
+      "kind": "lake",
+      "at": [
+        4,
+        3.19
+      ],
+      "name": "Skarvvatnet"
+    },
+    {
+      "kind": "lake",
+      "at": [
+        6,
+        1.6
+      ],
+      "name": "Isvatnet"
+    },
+    {
+      "kind": "valley",
+      "at": [
+        0.92,
+        5.48
+      ],
+      "name": "Breidalen"
+    },
+    {
+      "kind": "valley",
+      "at": [
+        3.79,
+        7.36
+      ],
+      "name": "Furudalen"
+    },
+    {
+      "kind": "pass",
+      "at": [
+        6.69,
+        5.89
+      ],
+      "name": "Austpasset"
+    },
+    {
+      "kind": "place",
+      "at": [
+        4.096,
+        5.28
+      ],
+      "name": "Skarvenga"
+    },
+    {
+      "kind": "place",
+      "at": [
+        2.81,
+        4.64
+      ],
+      "name": "Vestlia"
+    },
+    {
+      "kind": "place",
+      "at": [
+        4.47,
+        2.72
+      ],
+      "name": "Nordvika"
+    }
+  ]
+}

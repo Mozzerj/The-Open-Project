@@ -161,7 +161,11 @@ def terrain(folder,d):
         mean=nd.uniform_filter(grade,window)
         t=np.minimum(nd.uniform_filter(mean,window)/floor,1)
         band_strength=strength*t*t*(3-2*t)
+    coherence=g.get('ridges',{}).get('morphology',{}).get('coherence',0)
     for scale,amplitude in g['bands']:
+        if coherence:
+            # Leave long uplift waves intact while exposing coherent faces.
+            amplitude*=1-coherence*max(0,1-scale*1000/g['ridges']['spacing_m'])
         bed += amplitude*band_strength*(.65-np.abs(noise(scale)))
     angle = np.deg2rad(prop('strike_deg'))
     phase = (u*np.cos(angle)+v*np.sin(angle))*math.tau/g['fracture_km']

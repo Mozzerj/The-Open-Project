@@ -209,6 +209,12 @@ def shape(folder,d,bed,rock,protected,water,flow,depth,edges):
         shaped=h-cuts
         excess=shaped-nd.gaussian_filter(shaped,1.5)-shoulder*profile['tip_grade']
         cuts+=np.clip(excess,0,face_depth*profile['detail'])*active
+    coherence=g.get('ridges',{}).get('morphology',{}).get('coherence',0)
+    if coherence:
+        # Retain convex crests and attenuate small repeated cuts on open faces.
+        # The same allowance applies to local scarps below the survey scale.
+        crown=smooth((h-nd.gaussian_filter(h,1.5))/step)
+        cuts*=1-coherence*(.26+.6*crown)
     cuts[depth>0]=0
     reserve=protected | (water>0)
     # Without masks a single broadcast scalar avoids a full-resolution
@@ -234,6 +240,8 @@ def shape(folder,d,bed,rock,protected,water,flow,depth,edges):
     if clearance is not None:
         remaining=clearance.reshape(len(h)+2,-1)[1:-1,1:-1]
         remaining[depth>0]=0
+        if coherence:
+            cfg=dict(cfg,facets=dict(cfg['facets'],depth_m=face_depth*(1-.6*coherence)))
         scarps(result,cfg,d['step'],gain,remaining,stride)
     result=np.round(result,2)
     if not np.isfinite(result).all() or result.min()<=0:
