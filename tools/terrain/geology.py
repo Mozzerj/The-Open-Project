@@ -17,6 +17,9 @@ def validate(d):
             not isinstance(half,int) or half & (half-1) or not 1024 <= half <= 131072 or
             2*half%step or not 2 <= 2*half//step <= 2048 or not 0 <= d['seed'] < 2**64):
         raise ValueError('Check geology version, extent, sample spacing and seed')
+    if 'ridges' in g:
+        import ridges
+        ridges.validate(g['ridges'],half/500)
     def point(p):
         if len(p)!=2 or not all(0<=a<=half/500 for a in p):
             raise ValueError(f'Expected a point in kilometres inside the survey, got {p}')
@@ -125,7 +128,11 @@ def terrain(folder,d):
             flank = np.maximum(0,1-distance(branches)/(.31*width))**1.5
             primary += .29*flank*np.sqrt(primary)*(1-primary)
         np.maximum(uplift,primary*group['height_m'],out=uplift)
-    bed += uplift*np.clip(1+.16*noise(1.55)+.065*noise(.54),.6,1.4)
+    uplift *= np.clip(1+.16*noise(1.55)+.065*noise(.54),.6,1.4)
+    if 'ridges' in g:
+        import ridges
+        ridges.apply(uplift,u,v,g['ridges'],d['seed'],step)
+    bed += uplift
     for sign,items in ((1,g['peaks']),(-1,g['passes'])):
         for p in items:
             a,b = p['centre']

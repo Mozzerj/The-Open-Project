@@ -2367,3 +2367,22 @@ fault. Omitting both options preserves the previous local workflow.
   from 0 to 3. Its origin is the minimum X/Z corner in survey metres.
   Build through the ordinary package compiler. Earlier readers require
   the previous map package.
+
+## Mountain crest guides
+
+An optional geology.ridges object in design.json uses the normal World 2
+compiler. See [the shelf example](../tools/terrain/fixtures/mountains/D.json)
+and [build instructions](results/g10.md). The compiler combines the highest
+ridge contribution with existing range uplift before applying peaks, passes,
+valleys and sculpting. The coordinates share the geological warp.
+
+- Set lines to a list of guides. Each needs at least two points in
+  [east km, south km, uplift m] from the north-west corner. Uplift is relative
+  to the regional bed. The grade is flank rise over run and must exceed the
+  longitudinal slope of every segment. Optional half_width_m broadens a crest.
+- spacing_m sets average spacing along a line, with a four-sample minimum.
+  reach (0–2) scales spur length. Zero disables spurs. drop (above 0 through 1)
+  sets the descent relative to flank grade. secondary (0–1) scales child
+  branches. Zero disables the second generation. toe (0–1) softens the base.
+- The design seed and line order determine branch placement. Retain order to
+  keep an existing layout. Rebuild and version edited packages before sharing.

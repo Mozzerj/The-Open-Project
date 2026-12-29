@@ -20,4 +20,4 @@ Use this checklist for every mountain generation or presentation iteration. The 
 3. Keep a fixed seed for regression and include a fresh seed without retuning. Vary parameters through the same tool. A traced silhouette or screen-space snow mask cannot establish generalisation.
 4. Report improved, unchanged, worse or untested for each applicable feature of each case. Include a short reason and the worst regression. If a reference is missing, identify the gap. Compare bake time, memory, queries and rendering cost for equivalent work where affected.
 
-The initial single-view relief study fits A's outline by construction. B–H have no independent generated baselines yet. Treat their checklist entries as targets.
+The initial single-view relief study fits A's outline by construction. [G10](g10.md) provides the first independent geometry baselines for all eight cases.

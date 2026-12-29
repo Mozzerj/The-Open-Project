@@ -569,6 +569,8 @@ Geological worlds · 28 December 2026. Preserve Meridia. A second fictional nort
 
 [G03.9](results/g039.md) extends the seasonal bed over Fjell. Derive optional cliff cuts from sustained steep terrain, respect protected areas and retain the locally authored study. Resolve the same immutable chart for collision and rendering. Far terrain uses the survey and material fields. Keep the map editor as a separate milestone.
 
+[G10](results/g10.md) establishes bare terrain geometry before erosion, snow and materials. Author crest elevations, widths and branching in the public geological recipe. Keep generation offline and verify from multiple angles before any production rollout.
+
 Use the [eight mountain references](results/mountain-references.md) at each terrain generation and mountain rendering review. Test a range of shapes through one public toolchain and check new seeds before claiming generalisation.
 
 [G04–G09](results/g04-g09.md) · 29 December 2026. Keep the regional geography and allow local erosion. Any eligible slope can receive refinement through the public map recipe. Connect sustained steep faces before splitting them for rendering and contact. Preserve significant ridges by projected error and filter fine surface signals at distance. Keep seasonal snow separate from the solid bed. Retire superseded official rock scatter while retaining compatibility for authored packages. Measure query cost and residency alongside visible geometry.

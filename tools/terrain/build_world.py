@@ -33,8 +33,11 @@ def compile_world(folder, out, cache, env=None):
     data = folder/'layers.json'
     layers = json.loads(data.read_text(encoding='utf8')) if data.exists() else {'version':1,'features':[]}
     terrain = [f for f in layers['features'] if f['kind'] in ('level','erosion','rock','sculpt','protect')]
-    inland = 'geology' in json.loads((folder/'design.json').read_text(encoding='utf8'))
+    design = json.loads((folder/'design.json').read_text(encoding='utf8'))
+    inland = 'geology' in design
     source = [folder/'design.json',TOOLS/'geology.py' if inland else folder/'shore.png',TOOLS/'author.py',TOOLS/'grid.py',TOOLS/'layers.py']
+    if inland and 'ridges' in design['geology']:
+        source.append(TOOLS/'ridges.py')
     erosion = folder/'erosion.json'
     if erosion.exists():
         if not inland:

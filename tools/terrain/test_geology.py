@@ -65,6 +65,26 @@ class MountainTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'spills'):
             geology.drainage(bed,self.d,author.fill)
 
+    def test_ridge_package(self):
+        # Moving a crest invalidates the watershed. Renaming the package
+        # and rebuilding it from scratch must leave the survey untouched.
+        out,cache=self.root/'output',self.root/'cache'
+        line=dict(grade=1,points=[[.4,1,250],[1,1,480],[1.6,1,150]])
+        self.d['geology']['ridges']=dict(spacing_m=150,reach=1,drop=.6,
+                                       secondary=.4,toe=.8,lines=[line])
+        self.write('design',self.d)
+        build_world.compile_world(self.source,out,cache)
+        original=(out/'ridge.map').read_bytes()
+        line['points'][1][2]=390
+        self.write('design',self.d)
+        build_world.compile_world(self.source,out,cache)
+        edited=(out/'ridge.map').read_bytes()
+        self.assertNotEqual(original,edited)
+        self.write('package',dict(id='other',version='1',definitions={
+            'survey':dict(kind='resource',path='other.map')}))
+        build_world.compile_world(self.source,out,self.root/'new')
+        self.assertEqual(edited,(out/'other.map').read_bytes())
+
     def test_public_build(self):
         out,cache=self.root/'output',self.root/'cache'
         def compile_map():
