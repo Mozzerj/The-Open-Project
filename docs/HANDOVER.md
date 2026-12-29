@@ -1,5 +1,7 @@
 # Development handover · 29 December 2026
 
+**G10.4** · [Rock fracture and angularity](results/g104.md) reviewed across eight cases and five seeds. Keep Fjell unchanged. Preserve broad crowns on D, address excessive face detail on G and review thin spires on F before rollout.
+
 **G10.3** · [Differential erosion](results/g103.md) used one setting across A–H and four seeds. Check excessive sharpening in F and repeated grooves in G before extending beyond studies. Production Fjell remains unchanged.
 
 **G10.2** · [Geological structure and drainage](results/g102.md) reviewed across A–H. Keep Fjell at v10. Check the D shelf and H basin spill depths and reduce repeated grooves on G before rollout.

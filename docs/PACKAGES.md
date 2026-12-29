@@ -2426,3 +2426,17 @@ Add this optional member inside geology.networks to use the [G10.3 settings](res
 ```
 
 Use span_m between two and sixteen drainage steps to set the distance sampled on each side of a slope. Raise flank_m to steepen shoulders beside ridge crests or gully_m to deepen concave faces. Both are nonnegative metre scales before rock erodibility, hardness, slope, downstream and painted limits. Zero disables that contribution. Omit the block to reproduce older bakes. This offline shaping step precedes any separate erosion.json simulation.
+
+#### Rock fracture and angularity
+
+Add an optional facets member to geology.networks in design.json. This [study recipe](../tools/terrain/fixtures/mountains/facets/A.json) uses the existing bedding orientation, terrain seed, joint fields and painted erosion gain. Omission or zero depth preserves the earlier result.
+
+```json
+"facets": {"span_m":198, "depth_m":88, "cross_deg":68, "min_grade":0.58, "detail":0.46, "tip_grade":1.35}
+```
+
+- span_m sets broad spacing, at least four drainage steps. depth_m sets relief from zero to half the span before masks and limits.
+- cross_deg rotates the secondary set by an angle strictly between 0 and 180 degrees. min_grade is the nonnegative slope threshold for exposure. Fine cuts use the largest local drop per grid step.
+- detail ranges from 0 to 1. Zero directs all depth to large faces. Increasing it assigns more to fine cuts and tip trimming. A positive tip_grade sets the local rise relative to the shoulders before trimming. Raise it to preserve high crowns.
+
+These cuts affect the compiled bed and all its consumers. Inspect the actual survey, especially near high peaks. [G10.4 results](results/g104.md) document the limits.
