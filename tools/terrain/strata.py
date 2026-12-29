@@ -96,6 +96,8 @@ def validate(cfg,design):
             any(not 0<=f[k]<=1 for k in ('variation','collapse','outcrop_density','fine_fraction')) or
             not 0<=f['fine_m']<=.44):
             raise ValueError('Invalid fracture seed, variation, collapse, detail or outcrop settings')
+    if type(cfg.get('regional_bed',False))!=bool or (cfg.get('regional_bed') and 'retention' not in cfg):
+        raise ValueError('Regional bed needs a retention profile')
     if 'outcrops' in cfg:
         r=cfg['outcrops']
         if not ('fractures' in cfg and .05<=r['soil_m']<=10 and 0<=r['slab_m']<=4 and
@@ -348,7 +350,7 @@ def page_errors(record,origin,height,changed,centre=None):
                        math.ceil(error*100)/100,math.floor(fine.min())-1,math.ceil(fine.max())+1)
 
 
-def bake(target,folder,design,bed,ids,safe):
+def bake(target,folder,design,bed,ids,safe,sediment=0):
     recipe,mesh,_,*photo=inputs(folder)
     cfg=json.loads(recipe.read_text(encoding='utf8'))
     validate(cfg,design)
@@ -376,6 +378,8 @@ def bake(target,folder,design,bed,ids,safe):
         if settings['version']==2:
             import cliff
             cliff.validate_profile(settings)
+            if 'automatic' in settings and not cfg.get('regional_bed'):
+                raise ValueError('Automatic faces require regional_bed')
             profile=settings
     delta,loose,active=carve(cfg,x,z,h,hardness[nd.map_coordinates(ids,sample,order=0)],field(paint),weight,profile)
     columns=json.loads((folder/'ground.json').read_text(encoding='utf8'))['columns']
@@ -467,6 +471,20 @@ def bake(target,folder,design,bed,ids,safe):
         hollow=1-r['hollow']*np.tanh(4*convex)
         hold=lee*sun*hollow*(1-smooth((grade-low)/(high-low)))
         snow=np.rint(45*np.clip(1+weight*(hold-1),0,1.95)).astype('uint8')+33
+    if cfg.get('regional_bed'):
+        import mountains
+        regional=mountains.cover(cfg,bed,sediment,
+                                 np.clip(hardness[ids]+paint,0,1),safe,step)
+        record('bed_region',len(bed))
+        for row in regional:
+            target.write(row.tobytes()+b'\n')
+        # Match the coarse field at the boundary of the detailed study.
+        for k,channel in enumerate((exposure,debris,shade)):
+            channel+=(1-weight)*(field(regional[:,:,k])-33)/89
+        snow=np.clip(snow.astype('f')+(1-weight)*(field(regional[:,:,3])-78),33,121).round().astype('uint8')
+    if profile and 'automatic' in profile:
+        import mountains
+        mountains.walls(record,profile,bed,safe,step,start,stop)
     # Two base-90 digits for signed centimetres and three normalised masks.
     detail=None
     centre=None

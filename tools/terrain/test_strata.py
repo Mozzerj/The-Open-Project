@@ -113,5 +113,6 @@ class LocalBeds(unittest.TestCase):
             strata.validate(self.cfg,self.design)
         del self.cfg['outcrops']
         del self.cfg['retention']
+        del self.cfg['regional_bed']
         strata.validate(self.cfg,self.design)
         self.assertTrue(np.isfinite(self.cut(0)[0]).all())

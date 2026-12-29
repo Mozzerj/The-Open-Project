@@ -14,11 +14,21 @@ struct Meridia {
     Landmarks landmarks=populate(*this);
     Meridia() {
         if(assets().regional) landmarks.stream=regionalSolids;
-        if(auto& wall=plan.ground.cliff) {
+        auto fit=[&](const auto& wall) {
             if(assets().regional || !plan.ground.pagedBed) throw std::runtime_error("Cliff requires plain bedrock");
             wall->fit(plan.origin.x,plan.origin.z,[&](int x,int z){
                 return elevation(x+plan.origin.x,z+plan.origin.z)-roadLevel;
             });
+        };
+        auto& bed=plan.ground;
+        if(bed.cliff) fit(bed.cliff);
+        for(auto& [key,w]:bed.faces) {
+            fit(w);
+            auto& c=bed.cliff;
+            if(w->x%2 || w->z%2 || key!=SoilMap::faceKey(w->x,w->z) ||
+               key!=SoilMap::faceKey(w->x+w->width(),w->z+w->depth()) ||
+               (c && (c->x-w->x<32 && w->x-c->x<32 && w->z<c->z+c->length+32 && c->z<w->z+32)))
+                throw std::runtime_error("Fault page overlaps another cut or crosses a page boundary");
         }
         if(plan.ground.rocks) plan.ground.rocks->finish({float(plan.origin.x),roadLevel,float(plan.origin.z)});
     }
@@ -161,7 +171,11 @@ inline float ray(Vec eye,Vec dir,float limit,float start) {
         edge(p.x,dir.x); edge(p.z,dir.z); edge(p.x-p.z,dir.x-dir.z);
         if(end<=start) end=std::nextafter(start,limit);
         Vec q=eye+dir*end;
-        if(cliff && cliff->contains((p.x+q.x)*.5f,(p.z+q.z)*.5f)) {
+        if(auto w=terrain.surveyBed->wallAt((p.x+q.x)*.5f,(p.z+q.z)*.5f)) {
+            if(w->singlePage) {
+                float d=w->ray(eye,dir,start,end);
+                if(d>=0) return d;
+            }
             start=end;
             continue;
         }

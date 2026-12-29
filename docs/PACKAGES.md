@@ -2334,3 +2334,27 @@ Existing version 2 corridors without joints retain the previous chart.
   1×1. Each layer occupies max(16, side²) bytes at that level. The first
   contains RGB and roughness, the second XY normal, AO and height.
   Keep asset provenance with source packages and exports.
+
+### Regional bed and automatic cliffs (Fjell v9)
+
+Set `"regional_bed": true` in strata.json with outcrops and retention.
+Use `"automatic": {"sustain_m": 12}` in the version 2 cliff.json to add
+faces outside the detailed study. Omit automatic to keep only the authored
+fault. Omitting both options preserves the previous local workflow.
+
+* The public compiler reads the final 16 m survey. Set minimum_slope_deg
+  for the uphill grade and sustain_m to an even length from 4 to 28 m along
+  the wall. A 32 m page keeps 2 m clear at each edge. The strongest
+  continuous eligible strip wins. The four possible uphill axes share the
+  source run, beds, trace, fracture and display settings.
+* Protect and no_cliff brushes, roads and water exclude cuts. A cliff brush
+  still explicitly requests legacy formations. Leave those brushes out and
+  set coverage and scree_density to zero for the Fjell approach.
+* World 2 bed_region follows bed_winter and uses the soil grid dimensions.
+  Each row stores four printable bytes per node (33 plus exposure, debris,
+  shade and retention). The first three use 89 units per whole and snow
+  uses 45. Local bed and snow tiles take precedence at the study.
+  A bed_face record prefixes the escarpment fields with a quarter turn
+  from 0 to 3. Its origin is the minimum X/Z corner in survey metres.
+  Build through the ordinary package compiler. Earlier readers require
+  the previous map package.

@@ -301,11 +301,21 @@ struct RigidWorld {
             if(!fine && !pinned) for(int z=0;z<=32;++z) for(int x=0;x<=32;++x)
                 nodes[z][x]=Vec3(float(x*2),surface.node(int(base.x)+x*2,int(base.z)+z*2),float(z*2));
             TriangleList mesh;
+            // A 64 m collision cell covers four complete render pages.
+            // Resolve each chart once before visiting the 1024 terrain quads.
+            const Cliff* cuts[2][2]{};
+            if(!fine && !pinned && surface.surveyBed) {
+                auto& bed=*surface.surveyBed;
+                for(int z=0;z<2;++z) for(int x=0;x<2;++x) {
+                    auto face=bed.pageFace(int(base.x)+32*x,int(base.z)+32*z);
+                    cuts[z][x]=face ? face : bed.cliff.get();
+                }
+            }
             if(!fine && !pinned) for(int z=0;z<32;++z) for(int x=0;x<32;++x) {
-                if(auto* w=surface.surveyBed ? surface.surveyBed->cliff.get() : nullptr;
-                   w && w->replaces(int(base.x)+2*x,int(base.z)+2*z)) {
-                    if(int(base.x)+2*x!=w->x) continue;
-                    int first=(int(base.z)+2*z-w->z)/2*w->segments;
+                if(auto w=cuts[z/16][x/16]; w && w->replaces(int(base.x)+2*x,int(base.z)+2*z)) {
+                    auto cell=w->local({base.x+2*x+1,0,base.z+2*z+1});
+                    if(int(cell.x)!=w->x+1) continue;
+                    int first=(int(cell.z)-w->z)/2*w->segments;
                     auto local=[&](Vec p){return Vec3(p.x-base.x,p.y,p.z-base.z);};
                     w->triangles(first,first+w->segments,[&](Vec a,Vec b,Vec c){
                         mesh.emplace_back(local(a),local(b),local(c));

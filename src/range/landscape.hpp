@@ -114,8 +114,8 @@ inline Lattice samplePatch(PatchKey key) {
 inline auto facePatch(const Cliff& wall,int stride,int pageZ) {
     auto face=std::make_shared<Patch>();
     face->face=true;
-    int first=std::max(0,pageZ-wall.z)/2*wall.segments;
-    int last=std::min(wall.length,pageZ+32-wall.z)/2*wall.segments;
+    int first=wall.singlePage ? 0 : std::max(0,pageZ-wall.z)/2*wall.segments;
+    int last=wall.singlePage ? wall.columns : std::min(wall.length,pageZ+32-wall.z)/2*wall.segments;
     int width=(last-first)/stride,height=wall.rows/stride;
     face->mesh.reserve(6*width*height);
     auto vertex=[&](int i,int j){
@@ -132,7 +132,7 @@ inline auto facePatch(const Cliff& wall,int stride,int pageZ) {
             int k=std::min(i/wall.segments,wall.length/2-1);
             const auto& bank=j<wall.rows/2 ? wall.toe : wall.crest;
             Vec slope=infantry::unit({-1,1,(bank[k]-bank[k+1])*.5f});
-            normal=infantry::unit(normal+slope*(1-edge/.15f));
+            normal=infantry::unit(normal+wall.rotate(slope)*(1-edge/.15f));
         }
         return Vertex{a,normal,27};
     };
@@ -246,12 +246,13 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         }
         for(auto v:{a,c,b,a,d,c}) page->mesh.push_back({v,tint,float(material)});
     };
+    auto wall=step==2 ? map.plan.ground.pageFace(key.x,key.z) : nullptr;
+    if(!wall) wall=map.plan.ground.cliff.get();
     for(int j=0;j<n;++j) for(int i=0;i<n;++i) {
         Vec a=points[j][i],c=points[j+1][i+1];
-        auto& wall=map.plan.ground.cliff;
         if(replace && step==2 && wall && wall->replaces(int(a.x),int(a.z))) {
             if(!page->faces[0]) {
-                page->fallback=compilePatch(key,grid,false);
+                if(!wall->singlePage) page->fallback=compilePatch(key,grid,false);
                 page->faces[0]=facePatch(*wall,1,key.z);
                 page->faces[1]=facePatch(*wall,wall->run>2 ? 4 : 2,key.z);
                 page->faces[2]=facePatch(*wall,8,key.z);
@@ -889,15 +890,23 @@ public:
                 }
             }
             if(patch->faces[0]) {
-                auto& wall=*activeMap().plan.ground.cliff;
+                auto& bed=activeMap().plan.ground;
+                auto single=bed.pageFace(p.x,p.z);
+                auto& wall=single ? *single : *bed.cliff;
                 auto& faceBounds=*patch->faces[0];
-                Vec gap{eye.x-std::clamp(eye.x,float(wall.x),float(wall.x+wall.run)),
+                Vec gap{eye.x-std::clamp(eye.x,float(wall.x),float(wall.x+wall.width())),
                         eye.y-std::clamp(eye.y,faceBounds.low,faceBounds.high),
-                        eye.z-std::clamp(eye.z,float(wall.z),float(wall.z+wall.length))};
+                        eye.z-std::clamp(eye.z,float(wall.z),float(wall.z+wall.depth()))};
                 float distanceToWall=infantry::length(gap)/lens;
                 int level=distanceToWall<wall.closeRange ? 0 : distanceToWall<wall.middleRange ? 1 : 2;
-                ++wallPages;
-                wallLevel=std::min(wallLevel,level);
+                if(single) {
+                    PatchKey face{p.x,p.z,p.width,1};
+                    visible.emplace(face,patch->faces[level]);
+                    if(lensOnly) visible.split.emplace(face,ViewUse::lens);
+                } else {
+                    ++wallPages;
+                    wallLevel=std::min(wallLevel,level);
+                }
             }
             visible.emplace(p,patch);
             if(lensOnly) visible.split.emplace(p,ViewUse::lens);

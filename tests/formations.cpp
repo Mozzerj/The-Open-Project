@@ -141,7 +141,7 @@ int main(int argc,char** argv) {
             }
             assert(seen);
         }
-        assert(view.rocks && !view.rocks->cells.empty());
+        assert(view.rocks && (!view.rocks->cells.empty() || !bed.region.empty()));
         size_t count=0,capacity=0;
         auto terrain=island::surface();
         if(auto& w=bed.cliff) {
@@ -177,6 +177,40 @@ int main(int argc,char** argv) {
             }
             std::cout<<"Cliff contacts and three render levels passed\n";
         }
+        bool checked[4]{};
+        for(auto& [key,w]:bed.faces) {
+            for(int i=0;i<=w->columns;i+=w->segments) for(int j:{0,w->rows}) {
+                Vec p=w->point(i,j);
+                assert(p.y==terrain.node(int(p.x),int(p.z)));
+            }
+            for(int i:{0,w->columns}) for(int j=0;j<=w->rows;j+=2*w->rows/w->run) {
+                auto p=w->point(i,j);
+                assert(p.y==terrain.node(int(p.x),int(p.z)));
+            }
+            Vec p=w->world({w->x+.473f*w->run,0,w->z+.531f*w->length});
+            assert(bed.wallAt(p.x,p.z)==w.get());
+            float top=terrain.ground(p.x,p.z);
+            terrain.nearby(p,[&](Box box){top=std::max(top,box.hi.y);},0);
+            assert(std::abs(island::ray({p.x,top+1,p.z},{0,-1,0},2,0)-1)<.005f);
+            if(checked[w->turn]) continue;
+            checked[w->turn]=true;
+            island::PatchKey owner{int(std::floor(w->x/32.f))*32,int(std::floor(w->z/32.f))*32,32};
+            auto page=island::compilePatch(owner,island::samplePatch(owner));
+            assert(!page->fallback);
+            view.preparePage(owner,*page,nullptr);
+            auto corner=w->point(0,0);
+            auto matches=[&](const auto& v){return v.source.pos==corner;};
+            auto it=std::find_if(view.staging.begin(),view.staging.end(),matches);
+            assert(it!=view.staging.end());
+            auto pattern=it->source.pattern;
+            for(auto& face:page->faces) {
+                assert(face && face->face);
+                view.preparePage({owner.x,owner.z,32,1},*face,nullptr);
+                auto edge=std::find_if(view.staging.begin(),view.staging.end(),matches);
+                assert(edge!=view.staging.end() && edge->source.pattern==pattern);
+            }
+        }
+        std::cout<<bed.faces.size()<<" single-page contacts passed\n";
         // Compare selected near-page geometry with physical contact,
         // including new 1 m centres. Check the coarse measurement lookup.
         for(auto& [key,data]:bed.bedDetails) {
@@ -251,7 +285,7 @@ int main(int argc,char** argv) {
             maxCalls=std::max(calls,maxCalls);
             maxBytes=std::max(bytes,maxBytes);
         }
-        assert(maxTriangles && lenses);
+        assert(count ? maxTriangles && lenses : !maxTriangles && !lenses);
         std::sort(times.begin(),times.end());
         std::cout<<"CPU selection median "<<times[180]<<" p95 "<<times[342]<<" ms, peak "<<maxTriangles
                  <<" triangles "<<maxCalls<<" draws "<<maxBytes<<" instance bytes\n";

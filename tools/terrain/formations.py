@@ -86,7 +86,7 @@ def write(target,folder,survey,design,bed,water,roads):
     n=math.ceil(len(bed)/stride)+1
     noise=np.random.default_rng(cfg['seed']).random((n,n),dtype=np.float32)
     patch=nd.zoom(noise,stride,order=1)[:len(bed),:len(bed)]
-    exposed &= patch<=cfg['coverage']
+    exposed &= patch<cfg['coverage']
     blocked=water>-200
     for x,z,radius in roads:
         j,i=round((z+half)/step),round((x+half)/step)
@@ -104,7 +104,7 @@ def write(target,folder,survey,design,bed,water,roads):
     local=None
     if (folder/'strata.json').exists():
         import strata
-        local=strata.bake(target,folder,design,bed,ids,safe)
+        local=strata.bake(target,folder,design,bed,ids,safe,loose)
         settings,mesh,weight,loose,activity,u,v,final=local
         validate_shapes([],settings['boulder'])
         if len(profiles)>14:

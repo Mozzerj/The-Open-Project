@@ -1,7 +1,7 @@
 {
   "version":1, "seed":721, "min_slope_deg":45, "max_loose_m":0.5,
-  "min_area_m2":4096, "spacing_m":16,"patch_m":160,"coverage":0.31,
-  "dip_deg":29,"jitter":0.38, "scree_m":54, "scree_density":0.32,
+  "min_area_m2":4096, "spacing_m":16,"patch_m":160,"coverage":0,
+  "dip_deg":29,"jitter":0.38, "scree_m":54, "scree_density":0,
   "overhang_chance":0.13, "projection_m":2.8,"recess_m":3.8, "strike_weight":0.22,
   "detail_ratio":0.018, "visibility_ratio":0.0012, "shadow_m":240,
   "profiles":{

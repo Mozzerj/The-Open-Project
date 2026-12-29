@@ -1,5 +1,5 @@
 {
-  "version":1, "centre_km":[19.20,17.26], "radius_m":288, "fade_m":103,
+  "version":1, "regional_bed":true, "centre_km":[19.20,17.26], "radius_m":288, "fade_m":103,
   "strike_deg":54, "dip_deg":24, "period_m":168, "fold_m":17, "slip_m":19,
   "fractures":{"seed":493, "variation":0.94, "collapse":0.32, "outcrop_density":0,
     "fine_fraction":0.035, "fine_m":0.27},

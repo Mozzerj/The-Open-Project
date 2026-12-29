@@ -128,6 +128,14 @@ struct Plan {
                 ground.cliff=std::make_shared<Cliff>(row,half,type=="escarpment");
                 continue;
             }
+            if(type=="bed_region") {ground.readRegion(row,in);continue;}
+            if(type=="bed_face") {
+                RockField::require(!ground.region.empty());
+                auto w=std::make_shared<Cliff>(row,half,true,true);
+                auto key=SoilMap::faceKey(w->x-origin.x,w->z-origin.z);
+                if(!ground.faces.emplace(key,w).second) throw std::runtime_error("Overlapping fault pages");
+                continue;
+            }
             if(type=="bed_winter") {
                 auto& s=ground.winter;
                 if(!ground.bedStyle || s.y || !(row>>s.x>>s.y>>s.z) || row>>name ||

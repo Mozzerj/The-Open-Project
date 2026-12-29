@@ -1,5 +1,7 @@
 # Development handover · 29 December 2026
 
+**G03.9** · [Fjell v9](results/g039.md) covers the survey with seasonal rock and 698 generated faces plus the original wall. Six wider views submit 20.6% fewer triangles combined. Close geometry and storage increase. Check repeated bands, angular edges, terrain seams in motion and Vulkan upload cost in the regular batch. ME01 remains separate.
+
 **G03.7 and G03.8** · [Fjell v8](results/g037.md) reaches the stage 110 review with matching settled geometry counts and new scanned materials. Review the stepped toe, shelf coverage and fracture pattern. Windows Vulkan timings remain open. The [map editor](architecture/ME01.md) has its own scope for 111–170 and awaits the visual checkpoint.
 
 **G03.5 and G03.6** · [Fjell v7 measurements](results/g035.md) cover the 84 m fault and summer and winter profiles. The nearby wall costs 7.7% more triangles than v6 and the wider face costs 5% fewer. Keep the single slope for review. Inspect snow bands at the toe, transitions in motion and the older distant rock clusters. Include Windows Vulkan timing in the next normal batch. No new mission.

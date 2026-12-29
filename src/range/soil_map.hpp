@@ -87,6 +87,41 @@ struct SoilColumn {
 
 struct SoilMap {
     std::shared_ptr<Cliff> cliff;
+    // Generated faces own one page each. Keep the authored multi-page
+    // exposure separate so its sections can change LOD in lockstep.
+    std::unordered_map<std::uint64_t,std::shared_ptr<Cliff>> faces;
+    static std::uint64_t faceKey(int x,int z) {
+        return (std::uint64_t(unsigned(x)>>5)<<32)|(unsigned(z)>>5);
+    }
+    const Cliff* pageFace(int x,int z) const {
+        if(faces.empty()) return nullptr;
+        auto it=faces.find(faceKey(x,z));
+        return it==faces.end() ? nullptr : it->second.get();
+    }
+    const Cliff* wallAt(float x,float z) const {
+        if(cliff && cliff->contains(x,z)) return cliff.get();
+        if(faces.empty()) return nullptr;
+        auto w=pageFace(int(std::floor(x)),int(std::floor(z)));
+        return w && w->contains(x,z) ? w : nullptr;
+    }
+    std::string region;
+    void readRegion(std::istream& row,std::istream& in) {
+        int n;
+        std::string line;
+        RockField::require(region.empty() && bedStyle && winter.y && row>>n && n==side &&
+                           n>=2 && n<=2049 && !(row>>line));
+        region.reserve(size_t(n)*n*4);
+        for(int i=0;i<n;++i) {
+            RockField::require(bool(std::getline(in,line)));
+            if(!line.empty() && line.back()=='\r') line.pop_back();
+            RockField::require(line.size()==size_t(n)*4 &&
+                std::all_of(line.begin(),line.end(),[](unsigned char c){return c>=33 && c<=122;}));
+            region+=line;
+        }
+    }
+    float field(float x,float z,int channel) const {
+        return blend(x,z).sample([&](int i){return float(region[4*i+channel]-33);});
+    }
     std::shared_ptr<RockField> rocks;
     bool pagedBed{}; // No fixed forestry sector at the survey focus.
     RoadNetwork routes;
@@ -164,7 +199,8 @@ struct SoilMap {
         x+=half; z+=half;
         if(x<0 || z<0 || x>=2*half || z>=2*half) return 1;
         auto it=snowTiles.find(z/256*1024+x/256);
-        return it==snowTiles.end() ? 1.f : (it->second[(z%256/2)*128+x%256/2]-33)/45.f;
+        if(it!=snowTiles.end()) return (it->second[(z%256/2)*128+x%256/2]-33)/45.f;
+        return region.empty() ? 1.f : field(x-half,z-half,3)/45.f;
     }
     float hold(float x,float z) const {
         int i=int(std::floor(x*.5f))*2,j=int(std::floor(z*.5f))*2;
@@ -333,7 +369,7 @@ struct SoilMap {
         localSnow=true;
     }
     float loose(float x,float z,const RoadNetwork::Sample& hit,float cutMm=-1) const {
-        float factor=snowTiles.empty() ? 1.f : hold(x,z);
+        float factor=snowTiles.empty() && region.empty() ? 1.f : hold(x,z);
         if(localSnow && !habitats.empty()) {
             factor*=blend(x,z).sample([&](int k) {
                 float h=snowCover[habitats[k]];
@@ -444,10 +480,13 @@ struct SoilMap {
         auto hit=routes.at(x,z);
         if(route) *route=hit;
         if(hit.column>=0) return columns[hit.column];
-        if(!strata.empty()) {
+        if(!strata.empty() || !region.empty()) {
             if(auto p=bedSample(int(std::round(x*.5f))*2,int(std::round(z*.5f))*2)) {
                 if(p[3]>=78) return columns[debrisColumn];
                 if(p[2]>=78) return columns[rockColumn];
+            } else if(!region.empty()) {
+                if(field(x,z,1)>=45) return columns[debrisColumn];
+                if(field(x,z,0)>=45) return columns[rockColumn];
             }
         }
         return baseAt(x,z);

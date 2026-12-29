@@ -42,6 +42,8 @@ class FormationTests(unittest.TestCase):
         self.assertFalse(self.bake('cliff'))
 
     def test_geology(self):
+        # The reference map disables legacy scatter. Exercise it explicitly.
+        (self.folder/'formations.json').write_text(json.dumps({**self.cfg,'coverage':1}))
         self.bed[:,60:]+=128
         exposed,*_=formations.faces(self.bed,0,16,self.cfg)
         self.assertTrue(exposed.any())

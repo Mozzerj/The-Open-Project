@@ -973,14 +973,16 @@ struct SurfaceData {
     }
     // Pin lighting to the same centred survey slopes on both sides. This
     // is upload work only. Reconstruct the normal before interpolating it.
-    static void bankNormal(Vec& n,Vec p,const SoilMap& bed) {
-        auto& w=*bed.cliff;
-        if(p.x<w.x || p.x>w.x+w.run || p.z<w.z || p.z>w.z+w.length) return;
-        float edge=std::min({p.x-w.x,w.x+w.run-p.x,p.z-w.z,w.z+w.length-p.z});
+    static void bankNormal(Vec& n,Vec p,const SoilMap& bed,const Cliff& w) {
+        if(p.x<w.x || p.x>w.x+w.width() || p.z<w.z || p.z>w.z+w.depth()) return;
+        float edge=std::min({p.x-w.x,w.x+w.width()-p.x,p.z-w.z,w.z+w.depth()-p.z});
         if(edge>=1) return;
         auto read=[&](int x,int z){
             auto q=bed.detailAt(x,z);
-            if(!q) return n;
+            if(!q) {
+                auto h=island::localNode;
+                return infantry::unit({h(x-2,z)-h(x+2,z),4,h(x,z-2)-h(x,z+2)});
+            }
             float a=q[1]-77,b=q[2]-77;
             return infantry::unit({a,std::max(1.f,44-std::abs(a)-std::abs(b)),b});
         };
@@ -993,9 +995,10 @@ struct SurfaceData {
         // Retain the ordinary four-way ground blend underneath the rock.
         // Only intersecting pages need the extra attributes. Negative pattern.z
         // tags a mineral tint in place of the road gauge, after wear decoding.
-        if(!key.layer && !map.strata.empty() && key.width>0) {
+        if(!key.layer && (!map.strata.empty() || !map.region.empty()) && key.width>0) {
+            auto face=key.width==32 ? map.pageFace(key.x,key.z) : nullptr;
             int left=key.x+map.originX,top=key.z+map.originZ;
-            bool overlap=false;
+            bool overlap=!map.region.empty();
             for(int z=top;z<=top+key.width+255 && !overlap;z+=256)
                 for(int x=left;x<=left+key.width+255 && !overlap;x+=256)
                     overlap=map.bedSample(std::min(x,left+key.width),std::min(z,top+key.width));
@@ -1004,6 +1007,12 @@ struct SurfaceData {
                 if(v.material<20 || v.material>=32 || v.colour.y<0) continue;
                 auto s=map.bedSample(int(v.pos.x+map.originX),int(v.pos.z+map.originZ));
                 v.pattern.y=s ? float((s[2]-33)*16384+(s[3]-33)*128+s[4]-33) : 0.f;
+                if(!s && !map.region.empty()) {
+                    float x=v.pos.x+map.originX,z=v.pos.z+map.originZ;
+                    v.pattern.y=std::round(map.field(x,z,0))*16384+std::round(map.field(x,z,1))*128+
+                                std::round(map.field(x,z,2));
+                }
+                if(face) bankNormal(vertex.normal,v.pos,map,*face);
                 v.pattern.z=-1-map.bedTint;
                 if(map.winter.y) v.pattern.x=map.hold(v.pos.x+map.originX,v.pos.z+map.originZ)-1;
                 v.colour.x=map.bedStyle;
@@ -1015,7 +1024,7 @@ struct SurfaceData {
                         Vec n=infantry::unit({x,std::max(1.f,44-std::abs(x)-std::abs(z)),z});
                         float weight=(s[2]-33)/89.f*(key.width>32 ? .82f : .26f);
                         vertex.normal=infantry::unit(vertex.normal*(1-weight)+n*weight);
-                        if(map.cliff) bankNormal(vertex.normal,v.pos,map);
+                        if(map.cliff) bankNormal(vertex.normal,v.pos,map,*map.cliff);
                     }
                 }
             }
@@ -1027,13 +1036,15 @@ struct SurfaceData {
         prepare(std::span<const Vertex>(mesh));
         if(page.face) {
             auto& bed=island::activeMap().plan.ground;
+            auto single=bed.pageFace(key.x,key.z);
+            const auto& wall=single ? *single : *bed.cliff;
             for(auto& v:staging) {
                 v.normal=v.source.colour;
-                bankNormal(v.normal,v.source.pos,bed);
+                bankNormal(v.normal,v.source.pos,bed,wall);
                 v.source.colour={bed.bedStyle,.91f,.92f};
                 if(bed.ranges.x>0) v.source.material=float(bed.columns[bed.rockColumn].finish());
-                const auto& wall=*bed.cliff;
-                auto p=v.source.pos;
+                auto p=wall.local(v.source.pos);
+                float x=v.source.pos.x+bed.originX,z=v.source.pos.z+bed.originZ;
                 int k=std::clamp(int((p.z-wall.z)*.5f),0,wall.length/2-1);
                 float f=(p.z-wall.z)*.5f-k;
                 auto shade=[&](int i){
@@ -1044,20 +1055,33 @@ struct SurfaceData {
                 // Both meshes use the same survey masks at the join.
                 float rim=saturate(std::min({rise,std::lerp(wall.crest[k],wall.crest[k+1],f)-p.y,
                                              p.z-wall.z,wall.z+wall.length-p.z})*.35f);
-                auto s=bed.bedSample(int(std::round(p.x*.5f))*2+bed.originX,
-                                     int(std::round(p.z*.5f))*2+bed.originZ);
+                auto s=bed.bedSample(int(std::round(x*.5f))*2,int(std::round(z*.5f))*2);
                 float occlusion=std::lerp(shade(k),shade(k+1),f)*saturate(1-rise/4);
                 int exposed=s ? int(std::lerp(float(s[2]-33),89.f,rim)+.5f) : 89;
                 int loose=s ? int((s[3]-33)*(1-rim)+.5f) : 0;
                 if(s) occlusion=std::lerp(float(s[4]-33),occlusion,rim);
+                if(!s && !bed.region.empty() && rim<1) {
+                    exposed=int(std::lerp(bed.field(x,z,0),89.f,rim)+.5f);
+                    loose=int(bed.field(x,z,1)*(1-rim)+.5f);
+                    occlusion=std::lerp(bed.field(x,z,2),occlusion,rim);
+                }
                 v.source.pattern.y=exposed*16384+loose*128+std::round(occlusion);
                 v.source.pattern.z=-1-bed.bedTint;
                 if(bed.winter.y) {
                     int i=std::clamp(int(std::round((p.z-wall.z)*wall.segments*.5f)),0,wall.columns);
                     float high=std::lerp(wall.crest[k],wall.crest[k+1],f);
                     int j=std::clamp(int(std::round(wall.rows*rise/(high-p.y+rise))),0,wall.rows);
-                    float shelf=saturate((v.normal.y-.15f)*1.55f)*wall.sky[j*(wall.columns+1)+i]/255.f;
-                    float bank=bed.hold(p.x+bed.originX,p.z+bed.originZ);
+                    // A chart blends into a steep planar bank at its rim.
+                    // Only flatter ledges can catch extra snow there.
+                    float catchment=saturate((v.normal.y-.15f)*1.55f);
+                    if(single) {
+                        float slope=(high+rise-p.y)/wall.run;
+                        float bankUp=1/std::sqrt(1+slope*slope);
+                        catchment=saturate((v.normal.y-bankUp)/(1-bankUp));
+                        catchment*=catchment;
+                    }
+                    float shelf=catchment*wall.sky[j*(wall.columns+1)+i]/255.f;
+                    float bank=bed.hold(x,z);
                     v.source.pattern.x=std::lerp(bank,shelf,rim)-1;
                 }
             }

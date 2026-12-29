@@ -52,6 +52,7 @@ def compile_world(folder, out, cache, env=None):
             raise ValueError('Strata need a formation recipe')
         import strata
         files.extend(strata.inputs(folder))
+        files.append(TOOLS/'mountains.py')
         if (folder/"cliff.json").exists():
             files.extend([folder/"cliff.json",Path(__file__).with_name("cliff.py")])
     key = digest(files,[name,base])
