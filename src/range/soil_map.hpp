@@ -14,6 +14,8 @@
 #include <string>
 #include <vector>
 #include <limits>
+#include <map>
+#include <tuple>
 
 namespace top::range {
 enum class SurfaceType { concrete,asphalt,gravel,grass,dirt,wet,mud,deep,sand,snow,ice,rock };
@@ -102,6 +104,46 @@ struct SoilMap {
     // One local tile carries signed centimetres, exposure and talus. All
     // layers share survey coordinates so render LOD never moves the bed.
     std::unordered_map<int,std::string> strata;
+    // Optional build-time error bounds for local quadtree pages. Coordinates
+    // use the north-west survey origin. Old surveys keep midpoint selection.
+    struct BedLevel {float error,low,high;};
+    std::map<std::tuple<int,int,int>,BedLevel> bedLevels;
+    void bedLevel(std::istream& row,int extent) {
+        int x,z,w;
+        BedLevel b{};
+        std::string extra;
+        RockField::require(bedStyle && row>>x>>z>>w>>b.error>>b.low>>b.high && !(row>>extra) &&
+            (w==64 || w==128 || w==256) && x>=0 && z>=0 && x<=2*extent-w && z<=2*extent-w &&
+            x%w==0 && z%w==0 && b.error>=0 && b.error<=1e5f && b.low>=-1e5f && b.high<=1e5f &&
+            b.low<=b.high && bedLevels.emplace(std::tuple{x,z,w},b).second);
+    }
+    std::unordered_map<int,std::string> bedDetails;
+    void bedDetail(std::istream& row,int extent) {
+        int x,z;
+        std::string data,extra;
+        RockField::require(row>>x>>z>>data && !(row>>extra) && x>=0 && z>=0 &&
+            x<2*extent && z<2*extent && x%256==0 && z%256==0 && data.size()==128*128*3 &&
+            std::all_of(data.begin(),data.end(),[](unsigned char c){return c>=33 && c<=121;}));
+        int key=z/256*1024+x/256;
+        RockField::require(strata.contains(key) && bedDetails.emplace(key,std::move(data)).second);
+    }
+    // Coordinates here are local to the mission, like terrain.node.
+    const char* detailAt(int x,int z) const {
+        x+=originX+half; z+=originZ+half;
+        if(x<0 || z<0 || x>=2*half || z>=2*half) return nullptr;
+        auto it=bedDetails.find(z/256*1024+x/256);
+        if(it==bedDetails.end()) return nullptr;
+        return it->second.data()+3*((z%256/2)*128+x%256/2);
+    }
+    float centreCut(int x,int z) const {
+        if(bedDetails.empty() || !habitats.empty() || !pagedBed) return 0;
+        auto p=detailAt(x,z);
+        return p ? .01f*(p[0]-77) : 0;
+    }
+    // Interpolate the same four 1 m quads emitted by the renderer and Jolt.
+    static float centreWeight(float u,float v) {
+        return std::max(0.f,std::min({u,v,2-u,2-v,1-std::abs(u-v)}));
+    }
     float bedStyle{},bedTint{};
     int rockColumn{},debrisColumn{};
     std::vector<unsigned char> bedPixels;

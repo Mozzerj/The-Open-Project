@@ -281,7 +281,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                     counters.landscapeUpload+=indices.size()*2;
                 }
                 auto& tile=it->second;
-                tile.ground=!key.layer && key.width && assets().regional;
+                tile.ground=!key.layer && key.width && (assets().regional || page->gridOnly);
                 if(tile.ground) {
                     packedGround.resize(staging.size());
                     std::transform(staging.begin(),staging.end(),packedGround.begin(),Compact::pack);
@@ -450,7 +450,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         }
         Vec sx=infantry::unit(infantry::cross({0,1,0},u.sun)),sy=infantry::cross(u.sun,sx);
         // Coarse distance bands retain the page order inside each band.
-        // Only regional terrain has the restricted surface palette.
+        // Compact terrain pages share the same material palette.
         for(auto& band:groundBands) band.clear();
         for(auto& [key,buffer]:scenery) {
             if(pass==Pass::shadow) {
@@ -459,7 +459,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                 if(buffer.use==(lens ? island::ViewUse::surround : island::ViewUse::lens)) continue;
                 if(!buffer.bounds.visible(u.eye,u.forwardDir,u.rightDir,slope,ratio)) continue;
                 counters.pageTriangles[key.width ? key.layer : 3]+=(lens ? buffer.count : buffer.wide)/3;
-                if(!key.layer && key.width && assets().regional) {
+                if(buffer.ground) {
                     auto delta=buffer.bounds.centre-u.eye;
                     float front=infantry::dot(delta,u.forwardDir)-buffer.bounds.radius;
                     auto band=std::clamp(std::ilogb(std::max(front,32.f))-5,0,7);
@@ -665,7 +665,7 @@ public:
         submit();
         for(auto pass:{Pass::shadow,Pass::sky,Pass::solid,Pass::fragments,Pass::sprites,Pass::resolve,Pass::overlay})
             pipes.pipeline(pass);
-        if(assets().regional) {
+        if(assets().regional || (installed && installed->survey && installed->survey->plan.ground.pagedBed)) {
             pipes.pipeline(Pass::terrain);
             pipes.pipeline(Pass::groundDepth);
             pipes.pipeline(Pass::gridDepth);

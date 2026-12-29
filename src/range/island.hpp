@@ -123,7 +123,13 @@ struct Plan {
                 if(row>>name) throw std::runtime_error("Extra sector data");
                 continue;
             }
-            if(type=="bed_pixels") {ground.bedPhoto(row);continue;}
+            if(type=="bed_detail") {ground.bedDetail(row,half);continue;}
+            if(type=="bed_lod") {ground.bedLevel(row,half);continue;}
+            if(type=="bed_pixels" || type=="bed_relief") {
+                ground.bedPhoto(row);
+                if(type=="bed_relief") ground.bedStyle+=1.f/16; // same atlas slot, packed slopes
+                continue;
+            }
             if(type=="bed_material" || type=="bed_tile") {
                 ground.bedRecord(type=="bed_material",row,half);
                 continue;

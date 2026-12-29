@@ -109,4 +109,5 @@ the versions used. The derivatives are in docs/authoring/fjell.
   and processed by Dario Barresi. The 1K diffuse JPEG has MD5
   `220c637db6056b45e7c0a17e6ed8514e`. Brightened and desaturated,
   resized to 256 pixels square for rock.jpg and baked to a 128 pixel
-  square terrain layer. No other source maps are included.
+  square terrain layer. Fjell v5 packs sharpened luminance and two derived
+  gradients into this layer. No other source maps are included.

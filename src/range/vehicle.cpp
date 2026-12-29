@@ -302,6 +302,17 @@ struct RigidWorld {
                 nodes[z][x]=Vec3(float(x*2),surface.node(int(base.x)+x*2,int(base.z)+z*2),float(z*2));
             TriangleList mesh;
             if(!fine && !pinned) for(int z=0;z<32;++z) for(int x=0;x<32;++x) {
+                float cut=surface.surveyBed ? surface.surveyBed->centreCut(int(base.x)+x*2,int(base.z)+z*2) : 0;
+                if(cut!=0) {
+                    Vec3 a=nodes[z][x],b=nodes[z][x+1],c=nodes[z+1][x+1],d=nodes[z+1][x];
+                    Vec3 m=(a+c)*.5f+Vec3(0,cut,0);
+                    Vec3 ab=(a+b)*.5f,bc=(b+c)*.5f,cd=(c+d)*.5f,da=(d+a)*.5f;
+                    auto quad=[&](Vec3 l,Vec3 r,Vec3 t,Vec3 s){
+                        mesh.emplace_back(l,t,r); mesh.emplace_back(l,s,t);
+                    };
+                    quad(a,ab,m,da); quad(ab,b,bc,m); quad(m,bc,c,cd); quad(da,m,cd,d);
+                    continue;
+                }
                 mesh.emplace_back(nodes[z][x],nodes[z+1][x+1],nodes[z][x+1]);
                 mesh.emplace_back(nodes[z][x],nodes[z+1][x],nodes[z+1][x+1]);
             }

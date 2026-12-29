@@ -26,6 +26,7 @@ struct Boundary {
 struct Patch {
     std::shared_ptr<const Boundary> boundary{};
     Mesh mesh;
+    bool measured{},gridOnly{};
     float error{},low=1e9f,high=-1e9f;
 };
 // One upload per unique page. Only split terrain needs a view tag.
@@ -49,7 +50,7 @@ inline unsigned drawSize(const Pages& pages,PatchKey key,const Patch& page,bool 
         if(!pages.contains(p)) return false;
         return pages.use(p)!=excluded;
     };
-    if(!layer && w>=32 && assets().regional && count>=patchVertices &&
+    if(!layer && w>=32 && (assets().regional || page.gridOnly) && count>=patchVertices &&
        neighbour({x-w,z,w}) && neighbour({x+w,z,w}) &&
        neighbour({x,z-w,w}) && neighbour({x,z+w,w})) count-=4*patchSide*6;
     return count;
@@ -62,6 +63,7 @@ inline auto children(PatchKey p) {
 // Only visual lattice samples go to disk. Physics always uses the source.
 struct Lattice {
     float y[patchSide+1][patchSide+1]{};
+    const SoilMap::BedLevel* level{};
     float error{};
     unsigned char finish[patchSide][patchSide]{};
 };
@@ -83,6 +85,12 @@ inline int finishAt(const Plan& plan,int x,int z,int step) {
 inline Lattice samplePatch(PatchKey key) {
     Lattice grid;
     int step=key.width/patchSide;
+    auto& plan=activeMap().plan;
+    const auto& levels=plan.ground.bedLevels;
+    if(!levels.empty() && key.width>=64 && key.width<=256 && !assets().regional) {
+        auto it=levels.find({key.x+plan.origin.x+plan.half,key.z+plan.origin.z+plan.half,key.width});
+        if(it!=levels.end()) grid.level=&it->second;
+    }
     for(unsigned j=0;j<=patchSide;++j) for(unsigned i=0;i<=patchSide;++i) {
         int x=key.x+int(i)*step,z=key.z+int(j)*step;
         float h=grid.y[j][i]=localNode(x,z);
@@ -91,7 +99,7 @@ inline Lattice samplePatch(PatchKey key) {
             grid.finish[j-1][i-1]=static_cast<unsigned char>(
                 finishAt(plan,x+plan.origin.x-step/2,z+plan.origin.z-step/2,step));
         }
-        if(step>2 && i && j) {
+        if(!grid.level && step>2 && i && j) {
             float mid=localNode(x-step/2,z-step/2);
             grid.error=std::max(grid.error,std::abs(mid-(grid.y[j-1][i-1]+h)*.5f));
         }
@@ -101,6 +109,12 @@ inline Lattice samplePatch(PatchKey key) {
 inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& grid) {
     auto page=std::make_shared<Patch>();
     page->error=grid.error;
+    if(grid.level) {
+        page->measured=true;
+        page->error=grid.level->error;
+        page->low=grid.level->low-activeMap().roadLevel;
+        page->high=grid.level->high-activeMap().roadLevel;
+    }
     constexpr int n=patchSide;
     int step=key.width/n;
     Vec points[n+1][n+1];
@@ -189,7 +203,15 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         Vec a=points[j][i],c=points[j+1][i+1];
         int material=grid.finish[j][i];
         Vec b=points[j][i+1],d=points[j+1][i];
-        quad(a,b,c,d,material==39 ? 27 : material);
+        float cut=step==2 ? map.plan.ground.centreCut(int(a.x),int(a.z)) : 0.f;
+        if(cut!=0 && material!=39) {
+            Vec m=(a+c)*.5f+Vec{0,cut,0};
+            Vec ab=(a+b)*.5f,bc=(b+c)*.5f,cd=(c+d)*.5f,da=(d+a)*.5f;
+            quad(a,ab,m,da,material); quad(ab,b,bc,m,material);
+            quad(m,bc,c,cd,material); quad(da,m,cd,d,material);
+            page->low=std::min(page->low,m.y);
+            page->high=std::max(page->high,m.y);
+        } else quad(a,b,c,d,material==39 ? 27 : material);
         if(!map.plan.ground.environment.empty() && step<=64) {
             // Water shares the terrain diagonal. Signed depth is interpolated
             // across it so the visible margin follows the actual bank.
@@ -247,6 +269,9 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         skirt(points[i+1][0],points[i][0]);
         skirt(points[i][n],points[i+1][n]);
     }
+    // Only complete terrain grids may omit their trailing skirts. Embedded
+    // buildings have independent triangles and cannot use the quad index.
+    page->gridOnly=map.plan.ground.pagedBed && !map.plan.populated;
     // A patch owns only centres inside its half-open bounds. Distant
     // stands share a crown and distant lots share a skyline per cell.
     if(key.width<=2048 && map.plan.populated && !assets().regional) {
@@ -708,6 +733,14 @@ public:
             float radius=half*1.415f+(patch->high-patch->low)*.5f;
             float depth=infantry::dot(d,forward);
             float range=std::max(1.f,infantry::length(d)-radius);
+            // Distance to the nearest point on the measured page box.
+            // Keep conservative sphere tests for visibility and shadows.
+            if(patch->measured) {
+                Vec gap{std::max(0.f,std::abs(d.x)-half),
+                        std::max(0.f,std::abs(d.y)-(patch->high-patch->low)*.5f),
+                        std::max(0.f,std::abs(d.z)-half)};
+                range=std::max(1.f,infantry::length(gap));
+            }
             // Retain nearby off-camera casters. Refine just the lens footprint
             // when PiP shares the scene with a wider view.
             if((distance>0 && range>distance) || (range>256 && (depth < -radius ||

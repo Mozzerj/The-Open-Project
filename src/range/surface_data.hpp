@@ -988,6 +988,16 @@ struct SurfaceData {
                 v.pattern.y=s ? float((s[2]-33)*16384+(s[3]-33)*128+s[4]-33) : 0.f;
                 v.pattern.z=-1-map.bedTint;
                 v.colour.x=map.bedStyle;
+                // Use the baked, fine surface orientation on coarse pages.
+                // Fine geometry retains its locally computed fracture normals.
+                if(s && s[2]>33 && vertex.normal.y>0 && !map.bedDetails.empty()) {
+                    if(auto q=map.detailAt(int(v.pos.x),int(v.pos.z))) {
+                        float x=q[1]-77,z=q[2]-77;
+                        Vec n=infantry::unit({x,std::max(1.f,44-std::abs(x)-std::abs(z)),z});
+                        float weight=(s[2]-33)/89.f*(key.width>32 ? .82f : .26f);
+                        vertex.normal=infantry::unit(vertex.normal*(1-weight)+n*weight);
+                    }
+                }
             }
         }
     }
@@ -996,7 +1006,7 @@ struct SurfaceData {
         const auto& mesh=page.mesh;
         prepare(std::span<const Vertex>(mesh));
         if(key.layer || !key.width) return false;
-        if(!assets().regional) {
+        if(!assets().regional && !page.gridOnly) {
             if(page.boundary && mesh.size()%6==0) smoothGround(key,*page.boundary,soil,6);
             prepareBed(key,island::activeMap().plan.ground);
             return false;
@@ -1015,7 +1025,7 @@ struct SurfaceData {
         // Reuse the existing pattern attribute on regional terrain. Send
         // retention once at page upload, never per pixel or weather tick.
         auto& map=island::activeMap().plan.ground;
-        if(key.width==32 || ((map.localSnow || map.routes.hasMargins) && key.width<=256)) {
+        if(assets().regional && (key.width==32 || ((map.localSnow || map.routes.hasMargins) && key.width<=256))) {
             // Evaluate the road section once per quad. Use the signed
             // road coordinate in the shader even when both ends of a coarse
             // triangle lie in snowy verges on opposite sides of a track.

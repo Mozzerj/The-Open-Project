@@ -683,6 +683,17 @@ vec3 groundMap(vec2 p,vec2 dx,vec2 dy,float scale,float layer){
     float stepSize=scale*1.8;
     return textureGrad(terrainMaps,vec3(p*scale,layer),dx*stepSize,dy*stepSize).rgb;
 }
+// A local photograph can include two signed relief channels in the
+// same fetch. Turn the sample obliquely to avoid vertical projection stripes.
+vec3 rockTap(vec2 p,vec2 dx,vec2 dy,float scale,float layer,inout vec2 tilt){
+    const mat2 turn=mat2(.8,.6,-.6,.8);
+    vec3 value=textureGrad(terrainMaps,vec3(turn*p*scale,min(layer,12.)),turn*dx*scale,turn*dy*scale).rgb;
+    if(layer>12.5){
+        tilt=transpose(turn)*(value.gb-vec2(128./255.));
+        return value.rrr;
+    }
+    return value;
+}
 vec3 linearColour(vec3 x){
     x=max(x,vec3(0.));
     return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(.04045,x));
@@ -1383,23 +1394,26 @@ void main(){
             weights/=dot(weights,vec3(1.));
             vec3 a=dFdx(world),b=dFdy(world);
             vec3 rock=vec3(0.);
-            if(weights.x>0.) rock+=weights.x*groundMap(world.zy,a.zy,b.zy,scale,layer);
-            if(weights.y>0.) rock+=weights.y*groundMap(world.xz,a.xz,b.xz,scale,layer);
-            if(weights.z>0.) rock+=weights.z*groundMap(world.xy,a.xy,b.xy,scale,layer);
+            vec2 tx=vec2(0.),ty=vec2(0.),tz=vec2(0.);
+            if(weights.x>0.) rock+=weights.x*rockTap(world.zy,a.zy,b.zy,scale,layer,tx);
+            if(weights.y>0.) rock+=weights.y*rockTap(world.xz,a.xz,b.xz,scale,layer,ty);
+            if(weights.z>0.) rock+=weights.z*rockTap(world.xy,a.xy,b.xy,scale,layer,tz);
             int packedTint=int(round(compressed.w))-1;
             vec3 mineral=vec3(packedTint>>16,(packedTint>>8)&255,packedTint&255)/255.;
             float debris=filmDetail.w*smoothstep(.13,.76,n.y);
             // Break the repeating tile at close range using one coarser,
             // oblique sample of the same photograph.
             vec2 macro=vec2(world.x+.63*world.z,world.y-.32*world.z);
-            vec3 broad=groundMap(macro,dFdx(macro),dFdy(macro),scale*.241,layer);
-            vec3 stone=mix(rock,broad,.35)*mineral*1.64;
+            vec3 broad=groundMap(macro,dFdx(macro),dFdy(macro),scale*.34,min(layer,12.));
+            if(layer>12.5) broad=broad.rrr;
+            vec3 stone=max(vec3(.055),mix(rock,broad,.38)*1.55-.22)*mineral*1.84;
             if(debris>.001) stone=mix(stone,mix(stone,groundMap(p,dx,dy,.22,2.)*vec3(.59,.65,.75),.55),debris);
             albedo=mix(albedo,stone,max(filmDetail.z,debris))*(1.-surfaceDetail.z);
             // Retain a little of the fine face orientation on steep rock.
             vec3 normalFace=normalize(cross(a,b));
             if(dot(normalFace,n)<0.) normalFace=-normalFace;
-            n=normalize(mix(n,normalFace,.26*filmDetail.z));
+            vec3 slope=weights.x*vec3(0.,tx.yx)+weights.y*vec3(ty.x,0.,ty.y)+weights.z*vec3(tz,0.);
+            n=normalize(n+(.43*(normalFace-n)+slope-n*dot(slope,n))*filmDetail.z*(1.-smoothstep(44.,240.,dist)));
         }
         // The rut also drives water, so avoid double darkening the bed.
         albedo*=variation*(1.-surfaceDetail.w*(rutFill>0. ? 1.-hollow : 1.));

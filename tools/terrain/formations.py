@@ -144,7 +144,9 @@ def write(target,folder,survey,design,bed,water,roads):
                round(w,3),round(h,3),round(d,3),round(yaw,5),round(lean,3),round(tilt,3))
     grade=np.hypot(dx,dz)
     stride=max(1,round(cfg['spacing_m']/step))
-    for z,x in anchors(exposed if not local else exposed & outside,grade,stride):
+    for z,x in anchors(exposed,grade,stride):
+        if local and not outside[z,x]:
+            continue
         i=int(ids[z,x])
         p=profiles[i]
         r=rng(z,x)
@@ -179,6 +181,22 @@ def write(target,folder,survey,design,bed,water,roads):
     if local:
         stone=settings['boulder']
         slope=np.hypot(*np.gradient(final,2))
+        start=count
+        f=settings.get('fractures')
+        if f:
+            # Root occasional scanned outcrops into steep lips. The matching
+            # convex envelope projects downhill and stays anchored at its foot.
+            dz,dx=np.gradient(final,2)
+            ledge=(weight>.6)&(slope>1.12)&(loose<.22)&(activity>.3)
+            for j,i in anchors(ledge,slope,max(4,round(stone['spacing_m']))):
+                r=rng(int(v[j,i]),int(u[j,i]))
+                if r.random()>=f['outcrop_density']:
+                    continue
+                size=r.uniform(*stone['size_m'])
+                yaw=math.atan2(dx[j,i],-dz[j,i])
+                place(len(profiles)+1,int(u[j,i])-half,int(v[j,i])-half,final[j,i]-.65*size,
+                      min(30,2.45*size),1.25*size,min(14,size),yaw,min(3,.32*size),r.uniform(-.3,.3)*size)
+            print('Local outcrops',count-start)
         suitable=(weight>.5)&(slope<1.05)&((loose>.12)|(activity>.32))
         start=count
         for j,i in anchors(suitable,loose+.1*activity,round(stone['spacing_m']/2)):
@@ -186,6 +204,8 @@ def write(target,folder,survey,design,bed,water,roads):
             if r.random()>=stone['density']:
                 continue
             size=r.uniform(*stone['size_m'])
+            if f:
+                size=max(stone['size_m'][0],size*(.6+.4*min(1,activity[j,i]+slope[j,i])))
             place(len(profiles)+1,int(u[j,i])-half,int(v[j,i])-half,final[j,i]-.36*size,
                   size,.72*size,.84*size,r.random()*math.tau,0,0)
         print('Local stones',count-start)

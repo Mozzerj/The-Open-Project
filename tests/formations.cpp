@@ -27,6 +27,20 @@ int main(int argc,char** argv) {
         } catch(const std::runtime_error&) {failed=true;}
         assert(failed);
     }
+    // Extra detail has the same diagonal on all four sub-quads. The
+    // adjacent 2 m cells never need to adjust their edge samples.
+    std::istringstream meta("256 256 64 1.5 -3 2");
+    ground.bedLevel(meta,256);
+    std::string fine(128*128*3,'M');
+    fine[0]+=20;
+    std::istringstream extra("256 256 "+fine);
+    ground.bedDetail(extra,256);
+    ground.pagedBed=true;
+    assert(std::abs(ground.centreCut(0,0)-.2f)<.001f);
+    assert(ground.centreWeight(1,1)==1 && ground.centreWeight(0,1)==0);
+    assert(ground.centreWeight(.5f,1.25f)==.25f);
+    assert(ground.centreWeight(.5f,1.75f)==0);
+    assert(ground.centreCut(-2,0)==0);
     RockField test;
     std::istringstream shape("123 7 5 1 4 -1 -1 1 -1 1 1 -1 1");
     test.read("rock_shape",shape,512);
@@ -81,6 +95,28 @@ int main(int argc,char** argv) {
         assert(view.rocks && !view.rocks->cells.empty());
         size_t count=0,capacity=0;
         auto terrain=island::surface();
+        // Compare selected near-page geometry with physical contact,
+        // including new 1 m centres. Check the coarse measurement lookup.
+        for(auto& [key,data]:bed.bedDetails) {
+            int x=key%1024*256-bed.half-bed.originX;
+            int z=key/1024*256-bed.half-bed.originZ;
+            for(int i=0;i<128*128;++i) if(data[3*i]!=77) {
+                int u=x+2*(i%128),v=z+2*(i/128);
+                island::PatchKey near{x+(u-x)/32*32,z+(v-z)/32*32,32};
+                auto patch=island::compilePatch(near,island::samplePatch(near));
+                bool found=false;
+                for(auto& vertex:patch->mesh) {
+                    auto p=vertex.pos;
+                    if(p.x==u+1 && p.z==v+1 && vertex.material!=39) {
+                        assert(std::abs(p.y-terrain.ground(p.x,p.z))<.001f);
+                        found=true;
+                    }
+                }
+                assert(found);
+                assert(view.preparePage(near,*patch,nullptr));
+                break;
+            }
+        }
         for(auto& c:view.rocks->cells) {
             capacity+=c.blocks.capacity()*sizeof(RockBlock);
             for(auto& rock:c.blocks) {

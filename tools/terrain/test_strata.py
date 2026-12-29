@@ -55,3 +55,33 @@ class LocalBeds(unittest.TestCase):
             source.write_text(json.dumps({'levels':[bad,bad]}))
             with self.assertRaises(ValueError):
                 strata.skin(source,lambda *row:None)
+
+    def test_diagonal_transport(self):
+        base=np.full((7,7),10,dtype='f')
+        base[2,2]=0
+        loose=np.zeros_like(base)
+        loose[3,3]=1
+        weight=np.ones_like(base)
+        weight[[0,-1],:]=weight[:,[0,-1]]=0
+        result=strata.scree(base,loose.copy(),weight,self.cfg)
+        self.assertAlmostEqual(float(result[2,2]),1)
+        self.assertAlmostEqual(float(result.sum()),1)
+        weight[2,2]=0
+        self.assertTrue(np.array_equal(loose,strata.scree(base,loose.copy(),weight,self.cfg)))
+
+    def test_full_page_error(self):
+        # A missing edge sample evades the old diagonal midpoint test.
+        h=np.zeros((129,129),dtype='f')
+        h[0,1]=7
+        rows=[]
+        strata.page_errors(lambda *args:rows.append(args),(0,0),h,h!=0)
+        self.assertEqual([row[3] for row in rows],[64,128,256])
+        self.assertTrue(all(row[4]>=7 and row[6]>=7 for row in rows))
+
+    def test_optional_fractures(self):
+        self.cfg['fractures']['fine_m']=1
+        with self.assertRaises(ValueError):
+            strata.validate(self.cfg,self.design)
+        del self.cfg['fractures']
+        strata.validate(self.cfg,self.design)
+        self.assertTrue(np.isfinite(self.cut(0)[0]).all())

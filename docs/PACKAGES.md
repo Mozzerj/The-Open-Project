@@ -2212,3 +2212,30 @@ World 2 bed_material declares the material, optional bed_pixels supplies RGB
 and each bed_tile stores signed centimetre offsets and three masks for
 128 × 128 samples. Rock skins follow their rock_shape. These optional
 records require a reader with local bed support. Older maps need no edits.
+
+### Fractured bedrock and terrain detail
+
+[Fjell v5](authoring/fjell/strata.json) demonstrates the optional fractures
+object. It operates inside the existing local erosion mask. Omit it for
+the earlier erosion and transfer model.
+
+- seed is a non-negative 31-bit integer. variation controls continuity and
+  thickness. collapse controls how much loosened rock leaves broken edges.
+  Both range from 0 to 1. Existing joint spacing, width, slip and strike
+  still set the scale and direction.
+- outcrop_density is the chance of rooting a scanned stone in an eligible
+  steep ledge. The boulder settings supply the size, shape and material.
+- fine_fraction selects the most strongly curved exposed samples, between
+  0 and 1. fine_m caps centre displacement at 0–0.44 metres. One metre
+  sub-quads are for immutable paged terrain. Maps with habitat traffic
+  fields keep their live surface tessellation and omit the centre offsets.
+- photo_relief (0–5) optionally packs monochrome brightness and derived
+  slopes into one RGB layer. Use 0 or omit it to retain a colour photo.
+
+The normal build writes optional World 2 bed_lod records for aligned
+64, 128 and 256 m pages. Each specifies the north-west sample, width,
+error in metres and altitude bounds. bed_detail stores three bytes per
+2 m sample, centred on ASCII 77, for signed centimetres and two normal
+components. bed_relief uses the photo slot in place of bed_pixels. These
+records require the updated reader. Existing surveys without them still load.
+No changes to mission scripts, camera settings or terrain_error_px are needed.
