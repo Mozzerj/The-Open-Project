@@ -591,7 +591,7 @@ class Renderer : public FrameCommands, private SurfaceData {
     void textures() {
         auto pixels=rgbaPixels(terrainPixels());
         auto side=terrainSize(pixels.size()/4*3);
-        terrain.create(host,rgba,side,side,Usage::eTransferSrc,terrainLayers,std::bit_width(side));
+        terrain.create(host,rgba,side,side,Usage::eTransferSrc,terrainLayers(),std::bit_width(side));
         upload(terrain,pixels.data(),pixels.size());
         if(forest) {
             auto maps=treePixels();

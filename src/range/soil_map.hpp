@@ -99,11 +99,62 @@ struct SoilMap {
            !erosion.emplace(z/256*1024+x/256,std::move(samples)).second)
             throw std::runtime_error("Invalid or duplicate local erosion tile");
     }
-    float erosionAt(int x,int z) const {
+    // One local tile carries signed centimetres, exposure and talus. All
+    // layers share survey coordinates so render LOD never moves the bed.
+    std::unordered_map<int,std::string> strata;
+    float bedStyle{},bedTint{};
+    int rockColumn{},debrisColumn{};
+    std::vector<unsigned char> bedPixels;
+    void bedPhoto(std::istream& row) {
+        std::string hex,extra;
+        RockField::require(bedStyle && bedPixels.empty() && row>>hex && hex.size()==128*128*6 && !(row>>extra));
+        auto digit=[](char c){
+            if(c>='0' && c<='9') return c-'0';
+            RockField::require(c>='a' && c<='f');
+            return c-'a'+10;
+        };
+        bedPixels.reserve(hex.size()/2);
+        for(size_t i=0;i<hex.size();i+=2) bedPixels.push_back(16*digit(hex[i])+digit(hex[i+1]));
+        // The optional photograph occupies layer 12 after relief textures.
+        bedStyle=(29.f+std::fmod(bedStyle*16.f,1.f))/16.f;
+    }
+    void bedRecord(bool material,std::istream& row,int extent) {
+        std::string extra;
+        if(material) {
+            int texture,tint;
+            char rock,debris;
+            float repeat;
+            RockField::require(!bedStyle && row>>texture>>repeat>>tint>>rock>>debris && texture>=0 && texture<8 &&
+                repeat>=1 && repeat<=64 && tint>=0 && tint<=0xffffff && !(row>>extra));
+            rockColumn=rock-'A'; debrisColumn=debris-'A';
+            RockField::require(unsigned(rockColumn)<26 && unsigned(debrisColumn)<26 &&
+                columns[rockColumn].defined && columns[debrisColumn].defined);
+            // Pack atlas index and logarithmic repeat into the unused 1..2 interval.
+            bedStyle=(17.f+texture+(1.f+std::log2(repeat))/8.f)/16.f;
+            bedTint=float(tint);
+            return;
+        }
+        int x,z;
+        std::string data;
+        RockField::require(bedStyle && row>>x>>z>>data && !(row>>extra) && x>=0 && z>=0 &&
+            x<2*extent && z<2*extent && x%256==0 && z%256==0 && data.size()==128*128*5 &&
+            std::all_of(data.begin(),data.end(),[](unsigned char c){return c>=33 && c<123;}) &&
+            strata.emplace(z/256*1024+x/256,std::move(data)).second);
+    }
+    const char* bedSample(int x,int z) const {
         x+=half; z+=half;
-        if(erosion.empty() || x<0 || z<0 || x>=2*half || z>=2*half) return 0;
+        if(strata.empty() || x<0 || z<0 || x>=2*half || z>=2*half) return nullptr;
+        auto it=strata.find(z/256*1024+x/256);
+        if(it==strata.end()) return nullptr;
+        return it->second.data()+5*((z%256/2)*128+x%256/2);
+    }
+    float erosionAt(int x,int z) const {
+        float local=0;
+        if(auto p=bedSample(x,z)) local=.01f*((p[0]-33)*90+p[1]-33-4000);
+        x+=half; z+=half;
+        if(erosion.empty() || x<0 || z<0 || x>=2*half || z>=2*half) return local;
         auto it=erosion.find(z/256*1024+x/256);
-        return it==erosion.end()?0:.01f*(it->second[(z%256/2)*128+x%256/2]-78);
+        return it==erosion.end()?local:local+.01f*(it->second[(z%256/2)*128+x%256/2]-78);
     }
     float initialWear(float x,float z) const {
         return routes.cut(x+originX,z+originZ);
@@ -290,6 +341,12 @@ struct SoilMap {
         auto hit=routes.at(x,z);
         if(route) *route=hit;
         if(hit.column>=0) return columns[hit.column];
+        if(!strata.empty()) {
+            if(auto p=bedSample(int(std::round(x*.5f))*2,int(std::round(z*.5f))*2)) {
+                if(p[3]>=78) return columns[debrisColumn];
+                if(p[2]>=78) return columns[rockColumn];
+            }
+        }
         return baseAt(x,z);
     }
     const SoilColumn& baseAt(float x,float z) const {

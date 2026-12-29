@@ -9,7 +9,7 @@ import numpy as np
 from scipy import ndimage as nd
 
 
-BRUSHES = {'sculpt','rock','protect','cliff','no_cliff'}
+BRUSHES = {'sculpt','rock','protect','cliff','no_cliff','resistance'}
 SHAPES = {'road','habitat','material','erosion','level','exclude'} | BRUSHES
 
 
@@ -34,6 +34,8 @@ def read(folder, design, kinds=None):
             minimum = 1
             if 'geology' not in design or not design['step'] <= item['radius_m'] <= design['half_extent']:
                 raise ValueError(f'Invalid geology brush radius or survey on {name}')
+            if kind=='resistance' and not -1<=item['value']<=1:
+                raise ValueError('Resistance adjustment must be in -1..1')
             if kind == 'sculpt' and not math.isfinite(item['value']):
                 raise ValueError(f'Expected signed metres on {name}')
             if kind == 'rock' and item['preset'] not in design['geology']['rocks']:

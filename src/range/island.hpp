@@ -123,7 +123,12 @@ struct Plan {
                 if(row>>name) throw std::runtime_error("Extra sector data");
                 continue;
             }
-            if(type=="rock_lod" || type=="rock_shape" || type=="rock_block") {
+            if(type=="bed_pixels") {ground.bedPhoto(row);continue;}
+            if(type=="bed_material" || type=="bed_tile") {
+                ground.bedRecord(type=="bed_material",row,half);
+                continue;
+            }
+            if(type=="rock_lod" || type=="rock_shape" || type=="rock_block" || type=="rock_skin") {
                 if(type=="rock_lod") {
                     RockField::require(!ground.rocks);
                     ground.rocks=std::make_shared<RockField>();

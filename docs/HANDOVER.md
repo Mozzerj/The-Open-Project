@@ -1,4 +1,6 @@
-# Development handover · 28 December 2026
+# Development handover · 29 December 2026
+
+**G03.1 slope review.** [Fjell v4](results/g031.md) replaces the local stack of blocks with a 2 m differential erosion bake and 128 scanned stones. Review the face and its transition into G03 terrain before expanding. The preview mission stays local. Check distant page refinement and Windows GPU cost before rollout.
 
 **G03 stage 60 review.** [Fjell v3](results/g03.md) adds geological formations, longer erosion and two Creator brushes. Verify the current silhouettes and rock contacts before adding winter cover. The local preview mission is a test fixture only. No new playable entry. Windows GPU timing, memory and field traversal remain open.
 

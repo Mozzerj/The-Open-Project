@@ -305,7 +305,7 @@ class Renderer : private SurfaceData {
         GenTextures(1,&terrainMaps);
         BindTexture(arrayTarget,terrainMaps);
         auto side=terrainSize(bytes.size());
-        TexImage3D(arrayTarget,0,0x8051,side,side,terrainLayers,0,0x1907,0x1401,bytes.data());
+        TexImage3D(arrayTarget,0,0x8051,side,side,terrainLayers(),0,0x1907,0x1401,bytes.data());
         TexParameteri(arrayTarget,0x2801,0x2703);
         TexParameteri(arrayTarget,0x2800,0x2601);
         GenerateMipmap(arrayTarget);

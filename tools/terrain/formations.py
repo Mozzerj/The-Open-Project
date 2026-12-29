@@ -31,10 +31,15 @@ def recipe(folder,design):
                 not 2<=profile['height_m']<=25 or type(profile['layers'])!=int or
                 not 1<=profile['layers']<=4):
             raise ValueError('Invalid cliff dimensions or layer count')
-    lo,hi=cfg['boulder']['size_m']
+    validate_shapes([*cfg['profiles'].values()],cfg['boulder'])
+    return cfg
+
+
+def validate_shapes(profiles,boulder):
+    lo,hi=boulder['size_m']
     if not .25<=lo<=hi<=8:
         raise ValueError('Invalid boulder diameter')
-    for profile in [*cfg['profiles'].values(),cfg['boulder']]:
+    for profile in profiles+[boulder]:
         ring = np.asarray(profile['ring'],float)
         if (ring.ndim!=2 or ring.shape[1]!=2 or not 4<=len(ring)<=12 or
                 not np.isfinite(ring).all() or abs(ring).max()>1 or
@@ -47,7 +52,6 @@ def recipe(folder,design):
             q=np.delete(ring,[i,(i+1)%len(ring)],axis=0)-a
             if (dx*q[:,1]-dz*q[:,0]).min()<=.001 or a[0]*b[1]-a[1]*b[0]<=.001:
                 raise ValueError('Rock footprint must be strictly convex around zero in positive X/Z order')
-    return cfg
 
 
 def faces(bed,loose,step,cfg):
@@ -97,6 +101,19 @@ def write(target,folder,survey,design,bed,water,roads):
     safe=~nd.maximum_filter(blocked,size=2*math.ceil(24/step+cfg['jitter'])+1)
     margin=math.ceil(24/step+cfg['jitter'])
     safe[:margin,:]=safe[-margin:,:]=safe[:,:margin]=safe[:,-margin:]=False
+    local=None
+    if (folder/'strata.json').exists():
+        import strata
+        local=strata.bake(target,folder,design,bed,ids,safe)
+        settings,mesh,weight,loose,activity,u,v,final=local
+        validate_shapes([],settings['boulder'])
+        if len(profiles)>14:
+            raise ValueError('Reserve a profile for the local boulders')
+        cx,cz=settings['centre_km']
+        rows,cols=np.ogrid[:len(bed),:len(bed)]
+        outside=(rows*step-cz*1000)**2+(cols*step-cx*1000)**2>(settings['radius_m']+24+step*cfg['jitter'])**2
+        # Keep the original scree field outside the study, including its
+        # distance transform. Only discard anchors inside the new bed.
     exposed &= safe
     # Stable per-cell random streams isolate edits from remote formations.
     def rng(z,x):
@@ -104,9 +121,11 @@ def write(target,folder,survey,design,bed,water,roads):
     def record(*args):
         target.write((' '.join(map(str,args))+'\n').encode('ascii'))
     record('rock_lod',cfg['detail_ratio'],cfg['visibility_ratio'],cfg['shadow_m'])
-    for profile in profiles+[cfg['boulder']]:
+    for profile in profiles+[cfg['boulder']]+([settings['boulder']] if local else []):
         record('rock_shape',int(profile['tint'],16),profile['texture'],profile['scale_m'],
                profile['taper'],len(profile['ring']),*(a for p in profile['ring'] for a in p))
+    if local:
+        strata.skin(mesh,record)
     count=0
     def anchor(z,x,r):
         a=x+r.uniform(-1,1)*cfg['jitter']
@@ -125,7 +144,7 @@ def write(target,folder,survey,design,bed,water,roads):
                round(w,3),round(h,3),round(d,3),round(yaw,5),round(lean,3),round(tilt,3))
     grade=np.hypot(dx,dz)
     stride=max(1,round(cfg['spacing_m']/step))
-    for z,x in anchors(exposed,grade,stride):
+    for z,x in anchors(exposed if not local else exposed & outside,grade,stride):
         i=int(ids[z,x])
         p=profiles[i]
         r=rng(z,x)
@@ -148,6 +167,8 @@ def write(target,folder,survey,design,bed,water,roads):
         nearby=nd.distance_transform_edt(~exposed)*step<=cfg['scree_m']
         debris=safe & nearby & ~exposed & (grade<.85)
         for z,x in anchors(debris,grade,max(1,stride//2)):
+            if local and not outside[z,x]:
+                continue
             r=rng(z,x)
             if r.random()>cfg['scree_density']:
                 continue
@@ -155,4 +176,17 @@ def write(target,folder,survey,design,bed,water,roads):
             a,b,level=anchor(z,x,r)
             place(len(profiles),a,b,level-.31*size,size,.86*size,.8*size,r.random()*math.tau,0,
                   size*r.uniform(-.28,.28))
+    if local:
+        stone=settings['boulder']
+        slope=np.hypot(*np.gradient(final,2))
+        suitable=(weight>.5)&(slope<1.05)&((loose>.12)|(activity>.32))
+        start=count
+        for j,i in anchors(suitable,loose+.1*activity,round(stone['spacing_m']/2)):
+            r=rng(int(v[j,i]/2),int(u[j,i]/2))
+            if r.random()>=stone['density']:
+                continue
+            size=r.uniform(*stone['size_m'])
+            place(len(profiles)+1,int(u[j,i])-half,int(v[j,i])-half,final[j,i]-.36*size,
+                  size,.72*size,.84*size,r.random()*math.tau,0,0)
+        print('Local stones',count-start)
     print('Rock layers',cliffs,'boulders',count-cliffs)

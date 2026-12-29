@@ -6,6 +6,27 @@
 #include <iostream>
 using namespace top::range;
 int main(int argc,char** argv) {
+    // A sparse tile adds signed centimetres only inside its bounds.
+    SoilMap ground;
+    ground.half=256;
+    ground.columns[0].defined=ground.columns[1].defined=true;
+    std::istringstream material("7 13 987654 A B");
+    ground.bedRecord(true,material,256);
+    std::string data(128*128*5,'!');
+    data[0]=33+43;
+    data[1]=33+30;
+    std::istringstream tile("256 256 "+data);
+    ground.bedRecord(false,tile,256);
+    assert(ground.erosionAt(0,0)==-1.f && ground.erosionAt(-2,0)==0.f);
+    assert(!ground.bedSample(256,0) && ground.bedSample(254,254));
+    for(auto bad:{"0 0 short", "256 256 "}) {
+        bool failed=false;
+        try {
+            std::istringstream in(std::string(bad)+data);
+            ground.bedRecord(false,in,256);
+        } catch(const std::runtime_error&) {failed=true;}
+        assert(failed);
+    }
     RockField test;
     std::istringstream shape("123 7 5 1 4 -1 -1 1 -1 1 1 -1 1");
     test.read("rock_shape",shape,512);
@@ -34,6 +55,29 @@ int main(int argc,char** argv) {
         bindings->survey=map;
         SurfaceData view;
         auto mesh=view.prototypes(std::make_shared<std::vector<Tree>>());
+        auto& bed=map->plan.ground;
+        if(!bed.strata.empty()) {
+            assert(bed.bedStyle>1.05f && bed.bedStyle<1.99f);
+            bool seen=false;
+            for(auto& [key,samples]:bed.strata) {
+                int x=key%1024*256-bed.half-bed.originX;
+                int z=key/1024*256-bed.half-bed.originZ;
+                for(int i=0;i<128*128;++i) if(samples[i*5+2]>33) {
+                    island::Patch patch;
+                    patch.mesh.push_back({{float(x+i%128*2),0,float(z+i/128*2)},{1,2.125f,0},20});
+                    patch.mesh.resize(3,patch.mesh.front());
+                    patch.mesh[1].pos.z+=2;
+                    patch.mesh[2].pos.x+=2;
+                    view.preparePage({x,z,256},patch,nullptr);
+                    auto& out=view.staging.front().source;
+                    assert(out.colour.x==bed.bedStyle && out.colour.y==2.125f);
+                    assert(out.pattern.z==-1-bed.bedTint && int(out.pattern.y)/16384==samples[i*5+2]-33);
+                    seen=true;
+                    break;
+                }
+            }
+            assert(seen);
+        }
         assert(view.rocks && !view.rocks->cells.empty());
         size_t count=0,capacity=0;
         auto terrain=island::surface();

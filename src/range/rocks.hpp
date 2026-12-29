@@ -16,6 +16,9 @@ struct RockShape {
     int tint{},texture{},count{};
     float repeat{},taper{};
     std::array<Vec,12> ring{};
+    // Optional render-only scans. The authored convex envelope remains
+    // authoritative for characters, vehicles and projectile queries.
+    std::array<std::vector<Vec>,2> skin;
     template<class F> void triangles(bool coarse,F emit) const {
         int n=coarse ? 4 : count;
         auto low=[&](int i){return ring[i*count/n];};
@@ -105,6 +108,21 @@ struct RockField {
                     Vec v=f.ring[(i+j)%f.count]-a;
                     require((b.x-a.x)*v.z-(b.z-a.z)*v.x>.001f);
                 }
+            }
+        } else if(type=="rock_skin") {
+            int level,n,k;
+            require(!shapes.empty() && row>>level>>n>>k && level>=0 && level<2 &&
+                    n>=3 && n<=7500 && k>=3 && k<=7500 && k%3==0);
+            auto& mesh=shapes.back().skin[level];
+            require(mesh.empty());
+            std::vector<Vec> points(n);
+            for(auto& p:points) require(row>>p.x>>p.y>>p.z && std::abs(p.x)<=1 &&
+                                      p.y>=0 && p.y<=1 && std::abs(p.z)<=1);
+            mesh.reserve(k);
+            for(int i=0;i<k;++i) {
+                int id;
+                require(row>>id && id>=0 && id<n);
+                mesh.push_back(points[id]);
             }
         } else {
             auto& b=pending.emplace_back();

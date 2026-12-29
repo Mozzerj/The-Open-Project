@@ -93,3 +93,20 @@ normals and samples the existing photographic plaster and silt layers
 in part space for paint wear and grime. Hinges, wheel transforms, access
 rules, seating and collision live in the vehicle simulation. No imported
 weapon logic, licensed vehicle mesh or generated image is required.
+
+### Fjell local bedrock and scree
+
+Both Poly Haven sources below were retrieved on 29 December 2026 under
+[CC0 1.0](https://polyhaven.com/license). The source checksums identify
+the versions used. The derivatives are in docs/authoring/fjell.
+
+- [Boulder 01](https://polyhaven.com/a/boulder_01) by Rico Cilliers.
+  The 1K glTF and shared binary have MD5 values
+  `26e2eef4a1f68c9557c65cd375b21d6c` and `27a19fa031d8b4c3a09261f19c444dc5`.
+  Only positions and indices were used. Welded, rotated, normalised and
+  simplified with meshoptimizer to 460 and 72 triangles in boulder.json.
+- [Rock Face](https://polyhaven.com/a/rock_face) photographed by Greg Zaal
+  and processed by Dario Barresi. The 1K diffuse JPEG has MD5
+  `220c637db6056b45e7c0a17e6ed8514e`. Brightened and desaturated,
+  resized to 256 pixels square for rock.jpg and baked to a 128 pixel
+  square terrain layer. No other source maps are included.

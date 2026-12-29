@@ -45,6 +45,11 @@ def compile_world(folder, out, cache, env=None):
     files.extend(p for p in (folder/'routes.json',folder/'habitats.json',data) if p.exists())
     if (folder/'formations.json').exists():
         files.extend([folder/'formations.json',TOOLS/'formations.py'])
+    if (folder/'strata.json').exists():
+        if not (folder/'formations.json').exists():
+            raise ValueError('Strata need a formation recipe')
+        import strata
+        files.extend(strata.inputs(folder))
     key = digest(files,[name,base])
     stamp = cache/'digest'
     result = cache/'survey.map'

@@ -326,7 +326,11 @@ void main(){
     kind=int(material);
     compressed=vec4(fract(material)/.09,attributes);
     filmDetail=vec4(0.);
-    if(kind>=20 && kind<32){
+    if(kind>=20 && kind<32 && attributes.z<0. && tint.r>1.05 && tint.r<1.99){
+        filmDetail.zw=vec2(floor(attributes.y/16384.),mod(floor(attributes.y/128.),128.))/89.;
+        surfaceDetail.z=mod(attributes.y,128.)/89.;
+        compressed.zw=vec2(0.,-attributes.z);
+    } else if(kind>=20 && kind<32){
         float drain=floor(attributes.z/512.);
         float packedDepth=attributes.z-512.*drain;
         filmDetail.xy=vec2(floor(packedDepth*.5),drain/32.);
@@ -1369,6 +1373,33 @@ void main(){
             float group=.58*noise(p*.26)+.27*noise(p*1.1)+.15*noise(p*3.2);
             vec3 mossColour=groundMap(p,dx,dy,.62,3.)*vec3(.89,.93,.52);
             albedo=mix(albedo,mossColour,cover*smoothstep(.22,.62,group));
+        }
+        if(colour.r>1.05 && colour.r<1.99 && colour.g>=0. && max(filmDetail.z,filmDetail.w)>0.){
+            float profile=colour.r*16.-17.;
+            float scale=exp2(1.-fract(profile)*8.);
+            float layer=floor(profile);
+            vec3 weights=n*n;
+            weights=max(weights*weights-.018,vec3(0.));
+            weights/=dot(weights,vec3(1.));
+            vec3 a=dFdx(world),b=dFdy(world);
+            vec3 rock=vec3(0.);
+            if(weights.x>0.) rock+=weights.x*groundMap(world.zy,a.zy,b.zy,scale,layer);
+            if(weights.y>0.) rock+=weights.y*groundMap(world.xz,a.xz,b.xz,scale,layer);
+            if(weights.z>0.) rock+=weights.z*groundMap(world.xy,a.xy,b.xy,scale,layer);
+            int packedTint=int(round(compressed.w))-1;
+            vec3 mineral=vec3(packedTint>>16,(packedTint>>8)&255,packedTint&255)/255.;
+            float debris=filmDetail.w*smoothstep(.13,.76,n.y);
+            // Break the repeating tile at close range using one coarser,
+            // oblique sample of the same photograph.
+            vec2 macro=vec2(world.x+.63*world.z,world.y-.32*world.z);
+            vec3 broad=groundMap(macro,dFdx(macro),dFdy(macro),scale*.241,layer);
+            vec3 stone=mix(rock,broad,.35)*mineral*1.64;
+            if(debris>.001) stone=mix(stone,mix(stone,groundMap(p,dx,dy,.22,2.)*vec3(.59,.65,.75),.55),debris);
+            albedo=mix(albedo,stone,max(filmDetail.z,debris))*(1.-surfaceDetail.z);
+            // Retain a little of the fine face orientation on steep rock.
+            vec3 normalFace=normalize(cross(a,b));
+            if(dot(normalFace,n)<0.) normalFace=-normalFace;
+            n=normalize(mix(n,normalFace,.26*filmDetail.z));
         }
         // The rut also drives water, so avoid double darkening the bed.
         albedo*=variation*(1.-surfaceDetail.w*(rutFill>0. ? 1.-hollow : 1.));

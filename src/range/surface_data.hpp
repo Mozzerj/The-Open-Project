@@ -250,7 +250,9 @@ struct SurfaceData {
             for(int level=0;level<2;++level) {
                 auto& g=groups[rockStart+2*i+level];
                 g.first=int(all.size());
-                form.triangles(level!=0,[&](Vec a,Vec b,Vec c){
+                if(!form.skin[level].empty()) {
+                    for(auto q:form.skin[level]) all.push_back({q,rgb(form.tint),material});
+                } else form.triangles(level!=0,[&](Vec a,Vec b,Vec c){
                     for(auto q:{a,b,c}) all.push_back({q,rgb(form.tint),material});
                 });
                 g.count=int(all.size())-g.first;
@@ -594,7 +596,7 @@ struct SurfaceData {
                     auto& m=maps[j];
                     if(std::abs(infantry::dot(mid,sx)-m[0])>m[2]+r ||
                        std::abs(infantry::dot(mid,sy)-m[1])>m[2]+r) continue;
-                    for(size_t k=first;k<i;++k) shadowTrees[j].push_back({group,pose(cell.blocks[k])});
+                    for(size_t k=first;k<i;++k) shadowTrees[j].push_back({group+int(!field.shapes[b.shape].skin[1].empty()),pose(cell.blocks[k])});
                 }
             }
         }
@@ -969,12 +971,34 @@ struct SurfaceData {
             if(s.y!=0) v.normal=infantry::unit({s.x,std::abs(s.y),s.z});
         }
     }
+    void prepareBed(island::PatchKey key,const SoilMap& map) {
+        // Retain the ordinary four-way ground blend underneath the rock.
+        // Only intersecting pages need the extra attributes. Negative pattern.z
+        // tags a mineral tint in place of the road gauge, after wear decoding.
+        if(!key.layer && !map.strata.empty() && key.width>0) {
+            int left=key.x+map.originX,top=key.z+map.originZ;
+            bool overlap=false;
+            for(int z=top;z<=top+key.width+255 && !overlap;z+=256)
+                for(int x=left;x<=left+key.width+255 && !overlap;x+=256)
+                    overlap=map.bedSample(std::min(x,left+key.width),std::min(z,top+key.width));
+            if(overlap) for(auto& vertex:staging) {
+                auto& v=vertex.source;
+                if(v.material<20 || v.material>=32 || v.colour.y<0) continue;
+                auto s=map.bedSample(int(v.pos.x+map.originX),int(v.pos.z+map.originZ));
+                v.pattern.y=s ? float((s[2]-33)*16384+(s[3]-33)*128+s[4]-33) : 0.f;
+                v.pattern.z=-1-map.bedTint;
+                v.colour.x=map.bedStyle;
+            }
+        }
+    }
+
     bool preparePage(island::PatchKey key,const island::Patch& page,const Soil* soil) {
         const auto& mesh=page.mesh;
         prepare(std::span<const Vertex>(mesh));
         if(key.layer || !key.width) return false;
         if(!assets().regional) {
             if(page.boundary && mesh.size()%6==0) smoothGround(key,*page.boundary,soil,6);
+            prepareBed(key,island::activeMap().plan.ground);
             return false;
         }
         bool indexed=mesh.size()%6==0 && mesh.size()<=quadLimit*6;
@@ -1041,6 +1065,7 @@ struct SurfaceData {
                 }
             }
         }
+        prepareBed(key,map);
         return indexed;
     }
     // Landscape retains off-camera pages for sun shadows. Each lens and
@@ -1097,9 +1122,14 @@ struct SurfaceData {
         }
         return maps;
     }
-    static constexpr int terrainLayers=12;
+    static const SoilMap* photoBed() {
+        if(!installed || !installed->survey) return nullptr;
+        auto& bed=installed->survey->plan.ground;
+        return bed.bedPixels.empty() ? nullptr : &bed;
+    }
+    static unsigned terrainLayers() {return photoBed() ? 13 : 12;}
     static unsigned terrainSize(size_t bytes) {
-        for(unsigned n:{128,256,512,1024}) if(bytes==n*n*3*terrainLayers) return n;
+        for(unsigned n:{128,256,512,1024}) if(bytes==n*n*3*terrainLayers()) return n;
         throw std::runtime_error("Invalid terrain atlas dimensions");
     }
     static std::vector<Byte> terrainPixels() {
@@ -1122,15 +1152,14 @@ struct SurfaceData {
         constexpr Byte edge[]={255,112,24};
         for(int x=0;x<3*side/128;++x) for(int channel=0;channel<3;++channel)
             stripe[x*3+channel]=stripe[(side-1-x)*3+channel]=edge[x*128/side];
-        bytes.reserve(terrainLayers*stripe.size()*side);
+        bytes.reserve(terrainLayers()*stripe.size()*side);
         for(int y=0;y<side;++y) bytes.insert(bytes.end(),stripe.begin(),stripe.end());
         if(packed) {
             auto offset=bytes.size();
             bytes.resize(offset+3*side*side*3);
             if(!file.read(reinterpret_cast<char*>(bytes.data()+offset),bytes.size()-offset))
                 throw std::runtime_error("Incomplete snow, mud and gravel relief layers");
-            return bytes;
-        }
+        } else
         // Proxy relief from existing CC0 photos. Wrap gradients before mip generation.
         for(int source:{0,5,4}) {
             auto sample=[&](int x,int y) {
@@ -1144,6 +1173,13 @@ struct SurfaceData {
                 bytes.push_back(Byte(std::clamp(128+sx,0,255)));
                 bytes.push_back(Byte(std::clamp(128+sz,0,255)));
                 bytes.push_back(Byte(std::clamp(128+3*(h-centre),0,255)));
+            }
+        }
+        // The map's optional photo is expanded once during atlas upload.
+        if(auto* bed=photoBed()) {
+            for(int y=0;y<side;++y) for(int x=0;x<side;++x) {
+                int i=((y*128/side)*128+x*128/side)*3;
+                for(int k=0;k<3;++k) bytes.push_back(bed->bedPixels[i+k]);
             }
         }
         return bytes;

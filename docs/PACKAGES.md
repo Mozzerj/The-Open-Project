@@ -2181,3 +2181,34 @@ material IDs. Rebuild and version a changed map before distribution.
 World 2 stores rock_lod, rock_shape and rock_block records. Use the
 compiler to generate them. Both the client and server must understand
 these records. Rebuild map caches with this version before use.
+
+### Local differential erosion
+
+See [Fjell's editable example](authoring/fjell/strata.json). Add a version 1
+strata.json beside formations.json in a geological world. The ordinary
+world build tracks the recipe, local mesh and optional JPG or PNG. Keep
+both filenames in this folder. Removing the recipe restores the ordinary
+formation pass. No runtime filename, package ID or mission selects this path.
+
+1. Place one centre_km in kilometres east and south of the survey's
+   north-west corner. Set radius_m (64–1024) and fade_m (at least 16).
+   The baker refines this area at 2 m intervals. Keep it inside the world.
+2. Set strike_deg, dip_deg, period_m and bands. Each pair ends at an
+   increasing fraction of the period and supplies hardness from 0 to 1.
+   End at 1. Fold, slip and joint settings distort the beds. Creator's
+   Bed resistance brush adds −1 to +1 to every layer in the painted column.
+   Fractures can still open. Use protection for areas that must remain intact.
+3. Set ice_bearing_deg, slope_deg, cut_m and steps for erosion. The debris
+   fraction, talus angle and transport steps control downslope movement.
+   All passes run during the build. Check the surface after changing relief.
+4. Choose existing ground columns for exposed stone and loose debris.
+   The optional photo replaces the fallback texture on the face. Set tint,
+   repeat_m and shade. The boulder has separate texture, tint and scale.
+   Its [JSON mesh](authoring/fjell/boulder.json) has two indexed triangle
+   levels with X/Z in −1..1 and Y in 0..1. Match the convex ring and taper
+   to the scan. The ring determines contact even when a cheaper mesh is drawn.
+
+World 2 bed_material declares the material, optional bed_pixels supplies RGB
+and each bed_tile stores signed centimetre offsets and three masks for
+128 × 128 samples. Rock skins follow their rock_shape. These optional
+records require a reader with local bed support. Older maps need no edits.
