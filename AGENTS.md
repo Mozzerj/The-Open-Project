@@ -1,6 +1,7 @@
 # The Open Project
 
 ## Permanent design rules
+- For each mountain terrain iteration, compare all eight [reference cases](docs/results/mountain-references.md) and the previous results. Report individual regressions and untested cases. Keep the same public tools for all terrains.
 - Use Arma 3’s default control schemes wherever applicable across the game, unless the owner has explicitly agreed an alternative. Preserve existing custom bindings when defaults change.
 - Generate navigation, cover and environmental interactions from the public physical world and asset definitions. Manual annotations are optional. Invalidate only affected information. Current terrain conditions are shared knowledge. Keep character observations private.
 - AI may act only on authorised observations and orders. Drive the same controls and physical checks as human characters. Never grant hidden knowledge or privileged gameplay capabilities, including through mods.
