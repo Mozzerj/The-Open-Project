@@ -2416,3 +2416,13 @@ In a geological design.json use [geology.networks in example A](../tools/terrain
 - rock_m and channel_m set nonnegative relief scales. Set either to zero to disable its contribution. Both use the terrain seed, rock hardness, lake and protection masks and the erosion paint layer. Avoid cuts reaching sea level.
 
 A routed path may cross an existing hollow at spill height. A route alone does not imply visible water or a cut on flat ground. See the [study checks](results/g102.md).
+
+#### Differential erosion
+
+Add this optional member inside geology.networks to use the [G10.3 settings](results/g103.md).
+
+```json
+"differential": {"span_m": 160, "flank_m": 78, "gully_m": 76}
+```
+
+Use span_m between two and sixteen drainage steps to set the distance sampled on each side of a slope. Raise flank_m to steepen shoulders beside ridge crests or gully_m to deepen concave faces. Both are nonnegative metre scales before rock erodibility, hardness, slope, downstream and painted limits. Zero disables that contribution. Omit the block to reproduce older bakes. This offline shaping step precedes any separate erosion.json simulation.

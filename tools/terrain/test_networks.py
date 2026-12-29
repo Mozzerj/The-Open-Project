@@ -75,3 +75,39 @@ class NetworkTests(unittest.TestCase):
         self.cfg['rock_m']=0
         self.bed[:]=400+np.arange(257)[:,None]*4
         np.testing.assert_array_equal(self.shape()[60:-60],self.bed[60:-60])
+
+    def test_differential_schema(self):
+        cfg=dict(span_m=160,flank_m=78,gully_m=76)
+        networks.validate(dict(self.cfg,differential=cfg),32)
+        for invalid in (None,{},dict(cfg,span_m=31),dict(cfg,gully_m=-1),
+                        dict(cfg,flank_m=True),dict(cfg,span_m=float('inf'))):
+            with self.assertRaises(ValueError):
+                networks.validate(dict(self.cfg,differential=invalid),32)
+
+    def test_differential_relief(self):
+        # Analytical ridge and trough have identical slope magnitudes.
+        z,x=np.mgrid[-32:33,-32:33].astype('f')*32
+        rock=np.zeros_like(x,dtype='i')
+        def cuts(h,wear=1,flank=78,gully=76):
+            return networks.differential(h,rock,{'a':dict(erodibility=wear)},32,
+                                         dict(span_m=160,flank_m=flank,gully_m=gully))
+        ridge=2000+.4*z-abs(x)
+        self.assertLess(cuts(ridge)[32,32],cuts(ridge)[32,26])
+        self.assertGreater(cuts(4000-ridge,flank=0)[32,32],10)
+        np.testing.assert_array_equal(cuts(ridge,wear=0),0)
+        np.testing.assert_allclose(cuts(ridge,wear=.25),cuts(ridge)*.5)
+        np.testing.assert_allclose(cuts(ridge.T),cuts(ridge).T,atol=.001)
+        np.testing.assert_allclose(cuts(2000+x+z,flank=0)[10:-10,10:-10],0,atol=.001)
+
+    def test_differential_off_and_protection(self):
+        original=self.shape()
+        self.cfg['differential']=dict(span_m=160,flank_m=0,gully_m=0)
+        np.testing.assert_array_equal(self.shape(),original)
+        self.cfg.update(rock_m=0,channel_m=0)
+        self.cfg['differential'].update(flank_m=78,gully_m=76)
+        self.safe[94:141,94:141]=True
+        result=self.shape()
+        self.assertGreater((self.bed-result).max(),5)
+        np.testing.assert_array_equal(result[self.safe],np.round(self.bed[self.safe],2))
+        _,_,_,depth=geology.drainage(result,self.design,author.fill)
+        self.assertLessEqual(depth.max(),.011)

@@ -1,5 +1,7 @@
 # Development handover · 29 December 2026
 
+**G10.3** · [Differential erosion](results/g103.md) used one setting across A–H and four seeds. Check excessive sharpening in F and repeated grooves in G before extending beyond studies. Production Fjell remains unchanged.
+
 **G10.2** · [Geological structure and drainage](results/g102.md) reviewed across A–H. Keep Fjell at v10. Check the D shelf and H basin spill depths and reduce repeated grooves on G before rollout.
 
 **G10.1** · [Bare geometry review](results/g101.md) covers three seeds and a structure-off control across eight cases. The production Fjell map remains at v10. Review the weaker A and E chutes and the D shelf before adding erosion. Private images stay outside the project.

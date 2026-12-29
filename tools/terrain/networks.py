@@ -12,8 +12,14 @@ from strata import faults, smooth
 def validate(cfg, step):
     keys = {'strike_deg','dip_deg','period_m','slip_m','joint_spacing_m',
             'joint_width_m','rock_m','area_km2','width_m','channel_m','floor_grade'}
-    if not isinstance(cfg,dict) or cfg.keys()!=keys:
+    if not isinstance(cfg,dict) or cfg.keys()-{'differential'}!=keys:
         raise ValueError('Expected bedding, joint and channel controls in geology.networks')
+    if 'differential' in cfg:
+        erosion=cfg['differential']
+        if (not isinstance(erosion,dict) or erosion.keys()!={'span_m','flank_m','gully_m'}
+                or not all(type(v) in (float,int) and math.isfinite(v) and v>=0
+                           for v in erosion.values()) or not 2*step<=erosion['span_m']<=16*step):
+            raise ValueError('Expected nonnegative flank_m and gully_m and span_m of 2 to 16 drainage steps')
     spacing=cfg['joint_spacing_m']
     values=[cfg[key] for key in keys-{'joint_spacing_m'}]
     if (not isinstance(spacing,list) or len(spacing)!=2 or
@@ -53,6 +59,38 @@ def channels(flow,depth,step,cfg):
     return np.minimum(1,.72*narrow+.64*radius*broad)
 
 
+def differential(h,rock,rocks,step,cfg):
+    """Lower convex shoulders beside the divide and steepen incipient gullies.
+    Sample symmetrically to avoid favouring one side of the ridge.
+    The caller applies hardness, slope, protection and the downstream limit once.
+    """
+    erodibility=np.array([r['erodibility'] for r in rocks.values()],dtype='f')
+    wear=nd.gaussian_filter(np.sqrt(erodibility[rock]),.8)
+    radius=cfg['span_m']/step
+    # Measure curvature across the face, following the local contour.
+    # Long profiles suppress small bumps that would become isolated pits.
+    surface=nd.gaussian_filter(h,1,mode='nearest')
+    dz,dx=np.gradient(surface)
+    grade=np.hypot(dx,dz)/step
+    scale=radius/(step*np.maximum(grade,.1))
+    z,x=np.indices(h.shape,dtype='f')
+    # Shorten both arms near an edge to avoid creating false curvature.
+    border=np.minimum(z,x)
+    border=np.minimum(border,len(h)-1-np.maximum(z,x))
+    scale*=np.minimum(1,border/radius)
+    left=nd.map_coordinates(surface,[z+dx*scale,x-dz*scale],order=1,mode='nearest')
+    right=nd.map_coordinates(surface,[z-dx*scale,x+dz*scale],order=1,mode='nearest')
+    bend=(surface-.5*(left+right))/cfg['span_m']
+    flank=smooth(grade*.95)*(1-smooth(bend*2))
+    gully=smooth(-bend*2.6)*smooth(grade*1.5)
+    cut=cfg['flank_m']*flank+cfg['gully_m']*gully
+    # Blend along the fall line, retaining the sharp cross-section.
+    scale*=.36
+    upslope=nd.map_coordinates(cut,[z+dz*scale,x+dx*scale],order=1,mode='nearest')
+    downslope=nd.map_coordinates(cut,[z-dz*scale,x-dx*scale],order=1,mode='nearest')
+    return wear*(.5*cut+.25*(upslope+downslope))
+
+
 def limit_cuts(surface,depth,edges,cuts,gain):
     # Flood edges use padded indices in receiver-first order. Limit incision
     # by the available fall, carrying existing spill heights across hollows.
@@ -88,6 +126,11 @@ def shape(folder,d,bed,rock,protected,water,flow,depth,edges):
         relief=rock_field(cfg,d['seed'],h,step)
         relief=nd.gaussian_filter(relief,.52)
         cuts+=relief*cfg['rock_m']*smooth(grade-cfg['floor_grade']*.5)
+    extra=cfg.get('differential')
+    cap=cfg['channel_m']+cfg['rock_m']
+    if extra and (extra['flank_m'] or extra['gully_m']):
+        cuts+=differential(h,rock[sample],g['rocks'],step,extra)
+        cap+=extra['flank_m']+extra['gully_m']
     resistance=np.array([r['hardness'] for r in g['rocks'].values()],dtype='f')
     cuts*=active*(1-.4*nd.gaussian_filter(resistance[rock[sample]],1))
     cuts[depth>0]=0
@@ -102,7 +145,7 @@ def shape(folder,d,bed,rock,protected,water,flow,depth,edges):
     cuts=limit_cuts(np.maximum(h,water[sample]),depth,edges,cuts,1 if gain is None else gain[sample])
     if stride>1:
         cuts=nd.zoom(cuts,len(bed)/len(h),order=3,mode='nearest')
-    np.clip(cuts,0,cfg['channel_m']+cfg['rock_m'],out=cuts)
+    np.clip(cuts,0,cap,out=cuts)
     if gain is not None:
         cuts*=gain
     result=bed-cuts

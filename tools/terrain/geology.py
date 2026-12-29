@@ -236,7 +236,7 @@ def bake(folder,out,d,fill):
         import networks
         profile=d['geology']['networks']
         networks.validate(profile,d['geology']['drainage_step_m'])
-        if profile['channel_m'] or profile['rock_m']:
+        if profile['channel_m'] or profile['rock_m'] or 'differential' in profile:
             edges=[]
             water,_,flow,depth=drainage(bed,d,fill,edges)
             bed=networks.shape(folder,d,bed,rock,protected,water,flow,depth,edges)
