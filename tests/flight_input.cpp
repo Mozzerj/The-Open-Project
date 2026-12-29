@@ -1,12 +1,44 @@
 // Exercise the same profile and device path used by the desktop flight panel.
 // Define TOP_SDL and link SDL3 for virtual devices and timing on a build host.
 #include "../src/range/flight_devices.hpp"
+#include "../src/range/free_camera.hpp"
 #include "../src/content/catalog.hpp"
 #include <cassert>
 #include <chrono>
 #include <iostream>
 using namespace top::range::bind;
+
+// Check detached camera motion without requiring graphics or a running mission.
+static void cameraControls() {
+    using namespace top::range;
+    FreeCamera fly;
+    fly.toggle();
+    Player source{};
+    source.pitch=source.yaw=0;
+    Input move{forward,100,-50};
+    const auto& view=fly.advance(source,move,.05f);
+    assert(std::abs(view.yaw-.11f)<.0001f && std::abs(view.pitch-.055f)<.0001f);
+    assert(!move.mx && !move.my && std::abs(infantry::length(view.camera()-source.camera())-.25f)<.0001f);
+    auto start=view.camera();
+    move.keys=forward|right|sprint;
+    fly.advance(source,move,.05f);
+    assert(std::abs(infantry::length(view.camera()-start)-.75f)<.0001f);
+    fly.scroll(1);
+    assert(std::abs(fly.speed-6)<.0001f);
+    fly.scroll(-.25f);
+    fly.scroll(-.75f);
+    assert(std::abs(fly.speed-5)<.0001f);
+    fly.scroll(2);
+    assert(std::abs(fly.speed-7.2f)<.0001f);
+    fly.maximum=5000*FreeCamera::limitUnit;
+    fly.scroll(100);
+    assert(fly.speed==100000);
+    fly.scroll(-100);
+    assert(fly.speed==1);
+}
+
 int main(){
+    cameraControls();
     top::content::Catalog catalog;
     catalog.load("assets/package.json");catalog.compile();
     Profile p;p.load(catalog);
@@ -19,6 +51,7 @@ int main(){
     key(32,16,Op::collective_up);key(4,16,Op::sprint);key(32,'Z',Op::collective_down);
     key(32,numEnter,Op::camera);key(32,'X',Op::hover);key(48,'X',Op::release);
     key(32,'W',Op::forward);key(32,'V',Op::force_trim);
+    key(8,wheelUp,Op::faster);key(8,wheelDown,Op::slower);
     key(32,'Y',Op::panel_cursor);key(32,'H',Op::panel_ack);
     key(32,'N',Op::map_orientation);key(32,'L',Op::panel_light);
     Calibration c;

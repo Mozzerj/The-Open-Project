@@ -1,5 +1,15 @@
 # Development handover · 29 December 2026
 
+**Inspection and diagnostics** · [F2](PACKAGES.md#free-camera) starts at 5 m/s,
+uses a 3× boost and half the previous mouse rate. One Windows notch changes
+speed by a factor of 1.2. The old event adapter issued 120 steps.
+[Incident capture](results/incidents.md) runs only in explicit diagnostics
+and benchmarks. Check manual Vulkan scope timing and the ZIP on the next
+Windows run. [Skarv rendering research](results/skarv-render-review.md)
+reproduced cache pressure with no outstanding jobs. No change to visual
+selection, terrain, vegetation or lighting. Resolve the optional regional
+environment grid check and agree on the terrain work before implementation.
+
 **World editor and G10.5** · [Skarv / Alpine Survey](authoring/skarv) is a separate winter exploration mission. [Creator](../tools/Creator.html) edits source layers, ridges and geological controls, with optional compiled elevation, slope and guide profiles. See [authoring](PACKAGES.md#world-editor-and-shared-map-build) and [eight cases, cost and real terrain](results/g105.md). The old Fjell source stays unchanged. Check the F spire, A and E chutes, D and H hollows and steep northern Skarv faces before further rollout. Verify spawn, ice margins, routes and visibility in the next Windows play session. A survey with an unchanged header can be out of date. Rebuild and reload it after edits.
 
 **G10.4** · [Rock fracture and angularity](results/g104.md) reviewed across eight cases and five seeds. Keep Fjell unchanged. Preserve broad crowns on D, address excessive face detail on G and review thin spires on F before rollout.

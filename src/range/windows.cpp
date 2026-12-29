@@ -101,7 +101,7 @@ void closeInventory() {
     SetCursor(nullptr);
 }
 
-void action(HWND window,bind::Op op,bool down,bool device=false) {
+void action(HWND window,bind::Op op,bool down,bool device=false,float steps=1) {
     auto& levels=device?deviceLevels:keyboardLevels;
     using O=bind::Op;
     auto set=[&](unsigned bit){if(down)controls.keys|=bit;else controls.keys&=~bit;};
@@ -134,8 +134,8 @@ void action(HWND window,bind::Op op,bool down,bool device=false) {
     case O::jump:controls.vDown=down;if(!down)controls.vReleased=true;break;
     case O::rise:set(jump);break;
     case O::fly:if(allowFlight){flight.toggle();controls={};review=false;bind::profile.clear();}break;
-    case O::faster:flight.scroll(120);break;
-    case O::slower:flight.scroll(-120);break;
+    case O::faster:if(down)flight.scroll(steps);break;
+    case O::slower:if(down)flight.scroll(-steps);break;
     case O::ready:controls.observing=false;pulse(toggleReady);break;
     case O::aim:
         if(inventoryMenu.selector.busy || controls.use.action!=Action::none){controls.use={};controls.cancelWork=true;}
@@ -260,7 +260,10 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
         if((msg==WM_KEYDOWN||msg==WM_SYSKEYDOWN) && (data&(1L<<30)))return 0;
         auto& map=bind::profile;
         map.context=inventoryMenu.open?2|(playContext&16):flight.active?8:playContext;
-        auto emit=[&](bind::Op op,bool state){action(window,op,state);};
+        // Windows may combine notches or deliver partial ones. The bound action
+        // supplies the direction, including when the player reversed the wheel.
+        float steps=msg==WM_MOUSEWHEEL ? std::abs(float(GET_WHEEL_DELTA_WPARAM(key)))/WHEEL_DELTA : 1.f;
+        auto emit=[&](bind::Op op,bool state){action(window,op,state,false,steps);};
         auto now=GetTickCount64();
         map.event(vk,!bind::released(msg),now,emit);
         if(vk==bind::wheelUp || vk==bind::wheelDown)map.event(vk,false,now,emit);
@@ -487,7 +490,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     if(menu && !menu->continueLoading()) return;
     scene.world.preview=shell::preview;
     allowFlight=FreeCamera::allowed(shell::player,shell::preview,!shell::endpoint.empty(),mission.noclip);
-    flight.maximum=FreeCamera::normal*mission.flightMultiplier;
+    flight.maximum=FreeCamera::limitUnit*mission.flightMultiplier;
     scriptPreview=shell::preview && bool(mission.script);
     const bool host=shell::endpoint=="host";
     const bool canSave=shell::player && !shell::preview && (shell::endpoint.empty() || host);
@@ -497,6 +500,10 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     MissionProgress progress(!campaign.enabled() && shell::player && !shell::preview &&
         (shell::endpoint.empty() || shell::endpoint=="host") ? mission.script.get() : nullptr);
     if(!progress.saved().empty()) scene.world.initialProgress=std::make_shared<const std::string>(progress.saved());
+#ifdef TOP_VULKAN
+    // Explicit desktop diagnostics reuse the benchmark terrain queries.
+    device.measureWorld=!shell::player;
+#endif
     LocalClient local(resolve,scene.world,scene.collision,scene.mesh,interactiveCapture(shell::player,metrics));
     auto& simulation=local.simulation;
     ai::Inspector inspector;
@@ -534,7 +541,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     capture(window,focused);
     Performance performance(interactiveCapture(shell::player,metrics));
     auto intervals=shell::player ? nullptr : std::make_unique<FrameHistory>();
-    auto last=Clock::now(),report=last;
+    auto last=Clock::now();
     std::uint64_t frames=0;
     while (running) {
         MSG event{};
@@ -564,7 +571,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         performance.enable(metrics);
         auto now=Clock::now();
         if (restart) {
-            last=report=now;
+            last=now;
             restart=false;
             SetWindowTextW(window,L"The Open Project");
         } else if(intervals) {
@@ -579,7 +586,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
             } catch(const std::exception& error) {
                 MessageBoxW(window,shell::wide(error.what()).c_str(),L"Previous script retained",MB_ICONWARNING);
             }
-            last=report=Clock::now();
+            last=Clock::now();
             continue;
         }
         progress.publish(simulation.progress(),simulation.ticks()*.01);
@@ -658,19 +665,6 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         if(device.mode!=gpu::Device::Mode::eFifo)
 #endif
             std::this_thread::sleep_until(now+std::chrono::microseconds(8333));
-        if (!shell::player && now-report>=std::chrono::seconds(2)) {
-            auto p=simulation.player().feet;
-            const infantry::Soldier absent{};
-            const auto& patrol=actors.size()>0?actors.at(0):absent;
-            const auto& guard=actors.size()>1?actors.at(1):absent;
-            std::cout<<"Range frame="<<frames<<" size="<<client.right<<'x'<<client.bottom
-                     <<" patrolTick="<<patrol.phase<<" guardTick="<<guard.phase
-                     <<" infantry="<<actors.active<<" waiting="<<patrol.waiting
-                     <<" patrolHits="<<patrol.contacts<<" guardHits="<<guard.contacts<<" blocked="<<simulation.weapon().blocked<<" shots="<<simulation.weapon().shots<<" impacts="<<simulation.contacts().endSequence()
-                     <<" eye="<<simulation.player().eye<<" lean="<<simulation.player().lean
-                     <<" pip="<<pip<<" observing="<<simulation.player().observing<<" position="<<p.x<<','<<p.y<<','<<p.z<<std::endl;
-            report=now;
-        }
     }
     performance.finish();
     capture(window,false);

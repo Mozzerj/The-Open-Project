@@ -63,6 +63,23 @@ and any software limiter. Vulkan prefers Mailbox with a 120 Hz ceiling.
 FIFO fallback uses the display queue for pacing. See the
 [measurement notes](results/mobility-pacing.md) before comparing logs.
 
+### Finding a performance incident
+
+Run `.\tests\Windows-Test.bat` for manual diagnostics. Exit normally.
+In the resulting ZIP open **Windows-Test.log** and search for **Incident**.
+Read the flags and compare the peak with its immediate neighbours. The
+peak frame number connects the log to **Frames.csv**. Up to 32 groups
+survive per run. Smooth runs can have header-only CSVs.
+
+In this mode **Frames.csv** retains one row per selected peak, **Performance.csv**
+retains the corresponding completed one-second windows and **Traction.csv**
+retains the most heavily loaded wheel at each applicable peak. Diagnostics
+join delayed GPU times to the originating frame. The legacy
+`previous_interval_ms` column still describes the previous interval.
+Use `interval_ms` in the log for the interval starting at the peak.
+The two automated benchmarks retain all the existing CSV measurements
+needed for comparison. See [thresholds and interpretation](results/incidents.md).
+
 ## M02 retention check
 
 The launcher runs the retention regression automatically before packaging. Look for `PASS M02 repeated sessions, delayed readers, saturation and terrain retention` in Windows-Test.log. A standalone run from an x64 Visual Studio developer shell uses `python tests/build.py --m02`. For a separate desktop diagnostic overhead comparison use `python tests/build.py --m01` in the same shell. It prints paired headless results and uses disposable files.

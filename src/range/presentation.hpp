@@ -416,7 +416,10 @@ public:
 #endif
     RenderStats stats(bool memory=false) const {
         auto result=active->stats(memory);
-        if(memory && landscape) landscape->sample(result);
+        if(landscape) {
+            result.capacityDeferred=landscape->deferredForCapacity();
+            if(memory) landscape->sample(result);
+        }
         return result;
     }
     void meter(const Meter& m) { active->meter(m); }

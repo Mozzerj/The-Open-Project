@@ -179,7 +179,7 @@ int main(int argc,char** argv) {
     // every 256 m block in alternating directions. No teleport per column.
     FreeCamera fly;
     check(mission.noclip,"Flight disabled");
-    fly.maximum=FreeCamera::normal*mission.flightMultiplier;
+    fly.maximum=FreeCamera::limitUnit*mission.flightMultiplier;
     fly.toggle();
     fly.scroll(100);
     Player source{};

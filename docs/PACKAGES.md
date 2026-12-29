@@ -707,17 +707,19 @@ Preview ignores disk progress. Live hosts and guests cannot hot reload.
 
 ### Free camera
 
-In Sandbox, Meridia / Free Roam, a local preview or an interactive Windows diagnostic run, press **F2**
+In Skarv / Alpine Survey, Sandbox, Meridia / Free Roam, a local preview or an interactive Windows diagnostic run, press **F2**
 to fly from the current view. Press **F2** again to return to your
 character. This also works on community maps. Use `"noclip":true` to opt a mission into local flight.
 Hosted games, guests and automated benchmarks do not expose flight.
 
 * Use the mouse to look around. **WASD** flies in the direction you look
   and strafes. **Space** rises vertically and **Ctrl** descends.
-* Scroll to change camera speed. Normal speed is 20 m/s. Hold **Shift**
-  for five times the selected speed up to the mission limit. Set
-  `noclip_max_multiplier` from 1 to 5000 (default 25). Meridia uses
-  5000, or 100 km/s. Streaming may lag behind the camera at that speed.
+* Start at 5 m/s. Each speed step multiplies by 1.2 or divides by 1.2,
+  down to 1 m/s. A step up and back returns to the selected speed unless
+  a limit intervenes. Hold **Shift** for three times that speed.
+* The mission ceiling stays at 20 m/s times `noclip_max_multiplier`
+  (1 to 5000, default 25). Skarv and Meridia use 5000, or 100 km/s.
+  Streaming may lag behind the camera at that speed.
 * **F3** toggles telemetry. **Ctrl + Tab** releases the mouse.
 
 The camera passes through terrain and structures. Terrain detail follows

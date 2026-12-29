@@ -22,8 +22,8 @@ struct WheelSample {
     float load{},grip{},drag{},pressure{},patch{},sliding{},x{},z{};
     int depth{},packing{},churn{},material{};
 };
-struct FrameWork {
-    std::vector<WheelSample> wheels;
+// Fixed counters can be retained without copying the per-vehicle vector.
+struct FrameCounters {
     float throttle{},rolling{},belly{};
     int wheelCount{};
     double acquire{},submit{},present{};
@@ -42,6 +42,7 @@ struct FrameWork {
         if(profiling && timed<8) tickMs[timed++]=millisecondsSince(start);
     }
 };
+struct FrameWork : FrameCounters { std::vector<WheelSample> wheels; };
 inline thread_local FrameWork workStats;
 inline void resetWorkStats() {
     auto samples=std::move(workStats.wheels);

@@ -4,18 +4,20 @@
 #include "../engine/diagnostics/metrics.hpp"
 #include "panel_canvas.hpp"
 #include "profile.hpp"
-#include "vehicle.hpp"
+#include "incidents.hpp"
 #include <iomanip>
 #include <sstream>
 #include <fstream>
 
 namespace top::range {
-// Local client only. One row per active second. Never block for GPU samples.
+// Explicit diagnostics retain incident peaks. Formal benchmarks keep complete CSVs.
 class Performance {
     std::ofstream traction;
     std::ofstream frames;
     std::ofstream file;
-    const bool csv;
+    const bool csv,benchmarking;
+    std::unique_ptr<Incidents> incidents;
+    std::shared_ptr<std::string> window;
     bool sampling{},hasSample{},showOverlay{};
     std::vector<double> samples,tickSamples;
     unsigned misses{},worst{};
@@ -53,9 +55,46 @@ class Performance {
         out<<std::fixed<<std::setprecision(2)<<value;
         return out.str();
     }
+    void writeFrame(const FrameCounters& s,const RenderStats& stats,double backlog,double interval,
+                    double simulationMs,double vehicleMs,double work,double swap) {
+        frames<<s.frame<<','<<s.ticks<<','<<s.prepare<<','<<s.record<<','<<s.wait<<','<<s.soil
+              <<','<<s.terrain<<','<<s.rigid<<','<<s.visibility<<','<<s.collision<<','<<s.solve
+              <<','<<s.uploads<<','<<s.allocations<<','<<s.bytes<<','<<s.soilBytes<<','<<s.sections
+              <<','<<s.patches<<','<<s.gpuFrame
+              <<','<<backlog<<','<<interval<<','<<simulationMs<<','<<vehicleMs<<','<<work<<','<<swap<<','<<stats.gpuMs;
+        for(double value:stats.passes) frames<<','<<(stats.gpuMs<0 ? -1 : value);
+        frames<<','<<(interval>1000./30)<<','<<s.mode<<','<<s.acquire<<','<<s.submit
+              <<','<<s.present<<','<<s.submitted<<','<<s.presented
+              <<','<<stats.landscapeTiles<<','<<stats.pendingTiles<<','<<stats.landscapeBytes<<','<<stats.landscapeUpload
+              <<','<<s.heightSampling<<','<<s.heightUpload<<','<<s.shapeNotify<<','<<s.heightSamples;
+        for(int i=0;i<8;++i) {
+            frames<<',';
+            if(i<s.timed) frames<<s.tickMs[i];
+        }
+        frames<<','<<stats.treesMs<<','<<stats.coverMs<<','<<stats.instanceBytes;
+        for(double ms:stats.worldMs) frames<<','<<(stats.gpuMs<0 ? -1 : ms);
+        for(auto n:stats.invocations) frames<<','<<n;
+        frames<<','<<s.terrainReuses<<','<<s.pipelineBuilds
+              <<','<<s.mappedLocal<<','<<s.mappedHost<<','<<s.deviceCopies<<','<<s.uniformWrites<<','<<s.pageHits<<','<<s.pageSaved<<','<<s.partialSaved<<','<<s.plantSaved<<','<<s.gridSaved<<','<<s.fenceReady<<','<<s.shadowLayers<<','<<s.rigidBytes<<'\n';
+    }
+    void writeWheel(const FrameCounters& s,const WheelTrace& v) {
+        const auto& wheel=v.wheel;
+        const auto& a=v.sample;
+        traction<<s.frame<<','<<v.index<<','<<wheel.pose.o.x<<','<<wheel.pose.o.z<<','<<v.speed
+                <<','<<v.rpm<<','<<v.gear<<','<<v.low<<','<<v.locked<<','<<v.soft<<','<<s.throttle
+                <<','<<s.rolling<<','<<s.belly<<','<<wheel.contact<<','<<a.load<<','<<wheel.slip
+                <<','<<wheel.sideSlip<<','<<a.grip<<','<<a.drag<<','<<a.material<<','<<a.depth
+                <<','<<a.packing<<','<<a.churn<<','<<a.x<<','<<a.z<<','<<a.pressure
+                <<','<<a.patch<<','<<a.sliding<<','<<wheel.travel<<','<<v.fuel<<','<<v.temperatureC<<','<<v.chargeAh<<'\n';
+    }
 public:
     Meter overlay;
-    void startPhase() { misses=0; reset(threadTime()); }
+    void startPhase() {
+        if(incidents) incidents->boundary();
+        if(window) window=std::make_shared<std::string>();
+        misses=0;
+        reset(threadTime());
+    }
     bool ready() const { return hasSample; }
     void enable(bool show) {
         showOverlay=show;
@@ -67,15 +106,26 @@ public:
     }
     void finish() {
         if(!csv) return;
+        const std::string* written=nullptr;
+        incidents->finish(std::cout,[&](const IncidentFrame& f){
+            if(benchmarking) return;
+            writeFrame(f.cpu,f.view,f.debt,f.interval,f.sim,f.physics,f.client,f.swap);
+            if(f.wheel.index>=0) writeWheel(f.cpu,f.wheel);
+            if(f.window.get()!=written) {
+                written=f.window.get();
+                file<<*written;
+            }
+        });
         frames.close();
         traction.close();
         file.close();
         if(!frames || !traction || !file) throw std::runtime_error("Incomplete diagnostic CSV output");
     }
-    explicit Performance(Capture mode):csv(writesCsv(mode)) {
+    explicit Performance(Capture mode):csv(writesCsv(mode)),benchmarking(mode==Capture::benchmark) {
         enable(mode==Capture::overlay);
         if(!csv) return;
-        bool benchmarking=mode==Capture::benchmark;
+        incidents=std::make_unique<Incidents>(benchmarking);
+        if(!benchmarking) window=std::make_shared<std::string>();
         file.open("Performance.csv");
         frames.open("Frames.csv");
         traction.open("Traction.csv");
@@ -103,7 +153,13 @@ public:
                 int w,int h,uint64_t frame,double interval,double work,double swap,
                 const BufferUsage& impacts={},const Soil* ground=nullptr) {
         if(!sampling) return;
-        if(interval<=0) { startPhase(); return; }
+        if(interval<=0) {
+            startPhase();
+            // A restart has no preceding interval. Its own work can still hitch.
+            if(incidents && !benchmarking)
+                incidents->push(view.stats(false),-1,work,swap,simulationMs,backlog,truck,window,-1,false);
+            return;
+        }
         samples.push_back(interval);
         elapsed+=interval;
         cpu+=work;
@@ -118,40 +174,16 @@ public:
         worst=std::max(worst,misses);
         allocations+=s.allocations;
         uploadBytes+=s.bytes;
-        if(csv) {
-            frames<<s.frame<<','<<s.ticks<<','<<s.prepare<<','<<s.record<<','<<s.wait<<','<<s.soil
-                  <<','<<s.terrain<<','<<s.rigid<<','<<s.visibility<<','<<s.collision<<','<<s.solve
-                  <<','<<s.uploads<<','<<s.allocations<<','<<s.bytes<<','<<s.soilBytes<<','<<s.sections
-                  <<','<<s.patches<<','<<s.gpuFrame
-                  <<','<<backlog<<','<<interval<<','<<simulationMs<<','<<vehicleStepMs<<','<<work<<','<<swap<<','<<stats.gpuMs;
-            for(double value:stats.passes) frames<<','<<(stats.gpuMs<0 ? -1 : value);
-            frames<<','<<(interval>1000./30)<<','<<s.mode<<','<<s.acquire<<','<<s.submit
-                  <<','<<s.present<<','<<s.submitted<<','<<s.presented
-                  <<','<<stats.landscapeTiles<<','<<stats.pendingTiles<<','<<stats.landscapeBytes<<','<<stats.landscapeUpload
-                  <<','<<s.heightSampling<<','<<s.heightUpload<<','<<s.shapeNotify<<','<<s.heightSamples;
-            for(int i=0;i<8;++i) {
-                frames<<',';
-                if(i<s.timed) frames<<s.tickMs[i];
-            }
-            frames<<','<<stats.treesMs<<','<<stats.coverMs<<','<<stats.instanceBytes;
-            for(double ms:stats.worldMs) frames<<','<<(stats.gpuMs<0 ? -1 : ms);
-            for(auto n:stats.invocations) frames<<','<<n;
-            frames<<','<<s.terrainReuses<<','<<s.pipelineBuilds
-                  <<','<<s.mappedLocal<<','<<s.mappedHost<<','<<s.deviceCopies<<','<<s.uniformWrites<<','<<s.pageHits<<','<<s.pageSaved<<','<<s.partialSaved<<','<<s.plantSaved<<','<<s.gridSaved<<','<<s.fenceReady<<','<<s.shadowLayers<<','<<s.rigidBytes<<'\n';
-            if(truck && frame%5==0) for(int i=0;i<s.wheelCount;++i) {
-                const auto& v=*truck;
-                auto& a=s.wheels[i];
-                auto& wheel=v.wheels[i];
-                traction<<s.frame<<','<<i<<','<<wheel.pose.o.x<<','<<wheel.pose.o.z<<','<<v.speed()
-                        <<','<<v.rpm<<','<<v.gear<<','<<v.low<<','<<v.locked<<','<<v.soft<<','<<s.throttle
-                        <<','<<s.rolling<<','<<s.belly<<','<<wheel.contact<<','<<a.load<<','<<wheel.slip
-                        <<','<<wheel.sideSlip<<','<<a.grip<<','<<a.drag<<','<<a.material<<','<<a.depth
-                        <<','<<a.packing<<','<<a.churn<<','<<a.x<<','<<a.z<<','<<a.pressure
-                        <<','<<a.patch<<','<<a.sliding<<','<<wheel.travel<<','<<v.fuel<<','<<v.temperatureC<<','<<v.chargeAh<<'\n';
-            }
+        if(benchmarking) {
+            writeFrame(s,stats,backlog,interval,simulationMs,vehicleStepMs,work,swap);
+            if(frame%5==0 && WheelTrace::available(truck)) for(int i=0;i<s.wheelCount;++i)
+                writeWheel(s,WheelTrace(*truck,i));
         }
+        auto observe=[&](double ram,bool measured){
+            if(incidents) incidents->push(stats,interval,work,swap,simulationMs,backlog,truck,window,ram,measured);
+        };
         if(stats.gpuMs>=0) { gpu+=stats.gpuMs; ++stamps; }
-        if(elapsed<1000 && samples.size()<4096) return;
+        if(elapsed<1000 && samples.size()<4096) { observe(-1,false); return; }
         std::sort(samples.begin(),samples.end());
         std::sort(tickSamples.begin(),tickSamples.end());
         double n=double(samples.size()),tail=std::ceil(n*.01),slow=0;
@@ -173,16 +205,25 @@ public:
         auto now=threadTime();
         double threadMs=start && now>=start ? double(now-start)/10000/n : -1;
         const auto nodes=ground ? ground->nodeUsage : BufferUsage{};
-        if(csv) file<<frame<<','<<w<<','<<h<<','<<fps<<','<<low<<','<<elapsed/n<<','<<p95<<','<<p99
-            <<','<<threadMs<<','<<cpu/n<<','<<sim/n<<','<<physics/n<<','<<present/n<<','<<device<<','<<ram
-            <<','<<stats.heapMiB<<','<<stats.calls<<','<<stats.triangles<<','<<stats.trees<<','<<objects
-            <<','<<quantile(samples,.5)<<','<<tickSamples.size()<<','<<quantile(tickSamples,.5)
-            <<','<<quantile(tickSamples,.95)<<','<<quantile(tickSamples,.99)<<','<<worst
-            <<','<<peak<<','<<committed<<','<<stamps<<','<<allocations<<','<<uploadBytes
-            <<','<<impacts.live<<','<<impacts.reserved<<','<<impacts.peak<<','<<impacts.growths
-            <<','<<nodes.live<<','<<nodes.reserved<<','<<nodes.peak<<','<<(ground ? ground->published.size():0)
-            <<','<<stats.visibleMeshBytes<<','<<stats.residentPages<<','<<stats.scratchBytes<<','<<stats.queuedBytes
-            <<','<<stats.oldestJobMs<<','<<stats.cancelledJobs<<'\n';
+        observe(ram,true);
+        if(csv) {
+            std::ostringstream summary;
+            std::ostream& dest=benchmarking ? static_cast<std::ostream&>(file) : summary;
+            dest<<frame<<','<<w<<','<<h<<','<<fps<<','<<low<<','<<elapsed/n<<','<<p95<<','<<p99
+                <<','<<threadMs<<','<<cpu/n<<','<<sim/n<<','<<physics/n<<','<<present/n<<','<<device<<','<<ram
+                <<','<<stats.heapMiB<<','<<stats.calls<<','<<stats.triangles<<','<<stats.trees<<','<<objects
+                <<','<<quantile(samples,.5)<<','<<tickSamples.size()<<','<<quantile(tickSamples,.5)
+                <<','<<quantile(tickSamples,.95)<<','<<quantile(tickSamples,.99)<<','<<worst
+                <<','<<peak<<','<<committed<<','<<stamps<<','<<allocations<<','<<uploadBytes
+                <<','<<impacts.live<<','<<impacts.reserved<<','<<impacts.peak<<','<<impacts.growths
+                <<','<<nodes.live<<','<<nodes.reserved<<','<<nodes.peak<<','<<(ground ? ground->published.size():0)
+                <<','<<stats.visibleMeshBytes<<','<<stats.residentPages<<','<<stats.scratchBytes<<','<<stats.queuedBytes
+                <<','<<stats.oldestJobMs<<','<<stats.cancelledJobs<<'\n';
+            if(window) {
+                *window=std::move(summary).str();
+                window=std::make_shared<std::string>();
+            }
+        }
         hasSample=showOverlay;
         if(showOverlay) overlay.update({
             number(fps)+" FPS     1% low "+number(low)+"      "+std::to_string(w)+" x "+std::to_string(h),

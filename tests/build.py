@@ -73,6 +73,10 @@ if __name__ == "__main__":
     if args.m02:
         sys.exit(0)
     run(sys.executable, "tests/test_benchmark_results.py")
+    incident_test = build("incidents", "tests/acceptance/incidents.cpp",
+                          *(("User32.lib", "Gdi32.lib") if windows else ("-l:libcairo.so.2",)))
+    with tempfile.TemporaryDirectory() as scratch:
+        subprocess.run([incident_test], cwd=scratch, check=True, timeout=120)
     if (args.render or args.vulkan) and windows:
         parser.error("Use Windows-Test.bat for the native graphics test")
     regressions_only = args.regressions_only

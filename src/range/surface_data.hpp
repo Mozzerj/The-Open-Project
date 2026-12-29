@@ -27,7 +27,7 @@ using Byte = unsigned char;
 // Shared mesh, terrain atlas and sun projection for both renderers.
 struct RenderStats {
     int calls{},trees{};
-    unsigned landscapeTiles{},pendingTiles{};
+    unsigned landscapeTiles{},pendingTiles{},capacityDeferred{};
     uint64_t landscapeBytes{},landscapeUpload{};
     uint64_t visibleMeshBytes{},queuedBytes{},cancelledJobs{},scratchBytes{},residentPages{};
     double oldestJobMs{};

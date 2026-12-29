@@ -11,6 +11,11 @@ preferences and retain one window through menus, loading and play. Keep
 diagnostic launchers and benchmark fixtures separate from distribution.
 
 
+**Local free camera.** Keep detached inspection separate from character,
+vehicle and pilot input. Start at 5 m/s with a 3× boost, 1.2× speed steps
+and 0.0011 radians per mouse count. Preserve existing bindings, local-flight
+permissions and the 20 m/s unit for mission ceilings.
+
 **Character development.** Begin with Sandbox, a playable 1 km square flat
 reference world in the shared package catalogue. Keep Meridia available.
 Provide fixed neutral daylight, a metre grid, scale references, walls, stairs,
@@ -714,6 +719,13 @@ Sections 1–13 govern behaviour. The [roadmap](ROADMAP.md) specifies the delive
 Design phases 1–15 are recorded. M01 requires explicit diagnostic recording, bounded optional overlay sampling and separate reference and release-map workloads. Ordinary play, preview and multiplayer must avoid automatic diagnostic files and replay retention. Compare only complete equivalent work. See the [accepted measurement protocol](architecture/M01_REVIEW.md). Each milestone retains the research, discussion and approval process in [the project rules](../AGENTS.md).
 
 On 26 December 2026 the owner closed M01 and M02 with Windows evidence on `304ac66`. The [remaining qualification and optimisation tasks](TODO.md) retain the original §2 targets. The owner approved the six [M03 recommendations and twenty stages](architecture/M03_REVIEW.md). Keep checked C++ storage, independent simulation and preview lifetimes, one LAN endpoint per process for now, and inline execution unless equivalent measurements favour a batch. The owner closed M03 on 26 December 2026 after both Windows workloads on `f0df56a`. See the [implementation record](results/m03.md) for tested boundaries and [remaining work](TODO.md) for outstanding qualification. The owner selected A, B, A for [M04 gameplay](architecture/M04_REVIEW.md#approved-gameplay-decisions). The owner approved all six recommendations and the [20-stage order](architecture/M04_REVIEW.md). Keep commands actor-relative, validate control generations on the authority, reserve contested resources at physical steps and rotate simultaneous claims deterministically. Use one operator per control group. Keep LAN return credentials outside script state, logs and saves. [Implementation and remaining limits](results/m04.md).
+
+**Diagnostic retention.** Explicit interactive tests and formal benchmarks
+may measure incidents. Merge nearby triggers and keep the worst 32 per run
+with local context. Preserve complete benchmark inputs to validation and
+percentile calculations. Keep ordinary play, player preview, F3 and
+multiplayer free of automatic incident recording. Avoid waits for late GPU
+results. See [incident criteria and overhead](results/incidents.md).
 
 M04 closed by owner on 26 December 2026 with [Windows evidence](results/m04.md) on d7f1943 and [open qualification tasks](TODO.md). Apply the permanent [testing cadence](../AGENTS.md#permanent-testing-cadence). Keep per-implementation correctness and per-milestone regression and Linux performance checks. Run one staged Meridia benchmark every 3–5 milestones with earlier targeted exceptions for material risks. Include PiP and stock and assisted driving in that same run. Use the same release package for diagnostic play.
 

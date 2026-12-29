@@ -661,7 +661,7 @@ class Landscape {
     }
     Vec previous{};
     bool moving{};
-    unsigned tick{},pending{},soilEpoch{};
+    unsigned tick{},pending{},soilEpoch{},capacityDeferred{};
     size_t capacity{};
     Workers workers;
     // Carve out the pinned detailed sector before building the permanent
@@ -768,6 +768,7 @@ public:
     uint64_t coverRevision() const {return coverVersion;}
     const Understory& understory() const {return closeCover;}
     unsigned waiting() const { return pending; }
+    unsigned deferredForCapacity() const { return capacityDeferred; }
     const Pages& update(Vec eye,Vec forward,Vec right,float aspect,float focal,float distance,float pixels,float zoom=1.f,const Soil* soil=nullptr,float surround=0) {
         visible.clear();
         visible.split.clear();
@@ -775,6 +776,7 @@ public:
         soilEpoch=soil ? soil->restoreEpoch : 0;
         ++tick;
         pending=0;
+        capacityDeferred=0;
         if(assets().regional) cover(eye);
         Vec ahead=moving ? (eye-previous)*12 : Vec{};
         if(infantry::length(ahead)>256) ahead={};
@@ -960,10 +962,15 @@ public:
         }
         // Jobs past the remaining budget cannot be submitted this frame.
         std::partial_sort(wanted.begin(),wanted.begin()+std::min<size_t>(16,wanted.size()),wanted.end());
-        for(auto [priority,k]:wanted) {
-            if(cache.size()>=capacity) break;
+        for(size_t i=0;i<wanted.size();++i) {
+            if(cache.size()>=capacity) {
+                // Missing children still use their parent. They are not queued jobs.
+                capacityDeferred=unsigned(wanted.size()-i);
+                break;
+            }
             if(outstanding>=16) { ++pending; continue; }
             ++outstanding;
+            auto k=wanted[i].second;
             auto job=workers.submit([k]{return compilePatch(k,samplePatch(k));},++serial);
             if(job.valid()) cache.emplace(k,Entry{std::move(job),tick,false,serial});
             ++pending;

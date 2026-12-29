@@ -1330,7 +1330,7 @@ int main(int argc,char** argv) try {
         CHECK(test.ticks()==tick+5 && test.player().feet==before.feet);
         CHECK(test.player().yaw==before.yaw && !test.player().observing && !test.weapon().loading);
         CHECK(!keys.mx && !keys.my && !fly.view.armed && fly.view.camera().y>before.camera().y);
-        CHECK(std::abs(infantry::length(fly.view.camera()-before.camera())-5)<.001f);
+        CHECK(std::abs(infantry::length(fly.view.camera()-before.camera())-.75f)<.001f);
         fly.scroll(100);
         CHECK(fly.speed==500);
         keys={crouch|sprint};
@@ -1338,7 +1338,7 @@ int main(int argc,char** argv) try {
         fly.advance(before,keys,.1f);
         CHECK(std::abs(fly.view.camera().y-high+50)<.001f);
         CHECK(FreeCamera::allowed(true,false,false,true) && !FreeCamera::allowed(true,true,true,true));
-        fly.maximum=5000*FreeCamera::normal;
+        fly.maximum=5000*FreeCamera::limitUnit;
         fly.scroll(100);
         high=fly.view.camera().y;
         fly.advance(before,keys,.1f);
