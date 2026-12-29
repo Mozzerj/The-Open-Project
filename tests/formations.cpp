@@ -41,6 +41,18 @@ int main(int argc,char** argv) {
         } catch(const std::runtime_error&) {failed=true;}
         assert(failed);
     }
+    // Reject invalid scan budgets and truncated chains before GPU upload.
+    ground.bedPixels.push_back(1);
+    ground.ranges={8,20,40};
+    for(auto line:{"1024 .8 5 50 95 5 12 .4 .16","2048 .8 5 50 95 5 19 .4 .16 00"}) {
+        bool failed=false;
+        try {
+            std::istringstream input(line);
+            std::istringstream shortChain("00");
+            ground.bedScan(input,shortChain);
+        } catch(const std::runtime_error&) {failed=true;}
+        assert(failed && ground.scan.empty());
+    }
     // Extra detail has the same diagonal on all four sub-quads. The
     // adjacent 2 m cells never need to adjust their edge samples.
     std::istringstream meta("256 256 64 1.5 -3 2");
@@ -102,6 +114,11 @@ int main(int argc,char** argv) {
         SurfaceData view;
         auto mesh=view.prototypes(std::make_shared<std::vector<Tree>>());
         auto& bed=map->plan.ground;
+        if(bed.scanSize) {
+            assert(bed.scanSize==1024 || bed.scanSize==2048);
+            assert(bed.scan.size()==(bed.scanSize==1024 ? 2796256u : 11184864u));
+            assert(bed.scanRange.z>bed.scanRange.y && bed.scanSteps.y<=16);
+        }
         if(!bed.strata.empty()) {
             assert(bed.bedStyle>1.05f && bed.bedStyle<1.99f);
             bool seen=false;

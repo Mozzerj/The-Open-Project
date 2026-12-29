@@ -175,18 +175,51 @@ struct SoilMap {
     }
     int rockColumn{},debrisColumn{};
     std::vector<unsigned char> bedPixels;
+    unsigned scanSize{};
+    Vec scanRange{},scanSteps{},scanSnow{};
+    std::vector<unsigned char> scan;
+    // The survey stores two BC3 layers per level. A 1 or 2 pixel mip still
+    // consumes one complete block. Validate the entire chain before upload.
+    void bedScan(std::istream& row,std::istream& source) {
+        std::string hex,extra;
+        int low,high;
+        RockField::require(scan.empty() && ranges.x>0 && !bedPixels.empty() &&
+            row>>scanSize>>scanSteps.z>>scanRange.x>>scanRange.y>>scanRange.z>>
+            low>>high>>scanSnow.x>>scanSnow.y && (scanSize==1024 || scanSize==2048) &&
+            scanSteps.z>=0 && scanSteps.z<=2 && low>=2 && high>=low && high<=16 &&
+            scanRange.x>0 && scanRange.x<ranges.y && scanRange.y>=ranges.z &&
+            scanRange.z>scanRange.y && scanRange.z<=300 && scanSnow.x>=0 && scanSnow.x<=1 &&
+            scanSnow.y>=.02f && scanSnow.y<=.5f);
+        scanSteps.x=float(low);
+        scanSteps.y=float(high);
+        size_t bytes=0;
+        for(unsigned n=scanSize;n;n/=2) bytes+=2*std::max(16u,n*n);
+        RockField::require(!(row>>extra));
+        scan.reserve(bytes);
+        while(scan.size()<bytes) {
+            auto size=2*std::min<size_t>(32768,bytes-scan.size());
+            hex.resize(size);
+            RockField::require(bool(source.read(hex.data(),size)));
+            if(source.peek()=='\r') source.get();
+            RockField::require(source.get()=='\n');
+            decodePhoto(hex,scan);
+        }
+    }
     void bedPhoto(std::istream& row) {
         std::string hex,extra;
         RockField::require(bedStyle && bedPixels.empty() && row>>hex && hex.size()==128*128*6 && !(row>>extra));
+        decodePhoto(hex,bedPixels);
+        // The optional photograph occupies layer 12 after relief textures.
+        bedStyle=(29.f+std::fmod(bedStyle*16.f,1.f))/16.f;
+    }
+    static void decodePhoto(const std::string& hex,std::vector<unsigned char>& output) {
         auto digit=[](char c){
             if(c>='0' && c<='9') return c-'0';
             RockField::require(c>='a' && c<='f');
             return c-'a'+10;
         };
-        bedPixels.reserve(hex.size()/2);
-        for(size_t i=0;i<hex.size();i+=2) bedPixels.push_back(16*digit(hex[i])+digit(hex[i+1]));
-        // The optional photograph occupies layer 12 after relief textures.
-        bedStyle=(29.f+std::fmod(bedStyle*16.f,1.f))/16.f;
+        output.reserve(hex.size()/2);
+        for(size_t i=0;i<hex.size();i+=2) output.push_back(16*digit(hex[i])+digit(hex[i+1]));
     }
     void bedRecord(bool material,std::istream& row,int extent) {
         std::string extra;

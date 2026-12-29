@@ -2304,3 +2304,33 @@ cliff inside a fully weighted, unprotected part of the local rock survey.
   definition from any package. initial_snow_mm specifies loose depth.
   solar_melt_mm_h defaults to zero and accepts 0–20 mm water equivalent
   per clear midday hour. No snow is baked into the colour map.
+
+### Jointed rock and scanned materials
+
+Fjell v8 uses two optional, independent additions. The
+[example](authoring/fjell) is compiled with the public World 2 tools.
+Existing version 2 corridors without joints retain the previous chart.
+
+* In cliff.json, joints.lean controls fault inclination and warp_m bends
+  the breaks. split_m is a minimum and maximum horizontal span in metres.
+  recess_m cuts into joints, throw_m offsets neighbouring slabs and
+  chip_m erodes their edges. wear blends the worn surface with the sharp
+  chart and scar_fraction controls missing sections. Both are in [0,1].
+  These affect permanent geometry. Rebuild the survey after editing.
+* In strata.json, scan requires stone and the existing relief photo.
+  Supply local square JPEG or PNG files for albedo, normal (OpenGL),
+  height (white is high), roughness and ao. side is 1024 or 2048.
+  Inputs must be at least that large and at most 4096 pixels per side.
+  saturation, gain and normal_gain tune colour and relief. samples gives
+  minimum and maximum march steps between 2 and 16. near_m starts
+  reducing them. fade_m and end_m control the transition back to the
+  atlas. snow_edge controls height sensitivity and snow_feather softens
+  partial coverage. Neither changes mission weather or collision.
+* The portable builder checks for Pillow with DXT5 encoding. No external
+  textures are loaded by the player. The bed_scan header follows bed_optics.
+  It stores side, normal gain, three distances, two sample limits and both
+  snow settings. Lowercase hex lines contain 32768 bytes each except for
+  the final remainder. Read two BC3 layers per level from full size to
+  1×1. Each layer occupies max(16, side²) bytes at that level. The first
+  contains RGB and roughness, the second XY normal, AO and height.
+  Keep asset provenance with source packages and exports.

@@ -109,7 +109,8 @@ struct Image {
             for(uint32_t i=0;i<range.levelCount;++i) {
                 vk::Extent3D size(extent.width>>i,extent.height>>i,1);
                 cmd.copyBufferToImage(data,*handle,dst,vk::BufferImageCopy(offset,0,0,{Aspect::eColor,i,0,n},{},size));
-                offset+=size.width*size.height*n*4;
+                offset+=format==Format::eBc3UnormBlock ? std::max(16u,size.width*size.height)*n :
+                        size.width*size.height*n*4;
             }
             change(cmd,read);
             return;

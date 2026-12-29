@@ -11,8 +11,12 @@
   "debris_fraction":0.21, "talus_deg":36, "transport_steps":32,
   "retention":{"grade":[0.45,1.87],"prevailing_deg":74,"drift":0.34,"hollow":0.42,
                "solar_deg":180,"sun_loss":0.27,"rise_m":[0.055,0.25],"lift":0.6},
+  "scan":{"side":1024,"albedo":"rock_face_Diffuse.jpg","normal":"rock_face_nor_gl.jpg",
+          "height":"rock_face_Displacement.jpg","roughness":"rock_face_Rough.jpg","ao":"rock_face_AO.jpg",
+          "saturation":0.16,"gain":1.55,"normal_gain":0.85,"near_m":5,"fade_m":50,"end_m":95,
+          "samples":[5,12],"snow_edge":0.48,"snow_feather":0.16},
   "stone":{"depth_m":0.038,"ranges_m":[8,20,40],"height_blend":0.78,"broad_repeat_m":37},
-  "photo":"rock.jpg","photo_relief":2.6,"texture":7, "repeat_m":7, "tint":"73777b", "shade":0.47, "bed_column":"C", "debris_column":"S",
+  "photo":"rock.jpg","photo_relief":2.6,"texture":7, "repeat_m":4.5, "tint":"73777b", "shade":0.47, "bed_column":"C", "debris_column":"S",
   "boulder":{"mesh":"boulder.json","size_m":[0.65,4.8],"spacing_m":12,
     "density":0,"taper":0.64,"tint":"aca8a4","texture":7,"scale_m":3.8,
     "ring":[[-1,0],[-0.65,-0.72],[0.22,-1],[0.86,-0.52],[1,0.29],[0.41,0.94],[-0.47,0.91]]}

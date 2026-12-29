@@ -24,7 +24,45 @@ def inputs(folder):
         if not photo.endswith(('.jpg','.png')) or Path(photo).name!=photo or '\\' in photo or ':' in photo:
             raise ValueError('Supply a local rock photo filename')
         result.append(folder/photo)
+    if 'scan' in cfg:
+        for key in ('albedo','height','normal','roughness','ao'):
+            path=cfg['scan'][key]
+            if not path.endswith(('.jpg','.png')) or Path(path).name!=path or any(c in path for c in (chr(92),':','/')):
+                raise ValueError('Expected a local scan filename for '+key)
+            result.append(folder/path)
     return result
+
+
+def pack_scan(folder,s):
+    """Compile matched PBR inputs once, level first, two BC3 layers per mip.
+    The alpha channels preserve independent roughness and height precision."""
+    from PIL import Image,ImageEnhance
+    from io import BytesIO
+    side=s['side']
+    def channel(key,mode='L'):
+        with Image.open(folder/s[key]) as im:
+            if im.width!=im.height or not side<=im.width<=4096:
+                raise ValueError('Expected a square scan at or above target size for '+key)
+            return im.convert(mode).resize((side,side),Image.Resampling.LANCZOS)
+    colour=ImageEnhance.Color(channel('albedo','RGB')).enhance(s['saturation'])
+    colour=colour.point(lambda v:v*s['gain'])
+    u,v,_=channel('normal','RGB').split()
+    maps=[Image.merge('RGBA',(*colour.split(),channel('roughness'))),
+          Image.merge('RGBA',(u,v,channel('ao'),channel('height')))]
+    data=bytearray()
+    while side:
+        for i,image in enumerate(maps):
+            stream=BytesIO()
+            image.save(stream,'DDS',pixel_format='DXT5')
+            raw=stream.getvalue()
+            if raw[84:88]!=b'DXT5' or len(raw)!=128+max(4,side)**2:
+                raise ValueError('Pillow needs DDS DXT5 encoding support to compile scans')
+            data.extend(raw[128:])
+            if side>1:
+                # Alpha is a scalar material channel. Filter it independently.
+                maps[i]=Image.merge('RGBA',tuple(c.reduce(2) for c in image.split()))
+        side//=2
+    return data
 
 
 def validate(cfg,design):
@@ -78,6 +116,15 @@ def validate(cfg,design):
         if not (0<a<b<c<=100 and 0<=s['depth_m']<=.08 and 0<=s['height_blend']<=1 and
                 2<=s['broad_repeat_m']<=256 and cfg.get('photo_relief',0)>0):
             raise ValueError('Stone relief requires a packed photograph and increasing ranges')
+    if 'scan' in cfg:
+        s=cfg['scan']
+        lo,hi=s['samples']
+        if not ('stone' in cfg and 'photo' in cfg and type(s['side'])==int and s['side'] in (1024,2048)
+                and 0<=s['saturation']<=1 and 0<s['gain']<=4 and 0<=s['normal_gain']<=2
+                and 0<s['near_m']<cfg['stone']['ranges_m'][1] and cfg['stone']['ranges_m'][2]<=s['fade_m']<s['end_m']<=300
+                and type(lo)==type(hi)==int and 2<=lo<=hi<=16
+                and 0<=s['snow_edge']<=1 and .02<=s['snow_feather']<=.5):
+            raise ValueError('Invalid scan resolution, fallback, shading or relief budget')
     stone=cfg['boulder']
     if not 6<=stone['spacing_m']<=128 or not 0<=stone['density']<=1:
         raise ValueError('Invalid debris spacing or density')
@@ -357,6 +404,14 @@ def bake(target,folder,design,bed,ids,safe):
     if 'stone' in cfg:
         s=cfg['stone']
         record('bed_optics',s['depth_m'],s['height_blend'],s['broad_repeat_m'],*s['ranges_m'])
+    if 'scan' in cfg:
+        s=cfg['scan']
+        record('bed_scan',s['side'],s['normal_gain'],s['near_m'],s['fade_m'],s['end_m'],
+               *s['samples'],s['snow_edge'],s['snow_feather'])
+        # Bound loading scratch space independently of texture resolution.
+        chain=pack_scan(folder,s)
+        for pos in range(0,len(chain),32768):
+            target.write(chain[pos:pos+32768].hex().encode('ascii')+b'\n')
     wall=None
     if (folder/"cliff.json").exists():
         if (folder/"habitats.json").exists():

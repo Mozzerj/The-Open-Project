@@ -18,7 +18,9 @@ def terrain_python(build):
     # Keep offline authoring dependencies out of the player and global Python.
     target = build / f"terrain-python-{sys.version_info.major}.{sys.version_info.minor}"
     env = dict(os.environ, PYTHONPATH=str(target), PYTHONUTF8="1")
-    if subprocess.call([sys.executable, "-c", "import numpy, scipy.ndimage, PIL.Image"],
+    if subprocess.call([sys.executable, "-c", "import numpy, scipy.ndimage, PIL.Image, io; "
+                        "b=io.BytesIO(); PIL.Image.new('RGBA',(4,4)).save(b,'DDS',pixel_format='DXT5'); "
+                        "assert b.getvalue()[84:88]==b'DXT5'"],
                        env=env, stderr=subprocess.DEVNULL):
         subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:",
                         "--target", str(target), "--upgrade", "numpy", "scipy", "Pillow"], check=True)

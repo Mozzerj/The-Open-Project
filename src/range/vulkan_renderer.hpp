@@ -40,7 +40,7 @@ class Renderer : public FrameCommands, private SurfaceData {
     unsigned meterVersion{};
     Image composite,menuDepth,menuText,frozen;
     bool baked{};
-    Image meterImage,foliage,shadow,terrain,blank,noise,curl,inventoryImage,cardImage,promptImage;
+    Image meterImage,foliage,shadow,terrain,stone,blank,noise,curl,inventoryImage,cardImage,promptImage;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
     Vec lastSun{},shadowEye{};
@@ -120,7 +120,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
         if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,joints ? joints : &opaque,&noise,&curl,&curl,&terrain,
-                                mode==18 ? &colour : pass==Pass::resolve ? &scene : &blank,forest ? &foliage : &terrain});
+                                mode==18 ? &colour : pass==Pass::resolve ? &scene : &blank,forest ? &foliage : &terrain,stone.view ? &stone : &terrain});
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
@@ -508,7 +508,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(!batch.count) continue;
             if(bindTrees) {
                 u.mode=mode;
-                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,&curl,&curl,&terrain,&blank,&foliage});
+                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,&curl,&curl,&terrain,&blank,&foliage,stone.view ? &stone : &terrain});
                 bindTrees=false;
             }
             std::array buffers={*trees.handle,*batch.poses.handle};
@@ -593,6 +593,10 @@ class Renderer : public FrameCommands, private SurfaceData {
         auto side=terrainSize(pixels.size()/4*3);
         terrain.create(host,rgba,side,side,Usage::eTransferSrc,terrainLayers(),std::bit_width(side));
         upload(terrain,pixels.data(),pixels.size());
+        if(auto bed=photoBed();bed && bed->scanSize && host.physical.getFeatures().textureCompressionBC) {
+            stone.create(host,Format::eBc3UnormBlock,bed->scanSize,bed->scanSize,{},2,std::bit_width(bed->scanSize));
+            upload(stone,bed->scan.data(),bed->scan.size(),true);
+        }
         if(forest) {
             auto maps=treePixels();
             foliage.create(host,rgba,treeSize,treeSize,{},treeLayers,treeLevels);
@@ -763,9 +767,12 @@ public:
         u.foliageSnow=f.lighting.foliageSnow();
         u.snowLift=f.marks && f.marks->area.map ? f.marks->area.map->winter : Vec{};
         if(auto bed=photoBed()) {
+            u.scanRange=stone.view ? bed->scanRange : Vec{};
+            u.scanSteps=bed->scanSteps;
+            u.scanSnow=bed->scanSnow;
             u.stoneProfile=bed->stone;
             u.stoneRanges=bed->ranges;
-        } else u.stoneProfile=u.stoneRanges={};
+        } else u.scanRange=u.scanSteps=u.scanSnow=u.stoneProfile=u.stoneRanges={};
         u.reliefDepth=assets().reliefDepth;
         u.wetLook=assets().wetLook;
         u.grainStrength=assets().grainStrength;

@@ -145,6 +145,7 @@ struct Device {
         vk::PhysicalDeviceFeatures diagnostics;
         diagnostics.pipelineStatisticsQuery=physical.getFeatures().pipelineStatisticsQuery;
         auto support=physical.getFeatures();
+        diagnostics.textureCompressionBC=support.textureCompressionBC;
         indirect=support.multiDrawIndirect && support.drawIndirectFirstInstance &&
                  bool(physical.getQueueFamilyProperties()[family].queueFlags & vk::QueueFlagBits::eCompute);
         diagnostics.multiDrawIndirect=diagnostics.drawIndirectFirstInstance=indirect;

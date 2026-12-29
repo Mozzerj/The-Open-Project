@@ -128,6 +128,10 @@ Provide six workspaces covering missions, worlds, assets, package management, si
 
 Expose autonomous, directed, strict, scripted and passive AI control. Tasks report progress, completion, blockage, recovery or failure with reasons. Creators can query roads, settlements, buildings, rooms and access, inspect knowledge and decision history and test repeatable scenarios. AI acts on what it can perceive or learn. Orders must never disappear silently.
 
+#### 4.7.1 Map editor
+
+[ME01](architecture/ME01.md) is the World workspace. Expose editable geological features and material presets through non-destructive layers. Support manual and automatic cliff selection, linked 2D and engine views, seasonal previews, diagnostic overlays and dependency-aware local compilation. Use the public compiler and retain the last valid build. Implementation follows the Fjell stage 110 review.
+
 ### 4.8 Dependencies, distribution and compatibility
 
 1. Declare required, optional, incompatible and recommended dependencies, including capabilities. Resolve deterministically. Require explicit precedence for conflicting edits and explain unresolved conflicts.
@@ -560,6 +564,8 @@ Geological worlds · 28 December 2026. Preserve Meridia. A second fictional nort
 [G03.3 and G03.4](results/g033.md) trial one connected cliff cut on Fjell. Author the fault and bedding in the public survey recipe. Gate replacement on sustained slope, share the margins with terrain and keep a fixed physical face across all visual levels. Review the result before generalising to additional mountainsides.
 
 [G03.5 and G03.6](results/g035.md) extend this one slope across terrain pages. Share the rock courses, continuous mineral masks and border normals with the neighbouring terrain. Bake retention, then drive seasonal cover from the mission weather on one survey. Limit relief work by view distance. Keep permanent contacts independent of visual snow thickness. Review the slope and hardware cost before expansion.
+
+[G03.7 and G03.8](results/g037.md) use optional joint networks for permanent geometry and compiled scanned materials for close views. Keep one physical surface independent of quality settings. Use bounded parallax, filtered distant materials and height-sensitive snow on the same survey. Gate rollout on review and measured performance.
 
 World authoring · 27 December 2026. Preserve Meridia’s geography and regenerate its detail through the same public tools and data as mods. Authors specify endpoints, optional intermediate points, road class and parameters. Support automatic terrain following and explicit alignments. Compose habitat, surface and regional erosion rules as editable layers. Bake expensive natural processes offline. Keep weather, wear and mission changes sparse and authoritative at runtime. Match the winter menu’s environmental quality in a playable kilometre from every direction before replacing its separate backdrop. Validate at fixed settings on the 8 GB minimum profile. See [implementation evidence](results/world-authoring.md).
 

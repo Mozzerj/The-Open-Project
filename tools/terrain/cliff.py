@@ -17,6 +17,13 @@ def validate_profile(cfg):
         not 0<=cfg['bend_m']<=.4*cfg['run_m'] or not 2<=cfg['trace_m']<=64 or
         not 1<=len(cfg['beds'])<=32):
         raise ValueError('Invalid traced fault dimensions or bedding')
+    if 'joints' in cfg:
+        j=cfg['joints']
+        lo,hi=j['split_m']
+        if not (.5<=lo<hi<=40 and 0<=j['lean']<=.5 and 0<=j['recess_m']<=2
+                and 0<=j['throw_m']<=1 and 0<=j['chip_m']<=.5 and
+                0<=j['warp_m']<=1 and 0<=j['wear']<=1 and 0<=j['scar_fraction']<=1):
+            raise ValueError('Invalid joint spacing, deformation or weathering')
     last=0
     for end,thickness,offset in cfg['beds']:
         if not last<end<=1 or not .25<=thickness<=10 or not -1<=offset<=1:
@@ -54,11 +61,30 @@ def chart(cfg,edges,trace=None):
                               (scale*ny/height,scale*nx/length))
         return field/max(.00001,field.std())
     grain=noise(.35)
-    depth=.29*noise(2.6)+.055*grain
     spacing=cfg['joint_spacing_m']
-    for centre in np.arange(spacing*.5,length,spacing):
-        slit=x-centre+rng.uniform(-.3,.3)*spacing+y*rng.uniform(-.13,.13)+.07*grain
-        depth-=rng.uniform(.34,.88)*np.maximum(0,1-abs(slit)/cfg['joint_width_m'])
+    joints=cfg.get('joints') if trace is not None else None
+    # The long breaks partition the wall. A common lean prevents crossing
+    # planes. Course-local splits below terminate at those breaks.
+    if joints:
+        breaks=np.arange(spacing*.5,length,spacing)
+        breaks+=rng.uniform(-.32,.32,len(breaks))*spacing
+        warp=joints['warp_m']*noise(2.5)
+        axis=x+joints['lean']*(y-height*.5)+.07*grain+warp
+        block=np.searchsorted(breaks,axis)
+        bounds=np.r_[-spacing-height*.5,breaks,length+spacing+height*.5]
+        start=bounds[block]
+        edge=np.minimum(axis-start,bounds[block+1]-axis)
+        # A broad intact patch can bridge multiple courses. Recesses
+        # and slumped sections are concentrated in the fractured zones.
+        fault=smooth(.55+.48*noise(3.8))
+        depth=.25*noise(3.2)+.04*grain
+        depth+=rng.uniform(-1,1,len(bounds))[block]*joints['throw_m']
+        depth-=joints['recess_m']*(.25+.75*fault)*np.maximum(0,1-edge/cfg['joint_width_m'])/cfg['depth_m']
+    else:
+        depth=.29*noise(2.6)+.055*grain
+        for centre in np.arange(spacing*.5,length,spacing):
+            slit=x-centre+rng.uniform(-.3,.3)*spacing+y*rng.uniform(-.13,.13)+.07*grain
+            depth-=rng.uniform(.34,.88)*np.maximum(0,1-abs(slit)/cfg['joint_width_m'])
     # Use actual elevations to keep beds continuous as the toe rises.
     nodes=np.arange(0,length+1,2)
     bottom=np.interp(x,nodes,edges[:,0])-edges[:,0].min()
@@ -68,6 +94,8 @@ def chart(cfg,edges,trace=None):
     if trace is not None:
         period=cfg['period_m']
         h=(bottom+(top-bottom)*y/height+edges[:,0].min()+phase(cfg,x+cfg['toe_m'][1])+.06*grain)%period
+    if joints:
+        h=(h+.65*warp+rng.uniform(-1,1,len(bounds))[block]*joints['throw_m'])%period
     last=0
     for end,thickness,offset in cfg['beds']:
         if not last<end<=1 or not .25<=thickness<=10 or abs(offset)>1:
@@ -76,6 +104,30 @@ def chart(cfg,edges,trace=None):
         while at<end*period:
             top=min(end*period,at+thickness*rng.uniform(.75,1.3))
             mask=((h>=at) | (at==0)) & ((h<top) | (top==height))
+            if joints:
+                # Tilt each slab independently. Clip short joints by course
+                # and vary the position of missing chips along the edges.
+                span=rng.uniform(*joints['split_m'])
+                if not mask.any():
+                    at=top
+                    continue
+                elevation=h[mask]-at
+                u=((axis[mask]-start[mask])+rng.uniform(-.45,.45)*elevation)/span+rng.random(len(bounds))[block[mask]]
+                stride=int(np.ptp(u))+3
+                index=block[mask]*stride+np.floor(u-u.min()).astype(int)
+                size=len(bounds)*stride
+                face=rng.uniform(-1,1,size)[index]*joints['throw_m']
+                face+=rng.uniform(-.13,.13,size)[index]*(u%1-.5)
+                scar=rng.random(size)[index]<joints['scar_fraction']
+                seam=np.minimum(u%1,1-u%1)*span
+                lip=np.minimum(elevation,top-at-elevation)
+                split=np.maximum(0,1-seam/(cfg['joint_width_m']*.58))
+                chip=np.maximum(0,1-np.minimum(edge[mask],lip)/cfg['joint_width_m'])
+                wear=joints['chip_m']*np.clip(.6+grain[mask],0,1)*chip
+                cut=joints['recess_m']*(.62*split+.42*np.exp(-lip*6)+scar)
+                depth[mask]+=offset*(.74+.61*fault[mask])+(.18+.82*fault[mask])*(face-cut-wear)/cfg['depth_m']
+                at=top
+                continue
             span=rng.uniform(1.6,4.6)
             u=(x+rng.random()*span+.08*y+.05*grain)/span
             blocks=rng.uniform(-.24,.24,int(u.max()-u.min())+3)
@@ -86,7 +138,13 @@ def chart(cfg,edges,trace=None):
     if last!=1:
         raise ValueError('Cliff beds must cover the entire face')
     sigma=cfg['smooth_m']
-    depth=gaussian_filter(depth,(sigma*ny/height,sigma*nx/length))
+    worn=gaussian_filter(depth,(sigma*ny/height,sigma*nx/length))
+    # Preserve the steps between courses while wearing softer edges.
+    if joints:
+        wear=joints['wear']*(1-.65*bands(cfg,h))
+        depth+=wear*(worn-depth)
+    else:
+        depth=worn
     taper=smooth(np.minimum(x,length-x)/6)*smooth(np.minimum(y,height-y)/2)
     # Keep even undercuts inside the owning cell. No hidden terrain behind them.
     t=y/height

@@ -14,6 +14,8 @@ using UInt = unsigned;
 #define RANGE_CALL
 #endif
 #define RANGE_FUNCTIONS(F) \
+ F(const Byte*,GetStringi,UInt,UInt) F(void,GetIntegerv,UInt,int*) \
+ F(void,CompressedTexImage3D,UInt,int,UInt,int,int,int,int,int,const void*) \
  F(const Byte*,GetString,UInt) F(UInt,GetError) \
  F(void,Viewport,int,int,int,int) F(void,Enable,UInt) F(void,Disable,UInt) \
  F(void,BlendFunc,UInt,UInt) F(void,DepthMask,Byte) \
@@ -281,7 +283,7 @@ class Renderer : private SurfaceData {
         CopyTexSubImage2D(texture,0,0,0,0,0,width,height);
         ActiveTexture(0x84C0);
     }
-    UInt treeMaps{},terrainMaps{};
+    UInt treeMaps{},terrainMaps{},stoneMaps{};
     void loadTrees() {
         auto pixels=treePixels();
         constexpr UInt target=0x8C1A;
@@ -309,6 +311,25 @@ class Renderer : private SurfaceData {
         TexParameteri(arrayTarget,0x2801,0x2703);
         TexParameteri(arrayTarget,0x2800,0x2601);
         GenerateMipmap(arrayTarget);
+        Uniform1i(GetUniformLocation(program,"stoneMaps"),9);
+        if(auto bed=photoBed();bed && bed->scanSize) {
+            int count=0;
+            GetIntegerv(0x821D,&count);
+            for(int i=0;i<count;++i) {
+                if(std::string_view(reinterpret_cast<const char*>(GetStringi(0x1F03,i)))!="GL_EXT_texture_compression_s3tc") continue;
+                ActiveTexture(0x84C9);
+                GenTextures(1,&stoneMaps);
+                BindTexture(arrayTarget,stoneMaps);
+                int offset=0,level=0;
+                for(int n=int(bed->scanSize);n;n/=2) {
+                    int bytes=2*std::max(16,n*n);
+                    CompressedTexImage3D(arrayTarget,level++,0x83F3,n,n,2,0,bytes,bed->scan.data()+offset);
+                    offset+=bytes;
+                }
+                TexParameteri(arrayTarget,0x2801,0x2703);
+                break;
+            }
+        }
         ActiveTexture(0x84C0);
     }
     UInt target{},radiance{},sceneDepth{};
@@ -541,6 +562,7 @@ public:
         DeleteTextures(1,&promptTexture);
         DeleteTextures(1,&sheet);
         DeleteTextures(1,&treeMaps);
+        DeleteTextures(1,&stoneMaps);
         DeleteTextures(1,&terrainMaps);
         DeleteTextures(1,&shadow);
         stream(nullptr);
@@ -611,6 +633,10 @@ public:
         Disable(0x8DB9); // The resolve performs sRGB encoding.
         ActiveTexture(0x84C6);
         BindTexture(0x8C1A,terrainMaps);
+        if(stoneMaps) {
+            ActiveTexture(0x84C9);
+            BindTexture(0x8C1A,stoneMaps);
+        }
         ActiveTexture(0x84C8);
         BindTexture(0x8C1A,treeMaps);
         ActiveTexture(0x84C1);
@@ -650,6 +676,12 @@ public:
         Vec stone=bed ? bed->stone : Vec{},ranges=bed ? bed->ranges : Vec{};
         Uniform3f(GetUniformLocation(program,"stoneProfile"),stone.x,stone.y,stone.z);
         Uniform3f(GetUniformLocation(program,"stoneRanges"),ranges.x,ranges.y,ranges.z);
+        Vec scan=bed && stoneMaps ? bed->scanRange : Vec{};
+        Uniform3f(GetUniformLocation(program,"scanRange"),scan.x,scan.y,scan.z);
+        if(bed && bed->scanSize) {
+            Uniform3f(GetUniformLocation(program,"scanSteps"),bed->scanSteps.x,bed->scanSteps.y,bed->scanSteps.z);
+            Uniform3f(GetUniformLocation(program,"scanSnow"),bed->scanSnow.x,bed->scanSnow.y,0);
+        }
         auto depth=assets().reliefDepth;
         Uniform3f(GetUniformLocation(program,"reliefDepth"),depth.x,depth.y,depth.z);
         Uniform1f(GetUniformLocation(program,"foliageSnow"),frame.lighting.foliageSnow());

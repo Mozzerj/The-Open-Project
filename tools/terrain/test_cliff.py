@@ -44,6 +44,16 @@ class CliffTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.bake(3)
 
+    def test_joint_profile(self):
+        self.cfg.update(version=2,length_m=52)
+        first=self.bake(3)
+        self.assertEqual(first,self.bake(3))
+        self.cfg['joints']['wear']=1
+        self.assertNotEqual(first,self.bake(3))
+        self.cfg['joints']['split_m']=[4,1]
+        with self.assertRaises(ValueError):
+            self.bake(3)
+
     def test_chart(self):
         record,=self.bake(8)
         self.assertEqual([record],self.bake(8))

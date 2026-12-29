@@ -43,6 +43,24 @@ class LocalBeds(unittest.TestCase):
         with self.assertRaises(ValueError):
             strata.validate(self.cfg,self.design)
 
+    def test_scanned_material(self):
+        scan=self.cfg['scan']
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for key in ('height','albedo','ao','normal','roughness'):
+                bad={**self.cfg,'scan':{**scan,key:'../unsupported.jpg'}}
+                (root/'strata.json').write_text(json.dumps(bad))
+                with self.assertRaises(ValueError):
+                    strata.inputs(root)
+        for key,value in [('samples',[4,32]),('end_m',20),('side',1000),('snow_edge',2)]:
+            bad={**self.cfg,'scan':{**scan,key:value}}
+            with self.assertRaises(ValueError):
+                strata.validate(bad,self.design)
+        packed=strata.pack_scan(self.folder,scan)
+        self.assertEqual(len(packed),sum(2*max(16,(scan['side']>>i)**2)
+                                         for i in range(scan['side'].bit_length())))
+        self.assertNotEqual(packed[:128],packed[scan['side']**2:scan['side']**2+128])
+
     def test_resource_paths(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)

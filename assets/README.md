@@ -111,3 +111,22 @@ the versions used. The derivatives are in docs/authoring/fjell.
   resized to 256 pixels square for rock.jpg and baked to a 128 pixel
   square terrain layer. Fjell v5 packs sharpened luminance and two derived
   gradients into this layer. No other source maps are included.
+
+### Fjell v8 close rock material
+
+The five original 1K JPEGs under docs/authoring/fjell are from
+[Rock Face](https://polyhaven.com/a/rock_face), photographed by Greg Zaal
+and processed by Dario Barresi. Retrieved 29 December 2026 under
+[CC0 1.0](https://polyhaven.com/license). Each input was verified against
+the publisher's file metadata. No attribution conditions. Build output
+desaturates and adjusts the albedo, packs OpenGL XY normals and AO with
+displacement and roughness into two BC3 layers, and includes filtered mips.
+The v5 photo remains available for distant or unsupported views.
+
+| Source file | SHA-256 |
+|---|---|
+| rock_face_AO.jpg | `eea694f92d0cb0658a07915707d2f1d0d34231b534483901a107824824d54d03` |
+| rock_face_Diffuse.jpg | `cce4b50517161264bdef196f5e247e328ca3739083cd6044ad3cc54d88cb82e2` |
+| rock_face_Displacement.jpg | `83a23e8bcdaf6e3cc29c202d2d64eb82b687bc8ecd56f21b1bf4847647e61b35` |
+| rock_face_Rough.jpg | `70ddfc5d7f292909d18ad56dbb1ff7c3a65809dc031854356c7a6978cb446219` |
+| rock_face_nor_gl.jpg | `e2682e1286c8b6aca7e01ba7b8fe1726cb6606042b9ee70d097aa67470d410ef` |

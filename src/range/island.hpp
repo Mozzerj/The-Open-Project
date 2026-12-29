@@ -136,6 +136,7 @@ struct Plan {
                 continue;
             }
             if(type=="bed_hold") {ground.snowTile(row,half);continue;}
+            if(type=="bed_scan") {ground.bedScan(row,in);continue;}
             if(type=="bed_optics") {
                 auto& s=ground.stone;
                 auto& d=ground.ranges;
