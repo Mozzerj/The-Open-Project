@@ -2144,7 +2144,7 @@ terrain and test with a fresh mission before using old saves.
 
 ### Cliff formations
 
-Copy [Fjell's formations.json](authoring/fjell/formations.json) into a geological
+Copy [the historical formations fixture](../tools/terrain/fixtures/formations.json) into a geological
 map source folder. Use the same build_world.py command as for historical
 erosion. The compiler reads the final bed and rock survey. Loose material
 from erosion.json is optional. Omit formations.json for a bare surface.
@@ -2184,8 +2184,17 @@ these records. Rebuild map caches with this version before use.
 
 ### Local differential erosion
 
+For regional refinement use regional_bed and the refinement object in the example.
+The grade pair selects 4 m and 2 m detail by rise over run. Set passes for
+erosion and transport for sediment movement. Set cut_m and quantum_m in metres.
+Shelter and snow_breakup control local retention. Use automatic.connected and
+sustain_m in [cliff.json](authoring/fjell/cliff.json) to trace sustained faces.
+Vary the seed in fractures for reproducible variation. Rebuild after edits.
+The packed World 2B recipe has a 256 MiB relief payload budget. Raise grade
+thresholds to reduce coverage if exceeded. Older World 2 maps remain readable.
+
 See [Fjell's editable example](authoring/fjell/strata.json). Add a version 1
-strata.json beside formations.json in a geological world. The ordinary
+strata.json in a geological world. The older formations.json is optional. The ordinary
 world build tracks the recipe, local mesh and optional JPG or PNG. Keep
 both filenames in this folder. Removing the recipe restores the ordinary
 formation pass. No runtime filename, package ID or mission selects this path.
@@ -2204,7 +2213,7 @@ formation pass. No runtime filename, package ID or mission selects this path.
 4. Choose existing ground columns for exposed stone and loose debris.
    The optional photo replaces the fallback texture on the face. Set tint,
    repeat_m and shade. The boulder has separate texture, tint and scale.
-   Its [JSON mesh](authoring/fjell/boulder.json) has two indexed triangle
+   Its [JSON mesh](../tools/terrain/fixtures/boulder.json) has two indexed triangle
    levels with X/Z in −1..1 and Y in 0..1. Match the convex ring and taper
    to the scan. The ring determines contact even when a cheaper mesh is drawn.
 

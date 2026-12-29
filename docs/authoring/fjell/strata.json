@@ -1,5 +1,7 @@
 {
   "version":1, "regional_bed":true, "centre_km":[19.20,17.26], "radius_m":288, "fade_m":103,
+  "refinement":{"grade":[0.58,1.05],"passes":5,"transport":2,"quantum_m":0.07,
+                "cut_m":8,"shelter":0.37,"snow_breakup":0.55},
   "strike_deg":54, "dip_deg":24, "period_m":168, "fold_m":17, "slip_m":19,
   "fractures":{"seed":493, "variation":0.94, "collapse":0.32, "outcrop_density":0,
     "fine_fraction":0.035, "fine_m":0.27},
@@ -16,8 +18,5 @@
           "saturation":0.16,"gain":1.55,"normal_gain":0.85,"near_m":5,"fade_m":50,"end_m":95,
           "samples":[5,12],"snow_edge":0.48,"snow_feather":0.16},
   "stone":{"depth_m":0.038,"ranges_m":[8,20,40],"height_blend":0.78,"broad_repeat_m":37},
-  "photo":"rock.jpg","photo_relief":2.6,"texture":7, "repeat_m":4.5, "tint":"73777b", "shade":0.47, "bed_column":"C", "debris_column":"S",
-  "boulder":{"mesh":"boulder.json","size_m":[0.65,4.8],"spacing_m":12,
-    "density":0,"taper":0.64,"tint":"aca8a4","texture":7,"scale_m":3.8,
-    "ring":[[-1,0],[-0.65,-0.72],[0.22,-1],[0.86,-0.52],[1,0.29],[0.41,0.94],[-0.47,0.91]]}
+  "photo":"rock.jpg","photo_relief":2.6,"texture":7, "repeat_m":4.5, "tint":"73777b", "shade":0.47, "bed_column":"C", "debris_column":"S"
 }

@@ -65,14 +65,14 @@ class LocalBeds(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d)
             for unsafe in ['../outside.json','C:\\other.json','sub/file.json']:
-                self.cfg['boulder']['mesh']=unsafe
+                self.cfg['boulder']={'mesh':unsafe}
                 (root/'strata.json').write_text(json.dumps(self.cfg))
                 with self.assertRaises(ValueError):
                     strata.inputs(root)
 
     def test_mesh(self):
         result=[]
-        strata.skin(self.folder/self.cfg['boulder']['mesh'],lambda *row:result.append(row))
+        strata.skin(Path(__file__).parent/'fixtures/boulder.json',lambda *row:result.append(row))
         self.assertEqual(len(result),2)
         self.assertGreater(result[0][3],result[1][3])
         bad={'vertices':[[0,0,0],[1,0,0],[0,0,1]],'indices':[0,1,3]}

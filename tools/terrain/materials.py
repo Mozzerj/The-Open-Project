@@ -153,6 +153,10 @@ def export(folder, survey, out):
         raise ValueError('Expected a local .map filename')
     with (out/name).open('wb') as target:
         with (survey/'survey.map').open('rb') as source:
+            if (folder/'strata.json').exists() and 'refinement' in json.loads((folder/'strata.json').read_text(encoding='utf8')):
+                if source.readline().strip()!=b'World 2':
+                    raise ValueError('Binary terrain needs a World 2 survey')
+                target.write(b'World 2B\n')
             shutil.copyfileobj(source, target)
         target.write(b'\n')
         for key, params in rules['columns'].items():
@@ -165,7 +169,7 @@ def export(folder, survey, out):
         write_water(target, water)
         if (folder/'layers.json').is_file():
             layers.eroded_tiles(target,folder,bed,water)
-        corridors = [] if (folder/'formations.json').is_file() else None
+        corridors = [] if any((folder/name).is_file() for name in ('formations.json','strata.json')) else None
         if (folder/'routes.json').is_file():
             import roads
             roads.write(target, folder, bed, water, spacing, corridors)

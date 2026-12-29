@@ -680,7 +680,7 @@ public:
         Uniform3f(GetUniformLocation(program,"scanRange"),scan.x,scan.y,scan.z);
         if(bed && bed->scanSize) {
             Uniform3f(GetUniformLocation(program,"scanSteps"),bed->scanSteps.x,bed->scanSteps.y,bed->scanSteps.z);
-            Uniform3f(GetUniformLocation(program,"scanSnow"),bed->scanSnow.x,bed->scanSnow.y,0);
+            Uniform3f(GetUniformLocation(program,"scanSnow"),bed->scanSnow.x,bed->scanSnow.y,bed->scanSnow.z);
         }
         auto depth=assets().reliefDepth;
         Uniform3f(GetUniformLocation(program,"reliefDepth"),depth.x,depth.y,depth.z);

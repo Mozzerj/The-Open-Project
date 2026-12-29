@@ -15,10 +15,12 @@ def inputs(folder):
     if not name.exists():
         return []
     cfg=json.loads(name.read_text(encoding='utf8'))
-    mesh=cfg['boulder']['mesh']
-    if not mesh.endswith('.json') or Path(mesh).name!=mesh or '\\' in mesh or ':' in mesh:
-        raise ValueError('Supply a local stone mesh filename')
-    result=[name,folder/mesh,Path(__file__)]
+    result=[name,Path(__file__)]
+    if 'boulder' in cfg:
+        mesh=cfg['boulder']['mesh']
+        if not mesh.endswith('.json') or Path(mesh).name!=mesh or '\\' in mesh or ':' in mesh:
+            raise ValueError('Supply a local stone mesh filename')
+        result.append(folder/mesh)
     if 'photo' in cfg:
         photo=cfg['photo']
         if not photo.endswith(('.jpg','.png')) or Path(photo).name!=photo or '\\' in photo or ':' in photo:
@@ -127,6 +129,8 @@ def validate(cfg,design):
                 and type(lo)==type(hi)==int and 2<=lo<=hi<=16
                 and 0<=s['snow_edge']<=1 and .02<=s['snow_feather']<=.5):
             raise ValueError('Invalid scan resolution, fallback, shading or relief budget')
+    if 'boulder' not in cfg:
+        return
     stone=cfg['boulder']
     if not 6<=stone['spacing_m']<=128 or not 0<=stone['density']<=1:
         raise ValueError('Invalid debris spacing or density')
@@ -188,7 +192,7 @@ def faults(cfg,x,z,u,v):
 def scree(base,loose,weight,cfg):
     """Eight-way steepest descent with a diagonal travel cost. Route
     simultaneous transfers only between eligible cells, without wrapping."""
-    limit=2*math.tan(math.radians(cfg['talus_deg']))
+    limit=cfg.get('sample_m',2)*math.tan(math.radians(cfg['talus_deg']))
     valid=weight>0
     valid[[0,-1],:]=False
     valid[:,[0,-1]]=False
@@ -238,7 +242,7 @@ def carve(cfg,x,z,h,rock,paint,weight,profile=None):
         variation=f['variation']
         continuity=smooth(.62+variation*(large-.55*minor))
         matrix=np.clip(rock+.25*broken+.13*minor,0,1)
-    dz,dx=np.gradient(h,2)
+    dz,dx=np.gradient(h,cfg.get('sample_m',2))
     grade=np.hypot(dx,dz)
     ice=math.radians(cfg['ice_bearing_deg'])
     lee=np.clip((dz*math.cos(ice)-dx*math.sin(ice))/(grade+.01),-1,1)
@@ -295,7 +299,7 @@ def carve(cfg,x,z,h,rock,paint,weight,profile=None):
     # transfers avoid directional bias from processing the grid in row order.
     base=h-cut
     loose=cut*cfg['debris_fraction']
-    limit=2*math.tan(math.radians(cfg['talus_deg']))
+    limit=cfg.get('sample_m',2)*math.tan(math.radians(cfg['talus_deg']))
     for _ in range(cfg['transport_steps']):
         surface=base+loose
         low=nd.minimum_filter(surface,footprint=[[0,1,0],[1,1,1],[0,1,0]],mode='nearest')
@@ -350,10 +354,15 @@ def page_errors(record,origin,height,changed,centre=None):
                        math.ceil(error*100)/100,math.floor(fine.min())-1,math.ceil(fine.max())+1)
 
 
-def bake(target,folder,design,bed,ids,safe,sediment=0):
-    recipe,mesh,_,*photo=inputs(folder)
+def bake(target,folder,design,bed,ids,safe,sediment=0,cache=None):
+    recipe=inputs(folder)[0]
     cfg=json.loads(recipe.read_text(encoding='utf8'))
     validate(cfg,design)
+    if 'refinement' in cfg:
+        import relief as region_tools
+        region_tools.validate(cfg,design)
+        if (folder/'habitats.json').exists():
+            raise ValueError('Refinement requires plain ground')
     step=design['step']
     centre=np.array(cfg['centre_km'])*1000
     radius=cfg['radius_m']
@@ -378,6 +387,11 @@ def bake(target,folder,design,bed,ids,safe,sediment=0):
         if settings['version']==2:
             import cliff
             cliff.validate_profile(settings)
+            auto=settings.get('automatic',{})
+            if not isinstance(auto,dict) or type(auto.get('connected',False))!=bool:
+                raise ValueError('Expected automatic settings and boolean connected')
+            if auto.get('connected') and ('refinement' not in cfg or set(auto)!={'sustain_m','connected','rows'}):
+                raise ValueError('Connected cliffs require refinement, sustain_m and rows')
             if 'automatic' in settings and not cfg.get('regional_bed'):
                 raise ValueError('Automatic faces require regional_bed')
             profile=settings
@@ -388,9 +402,10 @@ def bake(target,folder,design,bed,ids,safe,sediment=0):
     def record(*args):
         target.write((' '.join(map(str,args))+'\n').encode('ascii'))
     record('bed_material',cfg['texture'],cfg['repeat_m'],int(cfg['tint'],16),cfg['bed_column'],cfg['debris_column'])
-    if photo:
+    mesh=folder/cfg['boulder']['mesh'] if 'boulder' in cfg else None
+    if 'photo' in cfg:
         from PIL import Image
-        with Image.open(photo[0]) as image:
+        with Image.open(folder/cfg['photo']) as image:
             if max(image.size)>4096:
                 raise ValueError('Supply a rock photo up to 4096 px')
             pixels=image.convert('RGB').resize((128,128),Image.Resampling.LANCZOS)
@@ -482,9 +497,16 @@ def bake(target,folder,design,bed,ids,safe,sediment=0):
         for k,channel in enumerate((exposure,debris,shade)):
             channel+=(1-weight)*(field(regional[:,:,k])-33)/89
         snow=np.clip(snow.astype('f')+(1-weight)*(field(regional[:,:,3])-78),33,121).round().astype('uint8')
+    fine_pages={}
+    if 'refinement' in cfg:
+        fine_pages=region_tools.bake(target,cache,cfg,bed,np.clip(hardness[ids]+paint,0,1),
+                               sediment,safe,regional,start,stop)
     if profile and 'automatic' in profile:
         import mountains
-        mountains.walls(record,profile,bed,safe,step,start,stop)
+        if profile['automatic'].get('connected'):
+            mountains.connected(target,profile,bed,safe,start,stop,fine_pages,cfg['refinement']['quantum_m'])
+        else:
+            mountains.walls(record,profile,bed,safe,step,start,stop)
     # Two base-90 digits for signed centimetres and three normalised masks.
     detail=None
     centre=None
@@ -529,4 +551,7 @@ def bake(target,folder,design,bed,ids,safe,sediment=0):
     edges=nd.map_coordinates(bed,np.mgrid[start[1]:stop[1]+2:2,start[0]:stop[0]+2:2]/step,
                              order=1,mode='nearest',output=np.float32)
     page_errors(record,start,edges+np.pad(cm*.01,((0,1),(0,1))),cm!=0,centre)
+    if fine_pages:
+        import terrain_error
+        terrain_error.write(record,bed,fine_pages,cfg['refinement']['quantum_m'],start,stop,cm*.01)
     return cfg,mesh,weight,loose,active,x,z,h+cm*.01

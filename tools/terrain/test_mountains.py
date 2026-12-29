@@ -10,6 +10,7 @@ class Mountains(unittest.TestCase):
     def setUp(self):
         folder=Path(__file__).resolve().parents[2]/'docs/authoring/fjell'
         self.cfg=json.loads((folder/'cliff.json').read_text())
+        self.cfg['automatic']={'sustain_m':12}
         self.material=json.loads((folder/'strata.json').read_text())
         self.z,self.x=np.mgrid[:3,:3].astype('f')*16
         self.safe=np.ones_like(self.x,bool)

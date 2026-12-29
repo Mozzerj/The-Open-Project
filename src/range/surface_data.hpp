@@ -966,7 +966,9 @@ struct SurfaceData {
             };
             add(a,top,left); add(b,top,right); add(c,bottom,right); add(d,bottom,left);
         }
-        for(auto& v:staging) if(v.source.material>=20 && v.source.material<32 && v.normal.y>0) {
+        // Vertical LOD skirts share their upper bank's horizontal coordinates.
+        // Give them the same normal so visible slivers retain the snow cover.
+        for(auto& v:staging) if(v.source.material>=20 && v.source.material<32 && v.normal.y>=0) {
             Vec s=corner(v.source.pos);
             if(s.y!=0) v.normal=infantry::unit({s.x,std::abs(s.y),s.z});
         }
@@ -1009,8 +1011,21 @@ struct SurfaceData {
                 v.pattern.y=s ? float((s[2]-33)*16384+(s[3]-33)*128+s[4]-33) : 0.f;
                 if(!s && !map.region.empty()) {
                     float x=v.pos.x+map.originX,z=v.pos.z+map.originZ;
-                    v.pattern.y=std::round(map.field(x,z,0))*16384+std::round(map.field(x,z,1))*128+
-                                std::round(map.field(x,z,2));
+                    auto sample=map.blend(x,z);
+                    auto field=[&](int channel) {
+                        return std::round(sample.sample([&](int i){return float(map.region[4*i+channel]-33);}));
+                    };
+                    float exposure=field(0);
+                    v.pattern.y=exposure*16384+field(1)*128+field(2);
+                    if(map.pages.side && vertex.normal.y>0 && exposure>0) {
+                        auto q=map.pages.at(int(x)+map.half,int(z)+map.half);
+                        if(q) {
+                            float dx=q[2]-128,dz=q[3]-128;
+                            Vec n=infantry::unit({dx,std::max(1.f,110-std::abs(dx)-std::abs(dz)),dz});
+                            float weight=(exposure/89.f)*std::min(.8f,key.width/160.f);
+                            vertex.normal=infantry::unit(vertex.normal*(1-weight)+n*weight);
+                        }
+                    }
                 }
                 if(face) bankNormal(vertex.normal,v.pos,map,*face);
                 v.pattern.z=-1-map.bedTint;

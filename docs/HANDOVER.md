@@ -1,5 +1,7 @@
 # Development handover · 29 December 2026
 
+**G04–G09** · [Fjell v10 evidence and open limits](results/g04-g09.md). Rebuild through the normal package tools. Official and renamed community bakes match. Six wide captures cost 0.2% more triangles overall. Check the pass, distant snow, ledge repetition and mixed-resolution joins in motion on Windows Vulkan. Profile packed page residency and ground lookups before raising detail again. Keep the 288 m study for comparison.
+
 **G03.9** · [Fjell v9](results/g039.md) covers the survey with seasonal rock and 698 generated faces plus the original wall. Six wider views submit 20.6% fewer triangles combined. Close geometry and storage increase. Check repeated bands, angular edges, terrain seams in motion and Vulkan upload cost in the regular batch. ME01 remains separate.
 
 **G03.7 and G03.8** · [Fjell v8](results/g037.md) reaches the stage 110 review with matching settled geometry counts and new scanned materials. Review the stepped toe, shelf coverage and fracture pattern. Windows Vulkan timings remain open. The [map editor](architecture/ME01.md) has its own scope for 111–170 and awaits the visual checkpoint.

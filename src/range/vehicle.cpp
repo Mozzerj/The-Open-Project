@@ -269,7 +269,7 @@ struct RigidWorld {
     void follow(const Terrain& surface,VehiclePhysics& fleet) {
         if(!surface.streamed) return;
         auto* rocks=surface.surveyBed ? surface.surveyBed->rocks.get() : nullptr;
-        bool procedural=rocks || (surface.landmarks && surface.landmarks->stream);
+        bool procedural=(surface.surveyBed && surface.surveyBed->pagedBed) || rocks || (surface.landmarks && surface.landmarks->stream);
         bool fine=surface.soil && surface.soil->regional();
         if(fine) activity(surface,fleet);
         auto& required=nearCells.beginUse();

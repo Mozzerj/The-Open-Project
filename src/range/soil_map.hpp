@@ -4,6 +4,7 @@
 #pragma once
 #include "bindings.hpp"
 #include "cliff.hpp"
+#include "relief.hpp"
 #include "road_network.hpp"
 #include <algorithm>
 #include <array>
@@ -104,6 +105,7 @@ struct SoilMap {
         auto w=pageFace(int(std::floor(x)),int(std::floor(z)));
         return w && w->contains(x,z) ? w : nullptr;
     }
+    Relief pages;
     std::string region;
     void readRegion(std::istream& row,std::istream& in) {
         int n;
@@ -149,7 +151,7 @@ struct SoilMap {
         BedLevel b{};
         std::string extra;
         RockField::require(bedStyle && row>>x>>z>>w>>b.error>>b.low>>b.high && !(row>>extra) &&
-            (w==64 || w==128 || w==256) && x>=0 && z>=0 && x<=2*extent-w && z<=2*extent-w &&
+            (w>=64 && w<=4096 && (w&(w-1))==0) && x>=0 && z>=0 && x<=2*extent-w && z<=2*extent-w &&
             x%w==0 && z%w==0 && b.error>=0 && b.error<=1e5f && b.low>=-1e5f && b.high<=1e5f &&
             b.low<=b.high && bedLevels.emplace(std::tuple{x,z,w},b).second);
     }
@@ -172,7 +174,9 @@ struct SoilMap {
         return it->second.data()+3*((z%256/2)*128+x%256/2);
     }
     float centreCut(int x,int z) const {
-        if(bedDetails.empty() || !habitats.empty() || !pagedBed) return 0;
+        if(!habitats.empty() || !pagedBed) return 0;
+        if(pages.side) if(auto p=pages.fine(x+originX+half,z+originZ+half)) return (int(p[4])-128)*.01f;
+        if(bedDetails.empty()) return 0;
         auto p=detailAt(x,z);
         return p ? .01f*(p[0]-77) : 0;
     }
@@ -200,6 +204,7 @@ struct SoilMap {
         if(x<0 || z<0 || x>=2*half || z>=2*half) return 1;
         auto it=snowTiles.find(z/256*1024+x/256);
         if(it!=snowTiles.end()) return (it->second[(z%256/2)*128+x%256/2]-33)/45.f;
+        if(pages.side) if(auto p=pages.at(x,z)) return p[1]/90.f;
         return region.empty() ? 1.f : field(x-half,z-half,3)/45.f;
     }
     float hold(float x,float z) const {
@@ -288,7 +293,7 @@ struct SoilMap {
         return it->second.data()+5*((z%256/2)*128+x%256/2);
     }
     float erosionAt(int x,int z) const {
-        float local=0;
+        float local=pages.side ? pages.delta(x+half,z+half) : 0.f;
         if(auto p=bedSample(x,z)) local=.01f*((p[0]-33)*90+p[1]-33-4000);
         x+=half; z+=half;
         if(erosion.empty() || x<0 || z<0 || x>=2*half || z>=2*half) return local;

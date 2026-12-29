@@ -26,7 +26,7 @@ struct Meridia {
             fit(w);
             auto& c=bed.cliff;
             if(w->x%2 || w->z%2 || key!=SoilMap::faceKey(w->x,w->z) ||
-               key!=SoilMap::faceKey(w->x+w->width(),w->z+w->depth()) ||
+               key!=SoilMap::faceKey(w->x+w->width()-1,w->z+w->depth()-1) ||
                (c && (c->x-w->x<32 && w->x-c->x<32 && w->z<c->z+c->length+32 && c->z<w->z+32)))
                 throw std::runtime_error("Fault page overlaps another cut or crosses a page boundary");
         }

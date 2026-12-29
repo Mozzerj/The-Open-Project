@@ -50,9 +50,16 @@ struct Line { Point a,b; bool river; };
 struct Lake { Point centre,radius; };
 // A content revision for caches and LAN compatibility. Normalise CRLF
 // so the same authored text works across Windows and Linux.
-inline std::uint64_t revisionOf(std::istream& in) {
+inline std::uint64_t revisionOf(std::istream& in,bool binary=false) {
     std::uint64_t revision=14695981039346656037ull;
-    for(char c;in.get(c);) if(c!='\r') revision=(revision^static_cast<unsigned char>(c))*1099511628211ull;
+    // Hash packed surveys verbatim, including bytes equal to CR.
+    std::array<char,16384> block;
+    while(in) {
+        in.read(block.data(),block.size());
+        auto count=in.gcount();
+        for(int i=0;i<count;++i) if(binary || block[i]!='\r')
+            revision=(revision^static_cast<unsigned char>(block[i]))*1099511628211ull;
+    }
     return revision;
 }
 struct Cover {
@@ -90,16 +97,19 @@ struct Plan {
     bool forestry=true;
     std::vector<float> grid;
     explicit Plan(const std::string& file=assets().survey) {
-        std::ifstream in(file);
-        if(!in) in.open("../"+file);
+        std::ifstream in(file,std::ios::binary);
+        if(!in) in.open("../"+file,std::ios::binary);
         if(!in) throw std::runtime_error("Missing survey "+file);
-        revision=revisionOf(in);
-        in.clear();
-        in.seekg(0);
         std::string line;
         std::getline(in,line);
         if(!line.empty() && line.back()=='\r') line.pop_back();
-        if(!in || (line!="World 2" && line!="Meridia 1")) throw std::runtime_error("Missing or incompatible world survey");
+        bool binary=line=="World 2B";
+        if(!in || (!binary && line!="World 2" && line!="Meridia 1")) throw std::runtime_error("Missing or incompatible world survey");
+        auto body=in.tellg();
+        in.seekg(0);
+        revision=revisionOf(in,binary);
+        in.clear();
+        in.seekg(body);
         bool focus=false,legacy=line=="Meridia 1",sized=legacy;
         if(legacy) outliers={{-14300,-5500},{-10900,-10900},{-12300,-8850},
             {-3900,-14700},{9300,-11700},{14600,2800},{14200,3650},
@@ -128,10 +138,13 @@ struct Plan {
                 ground.cliff=std::make_shared<Cliff>(row,half,type=="escarpment");
                 continue;
             }
+            if(!binary && (type=="bed_pages" || type=="bed_strip"))
+                throw std::runtime_error("Packed relief requires World 2B");
+            if(type=="bed_pages") {ground.pages.read(row,in,half);continue;}
             if(type=="bed_region") {ground.readRegion(row,in);continue;}
-            if(type=="bed_face") {
+            if(type=="bed_face" || type=="bed_strip") {
                 RockField::require(!ground.region.empty());
-                auto w=std::make_shared<Cliff>(row,half,true,true);
+                auto w=std::make_shared<Cliff>(row,half,true,true,type=="bed_strip" ? &in : nullptr);
                 auto key=SoilMap::faceKey(w->x-origin.x,w->z-origin.z);
                 if(!ground.faces.emplace(key,w).second) throw std::runtime_error("Overlapping fault pages");
                 continue;
@@ -269,7 +282,10 @@ struct Plan {
             if(row>>name) throw std::runtime_error("Extra map data: "+line);
         }
         if(!focus || std::max(std::abs(origin.x),std::abs(origin.z))>half-512) throw std::runtime_error("Missing map origin");
-        ground.pagedBed=!forestry && ground.rocks;
+        if(ground.pages.side && (forestry || ground.region.empty() || !ground.habitats.empty()))
+            throw std::runtime_error("Relief pages require plain seasonal rock");
+        if(ground.pages.side && ground.scanSize) ground.scanSnow.z=ground.stone.y;
+        ground.pagedBed=!forestry && (ground.rocks || ground.bedStyle);
         ground.half=half;
         ground.originX=origin.x;
         ground.originZ=origin.z;

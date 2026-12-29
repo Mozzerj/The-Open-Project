@@ -48,11 +48,10 @@ def compile_world(folder, out, cache, env=None):
     if (folder/'cliff.json').exists() and not (folder/'strata.json').exists():
         raise ValueError('Cliff requires strata.json')
     if (folder/'strata.json').exists():
-        if not (folder/'formations.json').exists():
-            raise ValueError('Strata need a formation recipe')
+        files.append(TOOLS/'formations.py')
         import strata
         files.extend(strata.inputs(folder))
-        files.append(TOOLS/'mountains.py')
+        files.extend([TOOLS/'mountains.py',TOOLS/'relief.py',TOOLS/'terrain_error.py'])
         if (folder/"cliff.json").exists():
             files.extend([folder/"cliff.json",Path(__file__).with_name("cliff.py")])
     key = digest(files,[name,base])

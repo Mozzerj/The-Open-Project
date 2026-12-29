@@ -6,6 +6,14 @@
 #include <iostream>
 using namespace top::range;
 int main(int argc,char** argv) {
+    // Truncated and duplicate records must fail before a page is visible.
+    for(int count:{1,2}) {
+        std::istringstream header(std::to_string(count)+" "+std::to_string(256*count)+" 0.07");
+        std::istringstream in(std::string(count==1 ? 259 : 520,0));
+        bool rejected=false;
+        try { Relief{}.read(header,in,1024); } catch(const std::runtime_error&) { rejected=true; }
+        assert(rejected);
+    }
     // A sparse tile adds signed centimetres only inside its bounds.
     SoilMap ground;
     ground.half=256;
@@ -141,7 +149,7 @@ int main(int argc,char** argv) {
             }
             assert(seen);
         }
-        assert(view.rocks && (!view.rocks->cells.empty() || !bed.region.empty()));
+        assert(view.rocks || (bed.pagedBed && !bed.region.empty()));
         size_t count=0,capacity=0;
         auto terrain=island::surface();
         if(auto& w=bed.cliff) {
@@ -233,7 +241,7 @@ int main(int argc,char** argv) {
                 break;
             }
         }
-        for(auto& c:view.rocks->cells) {
+        if(view.rocks) for(auto& c:view.rocks->cells) {
             capacity+=c.blocks.capacity()*sizeof(RockBlock);
             for(auto& rock:c.blocks) {
                 ++count;
@@ -256,7 +264,28 @@ int main(int argc,char** argv) {
                 }
             }
         }
-        std::cout<<count<<" instances, "<<view.rocks->cells.size()<<" occupied cells, "<<capacity<<" block bytes\n";
+        std::cout<<count<<" instances, "<<(view.rocks ? view.rocks->cells.size() : 0)<<" occupied cells, "<<capacity<<" block bytes\n";
+        // Bare seasonal maps have no legacy placement pass. Check the
+        // public packed samples instead of calling through an absent field.
+        if(!view.rocks) {
+            assert(bed.pages.side && !count);
+            int refined=0,centres=0;
+            for(int j=0;j<bed.pages.side;++j) for(int i=0;i<bed.pages.side;++i) {
+                if(!bed.pages.fine(i*32,j*32)) continue;
+                ++refined;
+                int x=i*32-bed.half-bed.originX,z=j*32-bed.half-bed.originZ;
+                if(bed.pageFace(x,z)) continue;
+                for(int v=z;v<z+32;v+=2) for(int u=x;u<x+32;u+=2) {
+                    auto cut=bed.centreCut(u,v);
+                    if(!cut) continue;
+                    ++centres;
+                    float h=.5f*(terrain.node(u,v)+terrain.node(u+2,v+2))+cut;
+                    assert(std::abs(terrain.ground(u+1,v+1)-h)<.001f);
+                }
+            }
+            std::cout<<refined<<" fine pages, "<<centres<<" centres, "<<bed.bedLevels.size()<<" bounds\n";
+            continue;
+        }
         std::vector<double> times;
         int maxTriangles=0,maxCalls=0,maxBytes=0,lenses=0;
         for(int frame=0;frame<390;++frame) {

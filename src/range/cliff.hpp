@@ -38,14 +38,15 @@ struct Cliff {
     std::vector<float> toe,crest;
 
     std::array<std::vector<float>,2> ends;
-    Cliff(std::istream& input,int half,bool traced=false,bool page=false) : singlePage(page) {
+    Cliff(std::istream& input,int half,bool traced=false,bool page=false,std::istream* binary=nullptr) : singlePage(page) {
         auto check=[](bool ok){if(!ok) throw std::runtime_error("Invalid World 2 cliff");};
         if(page) check(input>>turn && turn>=0 && turn<4);
         if(traced) check(input>>run && (run==4 || run==8 || run==16));
         check(input>>x>>z>>length>>segments>>rows>>closeRange>>middleRange &&
               x>0 && x<2*half && z>0 && z<2*half && x%2==0 && z%2==0 &&
               length>=4 && length%2==0 && length<=256 && z+depth()<2*half &&
-              x%32>=2 && x%32<=30-width() && (!page || (z%32>=2 && z%32<=30-depth())) &&
+              (binary ? (x%32+width()<=32 && z%32+depth()<=32) :
+               (x%32>=2 && x%32<=30-width() && (!page || (z%32>=2 && z%32<=30-depth())))) &&
               (traced || (z%32>=2 && length<=30-z%32)) &&
               (segments==8 || segments==16 || segments==32) && rows>=16 && rows<=256 && rows%8==0 &&
               closeRange>0 && closeRange<middleRange && middleRange<=2000);
@@ -55,9 +56,16 @@ struct Cliff {
         mm.resize((columns+1)*(rows+1));
         for(int j=0;j<=rows;++j) for(int i=0;i<=columns;++i) {
             auto& d=mm[j*(columns+1)+i];
-            check(input>>d && std::abs(d)<=run*1000 && run*1000*j>=d*rows && run*1000*(j-rows)<=d*rows &&
+            if(binary) {
+                unsigned char b[2];
+                check(bool(binary->read(reinterpret_cast<char*>(b),2)));
+                int raw=b[0]+256*b[1];
+                d=short(raw>=32768 ? raw-65536 : raw);
+            } else check(bool(input>>d));
+            check(std::abs(d)<=run*1000 && run*1000*j>=d*rows && run*1000*(j-rows)<=d*rows &&
                   (!d || (i && i<columns && j && j<rows)));
         }
+        if(binary) check(binary->get()=='\n');
         // Scan down once. A nearer lip higher up blocks falling snow.
         sky.resize(mm.size());
         for(int i=0;i<=columns;++i) {

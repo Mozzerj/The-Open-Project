@@ -66,7 +66,9 @@ inline auto children(PatchKey p) {
 // Only visual lattice samples go to disk. Physics always uses the source.
 struct Lattice {
     float y[patchSide+1][patchSide+1]{};
-    const SoilMap::BedLevel* level{};
+    // Root lattices persist across processes. Store measured bounds by
+    // value so a warm load cannot reuse an address from another session.
+    float low{1},high{0};
     float error{};
     unsigned char finish[patchSide][patchSide]{};
 };
@@ -90,9 +92,13 @@ inline Lattice samplePatch(PatchKey key) {
     int step=key.width/patchSide;
     auto& plan=activeMap().plan;
     const auto& levels=plan.ground.bedLevels;
-    if(!levels.empty() && key.width>=64 && key.width<=256 && !assets().regional) {
+    if(!levels.empty() && key.width>=64 && key.width<=4096 && !assets().regional) {
         auto it=levels.find({key.x+plan.origin.x+plan.half,key.z+plan.origin.z+plan.half,key.width});
-        if(it!=levels.end()) grid.level=&it->second;
+        if(it!=levels.end()) {
+            grid.error=it->second.error;
+            grid.low=it->second.low;
+            grid.high=it->second.high;
+        }
     }
     for(unsigned j=0;j<=patchSide;++j) for(unsigned i=0;i<=patchSide;++i) {
         int x=key.x+int(i)*step,z=key.z+int(j)*step;
@@ -102,7 +108,7 @@ inline Lattice samplePatch(PatchKey key) {
             grid.finish[j-1][i-1]=static_cast<unsigned char>(
                 finishAt(plan,x+plan.origin.x-step/2,z+plan.origin.z-step/2,step));
         }
-        if(!grid.level && step>2 && i && j) {
+        if(grid.low>grid.high && step>2 && i && j) {
             float mid=localNode(x-step/2,z-step/2);
             grid.error=std::max(grid.error,std::abs(mid-(grid.y[j-1][i-1]+h)*.5f));
         }
@@ -154,11 +160,10 @@ inline auto facePatch(const Cliff& wall,int stride,int pageZ) {
 inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& grid,bool replace=true) {
     auto page=std::make_shared<Patch>();
     page->error=grid.error;
-    if(grid.level) {
+    if(grid.low<=grid.high) {
         page->measured=true;
-        page->error=grid.level->error;
-        page->low=grid.level->low-activeMap().roadLevel;
-        page->high=grid.level->high-activeMap().roadLevel;
+        page->low=grid.low-activeMap().roadLevel;
+        page->high=grid.high-activeMap().roadLevel;
     }
     constexpr int n=patchSide;
     int step=key.width/n;
@@ -681,7 +686,7 @@ class Landscape {
     void warm(const Plan& plan) {
         // One disposable, versioned coarse cache per installation. The input
         // includes every world setting used by the forestry height generator.
-        std::uint64_t version=plan.revision^0x54504c0000000007ull;
+        std::uint64_t version=plan.revision^0x54504c0000000008ull;
         if(assets().regional) {
             version^=assets().seed+1u;
             for(auto& rule:assets().habitats)

@@ -18,7 +18,7 @@ class FormationTests(unittest.TestCase):
         base=Path(__file__).resolve().parents[2]/'docs/authoring/fjell'
         self.design=json.loads((base/'design.json').read_text())
         self.design.update(half_extent=1024,step=16)
-        shutil.copyfile(base/'formations.json',self.folder/'formations.json')
+        shutil.copyfile(Path(__file__).parent/'fixtures/formations.json',self.folder/'formations.json')
         self.cfg=formations.recipe(self.folder,self.design)
         self.bed=np.zeros((129,129),dtype='f')
         self.water=self.bed-999

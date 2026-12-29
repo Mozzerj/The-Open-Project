@@ -74,19 +74,20 @@ def anchors(mask,score,stride):
 
 
 def write(target,folder,survey,design,bed,water,roads):
-    cfg=recipe(folder,design)
+    cfg=recipe(folder,design) if (folder/'formations.json').exists() else None
     step,half=design['step'],design['half_extent']
-    rocks=design['geology']['rocks']
-    profiles=[cfg['profiles'][name] for name in rocks]
     loose=np.load(survey/'Loose.npy',mmap_mode='r') if (folder/'erosion.json').exists() else 0
     ids=np.load(survey/'Rock.npy',mmap_mode='r')
-    exposed,dx,dz=faces(bed,loose,step,cfg)
-    # Coherent belts of exposed stone leave intact slopes between walls.
-    stride=max(1,round(cfg['patch_m']/step))
-    n=math.ceil(len(bed)/stride)+1
-    noise=np.random.default_rng(cfg['seed']).random((n,n),dtype=np.float32)
-    patch=nd.zoom(noise,stride,order=1)[:len(bed),:len(bed)]
-    exposed &= patch<cfg['coverage']
+    if cfg:
+        rocks=design['geology']['rocks']
+        profiles=[cfg['profiles'][name] for name in rocks]
+        exposed,dx,dz=faces(bed,loose,step,cfg)
+        # Coherent belts of exposed stone leave intact slopes between walls.
+        stride=max(1,round(cfg['patch_m']/step))
+        n=math.ceil(len(bed)/stride)+1
+        noise=np.random.default_rng(cfg['seed']).random((n,n),dtype=np.float32)
+        patch=nd.zoom(noise,stride,order=1)[:len(bed),:len(bed)]
+        exposed &= patch<cfg['coverage']
     blocked=water>-200
     for x,z,radius in roads:
         j,i=round((z+half)/step),round((x+half)/step)
@@ -95,17 +96,23 @@ def write(target,folder,survey,design,bed,water,roads):
     for item in layers.read(folder,design,{'protect','cliff','no_cliff'}):
         area,brush=layers.stroke(item,bed.shape,step)
         if item['kind']=='cliff':
+            if not cfg:
+                raise ValueError('A block brush requires formations.json')
             exposed[area][brush>0]=True
         else:
             blocked[area][brush>0]=True
-    safe=~nd.maximum_filter(blocked,size=2*math.ceil(24/step+cfg['jitter'])+1)
-    margin=math.ceil(24/step+cfg['jitter'])
+    margin=math.ceil(24/step+(cfg['jitter'] if cfg else 0))
+    safe=~nd.maximum_filter(blocked,size=2*margin+1)
     safe[:margin,:]=safe[-margin:,:]=safe[:,:margin]=safe[:,-margin:]=False
     local=None
     if (folder/'strata.json').exists():
         import strata
-        local=strata.bake(target,folder,design,bed,ids,safe,loose)
+        local=strata.bake(target,folder,design,bed,ids,safe,loose,survey.parent/"relief")
         settings,mesh,weight,loose,activity,u,v,final=local
+        if bool(cfg)!=bool(mesh):
+            raise ValueError('Specify formations and a boulder together or omit both')
+        if not cfg:
+            return
         validate_shapes([],settings['boulder'])
         if len(profiles)>14:
             raise ValueError('Reserve a profile for the local boulders')

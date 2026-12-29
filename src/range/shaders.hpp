@@ -1493,7 +1493,24 @@ void main(){
             // Break the repeating tile at close range using one coarser,
             // oblique sample of the same photograph.
             vec2 macro=vec2(world.x+.63*world.z,world.y-.32*world.z);
-            vec3 broad=groundMap(macro,dFdx(macro),dFdy(macro),resolved ? 1./stoneProfile.z : scale*.34,min(layer,12.));
+            float farWeight=resolved && scanSnow.z>0. ? smoothstep(scanRange.y,scanRange.z*2.,dist) : 0.;
+            vec3 broad=vec3(0.);
+            vec2 ma=dFdx(macro),mb=dFdy(macro);
+            if(farWeight<1.) broad=groundMap(macro,ma,mb,resolved ? 1./stoneProfile.z : scale*.34,min(layer,12.));
+            // The far view reuses the packed atlas slopes and an oblique
+            // projection. Only the transition samples both wavelengths.
+            if(resolved && scanSnow.z>0.){
+                vec2 plane=vec2(world.x-.78*world.z,world.y+.12*world.x+.21*world.z);
+                vec2 pa=dFdx(plane),pb=dFdy(plane);
+                if(farWeight>0.){
+                    vec3 large=groundMap(plane,pa,pb,.24/stoneProfile.z,12.);
+                    broad=mix(broad,large,farWeight);
+                    vec3 tilt=vec3(broad.g,broad.b,-.78*broad.g+.21*broad.b)-vec3(.5,.5,-.285);
+                    n=normalize(n+(tilt-n*dot(tilt,n))*farWeight*filmDetail.z*scanSnow.z);
+                    mineralHeight=clamp(.5+(broad.r-.5)*1.5,0.,1.);
+                    weatherHere.y*=clamp(1.+(broad.r-.5)*scanSnow.z*farWeight*filmDetail.z,0.,1.5);
+                }
+            }
             if(layer>12.5) broad=broad.rrr;
             vec3 stone=max(vec3(.055),mix(rock,broad,.38)*1.55-.22)*mineral*1.84;
             if(debris>.001) stone=mix(stone,mix(stone,groundMap(p,dx,dy,.22,2.)*vec3(.59,.65,.75),.55),debris);
@@ -1501,7 +1518,7 @@ void main(){
             if(resolved){
                 // Keep the base material under every transition, including
                 // joints where both the loose layer and rock fall to zero.
-                mineralHeight=mix(rock.r,surface.x,detail);
+                mineralHeight=mix(mix(rock.r,mineralHeight,farWeight),surface.x,detail);
                 float grain=mineralHeight*.75+broad.r*.25;
                 float edge=4.*exposure*(1.-exposure);
                 exposure=clamp(exposure+edge*(grain-.5)*stoneProfile.y,0.,1.);
