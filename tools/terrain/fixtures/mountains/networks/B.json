@@ -1,0 +1,85 @@
+{
+  "half_extent": 2048,
+  "step": 8,
+  "seed": 74431,
+  "focus": [0,0],
+  "geology": {
+    "version": 1,
+    "default": "gneiss",
+    "base_m": 100,
+    "warp_km": 0.1952,
+    "branches": 28,
+    "relief_m": 510,
+    "fracture_km": 0.42,
+    "fracture_m": 0,
+    "drainage_step_m": 32,
+    "guide_step_m": 16,
+    "rocks": {
+      "gneiss": {
+        "soil": "C",
+        "hardness": 0.77,
+        "erodibility": 0.29,
+        "strike_deg": 32
+      },
+      "granite": {
+        "soil": "R",
+        "hardness": 0.96,
+        "erodibility": 0.11,
+        "strike_deg": -12
+      },
+      "shale": {
+        "soil": "S",
+        "hardness": 0.42,
+        "erodibility": 0.71,
+        "strike_deg": 76
+      }
+    },
+    "uplift": [
+      {"centre":[0.28,3.77],"axes_km":[0.55,0.65],"height_m":298,"angle_deg":-25,"rock":"gneiss"},
+      {"centre":[3.35,3.31],"axes_km":[0.53,0.89],"height_m":124,"angle_deg":0,"rock":"gneiss"}
+    ],
+    "ranges": [],
+    "peaks": [],
+    "passes": [],
+    "valleys": [],
+    "lakes": [],
+    "bands": [[0.58,57.6],[0.24,37.2],[0.105,19.2],[0.051,8.4],[0.024,4.32]],
+    "detail": [],
+    "ridges": {
+      "spacing_m": 245,
+      "reach": 0.84,
+      "drop": 0.767,
+      "toe": 0.91,
+      "secondary": 0.32,
+      "lines": [
+        {"grade":1.76,"points":[[0.1,1.6,270],[1.12,1.55,790],[1.92,1.65,1450],[2.77,1.28,724],[3.5,1.28,817],[4,1.5,660]]},
+        {"grade":1.62,"points":[[1.92,1.65,1450],[1.69,1.94,1110],[1.29,2.24,989],[1.19,2.56,682],[0.43,3.07,144]]},
+        {"grade":1.8,"points":[[2.27,1.7,1150],[2.19,2.07,956],[1.99,2.42,551],[1.63,2.66,366]]},
+        {"grade":1.48,"points":[[3.65,1.57,755],[3.33,2,676],[3.18,2.33,411],[2.76,2.57,337],[2.39,2.66,191],[1.95,3.47,95]]},
+        {"grade":1.6,"points":[[0,3.24,565],[0.68,3.59,298],[1.42,3.89,65]]},
+        {"grade":1.16,"points":[[4.02,2.3,665],[3.43,2.65,452],[3.21,2.97,387],[2.95,3.42,229],[2.15,3.87,109]]},
+        {"grade":1.8,"points":[[2.71,1.53,768],[2.6,1.85,677],[2.34,2.57,366]]}
+      ],
+      "structure": {
+        "asymmetry": 0.4,
+        "irregularity": 0.86,
+        "foundation_m": 155,
+        "blend_m": 35,
+        "floor_grade": 0.53
+      }
+    },
+    "networks": {
+      "strike_deg": -28,
+      "dip_deg": 43,
+      "period_m": 375,
+      "slip_m": 88,
+      "joint_spacing_m": [490,211],
+      "joint_width_m": 61,
+      "rock_m": 56,
+      "area_km2": 0.046,
+      "width_m": 60,
+      "channel_m": 98,
+      "floor_grade": 0.87
+    }
+  }
+}

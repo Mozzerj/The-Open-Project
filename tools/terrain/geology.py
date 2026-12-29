@@ -194,7 +194,7 @@ def terrain(folder,d):
     return np.round(bed,2),lithology,protected
 
 
-def drainage(bed,d,fill):
+def drainage(bed,d,fill,edges=None):
     """Flood connected lake beds at survey resolution. Route initial catchments
     at the configured coarser spacing on a copy, retaining closed basins."""
     g = d['geology']
@@ -215,11 +215,15 @@ def drainage(bed,d,fill):
     if not isinstance(stride,int) or (len(bed)-1)//max(1,stride)>512 or stride<1 or stride*d['step']!=g['drainage_step_m'] or (len(bed)-1)%stride:
         raise ValueError('Drainage spacing must divide the map, align to nodes and give at most 512 intervals')
     surface = np.maximum(bed[::stride,::stride],water[::stride,::stride])
+    runoff = np.ones_like(surface,dtype='i')
+    if edges is not None:
+        # Preliminary routing needs the ordered graph, not basin labels.
+        spill=fill(surface,runoff=runoff,edges=edges)
+        return water,None,runoff,spill-surface
     basins = np.zeros(surface.shape,'i')
     # Every edge node is an open outlet. Give each a unique catchment ID.
     basins[[0,-1],:] = np.arange(1,2*len(surface)+1).reshape(2,-1)
     basins[1:-1,[0,-1]] = np.arange(2*len(surface)+1,4*len(surface)-3).reshape(-1,2)
-    runoff = np.ones_like(surface,dtype='i')
     spill = fill(surface,basins,runoff)
     return water,basins,runoff,spill-surface
 
@@ -228,6 +232,15 @@ def bake(folder,out,d,fill):
     import erosion
     cfg = erosion.settings(folder,d)
     bed,rock,protected = terrain(folder,d)
+    if 'networks' in d['geology']:
+        import networks
+        profile=d['geology']['networks']
+        networks.validate(profile,d['geology']['drainage_step_m'])
+        if profile['channel_m'] or profile['rock_m']:
+            edges=[]
+            water,_,flow,depth=drainage(bed,d,fill,edges)
+            bed=networks.shape(folder,d,bed,rock,protected,water,flow,depth,edges)
+            del edges,water,flow,depth
     if cfg:
         bed,loose = erosion.evolve(folder,d,bed,rock,protected,cfg,fill)
         out.mkdir(parents=True, exist_ok=True)

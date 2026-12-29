@@ -1,5 +1,7 @@
 # Development handover · 29 December 2026
 
+**G10.2** · [Geological structure and drainage](results/g102.md) reviewed across A–H. Keep Fjell at v10. Check the D shelf and H basin spill depths and reduce repeated grooves on G before rollout.
+
 **G10.1** · [Bare geometry review](results/g101.md) covers three seeds and a structure-off control across eight cases. The production Fjell map remains at v10. Review the weaker A and E chutes and the D shelf before adding erosion. Private images stay outside the project.
 
 **Terrain review** · Use [mountain cases A–H](results/mountain-references.md) on each iteration. The initial photo study is a fitted single view. Compare future geometry against all eight private photos and prior results. [G10 bare geometry](results/g10.md) adds opt-in crest guides to the public compiler. The eight study inputs are separate from the game. Review repeated fins, the D shelf and G ramps before adding erosion or changing Fjell.

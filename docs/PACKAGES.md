@@ -2405,3 +2405,14 @@ For a clean comparison, keep the same seed and lines and toggle the whole
 object. The smoothing acts on the new ridge layer before it is combined with
 older range uplift. The grade control applies to regional noise across the
 survey. Inspect low slopes elsewhere before publishing a new map version.
+
+### Optional geological networks
+
+In a geological design.json use [geology.networks in example A](../tools/terrain/fixtures/mountains/networks/A.json) as a complete starting block. Omit it for legacy terrain. The shared World 2 compiler shapes the bed before optional historical erosion, then exports the usual survey. Keep the drainage spacing aligned to the survey and choose dimensions the routing grid can resolve.
+
+- strike_deg rotates the bedding axis from +x towards +z. dip_deg ranges from −90 to 90. period_m sets bed repetition and slip_m offsets beds across joints.
+- joint_spacing_m sets two fracture spacings. Each spacing and the bed period must span at least four drainage cells. joint_width_m spans at least one cell and at most half the smaller spacing.
+- area_km2 sets the upstream area where channel cutting begins. width_m is the broad smoothing radius, at least one drainage cell. floor_grade is a positive rise/run controlling slope protection.
+- rock_m and channel_m set nonnegative relief scales. Set either to zero to disable its contribution. Both use the terrain seed, rock hardness, lake and protection masks and the erosion paint layer. Avoid cuts reaching sea level.
+
+A routed path may cross an existing hollow at spill height. A route alone does not imply visible water or a cut on flat ground. See the [study checks](results/g102.md).

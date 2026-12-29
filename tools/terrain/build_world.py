@@ -38,6 +38,8 @@ def compile_world(folder, out, cache, env=None):
     source = [folder/'design.json',TOOLS/'geology.py' if inland else folder/'shore.png',TOOLS/'author.py',TOOLS/'grid.py',TOOLS/'layers.py']
     if inland and 'ridges' in design['geology']:
         source.append(TOOLS/'ridges.py')
+    if inland and 'networks' in design['geology']:
+        source.extend([TOOLS/'networks.py',TOOLS/'strata.py'])
     erosion = folder/'erosion.json'
     if erosion.exists():
         if not inland:
