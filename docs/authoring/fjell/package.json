@@ -1,7 +1,9 @@
 {
-  "id":"fjell", "version":"6", "requires":{"core":"1"},
+  "id":"fjell", "version":"7", "requires":{"core":"1"},
   "definitions":{
     "survey":{"kind":"resource","path":"fjell.map"},
+    "summer":{"preset":"core.winter","calendar_year":2028,"calendar_month":7,"calendar_day":20,"initial_snow_mm":0,"wind_x":3.2,"wind_z":0.9,"lapse_c_m":0.0065,"mean_c":5,"annual_c":12,"snow_ratio":10,"solar_melt_mm_h":0.14,"drift":0.008,"thaw_surface":"grass"},
+    "winter":{"preset":"core.winter","calendar_year":2028,"calendar_month":1,"calendar_day":20,"initial_snow_mm":240,"wind_x":3.2,"wind_z":0.9,"lapse_c_m":0.0065,"mean_c":5,"annual_c":12,"snow_ratio":10,"solar_melt_mm_h":0.14,"drift":0.008,"thaw_surface":"grass"},
     "world":{"preset":"core.island_world","survey":"fjell.survey","seed":847291}
   }
 }

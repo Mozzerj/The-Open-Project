@@ -10,7 +10,7 @@ import cliff
 class CliffTest(unittest.TestCase):
     def setUp(self):
         self.cfg=json.loads((Path(__file__).resolve().parents[2]/'docs/authoring/fjell/cliff.json').read_text())
-        self.cfg['toe_m']=[14,34]
+        self.cfg.update(version=1,length_m=28,toe_m=[14,34])
         self.cfg['throw_m']=0
         self.z,self.x=np.mgrid[0:96:2,0:96:2]
 
@@ -31,6 +31,18 @@ class CliffTest(unittest.TestCase):
         self.cfg['toe_m']=[14,36]
         with self.assertRaises(ValueError):
             self.bake(8)
+
+    def test_curved(self):
+        self.cfg.update(version=2,length_m=52)
+        record,=self.bake(3)
+        kind,run,_,_,length,n,rows,_,_,*data=record
+        self.assertEqual((kind,length),('escarpment',52))
+        depth=np.array(data).reshape(rows+1,1+n*length//2)
+        self.assertFalse(depth[[0,-1]].any() or depth[:,[0,-1]].any())
+        self.assertFalse(self.bake(.4))
+        self.cfg.update(run_m=32)
+        with self.assertRaises(ValueError):
+            self.bake(3)
 
     def test_chart(self):
         record,=self.bake(8)

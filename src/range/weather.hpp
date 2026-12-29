@@ -38,6 +38,7 @@ struct Climate {
     float mean=5,annual=13,daily=3,lapse=.0065f,gradient{},breezeX{},breezeZ{};
     float interception=1,capacity=60,infiltration=6,drain=.6f,evaporation=.15f,pool=12;
     float snowRatio=10,melt=.18f,freeze=.25f,drift=.005f,initialSnow{},initialWater{},initialMoisture=.4f;
+    float solarMelt{}; // Optional water equivalent per clear midday hour
     float rainSoftening=0; // opt-in loss of bearing capacity in churned wet soil
     float rutFill=0; // fraction of local depression available for retained water
     float freezingPoint{},daySwing=4,packPressure=65;
@@ -172,6 +173,12 @@ struct Weather {
         constexpr float dt=1.f/perHour;
         double t=(step+.5)/perHour;
         float phase=float(m.clock.season(t,m.peakDay)),day=m.diurnal(t);
+        float solar=0;
+        if(m.solarMelt>0) {
+            float span=12+m.daySwing*phase;
+            float noon=float(std::fmod(m.clock.hour+t,24.)-12);
+            if(std::abs(noon)<span*.5f) solar=m.solarMelt*std::cos(noon*std::numbers::pi_v<float>/span);
+        }
         Budget budget;
         std::vector<float> runoff(cells.size()),drifts(cells.size());
         auto take=[](float& store,float demand) {
@@ -215,6 +222,8 @@ struct Weather {
                 w.pond+=melt+take(w.ice,energy-melt);
                 w.frost=std::max(0.f,w.frost-energy/20);
             }
+            if(solar>0 && w.snow>0)
+                w.pond+=take(w.snow,solar*dt*(1-a.cloud)*saturate((temp+4)*.25f));
             float overflow=take(w.pond,w.pond-r.spill);
             if(r.outlet<0) budget.output+=overflow;
             else runoff[r.outlet]+=overflow;

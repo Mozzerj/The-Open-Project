@@ -1,8 +1,9 @@
 {
-  "version":1, "toe_m":[19150,17282], "length_m":28, "throw_m":18,
+  "version":2, "toe_m":[19148,17252], "length_m":84, "throw_m":17,
+  "run_m":8, "bend_m":2.7, "trace_m":7, "datum_m":1263, "period_m":24,
   "fade_m":34, "minimum_slope_deg":62, "seed":371,
-  "segments_per_cell":8, "rows":144, "smooth_m":0.145,
-  "depth_m":0.87, "joint_spacing_m":5.2, "joint_width_m":0.48,
+  "segments_per_cell":8, "rows":64, "smooth_m":0.22,
+  "depth_m":1.2, "joint_spacing_m":5.2, "joint_width_m":0.48,
   "dip":0.054, "detail_m":[28,135],
   "beds":[[0.13,1.65,0.14],[0.37,4.2,0.38],[0.48,0.72,-0.11],
           [0.65,1.32,0.31],[0.77,0.58,0.04],[0.91,1.75,0.27],[1,0.85,-0.07]]

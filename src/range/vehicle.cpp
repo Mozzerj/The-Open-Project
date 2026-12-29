@@ -304,6 +304,7 @@ struct RigidWorld {
             if(!fine && !pinned) for(int z=0;z<32;++z) for(int x=0;x<32;++x) {
                 if(auto* w=surface.surveyBed ? surface.surveyBed->cliff.get() : nullptr;
                    w && w->replaces(int(base.x)+2*x,int(base.z)+2*z)) {
+                    if(int(base.x)+2*x!=w->x) continue;
                     int first=(int(base.z)+2*z-w->z)/2*w->segments;
                     auto local=[&](Vec p){return Vec3(p.x-base.x,p.y,p.z-base.z);};
                     w->triangles(first,first+w->segments,[&](Vec a,Vec b,Vec c){

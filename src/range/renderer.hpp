@@ -644,6 +644,12 @@ public:
         Uniform1f(GetUniformLocation(program,"rutFill"),frame.marks && frame.marks->weather.layout ? frame.marks->weather.layout->rutFill : 0);
         auto canopySample=reflectedCanopy(frame);
         Uniform4fv(GetUniformLocation(program,"canopySky[0]"),32,canopySample.data());
+        auto bed=photoBed();
+        Vec lift=frame.marks && frame.marks->area.map ? frame.marks->area.map->winter : Vec{};
+        Uniform3f(GetUniformLocation(program,"snowLift"),lift.x,lift.y,lift.z);
+        Vec stone=bed ? bed->stone : Vec{},ranges=bed ? bed->ranges : Vec{};
+        Uniform3f(GetUniformLocation(program,"stoneProfile"),stone.x,stone.y,stone.z);
+        Uniform3f(GetUniformLocation(program,"stoneRanges"),ranges.x,ranges.y,ranges.z);
         auto depth=assets().reliefDepth;
         Uniform3f(GetUniformLocation(program,"reliefDepth"),depth.x,depth.y,depth.z);
         Uniform1f(GetUniformLocation(program,"foliageSnow"),frame.lighting.foliageSnow());

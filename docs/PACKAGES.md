@@ -2270,3 +2270,37 @@ length, segments, rows, both distance thresholds and the row-major signed
 millimetre depth offsets from toe to crest. All four borders are zero.
 Local stone and outcrop densities are independent. Set both to zero for
 an uninterrupted face. Habitat and live traffic terrain are outside this trial.
+
+### Connected cliff and seasonal terrain
+
+The single-page recipe above remains version 1. Copy the source files in
+[the Fjell example](authoring/fjell) into a World 2 authoring package and
+adjust the identifiers and survey coordinates. The same build_world.py
+compiler handles the bundled and community forms. Keep the version 2
+cliff inside a fully weighted, unprotected part of the local rock survey.
+
+* In cliff.json, toe_m is the low corner in survey metres. The corridor
+  rises towards +X over run_m (4, 8 or 16 m) and follows +Z for up to
+  256 m. Leave 2 m on each side in X within one 32 m page. Length and
+  coordinates use 2 m steps. Set rows to a multiple of four times run_m.
+  Length times segments_per_cell times rows must be at most 524288.
+  bend_m controls lateral variation and trace_m tapers the ends.
+  datum_m and period_m anchor the tilted courses in elevation. Set throw_m
+  to zero to test the original slope. A shallow corridor keeps its terrain.
+  The escarpment record adds run_m before the version 1 fields.
+* In strata.json, outcrops requires fractures. grade uses rise over run.
+  soil_m, shelter_m and connection_m control burial and connected exposure.
+  slab_m and erosion_bias adjust physical relief. With a traced fault,
+  reach_m bounds the added relief and fade_m eases it out inside that radius.
+  Keep the stone and outcrop scatter densities at zero to isolate the bed.
+* Optional stone needs the packed photograph. depth_m limits apparent
+  relief to 80 mm. ranges_m sets three increasing distances for the
+  march, single sample and cutoff. height_blend controls broken edges.
+  broad_repeat_m scales the second projection. The compiled record is bed_optics.
+* Optional retention requires outcrops. grade, prevailing_deg, drift,
+  hollow, solar_deg and sun_loss shape an immutable bed_hold byte per
+  2 m sample. The bed_winter record supplies rise_m and lift. Mission
+  environment selects fjell.summer or fjell.winter, or an equivalent
+  definition from any package. initial_snow_mm specifies loose depth.
+  solar_melt_mm_h defaults to zero and accepts 0–20 mm water equivalent
+  per clear midday hour. No snow is baked into the colour map.

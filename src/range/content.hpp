@@ -1425,6 +1425,7 @@ struct Mission {
             setting(sky,"rut_fill",m.rutFill,0,1);
             setting(sky,"pond_mm",m.pool,0,500);
             setting(sky,"snow_ratio",m.snowRatio,1,40);
+            setting(sky,"solar_melt_mm_h",m.solarMelt,0,20);
             setting(sky,"melt_mm_c_h",m.melt,0,20);
             setting(sky,"freeze_mm_c_h",m.freeze,0,20);
             setting(sky,"freeze_c",m.freezingPoint,-20,10);

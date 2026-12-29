@@ -761,6 +761,11 @@ public:
         u.waves=f.lighting.waves;
         u.weatherMap=f.lighting.weatherMap;
         u.foliageSnow=f.lighting.foliageSnow();
+        u.snowLift=f.marks && f.marks->area.map ? f.marks->area.map->winter : Vec{};
+        if(auto bed=photoBed()) {
+            u.stoneProfile=bed->stone;
+            u.stoneRanges=bed->ranges;
+        } else u.stoneProfile=u.stoneRanges={};
         u.reliefDepth=assets().reliefDepth;
         u.wetLook=assets().wetLook;
         u.grainStrength=assets().grainStrength;

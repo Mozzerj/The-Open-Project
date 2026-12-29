@@ -5,43 +5,66 @@
 
 namespace top::range {
 struct Cliff {
-    int x{},z{},length{},segments{},rows{},columns{};
+    int run{2},x{},z{},length{},segments{},rows{},columns{};
     float closeRange{},middleRange{};
     std::vector<short> mm;
+    std::vector<unsigned char> sky;
     std::vector<float> toe,crest;
 
-    Cliff(std::istream& input,int half) {
+    std::array<std::vector<float>,2> ends;
+    Cliff(std::istream& input,int half,bool traced=false) {
         auto check=[](bool ok){if(!ok) throw std::runtime_error("Invalid World 2 cliff");};
+        if(traced) check(input>>run && (run==4 || run==8 || run==16));
         check(input>>x>>z>>length>>segments>>rows>>closeRange>>middleRange &&
               x>0 && x<2*half && z>0 && z<2*half && x%2==0 && z%2==0 &&
-              x%32>=2 && x%32<=28 && z%32>=2 && length>=4 && length%2==0 && length<=30-z%32 &&
+              x%32>=2 && x%32<=30-run && length>=4 && length%2==0 && length<=256 && z+length<2*half &&
+              (traced || (z%32>=2 && length<=30-z%32)) &&
               (segments==8 || segments==16 || segments==32) && rows>=16 && rows<=256 && rows%8==0 &&
               closeRange>0 && closeRange<middleRange && middleRange<=2000);
+        check(!traced || (rows%(4*run)==0 && length*segments*rows<=524288));
         x-=half; z-=half;
         columns=length/2*segments;
         mm.resize((columns+1)*(rows+1));
         for(int j=0;j<=rows;++j) for(int i=0;i<=columns;++i) {
             auto& d=mm[j*(columns+1)+i];
-            check(input>>d && std::abs(d)<=1500 && 2000*j>=d*rows && 2000*(j-rows)<=d*rows &&
+            check(input>>d && std::abs(d)<=run*1000 && run*1000*j>=d*rows && run*1000*(j-rows)<=d*rows &&
                   (!d || (i && i<columns && j && j<rows)));
+        }
+        // Scan down once. A nearer lip higher up blocks falling snow.
+        sky.resize(mm.size());
+        for(int i=0;i<=columns;++i) {
+            float nearest=float(run);
+            for(int j=rows;j>=0;--j) {
+                int k=j*(columns+1)+i;
+                float d=float(run)*j/rows-mm[k]*.001f;
+                sky[k]=static_cast<unsigned char>(255*saturate(1-(d-nearest)*9));
+                nearest=std::min(nearest,d);
+            }
         }
         std::string extra;
         check(!(input>>extra));
     }
     template<class Height> void fit(int ox,int oz,Height height) {
         x-=ox; z-=oz;
+        for(int side=0;side<2;++side) for(int i=0;i<=run;i+=2)
+            ends[side].push_back(height(x+i,z+side*length));
         for(int j=0;j<=length;j+=2) {
             toe.push_back(height(x,z+j));
-            crest.push_back(height(x+2,z+j));
+            crest.push_back(height(x+run,z+j));
             if(!(crest.back()>toe.back()+1)) throw std::runtime_error("Cliff needs rising terrain");
         }
     }
-    bool replaces(int a,int b) const {return a==x && b>=z && b<z+length;}
+    bool replaces(int a,int b) const {return a>=x && a<x+run && b>=z && b<z+length;}
     Vec point(int i,int j) const {
         int k=std::min(i/segments,length/2-1);
         float f=float(i-k*segments)/segments,t=float(j)/rows;
-        return {x+(2*t-.001f*mm[j*(columns+1)+i]),
-                std::lerp(std::lerp(toe[k],toe[k+1],f),std::lerp(crest[k],crest[k+1],f),t),
+        float y=std::lerp(std::lerp(toe[k],toe[k+1],f),std::lerp(crest[k],crest[k+1],f),t);
+        if(run>2 && (i==0 || i==columns)) {
+            const auto& bank=ends[i==columns];
+            int m=std::min(int(t*run/2),run/2-1);
+            y=std::lerp(bank[m],bank[m+1],t*run/2-m);
+        }
+        return {x+(run*t-.001f*mm[j*(columns+1)+i]),y,
                 z+2.f*i/segments};
     }
     // One fixed physical resolution regardless of camera, streaming or PiP.
@@ -57,7 +80,7 @@ struct Cliff {
         }
     }
     bool contains(float u,float v) const {
-        return u>=x && u<x+2 && v>=z && v<z+length;
+        return u>=x && u<x+run && v>=z && v<z+length;
     }
     int column(float v) const {
         return std::clamp(int((v-z)*segments/(2*step))*step,0,columns-step);
@@ -91,7 +114,7 @@ struct Cliff {
     }
     float ray(Vec eye,Vec dir,float start,float limit) const {
         Vec p=eye+dir*start,q=eye+dir*limit;
-        if(std::max(p.x,q.x)<x || std::min(p.x,q.x)>x+2 ||
+        if(std::max(p.x,q.x)<x || std::min(p.x,q.x)>x+run ||
            std::max(p.z,q.z)<z || std::min(p.z,q.z)>z+length) return -1;
         auto cross=[](Vec a,Vec b){return Vec{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};};
         auto dot=[](Vec a,Vec b){return a.x*b.x+a.y*b.y+a.z*b.z;};

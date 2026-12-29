@@ -123,9 +123,26 @@ struct Plan {
                 if(row>>name) throw std::runtime_error("Extra sector data");
                 continue;
             }
-            if(type=="cliff") {
+            if(type=="cliff" || type=="escarpment") {
                 if(ground.cliff || !ground.bedStyle) throw std::runtime_error("Expected one cliff after bed material");
-                ground.cliff=std::make_shared<Cliff>(row,half);
+                ground.cliff=std::make_shared<Cliff>(row,half,type=="escarpment");
+                continue;
+            }
+            if(type=="bed_winter") {
+                auto& s=ground.winter;
+                if(!ground.bedStyle || s.y || !(row>>s.x>>s.y>>s.z) || row>>name ||
+                   !(s.x>=0 && s.y>s.x && s.y<=.4f && s.z>=0 && s.z<=1))
+                    throw std::runtime_error("Invalid snow depth limits");
+                continue;
+            }
+            if(type=="bed_hold") {ground.snowTile(row,half);continue;}
+            if(type=="bed_optics") {
+                auto& s=ground.stone;
+                auto& d=ground.ranges;
+                if(ground.bedStyle<1.875f || d.x || !(row>>s.x>>s.y>>s.z>>d.x>>d.y>>d.z) || row>>name ||
+                   !(s.x>=0 && s.x<=.08f && s.y>=0 && s.y<=1 && s.z>=2 && s.z<=256 &&
+                     d.x>0 && d.x<d.y && d.y<d.z && d.z<=100))
+                    throw std::runtime_error("Invalid rock relief or missing packed photo");
                 continue;
             }
             if(type=="bed_detail") {ground.bedDetail(row,half);continue;}

@@ -25,6 +25,7 @@ struct Boundary {
 };
 struct Patch {
     std::shared_ptr<const Boundary> boundary{};
+    std::shared_ptr<const Patch> fallback;
     std::array<std::shared_ptr<const Patch>,3> faces{};
     bool face{};
     Mesh mesh;
@@ -110,12 +111,15 @@ inline Lattice samplePatch(PatchKey key) {
 }
 // Keep the cut and its replacement under one worker ticket. A coarse
 // parent is always complete until all the children have arrived.
-inline auto facePatch(const Cliff& wall,int stride) {
+inline auto facePatch(const Cliff& wall,int stride,int pageZ) {
     auto face=std::make_shared<Patch>();
     face->face=true;
-    int width=wall.columns/stride,height=wall.rows/stride;
+    int first=std::max(0,pageZ-wall.z)/2*wall.segments;
+    int last=std::min(wall.length,pageZ+32-wall.z)/2*wall.segments;
+    int width=(last-first)/stride,height=wall.rows/stride;
     face->mesh.reserve(6*width*height);
     auto vertex=[&](int i,int j){
+        i+=first;
         auto a=wall.point(i,j);
         Vec along=wall.point(std::min(i+stride,wall.columns),j)-wall.point(std::max(i-stride,0),j);
         Vec up=wall.point(i,std::min(j+stride,wall.rows))-wall.point(i,std::max(j-stride,0));
@@ -147,7 +151,7 @@ inline auto facePatch(const Cliff& wall,int stride) {
     return face;
 }
 
-inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& grid) {
+inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& grid,bool replace=true) {
     auto page=std::make_shared<Patch>();
     page->error=grid.error;
     if(grid.level) {
@@ -186,6 +190,8 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
             const auto& ground=map.plan.ground;
             float x=(a.x+c.x)*.5f+map.plan.origin.x,z=(a.z+c.z)*.5f+map.plan.origin.z;
             const auto& base=ground.baseAt(x,z);
+            // Keep contact thresholds out of the interpolated mineral layers.
+            if(ground.ranges.x>0) material=base.finish();
             tint.x=base.brightness();
             // Interpolate signed distance across triangles so diagonal road
             // edges do not snap to the 2 m collision grid. No extra draw.
@@ -243,11 +249,12 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     for(int j=0;j<n;++j) for(int i=0;i<n;++i) {
         Vec a=points[j][i],c=points[j+1][i+1];
         auto& wall=map.plan.ground.cliff;
-        if(step==2 && wall && wall->replaces(int(a.x),int(a.z))) {
+        if(replace && step==2 && wall && wall->replaces(int(a.x),int(a.z))) {
             if(!page->faces[0]) {
-                page->faces[0]=facePatch(*wall,1);
-                page->faces[1]=facePatch(*wall,2);
-                page->faces[2]=facePatch(*wall,8);
+                page->fallback=compilePatch(key,grid,false);
+                page->faces[0]=facePatch(*wall,1,key.z);
+                page->faces[1]=facePatch(*wall,wall->run>2 ? 4 : 2,key.z);
+                page->faces[2]=facePatch(*wall,8,key.z);
             }
             continue;
         }
@@ -310,6 +317,11 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     }
     // Edge skirts cover differences while neighbours refine independently.
     auto skirt=[&](Vec a,Vec b){
+        if(page->fallback && a.z==b.z) {
+            auto& wall=*map.plan.ground.cliff;
+            if(a.z>wall.z && a.z<wall.z+wall.length && std::min(a.x,b.x)>=wall.x &&
+               std::max(a.x,b.x)<=wall.x+wall.run) b=a; // Preserve skirt index count.
+        }
         Vec down{0,std::max(2.f,2*page->error+step),0};
         quad(a,b,b-down,a-down,31);
     };
@@ -774,6 +786,7 @@ public:
         const Vec up=infantry::cross(right,forward);
         const float horizontal=.62f*aspect,sidePad=std::hypot(1.f,horizontal);
         const float diagonal=std::hypot(.62f,horizontal)/zoom;
+        int wallLevel=2,wallPages=0;
         auto visit=[&](auto&& self,PatchKey p,bool lensOnly=false)->void {
             auto& item=cache.at(p);
             item.used=tick;
@@ -878,19 +891,37 @@ public:
             if(patch->faces[0]) {
                 auto& wall=*activeMap().plan.ground.cliff;
                 auto& faceBounds=*patch->faces[0];
-                Vec gap{eye.x-std::clamp(eye.x,float(wall.x),float(wall.x+2)),
+                Vec gap{eye.x-std::clamp(eye.x,float(wall.x),float(wall.x+wall.run)),
                         eye.y-std::clamp(eye.y,faceBounds.low,faceBounds.high),
                         eye.z-std::clamp(eye.z,float(wall.z),float(wall.z+wall.length))};
                 float distanceToWall=infantry::length(gap)/lens;
                 int level=distanceToWall<wall.closeRange ? 0 : distanceToWall<wall.middleRange ? 1 : 2;
-                PatchKey face{p.x,p.z,p.width,1};
-                visible.emplace(face,patch->faces[level]);
-                if(lensOnly) visible.split.emplace(face,ViewUse::lens);
+                ++wallPages;
+                wallLevel=std::min(wallLevel,level);
             }
             visible.emplace(p,patch);
             if(lensOnly) visible.split.emplace(p,ViewUse::lens);
         };
         for(auto p:roots) visit(visit,p);
+        // A single LOD along the connected exposure keeps shared edges
+        // identical. Retain uncut pages if a neighbour has not streamed yet.
+        if(wallPages) {
+            auto& w=*activeMap().plan.ground.cliff;
+            int left=int(std::floor(w.x/32.f))*32,first=int(std::floor(w.z/32.f))*32;
+            int end=w.z+w.length;
+            bool ready=wallPages==(end-first+31)/32;
+            for(int z=first;z<end;z+=32) {
+                PatchKey owner{left,z,32},face{left,z,32,1};
+                auto it=visible.find(owner);
+                if(it==visible.end()) continue;
+                auto& page=it->second;
+                if(!ready) page=page->fallback;
+                else {
+                    visible.emplace(face,page->faces[wallLevel]);
+                    if(visible.use(owner)==ViewUse::lens) visible.split.emplace(face,ViewUse::lens);
+                }
+            }
+        }
         std::erase_if(traffic,[&](const auto& pair){return !visible.contains(pair.first);});
         if(cache.size()+16>capacity) {
             for(auto i=cache.begin();i!=cache.end();) {

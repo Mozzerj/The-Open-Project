@@ -27,6 +27,20 @@ int main(int argc,char** argv) {
         } catch(const std::runtime_error&) {failed=true;}
         assert(failed);
     }
+    ground.winter={.05f,.25f,.6f};
+    std::string retention(128*128,33+45);
+    retention[0]=33;
+    std::istringstream snow("256 256 "+retention);
+    ground.snowTile(snow,256);
+    assert(ground.hold(0,0)==0 && ground.hold(1,0)==.5f && ground.hold(-2,0)==1);
+    for(auto bad:{std::string("256 256 short"),"256 256 "+retention,"0 0 "+retention}) {
+        bool failed=false;
+        try {
+            std::istringstream in(bad);
+            ground.snowTile(in,256);
+        } catch(const std::runtime_error&) {failed=true;}
+        assert(failed);
+    }
     // Extra detail has the same diagonal on all four sub-quads. The
     // adjacent 2 m cells never need to adjust their edge samples.
     std::istringstream meta("256 256 64 1.5 -3 2");
@@ -59,6 +73,24 @@ int main(int argc,char** argv) {
         invalid.read("rock_block",bad,512);
     } catch(const std::runtime_error&) {rejected=true;}
     assert(rejected);
+    // At sub-zero temperatures only the optional solar term should melt snow.
+    auto climate=std::make_shared<WeatherLayout>();
+    climate->clock={2028,1,20,12,1};
+    climate->side=4;
+    climate->mean=-1;
+    climate->annual=climate->daily=0;
+    climate->solarMelt=.14f;
+    climate->initialSnow=240;
+    climate->build(512,0,0,[](float,float){return 0.f;},[](float,float){return std::pair{0.f,1.f};});
+    Weather day;
+    day.begin(climate);
+    day.advance();
+    assert(day.cells[0].snow<24 && day.cells[0].pond>0);
+    climate->clock.hour=0;
+    Weather night;
+    night.begin(climate);
+    night.advance();
+    assert(night.cells[0].snow==24);
     for(int arg=1;arg<argc;++arg) {
         auto config=std::make_shared<SessionAssets>();
         config->survey=argv[arg];
@@ -97,18 +129,30 @@ int main(int argc,char** argv) {
         auto terrain=island::surface();
         if(auto& w=bed.cliff) {
             island::PatchKey owner{int(std::floor(w->x/32.f))*32,int(std::floor(w->z/32.f))*32,32};
-            auto page=island::compilePatch(owner,island::samplePatch(owner));
-            for(auto& face:page->faces) {
-                assert(face && face->face);
-                view.preparePage({owner.x,owner.z,32,1},*face,nullptr);
-                for(auto& v:face->mesh) assert(v.pos.x>=w->x && v.pos.x<=w->x+2);
+            std::array<std::vector<Vec>,3> seams;
+            for(;owner.z<w->z+w->length;owner.z+=32) {
+                auto page=island::compilePatch(owner,island::samplePatch(owner));
+                assert(page->fallback && !page->fallback->faces[0]);
+                for(int level=0;level<3;++level) {
+                    auto& face=page->faces[level];
+                    assert(face && face->face);
+                    view.preparePage({owner.x,owner.z,32,1},*face,nullptr);
+                    std::vector<Vec> edge;
+                    for(auto& v:face->mesh) {
+                        assert(v.pos.x>=w->x && v.pos.x<=w->x+w->run);
+                        if(v.pos.z==owner.z && owner.z>w->z)
+                            assert(std::find(seams[level].begin(),seams[level].end(),v.pos)!=seams[level].end());
+                        if(v.pos.z==owner.z+32) edge.push_back(v.pos);
+                    }
+                    seams[level]=std::move(edge);
+                }
             }
             for(int i=0;i<=w->columns;i+=w->segments) for(int j:{0,w->rows}) {
                 Vec p=w->point(i,j);
                 assert(p.y==terrain.node(int(p.x),int(p.z)));
             }
             for(int i=0;i<70;++i) {
-                Vec p{w->x+.137f+.023f*i,0,w->z+w->length*(i+.38f)/70};
+                Vec p{w->x+w->run*(i+.37f)/70,0,w->z+w->length*(i+.38f)/70};
                 float base=terrain.ground(p.x,p.z),top=base;
                 terrain.nearby(p,[&](Box box){top=std::max(top,box.hi.y);},0);
                 assert(std::abs(island::ray({p.x,top+1,p.z},{0,-1,0},2,0)-1)<.003f);

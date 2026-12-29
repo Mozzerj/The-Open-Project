@@ -1,5 +1,7 @@
 # Development handover · 29 December 2026
 
+**G03.5 and G03.6** · [Fjell v7 measurements](results/g035.md) cover the 84 m fault and summer and winter profiles. The nearby wall costs 7.7% more triangles than v6 and the wider face costs 5% fewer. Keep the single slope for review. Inspect snow bands at the toe, transitions in motion and the older distant rock clusters. Include Windows Vulkan timing in the next normal batch. No new mission.
+
 **G03.3 and G03.4** · [Fjell v6 review](results/g033.md) covers one generated fault face, its public recipe, collision and three detail levels. Inspect the join, remaining hard edges and camera transitions before extending coverage. Original face draws rose from 184 to 197. Keep Windows timing in the normal batch. No new mission.
 
 **G03.2 slope review.** [Fjell v5 results](results/g032.md) supersede v4. The settled ridge reached 158 draws and 121,906 triangles. Inspect the eroded face and its transition into surrounding legacy terrain before further rollout. Windows GPU time and camera motion remain open. No mission added.

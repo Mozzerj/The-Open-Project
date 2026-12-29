@@ -22,6 +22,14 @@ class LocalBeds(unittest.TestCase):
     def cut(self,paint):
         return strata.carve(self.cfg,self.x,self.z,self.h,.5,paint,self.weight)
 
+    def test_slope_profiles(self):
+        for group,key,value in [('retention','rise_m',[.2,.1]),('stone','ranges_m',[8,30,20]),
+                                ('outcrops','fade_m',1000)]:
+            with self.subTest(group=group):
+                cfg={**self.cfg,group:{**self.cfg[group],key:value}}
+                with self.assertRaises(ValueError):
+                    strata.validate(cfg,self.design)
+
     def test_layers(self):
         strata.validate(self.cfg,self.design)
         hard=self.cut(1)[0]
@@ -83,5 +91,9 @@ class LocalBeds(unittest.TestCase):
         with self.assertRaises(ValueError):
             strata.validate(self.cfg,self.design)
         del self.cfg['fractures']
+        with self.assertRaises(ValueError):
+            strata.validate(self.cfg,self.design)
+        del self.cfg['outcrops']
+        del self.cfg['retention']
         strata.validate(self.cfg,self.design)
         self.assertTrue(np.isfinite(self.cut(0)[0]).all())

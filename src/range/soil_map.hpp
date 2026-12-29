@@ -146,6 +146,33 @@ struct SoilMap {
         return std::max(0.f,std::min({u,v,2-u,2-v,1-std::abs(u-v)}));
     }
     float bedStyle{},bedTint{};
+    Vec stone{},ranges{}; // height proxy scale, transition gain, broad repeat and LOD ranges
+    Vec winter{}; // threshold, maximum depth and visual displacement ratio
+    std::unordered_map<int,std::string> snowTiles;
+    void snowTile(std::istream& row,int extent) {
+        int x,z;
+        std::string data,extra;
+        if(!(row>>x>>z>>data) || row>>extra || !winter.y || x<0 || z<0 || x>=extent*2 ||
+           z>=extent*2 || x%256 || z%256 || data.size()!=128*128 ||
+           !std::all_of(data.begin(),data.end(),[](unsigned char c){return c>=33 && c<=121;}))
+            throw std::runtime_error("Invalid bedrock snow tile");
+        int key=z/256*1024+x/256;
+        if(!strata.contains(key) || !snowTiles.emplace(key,std::move(data)).second)
+            throw std::runtime_error("Duplicate or unbound snow tile");
+    }
+    float snowAt(int x,int z) const {
+        x+=half; z+=half;
+        if(x<0 || z<0 || x>=2*half || z>=2*half) return 1;
+        auto it=snowTiles.find(z/256*1024+x/256);
+        return it==snowTiles.end() ? 1.f : (it->second[(z%256/2)*128+x%256/2]-33)/45.f;
+    }
+    float hold(float x,float z) const {
+        int i=int(std::floor(x*.5f))*2,j=int(std::floor(z*.5f))*2;
+        float u=(x-i)*.5f,v=(z-j)*.5f;
+        if(u==0 && v==0) return snowAt(i,j);
+        return std::lerp(std::lerp(snowAt(i,j),snowAt(i+2,j),u),
+                         std::lerp(snowAt(i,j+2),snowAt(i+2,j+2),u),v);
+    }
     int rockColumn{},debrisColumn{};
     std::vector<unsigned char> bedPixels;
     void bedPhoto(std::istream& row) {
@@ -273,9 +300,9 @@ struct SoilMap {
         localSnow=true;
     }
     float loose(float x,float z,const RoadNetwork::Sample& hit,float cutMm=-1) const {
-        float factor=1;
+        float factor=snowTiles.empty() ? 1.f : hold(x,z);
         if(localSnow && !habitats.empty()) {
-            factor=blend(x,z).sample([&](int k) {
+            factor*=blend(x,z).sample([&](int k) {
                 float h=snowCover[habitats[k]];
                 return h>0 ? h : 1.f;
             });

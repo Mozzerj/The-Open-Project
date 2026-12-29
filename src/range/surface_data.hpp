@@ -922,7 +922,7 @@ struct SurfaceData {
     void smoothGround(island::PatchKey key,const island::Boundary& edges,const Soil* soil,size_t stride) {
         constexpr int n=island::patchSide;
         const float step=float(key.width)/n;
-        bool fine=key.width==32 && staging.size()>(n*n+4*n)*stride;
+        bool fine=key.width==32 && staging.size()!=(n*n+4*n)*stride;
         size_t slots=fine ? std::bit_ceil(2*staging.size()) : (n+1)*(n+1);
         corners.assign(slots,{});
         auto corner=[&](Vec p)->Vec& {
@@ -971,6 +971,24 @@ struct SurfaceData {
             if(s.y!=0) v.normal=infantry::unit({s.x,std::abs(s.y),s.z});
         }
     }
+    // Pin lighting to the same centred survey slopes on both sides. This
+    // is upload work only. Reconstruct the normal before interpolating it.
+    static void bankNormal(Vec& n,Vec p,const SoilMap& bed) {
+        auto& w=*bed.cliff;
+        if(p.x<w.x || p.x>w.x+w.run || p.z<w.z || p.z>w.z+w.length) return;
+        float edge=std::min({p.x-w.x,w.x+w.run-p.x,p.z-w.z,w.z+w.length-p.z});
+        if(edge>=1) return;
+        auto read=[&](int x,int z){
+            auto q=bed.detailAt(x,z);
+            if(!q) return n;
+            float a=q[1]-77,b=q[2]-77;
+            return infantry::unit({a,std::max(1.f,44-std::abs(a)-std::abs(b)),b});
+        };
+        int x=int(std::floor(p.x*.5f))*2,z=int(std::floor(p.z*.5f))*2;
+        float u=(p.x-x)*.5f,v=(p.z-z)*.5f;
+        Vec bank=(read(x,z)*(1-u)+read(x+2,z)*u)*(1-v)+(read(x,z+2)*(1-u)+read(x+2,z+2)*u)*v;
+        n=infantry::unit(bank*(1-edge)+n*edge);
+    }
     void prepareBed(island::PatchKey key,const SoilMap& map) {
         // Retain the ordinary four-way ground blend underneath the rock.
         // Only intersecting pages need the extra attributes. Negative pattern.z
@@ -987,6 +1005,7 @@ struct SurfaceData {
                 auto s=map.bedSample(int(v.pos.x+map.originX),int(v.pos.z+map.originZ));
                 v.pattern.y=s ? float((s[2]-33)*16384+(s[3]-33)*128+s[4]-33) : 0.f;
                 v.pattern.z=-1-map.bedTint;
+                if(map.winter.y) v.pattern.x=map.hold(v.pos.x+map.originX,v.pos.z+map.originZ)-1;
                 v.colour.x=map.bedStyle;
                 // Use the baked, fine surface orientation on coarse pages.
                 // Fine geometry retains its locally computed fracture normals.
@@ -996,6 +1015,7 @@ struct SurfaceData {
                         Vec n=infantry::unit({x,std::max(1.f,44-std::abs(x)-std::abs(z)),z});
                         float weight=(s[2]-33)/89.f*(key.width>32 ? .82f : .26f);
                         vertex.normal=infantry::unit(vertex.normal*(1-weight)+n*weight);
+                        if(map.cliff) bankNormal(vertex.normal,v.pos,map);
                     }
                 }
             }
@@ -1009,7 +1029,9 @@ struct SurfaceData {
             auto& bed=island::activeMap().plan.ground;
             for(auto& v:staging) {
                 v.normal=v.source.colour;
+                bankNormal(v.normal,v.source.pos,bed);
                 v.source.colour={bed.bedStyle,.91f,.92f};
+                if(bed.ranges.x>0) v.source.material=float(bed.columns[bed.rockColumn].finish());
                 const auto& wall=*bed.cliff;
                 auto p=v.source.pos;
                 int k=std::clamp(int((p.z-wall.z)*.5f),0,wall.length/2-1);
@@ -1019,9 +1041,25 @@ struct SurfaceData {
                     return s ? float(s[4]-33) : 0.f;
                 };
                 float rise=p.y-std::lerp(wall.toe[k],wall.toe[k+1],f);
+                // Both meshes use the same survey masks at the join.
+                float rim=saturate(std::min({rise,std::lerp(wall.crest[k],wall.crest[k+1],f)-p.y,
+                                             p.z-wall.z,wall.z+wall.length-p.z})*.35f);
+                auto s=bed.bedSample(int(std::round(p.x*.5f))*2+bed.originX,
+                                     int(std::round(p.z*.5f))*2+bed.originZ);
                 float occlusion=std::lerp(shade(k),shade(k+1),f)*saturate(1-rise/4);
-                v.source.pattern.y=89*16384+std::round(occlusion);
+                int exposed=s ? int(std::lerp(float(s[2]-33),89.f,rim)+.5f) : 89;
+                int loose=s ? int((s[3]-33)*(1-rim)+.5f) : 0;
+                if(s) occlusion=std::lerp(float(s[4]-33),occlusion,rim);
+                v.source.pattern.y=exposed*16384+loose*128+std::round(occlusion);
                 v.source.pattern.z=-1-bed.bedTint;
+                if(bed.winter.y) {
+                    int i=std::clamp(int(std::round((p.z-wall.z)*wall.segments*.5f)),0,wall.columns);
+                    float high=std::lerp(wall.crest[k],wall.crest[k+1],f);
+                    int j=std::clamp(int(std::round(wall.rows*rise/(high-p.y+rise))),0,wall.rows);
+                    float shelf=saturate((v.normal.y-.15f)*1.55f)*wall.sky[j*(wall.columns+1)+i]/255.f;
+                    float bank=bed.hold(p.x+bed.originX,p.z+bed.originZ);
+                    v.source.pattern.x=std::lerp(bank,shelf,rim)-1;
+                }
             }
             if(mesh.size()>quadLimit*6) return false;
             // Reuse the shared ACD/CAB index order with full signed normals.

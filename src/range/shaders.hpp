@@ -72,6 +72,23 @@ uniform vec3 sun;
 uniform vec4 maps[2];
 uniform vec4 burstData[4];
 uniform float burstTime;
+uniform vec3 snowLift;
+uniform vec3 weatherMap;
+uniform vec4 seasonData[24];
+// Decode the same sparse weather lattice used in the material pass.
+// The bed is static. Only significant loose cover raises the visible surface.
+float coverAt(ivec2 cell){
+    int i=cell.y*12+cell.x;
+    float v=float((int(seasonData[i/6][(i/2)%3])>>(4+12*(i%2)))&15);
+    return .01*(v+4.*max(0.,v-9.));
+}
+float coverDepth(vec2 pos){
+    vec2 uv=clamp((pos+weatherMap.xy)*weatherMap.z+5.5,vec2(0.),vec2(10.9999));
+    ivec2 c=ivec2(uv);
+    vec2 f=fract(uv);
+    return mix(mix(coverAt(c),coverAt(c+ivec2(1,0)),f.x),
+               mix(coverAt(c+ivec2(0,1)),coverAt(c+ivec2(1,1)),f.x),f.y);
+}
 // Hash per quad, so both eyes and every refresh see the same particle.
 float randomUnit(inout uint s){
     s^=s<<13; s^=s>>17; s^=s<<5;
@@ -418,6 +435,10 @@ void main(){
         surfaceNormal.xz=rotation*surfaceNormal.xz;
     }
     terrainNormal=surfaceNormal;
+    if(snowLift.z>0. && weatherMap.z>0. && kind>=20 && kind<32 && attributes.z<0. && tint.r>1.05){
+        float amount=coverDepth(placed.xz)*max(0.,1.+attributes.x);
+        placed.y+=min(amount,snowLift.y)*snowLift.z*smoothstep(snowLift.x,snowLift.y,amount);
+    }
     vec3 sx=normalize(cross(vec3(0,1,0),sun));
     vec3 sy=cross(sun,sx);
     if(mode==0){
@@ -466,6 +487,8 @@ uniform float sceneExposure;
 uniform vec3 weatherMap;
 uniform float foliageSnow;
 uniform vec3 reliefDepth;
+uniform vec3 stoneProfile;
+uniform vec3 stoneRanges;
 uniform vec3 wetLook;
 uniform float rutFill;
 uniform float grainStrength;
@@ -693,6 +716,36 @@ vec3 rockTap(vec2 p,vec2 dx,vec2 dy,float scale,float layer,inout vec2 tilt){
         return value.rrr;
     }
     return value;
+}
+// March the dominant projection only. Sample the same red height proxy
+// used to derive the wrap-safe relief slopes, keeping gradients stable.
+vec3 stoneOffset(vec3 pos,vec3 a,vec3 b,vec3 n,vec3 v,float dist,float scale,vec3 weights){
+    float strength=stoneProfile.x*(1.-smoothstep(stoneRanges.y,stoneRanges.z,dist));
+    float angle=abs(dot(n,v));
+    float dominance=max(weights.x,max(weights.y,weights.z));
+    strength*=smoothstep(.52,.85,dominance)*smoothstep(.08,.26,angle);
+    if(strength<=0.) return pos;
+    bool x=weights.x==dominance,y=weights.y==dominance;
+    mat2 turn=mat2(.8,.6,-.6,.8)*scale;
+    vec2 uv=turn*(x?pos.zy:y?pos.xz:pos.xy);
+    vec2 da=turn*(x?a.zy:y?a.xz:a.xy),db=turn*(x?b.zy:y?b.xz:b.xy);
+    vec3 ray=v*(strength/max(.28,angle));
+    vec2 travel=turn*(x?ray.zy:y?ray.xz:ray.xy);
+    float fade=smoothstep(stoneRanges.x,stoneRanges.y,dist);
+    float first=1.-textureGrad(terrainMaps,vec3(uv,12.),da,db).r;
+    if(fade>=1.) return pos-ray*first;
+    int steps=int(mix(10.,4.,max(angle,fade)));
+    float prev=first;
+    for(int i=1;i<=steps;++i){
+        float t=float(i)/float(steps);
+        float gap=1.-textureGrad(terrainMaps,vec3(uv-t*travel,12.),da,db).r-t;
+        if(gap<=0.){
+            float crossing=t+gap/(max(prev-gap,.00001)*float(steps));
+            return pos-ray*mix(crossing,first,fade);
+        }
+        prev=gap;
+    }
+    return pos;
 }
 vec3 linearColour(vec3 x){
     x=max(x,vec3(0.));
@@ -1050,7 +1103,7 @@ void main(){
     vec3 ray=forwardDir+rightDir*plane.x+cross(rightDir,forwardDir)*plane.y;
     vec3 world=eye+ray/gl_FragCoord.w;
     // Track grids (13.5) encode their fractional material in compressed.x.
-    bool terrainFace=((kind>=20 && kind<32) || (kind==13 && compressed.x>5.)) && surfaceNormal.y>0.;
+    bool terrainFace=((kind>=20 && kind<32) || (kind==13 && compressed.x>5.)) && (surfaceNormal.y>0. || (colour.r>1.875 && stoneRanges.x>0.));
     vec3 groundNormal=normalize((terrainFace || kind==5) ? terrainNormal : surfaceNormal);
     vec3 n=groundNormal;
     vec3 view=eye-world;
@@ -1393,27 +1446,40 @@ void main(){
             weights=max(weights*weights-.018,vec3(0.));
             weights/=dot(weights,vec3(1.));
             vec3 a=dFdx(world),b=dFdy(world);
+            vec3 sampleAt=world;
+            bool resolved=stoneRanges.x>0. && layer>12.5;
+            if(resolved && dist<stoneRanges.z && filmDetail.z>.08)
+                sampleAt=stoneOffset(world,a,b,n,normalize(view),dist,scale,weights);
             vec3 rock=vec3(0.);
             vec2 tx=vec2(0.),ty=vec2(0.),tz=vec2(0.);
-            if(weights.x>0.) rock+=weights.x*rockTap(world.zy,a.zy,b.zy,scale,layer,tx);
-            if(weights.y>0.) rock+=weights.y*rockTap(world.xz,a.xz,b.xz,scale,layer,ty);
-            if(weights.z>0.) rock+=weights.z*rockTap(world.xy,a.xy,b.xy,scale,layer,tz);
+            if(weights.x>0.) rock+=weights.x*rockTap(sampleAt.zy,a.zy,b.zy,scale,layer,tx);
+            if(weights.y>0.) rock+=weights.y*rockTap(sampleAt.xz,a.xz,b.xz,scale,layer,ty);
+            if(weights.z>0.) rock+=weights.z*rockTap(sampleAt.xy,a.xy,b.xy,scale,layer,tz);
             int packedTint=int(round(compressed.w))-1;
             vec3 mineral=vec3(packedTint>>16,(packedTint>>8)&255,packedTint&255)/255.;
             float debris=filmDetail.w*smoothstep(.13,.76,n.y);
             // Break the repeating tile at close range using one coarser,
             // oblique sample of the same photograph.
             vec2 macro=vec2(world.x+.63*world.z,world.y-.32*world.z);
-            vec3 broad=groundMap(macro,dFdx(macro),dFdy(macro),scale*.34,min(layer,12.));
+            vec3 broad=groundMap(macro,dFdx(macro),dFdy(macro),resolved ? 1./stoneProfile.z : scale*.34,min(layer,12.));
             if(layer>12.5) broad=broad.rrr;
             vec3 stone=max(vec3(.055),mix(rock,broad,.38)*1.55-.22)*mineral*1.84;
             if(debris>.001) stone=mix(stone,mix(stone,groundMap(p,dx,dy,.22,2.)*vec3(.59,.65,.75),.55),debris);
-            albedo=mix(albedo,stone,max(filmDetail.z,debris))*(1.-surfaceDetail.z);
+            float exposure=filmDetail.z;
+            if(resolved){
+                // Keep the base material under every transition, including
+                // joints where both the loose layer and rock fall to zero.
+                float grain=rock.r*.75+broad.r*.25;
+                float edge=4.*exposure*(1.-exposure);
+                exposure=clamp(exposure+edge*(grain-.5)*stoneProfile.y,0.,1.);
+                stone*=.8+.36*broad.r;
+            }
+            albedo=mix(albedo,stone,max(exposure,debris))*(1.-surfaceDetail.z);
             // Retain a little of the fine face orientation on steep rock.
             vec3 normalFace=normalize(cross(a,b));
             if(dot(normalFace,n)<0.) normalFace=-normalFace;
             vec3 slope=weights.x*vec3(0.,tx.yx)+weights.y*vec3(ty.x,0.,ty.y)+weights.z*vec3(tz,0.);
-            n=normalize(n+(.43*(normalFace-n)+slope-n*dot(slope,n))*filmDetail.z*(1.-smoothstep(44.,240.,dist)));
+            n=normalize(n+((resolved ? .08 : .43)*(normalFace-n)+slope-n*dot(slope,n))*exposure*(1.-smoothstep(44.,240.,dist)));
         }
         // The rut also drives water, so avoid double darkening the bed.
         albedo*=variation*(1.-surfaceDetail.w*(rutFill>0. ? 1.-hollow : 1.));
@@ -1471,6 +1537,12 @@ void main(){
         // wet line. Covered banks and compacted prints retain their shapes.
         exposed+=slush*(.85*(.44-relief)-.7*gritHeight);
         float snow=smoothstep(.04,.81+.78*slush,exposed)*smoothstep(.42,.9,n.y);
+        if(terrain && stoneRanges.x>0. && colour.r>1.875){
+            // Retention already accounts for grade. Use the unperturbed
+            // orientation for shelf coverage. Fine grains only break edges.
+            float shelfCover=smoothstep(.06,.94,exposed)*smoothstep(.12,.64,groundNormal.y);
+            snow=mix(snow,shelfCover,.85);
+        }
         snow*=smoothstep(0.,.14,w.y);
         // Wet grains darken once. Water reflection is added in linear light.
         float dampness=terrain && rutFill>0. ? max(w.x,.85*pooled) : w.x;

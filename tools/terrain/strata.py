@@ -58,6 +58,26 @@ def validate(cfg,design):
             any(not 0<=f[k]<=1 for k in ('variation','collapse','outcrop_density','fine_fraction')) or
             not 0<=f['fine_m']<=.44):
             raise ValueError('Invalid fracture seed, variation, collapse, detail or outcrop settings')
+    if 'outcrops' in cfg:
+        r=cfg['outcrops']
+        if not ('fractures' in cfg and .05<=r['soil_m']<=10 and 0<=r['slab_m']<=4 and
+                0<=r['grade'][0]<r['grade'][1]<=8 and 2<=r['shelter_m']<=40 and
+                0<=r['erosion_bias']<=1 and 0<=r['connection_m']<=8 and
+                0<r['fade_m']<=r['reach_m']):
+            raise ValueError('Invalid exposed bed settings')
+    if 'retention' in cfg:
+        r=cfg['retention']
+        if not ('outcrops' in cfg and 0<=r['grade'][0]<r['grade'][1]<=8 and
+                all(0<=r[k]<=1 for k in ('drift','hollow','sun_loss','lift')) and
+                all(0<=r[k]<=360 for k in ('solar_deg','prevailing_deg')) and
+                0<=r['rise_m'][0]<r['rise_m'][1]<=.4):
+            raise ValueError('Invalid local snow retention profile')
+    if 'stone' in cfg:
+        s=cfg['stone']
+        a,b,c=s['ranges_m']
+        if not (0<a<b<c<=100 and 0<=s['depth_m']<=.08 and 0<=s['height_blend']<=1 and
+                2<=s['broad_repeat_m']<=256 and cfg.get('photo_relief',0)>0):
+            raise ValueError('Stone relief requires a packed photograph and increasing ranges')
     stone=cfg['boulder']
     if not 6<=stone['spacing_m']<=128 or not 0<=stone['density']<=1:
         raise ValueError('Invalid debris spacing or density')
@@ -141,7 +161,7 @@ def scree(base,loose,weight,cfg):
     return loose
 
 
-def carve(cfg,x,z,h,rock,paint,weight):
+def carve(cfg,x,z,h,rock,paint,weight,profile=None):
     # Evaluate the tilted bedding planes again as erosion exposes deeper rock.
     angle=math.radians(cfg['strike_deg'])
     u=x*math.cos(angle)+z*math.sin(angle)
@@ -176,6 +196,18 @@ def carve(cfg,x,z,h,rock,paint,weight):
     active=smooth((grade-math.tan(math.radians(cfg['slope_deg'])))/.48)*weight
     weather=.76+.12*np.sin(.05*u+.013*v)+.09*np.sin(.16*v+.04*u)+.03*np.cos(.42*u-.31*v)
     rate=active*weather*(.80+.18*lee)*cfg['cut_m']/cfg['steps']
+    # The cliff chart samples these same courses at sub-metre spacing.
+    if profile:
+        import cliff
+        phase2=cliff.phase(profile,z)
+        # Limit additional displacement to the surveyed fault neighbourhood.
+        r=cfg['outcrops']
+        a,b=profile['toe_m']
+        dist=np.hypot(np.maximum(0,np.maximum(a-x,x-a-profile['run_m'])),
+                      np.maximum(0,np.maximum(b-z,z-b-profile['length_m'])))
+        local=smooth((r['reach_m']-dist)/r['fade_m'])
+    else:
+        local=1
     cut=np.zeros_like(h)
     for _ in range(cfg['steps']):
         depth=((h-cut)*math.cos(dip)+phase)/cfg['period_m']%1
@@ -190,12 +222,25 @@ def carve(cfg,x,z,h,rock,paint,weight):
             strength=np.clip(strength+paint,0,1)*(1-joints)
         else:
             strength=np.clip(.82*strength+.18*rock+paint,0,1)*(1-joints)
+        if profile:
+            hard=cliff.bands(profile,h-cut+phase2)
+            bias=local*cfg['outcrops']['erosion_bias']
+            strength=np.clip(strength+bias*(hard-.5)*strength*(1-strength)*3,0,1)
         cut+=rate*(1-strength)
     if f:
         cut=np.minimum(cfg['cut_m'],cut+rate*cfg['steps']*collapse)
         loose=scree(h-cut,cut*cfg['debris_fraction'],weight,cfg)
         # Soften deposits alone. Leave competent edges and cracks angular.
         delta=nd.gaussian_filter(loose,.72)-cut
+        if 'outcrops' in cfg:
+            r=cfg['outcrops']
+            # Differential recession exposes connected shelves in the
+            # physical lattice. Retain the same protected survey margins.
+            soil=smooth(loose/r['soil_m'])
+            relief=strength if not profile else .5*(hard+strength)
+            shelves=smooth((relief-.25)*2)*smooth((grade-r['grade'][0])/.45)
+            delta+=local*r['slab_m']*nd.gaussian_filter(shelves*(1-soil),.55)
+            active=strength
         return np.clip(delta*np.minimum(1,weight*6),-39,39),loose,active
     # Move fragments down the steepest cardinal gradient. Simultaneous
     # transfers avoid directional bias from processing the grid in row order.
@@ -278,7 +323,14 @@ def bake(target,folder,design,bed,ids,safe):
         area,brush=layers.stroke(item,bed.shape,step)
         paint[area]+=brush*item['value']
     hardness=np.array([p['hardness'] for p in design['geology']['rocks'].values()],dtype='f')
-    delta,loose,active=carve(cfg,x,z,h,hardness[nd.map_coordinates(ids,sample,order=0)],field(paint),weight)
+    profile=None
+    if 'outcrops' in cfg and (folder/'cliff.json').exists():
+        settings=json.loads((folder/'cliff.json').read_text())
+        if settings['version']==2:
+            import cliff
+            cliff.validate_profile(settings)
+            profile=settings
+    delta,loose,active=carve(cfg,x,z,h,hardness[nd.map_coordinates(ids,sample,order=0)],field(paint),weight,profile)
     columns=json.loads((folder/'ground.json').read_text(encoding='utf8'))['columns']
     if any(cfg[k] not in columns for k in ['bed_column','debris_column']):
         raise ValueError('Unknown local material column')
@@ -302,6 +354,9 @@ def bake(target,folder,design,bed,ids,safe):
                 record('bed_relief',np.clip(np.rint(packed),0,255).astype('uint8').tobytes().hex())
             else:
                 record('bed_pixels',pixels.tobytes().hex())
+    if 'stone' in cfg:
+        s=cfg['stone']
+        record('bed_optics',s['depth_m'],s['height_blend'],s['broad_repeat_m'],*s['ranges_m'])
     wall=None
     if (folder/"cliff.json").exists():
         if (folder/"habitats.json").exists():
@@ -326,6 +381,37 @@ def bake(target,folder,design,bed,ids,safe):
     grade=np.hypot(*np.gradient(surface,2))
     exposure=weight*smooth((grade-.26)/.7+.32*active)
     debris=np.clip(loose*.33,0,1)*weight
+    if 'outcrops' in cfg:
+        r=cfg['outcrops']
+        # Sheltered gullies collect till. Exposed spurs lose it. A filtered
+        # grade avoids classifying every sample on a steep slope as solid rock.
+        convex=(surface-nd.gaussian_filter(surface,r['shelter_m']/2))/r['shelter_m']
+        cover=smooth(loose/r['soil_m']-.8*convex)
+        low,high=r['grade']
+        score=(grade-low)/(high-low)+.73*(active-.5)+1.6*convex-.58*cover
+        connected=nd.gaussian_filter(score,r['connection_m']/2)
+        exposure=weight*smooth(.42*score+.58*connected)
+        debris=weight*cover*(1-exposure)*smooth(grade/.55)
+        if wall is not None:
+            # The physical cut itself always resolves to bedrock.
+            exposure[wall]=1
+            debris[wall]=0
+    snow=None
+    if 'retention' in cfg:
+        r=cfg['retention']
+        record('bed_winter',*r['rise_m'],r['lift'])
+        dz,dx=np.gradient(nd.gaussian_filter(surface,.7),2)
+        def aspect(key):
+            theta=math.radians(r[key])
+            return (dx*math.sin(theta)+dz*math.cos(theta))/np.sqrt(1+dx*dx+dz*dz)
+        # Long-term exposure modulates the live regional reservoir. It
+        # stores no seasonal state, so the same bytes work throughout thaw.
+        low,high=r['grade']
+        lee=1-r['drift']*aspect('prevailing_deg')
+        sun=1-r['sun_loss']*np.maximum(0,-aspect('solar_deg'))
+        hollow=1-r['hollow']*np.tanh(4*convex)
+        hold=lee*sun*hollow*(1-smooth((grade-low)/(high-low)))
+        snow=np.rint(45*np.clip(1+weight*(hold-1),0,1.95)).astype('uint8')+33
     # Two base-90 digits for signed centimetres and three normalised masks.
     detail=None
     centre=None
@@ -359,6 +445,9 @@ def bake(target,folder,design,bed,ids,safe):
             tile=packed[j:j+128,i:i+128]
             if (tile[:,:,2:]>33).any() or cm[j:j+128,i:i+128].any():
                 target.write(f'bed_tile {start[0]+2*i} {start[1]+2*j} '.encode()+tile.tobytes()+b'\n')
+                if snow is not None:
+                    target.write(f'bed_hold {start[0]+2*i} {start[1]+2*j} '.encode()+
+                                 snow[j:j+128,i:i+128].tobytes()+b'\n')
                 if detail is not None:
                     target.write(f'bed_detail {start[0]+2*i} {start[1]+2*j} '.encode()+
                                  detail[j:j+128,i:i+128].tobytes()+b'\n')
