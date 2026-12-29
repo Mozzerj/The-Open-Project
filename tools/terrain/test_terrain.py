@@ -19,6 +19,36 @@ import roads
 
 
 class TerrainTests(unittest.TestCase):
+    def test_inland_fetch_is_optional(self):
+        from materials import environment
+        bed=np.full((17,17),500.,dtype='f')
+        water=np.full_like(bed,-1000.)
+        water[3:14,3:14]=501.
+        settings=dict(fetch_m=[8,16],reach_m=30,rise_m=2,drain_grade=.5)
+        old=environment(bed,water,8,settings)
+        self.assertEqual(old[2].max(),0)
+        new=environment(bed,water,8,dict(settings,lake_fetch=True))
+        self.assertEqual(new[2][8,8],1)
+        self.assertEqual(new[2][0,0],0)
+        for i in [0,1,3]:
+            np.testing.assert_array_equal(old[i],new[i])
+        with self.assertRaises(ValueError):
+            environment(bed,water,8,dict(settings,lake_fetch='false'))
+
+    def test_habitat_lod_keeps_missed_ridge(self):
+        from terrain_error import survey_levels
+        h=np.zeros((65,65),dtype='f')
+        h[0,1]=14  # midpoint-only inspection misses this on the northern edge
+        b=io.BytesIO()
+        survey_levels(b,h,8)
+        rows=[line.split() for line in b.getvalue().decode().splitlines()]
+        self.assertEqual(len(rows),5)
+        self.assertEqual(rows[0][:4],['bed_lod','0','0','256'])
+        self.assertGreaterEqual(float(rows[0][4]),14)
+        self.assertGreaterEqual(float(rows[-1][4]),14)
+        with self.assertRaises(ValueError):
+            survey_levels(b,h,7)
+
     def test_cut_and_fill_budget(self):
         source={'tracks':[[[.05,.5],[.95,.5]]]}
         bed=np.zeros((129,129))

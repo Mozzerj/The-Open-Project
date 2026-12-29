@@ -8,6 +8,20 @@ from scipy import ndimage as nd
 import cliff
 
 
+def shelter(hold,bed,grade,rock,snow,settings,pitch,step):
+    """Wind shadow and rock shedding adjust storage capacity, never snow depth.
+    Use identical world distances on the survey and its finer local relief.
+    """
+    theta=math.radians(snow['prevailing_deg'])
+    horizon=np.zeros_like(bed)
+    for length in (2,5,12,24):
+        d=length*step/pitch
+        upwind=nd.shift(bed,(math.cos(theta)*d,math.sin(theta)*d),order=1,mode='nearest')
+        np.maximum(horizon,(upwind-bed)/(length*step),out=horizon)
+    hold*=1+settings['shelter']*np.tanh(horizon)
+    hold*=1-settings['snow_breakup']*rock*cliff.smooth(grade)
+
+
 def cover(cfg,bed,loose,hard,safe,step):
     """Four bytes per survey node. The local bed replaces these near edit layers."""
     r=cfg['outcrops']
@@ -28,17 +42,8 @@ def cover(cfg,bed,loose,hard,safe,step):
     low,high=snow['grade']
     hold=(1-snow['drift']*aspect('prevailing_deg'))*(1-snow['sun_loss']*np.maximum(0,-aspect('solar_deg')))
     hold*=(1-snow['hollow']*np.tanh(4*convex))*(1-cliff.smooth((grade-low)/(high-low)))
-    if 'refinement' in cfg:
-        # The upwind horizon is independent of the calendar. Store the
-        # retention coefficient so snow and melt still follow live weather.
-        r=cfg['refinement']
-        theta=math.radians(snow['prevailing_deg'])
-        shelter=np.zeros_like(bed)
-        for d in (2,5,12,24):
-            upwind=nd.shift(bed,(math.cos(theta)*d,math.sin(theta)*d),order=1,mode='nearest')
-            np.maximum(shelter,(upwind-bed)/(d*step),out=shelter)
-        hold*=1+r['shelter']*np.tanh(shelter)
-        hold*=1-r['snow_breakup']*rock*cliff.smooth(grade)
+    if 'refinement' in cfg or 'shelter' in snow:
+        shelter(hold,bed,grade,rock,snow,cfg.get('refinement',snow),step,step)
     channels=(rock*89,debris*89,shade*89,np.where(safe,45*np.clip(hold,0,1.95),45))
     return np.stack([np.rint(c).astype('uint8')+33 for c in channels],axis=-1)
 

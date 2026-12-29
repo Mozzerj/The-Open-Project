@@ -1,6 +1,7 @@
 """Small synthetic mountains for the public local bed compiler.
 Check differential wear, protected samples, mesh limits and source paths."""
 from pathlib import Path
+import io
 import json
 import tempfile
 import unittest
@@ -29,6 +30,29 @@ class LocalBeds(unittest.TestCase):
                 cfg={**self.cfg,group:{**self.cfg[group],key:value}}
                 with self.assertRaises(ValueError):
                     strata.validate(cfg,self.design)
+
+    def test_wind_shelter_and_rock_shedding(self):
+        import mountains
+        # A ridge upwind of the sample catches more snow on its lee,
+        # a bare steep face at the same distance sheds its cover.
+        snow={'prevailing_deg':0,'shelter':.5,'snow_breakup':.6}
+        def sample(pitch):
+            bed=np.zeros((96//pitch+1,3),dtype='f')
+            bed[16//pitch]=20
+            rock=np.zeros_like(bed)
+            rock[:,1]=1
+            hold=np.ones_like(bed)
+            mountains.shelter(hold,bed,rock,rock,snow,snow,pitch,8)
+            self.assertEqual(hold[0,0],1)
+            self.assertGreater(hold[32//pitch,0],1)
+            self.assertLess(hold[32//pitch,1],1)
+            return hold[32//pitch]
+        np.testing.assert_allclose(sample(2),sample(8))
+        self.cfg.pop('refinement')
+        for invalid in ({'shelter':.4},{'shelter':.4,'snow_breakup':1.1}):
+            cfg={**self.cfg,'retention':{**self.cfg['retention'],**invalid}}
+            with self.assertRaises(ValueError):
+                strata.validate(cfg,self.design)
 
     def test_layers(self):
         strata.validate(self.cfg,self.design)
@@ -94,6 +118,23 @@ class LocalBeds(unittest.TestCase):
         self.assertAlmostEqual(float(result.sum()),1)
         weight[2,2]=0
         self.assertTrue(np.array_equal(loose,strata.scree(base,loose.copy(),weight,self.cfg)))
+
+    def test_habitat_and_local_bounds(self):
+        from terrain_error import survey_levels
+        h=np.zeros((65,65),dtype='f')
+        h[0,1]=14
+        out=io.BytesIO()
+        survey_levels(out,h,8,{(0,0,256):(9,-11,2),(0,0,64):(3,-5,19)})
+        rows=out.getvalue().decode().splitlines()
+        levels={tuple(map(int,r[1:4])):tuple(map(float,r[4:])) for r in map(str.split,rows)}
+        self.assertEqual(len(rows),len(levels))
+        self.assertEqual(len(levels),6)
+        self.assertEqual(levels[0,0,64],(3,-5,19))
+        for w in (256,512):
+            error,lo,hi=levels[0,0,w]
+            self.assertGreaterEqual(error,14)
+            self.assertEqual((lo,hi),(-11,19))
+        self.assertEqual(levels[256,0,256],(.01,-1,1))
 
     def test_full_page_error(self):
         # A missing edge sample evades the old diagonal midpoint test.

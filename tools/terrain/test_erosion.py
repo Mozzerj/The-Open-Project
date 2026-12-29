@@ -41,6 +41,28 @@ class ErosionTests(unittest.TestCase):
         self.assertFalse(cut[10].any() or till[10].any())
         self.assertTrue(np.all(ice>=0))
 
+    def test_lateral_quarrying(self):
+        # Symmetrical trough. The centre and the protected bank must not
+        # move when the new control changes. Downstream can still move till.
+        h = np.broadcast_to(1020+abs(np.arange(-20,21,dtype='f')[None,:])*25.6,(41,41))
+        mask = np.ones_like(h,dtype=bool)
+        mask[:,:20] = False
+        recipe = dict(self.cfg['ice'],steps=48,snowline_m=1040,transition_m=410,
+                      initial_m=86,inherited_surface_m=0,width_m=180,flow=.88)
+        def cut(quarry=None,flow=.88):
+            cfg = dict(recipe,flow=flow)
+            if quarry is not None:
+                cfg['quarry_m']=quarry
+            return erosion.glacier(h,.8,mask,32,cfg)[0]
+        before=cut()
+        np.testing.assert_array_equal(before,cut(0))
+        np.testing.assert_array_equal(cut(flow=0),cut(20,flow=0))
+        bank=cut(20)-before
+        self.assertGreater(bank[20,24],1)
+        self.assertAlmostEqual(bank[20,20],0,places=4)
+        self.assertFalse(bank[:,:20].any())
+        self.assertLessEqual(bank.max(),16)
+
     def test_stream_budget(self):
         h = np.full((33,33),500,'f')
         h[:,10:] += np.arange(23)*14
@@ -82,6 +104,7 @@ class ErosionTests(unittest.TestCase):
             self.assertIsNone(erosion.settings(folder,self.design))
             p = folder/'erosion.json'
             for invalid in [dict(self.cfg['ice'],steps=1000),dict(self.cfg['ice'],flow=-1),
+                            dict(self.cfg['ice'],quarry_m=-1),dict(self.cfg['ice'],quarry_m=True),
                             dict(self.cfg['ice'],width_m=float('nan'))]:
                 p.write_text(json.dumps(dict(self.cfg,ice=invalid)))
                 with self.assertRaises(ValueError):

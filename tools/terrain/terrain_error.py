@@ -72,3 +72,34 @@ def write(record,bed,tiles,quantum,start,stop,local):
         for j,i in np.ndindex(error.shape):
             record('bed_lod',int(i)*w,int(j)*w,w,round(float(error[j,i])+.005,2),
                    int(np.floor(lo[j,i]))-1,int(np.ceil(hi[j,i]))+1)
+
+def survey_levels(target, bed, spacing, local=None):
+    """Store projected-error inputs for 16-cell pages on habitat surveys.
+
+    Keep the survey lattice immutable. Road and local detail are sampled
+    again when the runtime builds a page. Half-centimetre rounding on each
+    side of the serialized heights can add 1 cm of residual.
+    """
+    extent = (len(bed)-1)*spacing
+    if spacing not in (2, 4, 8, 16, 32, 64) or int(extent) & (int(extent)-1):
+        raise ValueError('survey_lod needs a power-of-two extent and 2–64 m power-of-two pitch')
+    # Merge overlapping levels once. Local detail can extend outside the
+    # coarse survey's vertical range even when no coarse node samples it.
+    local = local or {}
+    for (x,z,w),(error,lo,hi) in local.items():
+        if w < 32*spacing:
+            target.write(f'bed_lod {x} {z} {w} {error} {lo} {hi}\n'.encode('ascii'))
+    stride = 2
+    while (width := int(16*stride*spacing)) <= min(4096, extent):
+        errors, lows, highs = measure(bed, stride)
+        for (x,z,w),(error,lo,hi) in local.items():
+            if w > width: continue
+            k = z//width,x//width
+            errors[k] = max(errors[k], error)
+            lows[k] = min(lows[k], lo+1)
+            highs[k] = max(highs[k], hi-1)
+        for z, x in np.ndindex(errors.shape):
+            error = np.ceil(float(errors[z,x])*100+1)/100
+            lo, hi = int(np.floor(lows[z,x]))-1, int(np.ceil(highs[z,x]))+1
+            target.write(f'bed_lod {x*width} {z*width} {width} {error} {lo} {hi}\n'.encode('ascii'))
+        stride *= 2

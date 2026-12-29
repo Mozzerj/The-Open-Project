@@ -79,6 +79,12 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 <label>Inspect compiled .map<input id="bedFile" type="file" accept=".map" disabled></label>
 <label><input id="bedVisible" type="checkbox" disabled> Show survey bed</label>
 <p>Ridges and geology live in design.json. Brush strokes, roads and polygons live in layers.json.</p>
+<details id="mapRecipe" hidden><summary>Terrain processes</summary>
+<label>Source file<select id="mapProcess"></select></label>
+<p>Apply changes, then export this source file. Rebuild the survey to see the result.</p>
+<div class="settings" id="processFields"></div>
+<div class="row"><button id="processApply">Apply</button><button id="processSave">Export file</button></div>
+</details>
 <details id="mapConfig" hidden><summary>Geological settings</summary>
 <p>Changes affect the full survey. Values use the same units as the compiler.</p>
 <div class="settings" id="mapSettings"></div>
@@ -126,7 +132,7 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 const el=id=>document.getElementById(id), canvas=el("mapCanvas"), ctx=canvas.getContext("2d");
 const list=el("mapList"),kind=el("mapKind"),style=el("mapStyle"),notice=el("mapNotice");
 let shore,routes,columns,habitats,clearance,span,scale=1,ox=0,oz=0,drag=-1,pan;
-let design,layers,points=[],active="",past=[],future=[],node=-1;
+let recipes={},design,layers,points=[],active="",past=[],future=[],node=-1;
 const brushes={sculpt:"Sculpt (+ raise / − lower)",rock:"Paint geology",resistance:"Bed resistance (−1 to +1)",protect:"Protect from erosion",cliff:"Guide cliff",no_cliff:"Exclude formations"};
 const brush=t=>Object.hasOwn(brushes,t);
 kind.disabled=true;
@@ -247,17 +253,17 @@ function select(id=""){
  if(unknown)notice.textContent="Unsupported feature. Its settings are preserved on export.";
 }
 // Committed files are immutable. Share untouched features and paths across history.
-function state(){return {design,layers,active}}
+function state(){return {design,layers,recipes,active}}
 function commit(next,id,message,refresh=true){
  past.push(state());if(past.length>100)past.shift();future=[];
- design=next.design??design;layers=next.layers??layers;
+ design=next.design??design;layers=next.layers??layers;recipes=next.recipes??recipes;
  if(refresh)select(id);
  else {el("mapUndo").disabled=false;el("mapRedo").disabled=true}
  notice.textContent=message;
 }
 function history(from,to,action){
  if(!from.length)return;
- to.push(state());({design,layers,active}=from.pop());select(active);settings();notice.textContent=action;
+ to.push(state());({design,layers,recipes,active}=from.pop());select(active);settings();processFields();notice.textContent=action;
 }
 function replace(id,value,message){
  const ridge=id[0]==="r",index=+id.slice(1);
@@ -280,8 +286,68 @@ el("mapCancel").onclick=()=>{if(shore)select(active)};
 list.onchange=()=>select(list.value);
 el("brushRadius").oninput=el("mapValue").oninput=draw;
 kind.onchange=()=>{points=[];choices()};style.onchange=()=>fields();
-// Bind only numeric controls already authored in this package. Other fields
-// pass through untouched, including additional provider-specific settings.
+// Keep each process in its original public file. Only expose known groups,
+// preserving texture paths, layers and extension data on a round trip.
+const processGroups={
+ "erosion.json":["ice","water","weathering","talus_deg"],
+ "strata.json":["","fractures","outcrops","retention","stone","scan"],
+ "habitats.json":["environment","snow_hold"]
+};
+const processFile=el("mapProcess");
+function processFields(){
+ const box=el("processFields"),name=processFile.value,source=recipes[name];
+ box.replaceChildren();
+ if(!source)return;
+ for(const group of processGroups[name]){
+  const data=group?source[group]:source;
+  if(!data)continue;
+  const block=document.createElement("details"),title=document.createElement("summary");
+  title.textContent=group.replaceAll("_"," ")||"Rock layers";block.append(title);
+  const entries={...data};
+  if(name==="erosion.json"&&group==="ice"&&entries.quarry_m===undefined)entries.quarry_m=0;
+  if(name==="habitats.json"&&group==="environment"&&entries.lake_fetch===undefined)entries.lake_fetch=false;
+  for(const [key,value] of Object.entries(entries)){
+   if(key==="lake_fetch"&&typeof value==="boolean"){
+    const label=document.createElement("label"),input=document.createElement("input");
+    input.type="checkbox";input.checked=value;input.dataset.group=group;input.dataset.key=key;
+    label.append(input," Include inland lakes in wind exposure");block.append(label);continue
+   }
+   if(typeof value!=="number"||["version","seed","side"].includes(key))continue;
+   const label=document.createElement("label"),input=document.createElement("input");
+   label.textContent=key.replaceAll("_"," ");input.type="number";input.step="any";input.value=value;
+   input.dataset.group=group;input.dataset.key=key;
+   if(name==="erosion.json"){
+    input.min="0";
+    if(key==="steps"){input.min=1;input.max=128;input.step=1}
+    if(["flow","till_fraction","transport"].includes(key))input.max=1;
+    if(["band_m","transition_m","settling_grade","channel_km2"].includes(key))input.min="0.000001";
+    if(key==="width_m")input.max=design.half_extent;
+    if(group==="talus_deg"){input.min="0.000001";input.max="89.999999"}
+   }
+   label.append(input);block.append(label);
+  }
+  if(block.childElementCount>1)box.append(block);
+ }
+}
+processFile.onchange=processFields;
+el("processApply").onclick=()=>{
+ const name=processFile.value,source=structuredClone(recipes[name]);
+ for(const input of el("processFields").querySelectorAll("input")){
+  const {key,group}=input.dataset;
+  const part=group?source[group]:source;
+  if(input.type==="checkbox"){
+   if(Object.hasOwn(part,key)||input.checked)part[key]=input.checked;
+   continue
+  }
+  if(!Number.isFinite(input.valueAsNumber)||!input.checkValidity()){
+   input.closest("details").open=true;input.focus();notice.textContent="Check "+key;return
+  }
+  if(Object.hasOwn(part,key)||input.valueAsNumber!==0)part[key]=input.valueAsNumber;
+ }
+ commit({recipes:{...recipes,[name]:source}},active,"Applied terrain changes · Export "+name,false);
+};
+el("processSave").onclick=()=>download(processFile.value,recipes[processFile.value]);
+// Preserve unrecognised provider fields when editing the map settings.
 function settings(){
  const box=el("mapSettings"),g=design.geology;
  box.replaceChildren();
@@ -468,6 +534,8 @@ el("surveyFolder").onchange=async e=>{
    if(fallback)return fallback;
    throw Error("Missing "+name);
   }
+  const processes={};
+  for(const name of Object.keys(processGroups))if(file(name))processes[name]=await read(name);
   const [d,l,ground,pkg,rt,hab]=await Promise.all([read("design.json"),read("layers.json",{version:1,features:[]}),
    read("ground.json"),read("package.json"),read("routes.json",{}),read("habitats.json",{})]);
   if(!Number.isFinite(d.half_extent)||d.half_extent<=0||!Number.isFinite(d.step)||d.step<=0||!ground.columns||!pkg.definitions)throw Error("Invalid map source");
@@ -492,7 +560,10 @@ el("surveyFolder").onchange=async e=>{
   }
   if(generation!==opening)return;
   // Commit the source only after all files and the optional backdrop opened.
-  design=d;layers=l;span=d.half_extent/500;shore=preview;
+  recipes=processes;processFile.replaceChildren();
+  for(const name of Object.keys(recipes))processFile.add(new Option(name,name));
+  el("mapRecipe").hidden=!processFile.options.length;
+  design=d;layers=l;processFields();span=d.half_extent/500;shore=preview;
   clearance=hab.runway;routes=rt;columns=ground.columns;habitats=habitat;
   for(const option of [...kind.options])if(brush(option.value)||option.value==="ridge")option.remove();
   if(g)for(const [key,label] of Object.entries(brushes))if(key==="resistance"?file("strata.json"):!key.endsWith("cliff")||file("formations.json"))kind.add(new Option(label,key));

@@ -92,7 +92,7 @@ inline Lattice samplePatch(PatchKey key) {
     int step=key.width/patchSide;
     auto& plan=activeMap().plan;
     const auto& levels=plan.ground.bedLevels;
-    if(!levels.empty() && key.width>=64 && key.width<=4096 && !assets().regional) {
+    if(!levels.empty() && key.width>=64 && key.width<=4096) {
         auto it=levels.find({key.x+plan.origin.x+plan.half,key.z+plan.origin.z+plan.half,key.width});
         if(it!=levels.end()) {
             grid.error=it->second.error;
@@ -108,7 +108,9 @@ inline Lattice samplePatch(PatchKey key) {
             grid.finish[j-1][i-1]=static_cast<unsigned char>(
                 finishAt(plan,x+plan.origin.x-step/2,z+plan.origin.z-step/2,step));
         }
-        if(grid.low>grid.high && step>2 && i && j) {
+        // Habitat surveys include road cuts and procedural relief beyond
+        // the offline lattice. Keep their runtime residual as a lower bound.
+        if((grid.low>grid.high || assets().regional) && step>2 && i && j) {
             float mid=localNode(x-step/2,z-step/2);
             grid.error=std::max(grid.error,std::abs(mid-(grid.y[j-1][i-1]+h)*.5f));
         }
@@ -289,7 +291,18 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
             };
             auto u=waterPoint(a),v=waterPoint(b),w=waterPoint(c),t=waterPoint(d);
             if(std::max({u.colour.x,v.colour.x,w.colour.x,t.colour.x})>0) {
-                page->high=std::max({page->high,u.pos.y,v.pos.y,w.pos.y,t.pos.y});
+                // A dry node has no lake sample. Joining the edge to sea
+                // level would create a vertical sawtooth on elevated lakes.
+                // Extend the plane only underneath an already dry bank.
+                float lake=std::max({u.pos.y,v.pos.y,w.pos.y,t.pos.y});
+                auto bank=[&](Vertex& q,float terrain){
+                    if(q.pos.y==-map.roadLevel && terrain>=lake){
+                        q.pos.y=lake;
+                        q.colour.x=lake-terrain;
+                    }
+                };
+                bank(u,a.y); bank(v,b.y); bank(w,c.y); bank(t,d.y);
+                page->high=std::max(page->high,lake);
                 page->mesh.insert(page->mesh.end(),{u,w,v,u,t,w});
             } else if(step<=4 && m.site(a.x+m.originX,a.z+m.originZ).wet>.22f) {
                 auto pool=[&](Vec p){
@@ -598,7 +611,13 @@ class Landscape {
     struct Wear { unsigned revision; std::shared_ptr<const Patch> page; std::unique_ptr<RoadCuts> cuts{}; Vec focus{}; };
     std::map<PatchKey,Wear> traffic;
     std::vector<PatchKey> roots;
-    Scratch<std::pair<float,PatchKey>> requests;
+    struct Split {
+        float cost;
+        PatchKey parent;
+        unsigned missing;
+        auto operator<=>(const Split&) const=default;
+    };
+    Scratch<Split> requests;
     Pages visible,structures,detail;
     Understory closeCover;
     uint64_t coverVersion{};
@@ -791,6 +810,9 @@ public:
         // large batch becomes visible, without delaying authoritative edits.
         unsigned promotions=4;
         auto& wanted=requests.beginUse();
+        unsigned missing=0,branches=0;
+        float least=std::numeric_limits<float>::max();
+        PatchKey victim{};
         const Vec up=infantry::cross(right,forward);
         const float horizontal=.62f*aspect,sidePad=std::hypot(1.f,horizontal);
         const float diagonal=std::hypot(.62f,horizontal)/zoom;
@@ -821,16 +843,23 @@ public:
             float lateral=std::hypot(infantry::dot(d,right),infantry::dot(d,up));
             float lens=depth>0 && lateral<radius+depth*diagonal ? zoom : 1.f;
             float error=std::max(patch->error,p.width/256.f)*focal*lens/range;
-            float priority=error*range/std::max(1.f,infantry::length(d-ahead)-radius);
+
             // Hysteresis prevents repeated switches around an LOD boundary.
             float threshold=item.refined ? .85f : 1.f;
             if(p.width>32 && (range*threshold<p.width || error>pixels*threshold)) {
+                unsigned branch=++branches;
+                // The four children have equal lattice costs. Rank complete
+                // splits by screen error, favouring close contact and optics.
+                float forecast=std::max(range*.5f,range-infantry::dot(d,ahead)/std::max(1.f,range+radius));
+                float priority=std::max(error,pixels*p.width/range)*range/forecast;
                 bool ready=true;
+                unsigned absent=0,index=0;
                 for(auto k:children(p)) {
                     auto it=cache.find(k);
                     if(it==cache.end()) {
                         ready=false;
-                        wanted.emplace_back(-priority,k);
+                        absent|=1u<<index;
+                        ++missing;
                     } else {
                         it->second.used=tick;
                         if(it->second.job.wait_for(std::chrono::seconds(0))!=std::future_status::ready) {
@@ -838,7 +867,9 @@ public:
                             ++pending;
                         }
                     }
+                    ++index;
                 }
+                if(absent) wanted.push_back({-priority,p,absent});
                 if(ready && !item.refined && !promotions) {
                     ready=false;
                     ++pending;
@@ -855,6 +886,12 @@ public:
                         lensOnly=true;
                     }
                     for(auto child:children(p)) self(self,child,lensOnly);
+                    // Only retire a leaf group. The parent is pinned and all
+                    // four children stay valid for the current frame.
+                    if(branch==branches && range>=p.width && priority<least) {
+                        least=priority;
+                        victim=p;
+                    }
                     return;
                 }
             }
@@ -960,21 +997,32 @@ public:
             }
             ++it;
         }
-        // Jobs past the remaining budget cannot be submitted this frame.
-        std::partial_sort(wanted.begin(),wanted.begin()+std::min<size_t>(16,wanted.size()),wanted.end());
-        for(size_t i=0;i<wanted.size();++i) {
-            if(cache.size()>=capacity) {
-                // Missing children still use their parent. They are not queued jobs.
-                capacityDeferred=unsigned(wanted.size()-i);
-                break;
+        // Never scatter the last few cache entries among unrelated splits.
+        // Replace at most one low-value group per update with a 25% margin.
+        size_t limit=std::min<size_t>(16,wanted.size());
+        std::partial_sort(wanted.begin(),wanted.begin()+limit,wanted.end());
+        for(size_t i=0;i<limit;++i) {
+            auto [cost,parent,mask]=wanted[i];
+            unsigned count=std::popcount(mask);
+            if(cache.size()+count>capacity) {
+                if(!victim.width || -cost<=least*1.25f || outstanding+count>16) {
+                    capacityDeferred=missing;
+                    break;
+                }
+                for(auto key:children(victim)) cache.erase(key);
+                cache.at(victim).refined=false;
+                victim={};
             }
-            if(outstanding>=16) { ++pending; continue; }
-            ++outstanding;
-            auto k=wanted[i].second;
-            auto job=workers.submit([k]{return compilePatch(k,samplePatch(k));},++serial);
-            if(job.valid()) cache.emplace(k,Entry{std::move(job),tick,false,serial});
-            ++pending;
+            if(outstanding+count>16) break;
+            auto group=children(parent);
+            for(unsigned j=0;j<4;++j) if(mask&(1u<<j)) {
+                auto k=group[j];
+                auto job=workers.submit([k]{return compilePatch(k,samplePatch(k));},++serial);
+                if(job.valid()) cache.emplace(k,Entry{std::move(job),tick,false,serial});
+                ++outstanding;
+            }
         }
+        pending+=missing-capacityDeferred;
         return visible;
     }
 };

@@ -10,6 +10,14 @@
     "E": "C"
   },
   "plots": [],
+  "environment": {
+    "drain_grade": 0.28,
+    "rise_m": 4.5,
+    "reach_m": 91,
+    "lake_fetch": true,
+    "fetch_m": [64, 256],
+    "runoff_gain": 0.19
+  },
   "snow_hold": {
     "A": 0.86,
     "B": 0.74,

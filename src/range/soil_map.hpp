@@ -150,7 +150,7 @@ struct SoilMap {
         int x,z,w;
         BedLevel b{};
         std::string extra;
-        RockField::require(bedStyle && row>>x>>z>>w>>b.error>>b.low>>b.high && !(row>>extra) &&
+        RockField::require((bedStyle || !habitats.empty()) && row>>x>>z>>w>>b.error>>b.low>>b.high && !(row>>extra) &&
             (w>=64 && w<=4096 && (w&(w-1))==0) && x>=0 && z>=0 && x<=2*extent-w && z<=2*extent-w &&
             x%w==0 && z%w==0 && b.error>=0 && b.error<=1e5f && b.low>=-1e5f && b.high<=1e5f &&
             b.low<=b.high && bedLevels.emplace(std::tuple{x,z,w},b).second);

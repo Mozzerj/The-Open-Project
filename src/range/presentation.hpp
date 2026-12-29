@@ -105,7 +105,11 @@ private:
     template<class Resolver>
     Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh,BindingScope&&)
         : world(level),geometry(sight),primary(resolve,mesh,level.forest) {
-        if(level.terrain.streamed) landscape=std::make_unique<island::Landscape>();
+        if(level.terrain.streamed) {
+            landscape=std::make_unique<island::Landscape>();
+            // Populate this thread's existing stand cache during loading.
+            if(assets().regional) island::warmStands(level.start);
+        }
         if(level.vehicles) {
             modelType=level.initialVehicle.type;
             vehicleModel.emplace(modelType,assets(),&level.initialVehicle.spec());

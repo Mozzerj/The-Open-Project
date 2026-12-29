@@ -731,7 +731,7 @@ public:
         u.gridRange=grid;
         u.woodland=forest!=nullptr;
         u.overcast=assets().overcast;
-        u.airDensity=f.airDensity();
+        u.airProfile=f.airProfile();
         stream(f);
         u.eye=p.renderEye();
         casterChanges={};

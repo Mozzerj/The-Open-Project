@@ -2137,6 +2137,11 @@ preset. No extra runtime module or map ID registration is needed.
   bare valleys. transition_m controls the altitude band. accumulation_m
   and melt_m apply per iteration. flow controls face exchange from 0 to 1.
   width_m controls valley smoothing. scour_m and cirque_m control incision.
+  Optional `quarry_m` controls additional vertical cutting in metres along
+  sloping banks inside a glacial trough. The effect increases with ice motion,
+  thickness, concavity and bed erodibility. Start at 0 (the default), then
+  try [Skarv's 18 m](authoring/skarv/erosion.json). Check road cuts and
+  lake outlets after baking. Steep banks can become steeper as a trough widens.
   till_fraction retains 0–1 of the debris before slope and motion losses.
 - Water combines relative rain and melt inputs. Set both to zero to suppress
   incision. channel_km2 is the catchment scale for incision_m. Below
@@ -2489,3 +2494,51 @@ Omitting it preserves older ridge behaviour. All generation runs offline.
   a kind (peak, pass, place, valley or lake) and at [east, south] in kilometres.
   The atlas tool needs the current build cache and reads fitted route spans.
   Sheet annotations have no effect on terrain, missions or cache keys.
+
+## Valley authoring with regional habitats
+
+[Skarv](authoring/skarv) is a complete source example. Keep the source
+directory together, including its six [credited images](../assets/README.md).
+Use **Creator → World editor → Open map source**. In **Terrain processes**,
+choose the file and expand the section. Apply records one reversible change.
+Export each changed file into your working source. Rebuild the survey and
+reload the mission to inspect the result. The displayed relief is the last
+compiled preview. The editor preserves arrays and texture paths. Use an
+external editor for those and the world definition.
+
+* In ground.json, `survey_lod: true` measures each coarse page against the
+  survey triangles and merges local rock bounds. Supply habitats, a
+  power-of-two extent and a power-of-two sample pitch from 2 through 64 m.
+  The default is off. Live cuts still use the local check.
+* In erosion.json, start with `ice.quarry_m` at zero. Check roads and
+  protected areas after cutting the valley. Use a small study radius in
+  strata.json for 2 m work. Set `regional_bed` for wider coverage. With
+  habitats, omit the separate `refinement` atlas and cliff replacement
+  charts. Both retain their existing plain-ground requirements.
+* Under retention, optional `shelter` and `snow_breakup` are a pair in
+  0–1. They control leeward retention and shedding from exposed rock.
+  On plain maps using refinement keep them in the refinement section.
+  Habitat snow storage and bed retention multiply before traffic edits.
+  Mission weather owns snowfall and melting.
+* The optional boolean `environment.lake_fetch` in habitats.json includes
+  inland water in the open-water calculation. The default covers the sea.
+  Zero habitat stocking also excludes neighbouring tree stems and saplings.
+* The island world accepts `upper_haze` (0–1, default 0) and
+  `fog_height_m` (1–10,000 m, default 55). The former is the fraction of
+  extinction that persists above valley fog. The latter sets the height
+  over which the low component falls by a factor of e. Visibility and
+  storm profiles still supply total extinction at the local datum.
+* Use the existing vegetation properties `snow_depth_m`, `mud_depth_m`
+  and `gravel_depth_m` for apparent close relief. The world property
+  `grain_strength` controls fine grains and broad water ripples. Surface
+  shading never changes collision, water levels or traction.
+
+For an independent build, run the following from the repository root.
+
+```sh
+python tools/terrain/build_world.py docs/authoring/skarv build/mods/skarv build/cache/skarv
+```
+
+For a separate mod, change the package ID, all its qualified references
+and the survey filename together. Use its own cache and output folder.
+The ordinary game build compiles the bundled source automatically.

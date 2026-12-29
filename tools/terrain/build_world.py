@@ -46,7 +46,7 @@ def source_keys(folder):
             raise ValueError('Historical erosion requires a geological survey')
         source.extend([erosion,TOOLS/'erosion.py'])
     base = digest(source, [layers['version'],terrain])
-    files = [folder/'ground.json',TOOLS/'materials.py',TOOLS/'roads.py',TOOLS/'build_world.py']
+    files = [folder/'ground.json',TOOLS/'materials.py',TOOLS/'roads.py',TOOLS/'terrain_error.py',TOOLS/'build_world.py']
     files.extend(p for p in (folder/'routes.json',folder/'habitats.json',data) if p.exists())
     if (folder/'formations.json').exists():
         files.extend([folder/'formations.json',TOOLS/'formations.py'])
@@ -56,7 +56,7 @@ def source_keys(folder):
         files.append(TOOLS/'formations.py')
         import strata
         files.extend(strata.inputs(folder))
-        files.extend([TOOLS/'mountains.py',TOOLS/'relief.py',TOOLS/'terrain_error.py'])
+        files.extend([TOOLS/'mountains.py',TOOLS/'relief.py'])
         if (folder/"cliff.json").exists():
             files.extend([folder/"cliff.json",Path(__file__).with_name("cliff.py")])
     key = digest(files,[name,base])

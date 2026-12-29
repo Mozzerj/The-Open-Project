@@ -284,7 +284,9 @@ struct Plan {
         if(!focus || std::max(std::abs(origin.x),std::abs(origin.z))>half-512) throw std::runtime_error("Missing map origin");
         if(ground.pages.side && (forestry || ground.region.empty() || !ground.habitats.empty()))
             throw std::runtime_error("Relief pages require plain seasonal rock");
-        if(ground.pages.side && ground.scanSize) ground.scanSnow.z=ground.stone.y;
+        // Habitat surveys can supply regional rock coverage without a binary relief atlas.
+        if(ground.scanSize && (ground.pages.side || (!ground.region.empty() && !ground.habitats.empty())))
+            ground.scanSnow.z=ground.stone.y;
         ground.pagedBed=!forestry && (ground.rocks || ground.bedStyle);
         ground.half=half;
         ground.originX=origin.x;

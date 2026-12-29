@@ -123,6 +123,10 @@ desaturates and adjusts the albedo, packs OpenGL XY normals and AO with
 displacement and roughness into two BC3 layers, and includes filtered mips.
 The v5 photo remains available for distant or unsupported views.
 
+Skarv reuses byte-identical copies of the five CC0 files below and the
+derived `rock.jpg` in its own source directory. Each map builds independently
+through the same terrain compiler, with its own material settings.
+
 | Source file | SHA-256 |
 |---|---|
 | rock_face_AO.jpg | `eea694f92d0cb0658a07915707d2f1d0d34231b534483901a107824824d54d03` |

@@ -295,6 +295,28 @@ int main(int argc,char** argv) try {
         std::cout<<"PASS foliage cutout coverage, distance detail and off-camera casters"<<std::endl;
     }
     {
+        // Two trunks share one distant crown outside the normal detail
+        // radius. Only the lens should replace that crown with both trunks.
+        auto files=std::make_shared<SessionAssets>(assets());
+        files->canopyRange=2000;
+        files->canopyGroup=16;
+        files->regional=false;
+        auto config=std::make_shared<Bindings>();
+        config->assets=files;
+        BindingScope scope(config);
+        auto trees=std::make_shared<std::vector<Tree>>();
+        for(float z:{-500.f,-502.f}) trees->push_back({{0,0,z},1,0,0});
+        SurfaceData data;
+        data.prototypes(trees);
+        data.place({0,2,0},{0,0,-1},{1,0,0},1.8f,Lighting{}.sunlight());
+        auto main=data.groups[cardStart].placements;
+        CHECK(main.size()==1);
+        data.place({0,2,0},{0,0,-1},{1,0,0},1.8f,Lighting{}.sunlight(),4,true);
+        size_t visible=0,lens=0;
+        for(auto& g:data.groups) {visible+=g.visible;lens+=g.lens.size();}
+        CHECK(visible==1 && lens==2 && data.groups[cardStart].placements==main);
+    }
+    {
         auto files=std::make_shared<SessionAssets>(assets());
         files->canopyRange=10000;
         auto config=std::make_shared<Bindings>();

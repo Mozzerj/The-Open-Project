@@ -114,6 +114,9 @@ def validate(cfg,design):
                 all(0<=r[k]<=360 for k in ('solar_deg','prevailing_deg')) and
                 0<=r['rise_m'][0]<r['rise_m'][1]<=.4):
             raise ValueError('Invalid local snow retention profile')
+        if 'shelter' in r or 'snow_breakup' in r:
+            if 'refinement' in cfg or not all(0<=r.get(k,-1)<=1 for k in ('shelter','snow_breakup')):
+                raise ValueError('Set shelter and snow_breakup together in 0..1, under refinement when present')
     if 'stone' in cfg:
         s=cfg['stone']
         a,b,c=s['ranges_m']
@@ -354,7 +357,7 @@ def page_errors(record,origin,height,changed,centre=None):
                        math.ceil(error*100)/100,math.floor(fine.min())-1,math.ceil(fine.max())+1)
 
 
-def bake(target,folder,design,bed,ids,safe,sediment=0,cache=None):
+def bake(target,folder,design,bed,ids,safe,sediment=0,cache=None,levels=None):
     recipe=inputs(folder)[0]
     cfg=json.loads(recipe.read_text(encoding='utf8'))
     validate(cfg,design)
@@ -485,6 +488,9 @@ def bake(target,folder,design,bed,ids,safe,sediment=0,cache=None):
         sun=1-r['sun_loss']*np.maximum(0,-aspect('solar_deg'))
         hollow=1-r['hollow']*np.tanh(4*convex)
         hold=lee*sun*hollow*(1-smooth((grade-low)/(high-low)))
+        if 'shelter' in r:
+            import mountains
+            mountains.shelter(hold,surface,grade,exposure,r,r,2,step)
         snow=np.rint(45*np.clip(1+weight*(hold-1),0,1.95)).astype('uint8')+33
     if cfg.get('regional_bed'):
         import mountains
@@ -550,7 +556,12 @@ def bake(target,folder,design,bed,ids,safe,sediment=0,cache=None):
     # Supply the shared south and east boundary to every parent page.
     edges=nd.map_coordinates(bed,np.mgrid[start[1]:stop[1]+2:2,start[0]:stop[0]+2:2]/step,
                              order=1,mode='nearest',output=np.float32)
-    page_errors(record,start,edges+np.pad(cm*.01,((0,1),(0,1))),cm!=0,centre)
+    def store(tag,x,z,w,error,low,high):
+        if levels is None:
+            record(tag,x,z,w,error,low,high)
+        else:
+            levels[x,z,w]=error,low,high
+    page_errors(store,start,edges+np.pad(cm*.01,((0,1),(0,1))),cm!=0,centre)
     if fine_pages:
         import terrain_error
         terrain_error.write(record,bed,fine_pages,cfg['refinement']['quantum_m'],start,stop,cm*.01)

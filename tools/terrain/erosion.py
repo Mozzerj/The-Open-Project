@@ -27,7 +27,8 @@ def settings(folder, design):
         group = cfg[name]
         if group is None:
             continue
-        if set(group)!=set(fields.split()):
+        optional = {'quarry_m'} if name=='ice' else set()
+        if not isinstance(group,dict) or set(group)-optional!=set(fields.split()):
             raise ValueError(f'Expected {name} parameters {fields}')
         for key,val in group.items():
             if type(val) not in (int,float) or not math.isfinite(val) or val<0:
@@ -80,7 +81,15 @@ def glacier(h, resistance, mask, step, cfg):
     activity = mass/(mass+step)*(.24*mass/(mass+step*2)+.76*sliding/(sliding+step*.12))
     trough = nd.gaussian_filter(activity*(1+hollow),width*.48)
     bowls = hollow*np.clip((h-cfg['snowline_m'])/cfg['transition_m'],0,1)
-    cut = (cfg['scour_m']*trough+cfg['cirque_m']*bowls*activity)*resistance*mask
+    depth = cfg['scour_m']*trough+cfg['cirque_m']*bowls*activity
+    if cfg.get('quarry_m'):
+        # Retreat along sloping sides inside an ice-filled hollow broadens
+        # a trough. Sample the smoothed flank so narrow valley axes keep
+        # their depth. Convex ridges, stationary ice and dry faces stay put.
+        grade = np.hypot(*np.gradient(nd.gaussian_filter(h,width*.35),step))
+        slip = sliding/(sliding+.1*step)
+        depth += cfg['quarry_m']*hollow*np.minimum(grade,1)*slip*mass/(mass+step)
+    cut = depth*resistance*mask
     # Debris retained locally settles preferentially on slow ice margins.
     retained = nd.gaussian_filter(cut,width)*cfg['till_fraction']
     till = retained*(1-activity)*mask*np.clip(1-np.hypot(*np.gradient(h,step)),0,1)

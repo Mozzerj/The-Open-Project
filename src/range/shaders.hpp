@@ -42,7 +42,7 @@ smooth out vec3 terrainNormal;
 uniform sampler2D opaqueDepth;
 uniform bool gridRange;
 uniform bool woodland;
-uniform float airDensity;
+uniform vec3 airProfile;
 uniform vec3 eye;
 layout(location=4) in vec3 centre;
 layout(location=5) in vec3 variation;
@@ -427,7 +427,12 @@ void main(){
         colour=vec3(variation.x*.09+.91);
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
         if(kind>=43) {
-            placed.x*=max(1.,velocity.y);
+            // A regional card stands in for several crowns. Keep one quad
+            // and one pair of texture reads, varying the repeated trees by
+            // world root so they stay stable when the camera turns.
+            float width=max(1.,velocity.y);
+            filmDetail=vec4(tint.x,velocity.x,round(width),fract(centre.x*.117+centre.z*.323));
+            placed.x*=width;
             placed.z-=placed.y*velocity.z;
         }
         placed.xz=rotation*placed.xz;
@@ -486,7 +491,7 @@ uniform vec3 sun;
 uniform vec4 maps[2];
 uniform bool gridRange;
 uniform bool woodland;
-uniform float airDensity;
+uniform vec3 airProfile;
 uniform float sceneExposure;
 uniform vec3 weatherMap;
 uniform float foliageSnow;
@@ -620,8 +625,13 @@ float visibility(vec3 world,vec3 n,float nd){
 // low sun at fixed world distances along the ray, without screen noise.
 vec3 aerial(vec3 world,vec3 colourIn,float dist){
     vec3 ray=(world-eye)/max(.001,dist);
-    float dy=clamp((world.y-eye.y)/55.,-8.,8.);
-    float density=exp(-eye.y/55.)*(abs(dy)<.001 ? 1. : (1.-exp(-dy))/dy);
+    // Integrate from the lower endpoint so an aircraft looking down
+    // sees the same extinction as an observer looking up the same ray.
+    float dy=abs(world.y-eye.y)*airProfile.z;
+    float fog=exp(min(8.,-min(world.y,eye.y)*airProfile.z));
+    fog*=dy<.001 ? 1.-.5*dy : (1.-exp(-dy))/dy;
+    float density=mix(fog,1.,airProfile.y);
+    float airDensity=airProfile.x;
     density*=mix(1.,mix(.13,1.13,smoothstep(0.,79.,dist)),overcast);
     float transmission=exp(-(airDensity>0. ? airDensity : (woodland ? .010 : .0026))*dist*density);
     float scatter=.026*(1.-.93*overcast)*phase(clamp(dot(ray,sun),-1.,1.));
@@ -1141,7 +1151,8 @@ void main(){
     if(kind==15 || kind==92){outputColour=vec4(colour,1.);return;}
     vec3 albedo=family==0 ? surfaceColour() : colour;
     if(kind==5 && surfaceDetail.z>.5) albedo*=texture(sheet,fract(surfaceDetail.xy)).rgb;
-    vec2 p=world.xz,dx=dFdx(p),dy=dFdy(p);
+    vec3 worldDx=dFdx(world),worldDy=dFdy(world);
+    vec2 p=world.xz,dx=worldDx.xz,dy=worldDy.xz;
     float puddle=0.;
     // Part-space UVs hold the photographed paint grain and dirt to moving parts.
     if(family==0 && (kind==32 || kind==33 || kind==36 || kind==37)) {
@@ -1170,7 +1181,14 @@ void main(){
         vec2 ripple=vec2(sin(dot(p,vec2(.8,3.1))+phase+t)+chop-.5,
                          cos(dot(p,vec2(2.6,-.8))-phase-t)+.5-chop);
         ripple*=1.-smoothstep(.08,.52,max(length(dx),length(dy)));
-        n=normalize(n+vec3(ripple.x,0.,ripple.y)*(.012+.034*fetch)*(1.-smoothstep(30.,240.,dist)));
+        vec2 slope=ripple*(.012+.034*fetch)*(1.-smoothstep(30.,240.,dist));
+        // Filter wind patches over open water after individual ripples
+        // become subpixel. Reuse the existing mipmapped slope atlas.
+        if(!pool && fetch>0. && grainStrength>0.){
+            vec2 swell=groundMap((p+flow*3.)*vec2(1.,3.),dx*vec2(1.,3.),dy*vec2(1.,3.),.002,9.).rg-.5;
+            slope+=swell*fetch*grainStrength*.32*(1.-wet.w);
+        }
+        n=normalize(n+vec3(slope.x,0.,slope.y));
         vec3 bed=groundMap(p,dx,dy,.39,fetch>.55 ? 6. : 5.)*.62;
         if(!pool) bed=mix(bed,groundMap(p,dx,dy,.39,7.)*.72,1.-smoothstep(0.,.4,abs(surfaceDetail.z-11.)));
         vec3 lake=mix(vec3(.18,.25,.19),vec3(.11,.24,.29),fetch);
@@ -1334,6 +1352,10 @@ void main(){
         albedo=vec3(.82,.88,.94)*(.84+.28*grain);
         if(dist<20.){
             vec3 g=groundRelief(p,dx,dy,normalize(view),dist,9.,1.18,reliefDepth.z);
+            if(grainStrength>0. && dist<6.){
+                vec3 chips=groundMap(vec2(-p.y,p.x),vec2(-dx.y,dx.x),vec2(-dy.y,dy.x),3.7,9.);
+                g+=grainStrength*.55*(1.-smoothstep(1.,6.,dist))*(chips-.5);
+            }
             n=normalize(n+vec3(g.r-.5,0.,g.g-.5)*(.57*(1.-smoothstep(8.,20.,dist))));
             albedo*=.90+.18*g.b;
         }
@@ -1475,7 +1497,7 @@ void main(){
             vec3 weights=n*n;
             weights=max(weights*weights-.018,vec3(0.));
             weights/=dot(weights,vec3(1.));
-            vec3 a=dFdx(world),b=dFdy(world);
+            vec3 a=worldDx,b=worldDy;
             vec3 sampleAt=world;
             bool resolved=stoneRanges.x>0. && layer>12.5;
             float detail=resolved && scanRange.z>0. ? 1.-smoothstep(scanRange.y,scanRange.z,dist) : 0.;
@@ -1484,34 +1506,47 @@ void main(){
                 sampleAt=stoneOffset(world,a,b,n,normalize(view),dist,scale,weights);
             vec3 rock=vec3(0.);
             vec2 tx=vec2(0.),ty=vec2(0.),tz=vec2(0.);
-            if(weights.x>0.) rock+=weights.x*rockTap(sampleAt.zy,a.zy,b.zy,scale,layer,tx,weights.x,detail,surface);
-            if(weights.y>0.) rock+=weights.y*rockTap(sampleAt.xz,a.xz,b.xz,scale,layer,ty,weights.y,detail,surface);
-            if(weights.z>0.) rock+=weights.z*rockTap(sampleAt.xy,a.xy,b.xy,scale,layer,tz,weights.z,detail,surface);
+            float farWeight=resolved && scanSnow.z>0. ? smoothstep(scanRange.y,scanRange.z*2.,dist) : 0.;
+            // Past the scan, individual texels cover the entire fine tile.
+            // Fade out all three face fetches together and reuse the filtered
+            // broad relief. The two views still choose their own texture mip.
+            if(farWeight<1.){
+                if(weights.x>0.) rock+=weights.x*rockTap(sampleAt.zy,a.zy,b.zy,scale,layer,tx,weights.x,detail,surface);
+                if(weights.y>0.) rock+=weights.y*rockTap(sampleAt.xz,a.xz,b.xz,scale,layer,ty,weights.y,detail,surface);
+                if(weights.z>0.) rock+=weights.z*rockTap(sampleAt.xy,a.xy,b.xy,scale,layer,tz,weights.z,detail,surface);
+            }
             int packedTint=int(round(compressed.w))-1;
             vec3 mineral=vec3(packedTint>>16,(packedTint>>8)&255,packedTint&255)/255.;
             float debris=filmDetail.w*smoothstep(.13,.76,n.y);
             // Break the repeating tile at close range using one coarser,
             // oblique sample of the same photograph.
             vec2 macro=vec2(world.x+.63*world.z,world.y-.32*world.z);
-            float farWeight=resolved && scanSnow.z>0. ? smoothstep(scanRange.y,scanRange.z*2.,dist) : 0.;
             vec3 broad=vec3(0.);
-            vec2 ma=dFdx(macro),mb=dFdy(macro);
+            vec2 ma=vec2(a.x+.63*a.z,a.y-.32*a.z),mb=vec2(b.x+.63*b.z,b.y-.32*b.z);
             if(farWeight<1.) broad=groundMap(macro,ma,mb,resolved ? 1./stoneProfile.z : scale*.34,min(layer,12.));
             // The far view reuses the packed atlas slopes and an oblique
             // projection. Only the transition samples both wavelengths.
             if(resolved && scanSnow.z>0.){
-                vec2 plane=vec2(world.x-.78*world.z,world.y+.12*world.x+.21*world.z);
-                vec2 pa=dFdx(plane),pb=dFdy(plane);
                 if(farWeight>0.){
-                    vec3 large=groundMap(plane,pa,pb,.24/stoneProfile.z,12.);
-                    broad=mix(broad,large,farWeight);
-                    vec3 tilt=vec3(broad.g,broad.b,-.78*broad.g+.21*broad.b)-vec3(.5,.5,-.285);
-                    n=normalize(n+(tilt-n*dot(tilt,n))*farWeight*filmDetail.z*scanSnow.z);
-                    mineralHeight=clamp(.5+(broad.r-.5)*1.5,0.,1.);
-                    weatherHere.y*=clamp(1.+(broad.r-.5)*scanSnow.z*farWeight*filmDetail.z,0.,1.5);
+                    // Two crossing projections avoid streaks on walls aligned
+                    // with a single plane. Derive both tilts from the same
+                    // filtered height samples that break up the snow margin.
+                    const mat3x2 face=mat3x2(1.,.12,0.,.80,-.78,.21);
+                    const mat3x2 seam=mat3x2(.63,-.24,0.,1.,1.,-.32);
+                    vec3 u=groundMap(face*world,face*a,face*b,.11/stoneProfile.z,12.);
+                    vec3 v=groundMap(seam*world,seam*a,seam*b,.19/stoneProfile.z,12.);
+                    float weight=clamp(.5+.84*n.x*n.z,.08,.92);
+                    vec3 tilt=mix(transpose(seam)*(v.gb-.5),transpose(face)*(u.gb-.5),weight);
+                    float grain=mix(v.r,u.r,weight);
+                    float strength=scanSnow.z*farWeight*filmDetail.z;
+                    n=normalize(n+(tilt-n*dot(tilt,n))*strength*2.3);
+                    mineralHeight=clamp(.5+(grain-.425)*3.3,0.,1.);
+                    broad=mix(broad,vec3(clamp(.42+2.15*(grain-.425),.22,.75)),farWeight);
+                    weatherHere.y*=clamp(1.+(.5-mineralHeight)*strength,0.,1.5);
                 }
             }
             if(layer>12.5) broad=broad.rrr;
+            rock=mix(rock,broad,farWeight);
             vec3 stone=max(vec3(.055),mix(rock,broad,.38)*1.55-.22)*mineral*1.84;
             if(debris>.001) stone=mix(stone,mix(stone,groundMap(p,dx,dy,.22,2.)*vec3(.59,.65,.75),.55),debris);
             float exposure=filmDetail.z;
@@ -1599,6 +1634,9 @@ void main(){
                 float facing=smoothstep(.04,.66,groundNormal.y);
                 float grainHeight=(.5-mineralHeight)*filmDetail.z;
                 float field=w.y-printDepth+scanSnow.x*(grainHeight+.45*(.5-relief));
+                // A projecting rib sheds snow first. The interpolated
+                // reservoir still limits both coverage and final melt.
+                field-=scanSnow.x*filmDetail.z*min(w.y,.65)*mineralHeight;
                 float transition=scanSnow.y+.12*(1.-facing);
                 float fill=smoothstep(.04,.04+2.*transition,field);
                 float frost=smoothstep(.0,.32,w.y)*(1.-fill);
@@ -1626,6 +1664,10 @@ void main(){
         // undisturbed cover stays clean and bare soil gets no white film.
         float stain=slush*min(1.,w.x+printDepth)*4.*snow*(1.-snow);
         frost=mix(frost,vec3(.42,.36,.31),stain);
+        // Crevices receive less skylight even under snow. Reuse the baked
+        // horizon term and let a deep blanket hide the smallest fractures.
+        if(terrain && colour.r>1.875 && colour.g>=0.)
+            frost*=1.-.56*surfaceDetail.z;
         albedo=mix(albedo,frost,snow);
         puddle=max(puddle,pooled)*(1.-snow);
         float waterFinish=max(wetLook.y,.085+.15*smoothstep(8.,48.,dist));
@@ -1636,12 +1678,24 @@ void main(){
     float transmission=0.;
     if(family!=1 && kind>=40){
         vec3 uv=surfaceDetail.xyz;
-        vec4 paint=texture(treeMaps,uv);
-        // Preserve implicit mip selection and evaluate derivatives before
-        // discarding. Only covered pixels need the tangent basis and lighting.
-
         vec3 x=dFdx(world),y=dFdy(world);
         vec2 s=dFdx(uv.xy),t=dFdy(uv.xy);
+        if(kind>=43){
+            if(filmDetail.z>1.){
+                float cell=filmDetail.x*filmDetail.z;
+                float seed=fract(filmDetail.w+.618*floor(cell));
+                float shrink=1.+.29*seed;
+                uv.x=(mod(filmDetail.y+floor(cell),4.)+.07+.86*fract(cell))*.25;
+                uv.y=clamp(uv.y*shrink,0.,1.);
+                vec2 ratio=vec2(filmDetail.z*.86/.98,shrink);
+                s*=ratio;t*=ratio;
+            }
+            // A 256px atlas stores four views horizontally. Coarser than
+            // mip 3 the alpha test reduces a whole tree to a single row.
+            float keep=min(1.,.03125/max(1.e-6,max(length(s),length(t))));
+            s*=keep;t*=keep;
+        }
+        vec4 paint=textureGrad(treeMaps,uv,s,t);
         if(kind>=41 && paint.a<.5) discard;
         vec4 grain=textureGrad(treeMaps,uv+vec3(0,0,1),s,t);
         vec3 a=x*t.y-y*s.y,b=y*s.x-x*t.x;

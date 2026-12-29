@@ -149,8 +149,21 @@ int main(int argc,char** argv) {
                 if(v.colour.z<0) {++pondPoints;continue;}
                 ++waterPoints;
                 auto x=int(v.pos.x),z=int(v.pos.z);
-                check(std::abs(v.pos.y+activeMap().roadLevel-m.level(x+m.originX,z+m.originZ))<.001f,
-                      "Water level mismatch");
+                float sampled=m.level(x+m.originX,z+m.originZ);
+                float height=v.pos.y+activeMap().roadLevel;
+                if(sampled==0 && height>0) {
+                    // A high lake may extend below a dry bank. Prove the
+                    // adjacent surface owns this height and remains buried.
+                    float ground=localNode(x,z);
+                    check(v.colour.x<=0 && ground>=v.pos.y &&
+                          std::abs(v.pos.y-ground-v.colour.x)<.001f,"Flooded dry bank");
+                    bool adjacent=false;
+                    for(int dz:{-2,0,2}) for(int dx:{-2,0,2}) {
+                        float lake=m.level(x+m.originX+dx,z+m.originZ+dz);
+                        if(lake>0 && std::abs(lake-height)<.001f) adjacent=true;
+                    }
+                    check(adjacent,"Unsupported high lake corner");
+                } else check(std::abs(height-sampled)<.001f,"Water level mismatch");
                 auto [it,added]=lines.emplace(std::pair{x,z},v.pos.y);
                 check(added || it->second==v.pos.y,"Water edge discontinuity");
             }
@@ -204,6 +217,17 @@ int main(int argc,char** argv) {
     std::cout<<"Noclip blocks "<<visits<<" m/s "<<fly.speed<<" seconds "
              <<std::chrono::duration<double>(clock::now()-flightStart).count()<<std::endl;
     auto p=sites[0];
+    // The fixed replay ends in winter for some mission clocks. Test a
+    // mineral rut on the same forest corner once the ground thaws.
+    if(auto climate=soil.weather.layout; climate && climate->clock.rate>0) {
+        auto startHour=soil.weather.step/Weather::perHour;
+        for(int day=1;day<=366 && soil.weather.at(p.x,p.z).frost>.1f;++day) {
+            auto tick=std::int64_t((startHour+day*24)*100./climate->clock.rate);
+            soil.advanceWeather(tick-soil.environmentTicks);
+        }
+        std::cout<<"Contact hour "<<soil.weather.step/Weather::perHour
+                 <<" frost "<<soil.weather.at(p.x,p.z).frost<<std::endl;
+    }
     float base=terrain.ground(p.x,p.z);
     // Check that close cover uses the same placements after eviction.
     auto first=scatterClumps(int(p.x),int(p.z));
@@ -222,6 +246,7 @@ int main(int argc,char** argv) {
     }
     auto saved=soil.save();
     auto a=soil.address(p);
+    std::cout<<"Address "<<a.first<<" tiles "<<soil.tiles.size()<<" cut "<<base-terrain.ground(p.x,p.z)<<std::endl;
     check(a.first>65535 && soil.tiles.size()>=4 && terrain.ground(p.x,p.z)<base,"No cross-cell depression");
     // Drop every visual page, including traffic overlays. On return both
     // adjoining patches must recover the rut from the simulation alone.

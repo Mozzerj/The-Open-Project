@@ -73,7 +73,7 @@ def anchors(mask,score,stride):
         yield int(z[k]),int(x[k])
 
 
-def write(target,folder,survey,design,bed,water,roads):
+def write(target,folder,survey,design,bed,water,roads,levels=None):
     cfg=recipe(folder,design) if (folder/'formations.json').exists() else None
     step,half=design['step'],design['half_extent']
     loose=np.load(survey/'Loose.npy',mmap_mode='r') if (folder/'erosion.json').exists() else 0
@@ -107,7 +107,7 @@ def write(target,folder,survey,design,bed,water,roads):
     local=None
     if (folder/'strata.json').exists():
         import strata
-        local=strata.bake(target,folder,design,bed,ids,safe,loose,survey.parent/"relief")
+        local=strata.bake(target,folder,design,bed,ids,safe,loose,survey.parent/"relief",levels)
         settings,mesh,weight,loose,activity,u,v,final=local
         if bool(cfg)!=bool(mesh):
             raise ValueError('Specify formations and a boulder together or omit both')

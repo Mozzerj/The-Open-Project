@@ -1,0 +1,21 @@
+{
+  "version":1, "regional_bed":true, "centre_km":[3.10,3.72], "radius_m":840, "fade_m":220,
+  "strike_deg":32, "dip_deg":24, "period_m":110, "fold_m":17, "slip_m":19,
+  "fractures":{"seed":493, "variation":0.86, "collapse":0.32, "outcrop_density":0,
+    "fine_fraction":0, "fine_m":0},
+  "outcrops":{"soil_m":1.7,"slab_m":1.35,"grade":[0.39,1.12],"shelter_m":25,
+              "erosion_bias":0.34,"connection_m":6,"reach_m":84,"fade_m":44},
+  "bands":[[0.27,0.95],[0.49,0.12],[0.62,0.66],[0.74,0.14],[0.81,0.72],[1,0.22]],
+  "joint_spacing_m":[108,34], "joint_width_m":10, "fracture_loss":0.46,
+  "ice_bearing_deg":308, "steps":8, "cut_m":12, "slope_deg":23,
+  "debris_fraction":0.21, "talus_deg":36, "transport_steps":6,
+  "retention":{"grade":[0.39,1.58],"prevailing_deg":74,"drift":0.33,"hollow":0.56,
+               "shelter":0.36,"snow_breakup":0.55,
+               "solar_deg":180,"sun_loss":0.12,"rise_m":[0.055,0.25],"lift":0.35},
+  "scan":{"side":1024,"albedo":"rock_face_Diffuse.jpg","normal":"rock_face_nor_gl.jpg",
+          "height":"rock_face_Displacement.jpg","roughness":"rock_face_Rough.jpg","ao":"rock_face_AO.jpg",
+          "saturation":0.16,"gain":1.55,"normal_gain":0.85,"near_m":4,"fade_m":46,"end_m":80,
+          "samples":[4,9],"snow_edge":0.75,"snow_feather":0.18},
+  "stone":{"depth_m":0.038,"ranges_m":[8,20,40],"height_blend":0.78,"broad_repeat_m":64},
+  "photo":"rock.jpg","photo_relief":3.4,"texture":7, "repeat_m":4.5, "tint":"797f89", "shade":0.59, "bed_column":"C", "debris_column":"S"
+}

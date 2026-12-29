@@ -296,6 +296,7 @@ struct SurfaceData {
         };
         return depth>=-radius && inside(right,tangent*aspect) && inside(infantry::cross(right,forward),tangent);
     }
+    float lensTreeRange2{}; // The Vulkan crown pass shares the CPU lens cutover.
     void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun,float zoom=1,bool pip=false) {
         diagnosticCrowns=diagnosticLens=0;
         for(auto& roots:farRoots) roots.clear();
@@ -309,7 +310,12 @@ struct SurfaceData {
         auto insideLens=[&](Vec centre,float radius){
             return pip && inView(centre,forward,right,lensSlope,1,radius);
         };
-        auto farTree=[&](const Tree& tree,Vec d,float width) {
+        const auto& config=assets();
+        // PiP extends individual trees inside the optic only. The main
+        // projection retains exactly the same trees as an unscoped view.
+        float individual=std::min(config.canopyRange,island::nearStands*zoom);
+        float mainRange=pip ? std::min(config.canopyRange,island::nearStands) : individual;
+        auto farTree=[&](const Tree& tree,Vec d,float width,float r) {
             Vec centre=d+Vec{0,9*tree.scale,0};
             float radius=tree.scale*std::max(11.f,4*width+11);
             if(!inView(centre,forward,right,.62f,aspect,11*tree.scale)) return;
@@ -317,11 +323,9 @@ struct SurfaceData {
             auto& g=groups[cardStart+tree.species];
             auto pose=crown(tree,d,width);
             g.placements.push_back(pose);
-            if(insideLens(centre,radius)) g.lens.push_back(pose);
+            if(r>lensTreeRange2 && insideLens(centre,radius)) g.lens.push_back(pose);
         };
         for(auto& list:shadowTrees) list.clear();
-        const auto& config=assets();
-        float individual=std::min(config.canopyRange,400.f*zoom);
         // Shadows follow light-space coverage, never viewing direction or
         // scope magnification. Keep off-camera trees that project into a map.
         auto placeTree=[&](const Tree& t,bool colour=true,unsigned shadows=3){
@@ -353,10 +357,10 @@ struct SurfaceData {
                     }
                     (secondary ? g.lens : g.placements).push_back(level==cardLevel ? crown(t,d) : model());
                 };
-                append(pip ? 1.f : zoom,false);
+                if(r<=mainRange*mainRange) append(pip ? 1.f : zoom,false);
                 if(insideLens(bound,15*t.scale)) append(zoom,true);
             }
-            if(!shadows || r>400.f*400.f) return; // Zoom must not extend the sun maps.
+            if(!shadows || r>island::nearStands*island::nearStands) return; // Zoom must not extend the sun maps.
             float x=infantry::dot(center,sx),y=infantry::dot(center,sy);
             for(int i=0;i<2;++i) {
                 if(!(shadows & (1u<<i))) continue;
@@ -374,27 +378,45 @@ struct SurfaceData {
             if(x*x+z*z>(individual+46)*(individual+46)) continue;
             for(auto index:indices) placeTree((*forest)[index]);
         }
-        if(assets().regional) {
+        if(config.regional) {
             individual=std::min(individual,768.f);
-            int cx=Landmarks::index(eye.x),cz=Landmarks::index(eye.z);
-            int n=int(std::ceil(individual/64))+1;
-            for(int j=cz-n;j<=cz+n;++j) for(int i=cx-n;i<=cx+n;++i) {
-                float x=i*64+32-eye.x,z=j*64+32-eye.z;
-                if(x*x+z*z>(individual+46)*(individual+46)) continue;
+            mainRange=std::min(mainRange,768.f);
+            // Bound the square optic by its diagonal projected onto XZ.
+            // This rejects whole distant stands before growing them, even
+            // on a mountainside of unknown height. Looking straight down
+            // (or up) can cover any heading, so keep the full circle then.
+            float heading=std::hypot(forward.x,forward.z),diagonal=std::sqrt(2.f)*lensSlope;
+            float sine=0,cosine=0,pad=0;
+            if(pip && heading>diagonal) {
+                sine=diagonal/heading;
+                cosine=std::sqrt(1-sine*sine);
+                float scale=0;
+                for(auto& h:config.habitats)
+                    scale=std::max(scale,h.scale*std::max(.42f,config.maxScale*std::max({1.f,h.secondaryScale,config.youngScale})));
+                // Half a cell diagonal plus three lens-test radii covers
+                // both side planes and the allowed distance behind the eye.
+                pad=heading*(46+45*scale*config.scale);
+            }
+            island::nearbyStands(eye,individual,[&](int i,int j,float x,float z) {
+                constexpr float nearLimit=island::nearStands+46;
+                bool nearby=x*x+z*z<=nearLimit*nearLimit;
+                if(!nearby && std::abs(x*forward.z-z*forward.x)*cosine>
+                            (x*forward.x+z*forward.z)*sine+pad) return;
                 auto& cell=island::stand(i,j);
-                if(cell.trees.empty()) continue;
+                if(cell.trees.empty()) return;
                 Vec centre{i*64.f+32,(cell.low+cell.high)*.5f,j*64.f+32};
                 float radius=std::hypot(46+cell.pad,(cell.high-cell.low)*.5f);
                 bool colour=inView(centre-eye,forward,right,tangent,aspect,radius+cell.pad);
                 unsigned shadows=0;
-                if(x*x+z*z<=446.f*446.f) for(int k=0;k<2;++k) {
+                if(nearby) for(int k=0;k<2;++k) {
                     auto& m=maps[k];
                     if(std::abs(infantry::dot(centre,sx)-m[0])<=m[2]+radius &&
                        std::abs(infantry::dot(centre,sy)-m[1])<=m[2]+radius) shadows|=1u<<k;
                 }
                 if(colour || shadows) for(auto& tree:cell.trees) placeTree(tree,colour,shadows);
-            }
+            });
         }
+        lensTreeRange2=individual*individual;
         if(assets().regional) {
             float limit=std::min(assets().canopyRange,assets().landscapeRange>0 ? assets().landscapeRange : 100000.f);
             int cx=int(std::floor(eye.x/512)),cz=int(std::floor(eye.z/512));
@@ -413,7 +435,7 @@ struct SurfaceData {
                   for(auto& t:island::crowns(i,j,stride)) {
                     Vec d=t.root-eye;
                     float r=length2(d.x,d.z);
-                    if(r<=individual*individual || r>limit*limit || !inView(d,forward,right,.62f,aspect,52)) continue;
+                    if(r<=mainRange*mainRange || r>limit*limit || !inView(d,forward,right,.62f,aspect,52)) continue;
                     // Most crowns are outside both overlap bands.
                     int spacing=r<1550.f*1550 ? 16 : r<3700.f*3700 ? 32 : 64;
                     if((r>=1550.f*1550 && r<1850.f*1850) || (r>=3700.f*3700 && r<4300.f*4300)) {
@@ -422,7 +444,7 @@ struct SurfaceData {
                         spacing=distance<1550+300*phase ? 16 : distance<3700+600*phase ? 32 : 64;
                     }
                     if(stride!=spacing) continue;
-                    if(!indirectCrowns) farTree(t,d,stride/6.f);
+                    if(!indirectCrowns) farTree(t,d,stride/6.f,r);
                     else {
                         farRoots[t.species].push_back({t.root,t.scale,t.angle,stride/6.f});
                         // Profiling mirrors the final GPU tests for HUD counts.
@@ -432,7 +454,7 @@ struct SurfaceData {
                             float radius=t.scale*(4*(stride/6.f)+11);
                             if(inView(centre,forward,right,.62f,aspect,11*t.scale)) {
                                 diagnosticCrowns+=pip || zoom<=1 || inView(centre,forward,right,lensSlope,1,radius);
-                                diagnosticLens+=insideLens(centre,radius);
+                                diagnosticLens+=r>lensTreeRange2 && insideLens(centre,radius);
                             }
                         }
                     }
@@ -443,8 +465,8 @@ struct SurfaceData {
         for(auto& t:*canopy) {
             Vec d=t.root-eye;
             float r=length2(d.x,d.z);
-            if(r<=individual*individual || r>assets().canopyRange*assets().canopyRange) continue;
-            farTree(t,d,assets().canopyGroup/8.f);
+            if(r<=mainRange*mainRange || r>assets().canopyRange*assets().canopyRange) continue;
+            farTree(t,d,assets().canopyGroup/8.f,r);
         }
         // Keep small near batches front to back. Do not sort thousands
         // of remote crowns or change either shadow list.
@@ -993,7 +1015,7 @@ struct SurfaceData {
         Vec bank=(read(x,z)*(1-u)+read(x+2,z)*u)*(1-v)+(read(x,z+2)*(1-u)+read(x+2,z+2)*u)*v;
         n=infantry::unit(bank*(1-edge)+n*edge);
     }
-    void prepareBed(island::PatchKey key,const SoilMap& map) {
+    void prepareBed(island::PatchKey key,const SoilMap& map,size_t wetStride=0) {
         // Retain the ordinary four-way ground blend underneath the rock.
         // Only intersecting pages need the extra attributes. Negative pattern.z
         // tags a mineral tint in place of the road gauge, after wear decoding.
@@ -1004,9 +1026,17 @@ struct SurfaceData {
             for(int z=top;z<=top+key.width+255 && !overlap;z+=256)
                 for(int x=left;x<=left+key.width+255 && !overlap;x+=256)
                     overlap=map.bedSample(std::min(x,left+key.width),std::min(z,top+key.width));
-            if(overlap) for(auto& vertex:staging) {
+            if(overlap) for(size_t i=0;i<staging.size();++i) {
+                auto& vertex=staging[i];
                 auto& v=vertex.source;
                 if(v.material<20 || v.material>=32 || v.colour.y<0) continue;
+                // Preserve the water depth layout on live off-road ruts.
+                // Never interpolate a mineral tint into a depth attribute.
+                if(wetStride && i%wetStride==0 && std::any_of(staging.begin()+i,staging.begin()+i+wetStride,
+                        [](const auto& p){return p.source.pattern.z>=2;})) {
+                    i+=wetStride-1;
+                    continue;
+                }
                 auto s=map.bedSample(int(v.pos.x+map.originX),int(v.pos.z+map.originZ));
                 v.pattern.y=s ? float((s[2]-33)*16384+(s[3]-33)*128+s[4]-33) : 0.f;
                 if(!s && !map.region.empty()) {
@@ -1029,7 +1059,7 @@ struct SurfaceData {
                 }
                 if(face) bankNormal(vertex.normal,v.pos,map,*face);
                 v.pattern.z=-1-map.bedTint;
-                if(map.winter.y) v.pattern.x=map.hold(v.pos.x+map.originX,v.pos.z+map.originZ)-1;
+                if(map.winter.y) v.pattern.x=map.loose(v.pos.x+map.originX,v.pos.z+map.originZ,{})-1;
                 v.colour.x=map.bedStyle;
                 // Use the baked, fine surface orientation on coarse pages.
                 // Fine geometry retains its locally computed fracture normals.
@@ -1132,15 +1162,21 @@ struct SurfaceData {
         // Reuse the existing pattern attribute on regional terrain. Send
         // retention once at page upload, never per pixel or weather tick.
         auto& map=island::activeMap().plan.ground;
+        size_t wetStride=0;
         if(assets().regional && (key.width==32 || ((map.localSnow || map.routes.hasMargins) && key.width<=256))) {
             // Evaluate the road section once per quad. Use the signed
             // road coordinate in the shader even when both ends of a coarse
             // triangle lie in snowy verges on opposite sides of a track.
             size_t stride=indexed ? 4 : 6;
             if(staging.size()%stride) stride=1;
+            if(!map.region.empty() && key.width==32 && soil && soil->weather.layout && soil->weather.layout->rutFill>0)
+                wetStride=stride;
             for(size_t i=0;i<staging.size();i+=stride) {
                 auto& first=staging[i].source;
                 if(first.material<20 || first.material>=32) continue;
+                // A regional bed supplies both geology and habitat snow in
+                // prepareBed. Roads keep the route-specific attribute layout.
+                if(!wetStride && first.colour.y>=0 && !map.region.empty()) continue;
                 float road=0,gauge=0,drain=0;
                 const RoadNetwork::Section* bank=nullptr;
                 if(first.colour.y<0 && stride>1) {
@@ -1182,7 +1218,7 @@ struct SurfaceData {
                 }
             }
         }
-        prepareBed(key,map);
+        prepareBed(key,map,wetStride);
         return indexed;
     }
     // Landscape retains off-camera pages for sun shadows. Each lens and

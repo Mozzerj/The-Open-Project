@@ -271,6 +271,9 @@ struct RenderFrame {
     std::span<const Dressed> characters{};
     // Both projections share the eye's extinction. Sample the moving
     // front at the eye instead of snapping between weather cell centres.
+    Vec airProfile() const {
+        return {airDensity(),assets().upperHaze,1.f/assets().fogHeight};
+    }
     float airDensity() const {
         if(!scenery && assets().overcast<=0) return 0;
         float clear=3.912f/assets().visibilityMetres;

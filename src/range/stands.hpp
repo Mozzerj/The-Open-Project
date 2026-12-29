@@ -37,7 +37,9 @@ inline const SessionAssets::Habitat* habitat(float x,float z,float margin,bool t
     // Blueprints for clear strips are hard exclusions. Elsewhere select
     // one parent with bilinear probability, stable for each candidate.
     auto& primary=assets().habitats[m.habitat(x,z)];
-    if(m.environment.empty() || primary.exclusion) return &primary;
+    // A zero stocking rate rules out trunks even if this habitat still
+    // allows stones and litter. Keep those other transitions continuous.
+    if(m.environment.empty() || primary.exclusion || (tree && !primary.trees)) return &primary;
     Scatter select(int(std::floor(x*8)),int(std::floor(z*8)),802);
     float u=select.next(),v=select.next();
     auto& selected=assets().habitats[m.habitats[m.blend(x,z).pick(u,v)]];
@@ -137,7 +139,7 @@ inline StandCell grow(int i,int j) {
         if(t.species>=3 || !h || young.next()>=h->saplings) continue;
         float u=t.root.x+young.next()*7-3.5f,v=t.root.z+young.next()*7-3.5f;
         auto rule=habitat(u,v,assets().clearing,true);
-        if(!rule || !rule->saplings || Landmarks::index(u)!=i || Landmarks::index(v)!=j ||
+        if(!rule || !rule->trees || !rule->saplings || Landmarks::index(u)!=i || Landmarks::index(v)!=j ||
            std::hypot(u-t.root.x,v-t.root.z)<1.4f) continue;
         t.root={u,standHeight(u,v),v};
         t.scale*=.18f+.21f*young.next();
@@ -245,6 +247,20 @@ inline const StandCell& stand(int i,int j) {
     if(fifo.size()>=1024) {cache.erase(fifo.front()); fifo.pop_front();}
     fifo.push_back(k);
     return cache.emplace(k,grow(i,j)).first->second;
+}
+// A 64 m stand fits inside a 46 m radius. Loading and live placement
+// must cover exactly the same cells, including diagonals at negative X/Z.
+template<class Visit> inline void nearbyStands(Vec eye,float range,Visit visit) {
+    int cx=Landmarks::index(eye.x),cz=Landmarks::index(eye.z);
+    int n=int(std::ceil(range/64))+1;
+    for(int j=cz-n;j<=cz+n;++j) for(int i=cx-n;i<=cx+n;++i) {
+        float x=i*64+32-eye.x,z=j*64+32-eye.z;
+        if(x*x+z*z<=(range+46)*(range+46)) visit(i,j,x,z);
+    }
+}
+inline constexpr float nearStands=400.f;
+inline void warmStands(Vec start) {
+    nearbyStands(start,std::min(nearStands,assets().canopyRange),[](int i,int j,float,float){stand(i,j);});
 }
 inline const std::vector<Landmark>& regionalSolids(int x,int z) {return stand(x,z).solids;}
 }

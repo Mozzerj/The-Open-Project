@@ -44,8 +44,12 @@ def environment(bed, water, spacing, settings):
     grade = np.hypot(*np.gradient(bed, spacing))
     drainage = np.clip(grade/settings['drain_grade'], 0, 1)
     moisture = np.exp(-rise/settings['rise_m']-bank/settings['reach_m'])*(1-drainage)
-    sea = (water == 0).astype('f')
-    exposure = sum(ndimage.uniform_filter(sea, 2*round(m/spacing)+1) for m in settings['fetch_m'])
+    # Landlocked maps can include their high lakes in wind fetch.
+    # Preserve existing coastal maps that reserve it for the sea.
+    if type(settings.get('lake_fetch', False)) is not bool:
+        raise ValueError('lake_fetch must be a boolean')
+    open_water = (wet if settings.get('lake_fetch') else water == 0).astype('f')
+    exposure = sum(ndimage.uniform_filter(open_water, 2*round(m/spacing)+1) for m in settings['fetch_m'])
     exposure = np.clip(exposure*2/len(settings['fetch_m']), 0, 1)
     return bank, moisture, exposure, grade
 
@@ -173,9 +177,17 @@ def export(folder, survey, out):
         if (folder/'routes.json').is_file():
             import roads
             roads.write(target, folder, bed, water, spacing, corridors)
+        if type(rules.get('survey_lod', False)) is not bool:
+            raise ValueError('survey_lod must be a boolean')
+        local = {} if rules.get('survey_lod') else None
         if corridors is not None:
             import formations
-            formations.write(target,folder,survey,design,bed,water,corridors)
+            formations.write(target,folder,survey,design,bed,water,corridors,local)
+        if local is not None:
+            if not (folder/'habitats.json').is_file():
+                raise ValueError('survey_lod requires a habitat grid')
+            import terrain_error
+            terrain_error.survey_levels(target, bed, spacing, local)
     shutil.copyfile(folder/'package.json', out/'package.json')
 
 

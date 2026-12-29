@@ -1583,6 +1583,8 @@ struct Mission {
             setting(w,"view_m",paths.landscapeRange,0,1000000);
             setting(w,"terrain_error_px",paths.landscapePixels,.5,32);
             setting(w,"visibility_m",paths.visibilityMetres,10,1000000);
+            setting(w,"upper_haze",paths.upperHaze,0,1);
+            setting(w,"fog_height_m",paths.fogHeight,1,10000);
             if(w.values.contains("terrain_cache_mib")) paths.landscapeBudget=w.integer("terrain_cache_mib",32,512);
             island::Plan plan(paths.survey);
             paths.regional=!plan.ground.habitats.empty();
