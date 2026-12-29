@@ -29,6 +29,7 @@ struct MissionProgram {
 };
 struct VehiclePhysics;
 struct AirState;
+struct Weather;
 namespace ai {struct Knowledge;}
 namespace nav {struct Topology;}
 struct MissionInput {
@@ -40,6 +41,8 @@ struct MissionInput {
     ai::Knowledge* senses{};
     const nav::Topology* topology{};
     double friendlyScore{},hostileScore{};
+    const Weather* weather{};
+    std::int64_t environmentTick{};
 };
 struct MissionScript {
     struct Route {

@@ -5,7 +5,7 @@
 #include <map>
 
 namespace top::range::gpu {
-enum class Pass { shadow,gridDepth,gridColour,groundDepth,branches, plants, terrain, sky, solid, fragments, sprites, flash, smoke, resolve, overlay, portrait };
+enum class Pass { shadow,gridDepth,gridColour,groundDepth,branches, plants, terrain, sky, solid, fragments, sprites, flash, smoke, weather, resolve, overlay, portrait };
 struct Pipelines {
     Device& host;
     vk::Device d;
@@ -81,12 +81,13 @@ struct Pipelines {
         auto format=pass==Pass::resolve || pass==Pass::overlay || pass==Pass::portrait ? rgba : hdr;
         vk::PipelineRenderingCreateInfo render;
         if(!shadow) render.setColorAttachmentFormats(format);
-        render.depthAttachmentFormat=depth;
+        if(pass!=Pass::weather) render.depthAttachmentFormat=depth;
         vk::PipelineShaderStageCreateInfo stages[]={
             {{},vk::ShaderStageFlagBits::eVertex,*vertex,"main"},
             {{},vk::ShaderStageFlagBits::eFragment,pass==Pass::branches ? *cutout : *fragment,"main"}};
         // Compile the two high-volume families from the common material source.
-        uint32_t family=ground ? 1 : pass==Pass::plants ? 2 : 0;
+        uint32_t family=ground ? 1 : pass==Pass::plants ? 2 :
+                        (pass==Pass::weather || pass==Pass::smoke) ? 3 : 0;
         vk::SpecializationMapEntry field(0,0,sizeof(family));
         vk::SpecializationInfo info(1,&field,sizeof(family),&family);
         if(family) stages[1].pSpecializationInfo=&info;
@@ -166,10 +167,11 @@ struct Pipelines {
         ++index;
         std::array<uint64_t,10> images;
         for(size_t i=0;i<images.size();++i) images[i]=maps[i]->generation;
-        if(!slot.set || slot.offsets!=current || images!=slot.images || slot.linearResolve!=(values.mode==18)) {
+        bool linearResolve=values.mode==18 || values.mode==21;
+        if(!slot.set || slot.offsets!=current || images!=slot.images || slot.linearResolve!=linearResolve) {
             if(!slot.set) slot.set=d.allocateDescriptorSets({*pool,*bindings}).front();
             slot.images=images;
-            slot.linearResolve=values.mode==18;
+            slot.linearResolve=linearResolve;
             auto set=slot.set;
             slot.offsets=current;
             std::array<vk::DescriptorBufferInfo,3> blocks;
@@ -180,7 +182,7 @@ struct Pipelines {
                 writes[binding]={set,binding,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&blocks[i]};
             }
             std::array<vk::DescriptorImageInfo,10> textures;
-            vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*clamp,*linear,*linear,values.mode==18 ? *clamp : *nearest,*linear,*linear};
+            vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*linear,*linear,*linear,linearResolve ? *clamp : *nearest,*linear,*linear};
             for(uint32_t i=0;i<textures.size();++i) {
                 textures[i]={samplers[i],*maps[i]->view,read};
                 unsigned binding=i==9 ? 12 : i+1;

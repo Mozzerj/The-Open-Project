@@ -98,6 +98,41 @@ int main(int argc,char** argv) {
     sensor.gather(s,scene.world,scene.collision,slot,{});
     require(sensor.actor(enemy)==lan::Detail::hidden,"Inactive camera still reporting");
     require(view.actor(enemy)==lan::Detail::hidden,"Enemy behind viewer disclosed");
+    RangeState guest(nullptr,scene.world.casualty);
+    guest.initialise(scene.world);
+    auto apply=[&](const auto& words) {
+        lan::Packet p(words.data(),int(4*words.size()));
+        p.snapshot(guest,scene.world,slot,person);
+        p.finish();
+    };
+    {
+        // The same static eye and geometry must lose an exterior grant when
+        // mist moves in. A different, closer camera still has its own view.
+        auto facing=motion;
+        facing.yaw+=infantry::pi;
+        s.actors.relocate(host,facing,scene.world);
+        lan::StaticRays cache;
+        auto gather=[&](lan::Visibility policy,std::span<const lan::Audience::View> feeds={}) {
+            sensor.gather(s,scene.world,scene.collision,slot,policy,feeds,nullptr,&cache);
+            lan::Packet sent;
+            sent.snapshot(s,scene.world,slot,person,&sensor);
+            apply(sent.words);
+            return sensor.actor(enemy);
+        };
+        require(gather({})==lan::Detail::exterior,"Clear eye lost target");
+        require(guest.actors.motion(enemy).feet==remote.feet,"Clear feed missing on guest");
+        auto config=assets();
+        config.volume=data::compileVolume(library.catalog.records.at("core.layered_weather"));
+        config.volume.coverage=0;
+        config.volume.mistExtinction=.5f;
+        config.volume.mistLevel=head.y;
+        BindingScope scope(mission.resolve(0,&config));
+        require(gather({})==lan::Detail::hidden,"Stationary rays bypassed mist");
+        require(guest.actors.motion(enemy).feet==lan::Packet::absent,"Mist left stale guest position");
+        require(gather({lan::Awareness::all})==lan::Detail::position,"Mist erased tracking permission");
+        require(gather({},std::span(&camera,1))==lan::Detail::exterior,"Close feed inherited owner's fog");
+        s.actors.relocate(host,motion,scene.world);
+    }
     remote.feet=remote.feet-motion.gaze()*3;
     s.actors.relocate(enemy,remote,scene.world);
     require(capture()==hidden,"Hidden position changed snapshot");
@@ -130,13 +165,6 @@ int main(int argc,char** argv) {
     s.actors.relocate(host,motion,scene.world);
     s.actors.actionPatient(enemy).vitals.blood=.4f;
     require(known==publicImage(),"Position disclosed blood");
-    RangeState guest(nullptr,scene.world.casualty);
-    guest.initialise(scene.world);
-    auto apply=[&](const auto& words) {
-        lan::Packet p(words.data(),int(4*words.size()));
-        p.snapshot(guest,scene.world,slot,person);
-        p.finish();
-    };
     apply(known);
     require(guest.script.objective=="secret" && guest.actors.motion(enemy).feet==remote.feet,"Public state missing");
     apply(hidden);

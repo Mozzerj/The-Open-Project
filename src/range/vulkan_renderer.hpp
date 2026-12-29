@@ -41,6 +41,8 @@ class Renderer : public FrameCommands, private SurfaceData {
     Image composite,menuDepth,menuText,frozen;
     bool baked{};
     Image meterImage,foliage,shadow,terrain,stone,blank,noise,curl,inventoryImage,cardImage,promptImage;
+    Image mediumStore,weatherLight,weatherHalf,previousSky;
+    Image* medium=&curl;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
     Vec lastSun{},shadowEye{};
@@ -119,8 +121,10 @@ class Renderer : public FrameCommands, private SurfaceData {
         if(!count || !instances) return;
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
-        if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,joints ? joints : &opaque,&noise,&curl,&curl,&terrain,
-                                mode==18 ? &colour : pass==Pass::resolve ? &scene : &blank,forest ? &foliage : &terrain,stone.view ? &stone : &terrain});
+        if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,joints ? joints : &opaque,&noise,medium,&curl,&terrain,
+                           mode==18 ? &colour : mode==21 ? &weatherHalf :
+                           mode==20 && u.volumeData[3][3]>1 ? &previousSky : pass==Pass::resolve ? &scene : &blank,
+                           forest ? &foliage : &terrain,stone.view ? &stone : &terrain});
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
@@ -132,6 +136,26 @@ class Renderer : public FrameCommands, private SurfaceData {
             cmd.bindIndexBuffer(mesh==&trees ? *treeIndex.handle : *quadIndex.handle,0,vk::IndexType::eUint16);
             cmd.drawIndexed(count,instances,0,int(first),instanceStart);
         } else cmd.draw(count,instances,first,instanceStart);
+    }
+    // Two colour-only passes keep the full-resolution scene depth intact.
+    // The lens reuses the same targets after the primary has composited.
+    void weatherLayers(vk::Rect2D area) {
+        auto target=[&](Image& out,uint32_t w,uint32_t h) {
+            if(out.extent.width!=w || out.extent.height!=h)
+                out.create(host,hdr,w,h,Usage::eColorAttachment);
+            beginPass({w,h},{},&out);
+        };
+        target(weatherLight,(size.width+23)/24,12*((size.height+23)/24));
+        drawBatch(Pass::weather,19);
+        endPass();
+        weatherLight.change(cmd,read);
+        target(weatherHalf,(size.width+1)/2,(size.height+1)/2);
+        int x=area.offset.x,y=area.offset.y;
+        if(x || y) cmd.setScissor(0,vk::Rect2D({x/2,y/2},
+                      {(size.width-x+1)/2-x/2,(size.height-y+1)/2-y/2}));
+        drawBatch(Pass::weather,20,nullptr,3,0,&weatherLight);
+        endPass();
+        weatherHalf.change(cmd,read);
     }
     struct Part { Buffer mesh; uint32_t count{}; };
     struct Tile : Part { uint64_t generation{}; Vec centre{}; };
@@ -508,7 +532,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(!batch.count) continue;
             if(bindTrees) {
                 u.mode=mode;
-                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,&curl,&curl,&terrain,&blank,&foliage,stone.view ? &stone : &terrain});
+                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,medium,&curl,&terrain,&blank,&foliage,stone.view ? &stone : &terrain});
                 bindTrees=false;
             }
             std::array buffers={*trees.handle,*batch.poses.handle};
@@ -612,6 +636,14 @@ class Renderer : public FrameCommands, private SurfaceData {
         };
         randomField(noise,8617,128,1,2);
         randomField(curl,13591,32,32,4);
+        // In-flight renderers share the immutable profile field. Only
+        // the small, view-dependent lighting and integration targets vary.
+        if(propOwner) medium=propOwner->medium;
+        else if(auto& field=assets().volume.field;field && !field->empty()) {
+            mediumStore.create(host,rgba,VolumeProfile::side,VolumeProfile::side,{},1,1,VolumeProfile::levels);
+            upload(mediumStore,field->data(),field->size());
+            medium=&mediumStore;
+        }
     }
 public:
     Renderer(Device* h,const Mesh& mesh,Forest plants={},Renderer* shared=nullptr):FrameCommands(*h),
@@ -669,6 +701,10 @@ public:
         submit();
         for(auto pass:{Pass::shadow,Pass::sky,Pass::solid,Pass::fragments,Pass::sprites,Pass::resolve,Pass::overlay})
             pipes.pipeline(pass);
+        if(assets().volume.enabled) {
+            pipes.pipeline(Pass::weather);
+            pipes.pipeline(Pass::smoke);
+        }
         if(assets().regional || (installed && installed->survey && installed->survey->plan.ground.pagedBed)) {
             pipes.pipeline(Pass::terrain);
             pipes.pipeline(Pass::groundDepth);
@@ -732,6 +768,10 @@ public:
         u.woodland=forest!=nullptr;
         u.overcast=assets().overcast;
         u.airProfile=f.airProfile();
+        auto weather=f.volumeUniforms();
+        weather[3][3]=skyHistory.update(f,width,height,u.airProfile);
+        if(weather[3][3]>1) std::swap(weatherHalf,previousSky);
+        std::copy(weather.begin(),weather.end(),u.volumeData);
         stream(f);
         u.eye=p.renderEye();
         casterChanges={};
@@ -751,8 +791,6 @@ public:
             workStats.plantSaved+=roots.size_bytes()-sent;
         }
         bool rigidMoved=vehicle(f);
-        publishCopies();
-        if(project) crowns->prepare(host,cmd,*this);
         u.rightDir=p.earAxis();
         u.forwardDir=p.gaze();
         u.aspect=float(width)/height;
@@ -800,17 +838,15 @@ public:
         u.pose={p.aim,p.kick,std::sin(3.14159265f*gun.reload)};
         u.status={assets().exactAmmo?float(gun.ammo):-1.f,float(gun.reserve),gun.fittings.reflex ? 1.f:0.f};
         lights(f.fx);
-        sunlight(f,rigidMoved);
-        if(u.nightCaster.y>0 || moon.light>0) u.sun=f.lighting.sunlight();
         u.hotZone=f.fx.hot;
         u.heatTime=f.fx.clock*.01f;
-        if(f.fx.soft) smoke.build(f.fx.particles,p.camera());
+        if(f.fx.soft) smoke.prepare(f,float(width)/height);
         bool volume=f.fx.soft && !smoke.cells.empty();
         if(volume) {
             updateRange(vapour,lastVapour,std::span<const ParticleSprite>(smoke.cells));
             u.flow=f.fx.flow;
         }
-        auto& fx=volume ? smoke.sprites : f.fx.particles;
+        auto& fx=(f.fx.soft) ? smoke.sprites : f.fx.particles;
         sprites.upload(host,fx.data(),fx.size()*sizeof(ParticleSprite));
         if(!f.fx.debris.empty()) updateRange(fragments,lastFragments,std::span<const ParticleSprite>(f.fx.debris));
         if(!f.fx.bursts.empty() || !f.fx.debris.empty()) {
@@ -819,6 +855,12 @@ public:
             auto spec=f.fx.burstParameters();
             std::copy(spec.begin(),spec.end(),u.burstData);
         }
+        // Include late smoke, debris and burst writes in the same transfer
+        // barrier as terrain and foliage, before any consumer is recorded.
+        publishCopies();
+        if(project) crowns->prepare(host,cmd,*this);
+        sunlight(f,rigidMoved);
+        if(u.nightCaster.y>0 || moon.light>0) u.sun=f.lighting.sunlight();
         // Only an explicitly immutable preview may retain the opaque HDR
         // pass and depth test between frames. Moving tracks take the full path.
         if(!fixedPreview) baked=false;
@@ -831,17 +873,18 @@ public:
             float clip=radius>0 ? radius : p.observing && zoom==Player::zoom ? .5f*std::min(width,height) : 0.f;
             u.lens={width*.5f,height*.5f,radius};
             u.halfFovTan=.62f/zoom;
+            // Keep the full viewport and use the same padded rectangle
+            // for every pass, including depth fetches by soft particles.
+            vk::Rect2D area({},size);
+            if(clip>0) {
+                int x=std::max(0,int(width*.5f-clip)-1);
+                int y=std::max(0,int(height*.5f-clip)-1);
+                area=vk::Rect2D({x,y},{uint32_t(width-2*x),uint32_t(height-2*y)});
+            }
             if(!baked) {
-                // Preserve the full viewport and texture derivatives. Only
-                // the square outside the existing circular mask is rejected.
-                if(clip>0) {
-                    int x=std::max(0,int(width*.5f-clip)-1);
-                    int y=std::max(0,int(height*.5f-clip)-1);
-                    cmd.setScissor(0,vk::Rect2D({x,y},{uint32_t(width-2*x),uint32_t(height-2*y)}));
-                }
+                if(clip>0) cmd.setScissor(0,area);
                 drawBatch(Pass::sky,2);
                 world(Pass::solid);
-                if(clip>0 && (fixedPreview || f.fx.soft)) cmd.setScissor(0,vk::Rect2D({},size));
             }
             if(fixedPreview) {
                 endPass();
@@ -851,11 +894,35 @@ public:
                 vk::ImageSubresourceLayers plane(Aspect::eColor,0,0,1);
                 cmd.copyImage(*frozen.handle,src,*scene.handle,dst,vk::ImageCopy(plane,{},plane,{},scene.extent));
                 beginPass(size,*z.view,&scene,false);
+                if(clip>0) cmd.setScissor(0,area);
             }
             auto impacts=uint32_t(f.fx.debris.size());
             if(impacts) drawBatch(Pass::fragments,6,nullptr,12*assets().emitters.impacts.chips,0,nullptr,impacts,&fragments);
-            if(f.fx.soft) copyDepth();
-            if(volume) drawBatch(Pass::smoke,10,nullptr,6,0,nullptr,uint32_t(smoke.cells.size()),&vapour);
+            bool plume=volume && smoke.visible(p,zoom,u.aspect);
+            bool atmosphere=assets().volume.enabled;
+            unsigned timing=radius>0 ? 3 : 0;
+            if(worldTimer) std::fill_n(volumeEnds.begin()+timing,3,0);
+            if(atmosphere || smoke.needsDepth(f.fx,plume)) {
+                // Only PiP masks heat distortion to the lens interior.
+                volumeMark();
+                copyDepth(radius<=0 && f.fx.hot[3]>0 ? vk::Rect2D({},size) : area);
+                volumeEnds[timing]=volumeMark();
+                if(atmosphere) {
+                    u.lens.z=clip;
+                    weatherLayers(area);
+                }
+                beginPass(size,*z.view,&scene,false);
+                if(clip>0) cmd.setScissor(0,area);
+                if(atmosphere) {
+                    drawBatch(Pass::smoke,21,nullptr,3,0,&weatherLight);
+                    u.lens.z=radius;
+                    volumeEnds[timing+1]=volumeMark();
+                }
+            }
+            if(plume) {
+                drawBatch(Pass::smoke,10,nullptr,6,0,nullptr,uint32_t(smoke.cells.size()),&vapour);
+                volumeEnds[timing+2]=volumeMark();
+            }
             drawBatch(Pass::sprites,6,nullptr,6,0,nullptr,uint32_t(fx.size()));
             if(impacts) drawBatch(Pass::sprites,6,nullptr,6*assets().emitters.impacts.clouds,EffectFrame::cloudStart,nullptr,impacts,&fragments);
             if(!f.fx.bursts.empty())
@@ -937,6 +1004,7 @@ public:
         result.gpuMs=lastGpu;
         result.passes=passTimes;
         result.worldMs=worldMs;
+        result.volumeMs=volumeMs;
         result.invocations=invocations;
         if(memory) result.heapMiB=deviceMiB();
         return result;

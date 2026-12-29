@@ -20,6 +20,29 @@ protected:
     unsigned sections{};
     std::array<double,4> worldMs{};
     std::array<uint64_t,8> invocations{};
+    // Slots 0..7 time the world. Each projection needs at most four
+    // additional boundaries for depth, weather and local smoke combined.
+    static constexpr unsigned volumeBase=8,worldSlots=volumeBase+8;
+    unsigned volumeTicks{};
+    std::array<int,6> volumeEnds{};
+    std::array<double,6> volumeMs{-1,-1,-1,-1,-1,-1};
+    int volumeMark() {
+        if(!worldTimer || !marks) return 0;
+        cmd.writeTimestamp(Stage::eBottomOfPipe,*worldTimer,volumeBase+volumeTicks);
+        return int(volumeTicks++);
+    }
+    void readVolumes() {
+        volumeMs.fill(-1);
+        if(!worldTimer || !marks) return;
+        uint64_t ticks[worldSlots-volumeBase]{};
+        if(volumeTicks && d.getQueryPoolResults(*worldTimer,volumeBase,volumeTicks,sizeof(ticks),ticks,
+            sizeof(uint64_t),vk::QueryResultFlagBits::e64)!=vk::Result::eSuccess) return;
+        for(unsigned i=0;i<volumeEnds.size();++i) {
+            int end=volumeEnds[i];
+            if(end<0) continue; // No projection.
+            volumeMs[i]=end==0 ? 0. : double((ticks[end]-ticks[end-1]) & (UINT64_MAX>>(64-timerBits)))*period;
+        }
+    }
     void worldBegin() {
         if(!worldTimer && !statistics) return;
         if(worldTimer) cmd.writeTimestamp(Stage::eBottomOfPipe,*worldTimer,2*sections);
@@ -105,7 +128,7 @@ protected:
         if(h.surface) acquired=d.createSemaphoreUnique({});
         timerBits=h.physical.getQueueFamilyProperties()[h.family].timestampValidBits;
         if(h.measureWorld) {
-            if(timerBits) worldTimer=d.createQueryPoolUnique({{},vk::QueryType::eTimestamp,8});
+            if(timerBits) worldTimer=d.createQueryPoolUnique({{},vk::QueryType::eTimestamp,worldSlots});
             using P=vk::QueryPipelineStatisticFlagBits;
             if(h.physical.getFeatures().pipelineStatisticsQuery)
                 statistics=d.createQueryPoolUnique({{},vk::QueryType::ePipelineStatistics,4,
@@ -133,6 +156,7 @@ protected:
                         (UINT64_MAX>>(64-timerBits)))*period;
                 }
             }
+            if(worldTimer) readVolumes();
             if(sections) {
                 worldMs.fill(-1);
                 invocations.fill(0);
@@ -162,7 +186,11 @@ protected:
         // origin even in non-grid specialisations (Vulkan maintenance4 off).
         constexpr Four origin{0,0,1,16};
         cmd.pushConstants(*pipes.layout,vk::ShaderStageFlagBits::eVertex,0,sizeof(origin),origin.data());
-        if(worldTimer) cmd.resetQueryPool(*worldTimer,0,8);
+        if(worldTimer) {
+            volumeTicks=0;
+            volumeEnds.fill(-1);
+            cmd.resetQueryPool(*worldTimer,0,worldSlots);
+        }
         if(statistics) cmd.resetQueryPool(*statistics,0,4);
         marks=0;
         if(profiling && timer) {
@@ -218,13 +246,13 @@ protected:
         ds.clearValue.depthStencil=vk::ClearDepthStencilValue(target ? 0.f : 1.f,0);
         vk::Rect2D rect({},area);
         vk::RenderingInfo info({},rect,1);
-        info.pDepthAttachment=&ds;
+        if(depthView) info.pDepthAttachment=&ds;
         if(target) {
             target->change(cmd,colourTarget);
-            z.change(cmd,depthTarget);
+            if(depthView) z.change(cmd,depthTarget);
             out.imageView=*target->view;
             out.imageLayout=colourTarget;
-            out.loadOp=ds.loadOp;
+            out.loadOp=depthView ? ds.loadOp : vk::AttachmentLoadOp::eDontCare;
             out.storeOp=vk::AttachmentStoreOp::eStore;
             info.setColorAttachments(out);
         }
@@ -262,14 +290,15 @@ protected:
         if(count) cmd.clearAttachments(vk::ClearAttachment(Aspect::eDepth,0,
             vk::ClearDepthStencilValue(block ? 1.f : 0.f,0)),vk::ArrayProxy<const vk::ClearRect>(count,strips.data()));
     }
-    void copyDepth() {
+    void copyDepth(vk::Rect2D area) {
         endPass();
         z.change(cmd,src);
         opaque.change(cmd,dst);
         vk::ImageSubresourceLayers plane(Aspect::eDepth,0,0,1);
-        cmd.copyImage(*z.handle,src,*opaque.handle,dst,vk::ImageCopy(plane,{},plane,{},z.extent));
+        vk::Offset3D offset(area.offset.x,area.offset.y,0);
+        vk::Extent3D extent(area.extent.width,area.extent.height,1);
+        cmd.copyImage(*z.handle,src,*opaque.handle,dst,vk::ImageCopy(plane,offset,plane,offset,extent));
         opaque.change(cmd,read);
-        beginPass(size,*z.view,&scene,false);
     }
 public:
     std::vector<Byte> capture(int w,int h,Image* composed=nullptr) {

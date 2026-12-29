@@ -912,7 +912,10 @@ function build(){
       mission.network_slots="";mission.network_roster="";mission.campaign_slots=false;
       mission.actors=false;mission.casualty=false;
     }
-    if(["smoke_profile","combustion_profile","heat_profile","flame_profile","spread_profile","sensor_response"].includes(kind)){
+    if(kind==="volume_profile"){
+      d.weather={preset:resolve(local(mission.preset)).environment,volumetrics:ref};
+      mission.environment=ns+".weather";
+    } else if(["smoke_profile","combustion_profile","heat_profile","flame_profile","spread_profile","sensor_response"].includes(kind)){
       const effects=resolve(local(links.impacts));
       const role=Object.keys(effects).find(k=>effects[k]===namespace+key);
       assert(role,"Select an atmosphere binding from the effects preset");

@@ -43,6 +43,13 @@ for(const key of keys){
     assert.equal(p.definitions.asset.preset,"core."+key);
     output(p);
 }
+choose("layered_weather");
+run('edit.base_m=555;update()');
+const weather=read().definitions;
+assert.equal(weather.asset.base_m,555);
+assert.equal(weather.weather.preset,manifest.definitions.grid.environment);
+assert.equal(weather.weather.volumetrics,"test_layered_weather.asset");
+assert.equal(weather.play.environment,"test_layered_weather.weather");
 for(const role of ["screen","dust","soot","flames","combustion","heat","spread","sensors"]){
     choose(role);
     const p=read().definitions;

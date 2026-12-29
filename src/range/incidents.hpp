@@ -146,6 +146,7 @@ public:
         f.view=stats;
         f.view.gpuMs=-1;
         f.view.worldMs.fill(-1);
+        f.view.volumeMs.fill(-1);
         f.view.invocations.fill(0);
         f.interval=interval;
         f.client=work;
@@ -171,6 +172,7 @@ public:
             target.view.gpuMs=stats.gpuMs;
             target.view.passes=stats.passes;
             target.view.worldMs=stats.worldMs;
+            target.view.volumeMs=stats.volumeMs;
             target.view.invocations=stats.invocations;
             break;
         }

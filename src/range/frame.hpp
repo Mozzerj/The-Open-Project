@@ -10,6 +10,7 @@
 #include "score.hpp"
 #include "soil_view.hpp"
 #include "moon.hpp"
+#include "atmosphere.hpp"
 
 namespace top::range {
 enum class ParticleKind { dust=1, smoke, spray, clod, flash, spark, mark, soil, luminous=11, trail=12, volume=14 };
@@ -271,7 +272,22 @@ struct RenderFrame {
     std::span<const Dressed> characters{};
     // Both projections share the eye's extinction. Sample the moving
     // front at the eye instead of snapping between weather cell centres.
+    Atmosphere atmosphereView() const {
+        return atmosphere(marks ? &marks->weather : nullptr,animationTick+(marks?marks->environmentTicks:0),player.renderEye());
+    }
+    // The same packed values feed the GL and Vulkan uniform paths. The
+    // range is a mission property, independent of view distance or zoom.
+    std::array<std::array<float,4>,4> volumeUniforms() const {
+        auto w=atmosphereView();
+        if(!w.enabled()) return {};
+        auto& v=*w.profile;
+        return {{{v.base,v.height,1/v.period,v.field ? v.extinction : 0},
+                 {w.offset.x,w.offset.z,v.range,float(v.steps)},
+                 {v.mistLevel,1/v.mistHeight,v.mistExtinction,v.shadow},
+                 {v.scattering,v.detail,assets().emitters.air.visible,1}}};
+    }
     Vec airProfile() const {
+        if(assets().volume.enabled) return atmosphereView().air;
         return {airDensity(),assets().upperHaze,1.f/assets().fogHeight};
     }
     float airDensity() const {

@@ -2,15 +2,16 @@
 // Contact keys associate past samples only. Never fetch a target pose by key.
 #pragma once
 #include "decisions.hpp"
+#include "../../range/optical_path.hpp"
 namespace top::range::ai {
-inline bool clearShot(const Queries& q,const Contacts& events,Vec eye,Vec point,int host,int focus){
+inline bool clearShot(const Queries& q,const OpticalScene& scene,Vec eye,Vec point,int host,int focus){
     Vec d=point-eye;
     float r=infantry::length(d);
     if(r<.1f)return false;
     auto hit=q.trace(eye,d*(1/r),r,0,host);
     if(hit.distance>=0 && (!hit.body || q.actors.bodies[hit.body.target.slot].host!=focus))return false;
     auto& air=assets().emitters.air;
-    return events.air.transmission(eye,point,air.visible)>=air.cutoff;
+    return scene.from(eye).transmission(point,air.visible)>=air.cutoff;
 }
 inline void aim(Input& out,const CharacterMotion& m,const Behaviour& b,const Choice& d,
                 int id,int64_t tick,float injury){
@@ -36,6 +37,7 @@ template<class State> void execute(State& state,const World& world,const Sight& 
     auto now=data.now;
     auto view=roster.view();
     Queries q{world,geometry,view,state.objects};
+    OpticalScene optics{&state.contacts.air,&state.soil.weather,state.contacts.tick+state.soil.environmentTicks};
     const size_t previous=merged.size();
     merged.reserve(previous+roster.size());
     roster.lookup.build(merged,view.bodies);
@@ -82,7 +84,7 @@ template<class State> void execute(State& state,const World& world,const Sight& 
                 if(!kit.hasRifle() || !kit.chamber()){cmd.fire=false;d.next=now+1;}
                 else if(kit.selection(kit.primary()).safe){cmd.keys|=changeSafety;cmd.fire=false;}
                 if(cmd.fire){
-                    if(!permitted(b,d,now) || !clearShot(q,state.contacts,m.camera(),d.point,body.host,d.focus)){
+                    if(!permitted(b,d,now) || !clearShot(q,optics,m.camera(),d.point,body.host,d.focus)){
                         cmd.fire=false;d.reason=Why::covered;
                     }else if(!actor || !actor->weapon.cooldown)d.fire=now+b.interval;
                 }

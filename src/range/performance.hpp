@@ -75,7 +75,9 @@ class Performance {
         for(double ms:stats.worldMs) frames<<','<<(stats.gpuMs<0 ? -1 : ms);
         for(auto n:stats.invocations) frames<<','<<n;
         frames<<','<<s.terrainReuses<<','<<s.pipelineBuilds
-              <<','<<s.mappedLocal<<','<<s.mappedHost<<','<<s.deviceCopies<<','<<s.uniformWrites<<','<<s.pageHits<<','<<s.pageSaved<<','<<s.partialSaved<<','<<s.plantSaved<<','<<s.gridSaved<<','<<s.fenceReady<<','<<s.shadowLayers<<','<<s.rigidBytes<<'\n';
+              <<','<<s.mappedLocal<<','<<s.mappedHost<<','<<s.deviceCopies<<','<<s.uniformWrites<<','<<s.pageHits<<','<<s.pageSaved<<','<<s.partialSaved<<','<<s.plantSaved<<','<<s.gridSaved<<','<<s.fenceReady<<','<<s.shadowLayers<<','<<s.rigidBytes;
+        for(double ms:stats.volumeMs) frames<<','<<(stats.gpuMs<0 ? -1 : ms);
+        frames<<'\n';
     }
     void writeWheel(const FrameCounters& s,const WheelTrace& v) {
         const auto& wheel=v.wheel;
@@ -136,7 +138,8 @@ public:
               <<",simulation_ms,vehicle_physics_ms,client_ms,present_ms,gpu_ms,near_ms,far_ms,"
                 "world_ms,local_ms,finish_ms,over_33ms,mode,acquire_ms,submit_ms,queue_present_ms,submitted,present_queued,landscape_tiles,pending_tiles,landscape_buffer_bytes,landscape_upload_bytes,height_sampling_ms,height_upload_ms,shape_notify_ms,height_samples,tick1_ms,tick2_ms,tick3_ms,tick4_ms,tick5_ms,tick6_ms,tick7_ms,tick8_ms,"
                 "tree_prepare_ms,cover_prepare_ms,plant_upload_bytes,ground_gpu_ms,plant_gpu_ms,lens_ground_gpu_ms,lens_plant_gpu_ms,"
-                "ground_vs,ground_fs,plant_vs,plant_fs,lens_ground_vs,lens_ground_fs,lens_plant_vs,lens_plant_fs,terrain_reuses,pipeline_builds,mapped_local_bytes,mapped_other_bytes,device_copy_bytes,uniform_write_bytes,page_cache_hits,page_cache_saved_bytes,page_partial_saved_bytes,plant_saved_bytes,grid_saved_bytes,fence_ready,shadow_layers,rigid_upload_bytes\n";
+                "ground_vs,ground_fs,plant_vs,plant_fs,lens_ground_vs,lens_ground_fs,lens_plant_vs,lens_plant_fs,terrain_reuses,pipeline_builds,mapped_local_bytes,mapped_other_bytes,device_copy_bytes,uniform_write_bytes,page_cache_hits,page_cache_saved_bytes,page_partial_saved_bytes,plant_saved_bytes,grid_saved_bytes,fence_ready,shadow_layers,rigid_upload_bytes,"
+                "depth_copy_gpu_ms,weather_gpu_ms,smoke_gpu_ms,lens_depth_copy_gpu_ms,lens_weather_gpu_ms,lens_smoke_gpu_ms\n";
         if(!file || !frames || !traction) {
             throw std::runtime_error("Cannot open performance logs");
         }

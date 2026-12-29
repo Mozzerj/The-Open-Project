@@ -148,7 +148,7 @@ void main(){
         surfaceNormal=rel;
         surfaceDetail=vec4(max(extent,vec3(.001)),style.y);
         colour=variation;
-        particleInfo=vec2(style.z,0.);
+        particleInfo=vec2(style.z,velocity.x);
         gl_Position=vec4(p,0.,1.);
         return;
     }
@@ -502,6 +502,7 @@ uniform vec3 wetLook;
 uniform float rutFill;
 uniform float grainStrength;
 uniform vec4 canopySky[32];
+uniform vec4 volumeData[4];
 uniform float overcast;
 uniform vec4 lunar;
 uniform vec4 phaseSun;
@@ -568,7 +569,7 @@ vec3 sky(vec3 r){
         clearSky+=vec3(.86,.9,1.)*phaseSun.w*(1.-smoothstep(.8,1.2,rr))
                   *smoothstep(-.05,.05,dot(normal,phaseSun.xyz));
     }
-    if(overcast<=0. || sun.y<=-.03) return clearSky;
+    if(volumeData[3].w>0. || overcast<=0. || sun.y<=-.03) return clearSky;
     // World-direction cloud deck. Fade octaves near the horizon to avoid shimmer.
     vec2 q=3.5*r.xz/max(.065,r.y+.12);
     float cloud=.54*noise(q)+.27*noise(q*2.03)+.13*noise(q*4.1)+.06*noise(q*8.2);
@@ -874,12 +875,20 @@ vec3 surfaceColour(){
     return mix(paint,colour,smoothstep(.5,1.9,span));
 }
 vec4 plume();
+vec4 volumePass();
+float cloudShadow(vec3 p);
 #ifdef VULKAN
 layout(constant_id=0) const int family=0;
 #else
 const int family=0;
 #endif
 void main(){
+    // Specialise the weather work away from ordinary Vulkan draws.
+#ifdef VULKAN
+    if(family==3){outputColour=mode==10 ? plume() : volumePass(); return;}
+#else
+    if(mode>=19 && mode<=21){ outputColour=volumePass(); return; }
+#endif
     if(family==0){
     if(mode==18){
         vec2 uv=gl_FragCoord.xy/lens.xy;
@@ -991,7 +1000,9 @@ void main(){
             vec4(.024,.039,.051,.33) : texture(sheet,uv);
         return;
     }
+#ifndef VULKAN
     if(mode==10){ outputColour=plume(); return; }
+#endif
     if(mode==0) {
         if(kind>=41 && texture(treeMaps,surfaceDetail.xyz).a<.5) discard;
         return;
@@ -1715,6 +1726,7 @@ void main(){
     }
     float nd=max(0.,dot(n,keyDirection()));
     float lit=nightCaster.y>0. ? 0. : visibility(world,n,nd);
+    if(lit>0. && volumeData[0].w>0.) lit*=cloudShadow(world);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);
     vec3 base=linearColour(albedo);
@@ -1819,7 +1831,7 @@ void main(){
         }
         c+=lightTint[i].rgb*ignition[i].w*attenuation*response;
     }
-    outputColour=vec4(aerial(world,c,dist),mode==4?0.:1.);
+    outputColour=vec4(volumeData[3].w>0. ? c : aerial(world,c,dist),mode==4?0.:1.);
 }
 )GLSL";
 } // namespace top::range

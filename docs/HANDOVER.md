@@ -1,5 +1,13 @@
 # Development handover · 29 December 2026
 
+**[VOL01 · Skarv weather](results/vol01.md)** · Choose Play → Skarv / Alpine
+Survey, then F2. Ascend over the lake through 620–1,130 m and check the
+ridge edges through the optic. Inspect the same valley from above. The
+cloud pattern advects with wind. The rock textures and map bake are unchanged.
+Check the six GPU timing columns during the next combined Windows run.
+Minimum GPU performance, live multiplayer and sustained memory remain open.
+[Public controls and rollback](PACKAGES.md#volumetric-weather).
+
 **[G11 Skarv valley](results/g11.md)** · One valley is ready for visual review.
 Use Play → Skarv / Alpine Survey and F2. Check the repeated distant trees,
 snow boundary on the left wall, frozen banks and fast movement into

@@ -2,8 +2,7 @@
 // Only the package compiler can resolve files. The VM sees an in-memory module table.
 #include "mission_script.hpp"
 #include "vehicle.hpp"
-#include "air_state.hpp"
-#include "session_assets.hpp"
+#include "optical_path.hpp"
 #include <quickjs.h>
 #include <chrono>
 #include <cmath>
@@ -260,7 +259,7 @@ struct MissionScript::Engine {
     Clock::time_point deadline{};
     bool stopped=false;
     const VehiclePhysics* fleet{};
-    const AirState* atmosphere{};
+    OpticalScene optics{};
     ai::Knowledge* knowledge{};
     const nav::Topology* topology{};
     // Arrays contain copies. Sound events omit identity, object handles and
@@ -453,10 +452,12 @@ struct MissionScript::Engine {
     static JSValue air(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
         auto& vm=*static_cast<Engine*>(JS_GetContextOpaque(ctx));
         auto& r=assets().emitters.air;
-        if(!vm.atmosphere || !vm.pending || !r.enabled) return JS_ThrowTypeError(ctx,"Atmosphere unavailable outside an enabled mission update");
         int32_t op{};
         if(!argc || JS_ToInt32(ctx,&op,argv[0])<0 || op<0 || op>9 || argc!=(op>=7?7:op==4?5:4))
             return JS_ThrowTypeError(ctx,"Invalid atmosphere command");
+        bool local=r.enabled && vm.optics.parcels;
+        if(!vm.pending || (!local && !(op>=7 && assets().volume.enabled)))
+            return JS_ThrowTypeError(ctx,"Atmosphere unavailable outside an enabled mission update");
         float v[6]{};
         for(int i=1;i<argc;++i) {
             double value;
@@ -465,9 +466,9 @@ struct MissionScript::Engine {
             v[i-1]=float(value);
         }
         Vec p{v[0],v[1],v[2]};
-        if(op==5) return JS_NewFloat64(ctx,vm.atmosphere->concentration(p));
-        if(op==6) return JS_NewFloat64(ctx,vm.atmosphere->warmth(p,vm.fleet));
-        if(op>=7) return JS_NewFloat64(ctx,vm.atmosphere->transmission(p,{v[3],v[4],v[5]},
+        if(op==5) return JS_NewFloat64(ctx,vm.optics.parcels->concentration(p));
+        if(op==6) return JS_NewFloat64(ctx,vm.optics.parcels->warmth(p,vm.fleet));
+        if(op>=7) return JS_NewFloat64(ctx,vm.optics.from(p).transmission({v[3],v[4],v[5]},
             op==7?r.visible:op==8?r.infrared:r.laser));
         if(op==4 && (v[3]<=0 || v[3]>50)) return JS_ThrowRangeError(ctx,"Suppression radius outside (0,50]");
         if(vm.pending->size()>=32) return JS_ThrowRangeError(ctx,"Too many atmosphere commands this tick");
@@ -585,11 +586,11 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     vm.knowledge=in.senses;vm.topology=in.topology;
     vm.presentation=in.presentation;
     pendingAir.clear();
-    vm.atmosphere=in.air; vm.pending=&pendingAir;
+    vm.optics={assets().emitters.air.enabled?in.air:nullptr,in.weather,in.environmentTick}; vm.pending=&pendingAir;
     Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,8,args)};
     vm.knowledge=nullptr;vm.topology=nullptr;vm.orders=nullptr; vm.fleet=nullptr;
     vm.presentation=nullptr;
-    vm.atmosphere=nullptr; vm.pending=nullptr;
+    vm.optics={}; vm.pending=nullptr;
     if(JS_IsException(result.v)) vm.fail(program);
     if(JS_IsJobPending(vm.rt)) throw std::runtime_error(program.name+" - unsupported asynchronous callback");
     Value bits{ctx,JS_GetPropertyUint32(ctx,result.v,0)};

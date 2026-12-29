@@ -37,12 +37,43 @@ struct RenderStats {
     double treesMs{},coverMs{};
     // Ground and plants for each colour view. Optional capture probes only.
     std::array<double,4> worldMs{};
+    // Depth copy, weather and local smoke for the primary and PiP views.
+    // Zero denotes skipped work. Missing views and unavailable timings use -1.
+    std::array<double,6> volumeMs{-1,-1,-1,-1,-1,-1};
     std::array<uint64_t,8> invocations{};
     std::array<double,5> passes{};
     double gpuMs=-1,heapMiB=-1;
     void batch(int count,int instances=1) { ++calls; triangles+=uint64_t(count/3)*instances; }
 };
 struct SurfaceData {
+    // Only static, unoccluded sky rays can reuse alternate half-resolution
+    // samples. Each renderer owns its own history, never a previous optic.
+    struct SkyHistory {
+        Vec eye{},look{},right{},sun{},moon{};
+        float zoom{},light{},density{};
+        std::int64_t tick{};
+        int width{},height{};
+        bool valid{},odd{};
+        float update(const RenderFrame& f,int w,int h,Vec air) {
+            if(!assets().volume.enabled) { valid=false; return 0; }
+            const auto& p=f.player;
+            auto now=f.animationTick+(f.marks ? f.marks->environmentTicks : 0);
+            bool eligible=!p.observing && !f.lamps.count && f.fx.lights.empty() &&
+                          !f.gun.flash && assets().volume.clouds();
+            auto solar=f.lighting.sunlight();
+            auto& m=f.lighting.moon;
+            float speed=infantry::length(assets().wind)*assets().volume.drift;
+            bool reuse=eligible && valid && w==width && h==height && zoom==p.viewScale() &&
+                eye==p.renderEye() && look==p.gaze() && right==p.earAxis() &&
+                now>=tick && now-tick<=8 && (now-tick)*.01f*speed<.5f &&
+                infantry::length(solar-sun)<.001f && infantry::length(m.direction-moon)<.001f &&
+                std::abs(m.light-light)<.001f && std::abs(density-air.x)<1.e-7f;
+            *this={p.renderEye(),p.gaze(),p.earAxis(),solar,m.direction,p.viewScale(),
+                   m.light,air.x,now,w,h,eligible,!odd};
+            return reuse ? (odd ? 2.f : 3.f) : 1.f;
+        }
+    } skyHistory;
+
     RenderStats counters;
     // Four world-anchored sky visibility probes. Only static scenery
     // enters these lobes. No extra camera, characters or network visibility.

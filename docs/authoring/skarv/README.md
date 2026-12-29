@@ -7,6 +7,10 @@ and free camera enabled. Follow the lake road north or take the eastern
 pass. The survey labels identify terrain features and waypoints. They
 do not create buildings or settlements.
 
+Winter binds `skarv.lake_weather` in package.json. Fly up through the cloud
+layer at 620–1,130 m above the local datum. See [volumetric weather](../../PACKAGES.md#volumetric-weather)
+to change the cloud base, coverage, valley mist and wind independently of the terrain.
+
 Open tools/Creator.html → World editor and select this directory. Edit
 [the source](../../PACKAGES.md#world-editor-and-shared-map-build) on a
 copy. For a mod, change the ID, qualified references and survey filename

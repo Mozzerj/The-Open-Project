@@ -25,6 +25,7 @@ inline Record weatherProvider(const Catalog& c,const Record& mission) {
     }
     if(disabled) {
         result.values.erase("calendar_year");
+        result.values.erase("volumetrics");
         result.values["wind_x"]=result.values["wind_z"]=result.values["wetness"]="0";
     }
     return result;

@@ -230,7 +230,7 @@ struct Scene {
         soil.update(&s.soil,eye);
         return {view,{},s.score,false,false,0,0,actors,{},revision,0,fx,sky,lamps,parts,soil.sections,0,
                 landscape?stream(w,h):nullptr,landscape?landscape->waiting():0,
-                landscape?&landscape->understory():nullptr,&s.soil,landscape?landscape->coverRevision():0,revision};
+                landscape?&landscape->understory():nullptr,&s.soil,landscape?landscape->coverRevision():0,revision,s.contacts.tick};
     }
 };
 }

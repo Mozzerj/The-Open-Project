@@ -50,6 +50,46 @@ int main() try {
     }))";
     script.advance(p,{0,0,0,0,0,0,nullptr,&air});
     check(script.pendingAir.size()==3 && script.pendingAir[0].action==1,"Mission command queue");
+    {
+        // Each medium alone still permits sight. The combined column must
+        // close it, including for a mission restored into a moving front.
+        auto config=assets();
+        config.volume=data::compileVolume(library.catalog.records.at("core.layered_weather"));
+        config.volume.coverage=0;
+        config.volume.mistExtinction=.1f;
+        config.stormVisibility=200;
+        auto climate=std::make_shared<WeatherLayout>();
+        climate->half=100;climate->clock.rate=1;
+        climate->fronts.push_back({0,0,0,0,100,0,0,0,1});
+        Weather weather;
+        weather.begin(climate);
+        AirState screen;
+        check(screen.emit({10,0,0},Medium::smoke,r),"Plume under fog");
+        MissionProgram test;
+        test.name="visibility";
+        test.source=R"(mission.onStart(s=>{
+            for(const [sensor,expected] of [["visible",s.x],["infrared",s.y],["laser",s.z]]) {
+                const actual=mission.transmission(0,0,0,20,0,0,sensor);
+                if(Math.abs(actual-expected)>1e-5) throw Error("Mismatched "+sensor);
+            }
+            if(!s.score) {
+                let rejected=false;
+                try { mission.emitSmoke(0,0,0); } catch(e) { rejected=true; }
+                if(!rejected) throw Error("Disabled smoke source");
+            }
+        }))";
+        for(bool local:{false,true}){
+            config.emitters.air.enabled=local;
+            BindingScope scope(library.missions.at("core.grid").resolve(0,&config));
+            MissionInput in{};
+            in.air=&screen;in.weather=&weather;in.environmentTick=100;in.score=local;
+            float depth=20*(.1f+3.912f/200)+(local?-std::log(expected):0);
+            in.x=std::exp(-depth*r.visible);in.y=std::exp(-depth*r.infrared);in.z=std::exp(-depth*r.laser);
+            check((in.x<r.cutoff)==local && in.y>r.cutoff,"Combined optical cutoff");
+            MissionScript probe;
+            probe.advance(test,in);
+        }
+    }
     lan::Audience audience;
     audience.clouds={0};audience.fires={0};
     lan::Packet packet;

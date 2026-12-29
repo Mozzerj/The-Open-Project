@@ -1139,6 +1139,28 @@ inline std::shared_ptr<const MissionProgram> readProgram(const Catalog& c,const 
     return {};
 }
 #include "emission_content.hpp"
+// Preset links are resolved once, including relative ownership on overrides.
+// Keep the heavy density allocation out of catalogue discovery.
+inline VolumeProfile compileVolume(const Record& r) {
+    VolumeProfile v;
+    v.enabled=flag(r,"enabled");
+    v.seed=r.integer("seed",0,2147483647);
+    v.steps=r.integer("samples",8,48);
+    v.base=float(r.number("base_m",-10000,30000));
+    v.height=float(r.number("thickness_m",20,8000));
+    v.period=float(r.number("repeat_m",256,64000));
+    v.coverage=float(r.number("coverage",0,1));
+    v.extinction=float(r.number("extinction_per_m",0,1));
+    v.drift=float(r.number("drift",0,8));
+    v.range=float(r.number("range_m",100,50000));
+    v.mistLevel=float(r.number("mist_level_m",-10000,30000));
+    v.mistHeight=float(r.number("mist_height_m",1,4000));
+    v.mistExtinction=float(r.number("mist_extinction_per_m",0,.5));
+    v.shadow=float(r.number("shadow",0,1));
+    v.scattering=float(r.number("multiple_scattering",0,1));
+    v.detail=float(r.number("detail",0,1));
+    return v;
+}
 // Menu packages and playable missions bind exactly the same audio and
 // emitter records. A preview has no inventory to resolve ammunition for.
 inline void presentationProfiles(const Catalog& c,const Record& mission,SessionAssets& paths,const StockPlan& stock) {
@@ -1385,6 +1407,8 @@ struct Mission {
             soils[i]={get("depth_m",4),get("moisture",1),get("strength_kpa",100000),get("grip",5),get("drag",5)};
         }
         const auto sky=weatherProvider(c,mission);
+        if(sky.get("volumetrics","disabled")!="disabled")
+            paths.volume=compileVolume(c.link(sky,"volumetrics","volume_profile"));
         float rain=0;
         setting(sky,"wetness",rain,0,1);
         if(rain>0) for(auto& soil:soils) {
@@ -1866,6 +1890,7 @@ struct Mission {
     Snapshot resolve(float range=0,const SessionAssets* presentation=nullptr) const {
         auto next=std::make_shared<Bindings>();
         auto files=std::make_shared<SessionAssets>(presentation?*presentation:paths);
+        files->volume.prepare();
         if(range>0) files->landscapeRange=range;
         next->packages=lock;
         next->assets=files;
@@ -1974,6 +1999,7 @@ struct Library {
                 serviceProfile(r,*bench);
                 benches.emplace(id,std::move(bench));
             }
+            else if(kind=="volume_profile") (void)compileVolume(r);
             else if(kind=="vehicle") vehicle(r,r.get("entry")=="walk");
             else if(kind=="navigation") (void)ai::compileMobility(r);
             else if(kind=="decisions") (void)ai::compileBehaviour(r);

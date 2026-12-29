@@ -20,6 +20,7 @@ vec4 plume(){
     float a=max(-span,-mid),b=min(span,depth*k-mid);
     if(b<=a) discard;
     float tau=surfaceDetail.w*(b-a)*(peak-(a*a+a*b+b*b)/3.)*length(passCoord)/k;
+    if(tau<=0.) discard;
     vec3 pos=eye+passCoord*((mid+.5*(a+b))/k);
     vec3 uv=(pos-flow)*.18;
     vec4 roll=textureLod(curlField,uv,0.)-.5;
@@ -28,16 +29,20 @@ vec4 plume(){
     if(particleInfo.x<0.) {
         float tongue=clamp(.62+roll.w+detail*.53-(pos.y-eye.y-surfaceNormal.y)*.34/surfaceDetail.y,0.,1.);
         float alpha=(1.-exp(-tau*tongue))*tongue;
-        return vec4(colour*vec3(1.,.42+tongue,.22+2.*tongue)*alpha,alpha);
+        vec3 fire=colour*vec3(1.,.42+tongue,.22+2.*tongue);
+        return vec4(mix(fire,horizon(),particleInfo.y)*alpha,alpha);
     }
-    float opacity=1.-exp(-tau*(1.+max(0.,eddy)));
+    // Curl affects scattered colour only. Sensor and eye opacity agree.
+    float opacity=1.-exp(-tau);
     vec3 offset=(pos-eye-surfaceNormal)/surfaceDetail.xyz;
     float cover=max(0.,1.-dot(offset,keyDirection()));
     float direct=exp(-cover*surfaceDetail.w*.67);
     vec3 lit=indirect(vec3(0.,.5,0.))*.7+keyLight()*direct;
     for(int j=0;j<lightCount;++j){
         vec3 delta=ignition[j].xyz-pos;
-        lit+=lightTint[j].rgb*(.45*ignition[j].w/(1.+dot(delta,delta)));
+        float r2=dot(delta,delta);
+        float edge=max(0.,1.-r2*lightTint[j].w);
+        lit+=lightTint[j].rgb*(.45*ignition[j].w*edge*edge/(1.+r2));
     }
     for(int j=0;j<lampCount;++j){
         vec4 left=lampData[3*j],right=lampData[3*j+1],axis=lampData[3*j+2];
@@ -45,7 +50,7 @@ vec4 plume(){
         float r=dot(delta,delta);
         if(r<2500.) lit+=vec3(1.,.91,.75)*smoothstep(right.w,axis.w,dot(delta,axis.xyz)*inversesqrt(.001+r))*left.w/(9.+r);
     }
-    return vec4(colour*lit*(1.+eddy)*opacity,opacity);
+    return vec4(mix(colour*lit*(1.+eddy),horizon(),particleInfo.y)*opacity,opacity);
 }
 )GLSL";
 }

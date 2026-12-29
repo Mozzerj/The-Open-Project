@@ -618,6 +618,8 @@ After twilight, remove the ambient brightness floor. Derive lunar phase, directi
 
 Volumetric atmosphere, fog, clouds and dense smoke are required. Scale sampling, resolution and cosmetic detail. Keep atmospheric conditions, visible depth and obstruction consistent with §8.6. Preserve meaningful vegetation, shadows, darkness, smoke and other concealment across quality presets. A graphics setting cannot expose a concealed player. Research and measure approximations before choosing techniques.
 
+**VOL01 · 29 December 2026.** Use one public weather profile and mission clock for atmospheric visibility, fly-through cloud, mist and lighting. Combine wind-driven local smoke and dust with the weather along the sight line. Keep obstacle interaction local to the parcels. Use cached cloud shadows, approximate multiple scattering and depth-aware reconstruction. Retain independent optics and invalidate unsafe history. Skarv winter is the first example. The combined 1080p GPU target is 2 ms including the active optic on the §2 minimum PC. Keep ordinary CPU overhead below 0.25 ms and additional GPU working memory below 48 MiB. These are targets awaiting [hardware qualification](results/vol01.md).
+
 Vehicles, clothing and equipment accumulate mud, snow, water, dust and other visible contamination according to exposure and world conditions. Drive appearance from the same state across views. Visual wear does not introduce weapon reliability or personal equipment damage.
 
 ### 11.3 Shared picture-in-picture views

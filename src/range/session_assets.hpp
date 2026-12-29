@@ -2,6 +2,7 @@
 // It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
 #include "bindings.hpp"
+#include "volume_profile.hpp"
 #include "../game/ai/senses.hpp"
 #include "emission.hpp"
 #include <string>
@@ -20,6 +21,7 @@ struct SessionAssets {
     std::vector<SessionAssets> fleet;
     std::string terrain="assets/terrain.rgb",trees="assets/trees/",survey="assets/maps/meridia.map";
     std::string vehicle="assets/vehicles/btr80.mesh";
+    VolumeProfile volume;
     float overcast=0;
     float landscapeRange=10000,landscapePixels=3,visibilityMetres=10000,stormVisibility=0;
     float upperHaze=0, fogHeight=55;

@@ -26,7 +26,7 @@ def build(name, source, *libraries):
     target = out / (name + (".exe" if windows else ""))
     libraries += (out / "recast-1.6.0" / ("navigation.lib" if windows else "libnavigation.a"),)
     libraries += (out / ("model.obj" if windows else "model.o"),)
-    if name in ("rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
+    if name in ("rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -98,6 +98,7 @@ if __name__ == "__main__":
             run(build("fleet","tests/acceptance/fleet.cpp"))
             run(build("vehicle_visual","tests/acceptance/vehicle_visual.cpp"))
             run(build("atmosphere","tests/acceptance/atmosphere.cpp"))
+            run(build("volumetrics","tests/acceptance/volumetrics.cpp"))
             run(build("vehicle_draw","tests/acceptance/vehicle_draw.cpp"))
             run(build("content_parity","tests/content_parity.cpp"))
             run(build("range_test","tests/range.cpp"))

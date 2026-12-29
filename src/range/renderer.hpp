@@ -4,6 +4,7 @@
 #include "surface_data.hpp"
 #include "shaders.hpp"
 #include "smoke_shader.hpp"
+#include "volume_shader.hpp"
 
 // Small OpenGL 3.3 dispatch table. The host supplies current-context symbols.
 namespace top::range {
@@ -217,8 +218,8 @@ class Renderer : private SurfaceData {
     }
     void compile(UInt kind,const char* code) {
         auto shader=CreateShader(kind);
-        const char* sources[]{code,smoke_source};
-        ShaderSource(shader,kind==0x8B30 ? 2 : 1,sources,nullptr);
+        const char* sources[]{code,smoke_source,volume_source};
+        ShaderSource(shader,kind==0x8B30 ? 3 : 1,sources,nullptr);
         CompileShader(shader);
         int ok=0;
         GetShaderiv(shader,0x8B81,&ok);
@@ -267,8 +268,8 @@ class Renderer : private SurfaceData {
         ActiveTexture(0x84C0);
         Uniform3f(flow,drift.x,drift.y,drift.z);
     }
-    // Copy opaque depth once per projection, only when a blast needs it.
-    void captureDepth(int width,int height) {
+    // Keep texels in framebuffer coordinates for gl_FragCoord lookups.
+    void captureDepth(int width,int height,int x,int y) {
         ActiveTexture(0x84C2);
         if(!depthCopy) {
             GenTextures(1,&depthCopy);
@@ -280,7 +281,7 @@ class Renderer : private SurfaceData {
             depthWidth=width;
             depthHeight=height;
         }
-        CopyTexSubImage2D(texture,0,0,0,0,0,width,height);
+        CopyTexSubImage2D(texture,0,x,y,x,y,width-2*x,height-2*y);
         ActiveTexture(0x84C0);
     }
     UInt treeMaps{},terrainMaps{},stoneMaps{};
@@ -334,6 +335,83 @@ class Renderer : private SurfaceData {
     }
     UInt target{},radiance{},sceneDepth{};
     int targetWidth{},targetHeight{};
+    UInt medium{};
+    int volumeData{};
+    struct WeatherTarget { UInt buffer{},image{}; int width{},height{}; };
+    WeatherTarget weatherLight,weatherHalf,previousSky;
+    void createMedium() {
+        // The profile bakes X, Z and altitude once. Motion changes only
+        // the coordinates. Keep a complete sampler for disabled profiles.
+        auto& field=assets().volume.field;
+        unsigned empty=0;
+        auto bytes=field && !field->empty() ? field->data() : nullptr;
+        int side=bytes ? VolumeProfile::side : 1;
+        int levels=bytes ? VolumeProfile::levels : 1;
+        GenTextures(1,&medium);
+        ActiveTexture(0x84C4);
+        BindTexture(0x806F,medium);
+        for(UInt key:{0x2800,0x2801}) TexParameteri(0x806F,key,0x2601);
+        TexImage3D(0x806F,0,0x8058,side,side,levels,0,0x1908,0x1401,
+                   bytes ? static_cast<const void*>(bytes) : &empty);
+        ActiveTexture(0x84C0);
+    }
+    // Both weather targets are colour-only. Leave the original scene
+    // depth attached and untouched for local smoke and subsequent draws.
+    void weatherTarget(WeatherTarget& out,int w,int h) {
+        if(!out.buffer) {
+            GenFramebuffers(1,&out.buffer);
+            GenTextures(1,&out.image);
+        }
+        BindFramebuffer(framebuffer,out.buffer);
+        if(out.width!=w || out.height!=h) {
+            ActiveTexture(0x84C7);
+            BindTexture(texture,out.image);
+            TexImage2D(texture,0,0x881A,w,h,0,0x1908,0x1406,nullptr);
+            for(UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601);
+            for(UInt key:{0x2802,0x2803}) TexParameteri(texture,key,0x812F);
+            FramebufferTexture2D(framebuffer,0x8CE0,texture,out.image,0);
+            BindTexture(texture,0);
+            if(CheckFramebufferStatus(framebuffer)!=0x8CD5)
+                throw std::runtime_error("Weather framebuffer incomplete");
+            out.width=w;
+            out.height=h;
+        }
+        Viewport(0,0,w,h);
+    }
+    void drawWeather(int w,int h,int x,int y) {
+        Disable(depth_test);
+        Disable(0x0C11);
+        weatherTarget(weatherLight,(w+23)/24,12*((h+23)/24));
+        Uniform1i(mode,19);
+        batch(triangles,0,3);
+        weatherTarget(weatherHalf,(w+1)/2,(h+1)/2);
+        ActiveTexture(0x84C1);
+        BindTexture(texture,weatherLight.image);
+        ActiveTexture(0x84C7);
+        BindTexture(texture,previousSky.image);
+        // Include every half texel touching the lens, including odd edges.
+        if(x || y) {
+            Enable(0x0C11);
+            Scissor(x/2,y/2,(w-x+1)/2-x/2,(h-y+1)/2-y/2);
+        }
+        Uniform1i(mode,20);
+        batch(triangles,0,3);
+        BindFramebuffer(framebuffer,target);
+        Viewport(0,0,w,h);
+        if(x || y) Scissor(x,y,w-2*x,h-2*y);
+        ActiveTexture(0x84C7);
+        BindTexture(texture,weatherHalf.image);
+        Enable(0x0BE2);
+        BlendFunc(1,0x0303);
+        Uniform1i(mode,21);
+        batch(triangles,0,3);
+        Disable(0x0BE2);
+        BindTexture(texture,0);
+        ActiveTexture(0x84C1);
+        BindTexture(texture,sheet);
+        ActiveTexture(0x84C0);
+        Enable(depth_test);
+    }
     void beginScene(int w,int h) {
         if(!target) {
             GenFramebuffers(1,&target);
@@ -427,9 +505,12 @@ public:
         lightCount=GetUniformLocation(program,"lightCount");
         Uniform1i(GetUniformLocation(program,"opaqueDepth"),2);
         Uniform1i(GetUniformLocation(program,"turbulence"),3);
+        Uniform1i(GetUniformLocation(program,"medium"),4);
         Uniform1i(GetUniformLocation(program,"curlField"),5);
+        volumeData=GetUniformLocation(program,"volumeData[0]");
         flow=GetUniformLocation(program,"flow");
         createTurbulence();
+        createMedium();
         status=GetUniformLocation(program,"status");
         lens=GetUniformLocation(program,"lens");
         injuries=GetUniformLocation(program,"injuries[0]");
@@ -552,6 +633,11 @@ public:
         DeleteFramebuffers(1,&target);
         DeleteTextures(1,&radiance);
         DeleteTextures(1,&sceneDepth);
+        DeleteTextures(1,&medium);
+        for(auto* out:{&weatherLight,&weatherHalf,&previousSky}) {
+            DeleteFramebuffers(1,&out->buffer);
+            DeleteTextures(1,&out->image);
+        }
         DeleteFramebuffers(1,&fbo);
         DeleteVertexArrays(1,&airVao);
         DeleteBuffers(1,&airBuffer);
@@ -655,6 +741,13 @@ public:
         counters.pendingTiles=frame.pending;
         auto air=frame.airProfile();
         Uniform3f(GetUniformLocation(program,"airProfile"),air.x,air.y,air.z);
+        auto weather=frame.volumeUniforms();
+        weather[3][3]=skyHistory.update(frame,width,height,air);
+        if(weather[3][3]>1) std::swap(weatherHalf,previousSky);
+        Uniform4fv(volumeData,4,weather[0].data());
+        ActiveTexture(0x84C4);
+        BindTexture(0x806F,medium);
+        ActiveTexture(0x84C0);
         auto at=p.renderEye();
         vegetation(frame,float(width)/height,[&](int i,const Plant* data,size_t bytes) {
             BindBuffer(0x8892,treeLocations[i]);
@@ -781,14 +874,14 @@ public:
         }
         Uniform4fv(GetUniformLocation(program,"hotZone"),1,frame.fx.hot.data());
         Uniform1f(GetUniformLocation(program,"heatTime"),frame.fx.clock*.01f);
-        if(frame.fx.soft) smoke.build(frame.fx.particles,p.camera());
+        if(frame.fx.soft) smoke.prepare(frame,float(width)/height);
         bool volume=frame.fx.soft && !smoke.cells.empty();
         if(volume) {
             uploadSmoke(frame.fx.flow);
             BindBuffer(0x8892,airBuffer);
             BufferData(0x8892,smoke.cells.size()*sizeof(ParticleSprite),smoke.cells.data(),0x88E0);
         }
-        const auto& sprites=volume ? smoke.sprites : frame.fx.particles;
+        const auto& sprites=(frame.fx.soft) ? smoke.sprites : frame.fx.particles;
         if(!sprites.empty()) {
             BindBuffer(0x8892,spriteBuffer);
             BufferData(0x8892,sprites.size()*sizeof(ParticleSprite),sprites.data(),0x88E0);
@@ -797,8 +890,10 @@ public:
         Uniform1f(muzzleDepth,gun.fittings.muzzle()+.02f);
         auto view=[&](float zoom,float radius) {
             float clip=radius>0 ? radius : p.observing && zoom==Player::zoom ? .5f*std::min(width,height) : 0.f;
+            int x=0,y=0;
             if(clip>0) {
-                int x=std::max(0,int(width*.5f-clip)-1),y=std::max(0,int(height*.5f-clip)-1);
+                x=std::max(0,int(width*.5f-clip)-1);
+                y=std::max(0,int(height*.5f-clip)-1);
                 Enable(0x0C11);
                 Scissor(x,y,width-2*x,height-2*y);
             }
@@ -821,7 +916,6 @@ public:
             }
             BindVertexArray(vao);
             drawTrees(radius>0 ? -2 : -1);
-            if(clip>0) Disable(0x0C11);
             if (present) {
                 BindVertexArray(actorVao);
                 Uniform1i(mode,1);
@@ -834,8 +928,20 @@ public:
                 repeated(triangles,0,12*assets().emitters.impacts.chips,countImpacts);
                 BindVertexArray(vao);
             }
-            if(frame.fx.soft) captureDepth(width,height);
-            if(volume) {
+            bool plume=volume && smoke.visible(p,zoom,float(width)/height);
+            if(assets().volume.enabled || smoke.needsDepth(frame.fx,plume)) {
+                // Without a circular PiP mask the heat resolve can read
+                // neighbouring pixels outside the full-screen optic.
+                bool full=radius<=0 && frame.fx.hot[3]>0;
+                captureDepth(width,height,full ? 0 : x,full ? 0 : y);
+            }
+            if(assets().volume.enabled) {
+                // Full-screen optics also need valid reconstruction bounds.
+                if(clip!=radius) Uniform3f(lens,width*.5f,height*.5f,clip);
+                drawWeather(width,height,x,y);
+                if(clip!=radius) Uniform3f(lens,width*.5f,height*.5f,radius);
+            }
+            if(plume) {
                 Disable(depth_test);
                 Enable(0x0BE2);
                 BlendFunc(1,0x0303); // premultiplied scattering and transmittance
@@ -859,6 +965,7 @@ public:
                 Disable(0x0BE2);
             }
             if(!frame.fx.bursts.empty()) particles(6,int(frame.fx.bursts.size()),true);
+            if(clip>0) Disable(0x0C11);
         };
         // Keep the four strongest contributions under overload.
         LightBatch batchLights(frame.fx.lights);

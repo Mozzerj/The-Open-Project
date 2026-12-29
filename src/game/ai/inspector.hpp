@@ -16,7 +16,7 @@ struct Inspector : Meter {
         if(refreshed>=0 && d.now>=refreshed && d.now-refreshed<10)return;
         refreshed=d.now;
         auto& m=d.minds[i];auto& p=plan.presets[m.policy];auto& s=ai.subjects[i];
-        constexpr const char* reason[]={"pending","visible","out of range","outside cone","cover","smoke","dark","inactive","deferred"};
+        constexpr const char* reason[]={"pending","visible","out of range","outside cone","cover","obscured","dark","inactive","deferred"};
         constexpr const char* sources[]={"sight","sound","voice","gesture","radio","intercom","sensor"};
         using std::to_string;
         std::vector<std::string> lines{

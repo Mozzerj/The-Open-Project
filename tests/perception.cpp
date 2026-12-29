@@ -47,18 +47,43 @@ int main(){
     auto& p=plan.presets[0];
     Queries q{world,scene.collision};
     Contacts log;
+    OpticalScene medium{&log.air};
     Perception ai;
     ai.begin(plan,1,2);
     ai.subjects={person(1,0,0,1),person(2,2,0,1),person(3,0,-20,2)};
     ai.index(world);
     auto& enemy=ai.subjects.back();
-    float clear=ai.vision(0,enemy,p,q,log,1,1);
-    assert(clear>.8f && ai.vision(0,enemy,p,q,log,.05f,1)<clear);
+    auto view=medium.from(ai.subjects.front().eye);
+    float clear=ai.vision(0,enemy,p,q,view,1,1);
+    assert(clear>.8f && ai.vision(0,enemy,p,q,view,.05f,1)<clear);
     PhysicalObject door;door.center={0,40,-10};door.half={2,3,.2f};
     q.objects=ObjectView(&door,1);
-    assert(ai.vision(0,enemy,p,q,log,1,1)==0);
+    assert(ai.vision(0,enemy,p,q,view,1,1)==0);
     door.center.x=8;
-    assert(ai.vision(0,enemy,p,q,log,1,1)==clear);
+    assert(ai.vision(0,enemy,p,q,view,1,1)==clear);
+    {
+        // A fresh contact must lose the right to fire behind new cover.
+        // Gestures use the receiver's eye. Voice and radio remain available.
+        auto config=assets();
+        auto& mist=config.volume;
+        mist=data::compileVolume(lib.catalog.records.at("core.layered_weather"));
+        mist.coverage=0;mist.mistLevel=40;mist.mistExtinction=.23f;mist.mistHeight=5;
+        BindingScope scope(mission.resolve(0,&config));
+        auto observer=ai.subjects.front();
+        auto fog=medium.from(observer.eye);
+        assert(ai.vision(0,enemy,p,q,fog,1,1)==0);
+        assert(!clearShot(q,medium,observer.eye,enemy.eye,observer.key,enemy.key));
+        auto other=enemy;
+        other.group=observer.group;other.team=observer.team;
+        auto policy=p;
+        policy.voice=policy.gesture=policy.radio=30;
+        assert(ai.channel(other,observer,policy,q,medium)==Source::radio);
+        other.radio=false;
+        assert(ai.channel(other,observer,policy,q,medium)==Source::voice);
+        observer.eye.y=other.eye.y=70;
+        assert(ai.channel(other,observer,policy,q,medium)==Source::gesture);
+        assert(clearShot(q,medium,observer.eye,other.eye,observer.key,other.key));
+    }
     ai.hear(0,{enemy.eye,Cue::shot,3,1},p,q,0);
     auto& m=ai.data.minds[0];
     assert(m.contacts.size()==1 && !m.contacts[0].key && m.contacts[0].cue==int(Cue::shot) && m.contacts[0].position!=enemy.eye);
@@ -68,20 +93,20 @@ int main(){
     enemy.chest.x=700;
     auto old=Knowledge::aged(memory,p,ai.data.now+100);
     assert(old.position==memory.position && old.belief<memory.belief && old.radius>memory.radius);
-    m.lastScan=ai.data.now;ai.communicate(plan,q);
+    m.lastScan=ai.data.now;ai.communicate(plan,q,medium);
     assert(ai.data.reports.size()==1);
     ai.subjects[1].radio=false;
-    ai.data.now+=p.delay;ai.communicate(plan,q);
+    ai.data.now+=p.delay;ai.communicate(plan,q,medium);
     assert(!ai.find(ai.data.minds[1],3));
     ai.subjects[1].radio=true;
     ai.recognise(0,enemy,p,clear,.2f);m.lastScan=ai.data.now;
-    ai.communicate(plan,q);auto seen=ai.data.now;
-    ai.data.now+=p.delay;ai.communicate(plan,q);
+    ai.communicate(plan,q,medium);auto seen=ai.data.now;
+    ai.data.now+=p.delay;ai.communicate(plan,q,medium);
     auto report=ai.find(ai.data.minds[1],3);
     assert(report && report->seen==seen && report->source==Source::radio);
     ai.inspect=0;Inspector inspector;inspector.show(ai,plan);assert(inspector.revision);
     enemy.chest.x=0;
-    ai.vision(0,enemy,p,q,log,1,1);
+    ai.vision(0,enemy,p,q,view,1,1);
     MissionProgram program;
     program.name="probe";program.source=R"(mission.onStart(()=>{
         if(!mission.contacts(1).length || !mission.stimuli(1).some(s=>s.signal>0 && s.light===1))throw Error("No observations");
@@ -117,8 +142,8 @@ int main(){
                 probe.subjects.push_back(s);
             }
             probe.index(world);
-            for(int i=0;i<count;++i)probe.scan(i,p,q,log,1,1);
-            probe.communicate(plan,q);
+            for(int i=0;i<count;++i)probe.scan(i,p,q,medium.from(probe.subjects[i].eye),1,1);
+            probe.communicate(plan,q,medium);
             if(spotted<0)if(auto c=probe.find(probe.data.minds.front(),-2);c && c->stage>=2)spotted=t;
             auto us=std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-start).count();
             if(t>100){times.push_back(us);rays+=probe.cost.rays;delayed+=probe.cost.deferred;}

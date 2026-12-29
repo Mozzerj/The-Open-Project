@@ -7,6 +7,7 @@
 #include "renderer.hpp"
 #endif
 #include "queries.hpp"
+#include "optical_path.hpp"
 #include "first_person.hpp"
 #include "effects.hpp"
 #include "projectiles.hpp"
@@ -264,9 +265,11 @@ public:
         float distance=-1;
         if(p.observing)
             distance=Queries{world,geometry,view,objects,vehicle,soil,extras}.trace(eye,p.look(),500,.08f).distance;
-        if(distance>0 && contacts.air) {
+        if(distance>0) {
             auto& optics=assets().emitters.air;
-            if(contacts.air->transmission(eye,eye+p.look()*distance,optics.laser)<optics.cutoff)
+            OpticalScene medium{contacts.air,soil?&soil->weather:nullptr,
+                                contacts.tick+(soil?soil->environmentTicks:0)};
+            if(medium.from(eye).transmission(eye+p.look()*distance,optics.laser)<optics.cutoff)
                 distance=-1;
         }
         local.clear();

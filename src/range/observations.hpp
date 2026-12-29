@@ -3,6 +3,7 @@
 #pragma once
 #include "../engine/network/visibility.hpp"
 #include "simulation.hpp"
+#include "optical_path.hpp"
 
 namespace top::range::lan {
 enum class Detail { hidden,position,exterior,inspect,exam,owner };
@@ -104,6 +105,10 @@ struct Audience {
         }
         if(geo.outerGround) cache=nullptr;
         if(cache) cache->prepare(geo,own.eye,roster.size()+2);
+        // Sample weather once for the owner. A remote feed sees its own
+        // atmosphere. Only immutable obstruction rays may survive a tick.
+        OpticalScene scene{&air,&s.soil.weather,s.contacts.tick+s.soil.environmentTicks};
+        auto local=scene.from(own.eye);
         auto sees=[&](Vec p,int car=0,int object=-1,int index=-1) {
             auto clear=[&](View v) {
                 Vec d=p-v.eye;
@@ -112,7 +117,9 @@ struct Audience {
                 d=d*(1/length);
                 if(infantry::dot(d,v.axis)<v.cosine) return false;
                 auto& optics=assets().emitters.air;
-                if(s.contacts.air.transmission(v.eye,p,optics.visible)<optics.cutoff) return false;
+                float trans=v.eye==own.eye?local.transmission(p,optics.visible):
+                                            scene.from(v.eye).transmission(p,optics.visible);
+                if(trans<optics.cutoff) return false;
                 if(cache && index>=0 && v.eye==own.eye) {
                     auto& saved=cache->entries.at(index);
                     if(!saved.valid || saved.end!=p) saved={p,geo.trace(v.eye,d,length-.01f),true};

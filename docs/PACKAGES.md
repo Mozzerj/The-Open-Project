@@ -1456,11 +1456,55 @@ with `enabled`, `working`, `progress`, `connected`, `target`, `tensionN`,
 for individual faults. Scripts can query these records. Workers use ordinary
 character commands with the same checks for ownership, permissions and stock.
 
+## Volumetric weather
+
+In Creator, select **volume_profile / layered_weather** from the core presets.
+Exporting supplies an environment and a preview mission. In an existing
+package, link a profile from the selected environment. Here is a complete
+example for Mods/Lake/package.json.
+
+```json
+{
+  "id": "lake",
+  "version": "1",
+  "requires": {"core": "1"},
+  "definitions": {
+    "layer": {"preset": "core.layered_weather", "base_m": 620,
+              "thickness_m": 510, "coverage": 0.44, "seed": 840531},
+    "air": {"preset": "core.winter", "wind_x": 3.2, "wind_z": 0.9,
+            "volumetrics": "lake.layer"},
+    "play": {"preset": "core.grid", "name": "Lake weather", "environment": "lake.air"}
+  }
+}
+```
+
+The [Skarv manifest](authoring/skarv/package.json) demonstrates the same
+link. The profile is resolved when the session starts. Altitudes use
+world Y in metres. Values apply to every player and to the authority.
+
+| Profile fields | Meaning and accepted range |
+|---|---|
+| enabled, seed | Boolean switch and integer seed from 0 to 2,147,483,647 |
+| base_m, thickness_m | Base −10,000 to 30,000 m and depth 20 to 8,000 m |
+| repeat_m, drift | Tile width 256 to 64,000 m and environment wind multiplier 0 to 8 |
+| coverage, extinction_per_m | Density bias 0 to 1 and peak cloud extinction 0 to 1 per metre. Zero for either removes the cloud field. |
+| range_m, samples | Integrate cloud out to 100 to 50,000 m, with an integer maximum of 8 to 48 steps per ray. These affect sensors too. |
+| mist_level_m, mist_height_m | Peak density plane −10,000 to 30,000 m and exponential falloff distance 1 to 4,000 m above and below it |
+| mist_extinction_per_m | Mist at the peak, 0 to 0.5 per metre. Zero removes mist. |
+| shadow, multiple_scattering, detail | Each 0 to 1. Adjust ground shadow, diffuse fill or fine lighting variation without changing visibility. |
+
+To restore the previous sky set `volumetrics` to `"disabled"` on the
+environment, omit the link entirely or disable the profile. A disabled
+weather provider clears the link too. Keep the previous package version
+for existing locked sessions. Changing cloud controls does not require
+changing the terrain source. The profile applies one repeating layer.
+Storm fronts still influence the existing air visibility at the observer.
+
 ## Smoke and fire
 
 See [NightSignals](../tools/templates/NightSignals/package.json) for timed sources on Meridia. Follow the [mission installation steps](#flares-sparks-and-tracers). Watch beside the vehicle for fire after about a second and a smoke screen after six seconds. Existing missions need no new map or launcher mode.
 
-In Creator choose a preset below, edit its fields and export. Each uses an inherited effects definition and a mission referencing it. A mission may override any number of bindings together. Use `atmosphere: false` on its effects record to disable the atmospheric provider. Legacy records without this switch remain inactive.
+In Creator choose a preset below, edit its fields and export. Each uses an inherited effects definition and a mission referencing it. A mission may override any number of bindings together. Use `atmosphere: false` on its effects record to disable local emissions independently of weather. Legacy records without this switch keep local emissions inactive.
 
 | Effects binding | Public record | What it controls |
 |---|---|---|
@@ -1496,8 +1540,8 @@ mission.onStart(() => {
 
 - `mission.emitSmoke(x,y,z,type)` defaults to smoke and also accepts dust or soot.
 - `mission.extinguish(x,y,z,radius)` defaults to 2 m with a maximum of 50 m. Nearby vehicle sections and ground fires can be extinguished.
-- `mission.smokeDensity(x,y,z)` sums airborne extinction at a point. `mission.heatAt(x,y,z)` includes burning vehicle sections.
-- `mission.transmission(x,y,z,u,v,w,sensor)` returns the atmospheric fraction reaching the endpoint, from 0 to 1. Choose visible (default), infrared or laser. Solid visibility requires a separate geometry check.
+- `mission.smokeDensity(x,y,z)` sums local parcel extinction at a point. `mission.heatAt(x,y,z)` includes burning vehicle sections. Both require the local effects provider.
+- `mission.transmission(x,y,z,u,v,w,sensor)` returns the fraction reaching the endpoint, from 0 to 1. Enabled weather and local parcels contribute along the same path. Either provider suffices. Choose visible (default), infrared or laser. Solid visibility requires a separate geometry check.
 
 ## Models
 

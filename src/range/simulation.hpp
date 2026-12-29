@@ -326,7 +326,7 @@ struct RangeState {
             senses.begin(assets().perception,contacts.tick,actors.size());
         auto p=player.feet;
         return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr,&senses.data,navigation.topology.get(),
-                double(match.score[0]),double(match.score[1])};
+                double(match.score[0]),double(match.score[1]),&soil.weather,contacts.tick+soil.environmentTicks};
     }
     // Local preview stages a complete replacement VM before publishing a new generation.
     void reloadPreview(World& scene,std::shared_ptr<const MissionProgram> replacement) {

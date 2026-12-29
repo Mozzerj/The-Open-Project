@@ -1,5 +1,9 @@
 # Phase 11 study · Affordable lighting, volumetrics and secondary views
 
+Historical baseline. The shared box described here preceded the local
+parcel renderer. See [VOL01](../results/vol01.md) for the current paths,
+measurements and outstanding checks.
+
 26 December 2026 · Research against `cf110e97`. [Product requirements](../MASTER_DESIGN.md) and [earlier review](PRESENTATION_REVIEW.md). Proposed experiments only.
 
 ## Findings from the current renderer

@@ -5,6 +5,7 @@
 #include "../../range/queries.hpp"
 #include "../../range/contacts.hpp"
 #include "../../range/moon.hpp"
+#include "../../range/optical_path.hpp"
 #include <span>
 namespace top::range::ai {
 struct Sample {
@@ -16,7 +17,7 @@ struct Sample {
 };
 struct Event {Vec position;Cue cue;int owner;float gain;};
 struct Stats {unsigned candidates{},rays{},observers{},heard{},overdue{},deferred{},evictions{};};
-enum class Reason { idle,clear,range,angle,solid,smoke,dark,incapacitated,budget };
+enum class Reason { idle,clear,range,angle,solid,obscured,dark,incapacitated,budget };
 struct Trace {Vec point;Reason reason;float value;};
 struct Cell {
     int x,z,index;
@@ -105,7 +106,7 @@ struct Perception {
     }
     // Expensive queries follow cheap geometric tests. Use a second point
     // to distinguish a full view from an exposed head or limb.
-    float vision(int i,const Sample& target,const Policy& p,const Queries& q,const Contacts& log,float light,float weather){
+    float vision(int i,const Sample& target,const Policy& p,const Queries& q,const OpticalScene::View& view,float light,float weather){
         auto& s=subjects[i];
         Vec d=target.chest-s.eye;
         float n=infantry::dot(d,d),limit=p.range*s.zoom*weather;
@@ -118,8 +119,8 @@ struct Perception {
         Reason why=Reason::solid;
         auto clear=[&](Vec end){
             if(blocked(q,s.eye,end,target.key>0?target.key:0))return 0.f;
-            float trans=log.air.transmission(s.eye,end,optics.visible);
-            if(trans<optics.cutoff){why=Reason::smoke;return 0.f;}
+            float trans=view.transmission(end,optics.visible);
+            if(trans<optics.cutoff){why=Reason::obscured;return 0.f;}
             return trans;
         };
         float torso=clear(target.chest),head=clear(target.eye);
@@ -212,7 +213,7 @@ struct Perception {
         remember(i,p,{target.key,stage,stage==4?(target.awake?target.team:int(Subject::unconscious)+1):0,subjects[i].key,Source::sight,
             target.chest+offset(i,data.now,radius*.5f),data.now,old?old->shared:-1,value,radius});
     }
-    void scan(int i,const Policy& p,const Queries& q,const Contacts& log,float light,float weather){
+    void scan(int i,const Policy& p,const Queries& q,const OpticalScene::View& view,float light,float weather){
         auto& m=data.minds[i];auto& s=subjects[i];
         if(m.next>data.now)return;
         ++cost.observers;
@@ -255,7 +256,7 @@ struct Perception {
         for(int k=0;k<n;++k){
             int pos=k<priority?k:priority+(m.cursor+k-priority)%tail;
             auto& target=subjects[nearby[pos]];
-            float evidence=vision(i,target,p,q,log,light,weather);
+            float evidence=vision(i,target,p,q,view,light,weather);
             if(evidence>0)recognise(i,target,p,evidence,elapsed);
         }
         m.cursor=tail?(m.cursor+n-priority)%tail:0;
@@ -264,22 +265,25 @@ struct Perception {
             m.next=std::min(m.next,data.now+(c.seen==data.now && c.stage>=2?p.tracking:p.alert));
         }
     }
-    Source channel(const Sample& a,const Sample& b,const Policy& p,const Queries& q){
+    Source channel(const Sample& a,const Sample& b,const Policy& p,const Queries& q,const OpticalScene& optics){
         if(!a.awake || !b.awake || a.group!=b.group || a.team!=b.team)return Source::sight;
         if(a.vehicle && a.vehicle==b.vehicle)return Source::intercom;
         float r=infantry::length(a.eye-b.eye);
         if(a.radio && b.radio && r<=p.radio)return Source::radio;
-        if(r<=p.gesture && infantry::dot(b.axis,a.eye-b.eye)>0 && !blocked(q,a.eye,b.eye))return Source::gesture;
+        if(r<=p.gesture && infantry::dot(b.axis,a.eye-b.eye)>0 && !blocked(q,a.eye,b.eye)){
+            auto& sensors=assets().emitters.air;
+            if(optics.from(b.eye).transmission(a.eye,sensors.visible)>=sensors.cutoff)return Source::gesture;
+        }
         if(r<=p.voice && !blocked(q,a.eye,b.eye))return Source::voice;
         return Source::sight;
     }
-    void communicate(const Plan& plan,const Queries& q){
+    void communicate(const Plan& plan,const Queries& q,const OpticalScene& optics){
         auto& queue=data.reports;
         size_t keep=0;
         for(auto& r:queue){
             if(r.due>data.now){queue[keep++]=r;continue;}
             auto& from=subjects[r.sender];auto& to=subjects[r.receiver];
-            if(to.human || channel(from,to,plan.presets[data.minds[r.sender].policy],q)!=r.evidence.source)continue;
+            if(to.human || channel(from,to,plan.presets[data.minds[r.sender].policy],q,optics)!=r.evidence.source)continue;
             auto& p=plan.presets[data.minds[r.receiver].policy];
             if(Knowledge::aged(r.evidence,p,data.now).belief>0)remember(r.receiver,p,r.evidence);
         }
@@ -293,7 +297,7 @@ struct Perception {
                 bool spoken=false;
                 for(int j=0;j<int(data.minds.size());++j){
                     if(i==j || subjects[j].human)continue;
-                    auto path=channel(subjects[i],subjects[j],p,q);
+                    auto path=channel(subjects[i],subjects[j],p,q,optics);
                     if(path==Source::sight)continue;
                     if(path==Source::voice && !spoken){
                         spoken=true;

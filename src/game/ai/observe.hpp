@@ -17,6 +17,7 @@ template<class State> void observe(State& state,const World& world,const Sight& 
     ai.begin(plan,log.tick,bodies.size());
     auto& weather=state.soil.weather;
     auto time=log.tick+state.soil.environmentTicks;
+    OpticalScene optics{&log.air,&weather,time};
     float daylight=saturate(std::sin((world.daylight.sample(time)-6.f)*.261799388f)*4);
     float moon=0;
     if(daylight<1 && weather.layout){
@@ -142,11 +143,17 @@ template<class State> void observe(State& state,const World& world,const Sight& 
         auto& s=ai.subjects[i];auto& p=plan.presets[m.policy];
         float cloud=assets().overcast;
         if(weather.layout)cloud=std::max(cloud,weather.air(s.eye.x,s.eye.z).cloud);
-        float range=assets().visibilityMetres;
-        if(assets().stormVisibility>0)range=std::lerp(range,assets().stormVisibility,cloud);
-        ai.scan(int(i),p,query,log,std::max(daylight*(1-.45f*cloud),moon),
-                std::clamp(range/(p.range*s.zoom),.001f,1.f));
+        auto view=optics.from(s.eye);
+        // Legacy skies cap detection range. A layered sky tests the actual
+        // path, including views from above the cloud deck or valley mist.
+        float scale=1;
+        if(!view.sky.enabled()){
+            float range=assets().visibilityMetres;
+            if(assets().stormVisibility>0)range=std::lerp(range,assets().stormVisibility,cloud);
+            scale=std::clamp(range/(p.range*s.zoom),.001f,1.f);
+        }
+        ai.scan(int(i),p,query,view,std::max(daylight*(1-.45f*cloud),moon),scale);
     }
-    ai.communicate(plan,query);
+    ai.communicate(plan,query,optics);
 }
 }
