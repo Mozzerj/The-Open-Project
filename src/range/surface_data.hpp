@@ -1005,6 +1005,36 @@ struct SurfaceData {
     bool preparePage(island::PatchKey key,const island::Patch& page,const Soil* soil) {
         const auto& mesh=page.mesh;
         prepare(std::span<const Vertex>(mesh));
+        if(page.face) {
+            auto& bed=island::activeMap().plan.ground;
+            for(auto& v:staging) {
+                v.normal=v.source.colour;
+                v.source.colour={bed.bedStyle,.91f,.92f};
+                const auto& wall=*bed.cliff;
+                auto p=v.source.pos;
+                int k=std::clamp(int((p.z-wall.z)*.5f),0,wall.length/2-1);
+                float f=(p.z-wall.z)*.5f-k;
+                auto shade=[&](int i){
+                    auto s=bed.bedSample(wall.x+bed.originX,wall.z+2*i+bed.originZ);
+                    return s ? float(s[4]-33) : 0.f;
+                };
+                float rise=p.y-std::lerp(wall.toe[k],wall.toe[k+1],f);
+                float occlusion=std::lerp(shade(k),shade(k+1),f)*saturate(1-rise/4);
+                v.source.pattern.y=89*16384+std::round(occlusion);
+                v.source.pattern.z=-1-bed.bedTint;
+            }
+            if(mesh.size()>quadLimit*6) return false;
+            // Reuse the shared ACD/CAB index order with full signed normals.
+            for(size_t i=0,j=0;i<mesh.size();i+=6,j+=4) {
+                auto b=staging[i+1];
+                staging[j]=staging[i];
+                staging[j+1]=staging[i+2];
+                staging[j+2]=staging[i+5];
+                staging[j+3]=b;
+            }
+            staging.resize(mesh.size()/6*4);
+            return true;
+        }
         if(key.layer || !key.width) return false;
         if(!assets().regional && !page.gridOnly) {
             if(page.boundary && mesh.size()%6==0) smoothGround(key,*page.boundary,soil,6);

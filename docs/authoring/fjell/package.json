@@ -1,5 +1,5 @@
 {
-  "id":"fjell", "version":"5", "requires":{"core":"1"},
+  "id":"fjell", "version":"6", "requires":{"core":"1"},
   "definitions":{
     "survey":{"kind":"resource","path":"fjell.map"},
     "world":{"preset":"core.island_world","survey":"fjell.survey","seed":847291}

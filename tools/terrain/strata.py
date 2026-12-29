@@ -302,6 +302,12 @@ def bake(target,folder,design,bed,ids,safe):
                 record('bed_relief',np.clip(np.rint(packed),0,255).astype('uint8').tobytes().hex())
             else:
                 record('bed_pixels',pixels.tobytes().hex())
+    wall=None
+    if (folder/"cliff.json").exists():
+        if (folder/"habitats.json").exists():
+            raise ValueError("Cliffs require bare rock terrain")
+        import cliff
+        wall=cliff.bake(folder/"cliff.json",record,x,z,h,delta,weight)
     cm=np.rint(delta*100).astype('int32')
     # Concave ground receives less sky. Bake low-frequency shading once,
     # without baking any sun direction or time of day into the map.
@@ -312,6 +318,11 @@ def bake(target,folder,design,bed,ids,safe):
         # Track fracture lips in the exposure mask, independent of sunlight.
         fine=np.maximum(0,nd.gaussian_filter(delta,.85)-delta)
         shade=np.minimum(.8,shade+weight*cfg['shade']*fine/(fine+.65))
+    if wall is not None:
+        # Avoid treating the entire foot of a vertical face as a deep crack.
+        lip=np.zeros_like(shade)
+        lip[wall]=1
+        shade*=.45+.55*smooth(nd.distance_transform_edt(1-lip)/4)
     grade=np.hypot(*np.gradient(surface,2))
     exposure=weight*smooth((grade-.26)/.7+.32*active)
     debris=np.clip(loose*.33,0,1)*weight
@@ -330,6 +341,9 @@ def bake(target,folder,design,bed,ids,safe):
         centre=np.where(stress>level,np.clip(-.19*bend,-1,1)*f['fine_m'],0)
         centre=np.rint(centre*100)*.01
         centre[weight<.5]=0
+        if wall is not None:
+            # Only the replacement strip loses its centre refinement.
+            centre[wall]=0
         if (folder/'habitats.json').is_file():
             # These maps already have finer live traffic tessellation.
             centre.fill(0)

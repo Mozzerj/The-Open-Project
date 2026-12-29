@@ -123,6 +123,11 @@ struct Plan {
                 if(row>>name) throw std::runtime_error("Extra sector data");
                 continue;
             }
+            if(type=="cliff") {
+                if(ground.cliff || !ground.bedStyle) throw std::runtime_error("Expected one cliff after bed material");
+                ground.cliff=std::make_shared<Cliff>(row,half);
+                continue;
+            }
             if(type=="bed_detail") {ground.bedDetail(row,half);continue;}
             if(type=="bed_lod") {ground.bedLevel(row,half);continue;}
             if(type=="bed_pixels" || type=="bed_relief") {

@@ -25,6 +25,8 @@ struct Boundary {
 };
 struct Patch {
     std::shared_ptr<const Boundary> boundary{};
+    std::array<std::shared_ptr<const Patch>,3> faces{};
+    bool face{};
     Mesh mesh;
     bool measured{},gridOnly{};
     float error{},low=1e9f,high=-1e9f;
@@ -106,6 +108,45 @@ inline Lattice samplePatch(PatchKey key) {
     }
     return grid;
 }
+// Keep the cut and its replacement under one worker ticket. A coarse
+// parent is always complete until all the children have arrived.
+inline auto facePatch(const Cliff& wall,int stride) {
+    auto face=std::make_shared<Patch>();
+    face->face=true;
+    int width=wall.columns/stride,height=wall.rows/stride;
+    face->mesh.reserve(6*width*height);
+    auto vertex=[&](int i,int j){
+        auto a=wall.point(i,j);
+        Vec along=wall.point(std::min(i+stride,wall.columns),j)-wall.point(std::max(i-stride,0),j);
+        Vec up=wall.point(i,std::min(j+stride,wall.rows))-wall.point(i,std::max(j-stride,0));
+        face->low=std::min(face->low,a.y);
+        face->high=std::max(face->high,a.y);
+        auto normal=infantry::unit(infantry::cross(along,up));
+        // Roll the lighting into the two banks over the end courses.
+        float edge=std::min(j,wall.rows-j)/float(wall.rows);
+        if(edge<.15f) {
+            int k=std::min(i/wall.segments,wall.length/2-1);
+            const auto& bank=j<wall.rows/2 ? wall.toe : wall.crest;
+            Vec slope=infantry::unit({-1,1,(bank[k]-bank[k+1])*.5f});
+            normal=infantry::unit(normal+slope*(1-edge/.15f));
+        }
+        return Vertex{a,normal,27};
+    };
+    std::vector<Vertex> row(width+1);
+    for(int i=0;i<=width;++i) row[i]=vertex(i*stride,0);
+    for(int j=stride;j<=wall.rows;j+=stride) {
+        auto left=vertex(0,j);
+        for(int i=0;i<width;++i) {
+            auto right=vertex((i+1)*stride,j);
+            face->mesh.insert(face->mesh.end(),{row[i],row[i+1],right,row[i],right,left});
+            row[i]=left;
+            left=right;
+        }
+        row[width]=left;
+    }
+    return face;
+}
+
 inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& grid) {
     auto page=std::make_shared<Patch>();
     page->error=grid.error;
@@ -201,6 +242,15 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
     };
     for(int j=0;j<n;++j) for(int i=0;i<n;++i) {
         Vec a=points[j][i],c=points[j+1][i+1];
+        auto& wall=map.plan.ground.cliff;
+        if(step==2 && wall && wall->replaces(int(a.x),int(a.z))) {
+            if(!page->faces[0]) {
+                page->faces[0]=facePatch(*wall,1);
+                page->faces[1]=facePatch(*wall,2);
+                page->faces[2]=facePatch(*wall,8);
+            }
+            continue;
+        }
         int material=grid.finish[j][i];
         Vec b=points[j][i+1],d=points[j+1][i];
         float cut=step==2 ? map.plan.ground.centreCut(int(a.x),int(a.z)) : 0.f;
@@ -505,6 +555,7 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
 }
 
 inline std::shared_ptr<const Patch> wornPatch(PatchKey key,std::shared_ptr<const Patch> base,const Soil& soil) {
+    if(base->faces[0]) return base; // Immutable fault, irregular cell indices.
     if(soil.regional()) return rutMesh(key,base,soil);
     std::shared_ptr<Patch> copy;
     for(int j=0;j<16;++j) for(int i=0;i<16;++i) {
@@ -823,6 +874,18 @@ public:
                         edit={change->second.revision,wornPatch(p,patch,*soil)};
                     patch=edit.page;
                 }
+            }
+            if(patch->faces[0]) {
+                auto& wall=*activeMap().plan.ground.cliff;
+                auto& faceBounds=*patch->faces[0];
+                Vec gap{eye.x-std::clamp(eye.x,float(wall.x),float(wall.x+2)),
+                        eye.y-std::clamp(eye.y,faceBounds.low,faceBounds.high),
+                        eye.z-std::clamp(eye.z,float(wall.z),float(wall.z+wall.length))};
+                float distanceToWall=infantry::length(gap)/lens;
+                int level=distanceToWall<wall.closeRange ? 0 : distanceToWall<wall.middleRange ? 1 : 2;
+                PatchKey face{p.x,p.z,p.width,1};
+                visible.emplace(face,patch->faces[level]);
+                if(lensOnly) visible.split.emplace(face,ViewUse::lens);
             }
             visible.emplace(p,patch);
             if(lensOnly) visible.split.emplace(p,ViewUse::lens);

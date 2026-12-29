@@ -302,6 +302,15 @@ struct RigidWorld {
                 nodes[z][x]=Vec3(float(x*2),surface.node(int(base.x)+x*2,int(base.z)+z*2),float(z*2));
             TriangleList mesh;
             if(!fine && !pinned) for(int z=0;z<32;++z) for(int x=0;x<32;++x) {
+                if(auto* w=surface.surveyBed ? surface.surveyBed->cliff.get() : nullptr;
+                   w && w->replaces(int(base.x)+2*x,int(base.z)+2*z)) {
+                    int first=(int(base.z)+2*z-w->z)/2*w->segments;
+                    auto local=[&](Vec p){return Vec3(p.x-base.x,p.y,p.z-base.z);};
+                    w->triangles(first,first+w->segments,[&](Vec a,Vec b,Vec c){
+                        mesh.emplace_back(local(a),local(b),local(c));
+                    });
+                    continue;
+                }
                 float cut=surface.surveyBed ? surface.surveyBed->centreCut(int(base.x)+x*2,int(base.z)+z*2) : 0;
                 if(cut!=0) {
                     Vec3 a=nodes[z][x],b=nodes[z][x+1],c=nodes[z+1][x+1],d=nodes[z+1][x];

@@ -14,6 +14,12 @@ struct Meridia {
     Landmarks landmarks=populate(*this);
     Meridia() {
         if(assets().regional) landmarks.stream=regionalSolids;
+        if(auto& wall=plan.ground.cliff) {
+            if(assets().regional || !plan.ground.pagedBed) throw std::runtime_error("Cliff requires plain bedrock");
+            wall->fit(plan.origin.x,plan.origin.z,[&](int x,int z){
+                return elevation(x+plan.origin.x,z+plan.origin.z)-roadLevel;
+            });
+        }
         if(plan.ground.rocks) plan.ground.rocks->finish({float(plan.origin.x),roadLevel,float(plan.origin.z)});
     }
     // Negative offsets describe peat hollows. Surface water can occupy
@@ -116,6 +122,11 @@ inline float ray(Vec eye,Vec dir,float limit,float start) {
 
     // Bound each broad-phase query even on very long oblique sight lines.
     float hit=-1;
+    auto& cliff=terrain.surveyBed->cliff;
+    if(cliff) {
+        hit=cliff->ray(eye,dir,start,limit);
+        if(hit>=0) limit=hit;
+    }
     if(auto* rocks=terrain.surveyBed->rocks.get()) {
         for(float t=start;t<limit;t+=128) {
             Vec p=eye+dir*t,q=eye+dir*std::min(limit,t+128);
@@ -150,6 +161,10 @@ inline float ray(Vec eye,Vec dir,float limit,float start) {
         edge(p.x,dir.x); edge(p.z,dir.z); edge(p.x-p.z,dir.x-dir.z);
         if(end<=start) end=std::nextafter(start,limit);
         Vec q=eye+dir*end;
+        if(cliff && cliff->contains((p.x+q.x)*.5f,(p.z+q.z)*.5f)) {
+            start=end;
+            continue;
+        }
         if((!local(p) || !local(q)) && terrain.contains((p.x+q.x)*.5f,(p.z+q.z)*.5f)) {
             float a=gap(p),b=gap(q);
             if(a==0) return start;

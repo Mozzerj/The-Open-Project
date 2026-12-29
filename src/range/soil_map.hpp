@@ -3,7 +3,7 @@
 // Only the session loader writes the material table, before workers start.
 #pragma once
 #include "bindings.hpp"
-#include "rocks.hpp"
+#include "cliff.hpp"
 #include "road_network.hpp"
 #include <algorithm>
 #include <array>
@@ -86,6 +86,7 @@ struct SoilColumn {
 };
 
 struct SoilMap {
+    std::shared_ptr<Cliff> cliff;
     std::shared_ptr<RockField> rocks;
     bool pagedBed{}; // No fixed forestry sector at the survey focus.
     RoadNetwork routes;

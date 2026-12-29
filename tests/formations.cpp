@@ -95,6 +95,27 @@ int main(int argc,char** argv) {
         assert(view.rocks && !view.rocks->cells.empty());
         size_t count=0,capacity=0;
         auto terrain=island::surface();
+        if(auto& w=bed.cliff) {
+            island::PatchKey owner{int(std::floor(w->x/32.f))*32,int(std::floor(w->z/32.f))*32,32};
+            auto page=island::compilePatch(owner,island::samplePatch(owner));
+            for(auto& face:page->faces) {
+                assert(face && face->face);
+                view.preparePage({owner.x,owner.z,32,1},*face,nullptr);
+                for(auto& v:face->mesh) assert(v.pos.x>=w->x && v.pos.x<=w->x+2);
+            }
+            for(int i=0;i<=w->columns;i+=w->segments) for(int j:{0,w->rows}) {
+                Vec p=w->point(i,j);
+                assert(p.y==terrain.node(int(p.x),int(p.z)));
+            }
+            for(int i=0;i<70;++i) {
+                Vec p{w->x+.137f+.023f*i,0,w->z+w->length*(i+.38f)/70};
+                float base=terrain.ground(p.x,p.z),top=base;
+                terrain.nearby(p,[&](Box box){top=std::max(top,box.hi.y);},0);
+                assert(std::abs(island::ray({p.x,top+1,p.z},{0,-1,0},2,0)-1)<.003f);
+                assert(std::abs(w->ray({p.x,base-1,p.z},{0,1,0},0,2)-1)<.003f);
+            }
+            std::cout<<"Cliff contacts and three render levels passed\n";
+        }
         // Compare selected near-page geometry with physical contact,
         // including new 1 m centres. Check the coarse measurement lookup.
         for(auto& [key,data]:bed.bedDetails) {

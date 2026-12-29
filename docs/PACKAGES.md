@@ -2239,3 +2239,34 @@ error in metres and altitude bounds. bed_detail stores three bytes per
 components. bed_relief uses the photo slot in place of bed_pixels. These
 records require the updated reader. Existing surveys without them still load.
 No changes to mission scripts, camera settings or terrain_error_px are needed.
+
+### Single fault face
+
+Copy [cliff.json](authoring/fjell/cliff.json) alongside strata.json and
+formations.json in a plain geological survey. Run the usual map build.
+The same compiler and World 2 reader serve bundled and community maps.
+Omit cliff.json to keep the previous bed. This trial supports one solid
+strip rising towards +X and running along +Z in a single 32 m page.
+
+- toe_m gives the first low edge in metres from the northwest survey
+  corner. Use even coordinates and an even length_m of at least 4.
+  Keep 2 m clear on every page edge including the 2 m uphill run.
+  The entire strip must be inside unprotected, full-strength strata.
+- throw_m (0–35) adds a fault after erosion. Set zero for existing
+  escarpments. fade_m (8–128) controls the uphill and downhill apron.
+  minimum_slope_deg gates the connected interior after displacement.
+  A failed gate keeps the edited bed as ordinary terrain.
+- Each beds entry supplies a cumulative height fraction ending at 1,
+  thickness in metres and signed projection. dip controls the tilt.
+  seed, joint_spacing_m and joint_width_m vary the breaks. depth_m
+  controls relief and smooth_m filters small spikes before quantisation.
+- segments_per_cell accepts 8, 16 or 32. rows accepts multiples of 8
+  from 16 to 256. detail_m specifies increasing close and middle
+  distances in metres with optic magnification accounted for. The
+  ordinary terrain error budget still controls parent page selection.
+
+The optional cliff record follows bed_material. It stores toe coordinates,
+length, segments, rows, both distance thresholds and the row-major signed
+millimetre depth offsets from toe to crest. All four borders are zero.
+Local stone and outcrop densities are independent. Set both to zero for
+an uninterrupted face. Habitat and live traffic terrain are outside this trial.

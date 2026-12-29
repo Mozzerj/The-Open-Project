@@ -28,6 +28,8 @@ struct Terrain {
         BindingScope scope(snapshot ? snapshot : installed);
         if(landmarks) landmarks->nearby(p,emit);
         if(!surveyBed || !surveyBed->rocks) return;
+        if(auto& w=surveyBed->cliff; w && w->contains(p.x,p.z))
+            w->spans(p.x,p.z,[&](float a,float b){emit(Box{{p.x,a,p.z},{p.x,b,p.z}});});
         auto& rocks=*surveyBed->rocks;
         float r=24+radius;
         rocks.visit(p.x-r,p.z-r,p.x+r,p.z+r,[&](const RockBlock& b){
@@ -48,6 +50,8 @@ struct Terrain {
     float ground(float x, float z) const {
         BindingScope scope(snapshot ? snapshot : installed);
         if(track) return track->sample(x,z).y;
+        if(surveyBed && surveyBed->cliff && surveyBed->cliff->contains(x,z))
+            return surveyBed->cliff->spans(x,z,[](float,float){});
         if(soil && soil->area.contains(x,z)) return soil->ground(x,z);
         int i = int(std::floor(x/2))*2, j = int(std::floor(z/2))*2;
         float a = (x-i)/2, b = (z-j)/2;
