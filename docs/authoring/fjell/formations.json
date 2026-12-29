@@ -1,0 +1,17 @@
+{
+  "version":1, "seed":721, "min_slope_deg":45, "max_loose_m":0.5,
+  "min_area_m2":4096, "spacing_m":16,"patch_m":160,"coverage":0.31,
+  "dip_deg":29,"jitter":0.38, "scree_m":54, "scree_density":0.32,
+  "overhang_chance":0.13, "projection_m":2.8,"recess_m":3.8, "strike_weight":0.22,
+  "detail_ratio":0.018, "visibility_ratio":0.0012, "shadow_m":240,
+  "profiles":{
+    "granite":{"width_m":32,"depth_m":15,"height_m":22,"taper":0.64,"layers":1,"tint":"a5a29b","texture":7,"scale_m":5.1,
+      "ring":[[-1,-0.55],[-0.4,-1],[0.83,-0.88],[1,0.44],[0.53,0.95],[-0.62,1],[-1,0.36]]},
+    "gneiss":{"width_m":30,"depth_m":15,"height_m":25,"taper":0.76,"layers":2,"tint":"878b90","texture":7,"scale_m":3.7,
+      "ring":[[-1,-0.74],[0.31,-1],[1,-0.56],[0.88,0.72],[0.21,1],[-0.85,0.61]]},
+    "shale":{"width_m":26,"depth_m":13,"height_m":16,"taper":0.91,"layers":3,"tint":"776e64","texture":7,"scale_m":2.4,
+      "ring":[[-1,-0.57],[-0.29,-1],[0.88,-0.76],[1,0.72],[-0.61,1],[-1,0.58]]}
+  },
+  "boulder":{"size_m":[0.7,3.6],"taper":0.56,"tint":"88847c","texture":7,"scale_m":2.8,
+    "ring":[[-1,0],[-0.56,-0.82],[0.45,-1],[1,-0.08],[0.64,0.7],[-0.12,1],[-0.83,0.63]]}
+}

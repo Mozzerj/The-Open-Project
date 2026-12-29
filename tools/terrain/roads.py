@@ -118,7 +118,7 @@ def fit(source, config, bed, water, step):
         print(kind, round(length/1000,2), 'km, peak fitted grade %', round(100*peak,2))
 
 
-def write(target, folder, bed, water, step):
+def write(target, folder, bed, water, step, exclusions=None):
     source, config = layers.routes(folder)
     for style in config.values():
         if not (0<=style['search_m']<=4096 and 0<=style['bend_m']<=4096 and 0<style['vertical_m']<=4096):
@@ -180,6 +180,8 @@ def write(target, folder, bed, water, step):
             raise ValueError(f'{kind} enters a lake or sea')
         index = list(config).index(kind)
         style = config[kind]
+        if exclusions is not None:
+            exclusions.extend((x,z,style['width_m']/2+style['shoulder_m']) for x,z,_ in points)
         drainage = None
         if style.get('rut_variation',0):
             # Store a shared coefficient at each station. Flat bottoms hold

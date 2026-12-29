@@ -584,7 +584,7 @@ struct Scene : Shapes<SceneOutput> {
             if(world.terrain.streamed) collision.outerGround=island::ray;
             // Survey maps have no pinned scene mesh. Renderers stream the
             // vegetation prototypes and Jolt requests ground at active bodies.
-            if(world.terrain.streamed && assets().regional) {
+            if(world.terrain.streamed && (assets().regional || world.terrain.surveyBed->pagedBed)) {
                 world.soilArea.map=&island::activeMap().plan.ground;
                 world.forest=std::make_shared<std::vector<Tree>>();
                 return;

@@ -110,7 +110,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
         page->low=std::min(page->low,y);
         page->high=std::max(page->high,y);
     }
-    if(assets().regional) {
+    if(assets().regional || activeMap().plan.ground.pagedBed) {
         auto edges=std::make_shared<Boundary>();
         for(int side=0;side<4;++side) for(int k=0;k<=n;++k) {
             int i=side<2 ? k : (side-2)*n,j=side<2 ? side*n : k;
@@ -160,7 +160,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
             }
             // Each transition quad carries four atlas indices and local UVs.
             // Keep road coordinates separate and leave uniform soil on one tap.
-            if(assets().regional && c.x>a.x && c.z>a.z) {
+            if((assets().regional || ground.pagedBed) && c.x>a.x && c.z>a.z) {
                 float pitch=2.f*ground.half/(ground.side-1);
                 float u=std::floor(x/pitch)*pitch,v=std::floor(z/pitch)*pitch;
                 auto& l=ground.baseAt(u,v);
@@ -575,7 +575,7 @@ class Landscape {
     void seed(PatchKey p) {
         int endX=p.x+p.width,endZ=p.z+p.width;
         constexpr int r=koivu::radius;
-        if(assets().regional) {
+        if(assets().regional || activeMap().plan.ground.pagedBed) {
             // Even coarse fallback across the map. Keep the root budget bounded.
             if(p.width>std::max(2048,activeMap().plan.half/8))
                 for(auto child:children(p)) seed(child);

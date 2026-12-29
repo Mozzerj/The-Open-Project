@@ -24,9 +24,18 @@ struct Terrain {
     const SoilMap* surveyBed{};
     const Track* track{};
 
-    template<class F> void nearby(Vec p,F emit) const {
+    template<class F> void nearby(Vec p,F emit,float radius=.32f) const {
         BindingScope scope(snapshot ? snapshot : installed);
         if(landmarks) landmarks->nearby(p,emit);
+        if(!surveyBed || !surveyBed->rocks) return;
+        auto& rocks=*surveyBed->rocks;
+        float r=24+radius;
+        rocks.visit(p.x-r,p.z-r,p.x+r,p.z+r,[&](const RockBlock& b){
+            float first=-std::abs(b.tilt),last=b.height+std::abs(b.tilt);
+            Vec foot{p.x,b.base.y,p.z},up{0,1,0};
+            if(b.clip(rocks.shapes[b.shape],foot,up,first,last,radius))
+                emit(Box{foot+up*first,foot+up*last});
+        });
     }
     bool contains(float x,float z,float margin=0) const {
         return std::max(std::abs(x+originX),std::abs(z+originZ))+margin<=limit;

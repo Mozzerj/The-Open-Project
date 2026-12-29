@@ -268,7 +268,8 @@ struct RigidWorld {
     }
     void follow(const Terrain& surface,VehiclePhysics& fleet) {
         if(!surface.streamed) return;
-        bool procedural=surface.landmarks && surface.landmarks->stream;
+        auto* rocks=surface.surveyBed ? surface.surveyBed->rocks.get() : nullptr;
+        bool procedural=rocks || (surface.landmarks && surface.landmarks->stream);
         bool fine=surface.soil && surface.soil->regional();
         if(fine) activity(surface,fleet);
         auto& required=nearCells.beginUse();
@@ -295,7 +296,7 @@ struct RigidWorld {
         for(auto cell:required) {
             if(groundCells.contains(cell)) continue;
             Vec base{float(cell.first*64),0,float(cell.second*64)};
-            bool pinned=cell.first>=-8 && cell.first<8 && cell.second>=-8 && cell.second<8;
+            bool pinned=!sector.IsInvalid() && cell.first>=-8 && cell.first<8 && cell.second>=-8 && cell.second<8;
             Vec3 nodes[33][33];
             if(!fine && !pinned) for(int z=0;z<=32;++z) for(int x=0;x<=32;++x)
                 nodes[z][x]=Vec3(float(x*2),surface.node(int(base.x)+x*2,int(base.z)+z*2),float(z*2));
@@ -320,6 +321,12 @@ struct RigidWorld {
                 face(0,2,3,1); face(4,5,7,6); face(0,4,6,2);
                 face(1,3,7,5); face(0,1,5,4); face(2,6,7,3);
               });
+            if(rocks) rocks->visit(base.x,base.z,base.x+64,base.z+64,[&](const RockBlock& b){
+                auto vertex=[&](Vec q){Vec v=b.point(q)-base;return Vec3(v.x,v.y,v.z);};
+                rocks->shapes[b.shape].triangles(false,[&](Vec a,Vec u,Vec v){
+                    mesh.emplace_back(vertex(a),vertex(u),vertex(v));
+                });
+            });
             // Empty immutable cells are already resolved until they leave range.
             if(mesh.empty()) { groundCells.emplace(cell,BodyID{}); continue; }
             auto shape=MeshShapeSettings(mesh).Create();
@@ -346,7 +353,7 @@ struct RigidWorld {
             patches.push_back({field,b->GetID(),0});
         }
         float borderHeight=w.terrain.streamed ? 22000.f : 5.f;
-        bool sectorMesh=!a.map || a.map->habitats.empty();
+        bool sectorMesh=!a.map || (!a.map->pagedBed && a.map->habitats.empty());
         TriangleList triangles;
         if(sectorMesh || !w.terrain.streamed) {
             for(auto& t:w.landscape ? *w.landscape : w.roadMesh) {

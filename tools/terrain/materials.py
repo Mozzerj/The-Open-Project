@@ -165,9 +165,13 @@ def export(folder, survey, out):
         write_water(target, water)
         if (folder/'layers.json').is_file():
             layers.eroded_tiles(target,folder,bed,water)
+        corridors = [] if (folder/'formations.json').is_file() else None
         if (folder/'routes.json').is_file():
             import roads
-            roads.write(target, folder, bed, water, 2*half/(len(bed)-1))
+            roads.write(target, folder, bed, water, spacing, corridors)
+        if corridors is not None:
+            import formations
+            formations.write(target,folder,survey,design,bed,water,corridors)
     shutil.copyfile(folder/'package.json', out/'package.json')
 
 

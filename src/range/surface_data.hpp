@@ -186,7 +186,9 @@ struct SurfaceData {
     unsigned diagnosticCrowns{},diagnosticLens{};
     std::array<std::vector<Root>,treeGroups-cardStart> farRoots;
     Forest forest;
-    static constexpr int instanceGroups=treeGroups+island::groundForms;
+    static constexpr int rockStart=treeGroups+island::groundForms;
+    static constexpr int instanceGroups=rockStart+2*RockField::capacity;
+    std::shared_ptr<const RockField> rocks;
     std::array<Group,instanceGroups> groups;
     using Stand=std::map<std::pair<int,int>,std::vector<unsigned>>;
     std::shared_ptr<const Stand> clusters;
@@ -240,6 +242,19 @@ struct SurfaceData {
             g.first=int(all.size());
             g.count=int(part.size());
             all.insert(all.end(),part.begin(),part.end());
+        }
+        rocks=installed && installed->survey ? installed->survey->plan.ground.rocks : nullptr;
+        if(rocks) for(int i=0;i<int(rocks->shapes.size());++i) {
+            const auto& form=rocks->shapes[i];
+            float material=51+form.texture+(4+std::log2(form.repeat))/12;
+            for(int level=0;level<2;++level) {
+                auto& g=groups[rockStart+2*i+level];
+                g.first=int(all.size());
+                form.triangles(level!=0,[&](Vec a,Vec b,Vec c){
+                    for(auto q:{a,b,c}) all.push_back({q,rgb(form.tint),material});
+                });
+                g.count=int(all.size())-g.first;
+            }
         }
         return all;
     }
@@ -510,6 +525,7 @@ struct SurfaceData {
         }
         coverCasters.clear();
         placeCover(frame,aspect);
+        if(rocks) placeRocks(current);
         counters.coverMs=millisecondsSince(started);
         lastCover=close;
         for(int i=trees ? 0 : treeGroups;i<instanceGroups;++i) {
@@ -520,6 +536,72 @@ struct SurfaceData {
             auto bytes=list.size()*sizeof(Plant);
             counters.instanceBytes+=bytes;
             upload(i,list.data(),bytes);
+        }
+    }
+    // Only visible transforms enter the existing instance stream. Consecutive
+    // layers at a common anchor collapse to one distant silhouette per view.
+    void placeRocks(const View& v) {
+        const auto& field=*rocks;
+        const auto maps=regions(v.eye,v.sun);
+        Vec sx=infantry::unit(infantry::cross({0,1,0},v.sun)),sy=infantry::cross(v.sun,sx);
+        for(auto& s:shadowTrees) s.clear();
+        float range=assets().landscapeRange>0 ? assets().landscapeRange : 100000.f;
+        float scope=.62f/v.zoom*std::min(1.f,v.aspect)*(v.pip ? .81f : 1.f);
+        for(auto& cell:field.cells) {
+            Vec offset=cell.centre-v.eye;
+            float rad=204+(cell.high-cell.low)*.5f;
+            float dist2=infantry::dot(offset,offset);
+            bool visible=dist2<=(range+rad)*(range+rad) &&
+                         inView(offset,v.forward,v.right,.62f,v.aspect,rad);
+            bool shadow=field.shadow>0 && dist2<=(field.shadow+rad)*(field.shadow+rad);
+            if(!visible && !shadow) continue;
+            for(size_t i=0;i<cell.blocks.size();) {
+                auto& b=cell.blocks[i++];
+                float h=b.height,width=b.rx,depth=b.rz;
+                size_t first=i-1;
+                while(i<cell.blocks.size()) {
+                    auto& next=cell.blocks[i];
+                    if(next.base.x!=b.base.x || next.base.z!=b.base.z || next.shape!=b.shape ||
+                       std::abs(next.base.y+next.height-b.base.y)>34 || next.base.y<b.base.y ||
+                       next.base.y>b.base.y+h) break;
+                    h=std::max(h,next.base.y+next.height-b.base.y);
+                    width=std::max(width,next.rx);
+                    depth=std::max(depth,next.rz);
+                    ++i;
+                }
+                Vec mid=b.base+Vec{0,h*.5f,0},d=mid-v.eye;
+                float r=width+depth+h*.5f+4+std::abs(b.tilt),dd=infantry::dot(d,d);
+                float size=std::max({width*2,depth*2,h})/1.24f;
+                int group=rockStart+b.shape*2;
+                auto pose=[](const RockBlock& a){return Plant{a.base,{a.tilt,a.rx*a.c,a.rx*a.s},{a.height,a.rz,a.shear}};};
+                auto draw=[&](float zoom,bool lens){
+                    float projected=size*zoom;
+                    if(projected*projected<dd*field.visibility*field.visibility) return;
+                    bool coarse=projected*projected<dd*field.detail*field.detail;
+                    auto& g=groups[group+coarse];
+                    auto& list=lens ? g.lens : g.placements;
+                    if(coarse) list.push_back({b.base,{b.tilt,width*b.c,width*b.s},{h,depth,b.shear}});
+                    else for(size_t k=first;k<i;++k) list.push_back(pose(cell.blocks[k]));
+                    if(!lens) g.visible=int(list.size());
+                };
+                if(visible && dd<=(range+r)*(range+r) && inView(d,v.forward,v.right,.62f,v.aspect,r)) {
+                    bool optic=v.zoom>1 && inView(d,v.forward,v.right,scope,1,r);
+                    if(v.pip || v.zoom<=1 || optic) draw(v.pip ? 1.f : v.zoom,false);
+                    if(v.pip && optic) draw(v.zoom,true);
+                }
+                if(!shadow || dd>(field.shadow+r)*(field.shadow+r)) continue;
+                for(int j=0;j<2;++j) {
+                    auto& m=maps[j];
+                    if(std::abs(infantry::dot(mid,sx)-m[0])>m[2]+r ||
+                       std::abs(infantry::dot(mid,sy)-m[1])>m[2]+r) continue;
+                    for(size_t k=first;k<i;++k) shadowTrees[j].push_back({group,pose(cell.blocks[k])});
+                }
+            }
+        }
+        for(int j=0;j<2;++j) for(auto& c:shadowTrees[j]) {
+            auto& g=groups[c.group];
+            ++g.casters[j];
+            g.placements.push_back(c.pose);
         }
     }
     void placeCover(const RenderFrame& frame,float aspect) {
@@ -890,7 +972,11 @@ struct SurfaceData {
     bool preparePage(island::PatchKey key,const island::Patch& page,const Soil* soil) {
         const auto& mesh=page.mesh;
         prepare(std::span<const Vertex>(mesh));
-        if(!assets().regional || key.layer || !key.width) return false;
+        if(key.layer || !key.width) return false;
+        if(!assets().regional) {
+            if(page.boundary && mesh.size()%6==0) smoothGround(key,*page.boundary,soil,6);
+            return false;
+        }
         bool indexed=mesh.size()%6==0 && mesh.size()<=quadLimit*6;
         if(indexed) {
             for(size_t i=0,j=0;i<mesh.size();i+=6,j+=4) {

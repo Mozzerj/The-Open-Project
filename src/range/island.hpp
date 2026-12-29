@@ -123,6 +123,15 @@ struct Plan {
                 if(row>>name) throw std::runtime_error("Extra sector data");
                 continue;
             }
+            if(type=="rock_lod" || type=="rock_shape" || type=="rock_block") {
+                if(type=="rock_lod") {
+                    RockField::require(!ground.rocks);
+                    ground.rocks=std::make_shared<RockField>();
+                }
+                RockField::require(bool(ground.rocks));
+                ground.rocks->read(type,row,half);
+                continue;
+            }
             if(type=="erosion_tile") {ground.erosionTile(row,half);continue;}
             if(type=="route_section") {ground.routes.section(row,ground.columns); continue;}
             if(type=="snow_hold") {ground.retention(row);continue;}
@@ -218,6 +227,7 @@ struct Plan {
             if(row>>name) throw std::runtime_error("Extra map data: "+line);
         }
         if(!focus || std::max(std::abs(origin.x),std::abs(origin.z))>half-512) throw std::runtime_error("Missing map origin");
+        ground.pagedBed=!forestry && ground.rocks;
         ground.half=half;
         ground.originX=origin.x;
         ground.originZ=origin.z;

@@ -43,6 +43,8 @@ def compile_world(folder, out, cache, env=None):
     base = digest(source, [layers['version'],terrain])
     files = [folder/'ground.json',TOOLS/'materials.py',TOOLS/'roads.py',TOOLS/'build_world.py']
     files.extend(p for p in (folder/'routes.json',folder/'habitats.json',data) if p.exists())
+    if (folder/'formations.json').exists():
+        files.extend([folder/'formations.json',TOOLS/'formations.py'])
     key = digest(files,[name,base])
     stamp = cache/'digest'
     result = cache/'survey.map'

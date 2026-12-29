@@ -312,6 +312,7 @@ void main(){
         return;
     }
     surfaceNormal=faceNormal;
+    surfaceDetail=vec4(0.);
 #ifdef VULKAN
     if(pageLayout!=0u){
         vec2 e=faceNormal.xy;
@@ -376,7 +377,21 @@ void main(){
         placed=centre+variation.x*placed;
         surfaceNormal.xz=rotation*surfaceNormal.xz;
     }
-    if(kind==50){
+    if(kind>=51 && kind<=58){
+        // The length of the rotation vector carries the radius, leaving
+        // room for bed dip in the existing nine-float instance record.
+        float radius=length(variation.yz);
+        mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y)/radius;
+        placed.xz=rotation*vec2(position.x*radius,position.z*velocity.y+position.y*velocity.z);
+        placed.y=position.y*velocity.x+position.x*variation.x;
+        placed+=centre;
+        surfaceNormal.z/=velocity.y;
+        surfaceNormal.y=(surfaceNormal.y-velocity.z*surfaceNormal.z)/velocity.x;
+        surfaceNormal.x=(surfaceNormal.x-variation.x*surfaceNormal.y)/radius;
+        surfaceNormal.xz=rotation*surfaceNormal.xz;
+        surfaceDetail=vec4(float(kind-51),exp2(4.-12.*fract(material)),0.,1.);
+        kind=17;
+    } else if(kind==50){
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
         placed.xz=rotation*placed.xz;
         placed.y*=velocity.x;
@@ -1133,6 +1148,19 @@ void main(){
         albedo=mix(path,snow,cover)*(1.-surfaceDetail.w);
         puddle=seasonal ? 0. : smoothstep(.29,.76,surfaceDetail.y+.42*(.45-mud.r))*(1.-cover);
         albedo*=1.-.48*puddle;
+    }
+    // Project only the contributing axes. World coordinates keep layers
+    // aligned through LOD changes, and the ordinary stone weather pass follows.
+    if(kind==17 && surfaceDetail.w>.5 && surfaceDetail.y>0.){
+        vec3 w=n*n;
+        w=max(w*w-.015,vec3(0.));
+        w/=dot(w,vec3(1.));
+        float k=surfaceDetail.y,id=surfaceDetail.x;
+        vec3 a=dFdx(world),b=dFdy(world),rock=vec3(0.);
+        if(w.x>0.) rock+=w.x*groundMap(world.zy,a.zy,b.zy,k,id);
+        if(w.y>0.) rock+=w.y*groundMap(world.xz,a.xz,b.xz,k,id);
+        if(w.z>0.) rock+=w.z*groundMap(world.xy,a.xy,b.xy,k,id);
+        albedo=colour*rock*1.45;
     }
     if(kind==17 && weatherMap.z>0.){
         vec4 season=surfaceWeather(world.xz);

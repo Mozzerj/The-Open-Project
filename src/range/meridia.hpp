@@ -12,7 +12,10 @@ struct Meridia {
     Plan plan;
     float roadLevel=survey(plan,float(plan.origin.x),float(plan.origin.z)).land.metres;
     Landmarks landmarks=populate(*this);
-    Meridia() { if(assets().regional) landmarks.stream=regionalSolids; }
+    Meridia() {
+        if(assets().regional) landmarks.stream=regionalSolids;
+        if(plan.ground.rocks) plan.ground.rocks->finish({float(plan.origin.x),roadLevel,float(plan.origin.z)});
+    }
     // Negative offsets describe peat hollows. Surface water can occupy
     // these without modifying the permanent bed or any saved tyre marks.
     float peat(int x,int z,SoilMap::Blend w,float wet) const {
@@ -29,7 +32,8 @@ struct Meridia {
     float terrainNode(int x,int z) const {
         float h=survey(plan,float(x),float(z)).land.metres;
         auto& ground=plan.ground;
-        if(!assets().regional || !ground.side) return h;
+        if(!ground.side) return h;
+        if(!assets().regional) return h+ground.erosionAt(x,z);
         auto site=ground.site(x,z);
         float water=ground.level(x,z);
         if(h<water-1.8f) return h;
@@ -108,10 +112,20 @@ inline Player flightView(const Flight& route,int frame) {
 // Height is linear between crossings, so solve the first intersection exactly.
 inline float ray(Vec eye,Vec dir,float limit,float start) {
     auto terrain=surface();
-    auto local=[](Vec p){return !assets().regional && std::max(std::abs(p.x),std::abs(p.z))<=koivu::radius;};
-    if(!assets().regional && local(eye) && local(eye+dir*limit)) return -1;
+    auto local=[](Vec p){return !assets().regional && activeMap().plan.forestry && std::max(std::abs(p.x),std::abs(p.z))<=koivu::radius;};
+
     // Bound each broad-phase query even on very long oblique sight lines.
     float hit=-1;
+    if(auto* rocks=terrain.surveyBed->rocks.get()) {
+        for(float t=start;t<limit;t+=128) {
+            Vec p=eye+dir*t,q=eye+dir*std::min(limit,t+128);
+            rocks->visit(std::min(p.x,q.x)-24,std::min(p.z,q.z)-24,
+                         std::max(p.x,q.x)+24,std::max(p.z,q.z)+24,[&](const RockBlock& b){
+                float first=start,last=limit;
+                if(b.clip(rocks->shapes[b.shape],eye,dir,first,last)) hit=limit=first;
+            });
+        }
+    }
     if(terrain.landmarks && (terrain.landmarks->stream || !terrain.landmarks->cells.empty()))
         for(float t=start;t<limit;t+=64) {
             Vec p=eye+dir*t,q=eye+dir*std::min(limit,t+64);

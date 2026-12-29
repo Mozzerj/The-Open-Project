@@ -9,7 +9,7 @@ import numpy as np
 from scipy import ndimage as nd
 
 
-BRUSHES = {'sculpt','rock','protect'}
+BRUSHES = {'sculpt','rock','protect','cliff','no_cliff'}
 SHAPES = {'road','habitat','material','erosion','level','exclude'} | BRUSHES
 
 

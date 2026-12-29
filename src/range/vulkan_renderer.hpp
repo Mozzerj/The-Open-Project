@@ -638,6 +638,7 @@ public:
             vertices=shared->vertices;
             regionsToDraw=shared->regionsToDraw;
             forest=shared->forest;
+            rocks=shared->rocks;
             clusters=shared->clusters;
             canopy=shared->canopy;
             groups=shared->groups;

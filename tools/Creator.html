@@ -64,9 +64,9 @@ const el=id=>document.getElementById(id), canvas=el("mapCanvas"), ctx=canvas.get
 const list=el("mapList"),kind=el("mapKind"),style=el("mapStyle"),notice=el("mapNotice");
 let design,shore,routes,columns,habitats,clearance,span,scale=1,ox=0,oz=0,drag=-1;
 let features=[],points=[],active=-1,past=[],future=[];
-const brushes={sculpt:"Sculpt (+ raise / − lower)",rock:"Paint geology",protect:"Protect from erosion"};
+const brushes={sculpt:"Sculpt (+ raise / − lower)",rock:"Paint geology",protect:"Protect from erosion",cliff:"Guide cliff",no_cliff:"Exclude formations"};
 const brush=t=>Object.hasOwn(brushes,t);
-const palette={sculpt:"#ffca7a",rock:"#b9ada5",protect:"#adbfec",road:"#e0bc76",habitat:"#9abe7a",material:"#dc8863",erosion:"#74cbd1",exclude:"#ddd",level:"#c99cdf"};
+const palette={sculpt:"#ffca7a",rock:"#b9ada5",protect:"#adbfec",cliff:"#fad598",no_cliff:"#f18a84",road:"#e0bc76",habitat:"#9abe7a",material:"#dc8863",erosion:"#74cbd1",exclude:"#ddd",level:"#c99cdf"};
 function draw(){
  if(!shore)return;
  const k=canvas.width*scale/span;
@@ -106,7 +106,7 @@ function choices(f={}){
  const t=kind.value, numeric=["level","erosion","sculpt"].includes(t);
  el("brushLabel").hidden=!brush(t);el("brushRadius").value=f.radius_m??200;
  el("brushRadius").min=design?.step||1;el("brushRadius").max=design?.half_extent||1;
- el("roadFields").hidden=t!=="road";el("choiceLabel").hidden=numeric||t==="exclude"||t==="protect";
+ el("roadFields").hidden=t!=="road";el("choiceLabel").hidden=numeric||t==="exclude"||t==="protect"||t==="cliff"||t==="no_cliff";
  el("strengthLabel").hidden=!numeric;el("fadeLabel").hidden=!numeric||brush(t);
  el("mapValue").value=f.value??1;el("mapFade").value=f.feather_m??64;
  el("routing").selectedIndex=f.manual?1:0;
@@ -138,7 +138,7 @@ el("surveyFolder").onchange=async e=>{
  clearance=file("habitats.json")?(await read("habitats.json")).runway:null;
  routes=file("routes.json")?await read("routes.json"):{};
  for(const option of [...kind.options])if(brush(option.value))option.remove();
- if(design.geology)for(const [key,label] of Object.entries(brushes))kind.add(new Option(label,key));
+ if(design.geology)for(const [key,label] of Object.entries(brushes))if(!key.endsWith("cliff")||file("formations.json"))kind.add(new Option(label,key));
  for(const option of kind.options)option.disabled=option.value==="road"?!file("routes.json"):["habitat","exclude"].includes(option.value)&&!clearance;
  kind.value=design.geology?"sculpt":"road";columns=(await read("ground.json")).columns;
  const defs=(await read("package.json")).definitions;

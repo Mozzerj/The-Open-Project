@@ -2141,3 +2141,43 @@ compiler cache. Changes to soil thresholds reuse the watershed. Historical
 recipe edits invalidate the complete basin solve. A rejected bake leaves
 the previous published map available. Version packaged surveys when changing
 terrain and test with a fresh mission before using old saves.
+
+### Cliff formations
+
+Copy [Fjell's formations.json](authoring/fjell/formations.json) into a geological
+map source folder. Use the same build_world.py command as for historical
+erosion. The compiler reads the final bed and rock survey. Loose material
+from erosion.json is optional. Omit formations.json for a bare surface.
+Matching geology names are required. The order in design.json determines
+material IDs. Rebuild and version a changed map before distribution.
+
+1. Select the exposed areas with min_slope_deg, max_loose_m and min_area_m2.
+   The area test uses eight connected neighbours. Seed and patch_m set
+   broad variations. Coverage is a noise threshold from zero to one.
+   Spacing sets the size of the sampling cells in metres, rounded to the
+   survey step. Jitter moves the anchor by a fraction of a survey cell.
+2. Set strike_weight between zero (follow the local contour) and one
+   (follow the rock's strike_deg). Each profile controls width, depth,
+   height in metres and one to four layers. Dip_deg limits sideways tilt.
+   Recess and projection control inward lean and occasional overhangs.
+   The scree radius and density select nearby boulders on gentler ground.
+3. Define a convex ring around zero with 4–12 points in positive X/Z
+   winding within the unit square from −1 to 1 on both axes. Taper
+   scales the top outline. Use a six-digit RGB tint, atlas texture index
+   0–7 and scale_m for the texture repeat. Fjell uses the existing
+   [CC0 Seaside Rock](../assets/README.md) layer. Limits are 15 geological
+   profiles, one boulder profile and 250,000 instances per compiled survey.
+   Invalid recipes fail the bake.
+4. In Creator open the source folder. Guide cliff adds eligible ground,
+   including shallow slopes. Exclude formations overrides guides, even
+   when painted first. Protection strokes, water, map margins and
+   fitted roads have priority. Export layers.json and rebuild to see
+   the result. Formation edits reuse the existing watershed.
+5. Detail_ratio and visibility_ratio use estimated extent divided by
+   view height. The former selects the merged silhouette and the latter
+   removes small instances. Shadow_m limits caster range. These controls
+   affect presentation only. Zero shadow range disables formation shadows.
+
+World 2 stores rock_lod, rock_shape and rock_block records. Use the
+compiler to generate them. Both the client and server must understand
+these records. Rebuild map caches with this version before use.

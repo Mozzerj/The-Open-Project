@@ -41,7 +41,7 @@ inline bool fits(const World& w,Vec a,const Profile& p,float pad){
     auto box=[&](const Box& b){
         if(b.hi.y>a.y+.001f && b.lo.y<a.y+p.height && overlaps(b,a,p.radius+pad))blocked=true;
     };
-    w.terrain.nearby(a,box);
+    w.terrain.nearby(a,box,p.radius+pad);
     for(auto& b:w.solids)box(b);
     if(blocked)return false;
     for(auto& o:w.dynamic)if(!openable(o,p) && o.touches(a,p.height,p.radius+pad))return false;
@@ -57,7 +57,7 @@ inline bool footprint(const World& w,Vec& a,const Profile& p,float pad=0){
     auto support=[&](const Box& b){
         if(b.hi.y>a.y && b.hi.y<=ceiling && overlaps(b,a,p.radius+pad))a.y=b.hi.y;
     };
-    w.terrain.nearby(a,support);
+    w.terrain.nearby(a,support,p.radius+pad);
     for(auto& b:w.solids)support(b);
     return fits(w,a,p,pad);
 }
