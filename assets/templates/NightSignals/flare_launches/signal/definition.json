@@ -1,0 +1,12 @@
+{
+  "id": "signal",
+  "kind": "flare_launch",
+  "emitter": "core.signal",
+  "tick": 300,
+  "position_x": 1,
+  "position_y": 2,
+  "position_z": -163,
+  "velocity_x": -2,
+  "velocity_y": 31,
+  "velocity_z": 6
+}

@@ -15,7 +15,7 @@ class FormationTests(unittest.TestCase):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.folder=Path(tmp.name)
-        base=Path(__file__).resolve().parents[2]/'docs/authoring/fjell'
+        base=Path(__file__).resolve().parents[2]/'assets/maps/fjell'
         self.design=json.loads((base/'design.json').read_text())
         self.design.update(half_extent=1024,step=16)
         shutil.copyfile(Path(__file__).parent/'fixtures/formations.json',self.folder/'formations.json')

@@ -1,0 +1,7 @@
+{
+  "id": "bolt_trace",
+  "preset": "sandbox.bolt_round",
+  "visible": true,
+  "emitter": "core.trace_light",
+  "name": "Bolt rifle tracer"
+}

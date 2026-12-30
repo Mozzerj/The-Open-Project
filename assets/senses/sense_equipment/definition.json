@@ -1,0 +1,7 @@
+{
+  "id": "sense_equipment",
+  "kind": "sense",
+  "stage": "sensors",
+  "optics": 3,
+  "injury": 0.65
+}

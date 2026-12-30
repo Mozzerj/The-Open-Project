@@ -1,0 +1,20 @@
+{
+  "id": "layered_weather",
+  "kind": "volume_profile",
+  "enabled": true,
+  "seed": 8741,
+  "base_m": 800,
+  "thickness_m": 620,
+  "repeat_m": 6400,
+  "coverage": 0.55,
+  "extinction_per_m": 0.009,
+  "drift": 1,
+  "range_m": 5000,
+  "samples": 24,
+  "mist_level_m": 0,
+  "mist_height_m": 90,
+  "mist_extinction_per_m": 0.00055,
+  "shadow": 0.55,
+  "multiple_scattering": 0.46,
+  "detail": 0.65
+}

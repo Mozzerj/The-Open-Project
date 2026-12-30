@@ -1,0 +1,14 @@
+{
+  "id": "dust",
+  "kind": "smoke_profile",
+  "red": 0.67,
+  "green": 0.51,
+  "blue": 0.34,
+  "radius_m": 0.38,
+  "growth_mps": 0.52,
+  "drift": 0.86,
+  "rise_mps": -0.32,
+  "decay": 0.55,
+  "extinction": 1.1,
+  "turbulence": 0.4
+}

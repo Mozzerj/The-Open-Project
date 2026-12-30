@@ -1,5 +1,8 @@
 # Menu scenes
 
+[Winter Convoy](../assets/maps/bothnia/missions/convoy/definition.json) is the default.
+The [shared package guide](CONTENT_STANDARD.md) covers source editing, builds and validation.
+
 ## Night lighting
 
 Use the same environment definition as a playable mission. Set `calendar_year`,
@@ -28,7 +31,7 @@ remain independent of the moon.
 ## Winter Convoy
 
 Winter Convoy is the default after building the game. The Bothnia
-package defines a 13-second scene on Meridia. Its [manifest](authoring/bothnia/package.json)
+package defines a 13-second scene on Meridia. Its [manifest](../assets/maps/bothnia/package.json)
 inherits a map and the public background preset. Its [script](../assets/scripts/winter_convoy.js)
 drives two uncrewed carriers away from a fixed rear camera. Four bursts
 from one off-screen PKM-style source alternate between vehicles. The

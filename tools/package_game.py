@@ -11,6 +11,11 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+if __package__:
+    from . import build_package
+else:
+    import build_package
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -27,43 +32,11 @@ def terrain_python(build):
     return env
 
 
-def bake_maps(root, destination):
-    """Stage manifest-only worlds directly and compile surveyed terrain offline."""
-    for manifest in sorted((root / "docs/authoring").glob("*/package.json")):
-        design = manifest.parent
-        if not (design / "design.json").is_file():
-            shutil.copytree(design, destination / design.name)
-            continue
-        compiler = root / "tools/terrain/build_world.py"
-        subprocess.run([sys.executable, compiler, design, destination / design.name,
-                        root / "build/terrain" / design.name],
-                       env=terrain_python(root / "build"), check=True)
-
-
-def stage_assets(root, folder):
-    """Use the identical asset tree for the release benchmark and offline distribution."""
-    shutil.copytree(root / "assets", folder / "assets")
-    bake_maps(root, folder / "assets/Packages")
-    base = json.loads((folder / "assets/package.json").read_text(encoding="utf-8"))
-    # Keep the old test fixtures out of both diagnostics and distribution. Ship presets
-    # for creators while only instantiating playable release missions.
-    release = json.loads((root / "tools/portable.json").read_text(encoding="utf-8"))
-    definitions = base["definitions"]
-    for name in release["mission_presets"]:
-        definitions[name]["preset_only"] = True
-    for name, path in release["resources"].items():
-        if not (folder / "assets" / path).is_file():
-            raise FileNotFoundError(path)
-        definitions[name]["path"] = path
-    for name, fields in release["remove_fields"].items():
-        for field in fields:
-            definitions[name].pop(field)
-    for name in release["remove_definitions"]:
-        definitions.pop(name)
-    for path in release["exclude"]:
-        (folder / "assets" / path).unlink()
-    (folder / "assets/package.json").write_text(json.dumps(base, indent=2), encoding="utf-8")
-    return base, release
+def stage_assets(root, folder, templates=None):
+    """Share the public collection compiler across release, diagnostics and creators."""
+    source = root / "assets"
+    return build_package.collection(source, folder / "assets", root / "build/terrain",
+                                    templates=templates, prepare=lambda: terrain_python(root / "build"))
 
 
 def diagnostic(root, mode):
@@ -100,7 +73,6 @@ def package(root):
         (folder / "build").mkdir()
         (folder / "Mods").mkdir()
         (folder / "Missions").mkdir()
-        shutil.copytree(root / "tools/templates", folder / "Templates")
         with zipfile.ZipFile(root / "third_party/recast-1.6.0.zip") as recast:
             (folder / "recast-LICENSE.txt").write_bytes(recast.read("License.txt"))
         shutil.copyfile(root / "third_party/quickjs-LICENSE.txt", folder / "quickjs-LICENSE.txt")
@@ -125,12 +97,20 @@ def package(root):
             shutil.copyfile(build / shader, folder / "build" / shader)
         shutil.copyfile(build / "jolt-5.3.0/LICENSE", folder / "Jolt-LICENSE.txt")
         template = (root / "tools/Creator.html").read_text(encoding="utf-8")
-        base, release = stage_assets(root, folder)
-        # Run the headless public package loader against exactly the staged assets.
+        base, release = stage_assets(root, folder, folder / "Templates")
+        # Load both player and dedicated catalogues before publishing the build.
         subprocess.run([folder / "Server.exe", "--prepare-navigation"], cwd=folder, check=True)
         presets = json.dumps(base).replace("<", r"\u003c")
         (folder / "Creator.html").write_text(template.replace("/*PRESETS*/{}", presets), encoding="utf-8")
         shutil.copyfile(root / "docs/PACKAGES.md", folder / "README.md")
+        shutil.copyfile(root / "docs/CONTENT_STANDARD.md", folder / "CONTENT_STANDARD.md")
+        # Authors get the exact compiler used above. Playing requires no Python.
+        (folder / "tools/terrain").mkdir(parents=True)
+        for name in ("build_package.py", "categories.json"):
+            shutil.copyfile(root / "tools" / name, folder / "tools" / name)
+        for script in (root / "tools/terrain").glob("*.py"):
+            if not script.name.startswith("test_"):
+                shutil.copyfile(script, folder / "tools/terrain" / script.name)
         shutil.make_archive(str(build / "TheOpenProject"), "zip", folder)
         # Only this subtree is build-owned. Retire removed packages on incremental builds.
         previous = build / "Game/assets/Packages"
@@ -138,9 +118,10 @@ def package(root):
             shutil.rmtree(previous)
         shutil.copytree(folder, build / "Game", dirs_exist_ok=True)
         # Retire old stock files only if they still match the original fixtures.
-        for path in release["exclude"]:
-            old = build / "Game/assets" / path
-            if old.is_file() and old.read_bytes() == (root / "assets" / path).read_bytes():
+        for path in release.get("retire_files", []):
+            old = build_package.package_path(build / "Game/assets", path)
+            original = build_package.package_path(root / "assets", path)
+            if old.is_file() and original.is_file() and old.read_bytes() == original.read_bytes():
                 old.unlink()
 
 

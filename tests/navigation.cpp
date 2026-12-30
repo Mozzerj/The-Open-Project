@@ -6,7 +6,7 @@
 #include <cassert>
 using namespace top::range;
 int main(int argc,char** argv){
-    data::Library lib("assets/package.json","docs/authoring/sandbox",false,{},"sandbox.navigation");
+    data::Library lib("assets/package.json","assets/maps/sandbox/package.json",false,{},"sandbox.navigation");
     auto& mission=lib.missions.at("sandbox.navigation");
     mission.install();
     Scene map(mission.layout,false);mission.prepare(map,true);

@@ -1,0 +1,5 @@
+{
+  "id": "north_floor",
+  "preset": "sandbox.floor",
+  "prop.sample.character": "sandbox.north_actor"
+}

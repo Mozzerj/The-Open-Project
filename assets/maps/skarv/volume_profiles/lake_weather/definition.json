@@ -1,0 +1,12 @@
+{
+  "id": "lake_weather",
+  "preset": "core.layered_weather",
+  "base_m": 620,
+  "thickness_m": 510,
+  "coverage": 0.44,
+  "repeat_m": 4500,
+  "extinction_per_m": 0.012,
+  "detail": 0.82,
+  "seed": 840531,
+  "drift": 1.6
+}

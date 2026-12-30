@@ -1,0 +1,7 @@
+{
+  "id": "civilian_decisions",
+  "preset": "core.infantry_decisions",
+  "engagement": "never",
+  "caution": 1,
+  "confidence": 0.1
+}

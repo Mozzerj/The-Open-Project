@@ -22,7 +22,7 @@ int main(){
         assert(rules.profiles[rules.assignment[1]].engagement==Permission::never);
         assert(rules.profiles[rules.assignment[0]].engagement==Permission::identified);
     }
-    data::Library lib("assets/package.json","docs/authoring/sandbox",false,{},"sandbox.combat");
+    data::Library lib("assets/package.json","assets/maps/sandbox/package.json",false,{},"sandbox.combat");
     auto& mission=lib.missions.at("sandbox.combat");
     mission.install();Scene map(mission.layout,false);mission.prepare(map);
     auto& w=map.world;

@@ -1,0 +1,14 @@
+{
+  "id": "load4",
+  "impact": "wood",
+  "kind": "object",
+  "kg": 13,
+  "flags": "movable pushable pullable portable graspable droppable two_hands",
+  "friction": 0.52,
+  "x": 15,
+  "y": 0.22,
+  "z": 17,
+  "hx": 0.34,
+  "hy": 0.22,
+  "hz": 0.26
+}

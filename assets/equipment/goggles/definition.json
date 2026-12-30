@@ -1,0 +1,11 @@
+{
+  "id": "goggles",
+  "kind": "item",
+  "role": "goggles",
+  "name": "Goggles",
+  "grams": 130,
+  "volume_dl": 4,
+  "socket": "eyes",
+  "equipment_only": false,
+  "droppable": true
+}

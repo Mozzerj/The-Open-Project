@@ -1,0 +1,7 @@
+{
+  "id": "reserve_decisions",
+  "preset": "core.infantry_decisions",
+  "reaction_ticks": 45,
+  "accuracy": 0.5,
+  "composure": 0.35
+}

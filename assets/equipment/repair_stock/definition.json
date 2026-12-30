@@ -1,0 +1,8 @@
+{
+  "id": "repair_stock",
+  "kind": "item",
+  "name": "Repair materials",
+  "grams": 1000,
+  "volume_dl": 8,
+  "service_tools": "materials"
+}

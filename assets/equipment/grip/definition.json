@@ -1,0 +1,12 @@
+{
+  "id": "grip",
+  "kind": "item",
+  "role": "grip",
+  "attachment_recoil": 0.88,
+  "name": "Vertical grip",
+  "grams": 145,
+  "volume_dl": 4,
+  "socket": "rail",
+  "equipment_only": false,
+  "droppable": true
+}

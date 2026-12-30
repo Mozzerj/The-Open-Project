@@ -17,7 +17,7 @@ static Sample person(int id,float x,float z,int team){
 }
 int main(){
     {
-        data::Library demo("assets/package.json","docs/authoring/sandbox",false,{},"sandbox.awareness");
+        data::Library demo("assets/package.json","assets/maps/sandbox/package.json",false,{},"sandbox.awareness");
         auto& test=demo.missions.at("sandbox.awareness");
         test.install();
         Scene map(test.layout,false);test.prepare(map);

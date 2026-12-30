@@ -1,0 +1,21 @@
+{
+  "id": "grid_world",
+  "kind": "world",
+  "layout": "grid",
+  "terrain": "core.atlas",
+  "seed": 417,
+  "vehicle": "core.utility",
+  "vehicle_x": 1,
+  "vehicle_z": 23,
+  "object.door0": "core.door0",
+  "object.door1": "core.door1",
+  "object.door2": "core.door2",
+  "object.load0": "core.load0",
+  "object.load1": "core.load1",
+  "object.load2": "core.load2",
+  "object.load3": "core.load3",
+  "object.load4": "core.load4",
+  "surfaces": "core.surfaces",
+  "targets": "core.targets",
+  "obstacles": "core.obstacles"
+}

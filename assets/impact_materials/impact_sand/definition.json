@@ -1,0 +1,17 @@
+{
+  "id": "impact_sand",
+  "kind": "impact_material",
+  "red": 0.776,
+  "green": 0.671,
+  "blue": 0.482,
+  "cloud_m": 0.4,
+  "chip_m": 0.007,
+  "stretch": 1.0,
+  "restitution": 0.04,
+  "speed_mps": 3.0,
+  "mark_m": 0.06,
+  "gain": 0.63,
+  "pitch": 1.22,
+  "sparks": false,
+  "ring": false
+}

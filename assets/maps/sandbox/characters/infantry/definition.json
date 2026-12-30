@@ -1,0 +1,6 @@
+{
+  "id": "infantry",
+  "preset": "core.human",
+  "rig": "sandbox.roles",
+  "motion": "sandbox.standing"
+}

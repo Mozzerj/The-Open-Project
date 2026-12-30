@@ -1,0 +1,11 @@
+{
+  "id": "water",
+  "kind": "item",
+  "role": "water",
+  "name": "Canteen",
+  "grams": 1100,
+  "volume_dl": 12,
+  "socket": "none",
+  "equipment_only": false,
+  "droppable": true
+}

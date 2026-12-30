@@ -1,0 +1,7 @@
+{
+  "id": "play",
+  "preset": "sandbox.test",
+  "name": "Sandbox - Unmasked head",
+  "world": "head_study.floor",
+  "spawn_z": 1.75
+}

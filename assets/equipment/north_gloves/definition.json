@@ -1,0 +1,13 @@
+{
+  "id": "north_gloves",
+  "kind": "item",
+  "name": "Patrol gloves",
+  "grams": 105,
+  "volume_dl": 2,
+  "socket": "gloves",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "gloves",
+  "covers": "liners",
+  "preview_rgb": 4669234
+}

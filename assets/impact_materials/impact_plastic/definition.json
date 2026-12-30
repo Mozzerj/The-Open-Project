@@ -1,0 +1,17 @@
+{
+  "id": "impact_plastic",
+  "kind": "impact_material",
+  "red": 0.459,
+  "green": 0.463,
+  "blue": 0.467,
+  "cloud_m": 0.05,
+  "chip_m": 0.016,
+  "stretch": 2.0,
+  "restitution": 0.35,
+  "speed_mps": 3.0,
+  "mark_m": 0.022,
+  "gain": 0.54,
+  "pitch": 1.46,
+  "sparks": false,
+  "ring": false
+}

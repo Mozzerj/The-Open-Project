@@ -1,0 +1,20 @@
+{
+  "id": "winter_road",
+  "kind": "world",
+  "layout": "track",
+  "terrain": "core.atlas",
+  "forest": "core.spruce",
+  "surfaces": "core.surfaces",
+  "vehicle": "core.carrier",
+  "vehicle_x": 1.2,
+  "vehicle_z": 10,
+  "vehicle_yaw": 3.25,
+  "seed": 417,
+  "extent_m": 96,
+  "bend_m": 2,
+  "road_half_m": 2.44,
+  "rut_m": 0.088,
+  "snow": 0.94,
+  "relief_m": 0.53,
+  "visibility_m": 520
+}

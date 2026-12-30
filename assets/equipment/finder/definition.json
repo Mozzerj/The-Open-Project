@@ -1,0 +1,11 @@
+{
+  "id": "finder",
+  "kind": "item",
+  "role": "finder",
+  "name": "Rangefinder",
+  "grams": 650,
+  "volume_dl": 0,
+  "socket": "observer",
+  "equipment_only": true,
+  "droppable": true
+}

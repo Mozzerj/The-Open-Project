@@ -1,0 +1,6 @@
+{
+  "id": "variant_kit",
+  "preset": "core.kit",
+  "supply.light": "core.light_helmet",
+  "actor.1.helmet": "core.light_helmet"
+}

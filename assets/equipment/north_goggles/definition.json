@@ -1,0 +1,8 @@
+{
+  "id": "north_goggles",
+  "preset": "core.goggles",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "glasses",
+  "preview_rgb": 2238240
+}

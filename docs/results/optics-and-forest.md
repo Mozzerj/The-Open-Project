@@ -61,9 +61,9 @@ A seam comparison prompted a further change to select skirts per projection.
 | J 73–80 | Bake the package, exercise the editor, sweep the map, test weather and contacts, check multiplayer, compare mod captures, repeat draw timings and record pending acceptance. |
 
 [Public parameters](../PACKAGES.md#winter-forests-and-road-margins) ·
-[Route presets](../authoring/bothnia/routes.json) ·
-[Survey](../authoring/bothnia/layers.json) ·
-[Environment](../authoring/bothnia/package.json)
+[Route presets](../../assets/maps/bothnia/routes.json) ·
+[Survey](../../assets/maps/bothnia/layers.json) ·
+[Environment](../../assets/maps/bothnia/package.json)
 
 The same writer produced 111.29 km of main road, 64.41 km of local road,
 44.18 km of automatically fitted tracks, 7.36 km of guided forestry access,

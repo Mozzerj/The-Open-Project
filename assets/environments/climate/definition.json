@@ -1,0 +1,9 @@
+{
+  "id": "climate",
+  "kind": "environment",
+  "wind_x": 0.94,
+  "wind_z": 0.21,
+  "exposure": 1,
+  "azimuth_rad": 0,
+  "wetness": 0
+}

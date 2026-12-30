@@ -1,0 +1,15 @@
+{
+  "id": "load1",
+  "impact": "plastic",
+  "kind": "object",
+  "kg": 2,
+  "flags": "movable pushable pullable portable graspable droppable throwable",
+  "friction": 0.52,
+  "x": 17,
+  "y": 0.55,
+  "z": 17,
+  "hx": 0.18,
+  "hy": 0.11,
+  "hz": 0.105,
+  "support": "load0"
+}

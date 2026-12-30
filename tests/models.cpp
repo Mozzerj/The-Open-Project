@@ -21,7 +21,7 @@ int main(){
     fs::create_directory(dir);
     struct Cleanup {fs::path p;~Cleanup(){fs::remove_all(p);}} cleanup{dir};
     Recipe r{};
-    r.files[0]="docs/authoring/sandbox/scale.gltf";
+    r.files[0]="assets/maps/sandbox/scale.gltf";
     auto first=compile(r,dir);
     auto a=load(first.path);
     auto& cube=a.levels.front().at(0);

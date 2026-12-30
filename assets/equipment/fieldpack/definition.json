@@ -1,0 +1,14 @@
+{
+  "id": "fieldpack",
+  "kind": "item",
+  "role": "fieldpack",
+  "name": "Field backpack",
+  "grams": 1350,
+  "volume_dl": 42,
+  "capacity_dl": 120,
+  "access_ticks": 100,
+  "socket": "ruck",
+  "equipment_only": false,
+  "droppable": true,
+  "resistance": 0.04
+}

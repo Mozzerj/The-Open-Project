@@ -1,0 +1,7 @@
+{
+  "id": "pistol_trace",
+  "preset": "sandbox.pistol_round",
+  "visible": true,
+  "emitter": "core.trace_light",
+  "name": "Service pistol tracer"
+}

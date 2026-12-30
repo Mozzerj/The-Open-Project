@@ -1,0 +1,17 @@
+{
+  "id": "ears",
+  "kind": "sense",
+  "stage": "hearing",
+  "wall": 0.28,
+  "mask": 0.55,
+  "error": 0.18,
+  "shot_m": 450,
+  "step_m": 18,
+  "reload_m": 9,
+  "impact_m": 90,
+  "engine_m": 170,
+  "door_m": 18,
+  "crack_m": 25,
+  "blast_m": 800,
+  "speech_m": 30
+}

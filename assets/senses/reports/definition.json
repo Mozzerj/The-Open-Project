@@ -1,0 +1,10 @@
+{
+  "id": "reports",
+  "kind": "sense",
+  "stage": "communication",
+  "voice_m": 25,
+  "gesture_m": 10,
+  "radio_m": 2000,
+  "quality": 0.8,
+  "delay_ticks": 50
+}

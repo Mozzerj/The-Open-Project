@@ -1,0 +1,6 @@
+{
+  "id": "rescue_airframe",
+  "kind": "model",
+  "source": "vehicles/rescue.glb",
+  "lod": "manual"
+}

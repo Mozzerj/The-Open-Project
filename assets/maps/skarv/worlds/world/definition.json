@@ -1,0 +1,17 @@
+{
+  "id": "world",
+  "preset": "core.island_world",
+  "survey": "skarv.survey",
+  "seed": 840531,
+  "forest": "skarv.woods",
+  "vehicle_x": 0,
+  "vehicle_z": -96,
+  "visibility_m": 8600,
+  "upper_haze": 0.135,
+  "fog_height_m": 48,
+  "grain_strength": 0.82,
+  "grass_sway": 1,
+  "leaf_width": 1.08,
+  "water_absorption": 0.64,
+  "water_roughness": 0.22
+}

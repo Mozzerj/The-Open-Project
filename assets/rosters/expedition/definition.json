@@ -1,0 +1,18 @@
+{
+  "id": "expedition",
+  "kind": "roster",
+  "member.00.id": 1,
+  "member.00.behaviour": "guard",
+  "member.00.x": 4.6,
+  "member.00.z": -173,
+  "member.00.yaw": -2.72,
+  "member.00.issue": 0,
+  "member.00.faction": "core.friendly",
+  "member.01.id": 2,
+  "member.01.behaviour": "guard",
+  "member.01.x": 5.8,
+  "member.01.z": -173,
+  "member.01.yaw": -2.72,
+  "member.01.issue": 1,
+  "member.01.faction": "core.friendly"
+}

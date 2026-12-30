@@ -1,0 +1,21 @@
+{
+  "id": "convoy",
+  "preset": "core.winter_track",
+  "name": "Winter Convoy",
+  "script": "core.convoy_script",
+  "world": "bothnia.column",
+  "audio": "bothnia.reports",
+  "actors": false,
+  "casualty": false,
+  "spawn_x": 70,
+  "spawn_z": -120,
+  "environment": "bothnia.night",
+  "loop_s": 13,
+  "flare.01": "bothnia.signal",
+  "burst.01": "bothnia.pkm",
+  "burst.02": "bothnia.sweep",
+  "burst.03": "bothnia.second",
+  "burst.04": "bothnia.last",
+  "track.lamps": "0 0.11",
+  "track.motor": "0 0.48 2 0.83 5 0.68 10 0.72 13 0.48"
+}

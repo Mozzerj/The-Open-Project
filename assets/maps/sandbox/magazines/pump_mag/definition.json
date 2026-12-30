@@ -1,0 +1,8 @@
+{
+  "id": "pump_mag",
+  "preset": "core.mag",
+  "name": "Pump shotgun supply",
+  "calibre": "pump",
+  "rounds": 7,
+  "volume_dl": 5
+}

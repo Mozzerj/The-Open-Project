@@ -1,0 +1,18 @@
+{
+  "id": "winter",
+  "volumetrics": "skarv.lake_weather",
+  "preset": "core.winter",
+  "calendar_year": 2028,
+  "calendar_month": 1,
+  "calendar_day": 20,
+  "initial_snow_mm": 240,
+  "wind_x": 3.2,
+  "wind_z": 0.9,
+  "lapse_c_m": 0.0065,
+  "mean_c": 5,
+  "annual_c": 12,
+  "snow_ratio": 10,
+  "solar_melt_mm_h": 0.14,
+  "drift": 0.008,
+  "thaw_surface": "grass"
+}

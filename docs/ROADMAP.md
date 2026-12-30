@@ -1,5 +1,9 @@
 # The Open Project · Final specification and development roadmap
 
+**30 December · Creator foundation.** [Shared source folders and exports](results/content-layout.md)
+cover part of M09. Keep milestone acceptance separate. [Current review](architecture/REVIEW_2026_12_30.md)
+and [follow-ups](TODO.md) track outstanding campaign, gameplay and timing checks.
+
 Phase 15 · 26 December 2026 · Planning complete. M01–M04 closed by the owner. [M05](results/m05.md), [M06](results/m06.md) and [M07](results/m07.md) in verification. [M08](results/m08.md) in development. Batch the next Windows comparison after M08 under the [testing rule](../AGENTS.md#permanent-testing-cadence).
 
 [Master Design](MASTER_DESIGN.md) · [Source layout](architecture/LAYOUT.md) · [Engine and game audit](architecture/AUDIT.md) · [Current handover](HANDOVER.md)

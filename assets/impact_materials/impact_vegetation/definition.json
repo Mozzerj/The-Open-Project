@@ -1,0 +1,17 @@
+{
+  "id": "impact_vegetation",
+  "kind": "impact_material",
+  "red": 0.408,
+  "green": 0.459,
+  "blue": 0.247,
+  "cloud_m": 0.09,
+  "chip_m": 0.012,
+  "stretch": 3.0,
+  "restitution": 0.07,
+  "speed_mps": 2.0,
+  "mark_m": 0.0,
+  "gain": 0.48,
+  "pitch": 1.58,
+  "sparks": false,
+  "ring": false
+}

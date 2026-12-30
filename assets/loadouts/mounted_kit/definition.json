@@ -1,0 +1,7 @@
+{
+  "id": "mounted_kit",
+  "preset": "core.kit",
+  "stock.700": "core.mag_pouch cargo 020",
+  "stock.701": "core.grenade_pouch cargo 020",
+  "stock.702": "core.grenade cargo 701"
+}

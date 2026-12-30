@@ -1,5 +1,9 @@
 # Meridia benchmark V1
 
+**Historical benchmark.** Play now uses [Bothnia](../assets/maps/bothnia) for Meridia.
+Use the [current build guide](WINDOWS.md) and [map standard](CONTENT_STANDARD.md).
+The small legacy survey below is a development fixture.
+
 25 December 2026. The first island benchmark uses the same
 [World 2 survey](../assets/maps/meridia.map) and [package loader](PACKAGES.md#populating-a-benchmark-world)
 as community worlds. Launch Koivu for the populated map. The existing

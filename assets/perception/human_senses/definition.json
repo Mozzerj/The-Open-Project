@@ -1,0 +1,10 @@
+{
+  "id": "human_senses",
+  "kind": "perception",
+  "vision": "core.eyes",
+  "hearing": "core.ears",
+  "sensors": "core.sense_equipment",
+  "recognition": "core.recognise",
+  "memory": "core.memory",
+  "communication": "core.reports"
+}

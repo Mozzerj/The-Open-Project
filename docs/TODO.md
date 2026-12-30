@@ -1,5 +1,15 @@
 # Open Project follow-ups
 
+## 30 December review
+
+[Source evidence and acceptance tests](architecture/REVIEW_2026_12_30.md) · [Content migration](results/content-layout.md)
+
+- Protect pinned versions. Report exactly which package differs before restoring. Test mission-scoped dependencies and rollback on copies. Never weaken a campaign lock to work around an update.
+- Test resting smoke exposure and recovery, motion-based exertion, and grounded online placement for every controller.
+- Verify fog and cloud disclosure for projectiles, expired slot fallback and hosted play while the owner opens menus.
+- Restore representative contact inputs in benchmark views. Isolate or label terrain GPU timings. Check wide canopy bounds in both renderers and verify binding capacity and scope memory on hardware.
+- Verify the new Windows archive on the next scheduled run. The two appearance studies remain explicitly selected to preserve the existing release and campaign keys.
+
 ## Meridia performance · 27 December 2026
 
 - [ ] [Investigate cold tree placement, moving vehicle cost, recording stalls and peak memory](results/meridia-windows.md). Optimisation paused by owner. Verify driving and PiP on the next scheduled Meridia Windows run.

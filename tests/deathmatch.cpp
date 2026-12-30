@@ -7,7 +7,7 @@
 #include <chrono>
 using namespace top::range;
 int main(int argc,char** argv){
-    data::Library packages("assets/package.json","docs/authoring/sandbox",argc>3,{},"sandbox.deathmatch");
+    data::Library packages("assets/package.json","assets/maps/sandbox/package.json",argc>3,{},"sandbox.deathmatch");
     auto& m=packages.missions.at("sandbox.deathmatch");
     m.install();Scene scene(m.layout,false);m.prepare(scene);
     auto& w=scene.world;

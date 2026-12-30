@@ -1,0 +1,22 @@
+{
+  "id": "metal_sparks",
+  "preset": "core.trace_light",
+  "shape": "burst",
+  "count": 26,
+  "capacity": 512,
+  "duration_ticks": 32,
+  "delay_ticks": 0,
+  "radius_m": 0.006,
+  "radiance": 7,
+  "green": 0.48,
+  "blue": 0.11,
+  "halo": 2.1,
+  "shutter_s": 0.012,
+  "speed_mps": 8,
+  "spread": 0.8,
+  "gravity": 9.81,
+  "bounce": 0.36,
+  "wind": 0.15,
+  "light": 0.34,
+  "range_m": 2.5
+}

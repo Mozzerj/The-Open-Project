@@ -75,6 +75,10 @@ Choose the simplest design that meets the master design, correctness and perform
 
 ## Permanent content rules
 
+- Work as a mod author. Follow the [content standard](docs/CONTENT_STANDARD.md) for all game content. Use one editable definition per folder, stable namespaced references and optional art. Shared resources have one owner. Keep maps, missions, presets, templates and profiles under the same public authoring root. No shipping sources in documentation or private official-only fields, builders or runtime branches.
+- Edit split records and source metadata. Rebuild and verify compatibility exports with the public tools. Test renamed mod copies, release and headless loads, dependencies, assets, cache reuse and campaign locks. Treat profile changes as compatibility changes. Keep installed personal content outside build-managed folders.
+
+
 - Ship all core maps, missions, assets and other official content through the normal game build and its portable archive. Make them available in the base profile through the same public package pipeline as mods. Never require a separate content download, manual copying or enabling mods to play core content. Cache expensive bakes by input and preserve local mods, missions and settings on rebuild.
 
 - Every new engine feature must expose its configurable content through the public content system from its first implementation. Official content must demonstrate how a community creator would use that feature.

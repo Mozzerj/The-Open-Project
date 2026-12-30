@@ -9,7 +9,7 @@ import cliff
 
 class CliffTest(unittest.TestCase):
     def setUp(self):
-        self.cfg=json.loads((Path(__file__).resolve().parents[2]/'docs/authoring/fjell/cliff.json').read_text())
+        self.cfg=json.loads((Path(__file__).resolve().parents[2]/'assets/maps/fjell/cliff.json').read_text())
         self.cfg.update(version=1,length_m=28,toe_m=[14,34])
         self.cfg['throw_m']=0
         self.z,self.x=np.mgrid[0:96:2,0:96:2]

@@ -1,0 +1,13 @@
+{
+  "id": "north_olive",
+  "kind": "item",
+  "name": "Olive balaclava",
+  "grams": 82,
+  "volume_dl": 2,
+  "socket": "facewear",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "olive",
+  "covers": "face hair beard",
+  "preview_rgb": 6315587
+}

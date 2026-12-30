@@ -1,0 +1,21 @@
+{
+  "id": "navigation",
+  "preset": "sandbox.awareness",
+  "name": "Sandbox - Navigation",
+  "world": "sandbox.nav_floor",
+  "roster": "sandbox.walkers",
+  "spawn_x": -4,
+  "spawn_z": 10,
+  "provider.navigation": "core.foot_navigation",
+  "navigation.choice.wheels": "core.wheel_navigation",
+  "script_navigation": true,
+  "nav_preload": "0 4 11 4 -16 5 -16 -5",
+  "nav_requests_per_tick": 24,
+  "nav_searches_per_tick": 2,
+  "nav_age_ticks": 10,
+  "nav_lease_ticks": 75,
+  "patrol.1": "0 -9 0 4",
+  "patrol.2": "11 12 11 4",
+  "patrol.3": "-16 -5 -16 6",
+  "patrol_y.3": "2.52 0"
+}

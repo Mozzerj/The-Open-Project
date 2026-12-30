@@ -1,0 +1,7 @@
+{
+  "id": "yard",
+  "preset": "core.grid_world",
+  "vehicle.02.definition": "core.utility",
+  "vehicle.02.x": 1,
+  "vehicle.02.z": 32
+}

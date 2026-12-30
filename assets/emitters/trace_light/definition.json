@@ -1,0 +1,17 @@
+{
+  "id": "trace_light",
+  "kind": "emitter",
+  "shape": "streak",
+  "enabled": true,
+  "duration_ticks": 80,
+  "delay_ticks": 1,
+  "red": 1,
+  "green": 0.21,
+  "blue": 0.035,
+  "radius_m": 0.014,
+  "radiance": 9,
+  "halo": 3,
+  "shutter_s": 0.003,
+  "light": 0,
+  "range_m": 2
+}

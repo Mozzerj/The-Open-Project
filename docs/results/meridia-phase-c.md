@@ -20,7 +20,7 @@ The model below is an approximation without measured soil calibration.
 
 ## 23–28 · Layered contact
 
-The [authoring rules](../authoring/bothnia/ground.json) start with a default
+The [authoring rules](../../assets/maps/bothnia/ground.json) start with a default
 column and apply overrides in order. Grade is rise over run. Height and rise
 above the nearest water sample are in metres. The last match wins. Grass,
 thin dirt, outcrop, shore sand, wet margin, mud, deep soft ground, snow and
@@ -56,11 +56,11 @@ Run the following at the repository root. The first command can be skipped
 when out/bothnia already contains the Phase B bake.
 
 ```sh
-python tools/terrain/author.py docs/authoring/bothnia out/bothnia
-python tools/terrain/materials.py docs/authoring/bothnia out/bothnia out/Mods/Bothnia
+python tools/terrain/author.py assets/maps/bothnia out/bothnia
+python tools/terrain/materials.py assets/maps/bothnia out/bothnia out/Mods/Bothnia
 ```
 
-The [manifest](../authoring/bothnia/package.json) derives its world and
+The [manifest](../../assets/maps/bothnia/package.json) derives its world and
 mission from core. Copy the resulting Bothnia folder to the player's Mods
 folder and select With mods, then Meridia / Ground review. The active
 profile stays separate from the V1 comparison. No runtime authoring tools.

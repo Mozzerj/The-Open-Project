@@ -1,0 +1,8 @@
+{
+  "id": "fieldkit",
+  "kind": "item",
+  "name": "Field maintenance kit",
+  "grams": 5200,
+  "volume_dl": 32,
+  "service_tools": "toolkit field jack"
+}

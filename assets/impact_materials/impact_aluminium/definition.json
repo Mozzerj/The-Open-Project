@@ -1,0 +1,17 @@
+{
+  "id": "impact_aluminium",
+  "kind": "impact_material",
+  "red": 0.667,
+  "green": 0.682,
+  "blue": 0.694,
+  "cloud_m": 0.06,
+  "chip_m": 0.012,
+  "stretch": 2.0,
+  "restitution": 0.34,
+  "speed_mps": 4.0,
+  "mark_m": 0.026,
+  "gain": 0.77,
+  "pitch": 1.43,
+  "sparks": false,
+  "ring": true
+}

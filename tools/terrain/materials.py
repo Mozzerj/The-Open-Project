@@ -1,12 +1,13 @@
-"""World authors turn a baked survey and editable ground rules into a mod.
-NumPy maps floating point surveys. SciPy measures distance to the nearest
-water sample. Only the manifest and World 2 file are shipped to players.
+"""The map compiler combines a baked survey and editable ground rules.
+NumPy maps floating point surveys and SciPy measures distances to water.
+build_world supplies the package reader and stages the final resources.
 """
 import argparse
 import json
 from pathlib import Path
 import shutil
 import layers
+from build_world import survey_inputs
 
 import numpy as np
 from PIL import Image
@@ -54,7 +55,7 @@ def environment(bed, water, spacing, settings):
     return bank, moisture, exposure, grade
 
 
-def habitats(target, folder, cells, fields, water, half):
+def habitats(target, folder, cells, fields, water, half, presets):
     """Bake regional labels from soil, authored clearings and runway footprints."""
     rules = json.loads((folder/'habitats.json').read_text(encoding='utf8'))
     design = json.loads((folder/'design.json').read_text(encoding='utf8'))
@@ -69,8 +70,6 @@ def habitats(target, folder, cells, fields, water, half):
         dx, dz = axis[None,:]-x, axis[:,None]-z
         match = (np.abs(a*dx+b*dz)<width/2) & (np.abs(a*dz-b*dx)<depth/2)
         labels[match & (water<=-200)] = ord(key)
-    definitions = json.loads((folder/'package.json').read_text(encoding='utf8'))['definitions']
-    presets = {key[8:].upper() for d in definitions.values() for key in d if key.startswith('habitat.')}
     for key,amount in rules.get('snow_hold',{}).items():
         if len(key)!=1 or key not in presets or not .05<=amount<=2:
             raise ValueError(f'Invalid snow retention for habitat {key}')
@@ -152,9 +151,7 @@ def export(folder, survey, out):
     for code, count in zip(*np.unique(cells, return_counts=True)):
         print(chr(code), rules['columns'][chr(code)][0], count)
     out.mkdir(parents=True, exist_ok=True)
-    name = json.loads((folder/'package.json').read_text(encoding='utf8'))['definitions']['survey']['path']
-    if Path(name).name != name or not name.endswith('.map'):
-        raise ValueError('Expected a local .map filename')
+    manifest, name, labels = survey_inputs(folder)
     with (out/name).open('wb') as target:
         with (survey/'survey.map').open('rb') as source:
             if (folder/'strata.json').exists() and 'refinement' in json.loads((folder/'strata.json').read_text(encoding='utf8')):
@@ -169,7 +166,7 @@ def export(folder, survey, out):
         for row in cells:
             target.write(row.tobytes()+b'\n')
         if (folder/'habitats.json').is_file():
-            habitats(target, folder, cells, fields, water, half)
+            habitats(target, folder, cells, fields, water, half, labels)
         write_water(target, water)
         if (folder/'layers.json').is_file():
             layers.eroded_tiles(target,folder,bed,water)
@@ -188,7 +185,7 @@ def export(folder, survey, out):
                 raise ValueError('survey_lod requires a habitat grid')
             import terrain_error
             terrain_error.survey_levels(target, bed, spacing, local)
-    shutil.copyfile(folder/'package.json', out/'package.json')
+    (out/'package.json').write_text(json.dumps(manifest), encoding='utf8')
 
 
 if __name__ == '__main__':

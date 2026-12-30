@@ -1,0 +1,12 @@
+{
+  "id": "tools",
+  "kind": "item",
+  "role": "tools",
+  "name": "Tool kit",
+  "service_tools": "toolkit",
+  "grams": 2400,
+  "volume_dl": 24,
+  "socket": "none",
+  "equipment_only": false,
+  "droppable": true
+}

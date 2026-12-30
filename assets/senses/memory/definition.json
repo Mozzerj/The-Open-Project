@@ -1,0 +1,8 @@
+{
+  "id": "memory",
+  "kind": "sense",
+  "stage": "memory",
+  "contacts": 32,
+  "decay": 0.04,
+  "uncertainty": 1
+}

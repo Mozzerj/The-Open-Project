@@ -1,0 +1,14 @@
+{
+  "id": "pack",
+  "kind": "item",
+  "role": "pack",
+  "name": "Patrol backpack",
+  "grams": 800,
+  "volume_dl": 35,
+  "capacity_dl": 80,
+  "access_ticks": 100,
+  "socket": "ruck",
+  "equipment_only": false,
+  "droppable": true,
+  "resistance": 0.04
+}

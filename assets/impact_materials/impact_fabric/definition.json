@@ -1,0 +1,17 @@
+{
+  "id": "impact_fabric",
+  "kind": "impact_material",
+  "red": 0.537,
+  "green": 0.51,
+  "blue": 0.451,
+  "cloud_m": 0.05,
+  "chip_m": 0.0,
+  "stretch": 1.0,
+  "restitution": 0.0,
+  "speed_mps": 1.0,
+  "mark_m": 0.013,
+  "gain": 0.28,
+  "pitch": 1.7,
+  "sparks": false,
+  "ring": false
+}

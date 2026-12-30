@@ -1,0 +1,17 @@
+{
+  "id": "impact_ice",
+  "kind": "impact_material",
+  "red": 0.698,
+  "green": 0.808,
+  "blue": 0.878,
+  "cloud_m": 0.16,
+  "chip_m": 0.023,
+  "stretch": 2.0,
+  "restitution": 0.42,
+  "speed_mps": 5.0,
+  "mark_m": 0.04,
+  "gain": 0.81,
+  "pitch": 1.89,
+  "sparks": false,
+  "ring": true
+}

@@ -1,0 +1,10 @@
+{
+  "id": "outpost",
+  "version": "1",
+  "requires": {
+    "core": "1"
+  },
+  "include": [
+    "scripts/mission.d.ts"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "impact_mud",
+  "kind": "impact_material",
+  "red": 0.259,
+  "green": 0.2,
+  "blue": 0.161,
+  "cloud_m": 0.07,
+  "chip_m": 0.034,
+  "stretch": 1.4,
+  "restitution": 0.025,
+  "speed_mps": 3.0,
+  "mark_m": 0.05,
+  "gain": 0.7,
+  "pitch": 0.68,
+  "sparks": false,
+  "ring": false
+}

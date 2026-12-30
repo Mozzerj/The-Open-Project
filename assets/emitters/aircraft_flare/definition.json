@@ -1,0 +1,12 @@
+{
+  "id": "aircraft_flare",
+  "preset": "core.signal",
+  "duration_ticks": 310,
+  "green": 0.65,
+  "blue": 0.32,
+  "radiance": 42,
+  "radius_m": 0.135,
+  "drag": 1.2,
+  "trail_samples": 26,
+  "interval_s": 0.034
+}

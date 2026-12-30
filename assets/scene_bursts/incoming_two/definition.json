@@ -1,0 +1,9 @@
+{
+  "id": "incoming_two",
+  "preset": "core.incoming",
+  "tick": 780,
+  "interval_ticks": 12,
+  "x": 24,
+  "z": 12,
+  "aim": "0.9 0.42 -3.5  0 2.6 -1  0.6 0.6 -3.45  0.4 0.45 -3.6"
+}

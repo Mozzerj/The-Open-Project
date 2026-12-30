@@ -20,13 +20,24 @@ class Distribution(unittest.TestCase):
             root = Path(tmp)
             build = root / "build"
             game = build / "Game"
-            for path in ("assets", "tools/templates", "docs/authoring/sandbox"):
-                shutil.copytree(ROOT / path, root / path)
-            for path in ("tools/portable.json", "tools/Creator.html", "docs/PACKAGES.md",
+            shutil.copytree(ROOT / "assets", root / "assets")
+            # Avoid a terrain bake here. Use a compiled map with the same declared filename.
+            profile = root / "assets/collection.json"
+            release = json.loads(profile.read_text())
+            release["packages"] = ["maps/sandbox", "maps/bothnia"]
+            profile.write_text(json.dumps(release))
+            (root / "assets/maps/bothnia/design.json").unlink()
+            # Neither a personal source nor an unlisted package belongs in the archive.
+            personal = root / "assets/local/unlisted"
+            personal.mkdir(parents=True)
+            (personal / "source.json").write_text('{"id":"personal","version":"1"}')
+            (personal / "draft.txt").write_text("work in progress")
+            for path in ("tools/build_package.py", "tools/categories.json", "tools/terrain/build_world.py",
+                         "tools/Creator.html", "docs/PACKAGES.md", "docs/CONTENT_STANDARD.md",
                          "third_party/recast-1.6.0.zip", "third_party/cgltf/LICENSE.txt", "third_party/meshoptimizer/LICENSE.md", "third_party/quickjs-LICENSE.txt"):
                 (root / path).parent.mkdir(parents=True,exist_ok=True)
                 shutil.copyfile(ROOT / path, root / path)
-            for path in ("assets/Packages/bothnia/bothnia.map", "build/jolt-5.3.0/LICENSE",
+            for path in ("assets/maps/bothnia/bothnia.map", "build/jolt-5.3.0/LICENSE",
                          "build/ridge.vert.spv", "build/ridge.frag.spv", "build/branches.frag.spv", "build/crowns.comp.spv",
                          "build/TheOpenProject.exe", "build/Server.exe", "build/Ridge.exe",
                          "build/lan/x64-windows/share/gns/copyright"):
@@ -71,6 +82,13 @@ class Distribution(unittest.TestCase):
                 self.assertEqual(prepare.call_args.args[0][-1], "--prepare-navigation")
             with zipfile.ZipFile(build / "TheOpenProject.zip") as archive:
                 self.assertIsNone(archive.testzip())
+                self.assertFalse(any("unlisted" in key or "draft.txt" in key or "body_study" in key
+                                     for key in archive.namelist()))
+                self.assertFalse(any(Path(name).name in {"source.json", "definition.json", "collection.json"}
+                                     for name in archive.namelist()))
+                for name in ("CONTENT_STANDARD.md", "Templates/Outpost/scripts/mission.d.ts",
+                             "tools/build_package.py", "tools/terrain/build_world.py", "tools/categories.json"):
+                    self.assertIn(name, archive.namelist())
                 for path in private:
                     self.assertEqual((game / path).read_text(), "keep")
                     self.assertNotIn(path, archive.namelist())
@@ -82,8 +100,8 @@ class Distribution(unittest.TestCase):
                 self.assertEqual(archive.read("assets/characters/woodland.glb"),
                                  (root / "assets/characters/woodland.glb").read_bytes())
                 self.assertEqual(archive.read("assets/Packages/sandbox/scale.gltf"),
-                                 (root / "docs/authoring/sandbox/scale.gltf").read_bytes())
-                self.assertEqual(archive.read(sandbox), (root / "docs/authoring/sandbox/package.json").read_bytes())
+                                 (root / "assets/maps/sandbox/scale.gltf").read_bytes())
+                self.assertEqual(archive.read(sandbox), (root / "assets/maps/sandbox/package.json").read_bytes())
                 entries = json.loads(archive.read("assets/package.json"))["definitions"]
                 effects = json.loads(archive.read("Templates/NightSignals/package.json"))["definitions"]
                 self.assertEqual(effects["mission"]["preset"], "bothnia.explore")

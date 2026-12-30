@@ -1,0 +1,8 @@
+{
+  "id": "night",
+  "preset": "bothnia.maritime",
+  "calendar_day": 7,
+  "exposure": 1.74,
+  "overcast": 0.45,
+  "snowflakes": 650
+}

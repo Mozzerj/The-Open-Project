@@ -18,40 +18,68 @@ a step fails.
 - Setup reuses standalone vcpkg from VCPKG_ROOT or PATH if available. Otherwise
   it checks out [this Microsoft revision](https://github.com/microsoft/vcpkg/commit/84bab45d415d22042bd0b9081aea57f362da3f35)
   in build and verifies the revision before bootstrapping. GameNetworkingSockets
-  installs into build/lan. Cached headers, import library and DLL skip this step.
-- Jolt and QuickJS come from the repository. Terrain baking fetches missing
-  Python wheels into build. The packaged game needs none of these build tools.
+  and SDL3 install into `build/lan`. Setup skips installation if it finds the
+  required headers, import libraries and runtime DLLs there.
+- Jolt, QuickJS-NG and Recast/Detour come from the repository. Terrain baking
+  can fetch NumPy, SciPy and Pillow into `build/`. Players need none of these
+  build tools.
 
 Open `.\build\Game\TheOpenProject.exe` on a Vulkan 1.3 machine. Keep the
 whole folder together. The same build includes [LAN and dedicated hosting](PACKAGES.md#trusted-lan-test).
-Rebuild with the game and server closed. Keep custom content under Mods and
-Missions. The build replaces assets/Packages. Distribute build/TheOpenProject.zip.
+Run `.\Server.exe bothnia.explore` from the game folder for a dedicated host.
+Close both executables before rebuilding. The build replaces
+`build/Game/assets/Packages` and preserves user content in `build/Game/Mods`
+and `build/Game/Missions`. Distribute `build/TheOpenProject.zip` from the
+clean staging folder. The archive includes `README.md` and
+`CONTENT_STANDARD.md`, the public package builder and the offline terrain scripts.
 
-For a native smoke check, open a fresh copy and check the menu fills the
-monitor. Toggle Alt+Enter twice and check mouse selection. Choose Play →
+The source tree keeps shared definitions in `assets/`, maps in `assets/maps`,
+character previews in `assets/studies` and mission examples in
+`assets/templates`. In a split source, edit `source.json` and the individual
+`definition.json` files. The checked-in `package.json` is generated. See
+[content organisation](CONTENT_STANDARD.md) and [building a package](PACKAGES.md#building-a-package)
+for the public compiler, cache choices and installation paths.
+
+**What the build checks.** Packaging runs `Server.exe --prepare-navigation`
+against the staged files. That command opens the player catalogue with models
+and menu missions, releases it, then prepares navigation with the dedicated
+catalogue. This runs without a GPU. Rendering and player startup still need a
+native check. Normal dedicated sessions retain their headless loading path.
+
+For a native smoke check, extract the ZIP into a fresh writable folder and
+open `TheOpenProject.exe`. Check the menu fills the monitor and Winter Convoy
+starts moving with background motion enabled. Record any loading error.
+Toggle Alt+Enter twice and check mouse selection. Choose Play →
 Meridia / Free Roam, press Esc while loading, then launch again. Confirm Esc
 in play returns to the menu with the cursor free. Re-enter and close with
 Alt+F4. Check the same process and window survive until exit.
 
 ## Developer diagnostics
 
-Update the repository with `git pull --ff-only` or extract a fresh copy of
-the entire main branch. Double-click **tests/Windows-Test.bat**.
-The log should start with **Ridge 01 - launcher 37**. If you see Yard 01,
-check which folder you opened.
+Run these from PowerShell at the repository root with the x64 C++ tools,
+Windows SDK and Python 3.10+ installed. `Build.bat` can set up prerequisites.
+For Vulkan use the [x64 SDK](https://vulkan.lunarg.com/sdk/home#windows)
+with glslang and a driver supporting Vulkan 1.3 and dynamic rendering.
+The launcher checks `VULKAN_SDK` and the usual `C:\VulkanSDK` folders.
 
-Install Visual Studio 2022+ or Build Tools with Desktop development with
-C++, a Windows 10/11 SDK, Python 3.10+ and the [x64 Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows)
-with glslang. Use a graphics driver supporting Vulkan 1.3 and dynamic rendering.
-Reopen PowerShell so it sees VULKAN_SDK, then run `.\tests\Windows-Test.bat` in
-the repository root. Check for Renderer Vulkan and the device name in Windows-Test.log.
-The launcher builds SPIR-V in build/ from the shared shader sources.
+| Command | What runs |
+| --- | --- |
+| `.\tests\Windows-Test.bat` | Interactive Vulkan preview of Meridia / Free Roam |
+| `.\tests\Windows-Test.bat opengl` | Interactive OpenGL 3.3 comparison on the same mission |
+| `.\tests\Windows-Test.bat benchmark` | [Vulkan ground, optics and driving benchmark](#automatic-benchmark) |
+| `.\tests\Windows-Test.bat rescue` | [Vulkan rescue flight benchmark](#rescue-flight-benchmark) |
 
-For the OpenGL 3.3 preview run `.\tests\Windows-Test.bat opengl`. Both renderers require Python for release staging. The first terrain bake can fetch dependencies. Preview opens Meridia / Free Roam. Press F2 for the free camera and F3 for telemetry.
+Check for **Ridge 01 - launcher 38** and the selected renderer in
+`Windows-Test.log`. The launcher builds a separate `build/Ridge.exe` and
+stages the same official assets as the game in a temporary directory.
+It starts the chosen mission directly, bypassing the player menu, network
+and SDL3 joystick paths. A first terrain bake may fetch Python dependencies.
+Use **F2** for the free camera in preview and **F3** for telemetry.
+Both automated workloads require Vulkan.
 
 ## Display and telemetry
 
-The Windows client starts borderless on the primary monitor. Vulkan renders
+The Windows client defaults to borderless on the primary monitor. Vulkan renders
 1920×1080, scales to fit and adds black bars where needed. **Alt+Enter**
 switches to a resizable window. The reference OpenGL path renders at the
 client area's native size. Check the inventory pointer at all four corners
@@ -82,15 +110,23 @@ needed for comparison. See [thresholds and interpretation](results/incidents.md)
 
 ## M02 retention check
 
-The launcher runs the retention regression automatically before packaging. Look for `PASS M02 repeated sessions, delayed readers, saturation and terrain retention` in Windows-Test.log. A standalone run from an x64 Visual Studio developer shell uses `python tests/build.py --m02`. For a separate desktop diagnostic overhead comparison use `python tests/build.py --m01` in the same shell. It prints paired headless results and uses disposable files.
+Preview and the driving benchmark run the retention regression before packaging their results. The rescue benchmark skips it. Look for `PASS M02 repeated sessions, delayed readers, saturation and terrain retention` in Windows-Test.log. A standalone run from an x64 Visual Studio developer shell uses `python tests/build.py --m02`. For a separate desktop diagnostic overhead comparison use `python tests/build.py --m01` in the same shell. It prints paired headless results and uses disposable files.
 
 See [M02](results/m02.md) for the additional Performance.csv memory columns and the scope of each measurement. LAN builds must match on both ends.
 
 ## Session isolation
 
-Both benchmark commands also run the M04 controller test. Look for `PASS command identity, expiry, ties, care interruption and control groups` in Windows-Test.log. Use `python tests/build.py --m04` in an x64 developer shell for a focused rerun. The LAN tests run separately. The launcher also runs M05 disclosure checks. Update all LAN peers to protocol 14 together. The next routine owner benchmark remains after M08.
+Every diagnostic command runs the initial `tests/range.cpp` check.
+The preview and driving commands also run `tests/build.py --regressions-only`
+after the scene closes. Look for the M03 session isolation, M04 command
+identity and M05 disclosure checks in `Windows-Test.log`. Rescue goes
+straight to result validation after the flight.
 
-Launcher regressions include the headless M03 test. Look for `PASS session isolation, replay, retirement and providers` in Windows-Test.log. The isolated test uses temporary packages. The optional `python tests/build.py --m03` command from an x64 Visual Studio developer shell also compares publication strategies. Timing differences alone do not fail a run.
+For focused checks, run `python tests/build.py --m03`, `--m04` or `--m05`
+separately in an x64 developer shell. The M03 command also compares
+publication strategies. Timing differences alone do not fail a run.
+[LAN checks](PACKAGES.md#trusted-lan-test) are separate. Use matching
+protocol 15 builds on the host and clients.
 
 ## Rescue flight benchmark
 
@@ -104,7 +140,8 @@ keep the log and partial CSV files.
 The rescue-v1 workload uses the shipped Meridia mission at 1920 × 1080,
 two 10 ms simulation ticks per frame. The five fixed sampling windows are
 startup (696 frames), outbound (3,300), collection (1,400), return flight
-(3,100) and hospital (1,700). Event timing can vary within these windows.
+(3,100) and hospital (1,700). This gives 10,196 frames and 20,392 ticks.
+Event timing can vary within these windows.
 The pilot uses the real controls. The camera looks outside during pickup
 and transfer. Completion requires care, both people back aboard, exactly
 one handover and the next call. Compare only matching workloads. These
@@ -112,14 +149,14 @@ are diagnostic frame times with fixed work per frame and telemetry enabled.
 
 ## Automatic benchmark
 
-From PowerShell in the repo root, run `git pull --ff-only` and then
-`.\tests\Windows-Test.bat benchmark`. Use Vulkan. Leave the window in front
+From PowerShell in the repo root, run `.\tests\Windows-Test.bat benchmark`.
+Use Vulkan. Leave the window in front
 until the launcher finishes. Allow several minutes including builds.
 Esc cancels the run.
 
-Meridia is the only benchmark. The launcher stages the same assets as Build.bat, runs two 360-frame ground turns, two 960-frame crossings and 360 live frames. These first 3,000 frames retain the original order.
+The driving-v1 workload uses Meridia / Free Roam. The first 3,000 frames cover two 360-frame ground turns, two 960-frame crossings and 360 live frames.
 
-Launcher 37 then adds a 120-frame picture-in-picture sweep and two fresh driving trials. Each trial uses 176 boarding frames and 600 driving frames with two simulation ticks per frame. The first uses stock settings. The second enables low range, differential lock and reduced tyre pressure on the same straight stretch with fresh soil. Each vehicle must advance at least 35 m from its boarding endpoint. The camera follows behind. No manual inputs are needed.
+The launcher then runs a 120-frame picture-in-picture sweep and two fresh driving trials. Each trial uses 176 boarding frames and 600 driving frames with two simulation ticks per frame. The first uses stock settings. The second enables low range, differential lock and reduced tyre pressure on the same straight stretch with fresh soil. Each vehicle must advance at least 35 m from its boarding endpoint. The camera follows behind. No manual inputs are needed.
 
 The full run has 4,672 frames and 4,064 simulation ticks. Compare totals only against another driving-v1 run with matching assets. For older results, examine the original phases separately.
 
@@ -127,7 +164,7 @@ Keep the window focused. Send one timestamped ZIP from the project root. Each be
 
 Compare two runs of the **same** workload with `python tests/benchmark_results.py baseline.zip candidate.zip`. Keep hardware, driver, display, content and settings fixed. Alternate run order for at least five pairs before drawing conclusions. See [measurement scope](results/m01.md).
 
-[Latest results and limitations](results/meridia-windows.md). If packaging fails, send Windows-Test.log.
+[Earlier Meridia measurements and limitations](results/meridia-windows.md). If packaging fails, send Windows-Test.log.
 
 - **Windows-Test.log** records the commit, device, tests and phase summaries.
   Look for **Benchmark complete**. Check the nominal display rate,
@@ -162,7 +199,7 @@ For a manual bogging incident, run `.\tests\Windows-Test.bat`, drive and exit af
 
 # Archived fixture notes
 
-The remaining walkthroughs describe earlier test areas. Launcher 36 no longer opens those locations. Use the Meridia instructions above for current runs.
+These walkthroughs preserve earlier test areas and commands for reference. Use the [current launcher commands](#developer-diagnostics) above. Historical route names and controls may no longer work.
 
 ## Finland winter drive
 

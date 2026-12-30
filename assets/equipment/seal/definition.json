@@ -1,0 +1,12 @@
+{
+  "id": "seal",
+  "kind": "item",
+  "role": "seal",
+  "treatments": "seal",
+  "name": "Chest seal",
+  "grams": 30,
+  "volume_dl": 1,
+  "socket": "none",
+  "equipment_only": false,
+  "droppable": true
+}

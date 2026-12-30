@@ -1,0 +1,7 @@
+{
+  "id": "carbine_trace",
+  "preset": "sandbox.carbine_round",
+  "visible": true,
+  "emitter": "core.trace_light",
+  "name": "M4A1 carbine tracer"
+}

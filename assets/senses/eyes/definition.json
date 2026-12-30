@@ -1,0 +1,17 @@
+{
+  "id": "eyes",
+  "kind": "sense",
+  "stage": "vision",
+  "range_m": 300,
+  "fov_deg": 120,
+  "night": 0.025,
+  "peripheral": 0.32,
+  "prone": 0.45,
+  "motion": 0.6,
+  "camouflage": 1,
+  "foliage": 0.5,
+  "routine_ticks": 20,
+  "alert_ticks": 10,
+  "track_ticks": 5,
+  "candidates": 8
+}

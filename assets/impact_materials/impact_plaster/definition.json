@@ -1,0 +1,17 @@
+{
+  "id": "impact_plaster",
+  "kind": "impact_material",
+  "red": 0.827,
+  "green": 0.812,
+  "blue": 0.761,
+  "cloud_m": 0.39,
+  "chip_m": 0.02,
+  "stretch": 1.1,
+  "restitution": 0.12,
+  "speed_mps": 3.0,
+  "mark_m": 0.058,
+  "gain": 0.64,
+  "pitch": 1.33,
+  "sparks": false,
+  "ring": false
+}

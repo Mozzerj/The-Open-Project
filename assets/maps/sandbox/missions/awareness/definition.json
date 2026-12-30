@@ -1,0 +1,9 @@
+{
+  "id": "awareness",
+  "preset": "sandbox.test",
+  "name": "Sandbox - Perception",
+  "actors": true,
+  "inspect_perception": true,
+  "script_perception": true,
+  "spawn_z": 6
+}

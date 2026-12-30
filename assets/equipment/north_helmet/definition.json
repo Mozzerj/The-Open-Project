@@ -1,0 +1,9 @@
+{
+  "id": "north_helmet",
+  "preset": "core.helmet",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "helmet",
+  "preview_rgb": 5659198,
+  "under_hair": "shorn"
+}

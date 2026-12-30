@@ -1,0 +1,11 @@
+{
+  "id": "radio",
+  "kind": "item",
+  "role": "radio",
+  "name": "Radio",
+  "grams": 540,
+  "volume_dl": 7,
+  "socket": "radio",
+  "equipment_only": false,
+  "droppable": true
+}

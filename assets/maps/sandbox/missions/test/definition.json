@@ -1,0 +1,20 @@
+{
+  "id": "test",
+  "loadout": "sandbox.range_kit",
+  "preset": "core.grid",
+  "name": "Sandbox",
+  "world": "sandbox.floor",
+  "environment": "sandbox.day",
+  "spawn_x": 0,
+  "spawn_z": 12,
+  "heading_rad": 0,
+  "hour": 12,
+  "hours_per_second": 0,
+  "actors": false,
+  "casualty": false,
+  "campaign_slots": false,
+  "network_slots": "",
+  "script": "",
+  "noclip": true,
+  "noclip_max_multiplier": 5000
+}

@@ -1,0 +1,9 @@
+{
+  "id": "north_fielduniform",
+  "preset": "core.fielduniform",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "smock",
+  "covers": "basetop",
+  "preview_rgb": 4278836
+}

@@ -1,0 +1,5 @@
+{
+  "id": "ambush_script",
+  "kind": "resource",
+  "path": "scripts/winter_ambush.js"
+}

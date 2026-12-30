@@ -1,0 +1,18 @@
+{
+  "id": "woods",
+  "preset": "core.spruce",
+  "density": 0.77,
+  "clearance_m": 1.45,
+  "ground_cover_m": 118,
+  "clutter_m": 25,
+  "gravel_depth_m": 0.021,
+  "snow_depth_m": 0.018,
+  "mud_depth_m": 0.034,
+  "rocks_m": 260,
+  "habitat.a": "skarv.taiga",
+  "habitat.b": "skarv.ridge",
+  "habitat.c": "skarv.fen",
+  "habitat.d": "skarv.clear",
+  "habitat.e": "skarv.field",
+  "habitat.f": "skarv.scree"
+}

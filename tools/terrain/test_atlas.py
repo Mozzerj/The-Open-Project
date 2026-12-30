@@ -20,7 +20,8 @@ class AtlasTests(unittest.TestCase):
         self.cache = self.source.parent/'bake'
         self.source.mkdir()
         (self.cache/'watershed').mkdir(parents=True)
-        self.write('package', {'definitions':{'survey':{'path':'survey.map'}}})
+        self.write('package', {'id':'alpine','version':'1','definitions':{
+            'survey':{'kind':'resource','path':'survey.map'}}})
         self.write('design', {'geology': {}, 'half_extent':1024, 'step':64})
         self.write('ground', {})
         _,_,base,key = build_world.source_keys(self.source)

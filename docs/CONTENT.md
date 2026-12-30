@@ -1,5 +1,9 @@
 # Starting the game and adding content
 
+**Current authoring workflow** · [Folder standard](CONTENT_STANDARD.md) · [Working fields](PACKAGES.md) · [Migration checks](results/content-layout.md).
+The dated stages and proposals below record earlier design work. Use the current guides
+for installation, units and file paths. The player now keeps one window through menus and play.
+
 Historical first pass. See [the current migration status](MIGRATION.md).
 
 First implementation · 24 December 2026 · [Current package guide](PACKAGES.md)

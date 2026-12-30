@@ -1,0 +1,7 @@
+{
+  "id": "pkm_trace",
+  "preset": "sandbox.pkm_round",
+  "visible": true,
+  "emitter": "core.trace_light",
+  "name": "PKM machine gun tracer"
+}

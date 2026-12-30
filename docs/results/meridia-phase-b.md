@@ -14,7 +14,7 @@ These tools run offline for stock and community authors alike.
 
 ```sh
 python tools/terrain/test_terrain.py
-python tools/terrain/author.py docs/authoring/bothnia out/bothnia
+python tools/terrain/author.py assets/maps/bothnia out/bothnia
 ```
 
 The output survey.map is ordinary World 2 text. Use a copy as the survey
@@ -41,7 +41,7 @@ conversion is assumed. Check the source licence, units and datum separately.
 
 ## 13–18 · Terrain
 
-[Design controls](../authoring/bothnia/design.json) use kilometres east and
+[Design controls](../../assets/maps/bothnia/design.json) use kilometres east and
 south from the northwest corner except for focus (signed world metres),
 step, half extent, elevation and datum (metres). Peaks give position,
 uplift target and two radii. The seed fixes the rock grain. A short runoff

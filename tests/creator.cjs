@@ -1,8 +1,9 @@
 // Content developers run this to check exports without installing browser automation.
 // Node executes the shipped editor logic against lightweight form controls and the stock presets.
 // Optional Node check. Exercise the actual offline editor logic without a browser.
-const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
-const source=fs.readFileSync("tools/Creator.html","utf8").split("<script>").find(section=>section.includes("/*PRESETS*/")).split("</script>")[0];
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
+const html=fs.readFileSync("tools/Creator.html","utf8");
+const source=html.split("<script>").find(section=>section.includes("/*PRESETS*/")).split("</script>")[0];
 const manifest=JSON.parse(fs.readFileSync("assets/package.json"));
 const elements=new Map();
 class Element {
@@ -23,6 +24,7 @@ const context=vm.createContext({
     Option:class{constructor(text,value){this.value=value}}
 });
 const run=code=>vm.runInContext(code,context);
+run(html.split('<script id="packageFiles">')[1].split("</script>")[0]);
 run(source.replace("/*PRESETS*/{}",()=>JSON.stringify(manifest)));
 const keys=getElementById("preset").options.map(o=>o.value);
 assert(keys.length>30);
@@ -35,7 +37,7 @@ function read() {
     return JSON.parse(getElementById("preview").textContent);
 }
 function output(p){
-    if(process.argv[2]) fs.writeFileSync(require("node:path").join(process.argv[2],p.id+".json"),JSON.stringify(p),{flag:"wx"});
+    if(process.argv[2]) fs.writeFileSync(path.join(process.argv[2],p.id+".json"),JSON.stringify(p),{flag:"wx"});
 }
 for(const key of keys){
     choose(key);
@@ -93,7 +95,7 @@ assert.equal(read().definitions.asset["remove.wheel4"],true);
 assert.equal(read().definitions.asset["remove.wheel5"],true);
 
 // The distributed source has interleaved vertices and a translated node.
-const cube=JSON.parse(fs.readFileSync("docs/authoring/sandbox/scale.gltf"));
+const cube=JSON.parse(fs.readFileSync("assets/maps/sandbox/scale.gltf"));
 const bytes=Buffer.from(cube.buffers[0].uri.split(",")[1],"base64");
 context.cube=cube;
 context.buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length);
@@ -125,3 +127,33 @@ assert.equal(avatar.definitions.motion.overlay,"observe");
 run('$("bindings").value=JSON.stringify({"bone.head":"nonexistent"})');
 assert.throws(()=>run("sandboxModel()"),/Missing bone.head/);
 console.log("PASS playable character, roles, clothing and clip export");
+
+// Exercise the same folder picker with all core presets and nested map packages.
+// The exported package remains usable independently of the editable sources.
+async function importFiles(input,files){
+    const field=getElementById(input);
+    field.files=Object.entries(files).map(([key,value])=>({
+        name:path.basename(key),webkitRelativePath:"mod/"+key,text:async()=>JSON.stringify(value)
+    }));
+    await field.onchange();
+    assert.notEqual(getElementById("status").className,"bad",getElementById("status").textContent);
+}
+(async()=>{
+    const files=Object.fromEntries(fs.readdirSync("assets",{recursive:true})
+        .filter(f=>["source.json","definition.json"].includes(path.basename(f)))
+        .map(f=>[f.split(path.sep).join("/"),JSON.parse(fs.readFileSync(path.join("assets",f)))]));
+    await importFiles("presetFolder",{...files,"package.json":alternate});
+    assert.deepEqual(JSON.parse(run("JSON.stringify(sourcePackage)")),manifest);
+    choose("helmet");
+    const saved=read(),{definitions,...header}=saved;
+    choose("rifle");
+    await importFiles("reopen",{"package.json":saved});
+    assert.deepEqual(read(),saved);
+    choose("rifle");
+    const split={"source.json":header};
+    for(const [id,fields] of Object.entries(definitions))
+        split["examples/renamed_"+id+"/definition.json"]={id,...fields};
+    await importFiles("reopenFolder",split);
+    assert.deepEqual(read(),saved);
+    console.log("PASS split preset library and independent flat and split mod imports");
+})().catch(error=>{console.error(error);process.exitCode=1});

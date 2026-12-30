@@ -1,5 +1,7 @@
 # The Open Project architecture
 
+[Current implementation review](REVIEW_2026_12_30.md) · [Public source standard](../CONTENT_STANDARD.md) · [Build and compatibility checks](../results/content-layout.md)
+
 [Current requirements](../MASTER_DESIGN.md) · [Delivery and acceptance](../ROADMAP.md) · [Planned files and existing counterparts](LAYOUT.md)
 
 ## Earlier proposal · R001

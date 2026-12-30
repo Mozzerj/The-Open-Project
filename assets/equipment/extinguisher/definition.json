@@ -1,0 +1,8 @@
+{
+  "id": "extinguisher",
+  "kind": "item",
+  "name": "Fire extinguisher",
+  "grams": 2300,
+  "volume_dl": 16,
+  "service_tools": "extinguisher"
+}

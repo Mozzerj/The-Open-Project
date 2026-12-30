@@ -1,0 +1,9 @@
+{
+  "id": "north_uniform",
+  "preset": "core.uniform",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "jacket",
+  "covers": "basetop",
+  "preview_rgb": 5858634
+}

@@ -2,8 +2,12 @@
 
 ## Play
 
-Extract the entire ZIP to a writable folder on Windows x64 with a Vulkan driver.
-Open TheOpenProject.exe. Choose Play, select a mission and press Enter or click.
+Extract the entire ZIP to a writable folder on Windows x64 with a Vulkan 1.3
+driver. Open `TheOpenProject.exe`. Choose Play, select a mission and press
+Enter or click. The ZIP includes the browser-based `Creator.html`, mission
+templates and two guides, `README.md` (this file) and
+[CONTENT_STANDARD.md](CONTENT_STANDARD.md). Other links to source files,
+build tools and design documents refer to the source repository.
 Esc closes inventory first. Otherwise Esc offers to return to the menu.
 The menu saves display, scope, mute, performance and content profile options
 in profile.ini next to the player. The base game works offline. Select Play → Meridia / Free Roam. Content remembers individually disabled manifest
@@ -219,7 +223,13 @@ one-metre cube, a 1.8 m marker and two wall heights. On the right are
 eight 18 cm rises and a bank with two ramps. F2 toggles local free flight.
 F3 toggles telemetry. The mission starts at noon with a fixed clock.
 
-For a separate range, create `Mods/MyRange/package.json` and restart.
+The base profile also includes the [body comparison](../assets/studies/body_study/README.md)
+and [head studies](../assets/studies/head_study/README.md). Select **Sandbox - Body
+comparison**, **Sandbox - Unmasked head** or **Sandbox - Faces and headwear**
+directly in Play. No separate installation is needed.
+
+For a separate range, create `Mods/MyRange/package.json` beside the game,
+select **Content → With mods** and choose **Reload packages**.
 
 ```json
 {
@@ -244,9 +254,10 @@ solid flag, material and surface. See `assets/Packages/sandbox/package.json`.
 
 ## Flares, sparks and tracers
 
-Copy the entire `Templates/NightSignals` folder into `Missions/NightSignals` beside the game executable and restart. Select **Meridia night signals**. Look slightly up from spawn. A red signal rises at 3 seconds, the illumination flare appears at 9 seconds and an aircraft pair crosses the sky around 16 seconds. Restart the mission to replay. Remove or disable the copied package to remove the example. The normal Meridia mission stays unchanged.
+Copy the entire `Templates/NightSignals` folder into `Missions/NightSignals` beside the game executable. Select **Content → With mods → Reload packages**. In Play, choose **Meridia night signals**. Look slightly up from spawn. A red signal rises at 3 seconds, the illumination flare appears at 9 seconds and an aircraft pair crosses the sky around 16 seconds. Restart the mission to replay. Remove or disable the copied package to remove the example. The normal Meridia mission stays unchanged.
 
-Use the Creator or edit a package manifest in your own folder. The shipped definitions and the example use the same public catalogue as mods. Inherit a preset, change individual fields and give the new definition a package-qualified reference. Declare the packages you use in `requires`. An empty mission flare link removes a launch inherited from another preset.
+Use Creator or edit the source files in your own folder. For split sources
+see [building a package](#building-a-package). The shipped definitions and the example use the same public catalogue as mods. Inherit a preset, change individual fields and give the new definition a package-qualified reference. Declare the packages you use in `requires`. An empty mission flare link removes a launch inherited from another preset.
 
 | Parent | Connect your derived definition |
 | --- | --- |
@@ -281,21 +292,72 @@ The roles are `steel`, `aluminium`, `painted`, `concrete`, `brick`, `plaster`, `
 
 ## Bundled packages
 
-Build.bat prepares both build/Game and the portable archive. Put ready
-official packages in assets/Packages/<name>/package.json with their resources.
-For terrain that needs baking use docs/authoring/<name>/ with package.json,
-design.json, shore.png and ground.json instead. The survey resource
-path supplies the output .map filename. The build caches terrain in build/terrain
-by source and tool content. Manifest edits are copied on each build. Missing
-NumPy, SciPy or Pillow wheels require pip and internet access on the build
-machine on first bake. No build tools ship with the player.
+`Build.bat` prepares `build/Game` and the portable `build/TheOpenProject.zip`.
+Both use the same staged assets as the [Windows diagnostics](WINDOWS.md#developer-diagnostics).
+The base profile includes these packages.
 
-The game and server discover bundled packages next to the base manifest in
-Packages using the same loader and validation as Mods. The build replaces
-build/Game/assets/Packages. Keep personal content in Mods and Missions.
-If an older preview in either folder has a bundled package ID, the bundled
-version wins. Give a custom fork its own ID and update its references.
-Rebuild all LAN peers together.
+| ID | Source under the repository root | Installed content |
+| --- | --- | --- |
+| `core` | `assets/` | Shared definitions, Creator presets and the Winter Ambush background |
+| `bothnia` | `assets/maps/bothnia` | Meridia / Free Roam, Meridia / Rescue Flight and the default Winter Convoy background |
+| `skarv` | `assets/maps/skarv` | Skarv / Alpine Survey |
+| `fjell` | `assets/maps/fjell` | Survey and world for use by missions, without a separate Play entry |
+| `sandbox` | `assets/maps/sandbox` | Sandbox, infantry and AI test missions, including Team Deathmatch |
+| `body_study`, `head_study` | `assets/studies/body_study`, `assets/studies/head_study` | Three character previews using Sandbox |
+
+The game stages `core` at `assets/package.json`. It keeps `core.grid` (Test range)
+and `core.island` (Koivu) as inheritance presets, removes the range script and
+points `core.survey` at the compiled Bothnia map. Use a playable mission ID
+such as `bothnia.explore` when starting a server.
+
+The six bundled packages alongside `core` install as
+`assets/Packages/<folder>`. The two templates in `assets/templates` install
+under `Templates/Outpost` and `Templates/NightSignals`. Copy a template into
+`Missions` to activate an example. Staging runs
+`Server.exe --prepare-navigation` to build navigation for enabled missions.
+That build command also validates the player catalogue, including background
+missions and models, without opening a window. Check rendered scenes and
+artwork separately in the player.
+
+**Custom content.** Place personal packages in `Mods` or `Missions` next to
+the executable. The build replaces `build/Game/assets/Packages`. The player
+loads bundled packages in both profiles and reads the two personal folders
+when **With mods** is selected. Both use the same catalogue. If a local
+preview duplicates an ID from `assets/Packages`, the bundled version wins.
+Give a fork its own ID and update qualified references. Keep matching
+content on all LAN peers.
+
+## Building a package
+
+Choose a source format for each package. Both produce the same runtime
+manifest. The [content organisation guide](CONTENT_STANDARD.md) describes
+the folders and the distinction between source and installed files.
+
+- **Single manifest.** A small mod can still use a hand-written `package.json`
+  and local resources. Existing packages and Creator exports work without a
+  conversion step. The JSON examples below show this format.
+- **Split source.** Official packages use `source.json` for package metadata
+  and one `<category>/<key>/definition.json` per definition. Each definition
+  carries its own `id`. For example, the [ball round](../assets/ammunition/ball/definition.json)
+  has local ID `ball` under package `core`. Other definitions refer to it
+  as `core.ball`. In a split package the checked-in
+  `package.json` is a generated export retained for compatibility with package
+  locks. Make changes in the source files and regenerate the export as
+  described in the guide. Never edit that generated manifest by hand.
+
+Run the public compiler from the repository root. Use separate source and
+output directories. Supply an independent cache for each terrain source.
+
+```powershell
+python tools/build_package.py MySource build/export/MyPackage
+python tools/build_package.py assets/maps/skarv build/export/skarv --cache build/terrain/skarv
+```
+
+The second command builds the stock survey for inspection. To install a fork,
+first give it a distinct ID and update all of its own qualified references.
+Build into a fresh output directory and put the resulting package under
+`Mods` or `Missions`. Leave the authoring tree and cache outside the game.
+Check the output includes each resource required by your mission.
 
 ## Create your first mod
 
@@ -306,7 +368,7 @@ Rebuild all LAN peers together.
    Keep only one file per package ID. When updating a file replace the old copy.
 4. Select Content, switch the base profile to With mods and use Reload packages
    after later edits. Go to Play and choose Patrol helmet. Check the head slot
-   in inventory. The original Test range mission keeps the original helmet.
+   in inventory. The inherited `core.helmet` preset stays unchanged.
 5. Switch back to Base game for an unmodified session. If a mod fails at
    startup the player identifies the error and falls back to the base profile.
 
@@ -338,7 +400,7 @@ exact dependency version and one preset parent per definition.
 }
 ```
 
-Use assets/package.json as the reference. A mission selects a world, a kit,
+Use the installed `assets/package.json` as a reference. A mission selects a world, a kit,
 an initial hour and a time rate in game hours per real second. Worlds choose
 an existing layout, resources, seed, vegetation and compatible vehicles.
 Box parts add visible solid geometry in metres with centre x, y, z, half
@@ -393,9 +455,10 @@ the named station anchors, hull collision boxes, engine and final drive.
 Wheel mounts link to the drive. The drive sets shared tyre dimensions,
 pressures, brake torque and low range. Keep the visual model in sync.
 The carrier's four panel definitions are mirrored across the centreline.
-Angles are in radians. Run a mission and inspect Traction.csv in the player
-folder for RPM, remaining litres and engine temperature. Jolt calculates
-actual engine speed under load. Temperature currently has no damage effect.
+Angles are in radians. For vehicle measurements use the
+[driving benchmark](WINDOWS.md#automatic-benchmark) and inspect `Traction.csv`
+in the repository root. Ordinary play leaves diagnostic recording off.
+Temperature currently has no damage effect.
 
 Open Creator and choose a GLB or a glTF with its adjacent binary buffers.
 Drag to orbit and scroll to zoom. Select a named mesh to inspect material
@@ -434,7 +497,7 @@ optional y, yaw in radians and an issue number from 0 to 255. The mission
 casualty switch filters casualty entries. Reuse an issue number for the
 same starting kit. Every character receives independent item instances.
 For example, add these definitions to a package named demo requiring core
-version 1 to place another guard in the test range.
+version 1 to place another guard in a mission derived from the range preset.
 
 ```json
 {
@@ -487,8 +550,8 @@ range. Include a mission derived from core.grid with world set to north.zone.
 }
 ```
 
-Koivu exposes its road bends, channel width, rut and ditch depths through
-island_world. The stand controls scale range and sapling frequency. The
+The Koivu authoring preset exposes road bends, channel width, rut and
+ditch depths through `core.island_world`. The stand controls scale range and sapling frequency. The
 environment wetness value is initial saturation input in the range 0–1.
 Audio rolloff, air absorption, particle size and opacity, inventory labels
 and colours live in their respective presets.
@@ -496,9 +559,10 @@ and colours live in their respective presets.
 ## Standalone replacements
 
 The authoring object maps shortcuts and Creator examples to qualified
-definitions. The diagnostic launcher uses default and benchmark. Creator
-reads the selected package ID and version and writes those dependencies
-into every export. Use Load standalone presets to choose a replacement
+definitions. The Windows diagnostic launcher selects `bothnia.explore` or
+`bothnia.flight` through `assets/collection.json`. Creator reads the selected
+package ID and version for preset exports. Sandbox previews depend on
+`sandbox` version 1. Use Load standalone presets to choose a replacement
 manifest with matching authoring keys. This changes the editor source only.
 A derived preset may inherit another package's references without declaring
 all of its dependencies. Any field you override must reference your own
@@ -510,7 +574,7 @@ The portable build includes the JavaScript interpreter. You only need a
 text editor. You can use a package entirely without scripts.
 
 1. Copy the whole `Templates/Outpost` folder to `Missions/Outpost`.
-   In a source checkout the template lives in `tools/templates/Outpost`.
+   In a source checkout, build `assets/templates/Outpost` with the [package compiler](#building-a-package).
 2. Open Content. Select the profile with mods enabled and reload packages.
    Select Play and then Outpost. Only enable packages from sources you trust.
 3. Open inventory to see the objective in the footer. Score 20 points on
@@ -756,7 +820,7 @@ There is no account authentication, public listing or content transfer.
 Set `network_slots` to a space-separated string of existing roster IDs,
 for example `"1 2"`. The authority grants one unclaimed ID per connection.
 Use `network_roster` for a separate roster used only during multiplayer.
-Koivu demonstrates this. The connection checks authored records and the
+Meridia / Free Roam inherits this from `core.island`. The connection checks authored records and the
 selected script. Use identical asset files as well. Build hosts and guests from the same revision.
 LAN protocol 15 requires matching builds. Rebuild the server and all clients together.
 
@@ -813,8 +877,10 @@ first placement. Measure performance with your actual content.
 
 ## Streaming worlds
 
-Use an island world preset in the normal package registry. The stock
-`assets/package.json` and `assets/maps/meridia.map` are working examples.
+Use an island world preset in the normal package registry. In the installed
+game, inspect `assets/Packages/bothnia/package.json` and `bothnia.map` in
+the same directory. The [Bothnia source](../assets/maps/bothnia) contains the
+editable inputs.
 A mod may replace the whole relief without compiling C++ or supplying a
 model. For example, save this as `Mods/North/package.json`.
 
@@ -890,7 +956,7 @@ height_grid 3
 ### Populating a benchmark world
 
 In a World 2 survey, use the following optional rows after the site records.
-The [shipped survey](../assets/maps/meridia.map) is a worked example.
+The [legacy survey](../assets/maps/meridia.map) in the source checkout is a worked example. The portable build excludes it.
 A mod references its own survey resource in its world definition, just
 like the stock world. No external generator or additional executable is needed.
 
@@ -921,8 +987,8 @@ flight over_grove 800 200 1600 200 90 240
   outside the pinned central kilometre and its 24 m placement margin.
 * `flight` specifies a lowercase label (letters, digits, underscores),
   start and end X/Z in survey coordinates, altitude above ground or sea
-  (5–5000 m) and sample count (2–5000). The diagnostic benchmark reads the
-  selected benchmark mission's world. Ordinary gameplay ignores the routes.
+  (5–5000 m) and sample count (2–5000). Ordinary gameplay ignores these
+  routes. The current Windows driving benchmark generates its own crossings.
 
 These are simple benchmark presets. Building shapes, roof colours, road
 grading and placement algorithms live in the engine. Static bounds remain
@@ -962,15 +1028,15 @@ The cover selects the atlas slot. Wetness darkens soft ground and changes
 bearing strength and traction. The habitat bake can use soil codes as its starting labels.
 Older surveys retain their original material paths.
 
-For the complete example see docs/authoring/bothnia/ground.json and
-tools/terrain/materials.py in the source repository. Only the resulting
-map and package.json go in Mods/Bothnia. Run the compiler offline. Playing
-a compiled map requires no Python or GIS installation.
+For the complete example see `assets/maps/bothnia/ground.json` and
+`tools/terrain/materials.py` in the source repository. Build a separate map
+using the [shared compiler](#world-editor-and-shared-map-build) and a unique
+package ID. Playing a compiled map requires no Python or GIS installation.
 
 ## Seasonal environments
 
 Mission authors can inherit an environment and add a Gregorian start date.
-See the [working example](authoring/bothnia/package.json). Its survey and
+See the [working example](../assets/maps/bothnia/package.json). Its survey and
 ground come from [the material bake](results/meridia-phase-d.md). Other
 missions can reuse the environment without copying the survey.
 
@@ -995,11 +1061,11 @@ missions can reuse the environment without copying the survey.
 
 The portable player uses the same package fields as mods. A mission with
 `preset_only` set to true can be inherited without getting its own Play entry.
-That flag applies only to its declaring definition. [tools/portable.json](../tools/portable.json)
+That flag applies only to its declaring definition. [assets/collection.json](../assets/collection.json)
 selects which developer missions are templates in release builds and which
 diagnostic resources to remove or replace. Keep the game closed during a build.
 
-For editable roads use [routes.json](authoring/bothnia/routes.json) with the
+For editable roads use [routes.json](../assets/maps/bothnia/routes.json) with the
 matching kilometre polylines in design.json. Share exact coordinates at
 junctions. Search offsets use 16 m increments. Grade and crossfall are
 rise/run. Width means full running surface. Shoulder, blending, ditch
@@ -1025,9 +1091,10 @@ Omit it or use zero for pneumatic tyres. Character fields `body_kg`,
 
 ## World editor and shared map build
 
-Open Creator.html → World editor. Choose the source directory containing
-design.json and package.json. The [Bothnia](authoring/bothnia) coast uses
-shore.png. The [Skarv](authoring/skarv) inland map uses geological guides
+Open Creator.html → World editor. Choose the folder with `design.json`,
+`ground.json` and either `source.json` or the single-file `package.json`.
+If both manifests exist, the editor reads the split source. The [Bothnia](../assets/maps/bothnia) coast uses
+shore.png. The [Skarv](../assets/maps/skarv) inland map uses geological guides
 and an optional relief.jpg. Bundled maps and mods use the same editor.
 
 - Select a layer or ridge, or choose New. Click to add points, drag a handle
@@ -1051,13 +1118,25 @@ and an optional relief.jpg. Bundled maps and mods use the same editor.
   grid header. It cannot date a matching older build. Reopen the new .map
   after rebuilding.
 
-Build.bat bakes core sources automatically. To compile a separate mod source
-using Python with NumPy, SciPy and Pillow, use three separate directories.
-Give the copied package its own ID and update references before installing it.
+`Build.bat` bakes core sources automatically and caches them under
+`build/terrain/<folder>`. The first bake may fetch NumPy, SciPy and Pillow
+with pip. For a mod, run the same compiler from a source checkout with
+these Python packages installed. Keep source, output and cache separate.
+Give the copied package its own ID and update qualified references before
+installing it. Use a fresh output directory when checking what will ship.
 
 ```sh
-python tools/terrain/build_world.py MySource out/Mods/MyIsland build/cache/MyIsland
+python tools/build_package.py MySource out/Mods/MyIsland --cache build/cache/MyIsland
 ```
+
+**Check the output before installing.** A baked map includes `package.json`,
+the `.map` named by `definitions.survey.path` and local resources declared
+by the package, including mission scripts. For a split map, set the survey
+filename in [resources/survey/definition.json](../assets/maps/skarv/resources/survey/definition.json). Keep each script in the source at
+the relative path declared by its resource. Check that an entry point such
+as `scripts/main.js` and each module are present in the exported folder.
+Install the finished mod under `Mods/MyIsland` beside the player, enable
+**With mods**, reload packages and test the mission.
 
 Keep a separate cache per map. A road, material or habitat edit reuses the
 watershed. A changed elevation or erosion region invalidates it. Keep the
@@ -1084,8 +1163,8 @@ Existing design.json routes remain additive. Avoid duplicating them in layers.
 
 ## Regional vegetation and terrain
 
-Use [Bothnia](authoring/bothnia/package.json) as a working package example.
-The shared terrain exporter reads optional [habitats.json](authoring/bothnia/habitats.json)
+Use [Bothnia](../assets/maps/bothnia/package.json) as a working package example.
+The shared terrain exporter reads optional [habitats.json](../assets/maps/bothnia/habitats.json)
 beside ground.json. Map soil letters to habitat letters under `soil`.
 The `plots` lists give centre X, centre Z, width and depth in kilometres
 from the survey corner, then rotation in degrees and habitat letter.
@@ -1137,7 +1216,7 @@ Use small depths. These offsets move texture samples and have no collision thick
 
 ## Shore and wetland settings
 
-The [island example](authoring/bothnia/design.json) uses optional headlands
+The [island example](../assets/maps/bothnia/design.json) uses optional headlands
 with width_m, height_m and bias to control rock relief along the coast.
 The focus is the coordinate origin. It no longer requires a height patch.
 The public terrain compiler also accepts these optional habitat settings.
@@ -1151,7 +1230,7 @@ The public terrain compiler also accepts these optional habitat settings.
   with min_open and max_open in [0,1], or slope with min_grade and max_grade
   as rise over run. Later matching entries win. Map the resulting soil
   codes to habitat letters as usual. Plots and runway exclusions follow.
-* In package.json habitat definitions, cluster, saplings, shrubs, litter
+* In habitat definitions, cluster, saplings, shrubs, litter
   and reeds are fractions in [0,1]. stone_scale runs from 0.1 to 3.
   hummock_m controls physical relief up to 0.6 m with spacing_m from
   3 to 30 m. Set all four of stocking, grass, rocks and wood to zero to
@@ -1165,8 +1244,7 @@ For a standalone export from the repository root, use a fresh output
 directory outside the game installation to avoid an ID collision.
 
 ```powershell
-python tools/terrain/author.py docs/authoring/bothnia out/survey
-python tools/terrain/materials.py docs/authoring/bothnia out/survey out/Mods/Bothnia
+python tools/build_package.py assets/maps/bothnia out/Bothnia --cache build/cache/Bothnia
 ```
 
 The optional World 2 environment_grid follows habitat_grid and has the same
@@ -1195,7 +1273,13 @@ Slots default to disabled unless inherited. The interval accepts 1–86400 simul
 
 From Play, **C** cycles standard play and slots 1–9. **Enter** starts or resumes solo. **H** hosts with separate network slots. **F11** requests a save. Clean shutdown saves again. **B** arms a copy on the next launch into the following slot, wrapping from 9 to 1. An existing destination is refused. Preview and guests have no campaign writer.
 
-For a dedicated host use `Server core.grid first`. After shutdown, `Server core.grid first branch` creates an independent copy and exits. Use `Server core.grid branch` to play the copy. Slot names use lowercase identifiers up to 32 characters. Keep the entire campaign directory and its exact packages. Only open trusted local saves. See [limits and rollback](results/m07.md).
+For a dedicated campaign, run `.\Server.exe bothnia.explore first` from
+PowerShell in the game folder. After shutdown, run
+`.\Server.exe bothnia.explore first branch` to create an independent copy
+and exit. Run `.\Server.exe bothnia.explore branch` to host the copy.
+Slot names use lowercase identifiers up to 32 characters. Keep the entire
+campaign directory and its exact packages. Only open trusted local saves.
+See [limits and rollback](results/m07.md).
 
 Register callbacks when the module loads. Use named timers in campaign missions. Keep mutable state in mission values and pass JSON data to scheduled handlers. Top-level registration runs on load. The start event runs once.
 
@@ -1208,7 +1292,7 @@ The same argument form works with `mission.every`. Anonymous timers cannot resum
 
 ## Winter forests and road margins
 
-Use [Bothnia 15](authoring/bothnia/package.json) as a working example. Editing
+Use [Bothnia's woods](../assets/maps/bothnia/vegetation/woods/definition.json) as a working example. Editing
 the vegetation preset changes growth without editing the baked survey. Separate
 seeds protect established trees when changing infill. Every generated stem
 uses the same solid placement in the simulation and both renderers. Setting
@@ -1238,11 +1322,11 @@ accepts 0–0.6 and defaults to 0.26 when omitted. At 0.088 m depth and
 0.43 the nominal ridge rises 37.8 mm. The compiler appends the ratio
 to `route_wear` only when supplied. A zero ratio suppresses this ridge.
 The same bed feeds contacts and rendering. Bake again after editing
-[route profiles](authoring/bothnia/routes.json).
+[route profiles](../assets/maps/bothnia/routes.json).
 
 ### Surface settings
 
-Use the same [package](authoring/bothnia/package.json) fields for a world supplied by a mod.
+Use the same [package](../assets/maps/bothnia/package.json) fields for a world supplied by a mod.
 The environment owns the physical rule. The other settings affect presentation only.
 
 | Owner | Setting | Range and default | Purpose |
@@ -1259,7 +1343,7 @@ The environment owns the physical rule. The other settings affect presentation o
 | World | grass_sway | 0–2, default 1 | Response to the local wind, with 0 for still plants |
 | Habitat | tuft_scale | 0.25–1.75, default 1 | Size of off-road tufts and fronds, and height of sparse grass |
 
-See [Skarv's package](authoring/skarv/package.json). Its field uses
+See [Skarv's habitat definitions](../assets/maps/skarv/habitats). Its field uses
 `tuft_scale` 1.32, fen 1.22, taiga 1.04 and ridge 0.82. Set this on the
 habitat or inherit it from a preset. Use `clumps` and `grass` to change
 density independently. Road margins keep their own size rule. The world's
@@ -1282,7 +1366,7 @@ its height falloff along each ray. Both projections see the same air.
 This does not change page range, sensing, projectile travel or collisions.
 Omission keeps the clear visibility setting.
 
-Add the following five fields together to a [route preset](authoring/bothnia/routes.json).
+Add the following five fields together to a [route preset](../assets/maps/bothnia/routes.json).
 Distances start at the edge of the road surface. Each preset has its own mix.
 
 | Field | Constraint | Use |
@@ -1307,7 +1391,7 @@ Omit the trio to keep the previous profile.
 Use a snow hold below 1 for the road treatment. Snow depth follows the
 current climate and local compression. The slush control changes
 presentation only. This does not shift the surveyed road or clear more
-trees. Rebuild the map after editing [routes.json](authoring/bothnia/routes.json).
+trees. Rebuild the map after editing [routes.json](../assets/maps/bothnia/routes.json).
 Bothnia 15 leaves the optional edge trio off all roads. Use `snow_hold`
 of 1 to inherit surrounding snow. With a worn route you can also set
 `rut_snow_hold` (0–1) to reduce retention only in existing wheel grooves.
@@ -1317,7 +1401,7 @@ With no wheel setting only fresh traffic disturbs the inherited snow.
 The forestry track example uses 0.105, local roads 0.16 and maintained
 tracks 0.22. The underlying materials still apply when the snow melts.
 
-In [habitats.json](authoring/bothnia/habitats.json), the
+In [habitats.json](../assets/maps/bothnia/habitats.json), the
 optional `snow_hold` object maps habitat letters to loose depth multipliers
 from 0.05 to 2. Unspecified habitats use 1. The writer emits one
 `snow_hold A 0.72` style record per entry. Rebuild the map when changing
@@ -1489,8 +1573,8 @@ example for Mods/Lake/package.json.
 }
 ```
 
-The [Skarv manifest](authoring/skarv/package.json) demonstrates the same
-link. The profile is resolved when the session starts. Altitudes use
+The [Skarv winter environment](../assets/maps/skarv/environments/winter/definition.json)
+links to the [lake weather profile](../assets/maps/skarv/volume_profiles/lake_weather/definition.json). The profile is resolved when the session starts. Altitudes use
 world Y in metres. Values apply to every player and to the authority.
 
 | Profile fields | Meaning and accepted range |
@@ -1513,7 +1597,7 @@ Storm fronts still influence the existing air visibility at the observer.
 
 ## Smoke and fire
 
-See [NightSignals](../tools/templates/NightSignals/package.json) for timed sources on Meridia. Follow the [mission installation steps](#flares-sparks-and-tracers). Watch beside the vehicle for fire after about a second and a smoke screen after six seconds. Existing missions need no new map or launcher mode.
+See [NightSignals](../assets/templates/NightSignals/package.json) for timed sources on Meridia. Follow the [mission installation steps](#flares-sparks-and-tracers). Watch beside the vehicle for fire after about a second and a smoke screen after six seconds. Existing missions need no new map or launcher mode.
 
 In Creator choose a preset below, edit its fields and export. Each uses an inherited effects definition and a mission referencing it. A mission may override any number of bindings together. Use `atmosphere: false` on its effects record to disable local emissions independently of weather. Legacy records without this switch keep local emissions inactive.
 
@@ -1801,7 +1885,7 @@ inventory, 4 for vehicle, 8 for free camera and 16 for emergency release.
 Use a stable package and record ID. These records bind registered operations.
 Adding a completely new operation still requires an engine handler.
 
-For a worked mod example, see [Sandbox](authoring/sandbox/package.json).
+For a worked mod example, see [Sandbox](../assets/maps/sandbox/package.json).
 
 - Inherit core.rifle. Set feeding to magazine, belt, internal, tube or single.
   Set modes to a space-separated subset of semi, burst and auto. Burst needs
@@ -1857,8 +1941,9 @@ More specific assignments override earlier ones in this order.
 3. perception.group.7 for members assigned group 7 via group.2 (actor ID 2)
 4. perception.actor.2
 
-A perception record links six sense definitions by stage. See the editable
-defaults at the start of assets/package.json. Each stage accepts response
+A perception record links six sense definitions by stage. See
+[the human senses definition](../assets/perception/human_senses/definition.json)
+in the source tree and [build a package](#building-a-package) to test changes. Each stage accepts response
 linear, soft or strict. An optional curve of 2–256 space-separated values
 between zero and one starts at zero and overrides that response. The runtime
 interpolates the table at evenly spaced inputs. Units are metres, seconds,
@@ -2089,8 +2174,8 @@ roster ID or a missing capability raises a script error.
 
 ## C13 individual reinforcements
 
-See [the sandbox package](authoring/sandbox/package.json) and its
-[patrol script](authoring/sandbox/deathmatch.js). The same package can be
+See [the Sandbox deathmatch mission](../assets/maps/sandbox/missions/deathmatch/definition.json) and its
+[patrol script](../assets/maps/sandbox/deathmatch.js). The same package can be
 staged by the build or loaded from Mods. Copy the mission under a new ID
 and reference your own world, roster, equipment, decision profile and
 script. There is no check for a specific mission ID in the simulation.
@@ -2130,12 +2215,11 @@ to 16 entries per side. The give_up action defaults to a long K press.
 
 ### Mountain surveys and manual sculpting
 
-Copy [Fjell](authoring/fjell) to a new source folder. Rename the package ID,
+Copy [Fjell](../assets/maps/fjell) to a new source folder. Rename the package ID,
 survey path and world reference together. Keep the resource key `survey`.
-The public build command is
-`python tools/terrain/build_world.py SOURCE OUTPUT CACHE` with three separate
-directories. Use the output as a package in Mods. Official sources in
-docs/authoring go through this same command during the normal build.
+Run `python tools/build_package.py SOURCE OUTPUT --cache CACHE` with three
+separate directories. Install the export under `Mods`. The normal build uses
+the same compiler for the map sources in `assets/maps`.
 A mission can reference `fjell.world` or the equivalent ID from a mod.
 
 Open Creator.html → World editor and choose the source directory. The optional
@@ -2181,7 +2265,7 @@ at extreme elevations. The old 10 km elevation ceiling does not apply.
 
 ### Historical erosion
 
-Copy [erosion.json](authoring/fjell/erosion.json) alongside a geological
+Copy [erosion.json](../assets/maps/fjell/erosion.json) alongside a geological
 design. Version 1 runs after geological painting and signed height edits.
 Omit the file for the unweathered survey. Set any of ice, water or
 weathering to JSON null to skip it. Keep talus_deg keyed by every rock
@@ -2195,7 +2279,7 @@ preset. No extra runtime module or map ID registration is needed.
   Optional `quarry_m` controls additional vertical cutting in metres along
   sloping banks inside a glacial trough. The effect increases with ice motion,
   thickness, concavity and bed erodibility. Start at 0 (the default), then
-  try [Skarv's 18 m](authoring/skarv/erosion.json). Check road cuts and
+  try [Skarv's 18 m](../assets/maps/skarv/erosion.json). Check road cuts and
   lake outlets after baking. Steep banks can become steeper as a trough widens.
   till_fraction retains 0–1 of the debris before slope and motion losses.
 - Water combines relative rain and melt inputs. Set both to zero to suppress
@@ -2225,8 +2309,8 @@ terrain and test with a fresh mission before using old saves.
 ### Cliff formations
 
 Copy [the historical formations fixture](../tools/terrain/fixtures/formations.json) into a geological
-map source folder. Use the same build_world.py command as for historical
-erosion. The compiler reads the final bed and rock survey. Loose material
+map source folder. Use the same `tools/build_package.py` command as for
+historical erosion. The compiler reads the final bed and rock survey. Loose material
 from erosion.json is optional. Omit formations.json for a bare surface.
 Matching geology names are required. The order in design.json determines
 material IDs. Rebuild and version a changed map before distribution.
@@ -2268,12 +2352,12 @@ For regional refinement use regional_bed and the refinement object in the exampl
 The grade pair selects 4 m and 2 m detail by rise over run. Set passes for
 erosion and transport for sediment movement. Set cut_m and quantum_m in metres.
 Shelter and snow_breakup control local retention. Use automatic.connected and
-sustain_m in [cliff.json](authoring/fjell/cliff.json) to trace sustained faces.
+sustain_m in [cliff.json](../assets/maps/fjell/cliff.json) to trace sustained faces.
 Vary the seed in fractures for reproducible variation. Rebuild after edits.
 The packed World 2B recipe has a 256 MiB relief payload budget. Raise grade
 thresholds to reduce coverage if exceeded. Older World 2 maps remain readable.
 
-See [Fjell's editable example](authoring/fjell/strata.json). Add a version 1
+See [Fjell's editable example](../assets/maps/fjell/strata.json). Add a version 1
 strata.json in a geological world. The older formations.json is optional. The ordinary
 world build tracks the recipe, local mesh and optional JPG or PNG. Keep
 both filenames in this folder. Removing the recipe restores the ordinary
@@ -2304,7 +2388,7 @@ records require a reader with local bed support. Older maps need no edits.
 
 ### Fractured bedrock and terrain detail
 
-[Fjell v5](authoring/fjell/strata.json) demonstrates the optional fractures
+[Fjell v5](../assets/maps/fjell/strata.json) demonstrates the optional fractures
 object. It operates inside the existing local erosion mask. Omit it for
 the earlier erosion and transfer model.
 
@@ -2331,7 +2415,7 @@ No changes to mission scripts, camera settings or terrain_error_px are needed.
 
 ### Single fault face
 
-Copy [cliff.json](authoring/fjell/cliff.json) alongside strata.json and
+Copy [cliff.json](../assets/maps/fjell/cliff.json) alongside strata.json and
 formations.json in a plain geological survey. Run the usual map build.
 The same compiler and World 2 reader serve bundled and community maps.
 Omit cliff.json to keep the previous bed. This trial supports one solid
@@ -2363,9 +2447,9 @@ an uninterrupted face. Habitat and live traffic terrain are outside this trial.
 ### Connected cliff and seasonal terrain
 
 The single-page recipe above remains version 1. Copy the source files in
-[the Fjell example](authoring/fjell) into a World 2 authoring package and
-adjust the identifiers and survey coordinates. The same build_world.py
-compiler handles the bundled and community forms. Keep the version 2
+[the Fjell example](../assets/maps/fjell) into a World 2 authoring package and
+adjust the identifiers and survey coordinates. The same package compiler
+handles the bundled and community forms. Keep the version 2
 cliff inside a fully weighted, unprotected part of the local rock survey.
 
 * In cliff.json, toe_m is the low corner in survey metres. The corridor
@@ -2397,7 +2481,7 @@ cliff inside a fully weighted, unprotected part of the local rock survey.
 ### Jointed rock and scanned materials
 
 Fjell v8 uses two optional, independent additions. The
-[example](authoring/fjell) is compiled with the public World 2 tools.
+[example](../assets/maps/fjell) is compiled with the public World 2 tools.
 Existing version 2 corridors without joints retain the previous chart.
 
 * In cliff.json, joints.lean controls fault inclination and warp_m bends
@@ -2544,7 +2628,7 @@ Omitting it preserves older ridge behaviour. All generation runs offline.
   between the fitted height and the sampled ground in metres at each station.
   A failed fit reports the section and position. Move the guide, change the
   corridor or adjust the limit. The check does not cover the entire road width.
-- [Skarv](authoring/skarv) includes a printable atlas recipe. Optional atlas.json
+- [Skarv](../assets/maps/skarv) includes a printable atlas recipe. Optional atlas.json
   version 1 sets title, subtitle, interval_m and labels. Each label has a name,
   a kind (peak, pass, place, valley or lake) and at [east, south] in kilometres.
   The atlas tool needs the current build cache and reads fitted route spans.
@@ -2552,7 +2636,7 @@ Omitting it preserves older ridge behaviour. All generation runs offline.
 
 ## Valley authoring with regional habitats
 
-[Skarv](authoring/skarv) is a complete source example. Keep the source
+[Skarv](../assets/maps/skarv) is a complete source example. Keep the source
 directory together, including its six [credited images](../assets/README.md).
 Use **Creator → World editor → Open map source**. In **Terrain processes**,
 choose the file and expand the section. Apply records one reversible change.
@@ -2591,7 +2675,7 @@ external editor for those and the world definition.
 For an independent build, run the following from the repository root.
 
 ```sh
-python tools/terrain/build_world.py docs/authoring/skarv build/mods/skarv build/cache/skarv
+python tools/build_package.py assets/maps/skarv build/export/skarv --cache build/terrain/skarv
 ```
 
 For a separate mod, change the package ID, all its qualified references

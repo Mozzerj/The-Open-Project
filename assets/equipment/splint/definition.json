@@ -1,0 +1,12 @@
+{
+  "id": "splint",
+  "kind": "item",
+  "role": "splint",
+  "treatments": "splint",
+  "name": "Splint",
+  "grams": 125,
+  "volume_dl": 3,
+  "socket": "none",
+  "equipment_only": false,
+  "droppable": true
+}

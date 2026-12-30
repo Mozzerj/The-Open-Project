@@ -1,0 +1,14 @@
+{
+  "id": "mission",
+  "preset": "bothnia.explore",
+  "name": "Meridia night signals",
+  "hour": 21,
+  "hours_per_second": 0,
+  "air.01": "signals.camp",
+  "air.02": "signals.screen",
+  "campaign_slots": false,
+  "flare.01": "signals.signal",
+  "flare.02": "signals.lamp",
+  "flare.03": "signals.hot",
+  "flare.04": "signals.pair"
+}

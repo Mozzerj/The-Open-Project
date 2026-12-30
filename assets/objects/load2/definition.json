@@ -1,0 +1,14 @@
+{
+  "id": "load2",
+  "impact": "rubber",
+  "kind": "object",
+  "kg": 2,
+  "flags": "movable pushable pullable portable graspable droppable throwable",
+  "friction": 0.52,
+  "x": 18.4,
+  "y": 0.11,
+  "z": 17,
+  "hx": 0.18,
+  "hy": 0.11,
+  "hz": 0.105
+}

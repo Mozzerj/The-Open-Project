@@ -2,7 +2,16 @@
 
 A C++20 military sandbox in early development. Explore Meridia in Free Roam, build missions with the public package tools or use the diagnostic range to test equipment, vehicles and injuries. The simulation runs at 100 Hz independently of rendering.
 
-[Progress](docs/PROGRESS.md) · [Performance](docs/PERFORMANCE.md) · [File index](docs/FILES.md) · [Roadmap](docs/ROADMAP.md) · [Master design](docs/MASTER_DESIGN.md) · [Open tasks](docs/TODO.md)
+[Content standard](docs/CONTENT_STANDARD.md) · [Current review](docs/architecture/REVIEW_2026_12_30.md) · [Progress](docs/PROGRESS.md) · [Performance](docs/PERFORMANCE.md) · [File index](docs/FILES.md) · [Roadmap](docs/ROADMAP.md) · [Master design](docs/MASTER_DESIGN.md) · [Open tasks](docs/TODO.md)
+
+## Creating content
+
+Official assets are working examples of the [public format](docs/CONTENT_STANDARD.md).
+Edit the same files and run the same [builder](tools/build_package.py) as a mod author.
+Start with [ball ammunition](assets/ammunition/ball/definition.json), [the rifle](assets/weapons/rifle/definition.json),
+[H-45](assets/vehicles/h45/definition.json), [Skarv](assets/maps/skarv) or
+[Outpost](assets/templates/Outpost). The [collection](assets/collection.json)
+chooses what ships. Keep the generated compatibility manifests with their sources.
 
 ## Development progress
 
@@ -10,17 +19,17 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 **M04 passed both Windows routes.** The [M05 verification record](docs/results/m05.md) covers mission visibility, authorised state changes and recovery. The [M06 spatial review](docs/results/m06.md) compares moving sight lines, doors and crowded areas. [M07 campaigns](docs/results/m07.md) add optional saves and recovery. Keep LAN tests on trusted networks using matching protocol 15 builds.
 
-[All 11 milestones](docs/PROGRESS.md) · [Full-size source tree](docs/tree.svg) · [Folder map](docs/FILES.md) · [Planned layout](docs/architecture/LAYOUT.md) · [Latest handover](docs/HANDOVER.md)
+[All 11 milestones](docs/PROGRESS.md) · [Package source tree](docs/tree.svg) · [Folder map](docs/FILES.md) · [Planned layout](docs/architecture/LAYOUT.md) · [Latest handover](docs/HANDOVER.md)
 
-[![File counts and sizes by repository folder](docs/map.svg)](docs/FILES.md)
+[![Repository overview from authored content to runtime and checks](docs/map.svg)](docs/FILES.md)
 
 ## Start here
 
 | Goal | First step |
 |---|---|
 | Play | Run [Build.bat](Build.bat) on a configured Windows development machine. Open **build/Game/TheOpenProject.exe → Play → Meridia / Free Roam**. |
-| Create a mission | Start with the [Outpost template](tools/templates/Outpost) and [package guide](docs/PACKAGES.md). |
-| Explore the range | Follow the [controls and feature walkthrough](#range-and-build-guide) or [Windows test guide](docs/WINDOWS.md). |
+| Create a mission | Start with the [Outpost template](assets/templates/Outpost) and [package guide](docs/PACKAGES.md). |
+| Explore a flat range | Choose Play → Sandbox. The [Windows test guide](docs/WINDOWS.md) covers the separate Meridia diagnostics. |
 | Test multiplayer | Follow the [trusted LAN setup](docs/PACKAGES.md#trusted-lan-test). |
 | Work on the engine | Read the [project rules](AGENTS.md), [architecture](docs/architecture/README.md), [audit](docs/architecture/AUDIT.md) and [handover](docs/HANDOVER.md). |
 
@@ -37,8 +46,11 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 <details>
 <summary>Expand the build instructions, controls, screenshots and engineering tests</summary>
 
-The Windows diagnostic client starts
-on a flat grid with targets, cover, doors, stairs and crawl spaces. The simulation runs at 100 Hz independently of rendering. Windows uses Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
+The packaged game opens the main menu. Play includes Meridia, Skarv and
+Sandbox. The Windows diagnostic preview opens Meridia. The older grid
+walkthrough below documents development fixtures and historical screenshots.
+The simulation runs at 100 Hz independently of rendering. Windows uses
+Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
 
 Double-click **Build.bat** from the repository root. [Automatic setup](docs/WINDOWS.md)
 reuses installed tools and downloads missing dependencies, including standalone
@@ -57,7 +69,7 @@ bakes the terrain and may fetch NumPy, SciPy and Pillow with pip into the local
 build directory. Unchanged terrain is reused. Players need no Python or
 separate map install. F2 toggles the free camera in this local mission.
 Koivu and Test range remain developer fixtures outside the playable release.
-Mods and Missions can add missions to the same list. Copy the [Outpost template](tools/templates/Outpost) into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [the migration status](docs/MIGRATION.md)
+Mods and Missions can add missions to the same list. Copy the exported Templates/Outpost folder into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [current package checks](docs/results/content-layout.md)
 for supported components and remaining limits.
 
 Run `.\tests\Windows-Test.bat rescue` for the [automated 1080p rescue flight](docs/WINDOWS.md#rescue-flight-benchmark).

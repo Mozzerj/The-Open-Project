@@ -1,5 +1,9 @@
 # Public content migration · 24 December 2026
 
+**Historical implementation record.** For the 30 December migration, read the
+[current standard](CONTENT_STANDARD.md) and [compatibility evidence](results/content-layout.md).
+The helicopter and distribution notes below describe the 24 December build.
+
 Read [the authoring guide](PACKAGES.md) for working examples. The main
 acceptance test is whether a package can replace a definition, start a
 session and change simulation without an edit to the engine. A field

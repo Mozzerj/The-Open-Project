@@ -1,0 +1,16 @@
+{
+  "id": "pkm_round",
+  "projectile_g": 9.6,
+  "preset": "core.ball",
+  "name": "PKM machine gun ball",
+  "grams": 24,
+  "speed_mps": 820,
+  "drag": 0.0007,
+  "flight_ticks": 360,
+  "contacts": 2,
+  "graze": 0.19,
+  "retention": 0.57,
+  "resistance.wood": 5800,
+  "resistance.glass": 3200,
+  "resistance.plastic": 7900
+}

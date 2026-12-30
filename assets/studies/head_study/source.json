@@ -1,0 +1,10 @@
+{
+  "id": "head_study",
+  "version": "2",
+  "requires": {
+    "sandbox": "1"
+  },
+  "include": [
+    "README.md"
+  ]
+}

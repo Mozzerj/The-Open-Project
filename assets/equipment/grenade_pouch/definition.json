@@ -1,0 +1,11 @@
+{
+  "id": "grenade_pouch",
+  "kind": "item",
+  "name": "Grenade pouch",
+  "grams": 90,
+  "volume_dl": 6,
+  "capacity_dl": 5,
+  "access_ticks": 6,
+  "pouch_accepts": "grenade",
+  "pouch_count": 1
+}

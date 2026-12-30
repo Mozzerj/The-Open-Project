@@ -2,8 +2,8 @@
 
 ## What changed
 
-The [Skarv ridge guides](../authoring/skarv/design.json) give the valley
-broader shoulders with gentler flanks. The [historical ice recipe](../authoring/skarv/erosion.json)
+The [Skarv ridge guides](../../assets/maps/skarv/design.json) give the valley
+broader shoulders with gentler flanks. The [historical ice recipe](../../assets/maps/skarv/erosion.json)
 now uses 48 flow steps, an initial depth of 86 m, a 1,040 m snowline and
 18 m of bank quarrying. These controls describe former glaciation. The
 current snow cover can change independently.

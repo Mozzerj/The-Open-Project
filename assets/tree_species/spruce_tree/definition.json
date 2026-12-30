@@ -1,0 +1,7 @@
+{
+  "id": "spruce_tree",
+  "kind": "tree",
+  "height_m": 15,
+  "radius_m": 0.18,
+  "threshold": 0.48
+}

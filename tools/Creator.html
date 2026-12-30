@@ -67,7 +67,7 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 <details id="mapwork"><summary>World editor &nbsp; / &nbsp; Terrain, roads and vegetation</summary>
 <div class="toolbar">
 <label>Open map source <input type="file" webkitdirectory id="surveyFolder"></label>
-<small id="mapSource">Choose a folder containing package.json, design.json and ground.json.</small>
+<small id="mapSource">Choose a folder with design.json, ground.json and either source.json or package.json.</small>
 <button id="mapUndo" disabled>Undo</button><button id="mapRedo" disabled>Redo</button>
 <button class="primary" id="mapDesign" disabled>Export design.json</button>
 <button class="primary" id="mapWrite" disabled>Export layers.json</button>
@@ -127,6 +127,56 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 <div class="row"><button class="primary" id="mapApply" disabled>Apply</button><button id="mapCancel">Cancel edits</button></div>
 <output id="mapNotice" role="status">Select a source folder to begin.</output>
 </section></article></details>
+<script id="packageFiles">
+// All folder imports use the editable records when present. A generated
+// package.json may be stale. Ignore definitions inside child packages.
+function packageFiles(input){
+ const files=new Map();
+ for(const file of input.files){
+  const path=file.webkitRelativePath;
+  files.set(path.slice(path.indexOf("/")+1),file);
+ }
+ input.value="";
+ async function read(name,fallback){
+  const file=files.get(name);
+  if(!file){
+   if(fallback!==undefined)return fallback;
+   throw Error("Missing "+name);
+  }
+  return JSON.parse(await file.text(),(k,v)=>{
+   if(typeof v==="number"&&(!Number.isFinite(v)||Number.isInteger(v)&&!Number.isSafeInteger(v)))throw Error("Unsafe numeric value in "+name);
+   return v;
+  });
+ }
+ async function manifest(){
+  function record(name){
+   if(files.get(name)?.size>4194304)throw Error(name+" exceeds 4 MiB");
+   return read(name);
+  }
+  if(!files.has("source.json"))return record("package.json");
+  const source=await record("source.json");
+  const key=id=>typeof id==="string"&&/^[a-z0-9_.-]{1,96}$/.test(id)&&!id.startsWith(".")&&!id.endsWith(".")&&!id.includes("..");
+  if(!key(source?.id)||source.id.includes(".")||!key(source.version)||"definitions" in source)throw Error("Invalid source.json");
+  delete source.include; // Extra files are staged by the compiler only.
+  const definitions=Object.create(null);
+  const paths=[...files.keys()].filter(p=>{
+   if(!/^[^/]+\/[^/]+\/definition\.json$/.test(p))return false;
+   const dir=p.slice(0,p.lastIndexOf("/")+1);
+   return !files.has(dir+"source.json")&&!files.has(dir+"package.json");
+  }).sort();
+  if(!paths.length)throw Error("Expected category/name/definition.json in the source folder");
+  if(paths.length>4096)throw Error("More than 4096 definitions");
+  for(const path of paths){
+   const {id,...fields}=await record(path);
+   if(!key(id))throw Error("Missing or invalid definition ID in "+path);
+   if(Object.hasOwn(definitions,id))throw Error("Duplicate definition "+id+" in "+path);
+   definitions[id]=fields;
+  }
+  return {...source,definitions:Object.fromEntries(Object.keys(definitions).sort().map(id=>[id,definitions[id]]))};
+ }
+ return {file:name=>files.get(name),read,manifest};
+}
+</script>
 <script>
 (()=>{
 const el=id=>document.getElementById(id), canvas=el("mapCanvas"), ctx=canvas.getContext("2d");
@@ -523,21 +573,11 @@ let opening=0;
 el("surveyFolder").onchange=async e=>{
  const generation=++opening;
  try{
-  const files=[...e.target.files].filter(f=>f.webkitRelativePath.split("/").length===2);
-  e.target.value="";
-  const file=name=>files.find(f=>f.name===name);
-  async function read(name,fallback){
-   if(file(name))return JSON.parse(await file(name).text(),(k,v)=>{
-    if(typeof v==="number"&&(!Number.isFinite(v)||Number.isInteger(v)&&!Number.isSafeInteger(v)))throw Error("Unsafe numeric value in "+name);
-    return v;
-   });
-   if(fallback)return fallback;
-   throw Error("Missing "+name);
-  }
+  const {file,read,manifest}=packageFiles(e.target);
   const processes={};
   for(const name of Object.keys(processGroups))if(file(name))processes[name]=await read(name);
   const [d,l,ground,pkg,rt,hab]=await Promise.all([read("design.json"),read("layers.json",{version:1,features:[]}),
-   read("ground.json"),read("package.json"),read("routes.json",{}),read("habitats.json",{})]);
+   read("ground.json"),manifest(),read("routes.json",{}),read("habitats.json",{})]);
   if(!Number.isFinite(d.half_extent)||d.half_extent<=0||!Number.isFinite(d.step)||d.step<=0||!ground.columns||!pkg.definitions)throw Error("Invalid map source");
   const validPath=path=>Array.isArray(path)&&path.every(p=>Array.isArray(p)&&p.length>=2&&p.every(Number.isFinite));
   if(l.version!==1||!Array.isArray(l.features)||l.features.some(f=>!f.id||!f.kind||!validPath(f.points)))throw Error("Invalid layer source");
@@ -696,6 +736,10 @@ el("mapDesign").onclick=()=>download("design.json",design);
 <label>Display name<input id="title" value="Patrol helmet"></label>
 <button id="reset">Reset to preset</button>
 <label>Reopen creator package<input type="file" id="reopen" accept=".json"></label>
+<details><summary>Open a source folder</summary>
+<label>Load standalone presets<input id="presetFolder" type="file" webkitdirectory></label>
+<label>Reopen creator package<input id="reopenFolder" type="file" webkitdirectory></label>
+</details>
 </section>
 <section id="tree"><h2>02 &nbsp; Components</h2>
 <div id="parts"></div>
@@ -748,6 +792,11 @@ el("mapDesign").onclick=()=>download("design.json",design);
 <section><h2>Install locally</h2>
 <p>Save one version in the game's Mods folder. Enable mods under Content, then reload packages. In Play, select your mission.</p>
 <p>For separate model files, create a subfolder under Mods, name the exported file package.json and put the model beside it.</p>
+<details><summary>Edit individual definitions</summary>
+<p>Save the export as package.json in a source folder. From the project root run
+<code>python tools/build_package.py --split SOURCE OUTPUT</code>.
+Replace SOURCE with that folder and OUTPUT with a separate new folder. Open the new folder to edit the split source.</p>
+</details>
 <details><summary>Package preview</summary><pre id="preview"></pre></details>
 </section>
 </aside>
@@ -1159,8 +1208,7 @@ $("remove").onclick=guard(()=>{
   for(const k of Object.keys(edit)) if(k.startsWith(prefix(active))) delete edit[k];
   active="";render();
 });
-$("reopen").onchange=guard(async()=>{
-  const p=JSON.parse(await $("reopen").files[0].text());
+function reopen(p){
   const {preset,name,model,...changes}=p.definitions.asset;
   assert(p.requires?.[sourcePackage.id]===sourcePackage.version,"Load the matching preset package first");
   const key=local(preset);
@@ -1174,7 +1222,9 @@ $("reopen").onchange=guard(async()=>{
     delete edit[k];
   }
   render();
-});
+}
+$("reopen").onchange=guard(async()=>reopen(JSON.parse(await $("reopen").files[0].text())));
+$("reopenFolder").onchange=guard(async()=>reopen(await packageFiles($("reopenFolder")).manifest()));
 function download(data,filename){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
@@ -1242,6 +1292,7 @@ $("source").onchange=guard(async()=>{
   assert(file.size<=4194304,"Manifest exceeds 4 MiB");
   loadPresets(JSON.parse(await file.text()));
 });
+$("presetFolder").onchange=guard(async()=>loadPresets(await packageFiles($("presetFolder")).manifest()));
 if(installed.definitions) loadPresets(installed);
 else error(Error("Load a standalone preset package or open Creator from the built Game folder."));
 </script>

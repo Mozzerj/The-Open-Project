@@ -1,0 +1,8 @@
+{
+  "id": "ball",
+  "kind": "ammunition",
+  "name": "Ball",
+  "grams": 12,
+  "speed_mps": 420,
+  "visible": false
+}

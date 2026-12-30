@@ -1,0 +1,17 @@
+{
+  "id": "impact_snow",
+  "kind": "impact_material",
+  "red": 0.894,
+  "green": 0.933,
+  "blue": 0.961,
+  "cloud_m": 0.44,
+  "chip_m": 0.025,
+  "stretch": 1.0,
+  "restitution": 0.05,
+  "speed_mps": 3.0,
+  "mark_m": 0.052,
+  "gain": 0.49,
+  "pitch": 1.37,
+  "sparks": false,
+  "ring": false
+}

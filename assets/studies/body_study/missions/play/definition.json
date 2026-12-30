@@ -1,0 +1,7 @@
+{
+  "id": "play",
+  "preset": "sandbox.test",
+  "name": "Sandbox - Body comparison",
+  "world": "body_study.floor",
+  "spawn_z": 3.5
+}

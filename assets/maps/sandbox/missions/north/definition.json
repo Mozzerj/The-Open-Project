@@ -1,0 +1,10 @@
+{
+  "id": "north",
+  "preset": "sandbox.test",
+  "name": "Sandbox - Northern infantry",
+  "world": "sandbox.north_floor",
+  "character": "sandbox.north_actor",
+  "loadout": "sandbox.north_issue",
+  "spawn_z": 3.5,
+  "look.player": "lauri parted moustache"
+}

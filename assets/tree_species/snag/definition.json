@@ -1,0 +1,7 @@
+{
+  "id": "snag",
+  "kind": "tree",
+  "height_m": 8,
+  "radius_m": 0.18,
+  "threshold": 1
+}

@@ -6,7 +6,7 @@
 
 using namespace top::range;
 int main() try {
-    data::Library library("assets/package.json","docs/authoring/sandbox");
+    data::Library library("assets/package.json","assets/maps/sandbox/package.json");
     auto& mission=library.missions.at("sandbox.test");
     BindingScope active(mission.resolve());
     Scene scene(mission.layout);

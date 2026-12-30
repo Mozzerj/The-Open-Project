@@ -1,0 +1,13 @@
+{
+  "id": "uniform",
+  "kind": "item",
+  "role": "uniform",
+  "name": "Patrol uniform",
+  "grams": 800,
+  "volume_dl": 12,
+  "capacity_dl": 18,
+  "access_ticks": 25,
+  "socket": "jacket",
+  "equipment_only": false,
+  "droppable": true
+}

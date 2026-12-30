@@ -1,0 +1,12 @@
+{
+  "id": "helmet",
+  "kind": "item",
+  "role": "helmet",
+  "name": "Helmet",
+  "grams": 1340,
+  "volume_dl": 30,
+  "socket": "head",
+  "equipment_only": false,
+  "droppable": true,
+  "resistance": 0.26
+}

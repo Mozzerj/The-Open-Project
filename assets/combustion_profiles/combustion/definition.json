@@ -1,0 +1,8 @@
+{
+  "id": "combustion",
+  "kind": "combustion_profile",
+  "fuel": 24,
+  "burn": 1,
+  "heat": 1,
+  "interval_ticks": 30
+}

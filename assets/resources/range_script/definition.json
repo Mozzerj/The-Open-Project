@@ -1,0 +1,5 @@
+{
+  "id": "range_script",
+  "kind": "resource",
+  "path": "scripts/range.js"
+}

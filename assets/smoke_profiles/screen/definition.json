@@ -1,0 +1,14 @@
+{
+  "id": "screen",
+  "kind": "smoke_profile",
+  "red": 0.69,
+  "green": 0.71,
+  "blue": 0.72,
+  "radius_m": 0.55,
+  "growth_mps": 0.53,
+  "drift": 0.68,
+  "rise_mps": 0.15,
+  "decay": 0.17,
+  "extinction": 2.7,
+  "turbulence": 0.3
+}

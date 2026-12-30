@@ -1,5 +1,11 @@
 # Performance history
 
+**30 December review** · The [benchmark audit](architecture/REVIEW_2026_12_30.md#4-performance-evidence)
+found missing live contact inputs in benchmark renders and overlapping GPU pass labels.
+Keep historical timings as measurements of their recorded routes. Repeat matched gameplay
+before making hardware claims. [Skarv](results/skarv-vegetation.md) remains unqualified
+on minimum hardware. The [source build checks](results/content-layout.md) measure offline work only.
+
 **27 December 2026** · [Meridia and the final reference run](results/meridia-windows.md). Meridia recorded 34 frames over 16.67 ms, down from 179. Severe stalls increased. Future Windows comparisons use Meridia alone.
 
 [Home](../README.md) · [Progress](PROGRESS.md) · [Windows instructions](WINDOWS.md#automatic-benchmark) · [Performance backlog](TODO.md)

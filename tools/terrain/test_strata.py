@@ -11,7 +11,7 @@ import strata
 
 class LocalBeds(unittest.TestCase):
     def setUp(self):
-        self.folder=Path(__file__).resolve().parents[2]/'docs/authoring/fjell'
+        self.folder=Path(__file__).resolve().parents[2]/'assets/maps/fjell'
         self.cfg=json.loads((self.folder/'strata.json').read_text())
         self.design=json.loads((self.folder/'design.json').read_text())
         self.z,self.x=np.mgrid[:128:2,:128:2].astype('f')

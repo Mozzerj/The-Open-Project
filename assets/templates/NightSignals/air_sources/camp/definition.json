@@ -1,0 +1,10 @@
+{
+  "id": "camp",
+  "kind": "air_source",
+  "medium": "fire",
+  "x": -2,
+  "y": 0.1,
+  "z": -169,
+  "tick": 100,
+  "duration_ticks": 1
+}

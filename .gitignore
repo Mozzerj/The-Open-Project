@@ -15,3 +15,6 @@ __pycache__/
 /Cache/
 /controls.ini
 /controls-export.ini
+
+# Unpublished package work stays local until intentionally added to the collection.
+/assets/local/

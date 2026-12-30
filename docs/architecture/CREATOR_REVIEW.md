@@ -10,7 +10,7 @@ The important test is what happens when the default behaviour is almost right. C
 
 ## What the current code supports
 
-At `2b149f72` the [portable build](../../tools/package_game.py) bundles an [offline browser-based Creator](../../tools/Creator.html) and copies [Outpost](../../tools/templates/Outpost/package.json). Its [JavaScript](../../tools/templates/Outpost/scripts/main.js) imports a rules module and uses editor hints in [mission.d.ts](../../tools/templates/Outpost/scripts/mission.d.ts). The example and the [package guide](../PACKAGES.md) are useful starting points. They do not demonstrate all six integrated workspaces or a Meridia rescue mission.
+At `2b149f72` the [portable build](../../tools/package_game.py) bundles an [offline browser-based Creator](../../tools/Creator.html) and copies [Outpost](../../assets/templates/Outpost/package.json). Its [JavaScript](../../assets/templates/Outpost/scripts/main.js) imports a rules module and uses editor hints in [mission.d.ts](../../assets/templates/Outpost/scripts/mission.d.ts). The example and the [package guide](../PACKAGES.md) are useful starting points. They do not demonstrate all six integrated workspaces or a Meridia rescue mission.
 
 [Mission loading](../../src/range/content.hpp) resolves declared modules. [QuickJS-NG bindings](../../src/range/mission_script.cpp) provide callbacks, timers, circular entry checks, an objective, stored data and basic orders. [Steering](../../src/range/mission_orders.hpp) follows points. The current entry callback uses coordinates, and the snapshot describes the local player. It cannot stand in for a general multiplayer area query. Expose the actual entering actor and authority explicitly.
 

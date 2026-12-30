@@ -1,5 +1,18 @@
 # Development handover · 30 December 2026
 
+**Content migration** · Use the [same package tool](CONTENT_STANDARD.md) for official work and mods.
+Sources live under [assets](../assets) including [maps](../assets/maps), [studies](../assets/studies)
+and [templates](../assets/templates). Edit the individual records. Run the public check on each
+changed package and use the [collection](../assets/collection.json) to select a release.
+[Migration checks](results/content-layout.md) cover the preserved exports and the staged game.
+
+**Compatibility warning** · The [project review](architecture/REVIEW_2026_12_30.md)
+reproduced a save refusal across the earlier Skarv vegetation update, including on a
+different development mission. Keep matching builds, packages and saves together.
+The folder migration preserves the immediately preceding exports. It does not migrate older saves.
+[Follow-ups](TODO.md) also cover physiology, LAN visibility and benchmark inputs.
+Earlier entries below are dated observations. Current publishing instructions take precedence.
+
 **[Skarv vegetation](results/skarv-vegetation.md)** · Play → Skarv / Alpine
 Survey. Check the clearing at (−20, −148) and forest floor at (−36, −244).
 Use F2 above the lake to check distant stands. For a summer comparison set
@@ -34,7 +47,7 @@ and benchmarks. Check manual Vulkan scope timing and the ZIP on the next
 Windows run. [Skarv rendering research](results/skarv-render-review.md)
 reproduced cache pressure with no outstanding jobs. G11 now supplies the optional regional environment grid.
 
-**World editor and G10.5** · [Skarv / Alpine Survey](authoring/skarv) is a separate winter exploration mission. [Creator](../tools/Creator.html) edits source layers, ridges and geological controls, with optional compiled elevation, slope and guide profiles. See [authoring](PACKAGES.md#world-editor-and-shared-map-build) and [eight cases, cost and real terrain](results/g105.md). The old Fjell source stays unchanged. Check the F spire, A and E chutes, D and H hollows and steep northern Skarv faces before further rollout. Verify spawn, ice margins, routes and visibility in the next Windows play session. A survey with an unchanged header can be out of date. Rebuild and reload it after edits.
+**World editor and G10.5** · [Skarv / Alpine Survey](../assets/maps/skarv) is a separate winter exploration mission. [Creator](../tools/Creator.html) edits source layers, ridges and geological controls, with optional compiled elevation, slope and guide profiles. See [authoring](PACKAGES.md#world-editor-and-shared-map-build) and [eight cases, cost and real terrain](results/g105.md). The old Fjell source stays unchanged. Check the F spire, A and E chutes, D and H hollows and steep northern Skarv faces before further rollout. Verify spawn, ice margins, routes and visibility in the next Windows play session. A survey with an unchanged header can be out of date. Rebuild and reload it after edits.
 
 **G10.4** · [Rock fracture and angularity](results/g104.md) reviewed across eight cases and five seeds. Keep Fjell unchanged. Preserve broad crowns on D, address excessive face detail on G and review thin spires on F before rollout.
 
@@ -674,7 +687,7 @@ tick on average versus 508,800 at full rate. No mixed-page savings assumed.
   or system-wide FPS result from this CPU microbenchmark.
 
 **C06 · Northern infantry.** The owner approved the six recommendations
-and B/B/C. See the [authoring notes](authoring/sandbox/Equipment.md).
+and B/B/C. See the [authoring notes](../assets/maps/sandbox/Equipment.md).
 Koivu and Sandbox - Northern infantry use the public fit and wearable
 records. Existing Sandbox remains the legacy baseline. Start a fresh mission
 on the new content lock. No in-place migration of older saves.
@@ -716,7 +729,7 @@ on the new content lock. No in-place migration of older saves.
 | 200 | 54.85 | 56.97 | 508,800 |
 
 
-**C05 · appearance review.** [Sandbox mod v2](authoring/head_study/README.md)
+**C05 · appearance review.** [Sandbox mod v2](../assets/studies/head_study/README.md)
 adds three faces with different hair and two fitted balaclavas. Select
 Sandbox - Faces and headwear. Each preset selects one complete head through
 head_style. No independent hair swapping, equip action or playable override.
@@ -729,7 +742,7 @@ image, including unused variants. This is a load cost, not frame timing.
 Review Windows lighting and fit before adopting the set for live characters.
 
 **C05 · unmasked head review.** The owner prioritised one male head
-before the rest of C04. [Optional Sandbox mod](authoring/head_study/README.md)
+before the rest of C04. [Optional Sandbox mod](../assets/studies/head_study/README.md)
 uses the public model, character, material and standing clip contracts.
 Six Blender views use the exported mesh. Linux headless and visual mod
 loading, colour and roughness PNG decode, indexed mesh packing and
@@ -739,7 +752,7 @@ Windows GPU measurement, facial animation or live body substitution.
 The owner approved the first likeness for the appearance review.
 
 **C04 · reference comparison.** The owner accepted the first proportions
-and approved trying a CC0 base. See [optional Sandbox study](authoring/body_study/README.md)
+and approved trying a CC0 base. See [optional Sandbox study](../assets/studies/body_study/README.md)
 for provenance and setup. Both previews load via the mod catalogue. Linux
 headless and visual package checks, indexed mesh packing and standing
 clip sampling passed. The fitted candidate has 6,924 visible triangles
@@ -1179,7 +1192,7 @@ Check Windows packaging and two-machine play on native hardware.
 
 # Shared vehicles, equipment capabilities and JavaScript missions · 24 December 2026
 
-Use [Packages](PACKAGES.md) and tools/templates/Outpost. The portable
+Use [Packages](PACKAGES.md) and assets/templates/Outpost. The portable
 build copies the example to Templates. The default play list stays at two
 entries. With mods enabled, both discovery roots feed the same catalog,
 dependency checks, definition compiler and mission selection. Scripts are

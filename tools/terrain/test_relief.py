@@ -13,7 +13,7 @@ import terrain_error
 
 class Refinement(unittest.TestCase):
     def setUp(self):
-        path=Path(__file__).resolve().parents[2]/'docs/authoring/fjell'
+        path=Path(__file__).resolve().parents[2]/'assets/maps/fjell'
         self.cfg=json.loads((path/'strata.json').read_text())
         self.profile=json.loads((path/'cliff.json').read_text())
         self.z,self.x=np.mgrid[:9,:9].astype('f')*16

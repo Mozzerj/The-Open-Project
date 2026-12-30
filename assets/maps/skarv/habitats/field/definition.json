@@ -1,0 +1,12 @@
+{
+  "id": "field",
+  "kind": "habitat",
+  "stocking": 0.015,
+  "micro_relief_m": 0.022,
+  "clumps": 4,
+  "tuft_scale": 1.32,
+  "grass": 2.6,
+  "rocks": 0.06,
+  "wood": 0.03,
+  "relief_m": 0.04
+}

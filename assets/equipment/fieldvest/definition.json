@@ -1,0 +1,14 @@
+{
+  "id": "fieldvest",
+  "kind": "item",
+  "role": "fieldvest",
+  "name": "Field vest",
+  "grams": 1450,
+  "volume_dl": 25,
+  "capacity_dl": 50,
+  "access_ticks": 0,
+  "socket": "carrier",
+  "equipment_only": false,
+  "droppable": true,
+  "resistance": 0.37
+}

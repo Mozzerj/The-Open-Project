@@ -1,0 +1,10 @@
+{
+  "id": "column",
+  "preset": "bothnia.world",
+  "view_m": 650,
+  "vehicle_z": -178,
+  "vehicle_yaw": 3.14159,
+  "vehicle.01.definition": "core.carrier",
+  "vehicle.01.z": -165,
+  "vehicle.01.yaw": 3.14159
+}

@@ -1,0 +1,12 @@
+{
+  "id": "dressing",
+  "kind": "item",
+  "role": "dressing",
+  "treatments": "dressing",
+  "name": "Dressing",
+  "grams": 80,
+  "volume_dl": 3,
+  "socket": "none",
+  "equipment_only": false,
+  "droppable": true
+}

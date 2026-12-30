@@ -1,0 +1,8 @@
+{
+  "id": "pkm_mag",
+  "preset": "core.mag",
+  "name": "PKM machine gun supply",
+  "calibre": "pkm",
+  "rounds": 100,
+  "volume_dl": 14
+}

@@ -1,0 +1,10 @@
+{
+  "id": "recognise",
+  "kind": "sense",
+  "stage": "recognition",
+  "acquisition_s": 0.85,
+  "notice": 0.12,
+  "detect": 0.35,
+  "recognise": 0.62,
+  "identify": 0.9
+}

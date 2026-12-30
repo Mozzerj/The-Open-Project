@@ -1,0 +1,11 @@
+{
+  "id": "roles",
+  "preset": "core.human_rig",
+  "bone.hips": "pelvis",
+  "bone.head": "head",
+  "bone.chest": "chest",
+  "bone.left_hand": "handL",
+  "bone.right_hand": "handR",
+  "bone.left_foot": "bootL",
+  "bone.right_foot": "bootR"
+}

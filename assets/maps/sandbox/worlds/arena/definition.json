@@ -1,0 +1,12 @@
+{
+  "id": "arena",
+  "kind": "world",
+  "layout": "flat",
+  "seed": 1,
+  "terrain": "core.atlas",
+  "surfaces": "core.surfaces",
+  "extent_m": 125,
+  "grid_minor_m": 1,
+  "grid_major_m": 10,
+  "obstacles": "sandbox.arena_blocks"
+}

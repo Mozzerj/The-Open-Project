@@ -2,7 +2,8 @@
 // Pass an empty output folder to save the edited source for a compiler check.
 const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict"),path=require("node:path");
 const html=fs.readFileSync("tools/Creator.html","utf8");
-const script=html.split("<script>")[1].split("</script>")[0];
+const script=html.split('<script id="packageFiles">')[1].split("</script>")[0] +
+ html.split("<script>")[1].split("</script>")[0];
 class Element {
  value="";selectedOptions=[];children=[];dataset={};width=1100;clientWidth=1100;
  append(child){this.children.push(child)}
@@ -32,18 +33,37 @@ vm.runInNewContext(script,{
  document,structuredClone,Option:class {constructor(label,value){this.value=value}},
  Blob,URL:{createObjectURL:blob=>{output=blob}},setTimeout(){}
 });
-const folder="docs/authoring/skarv";
-const source=Object.fromEntries(fs.readdirSync(folder).filter(f=>f.endsWith(".json")).map(f=>[f,JSON.parse(fs.readFileSync(path.join(folder,f)))]));
+const folder="assets/maps/skarv";
+const source=Object.fromEntries(fs.readdirSync(folder,{recursive:true}).filter(f=>f.endsWith(".json"))
+ .map(f=>[f.split(path.sep).join("/"),JSON.parse(fs.readFileSync(path.join(folder,f)))]));
 const design=source["design.json"],layers=source["layers.json"];
 design.extension={owner:"mod"};layers.other=5;layers.features[0].custom=42;
 const open=files=>el("surveyFolder").onchange({target:{files:Object.keys(files).map(name=>({
- name,webkitRelativePath:"mod/"+name,text:async()=>JSON.stringify(files[name])
+ name:path.basename(name),webkitRelativePath:"mod/"+name,text:async()=>JSON.stringify(files[name])
 }))}});
 const click=id=>el(id).onclick();
 const read=async id=>{click(id);return JSON.parse(await output.text())};
 function select(value){el("mapList").value=value;el("mapList").onchange()}
 (async()=>{
- await open(source);
+ const {"source.json":header,"package.json":flat,...split}=source;
+ const flatOnly=Object.fromEntries(Object.entries(source).filter(([name])=>!name.includes("/")&&name!=="source.json"));
+ await open(flatOnly);
+ assert.equal(el("bedFile").disabled,false,el("mapNotice").textContent);
+ assert.deepEqual(await read("mapDesign"),design);
+ await open({...split,"source.json":{...header,id:"editable"},"package.json":{...flat,id:"stale",definitions:{}}});
+ assert.match(el("mapSource").textContent,/^editable /);
+ assert.equal(el("bedFile").disabled,false);
+ await open({...source,"more/other/definition.json":{id:"survey"}});
+ assert.match(el("mapNotice").textContent,/Duplicate definition survey/);
+ assert.match(el("mapSource").textContent,/^editable /);
+ await open({...source,"source.json":flat});
+ assert.match(el("mapNotice").textContent,/Invalid source.json/);
+ await open({...source,"more/other/definition.json":{id:"bad id"}});
+ assert.match(el("mapNotice").textContent,/invalid definition ID/);
+ await open({...flatOnly,"source.json":header});
+ assert.match(el("mapNotice").textContent,/Expected category/);
+ await open({...split,"source.json":header});
+ assert.match(el("mapSource").textContent,/^skarv /);
  assert.equal(el("mapDesign").disabled,false,el("mapNotice").textContent);
  assert.deepEqual(await read("mapDesign"),design);
  assert.deepEqual(await read("mapWrite"),layers);
@@ -87,14 +107,18 @@ function select(value){el("mapList").value=value;el("mapList").onchange()}
  click("mapUndo");assert.deepEqual(await read("mapDesign"),edited);
  if(process.argv[2]){
   source["design.json"]=edited;
-  for(const [name,data] of Object.entries(source))fs.writeFileSync(path.join(process.argv[2],name),JSON.stringify(data),{flag:"wx"});
+  for(const [name,data] of Object.entries(source)){
+   const file=path.join(process.argv[2],name);
+   fs.mkdirSync(path.dirname(file),{recursive:true});
+   fs.writeFileSync(file,JSON.stringify(data),{flag:"wx"});
+  }
  }
  const tiny={...source,"layers.json":{version:1,features:[{id:"Profile",kind:"road",preset:"tracks",
   points:[[.256,0],[.256,0],[.256,1],[1.792,1],[1.792,1]]}]},"design.json":{half_extent:1024,step:1024,focus:[0,0],seed:1}};
  await open(tiny);
  const grid="World 2\nhalf_extent 1024\nsector plain\nfocus 0 0\nheight_grid 3\n";
  const loadBed=async (name,text)=>el("bedFile").onchange({target:{files:[Object.assign(new Blob([text]),{name})]}});
- const name=source["package.json"].definitions.survey.path;
+ const name=flat.definitions.survey.path;
  await loadBed(name,grid+"100 1124 2148\n100 1124 2148\n100 1124 2148\nunused\n");
  assert.equal(el("mapView").textContent,"Survey bed",el("mapNotice").textContent);
  select("f0");
@@ -110,6 +134,6 @@ function select(value){el("mapList").value=value;el("mapList").onchange()}
  el("bedVisible").checked=false;el("bedVisible").onchange();
  assert.equal(el("mapView").textContent,"Guide view");
  assert.equal(el("bedSection").hidden,true);
- console.log("PASS survey import, slope, mismatches and retained preview");
+ console.log("PASS split and flat sources, survey import, slope, mismatches and retained preview");
  console.log("PASS layer edits, ridge geometry, history, settings, mod round trips and failed import");
 })().catch(e=>{console.error(e);process.exitCode=1});

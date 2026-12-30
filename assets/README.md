@@ -1,7 +1,12 @@
 # Package sources
 
-The player, content tests and offline Creator read package.json. It defines
-the official presets, missions, loadouts, worlds and named component links.
+Start with the [content standard](../docs/CONTENT_STANDARD.md). This directory is
+the editable core package. Open [source.json](source.json) for its metadata and
+[collection.json](collection.json) for release selection. Edit individual files such as
+[ball ammunition](ammunition/ball/definition.json), [the rifle](weapons/rifle/definition.json)
+or [the H-45](vehicles/h45/definition.json). [Maps](maps), [studies](studies) and
+[templates](templates) are regular packages. The player and older tools read
+the generated package.json compatibility export.
 JSON has no comments. Keep explanations here and field examples in
 [the package guide](../docs/PACKAGES.md).
 
@@ -98,7 +103,7 @@ weapon logic, licensed vehicle mesh or generated image is required.
 
 Both Poly Haven sources below were retrieved on 29 December 2026 under
 [CC0 1.0](https://polyhaven.com/license). The source checksums identify
-the versions used. The derivatives are in docs/authoring/fjell.
+the versions used. The derivatives are in assets/maps/fjell.
 
 - [Boulder 01](https://polyhaven.com/a/boulder_01) by Rico Cilliers.
   The 1K glTF and shared binary have MD5 values
@@ -114,7 +119,7 @@ the versions used. The derivatives are in docs/authoring/fjell.
 
 ### Fjell v8 close rock material
 
-The five original 1K JPEGs under docs/authoring/fjell are from
+The five original 1K JPEGs under assets/maps/fjell are from
 [Rock Face](https://polyhaven.com/a/rock_face), photographed by Greg Zaal
 and processed by Dario Barresi. Retrieved 29 December 2026 under
 [CC0 1.0](https://polyhaven.com/license). Each input was verified against

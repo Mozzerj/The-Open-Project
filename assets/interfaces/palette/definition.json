@@ -1,0 +1,19 @@
+{
+  "id": "palette",
+  "kind": "interface",
+  "white": 15987950,
+  "dim": 13554122,
+  "accent": 15067353,
+  "edge": 10922662,
+  "base": 1053976,
+  "row": 1185560,
+  "over": 3686468,
+  "focus": 4806222,
+  "head_label": "Helmet",
+  "eyes_label": "Goggles",
+  "radio_label": "Radio",
+  "compass_label": "Compass",
+  "jacket_label": "Uniform",
+  "carrier_label": "Vest",
+  "ruck_label": "Backpack"
+}

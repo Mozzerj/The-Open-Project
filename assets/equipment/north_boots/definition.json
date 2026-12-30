@@ -1,0 +1,13 @@
+{
+  "id": "north_boots",
+  "kind": "item",
+  "name": "Patrol boots",
+  "grams": 1290,
+  "volume_dl": 28,
+  "socket": "boots",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "boots",
+  "covers": "socks",
+  "preview_rgb": 3223075
+}

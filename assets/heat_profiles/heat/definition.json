@@ -1,0 +1,9 @@
+{
+  "id": "heat",
+  "kind": "heat_profile",
+  "melt_mm_s": 4,
+  "cool": 0.24,
+  "injury": 0.07,
+  "inhalation": 0.013,
+  "haze": 0.7
+}

@@ -1,0 +1,8 @@
+{
+  "id": "sensors",
+  "kind": "sensor_response",
+  "visible": 1,
+  "infrared": 0.35,
+  "laser": 1.1,
+  "cutoff": 0.03
+}

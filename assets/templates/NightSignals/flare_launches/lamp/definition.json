@@ -1,0 +1,12 @@
+{
+  "id": "lamp",
+  "kind": "flare_launch",
+  "emitter": "core.illumination",
+  "tick": 900,
+  "position_x": -8,
+  "position_y": 38,
+  "position_z": -129,
+  "velocity_x": 0,
+  "velocity_y": -1,
+  "velocity_z": 0
+}

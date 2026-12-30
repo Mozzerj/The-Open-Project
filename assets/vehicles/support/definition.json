@@ -1,0 +1,13 @@
+{
+  "id": "support",
+  "preset": "core.utility",
+  "name": "Maintenance utility",
+  "service.level": 2,
+  "service.radius_m": 10,
+  "service.materials": 8,
+  "service.fuel_l": 80,
+  "service.charge_ah": 80,
+  "service.ammo": 6,
+  "service.foam": 6,
+  "service.fold_seat": 3
+}

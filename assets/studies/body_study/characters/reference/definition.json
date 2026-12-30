@@ -1,0 +1,11 @@
+{
+  "id": "reference",
+  "preset": "sandbox.infantry",
+  "wear.smock": "base",
+  "wear.undersuit": "uniform",
+  "wear.carrier": "base",
+  "wear.ruck": "base",
+  "wear.helmet": "base",
+  "wear.glasses": "base",
+  "wear.radio": "base"
+}

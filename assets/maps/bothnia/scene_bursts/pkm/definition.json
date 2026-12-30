@@ -1,0 +1,17 @@
+{
+  "id": "pkm",
+  "preset": "core.incoming",
+  "report": "machine_gun",
+  "interval_ticks": 9,
+  "speed_mps": 720,
+  "emitter": "bothnia.belt_tracer",
+  "tracer_every": 3,
+  "x": -35,
+  "y": 4.6,
+  "z": -206,
+  "echo_m": 72,
+  "volume": 1.55,
+  "vehicle": 0,
+  "tick": 245,
+  "aim": "-2.5 0 1  -1.6 1.2 0  -0.4 0.5 0  0.3 0.45 -1  0.8 0.8 1  1.2 1.4 0  2.8 2.4 -2"
+}

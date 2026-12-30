@@ -1,0 +1,18 @@
+{
+  "id": "door1",
+  "impact": "painted",
+  "kind": "object",
+  "kg": 27,
+  "flags": "hinged",
+  "friction": 0.52,
+  "x": 18.25,
+  "y": 1.11,
+  "z": 14,
+  "hx": 0.54,
+  "hy": 1.09,
+  "hz": 0.024,
+  "limit_rad": 1.5707963,
+  "angle_rad": 0.37,
+  "locked": false,
+  "latched": false
+}

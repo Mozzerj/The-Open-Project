@@ -1,0 +1,14 @@
+{
+  "id": "aid",
+  "kind": "item",
+  "role": "aid",
+  "medical_only": true,
+  "name": "Medical pouch",
+  "grams": 90,
+  "volume_dl": 9,
+  "capacity_dl": 9,
+  "access_ticks": 20,
+  "socket": "none",
+  "equipment_only": false,
+  "droppable": true
+}

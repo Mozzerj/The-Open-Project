@@ -39,8 +39,8 @@ of loose snow, with 12.6 mm of pooled water at hour 7 and none in summer.
 After building the normal test dependencies, from the repository root run
 
 ```sh
-python tools/terrain/author.py docs/authoring/bothnia out/bothnia
-python tools/terrain/materials.py docs/authoring/bothnia out/bothnia out/Mods/Bothnia
+python tools/terrain/author.py assets/maps/bothnia out/bothnia
+python tools/terrain/materials.py assets/maps/bothnia out/bothnia out/Mods/Bothnia
 g++ -std=c++20 -O2 -pthread tests/weather.cpp build/mission_script.o build/quickjs-ng-0.19.0/libqjs.a build/vehicle.o build/jolt-5.3.0/libJolt.a -o build/weather
 build/weather out/Mods bothnia.explore
 ```

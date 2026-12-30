@@ -1,0 +1,13 @@
+{
+  "id": "walkers",
+  "preset": "sandbox.opponents",
+  "member.00.x": 0,
+  "member.00.z": 4,
+  "member.01.x": 11,
+  "member.01.z": 4,
+  "member.01.yaw": 3.14,
+  "member.01.faction": "core.friendly",
+  "member.02.behaviour": "guard",
+  "member.02.x": -16,
+  "member.02.z": 6
+}

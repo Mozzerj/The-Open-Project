@@ -1,0 +1,6 @@
+{
+  "id": "north_issue",
+  "preset": "core.north_kit",
+  "stock.028": "core.north_carbon cargo 021",
+  "stock.029": "core.north_olive cargo 021"
+}

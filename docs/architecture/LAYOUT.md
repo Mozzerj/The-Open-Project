@@ -15,7 +15,7 @@ M07 uses [campaign.hpp](../../src/engine/persistence/campaign.hpp) for schedulin
 - **Packages** contains future mission source examples. They are unmounted until a real manifest and tests exist. Physical source folders do not define virtual asset names.
 - **Acceptance** describes the result that must be proven. Existing tests remain executable while these files are still plans.
 
-The current [stock definitions](../../assets/package.json), [Meridia sources](../authoring/bothnia), [templates](../../tools/templates), [build tools](../../tools), [dependencies](../../third_party) and [diagnostic game](../../src/range) stay in place. Keep the existing official assets and toolchain as the starting sources. Do not create duplicate manifests, empty binary resources, generated shaders, player saves or mod installations in version control.
+The current [stock source records](../../assets), [Meridia sources](../../assets/maps/bothnia), [templates](../../assets/templates), [build tools](../../tools), [dependencies](../../third_party) and [diagnostic game](../../src/range) stay in place. Keep the existing official assets and toolchain as the starting sources. Keep the checked-in compatibility export verified with the source. Do not hand-maintain duplicate manifests, empty binary resources, generated shaders, player saves or mod installations in version control.
 
 ## Browse by responsibility
 
@@ -344,7 +344,7 @@ Shade fixed-profile views with shared material rules. Start with [shaders.hpp](.
 
 ### [packages/training/scripts](../../packages/training/scripts)
 
-Exercise basic mission authoring with public calls. Start with [main.js](../../tools/templates/Outpost/scripts/main.js).
+Exercise basic mission authoring with public calls. Start with [main.js](../../assets/templates/Outpost/scripts/main.js).
 
 | First work | File | Responsibility |
 | --- | --- | --- |
@@ -352,7 +352,7 @@ Exercise basic mission authoring with public calls. Start with [main.js](../../t
 
 ### [packages/territorial_warfare/scripts](../../packages/territorial_warfare/scripts)
 
-Keep territory rules and mission options editable. Start with [rules.js](../../tools/templates/Outpost/scripts/rules.js).
+Keep territory rules and mission options editable. Start with [rules.js](../../assets/templates/Outpost/scripts/rules.js).
 
 | First work | File | Responsibility |
 | --- | --- | --- |

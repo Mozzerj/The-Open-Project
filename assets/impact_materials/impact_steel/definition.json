@@ -1,0 +1,17 @@
+{
+  "id": "impact_steel",
+  "kind": "impact_material",
+  "red": 0.522,
+  "green": 0.498,
+  "blue": 0.447,
+  "cloud_m": 0.04,
+  "chip_m": 0.008,
+  "stretch": 2.0,
+  "restitution": 0.48,
+  "speed_mps": 5.0,
+  "mark_m": 0.021,
+  "gain": 0.92,
+  "pitch": 1.0,
+  "sparks": true,
+  "ring": true
+}

@@ -1,0 +1,21 @@
+{
+  "id": "woods",
+  "preset": "core.spruce",
+  "clearance_m": 1.45,
+  "ground_cover_m": 115,
+  "clutter_m": 24,
+  "recovery_hours": 36,
+  "gravel_depth_m": 0.016,
+  "mud_depth_m": 0.032,
+  "snow_depth_m": 0.014,
+  "rocks_m": 300,
+  "habitat.a": "bothnia.taiga",
+  "habitat.b": "bothnia.ridge",
+  "habitat.c": "bothnia.coast",
+  "habitat.d": "bothnia.fen",
+  "habitat.e": "bothnia.field",
+  "habitat.f": "bothnia.clear",
+  "habitat.g": "bothnia.shingle",
+  "habitat.h": "bothnia.headland",
+  "habitat.i": "bothnia.bay"
+}

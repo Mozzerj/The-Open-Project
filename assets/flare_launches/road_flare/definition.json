@@ -1,0 +1,12 @@
+{
+  "id": "road_flare",
+  "kind": "flare_launch",
+  "emitter": "core.night_light",
+  "tick": 460,
+  "position_x": 24,
+  "position_y": 1,
+  "position_z": -35,
+  "velocity_x": 3,
+  "velocity_y": 25,
+  "velocity_z": 2
+}

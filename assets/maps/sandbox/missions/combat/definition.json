@@ -1,0 +1,13 @@
+{
+  "id": "combat",
+  "preset": "sandbox.awareness",
+  "name": "Sandbox - Combat",
+  "roster": "sandbox.opponents",
+  "world": "sandbox.combat_floor",
+  "provider.navigation": "core.foot_navigation",
+  "spawn_x": 2,
+  "spawn_z": 9,
+  "provider.decisions": "core.infantry_decisions",
+  "script_decisions": true,
+  "round_respawn_ticks": 300
+}

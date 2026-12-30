@@ -1,0 +1,14 @@
+{
+  "id": "load3",
+  "impact": "painted",
+  "kind": "object",
+  "kg": 42,
+  "flags": "movable pushable pullable two_hands",
+  "friction": 0.52,
+  "x": 20,
+  "y": 0.35,
+  "z": 17,
+  "hx": 0.49,
+  "hy": 0.35,
+  "hz": 0.35
+}

@@ -1,0 +1,21 @@
+{
+  "id": "signal",
+  "preset": "core.trace_light",
+  "shape": "flare",
+  "duration_ticks": 580,
+  "red": 1,
+  "green": 0.036,
+  "blue": 0.009,
+  "radius_m": 0.085,
+  "halo": 9,
+  "delay_ticks": 0,
+  "radiance": 26,
+  "light": 2.3,
+  "range_m": 18,
+  "gravity": 9.81,
+  "drag": 0.14,
+  "wind": 0.6,
+  "trail_samples": 18,
+  "interval_s": 0.06,
+  "smoke_m": 0.09
+}

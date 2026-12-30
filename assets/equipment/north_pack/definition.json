@@ -1,0 +1,8 @@
+{
+  "id": "north_pack",
+  "preset": "core.pack",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "ruck",
+  "preview_rgb": 5659198
+}

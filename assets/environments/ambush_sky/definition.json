@@ -1,0 +1,10 @@
+{
+  "id": "ambush_sky",
+  "preset": "core.climate",
+  "exposure": 2.4,
+  "azimuth_rad": -1.2,
+  "overcast": 0.45,
+  "snowflakes": 440,
+  "wind_x": 0.64,
+  "wind_z": 0.15
+}

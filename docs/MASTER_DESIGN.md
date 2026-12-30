@@ -1,5 +1,10 @@
 # The Open Project · Master Design v2
 
+**30 December 2026 · Content organisation.** The owner requires official work to follow
+the same authoring and compilation workflow as community packages. See §4.1 and
+the [public standard](CONTENT_STANDARD.md). The [current review](architecture/REVIEW_2026_12_30.md)
+distinguishes implementation gaps from approved requirements.
+
 26 December 2026 · Final specification · Approved requirements §§1–13 · Phase 14 recommendations accepted
 
 This is the current design for the subjects below. It describes what the game must support. The [handover](HANDOVER.md) records what actually works. Latest explicit owner corrections take precedence, followed by this design, accepted engineering decisions and verified behaviour. Use the [Phase 15 roadmap](ROADMAP.md) for delivery and acceptance checks. For unreviewed subjects retain v0.3 with its §§17–20 corrections. Earlier R001 proposals yield to this document where they differ. Design approval alone does not start implementation.
@@ -94,6 +99,14 @@ Distinguish live payload, reserved capacity, scratch, pinned resources, queued w
 ### 4.1 Packages and discovery
 
 Ship core content in the normal build. Discover local Mods and Workshop installs on launch. Mount enabled packages into one virtual Assets hierarchy, for example Assets/Vehicles/Cars. Keep installation separate from activation. Support flexible folders and modular collections. Use stable namespaced IDs for references, independent of paths, and compact resolved handles during play. Declare cross-package references. Apply profile overrides without changing anyone's source files.
+
+Use the [shared source layout](CONTENT_STANDARD.md) for every kind of content.
+Group editable definitions by category and stable local ID within a package.
+Keep private art and scripts beside their owner where practical. Reference shared
+assets by ID. Use the same editable map recipes, optional layers, terrain bake,
+catalogue and release checks for stock and third-party work. A distribution
+selects packages explicitly through public data. A source location must never
+change gameplay, privileges or the runtime cost of equivalent content.
 
 ### 4.2 Definitions and presets
 
@@ -574,7 +587,7 @@ Geological worlds · 28 December 2026. Preserve Meridia. A second fictional nort
 
 [G03.9](results/g039.md) extends the seasonal bed over Fjell. Derive optional cliff cuts from sustained steep terrain, respect protected areas and retain the locally authored study. Resolve the same immutable chart for collision and rendering. Far terrain uses the survey and material fields. Keep the map editor as a separate milestone.
 
-[G10.5](results/g105.md) keeps directional ridges, connected shoulders, broad uplift and geological coherence optional in public geological sources. Check competing forms against all eight photographs and independent elevation windows at comparable scales. Keep observational inputs out of game packages. Terrain editing operates on the same reversible sources for bundled maps and mods. Inspect the compiled survey separately from its guides. [Skarv](authoring/skarv) is a separate alpine survey for this work.
+[G10.5](results/g105.md) keeps directional ridges, connected shoulders, broad uplift and geological coherence optional in public geological sources. Check competing forms against all eight photographs and independent elevation windows at comparable scales. Keep observational inputs out of game packages. Terrain editing operates on the same reversible sources for bundled maps and mods. Inspect the compiled survey separately from its guides. [Skarv](../assets/maps/skarv) is a separate alpine survey for this work.
 
 [G11](results/g11.md) develops one Skarv valley before wider use. Prioritise complete terrain coverage, connected glacial shapes, exposed bedrock, seasonal snow, believable forest stands, atmospheric depth and close relief. Author them through public map sources with the same tools for mods. A finer view or optic may change presentation work only. Retain the eight landform comparisons and qualify the minimum PC separately from visual review.
 

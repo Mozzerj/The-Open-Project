@@ -1,0 +1,15 @@
+{
+  "id": "wheel_navigation",
+  "preset": "core.foot_navigation",
+  "vehicle": true,
+  "radius_m": 1.3,
+  "height_m": 2.6,
+  "doors": false,
+  "step_m": 0.18,
+  "max_grade": 0.4,
+  "max_depth_m": 0.35,
+  "road_factor": 0.65,
+  "cost.grass": 1.5,
+  "cost.mud": 5,
+  "cost.snow": 2.5
+}

@@ -1,0 +1,15 @@
+{
+  "id": "night_light",
+  "preset": "core.illumination",
+  "duration_ticks": 1300,
+  "delay_ticks": 0,
+  "gravity": 0.62,
+  "drag": 1.6,
+  "wind": 0.3,
+  "radiance": 55,
+  "light": 1.75,
+  "range_m": 105,
+  "blue": 0.8,
+  "green": 0.92,
+  "radius_m": 0.16
+}

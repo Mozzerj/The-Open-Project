@@ -1,0 +1,14 @@
+{
+  "id": "soot",
+  "kind": "smoke_profile",
+  "red": 0.11,
+  "green": 0.095,
+  "blue": 0.084,
+  "radius_m": 0.42,
+  "growth_mps": 0.42,
+  "drift": 0.75,
+  "rise_mps": 1.2,
+  "decay": 0.27,
+  "extinction": 1.9,
+  "turbulence": 0.55
+}

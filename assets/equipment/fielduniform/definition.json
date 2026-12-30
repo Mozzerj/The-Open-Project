@@ -1,0 +1,13 @@
+{
+  "id": "fielduniform",
+  "kind": "item",
+  "role": "fielduniform",
+  "name": "Field uniform",
+  "grams": 950,
+  "volume_dl": 14,
+  "capacity_dl": 24,
+  "access_ticks": 25,
+  "socket": "jacket",
+  "equipment_only": false,
+  "droppable": true
+}

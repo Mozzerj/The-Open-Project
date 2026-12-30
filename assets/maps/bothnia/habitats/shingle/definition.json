@@ -1,0 +1,9 @@
+{
+  "id": "shingle",
+  "preset": "bothnia.coast",
+  "infill": 0,
+  "stocking": 0.07,
+  "rocks": 4.6,
+  "stone_scale": 0.68,
+  "relief_m": 0.19
+}

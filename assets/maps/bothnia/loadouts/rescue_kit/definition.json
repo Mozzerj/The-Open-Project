@@ -1,0 +1,9 @@
+{
+  "id": "rescue_kit",
+  "preset": "core.north_kit",
+  "issue.3.00": "uniform jacket self",
+  "issue.3.01": "radio radio self",
+  "issue.3.02": "dressing cargo 00",
+  "issue.3.03": "helmet head self",
+  "issue.4.00": "uniform jacket self"
+}

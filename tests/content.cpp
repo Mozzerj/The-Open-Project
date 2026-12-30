@@ -28,7 +28,7 @@ int main() try {
     check(official.missions.size()==2 && official.diagnostic("")=="core.grid" && official.diagnostic("island")=="core.island","Stock mission count");
     // Load the shipped manifest as an ordinary external mod, without baking a survey.
     {
-        data::Library lib("assets/package.json","docs/authoring/sandbox");
+        data::Library lib("assets/package.json","assets/maps/sandbox/package.json");
         {
             auto& north=lib.missions.at("sandbox.north");
             BindingScope binding(north.resolve());
@@ -113,9 +113,9 @@ int main() try {
             std::ofstream(file)<<R"({"id":"mod","version":"1","requires":{"sandbox":"1"},"definitions":{
               "map":{"preset":"sandbox.floor",)"<<fields<<R"(},"wind":{"preset":"sandbox.day","wind_x":4},"test":{"preset":"sandbox.test","world":"mod.map","environment":"mod.wind","exact_ammo":true}}})";
         };
-        fs::copy_file("docs/authoring/sandbox/deathmatch.js",variant.path/"deathmatch.js");
-        fs::copy_file("docs/authoring/sandbox/scale.gltf",variant.path/"scale.gltf");
-        fs::copy_file("docs/authoring/sandbox/package.json",variant.path/"base.json");
+        fs::copy_file("assets/maps/sandbox/deathmatch.js",variant.path/"deathmatch.js");
+        fs::copy_file("assets/maps/sandbox/scale.gltf",variant.path/"scale.gltf");
+        fs::copy_file("assets/maps/sandbox/package.json",variant.path/"base.json");
         auto overrideRig=[&](const char* fields) {
             std::ofstream(file)<<R"({"id":"mod","version":"1","requires":{"sandbox":"1"},"definitions":{
               "rig":{"preset":"sandbox.roles",)"<<fields<<R"(},

@@ -1,0 +1,7 @@
+{
+  "id": "veteran_decisions",
+  "preset": "core.infantry_decisions",
+  "reaction_ticks": 22,
+  "accuracy": 0.85,
+  "composure": 0.8
+}

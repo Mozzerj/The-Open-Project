@@ -89,7 +89,7 @@ int main() {
         auto root=dir/"profile";
         auto sample=root/"Missions/Outpost";
         fs::create_directories(sample.parent_path());
-        fs::copy("tools/templates/Outpost",sample,fs::copy_options::recursive);
+        fs::copy("assets/templates/Outpost",sample,fs::copy_options::recursive);
         data::Library library("assets/package.json",root/"Mods");
         auto& m=library.missions.at("outpost.exercise");
         m.install();

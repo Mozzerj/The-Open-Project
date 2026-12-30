@@ -1,0 +1,15 @@
+{
+  "id": "vest",
+  "pouch_mounts": 4,
+  "kind": "item",
+  "role": "vest",
+  "name": "Patrol vest",
+  "grams": 1000,
+  "volume_dl": 20,
+  "capacity_dl": 35,
+  "access_ticks": 0,
+  "socket": "carrier",
+  "equipment_only": false,
+  "droppable": true,
+  "resistance": 0.37
+}

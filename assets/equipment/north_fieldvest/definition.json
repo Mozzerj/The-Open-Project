@@ -1,0 +1,8 @@
+{
+  "id": "north_fieldvest",
+  "preset": "core.fieldvest",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "carrier",
+  "preview_rgb": 5659198
+}

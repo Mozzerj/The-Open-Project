@@ -1,0 +1,5 @@
+{
+  "id": "carrier_mesh",
+  "kind": "resource",
+  "path": "vehicles/btr80.mesh"
+}

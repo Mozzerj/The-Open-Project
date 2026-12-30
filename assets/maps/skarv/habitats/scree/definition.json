@@ -1,0 +1,9 @@
+{
+  "id": "scree",
+  "kind": "habitat",
+  "stocking": 0,
+  "rocks": 2.3,
+  "wood": 0,
+  "grass": 0.19,
+  "relief_m": 0.23
+}

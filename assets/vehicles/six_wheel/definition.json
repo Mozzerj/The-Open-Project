@@ -1,0 +1,23 @@
+{
+  "id": "six_wheel",
+  "preset": "core.utility",
+  "name": "Six-wheel utility",
+  "part.wheel4.type": "wheel",
+  "part.wheel4.slot": 4,
+  "part.wheel4.input": "drive",
+  "part.wheel4.x": 0.81,
+  "part.wheel4.y": -0.08,
+  "part.wheel4.z": -1.65,
+  "part.wheel5.type": "wheel",
+  "part.wheel5.slot": 5,
+  "part.wheel5.input": "drive",
+  "part.wheel5.x": -0.81,
+  "part.wheel5.y": -0.08,
+  "part.wheel5.z": -1.65,
+  "part.wheel2.z": -0.64,
+  "part.wheel3.z": -0.64,
+  "part.wheel2.parking": false,
+  "part.wheel4.drive_weight": 1,
+  "part.wheel4.parking": true,
+  "part.wheel5.parking": true
+}

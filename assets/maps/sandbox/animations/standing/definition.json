@@ -1,0 +1,8 @@
+{
+  "id": "standing",
+  "preset": "core.walk",
+  "idle": "rest",
+  "overlay": "observe",
+  "mask": "head",
+  "weight": 0.8
+}

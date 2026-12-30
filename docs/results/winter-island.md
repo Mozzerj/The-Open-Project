@@ -8,7 +8,7 @@ neglected track 25 mm. These are contact depths. No blanket of rigid
 collision geometry sits above the road.
 
 [Creator settings](../PACKAGES.md#winter-forests-and-road-margins) ·
-[Survey](../authoring/bothnia/layers.json) ·
+[Survey](../../assets/maps/bothnia/layers.json) ·
 [Previous measurements](world-authoring.md)
 
 ![Same camera before and after, then forest and a second track view](winter-island.jpg)

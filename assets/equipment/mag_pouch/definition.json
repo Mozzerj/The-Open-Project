@@ -1,0 +1,11 @@
+{
+  "id": "mag_pouch",
+  "kind": "item",
+  "name": "Double magazine pouch",
+  "grams": 110,
+  "volume_dl": 12,
+  "capacity_dl": 10,
+  "access_ticks": 4,
+  "pouch_accepts": "magazine",
+  "pouch_count": 2
+}

@@ -1,0 +1,13 @@
+{
+  "id": "ridge",
+  "preset": "bothnia.taiga",
+  "infill": 0.23,
+  "stocking": 0.84,
+  "size": 0.92,
+  "rocks": 2.3,
+  "relief_m": 0.31,
+  "spruce": 0.17,
+  "pine": 0.74,
+  "birch": 0.05,
+  "snag": 0.04
+}

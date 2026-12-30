@@ -1,0 +1,18 @@
+{
+  "id": "spruce",
+  "kind": "vegetation",
+  "canopy_m": 10000,
+  "cluster_m": 16,
+  "name": "Taiga",
+  "density": 0.72,
+  "scale": 1,
+  "trees": "core.trees",
+  "spruce_tree": "core.spruce_tree",
+  "pine_tree": "core.pine_tree",
+  "birch_tree": "core.birch_tree",
+  "snag": "core.snag",
+  "min_scale": 0.68,
+  "max_scale": 1.25,
+  "young_scale": 0.38,
+  "young_every": 11
+}

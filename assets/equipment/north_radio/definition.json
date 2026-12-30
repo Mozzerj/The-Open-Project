@@ -1,0 +1,8 @@
+{
+  "id": "north_radio",
+  "preset": "core.radio",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "radio",
+  "preview_rgb": 3553586
+}

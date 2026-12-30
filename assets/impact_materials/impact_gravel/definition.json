@@ -1,0 +1,17 @@
+{
+  "id": "impact_gravel",
+  "kind": "impact_material",
+  "red": 0.533,
+  "green": 0.471,
+  "blue": 0.388,
+  "cloud_m": 0.22,
+  "chip_m": 0.023,
+  "stretch": 1.4,
+  "restitution": 0.32,
+  "speed_mps": 4.0,
+  "mark_m": 0.045,
+  "gain": 0.81,
+  "pitch": 1.13,
+  "sparks": false,
+  "ring": false
+}

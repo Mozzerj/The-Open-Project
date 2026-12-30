@@ -1,0 +1,17 @@
+{
+  "id": "impact_soil",
+  "kind": "impact_material",
+  "red": 0.404,
+  "green": 0.286,
+  "blue": 0.196,
+  "cloud_m": 0.24,
+  "chip_m": 0.022,
+  "stretch": 1.0,
+  "restitution": 0.22,
+  "speed_mps": 3.0,
+  "mark_m": 0.041,
+  "gain": 0.78,
+  "pitch": 1.0,
+  "sparks": false,
+  "ring": false
+}

@@ -1,0 +1,11 @@
+{
+  "id": "rear_marker",
+  "preset": "core.trace_light",
+  "green": 0.018,
+  "blue": 0.004,
+  "radius_m": 0.048,
+  "halo": 3.8,
+  "radiance": 3,
+  "light": 0.07,
+  "range_m": 1.3
+}

@@ -1,0 +1,12 @@
+{
+  "id": "hot",
+  "kind": "flare_launch",
+  "emitter": "core.aircraft_flare",
+  "tick": 1550,
+  "position_x": -30,
+  "position_y": 30,
+  "position_z": -141,
+  "velocity_x": 32,
+  "velocity_y": -2,
+  "velocity_z": 2
+}

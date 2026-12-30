@@ -8,7 +8,7 @@ import mountains
 
 class Mountains(unittest.TestCase):
     def setUp(self):
-        folder=Path(__file__).resolve().parents[2]/'docs/authoring/fjell'
+        folder=Path(__file__).resolve().parents[2]/'assets/maps/fjell'
         self.cfg=json.loads((folder/'cliff.json').read_text())
         self.cfg['automatic']={'sustain_m':12}
         self.material=json.loads((folder/'strata.json').read_text())

@@ -1,0 +1,11 @@
+{
+  "id": "opponents",
+  "preset": "core.team",
+  "member.00.behaviour": "guard",
+  "member.00.x": -3,
+  "member.00.z": 6,
+  "member.00.yaw": 0.2,
+  "member.01.x": 1,
+  "member.01.z": -15,
+  "member.01.yaw": -2.96
+}

@@ -1,0 +1,8 @@
+{
+  "id": "pistol_mag",
+  "preset": "core.mag",
+  "name": "Service pistol supply",
+  "calibre": "pistol",
+  "rounds": 15,
+  "volume_dl": 5
+}

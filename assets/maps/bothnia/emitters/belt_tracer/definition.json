@@ -1,0 +1,7 @@
+{
+  "id": "belt_tracer",
+  "preset": "core.night_round",
+  "radius_m": 0.017,
+  "shutter_s": 0.012,
+  "radiance": 19
+}

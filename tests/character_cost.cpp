@@ -11,7 +11,7 @@
 using namespace top::range;
 
 int main() {
-    data::Library library("assets/package.json","docs/authoring/sandbox");
+    data::Library library("assets/package.json","assets/maps/sandbox/package.json");
     auto& mission=library.missions.at("sandbox.north");
     BindingScope binding(mission.resolve());
     Scene scene(mission.layout);

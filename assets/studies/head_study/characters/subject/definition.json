@@ -1,0 +1,13 @@
+{
+  "id": "subject",
+  "preset": "sandbox.infantry",
+  "model": "head_study.unmasked",
+  "wear.undersuit": "uniform",
+  "wear.face": "head",
+  "head_style": "face",
+  "wear.sweep": "head",
+  "wear.curl": "head",
+  "wear.shaved": "head",
+  "wear.carbon": "head",
+  "wear.olive": "head"
+}

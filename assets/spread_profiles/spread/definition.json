@@ -1,0 +1,14 @@
+{
+  "id": "spread",
+  "kind": "spread_profile",
+  "fuel.wood": true,
+  "fuel.plastic": true,
+  "fuel.rubber": true,
+  "fuel.fabric": true,
+  "fuel.vegetation": true,
+  "enabled": true,
+  "wide": false,
+  "ignition_s": 2,
+  "distance_m": 2,
+  "wet_limit": 0.72
+}

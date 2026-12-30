@@ -1,0 +1,17 @@
+{
+  "id": "impact_rubber",
+  "kind": "impact_material",
+  "red": 0.208,
+  "green": 0.204,
+  "blue": 0.216,
+  "cloud_m": 0.035,
+  "chip_m": 0.01,
+  "stretch": 1.4,
+  "restitution": 0.61,
+  "speed_mps": 2.0,
+  "mark_m": 0.017,
+  "gain": 0.52,
+  "pitch": 0.65,
+  "sparks": false,
+  "ring": false
+}

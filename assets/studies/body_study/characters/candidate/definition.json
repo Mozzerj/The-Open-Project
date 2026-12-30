@@ -1,0 +1,6 @@
+{
+  "id": "candidate",
+  "preset": "sandbox.infantry",
+  "model": "body_study.fitted",
+  "wear.undersuit": "uniform"
+}

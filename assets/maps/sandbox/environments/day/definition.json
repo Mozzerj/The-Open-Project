@@ -1,0 +1,8 @@
+{
+  "id": "day",
+  "preset": "core.climate",
+  "wind_x": 0,
+  "wind_z": 0,
+  "overcast": 0,
+  "wetness": 0
+}

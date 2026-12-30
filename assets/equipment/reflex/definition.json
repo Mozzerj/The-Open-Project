@@ -1,0 +1,11 @@
+{
+  "id": "reflex",
+  "kind": "item",
+  "role": "reflex",
+  "name": "Reflex sight",
+  "grams": 225,
+  "volume_dl": 4,
+  "socket": "optic",
+  "equipment_only": false,
+  "droppable": true
+}

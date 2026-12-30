@@ -1,0 +1,8 @@
+{
+  "id": "signals",
+  "version": "1",
+  "requires": {
+    "core": "1",
+    "bothnia": "15"
+  }
+}

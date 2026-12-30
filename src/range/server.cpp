@@ -11,6 +11,13 @@ using namespace top::range;
 static volatile std::sig_atomic_t stopping=0;
 int main(int argc,char** argv) try {
     if(argc==2 && std::string_view(argv[1])=="--prepare-navigation"){
+        // Packaging checks the player catalogue (models and menu missions) offline.
+        // Release its data before preparing the normal dedicated-host catalogue.
+        {
+            data::Library player("assets/package.json","Mods",true);
+            std::cout<<"Validated "<<player.missions.size()<<" missions and "
+                     <<player.backgrounds.size()<<" backgrounds\n";
+        }
         data::Library library("assets/package.json","Mods",false);
         for(auto& [id,m]:library.missions)if(m.paths.perception.navigation.enabled()){
             BindingScope selected(m.resolve());

@@ -259,6 +259,9 @@ struct Catalog {
 // Resolve a complete set before the caller publishes it. Registry objects
 // contain no open streams, renderer handles or mutable gameplay state.
 inline std::vector<fs::path> manifests(const fs::path& root) {
+    // An authoring preview may select a single runtime export beside source
+    // metadata and survey recipes. Keep multi-package folder discovery intact.
+    if(root.extension()==".json" && fs::is_regular_file(root)) return {root};
     std::vector<fs::path> paths;
     if(fs::is_directory(root)) for(auto& entry:fs::directory_iterator(root)) {
         auto p=entry.path();

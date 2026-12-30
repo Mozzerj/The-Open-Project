@@ -1,0 +1,17 @@
+{
+  "id": "impact_brick",
+  "kind": "impact_material",
+  "red": 0.663,
+  "green": 0.376,
+  "blue": 0.271,
+  "cloud_m": 0.32,
+  "chip_m": 0.025,
+  "stretch": 1.2,
+  "restitution": 0.31,
+  "speed_mps": 4.0,
+  "mark_m": 0.053,
+  "gain": 0.83,
+  "pitch": 1.08,
+  "sparks": false,
+  "ring": false
+}

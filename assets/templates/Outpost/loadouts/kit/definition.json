@@ -1,0 +1,5 @@
+{
+  "id": "kit",
+  "preset": "core.kit",
+  "supply.wrap": "outpost.wrap"
+}

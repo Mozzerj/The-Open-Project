@@ -1,0 +1,10 @@
+{
+  "id": "body_study",
+  "version": "1",
+  "requires": {
+    "sandbox": "1"
+  },
+  "include": [
+    "README.md"
+  ]
+}

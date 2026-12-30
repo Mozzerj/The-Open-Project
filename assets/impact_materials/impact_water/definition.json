@@ -1,0 +1,17 @@
+{
+  "id": "impact_water",
+  "kind": "impact_material",
+  "red": 0.796,
+  "green": 0.878,
+  "blue": 0.906,
+  "cloud_m": 0.23,
+  "chip_m": 0.012,
+  "stretch": 2.0,
+  "restitution": 0.0,
+  "speed_mps": 6.0,
+  "mark_m": 0.0,
+  "gain": 0.74,
+  "pitch": 1.52,
+  "sparks": false,
+  "ring": false
+}

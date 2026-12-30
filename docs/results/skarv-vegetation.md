@@ -3,7 +3,7 @@
 Baseline d42b0ad. The shared renderer uses the existing trees, atlas,
 habitat selection, seasonal lattice and soil history. See the
 [public controls](../PACKAGES.md#surface-settings) and
-[Skarv example](../authoring/skarv/package.json). No imported artwork,
+[Skarv example](../../assets/maps/skarv/package.json). No imported artwork,
 new texture, renderer switch, map-specific code or persistent state.
 
 ## Decisions and limits
@@ -174,4 +174,7 @@ to draw a frame. Check Windows Vulkan GPU time, frame tails, motion
 through the transition and scope, live memory and sustained play in
 the next combined hardware run. The 60 FPS minimum remains unverified.
 For rollback, restore the matching d42b0ad renderer, shaders and package
-together. Existing maps and saves require no conversion.
+together. The survey bytes match. **Correction, 30 December.** The changed
+manifest affects the global campaign lock. The [compatibility probe](../architecture/REVIEW_2026_12_30.md)
+confirmed that older saves can refuse to load. Keep the matching build and active packages
+with those saves. No conversion was verified.

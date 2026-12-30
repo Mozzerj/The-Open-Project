@@ -1,0 +1,8 @@
+{
+  "id": "north_model",
+  "kind": "model",
+  "source": "characters/north.glb",
+  "lod_error": 0.06,
+  "lod.4": "characters/north_far.glb",
+  "shadow": "characters/north_far.glb"
+}

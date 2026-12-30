@@ -1,0 +1,17 @@
+{
+  "id": "impact_wood",
+  "kind": "impact_material",
+  "red": 0.596,
+  "green": 0.435,
+  "blue": 0.282,
+  "cloud_m": 0.13,
+  "chip_m": 0.014,
+  "stretch": 4.0,
+  "restitution": 0.22,
+  "speed_mps": 4.0,
+  "mark_m": 0.037,
+  "gain": 0.82,
+  "pitch": 0.87,
+  "sparks": false,
+  "ring": false
+}

@@ -1,0 +1,18 @@
+{
+  "id": "responders",
+  "kind": "roster",
+  "member.00.id": 1,
+  "member.00.behaviour": "guard",
+  "member.00.faction": "core.friendly",
+  "member.00.x": 3184,
+  "member.00.z": 12866,
+  "member.00.yaw": 0,
+  "member.00.issue": 3,
+  "member.01.id": 2,
+  "member.01.behaviour": "guard",
+  "member.01.faction": "core.friendly",
+  "member.01.x": 3226,
+  "member.01.z": 12855,
+  "member.01.yaw": 0,
+  "member.01.issue": 4
+}

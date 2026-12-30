@@ -1,0 +1,7 @@
+{
+  "id": "nav_floor",
+  "preset": "sandbox.floor",
+  "obstacles": "sandbox.nav_blocks",
+  "object.entry": "sandbox.nav_gate",
+  "prop.sample.x": 24
+}

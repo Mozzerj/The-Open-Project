@@ -1,0 +1,6 @@
+{
+  "id": "north_actor",
+  "preset": "core.north_person",
+  "rig": "sandbox.roles",
+  "motion": "sandbox.standing"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "mag",
+  "category": "magazine",
+  "kind": "item",
+  "role": "mag",
+  "fits_well": true,
+  "name": "Rifle magazine",
+  "grams": 110,
+  "volume_dl": 5,
+  "rounds": 20,
+  "socket": "none",
+  "equipment_only": false,
+  "droppable": true,
+  "calibre": "service"
+}

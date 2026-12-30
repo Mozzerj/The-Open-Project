@@ -1,0 +1,15 @@
+{
+  "id": "illumination",
+  "preset": "core.signal",
+  "duration_ticks": 2400,
+  "green": 0.82,
+  "blue": 0.51,
+  "radius_m": 0.15,
+  "radiance": 48,
+  "light": 3.6,
+  "range_m": 82,
+  "gravity": 1.4,
+  "drag": 0.9,
+  "wind": 1,
+  "interval_s": 0.14
+}

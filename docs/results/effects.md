@@ -1,6 +1,6 @@
 # E01 and E02 · 27 December 2026
 
-[Creator guide](../PACKAGES.md#flares-sparks-and-tracers) · [Optional Meridia example](../../tools/templates/NightSignals/package.json)
+[Creator guide](../PACKAGES.md#flares-sparks-and-tracers) · [Optional Meridia example](../../assets/templates/NightSignals/package.json)
 
 ## Decisions and implementation
 

@@ -13,7 +13,7 @@ import layers
 
 class ErosionTests(unittest.TestCase):
     def setUp(self):
-        self.folder = Path(__file__).resolve().parents[2]/'docs/authoring/fjell'
+        self.folder = Path(__file__).resolve().parents[2]/'assets/maps/fjell'
         self.design = json.loads((self.folder/'design.json').read_text())
         self.cfg = erosion.settings(self.folder,self.design)
 

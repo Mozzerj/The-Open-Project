@@ -1,0 +1,13 @@
+{
+  "id": "north_trousers",
+  "kind": "item",
+  "name": "Woodland trousers",
+  "grams": 590,
+  "volume_dl": 10,
+  "socket": "trousers",
+  "worn_model": "core.north_model",
+  "fit": "human01",
+  "worn_section": "trousers",
+  "covers": "baseleg",
+  "preview_rgb": 5659198
+}

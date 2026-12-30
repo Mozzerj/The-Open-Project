@@ -1,0 +1,13 @@
+{
+  "id": "ammobox",
+  "kind": "item",
+  "role": "ammobox",
+  "name": "Ammo box",
+  "grams": 95,
+  "volume_dl": 8,
+  "rounds": 60,
+  "socket": "none",
+  "equipment_only": false,
+  "droppable": true,
+  "calibre": "service"
+}

@@ -83,12 +83,12 @@
 
 ## Map sources · 6
 
-- [docs/authoring/bothnia/design.json](../../docs/authoring/bothnia/design.json)
-- [docs/authoring/bothnia/ground.json](../../docs/authoring/bothnia/ground.json)
-- [docs/authoring/bothnia/habitats.json](../../docs/authoring/bothnia/habitats.json)
-- [docs/authoring/bothnia/package.json](../../docs/authoring/bothnia/package.json)
-- [docs/authoring/bothnia/routes.json](../../docs/authoring/bothnia/routes.json)
-- [docs/authoring/bothnia/shore.png](../../docs/authoring/bothnia/shore.png)
+- [assets/maps/bothnia/design.json](../../assets/maps/bothnia/design.json)
+- [assets/maps/bothnia/ground.json](../../assets/maps/bothnia/ground.json)
+- [assets/maps/bothnia/habitats.json](../../assets/maps/bothnia/habitats.json)
+- [assets/maps/bothnia/package.json](../../assets/maps/bothnia/package.json)
+- [assets/maps/bothnia/routes.json](../../assets/maps/bothnia/routes.json)
+- [assets/maps/bothnia/shore.png](../../assets/maps/bothnia/shore.png)
 
 ## Mission scripts and saves · 3
 
@@ -244,12 +244,12 @@
 - [tools/btr80.py](../../tools/btr80.py)
 - [tools/pack_gltf.py](../../tools/pack_gltf.py)
 - [tools/package_game.py](../../tools/package_game.py)
-- [tools/portable.json](../../tools/portable.json)
+- [tools/portable.json at 80f6e20](https://github.com/Mozzerj/The-Open-Project/blob/80f6e20/tools/portable.json)
 - [tools/survey.cpp](../../tools/survey.cpp)
-- [tools/templates/Outpost/package.json](../../tools/templates/Outpost/package.json)
-- [tools/templates/Outpost/scripts/main.js](../../tools/templates/Outpost/scripts/main.js)
-- [tools/templates/Outpost/scripts/mission.d.ts](../../tools/templates/Outpost/scripts/mission.d.ts)
-- [tools/templates/Outpost/scripts/rules.js](../../tools/templates/Outpost/scripts/rules.js)
+- [assets/templates/Outpost/package.json](../../assets/templates/Outpost/package.json)
+- [assets/templates/Outpost/scripts/main.js](../../assets/templates/Outpost/scripts/main.js)
+- [assets/templates/Outpost/scripts/mission.d.ts](../../assets/templates/Outpost/scripts/mission.d.ts)
+- [assets/templates/Outpost/scripts/rules.js](../../assets/templates/Outpost/scripts/rules.js)
 - [tools/terrain/author.py](../../tools/terrain/author.py)
 - [tools/terrain/grid.py](../../tools/terrain/grid.py)
 - [tools/terrain/materials.py](../../tools/terrain/materials.py)

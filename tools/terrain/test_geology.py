@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import numpy as np
 import author
 import build_world
@@ -18,7 +19,7 @@ class MountainTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.source = self.root/'mod'
         self.source.mkdir()
-        template = Path(__file__).resolve().parents[2]/'docs/authoring/fjell'
+        template = Path(__file__).resolve().parents[2]/'assets/maps/fjell'
         self.d = json.loads((template/'design.json').read_text())
         self.d.update(half_extent=1024,focus=[0,0],step=16)
         g = self.d['geology']
@@ -98,6 +99,44 @@ class MountainTests(unittest.TestCase):
             dict(id='edit',kind='sculpt',points=[[1,1],[1.2,1.25]],radius_m=64,value=10)]))
         self.assertNotEqual(compile_map(),first)
         self.assertEqual(np.load(cache/'watershed/Bed.npy').max(),12355)
+
+    def test_split_package(self):
+        # Use only the editable definitions. The survey is generated, while
+        # the package compiler must copy the script on every build.
+        (self.source/'package.json').unlink()
+        self.write('source',dict(id='ridge',version='1'))
+        def define(group, key, **record):
+            folder=self.source/group/key
+            folder.mkdir(parents=True,exist_ok=True)
+            (folder/'definition.json').write_text(json.dumps(dict(id=key,**record)))
+        define('resources','survey',kind='resource',path='ridge.map')
+        define('resources','logic',kind='resource',path='scripts/start.js')
+        define('vegetation','woods',kind='vegetation',**{'habitat.a':'ridge.forest'})
+        define('habitats','forest',kind='habitat')
+        self.write('habitats',dict(soil={'G':'A'},plots=[],snow_hold={'A':1.25}))
+        script=self.source/'scripts/start.js'
+        script.parent.mkdir()
+        script.write_bytes(b'// first')
+        out,cache=self.root/'output',self.root/'cache'
+        build_world.compile_world(self.source,out,cache)
+        survey=(out/'ridge.map').read_bytes()
+        self.assertIn(b'snow_hold A 1.25',survey)
+        self.assertEqual((out/'scripts/start.js').read_bytes(),script.read_bytes())
+        manifest=json.loads((out/'package.json').read_text(encoding='utf8'))
+        self.assertEqual(manifest['definitions']['survey'],dict(kind='resource',path='ridge.map'))
+        self.assertFalse((out/'source.json').exists())
+        base,key=build_world.source_keys(self.source)[2:]
+        script.write_bytes(b'// revised')
+        with patch.object(build_world.subprocess,'run',side_effect=AssertionError('Unexpected rebake')):
+            build_world.compile_world(self.source,out,cache)
+        self.assertEqual((out/'scripts/start.js').read_bytes(),script.read_bytes())
+        self.assertEqual((out/'ridge.map').read_bytes(),survey)
+        # A deleted habitat must force revalidation of snow_hold without
+        # invalidating the geological survey.
+        define('vegetation','woods',kind='vegetation',**{'habitat.b':'ridge.forest'})
+        after_base,after_key=build_world.source_keys(self.source)[2:]
+        self.assertEqual(base,after_base)
+        self.assertNotEqual(key,after_key)
 
 
 if __name__=='__main__':

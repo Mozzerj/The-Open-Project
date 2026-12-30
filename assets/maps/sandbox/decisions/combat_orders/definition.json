@@ -1,0 +1,10 @@
+{
+  "id": "combat_orders",
+  "preset": "core.infantry_decisions",
+  "control": "autonomous",
+  "allow_investigation": true,
+  "range_m": 68,
+  "weight.duty": 0.5,
+  "weight.observe": 0.22,
+  "leash_m": 160
+}

@@ -1,0 +1,10 @@
+{
+  "id": "floor",
+  "preset": "sandbox.floor",
+  "prop.sample.character": "body_study.reference",
+  "prop.sample.x": -0.65,
+  "prop.trial.character": "body_study.candidate",
+  "prop.trial.x": 0.65,
+  "prop.trial.y": 0,
+  "prop.trial.z": 0
+}

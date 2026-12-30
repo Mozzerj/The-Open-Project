@@ -1,0 +1,17 @@
+{
+  "id": "impact_painted",
+  "kind": "impact_material",
+  "red": 0.427,
+  "green": 0.451,
+  "blue": 0.353,
+  "cloud_m": 0.09,
+  "chip_m": 0.014,
+  "stretch": 1.6,
+  "restitution": 0.31,
+  "speed_mps": 4.0,
+  "mark_m": 0.031,
+  "gain": 0.87,
+  "pitch": 0.87,
+  "sparks": true,
+  "ring": true
+}

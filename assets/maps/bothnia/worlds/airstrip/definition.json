@@ -1,0 +1,11 @@
+{
+  "id": "airstrip",
+  "obstacles": "bothnia.landing_pad",
+  "preset": "core.island_world",
+  "survey": "bothnia.survey",
+  "forest": "bothnia.woods",
+  "vehicle": "core.h45",
+  "vehicle_x": 3186,
+  "vehicle_z": 12866,
+  "vehicle_yaw": 0
+}

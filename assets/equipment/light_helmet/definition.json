@@ -1,0 +1,6 @@
+{
+  "id": "light_helmet",
+  "preset": "core.helmet",
+  "name": "Light helmet",
+  "grams": 980
+}

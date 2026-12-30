@@ -1,0 +1,10 @@
+{
+  "id": "flames",
+  "kind": "flame_profile",
+  "red": 1,
+  "green": 0.26,
+  "blue": 0.031,
+  "size_m": 0.8,
+  "power": 3,
+  "embers": 3
+}

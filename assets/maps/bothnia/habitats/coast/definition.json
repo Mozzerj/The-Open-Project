@@ -1,0 +1,15 @@
+{
+  "id": "coast",
+  "preset": "bothnia.ridge",
+  "saplings": 0.04,
+  "shrubs": 0.08,
+  "litter": 0.08,
+  "infill": 0.045,
+  "stocking": 0.24,
+  "size": 0.69,
+  "rocks": 0.45,
+  "stone_scale": 0.4,
+  "wood": 0.4,
+  "grass": 0.55,
+  "relief_m": 0.085
+}
