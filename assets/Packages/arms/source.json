@@ -1,0 +1,7 @@
+{
+  "id": "arms",
+  "version": "1",
+  "requires": {
+    "core": "1"
+  }
+}

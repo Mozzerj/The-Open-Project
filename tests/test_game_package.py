@@ -24,7 +24,7 @@ class Distribution(unittest.TestCase):
             # Avoid a terrain bake here. Use a compiled map with the same declared filename.
             profile = root / "assets/collection.json"
             release = json.loads(profile.read_text())
-            release["packages"] = ["maps/sandbox", "maps/bothnia"]
+            release["packages"] = [p for p in release["packages"] if p.startswith("Packages/")] + ["maps/sandbox", "maps/bothnia"]
             profile.write_text(json.dumps(release))
             (root / "assets/maps/bothnia/design.json").unlink()
             # Neither a personal source nor an unlisted package belongs in the archive.
@@ -102,7 +102,8 @@ class Distribution(unittest.TestCase):
                 self.assertEqual(archive.read("assets/Packages/sandbox/scale.gltf"),
                                  (root / "assets/maps/sandbox/scale.gltf").read_bytes())
                 self.assertEqual(archive.read(sandbox), (root / "assets/maps/sandbox/package.json").read_bytes())
-                entries = json.loads(archive.read("assets/package.json"))["definitions"]
+                entries = json.loads(archive.read("assets/Packages/particles/package.json"))["definitions"]
+                entries.update(json.loads(archive.read("assets/Packages/scenarios/package.json"))["definitions"])
                 effects = json.loads(archive.read("Templates/NightSignals/package.json"))["definitions"]
                 self.assertEqual(effects["mission"]["preset"], "bothnia.explore")
                 for name in ("metal_sparks","signal","aircraft_flare","illumination","trace_light"):

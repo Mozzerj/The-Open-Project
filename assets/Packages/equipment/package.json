@@ -1,0 +1,457 @@
+{
+  "id": "equipment",
+  "version": "1",
+  "requires": {
+    "core": "1"
+  },
+  "definitions": {
+    "aid": {
+      "kind": "item",
+      "role": "aid",
+      "medical_only": true,
+      "name": "Medical pouch",
+      "grams": 90,
+      "volume_dl": 9,
+      "capacity_dl": 9,
+      "access_ticks": 20,
+      "socket": "none",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "ammobox": {
+      "kind": "item",
+      "role": "ammobox",
+      "name": "Ammo box",
+      "grams": 95,
+      "volume_dl": 8,
+      "rounds": 60,
+      "socket": "none",
+      "equipment_only": false,
+      "droppable": true,
+      "calibre": "service"
+    },
+    "brake": {
+      "kind": "item",
+      "role": "brake",
+      "attachment_recoil": 0.78,
+      "name": "Muzzle brake",
+      "grams": 95,
+      "volume_dl": 2,
+      "socket": "muzzle",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "compass": {
+      "kind": "item",
+      "role": "compass",
+      "name": "Compass",
+      "grams": 90,
+      "volume_dl": 2,
+      "socket": "compass",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "dressing": {
+      "kind": "item",
+      "role": "dressing",
+      "treatments": "dressing",
+      "name": "Dressing",
+      "grams": 80,
+      "volume_dl": 3,
+      "socket": "none",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "extinguisher": {
+      "kind": "item",
+      "name": "Fire extinguisher",
+      "grams": 2300,
+      "volume_dl": 16,
+      "service_tools": "extinguisher"
+    },
+    "fieldkit": {
+      "kind": "item",
+      "name": "Field maintenance kit",
+      "grams": 5200,
+      "volume_dl": 32,
+      "service_tools": "toolkit field jack"
+    },
+    "fieldpack": {
+      "kind": "item",
+      "role": "fieldpack",
+      "name": "Field backpack",
+      "grams": 1350,
+      "volume_dl": 42,
+      "capacity_dl": 120,
+      "access_ticks": 100,
+      "socket": "ruck",
+      "equipment_only": false,
+      "droppable": true,
+      "resistance": 0.04
+    },
+    "fielduniform": {
+      "kind": "item",
+      "role": "fielduniform",
+      "name": "Field uniform",
+      "grams": 950,
+      "volume_dl": 14,
+      "capacity_dl": 24,
+      "access_ticks": 25,
+      "socket": "jacket",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "fieldvest": {
+      "kind": "item",
+      "role": "fieldvest",
+      "name": "Field vest",
+      "grams": 1450,
+      "volume_dl": 25,
+      "capacity_dl": 50,
+      "access_ticks": 0,
+      "socket": "carrier",
+      "equipment_only": false,
+      "droppable": true,
+      "resistance": 0.37
+    },
+    "finder": {
+      "kind": "item",
+      "role": "finder",
+      "name": "Rangefinder",
+      "grams": 650,
+      "volume_dl": 0,
+      "socket": "observer",
+      "equipment_only": true,
+      "droppable": true
+    },
+    "goggles": {
+      "kind": "item",
+      "role": "goggles",
+      "name": "Goggles",
+      "grams": 130,
+      "volume_dl": 4,
+      "socket": "eyes",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "grenade": {
+      "kind": "item",
+      "name": "Practice grenade",
+      "category": "grenade",
+      "grams": 400,
+      "volume_dl": 5
+    },
+    "grenade_pouch": {
+      "kind": "item",
+      "name": "Grenade pouch",
+      "grams": 90,
+      "volume_dl": 6,
+      "capacity_dl": 5,
+      "access_ticks": 6,
+      "pouch_accepts": "grenade",
+      "pouch_count": 1
+    },
+    "grip": {
+      "kind": "item",
+      "role": "grip",
+      "attachment_recoil": 0.88,
+      "name": "Vertical grip",
+      "grams": 145,
+      "volume_dl": 4,
+      "socket": "rail",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "helmet": {
+      "kind": "item",
+      "role": "helmet",
+      "name": "Helmet",
+      "grams": 1340,
+      "volume_dl": 30,
+      "socket": "head",
+      "equipment_only": false,
+      "droppable": true,
+      "resistance": 0.26
+    },
+    "light_helmet": {
+      "preset": "core.helmet",
+      "name": "Light helmet",
+      "grams": 980
+    },
+    "mag_pouch": {
+      "kind": "item",
+      "name": "Double magazine pouch",
+      "grams": 110,
+      "volume_dl": 12,
+      "capacity_dl": 10,
+      "access_ticks": 4,
+      "pouch_accepts": "magazine",
+      "pouch_count": 2
+    },
+    "north_boots": {
+      "kind": "item",
+      "name": "Patrol boots",
+      "grams": 1290,
+      "volume_dl": 28,
+      "socket": "boots",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "boots",
+      "covers": "socks",
+      "preview_rgb": 3223075
+    },
+    "north_carbon": {
+      "kind": "item",
+      "name": "Charcoal balaclava",
+      "grams": 82,
+      "volume_dl": 2,
+      "socket": "facewear",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "carbon",
+      "covers": "face hair beard",
+      "preview_rgb": 2698288
+    },
+    "north_fieldpack": {
+      "preset": "core.fieldpack",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "ruck",
+      "preview_rgb": 5659198
+    },
+    "north_fielduniform": {
+      "preset": "core.fielduniform",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "smock",
+      "covers": "basetop",
+      "preview_rgb": 4278836
+    },
+    "north_fieldvest": {
+      "preset": "core.fieldvest",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "carrier",
+      "preview_rgb": 5659198
+    },
+    "north_gloves": {
+      "kind": "item",
+      "name": "Patrol gloves",
+      "grams": 105,
+      "volume_dl": 2,
+      "socket": "gloves",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "gloves",
+      "covers": "liners",
+      "preview_rgb": 4669234
+    },
+    "north_goggles": {
+      "preset": "core.goggles",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "glasses",
+      "preview_rgb": 2238240
+    },
+    "north_helmet": {
+      "preset": "core.helmet",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "helmet",
+      "preview_rgb": 5659198,
+      "under_hair": "shorn"
+    },
+    "north_olive": {
+      "kind": "item",
+      "name": "Olive balaclava",
+      "grams": 82,
+      "volume_dl": 2,
+      "socket": "facewear",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "olive",
+      "covers": "face hair beard",
+      "preview_rgb": 6315587
+    },
+    "north_pack": {
+      "preset": "core.pack",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "ruck",
+      "preview_rgb": 5659198
+    },
+    "north_radio": {
+      "preset": "core.radio",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "radio",
+      "preview_rgb": 3553586
+    },
+    "north_trousers": {
+      "kind": "item",
+      "name": "Woodland trousers",
+      "grams": 590,
+      "volume_dl": 10,
+      "socket": "trousers",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "trousers",
+      "covers": "baseleg",
+      "preview_rgb": 5659198
+    },
+    "north_uniform": {
+      "preset": "core.uniform",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "jacket",
+      "covers": "basetop",
+      "preview_rgb": 5858634
+    },
+    "north_vest": {
+      "preset": "core.vest",
+      "worn_model": "core.north_model",
+      "fit": "human01",
+      "worn_section": "carrier",
+      "preview_rgb": 5659198
+    },
+    "pack": {
+      "kind": "item",
+      "role": "pack",
+      "name": "Patrol backpack",
+      "grams": 800,
+      "volume_dl": 35,
+      "capacity_dl": 80,
+      "access_ticks": 100,
+      "socket": "ruck",
+      "equipment_only": false,
+      "droppable": true,
+      "resistance": 0.04
+    },
+    "plain_item": {
+      "kind": "item",
+      "name": "Notebook",
+      "grams": 120,
+      "volume_dl": 2,
+      "droppable": true,
+      "equipment_only": false
+    },
+    "pressure": {
+      "kind": "item",
+      "role": "pressure",
+      "treatments": "pressure",
+      "name": "Pressure dressing",
+      "grams": 110,
+      "volume_dl": 3,
+      "socket": "none",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "radio": {
+      "kind": "item",
+      "role": "radio",
+      "name": "Radio",
+      "grams": 540,
+      "volume_dl": 7,
+      "socket": "radio",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "reflex": {
+      "kind": "item",
+      "role": "reflex",
+      "name": "Reflex sight",
+      "grams": 225,
+      "volume_dl": 4,
+      "socket": "optic",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "repair_stock": {
+      "kind": "item",
+      "name": "Repair materials",
+      "grams": 1000,
+      "volume_dl": 8,
+      "service_tools": "materials"
+    },
+    "seal": {
+      "kind": "item",
+      "role": "seal",
+      "treatments": "seal",
+      "name": "Chest seal",
+      "grams": 30,
+      "volume_dl": 1,
+      "socket": "none",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "splint": {
+      "kind": "item",
+      "role": "splint",
+      "treatments": "splint",
+      "name": "Splint",
+      "grams": 125,
+      "volume_dl": 3,
+      "socket": "none",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "tools": {
+      "kind": "item",
+      "role": "tools",
+      "name": "Tool kit",
+      "service_tools": "toolkit",
+      "grams": 2400,
+      "volume_dl": 24,
+      "socket": "none",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "tourniquet": {
+      "kind": "item",
+      "role": "tourniquet",
+      "treatments": "tourniquet",
+      "name": "Tourniquet",
+      "grams": 75,
+      "volume_dl": 2,
+      "socket": "none",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "uniform": {
+      "kind": "item",
+      "role": "uniform",
+      "name": "Patrol uniform",
+      "grams": 800,
+      "volume_dl": 12,
+      "capacity_dl": 18,
+      "access_ticks": 25,
+      "socket": "jacket",
+      "equipment_only": false,
+      "droppable": true
+    },
+    "vest": {
+      "pouch_mounts": 4,
+      "kind": "item",
+      "role": "vest",
+      "name": "Patrol vest",
+      "grams": 1000,
+      "volume_dl": 20,
+      "capacity_dl": 35,
+      "access_ticks": 0,
+      "socket": "carrier",
+      "equipment_only": false,
+      "droppable": true,
+      "resistance": 0.37
+    },
+    "water": {
+      "kind": "item",
+      "role": "water",
+      "name": "Canteen",
+      "grams": 1100,
+      "volume_dl": 12,
+      "socket": "none",
+      "equipment_only": false,
+      "droppable": true
+    }
+  }
+}

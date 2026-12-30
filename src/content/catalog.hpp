@@ -12,6 +12,7 @@
 #include <memory>
 #include <cstdint>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -157,7 +158,7 @@ inline bool matchesVersion(const std::string& actual,const std::string& spec) {
 }
 struct Package {
     std::string id,version;
-    Fields dependencies,authoring,optional,conflicts,recommends;
+    Fields dependencies,authoring,optional,conflicts,recommends,members;
     std::map<std::string,Record> definitions;
     static Package parse(const fs::path& file,const std::string& source) {
         Package p;
@@ -166,8 +167,8 @@ struct Package {
             if(k=="id") p.id=r.quoted();
             else if(k=="version") p.version=r.quoted();
             else if(k=="authoring") r.object([&](auto name){p.authoring[name]=r.quoted();});
-            else if(k=="requires" || k=="optional" || k=="conflicts" || k=="recommends") {
-                auto& table=k=="requires"?p.dependencies:k=="optional"?p.optional:k=="conflicts"?p.conflicts:p.recommends;
+            else if(k=="members" || k=="requires" || k=="optional" || k=="conflicts" || k=="recommends") {
+                auto& table=k=="members"?p.members:k=="requires"?p.dependencies:k=="optional"?p.optional:k=="conflicts"?p.conflicts:p.recommends;
                 r.object([&](auto name){
                     auto v=r.quoted();
                     check(identifier(name) && name.find('.')==name.npos && !v.empty() &&
@@ -194,9 +195,16 @@ struct PackageLock {
     bool operator==(const PackageLock&) const=default;
 };
 struct Catalog {
-    // A mission uses its own package and its declared dependencies. Share one
-    // dependency-first list between all missions from the same package.
+    // Share declared dependency lists. Each mission adds its selected suppliers once.
     std::map<std::string,std::shared_ptr<const PackageLock>> locks;
+    // A collection may delegate stable public IDs to versioned packages.
+    // Both manifests must agree. An installed mod cannot inject new core IDs.
+    std::map<std::string,std::string> suppliers;
+    struct Plan {
+        std::shared_ptr<const PackageLock> lock;
+        std::vector<std::string> records,sources;
+    };
+    std::map<std::string,Plan> plans;
     // Only called during single-threaded mission construction. Results live
     // with the selected catalogue. The model compiler owns the disk cache.
     mutable std::map<std::string,model::Result> models;
@@ -278,17 +286,18 @@ struct Catalog {
     }
     static std::string owner(const std::string& id) {return id.substr(0,id.find('.'));}
     void reference(const std::string& from,const std::string& to) const {
-        check(owner(from)==owner(to) || packages.at(owner(from)).dependencies.contains(owner(to)) ||
-              (packages.contains(owner(to)) && packages.at(owner(from)).optional.contains(owner(to))),
+        auto ns=suppliers.contains(from)?suppliers.at(from):owner(from);
+        check(owner(from)==owner(to) || packages.at(ns).dependencies.contains(owner(to)) ||
+              (packages.contains(owner(to)) && packages.at(ns).optional.contains(owner(to))),
               from+" needs a dependency on "+owner(to));
     }
     const Record& resolve(const std::string& id) {
         if(records.contains(id)) return records.at(id);
         check(visiting.size()<32 && visiting.insert(id).second,"Preset cycle at "+id);
-        auto ns=owner(id);
-        check(ns!=id && packages.contains(ns),"Missing definition "+id);
+        check(suppliers.contains(id),"Missing definition "+id);
+        auto& ns=suppliers.at(id);
         auto& defs=packages.at(ns).definitions;
-        auto key=id.substr(ns.size()+1);
+        auto key=id.substr(id.find('.')+1);
         check(defs.contains(key),"Missing definition "+id);
         auto& def=defs.at(key);
         Record output{id,{},def.directory};
@@ -339,23 +348,90 @@ struct Catalog {
         }
         return hash;
     }
-    // A session owns only the definitions reachable from its package.
-    // The discovery catalogue stays immutable for the next launch.
-    Catalog active(const std::string& mission) const {
-        Catalog result;
-        lookup(mission,"mission");
-        check(locks.contains(owner(mission)),"Unavailable package for "+mission);
-        for(auto& e:locks.at(owner(mission))->order) {
-            result.locks.emplace(e.id,locks.at(e.id));
-            result.identities.emplace(e.id,e.content);
-            const auto& src=packages.at(e.id);
-            result.packages.emplace(e.id,src);
-            for(const auto& [key,def]:src.definitions) {
-                auto id=e.id+"."+key;
-                check(records.contains(id),"Unavailable definition "+id);
-                result.records.emplace(id,records.at(id));
+    // Index unchanged data once across missions. Mission fields are evaluated
+    // after provider selection, so overrides always replace inherited links.
+    using Links=std::vector<std::pair<std::string,std::string>>;
+    std::map<std::string,Links> links;
+    Links references(const Record& r) const {
+        Links out;
+        for(auto& [key,value]:r.values) {
+            if(value.find('.')==value.npos || key=="name" || key=="mode_name" || key=="map_name" || key=="mode_description") continue;
+            auto follow=[&](const std::string& ref) {
+                if(records.contains(ref)) out.emplace_back(key,ref);
+            };
+            if(key.starts_with("stock.") || key.starts_with("issue.") || key.starts_with("feed.")) {
+                std::istringstream fields(value);
+                for(std::string token;fields>>token;) follow(token);
+            } else follow(value);
+        }
+        return out;
+    }
+    // Walk effective values only. A preset contributes its identity and source
+    // directory, but a replaced field cannot activate its former target.
+    void plan(const Record& mission) {
+        if(plans.contains(mission.id)) return;
+        Plan result;
+        auto lock=std::make_shared<PackageLock>();
+        std::set<std::string> included,seen,expanded;
+        auto include=[&](const std::string& id) {
+            if(!seen.insert(id).second) return;
+            result.sources.push_back(id);
+            for(auto& e:locks.at(suppliers.at(id))->order)
+                if(included.insert(e.id).second) lock->order.push_back(e);
+        };
+        auto selected=references(mission);
+        std::vector<std::string> pending{mission.id};
+        while(!pending.empty()) {
+            auto id=std::move(pending.back()); pending.pop_back();
+            if(!expanded.insert(id).second) continue;
+            result.records.push_back(id);
+            const auto& r=id==mission.id?mission:records.at(id);
+            for(auto parent=id;!parent.empty();) {
+                include(parent);
+                auto& p=packages.at(suppliers.at(parent));
+                parent=p.definitions.at(parent.substr(parent.find('.')+1)).get("preset");
+            }
+            if(id!=mission.id && !links.contains(id)) links.emplace(id,references(r));
+            for(auto& [key,ref]:id==mission.id?selected:links.at(id)) {
+                if(key=="medicine" && mission.values.contains("provider.medical")) continue;
+                if(key=="surfaces" && mission.values.contains("provider.surfaces")) continue;
+                if(key=="volumetrics" && (mission.values.contains("provider.volumetrics") ||
+                   mission.get("provider.weather")=="disabled")) continue;
+                reference(r.source(key),ref);
+                pending.push_back(ref);
             }
         }
+        for(auto& [id,r]:records) if(r.get("kind")=="controls" && included.contains(owner(id)) && expanded.insert(id).second) {
+            include(id);
+            result.records.push_back(id);
+        }
+        for(auto& e:lock->order) for(auto& [other,spec]:packages.at(e.id).conflicts)
+            if(included.contains(other) && matchesVersion(packages.at(other).version,spec))
+                check(false,mission.id+" conflicts: "+e.id+" and "+other);
+        result.lock=std::move(lock);
+        plans.emplace(mission.id,std::move(result));
+    }
+    Catalog active(const std::string& mission) const {
+        Catalog result;
+        check(plans.contains(mission),"Unavailable mission "+mission);
+        auto& selection=plans.at(mission);
+        result.plans[mission].lock=selection.lock;
+        for(auto& e:selection.lock->order) {
+            result.identities.emplace(e.id,e.content);
+            auto& src=packages.at(e.id);
+            auto& dst=result.packages[e.id];
+            dst.id=e.id; dst.version=e.version;
+            dst.dependencies=src.dependencies;
+            dst.optional=src.optional;
+        }
+        for(auto& id:selection.sources) {
+            result.suppliers.emplace(id,suppliers.at(id));
+            // Ancestors supply provenance. An overridden rifle preset must not
+            // instantiate a second rifle or request its original ammunition.
+            auto& r=records.at(id);
+            if(r.get("kind")=="model") result.records.emplace(id,r);
+        }
+        for(auto& id:selection.records) result.records.try_emplace(id,records.at(id));
         return result;
     }
     void compile(std::vector<std::string>* issues=nullptr) {
@@ -367,8 +443,24 @@ struct Catalog {
             }
         };
         for(auto& [id,p]:packages) attempt([&]{order(id);});
-        for(auto& [id,p]:packages) if(locks.contains(id))
-            for(auto& entry:p.definitions) attempt([&]{resolve(id+"."+entry.first);});
+        std::map<std::string,std::string> scopes;
+        for(auto& [root,p]:packages) for(auto& [part,version]:p.members) {
+            if(!packages.contains(part)) continue;
+            attempt([&]{
+                auto& child=packages.at(part);
+                check(child.dependencies.contains(root) && child.version==version,
+                      root+" incompatible member "+part+" "+version);
+                check(scopes.emplace(part,root).second,"Ambiguous member "+part);
+            });
+        }
+        for(auto& [id,p]:packages) if(locks.contains(id)) {
+            auto& scope=scopes.contains(id)?scopes.at(id):id;
+            for(auto& [key,def]:p.definitions) attempt([&]{
+                auto name=scope+"."+key;
+                check(suppliers.emplace(name,id).second,"Duplicate definition "+name);
+            });
+        }
+        for(auto& [id,source]:suppliers) attempt([&]{resolve(id);});
     }
 };
 // Resolve a complete set before the caller publishes it. Registry objects

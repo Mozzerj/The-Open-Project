@@ -1,0 +1,13 @@
+{
+  "id": "materials",
+  "version": "1",
+  "requires": {
+    "core": "1",
+    "ground": "1"
+  },
+  "definitions": {
+    "surfaces": {
+      "preset": "ground.surfaces"
+    }
+  }
+}

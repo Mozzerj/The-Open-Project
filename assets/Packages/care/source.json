@@ -1,0 +1,8 @@
+{
+  "id": "care",
+  "version": "1",
+  "requires": {
+    "core": "1",
+    "medicine": "1"
+  }
+}

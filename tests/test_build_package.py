@@ -46,9 +46,30 @@ class PackageBuild(unittest.TestCase):
             self.assertIn(error, result.stderr)
 
     def test_official_exports(self):
-        packages = {"medicine": 1, "ground": 1, "tactics": 2, "core": 162, "bothnia": 33, "fjell": 4, "sandbox": 56,
+        packages = {"medicine": 1, "ground": 1, "tactics": 2, "core": 11, "bothnia": 33, "fjell": 4, "sandbox": 56,
                     "skarv": 13, "body_study": 5, "head_study": 11,
                     "outpost": 6, "signals": 7}
+        packages.update({
+            "climate": 4,
+            "landscape": 5,
+            "materials": 1,
+            "particles": 41,
+            "sound": 1,
+            "people": 4,
+            "equipment": 45,
+            "inventory": 4,
+            "arms": 2,
+            "ammunition": 2,
+            "awareness": 7,
+            "behaviour": 6,
+            "care": 1,
+            "aviation": 2,
+            "motorpool": 4,
+            "interface": 2,
+            "sides": 4,
+            "structures": 10,
+            "scenarios": 6
+        })
         # Unlisted local projects may exist under assets and must stay private.
         profile = json.loads((ASSETS / "collection.json").read_bytes())
         folders = [ASSETS] + [ASSETS / path for path in profile["packages"] + profile["templates"]]
@@ -94,7 +115,7 @@ class PackageBuild(unittest.TestCase):
     def test_author_edits_win_and_refresh_is_explicit(self):
         write(self.src / "source.json", {"id": "trial", "version": "1"})
         record = self.src / "ammunition/ball/definition.json"
-        ball = json.loads((ASSETS / "ammunition/ball/definition.json").read_bytes())
+        ball = json.loads((ASSETS / "Packages/ammunition/ammunition/ball/definition.json").read_bytes())
         write(record, ball)
         self.cli("--check", self.src, error="stale")
         self.cli("--refresh", self.src)

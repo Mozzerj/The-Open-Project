@@ -148,10 +148,12 @@ function packageFiles(input){
    return v;
   });
  }
- async function manifest(){
+ const allFiles=files;
+ async function manifest(prefix=""){
+  const files=new Map([...allFiles].filter(([path])=>path.startsWith(prefix)).map(([path,f])=>[path.slice(prefix.length),f]));
   function record(name){
    if(files.get(name)?.size>4194304)throw Error(name+" exceeds 4 MiB");
-   return read(name);
+   return read(prefix+name);
   }
   if(!files.has("source.json"))return record("package.json");
   const source=await record("source.json");
@@ -804,13 +806,14 @@ Replace SOURCE with that folder and OUTPUT with a separate new folder. Open the 
 <script>
 "use strict";
 const installed=/*PRESETS*/{};
-const dependencies=/*DEPENDENCIES*/{};
+const bundled=/*DEPENDENCIES*/{};
+let dependencies=bundled;
 const providerKinds={weather:"environment",deformation:"",surfaces:"surfaces",medical:"medical",
   perception:"perception",decisions:"decisions",navigation:"navigation",vehicle_damage:"",towing:"",
   volumetrics:"volume_profile",effects:"effects",audio:"audio",character:"character",roster:"roster",
   loadout:"loadout",interface:"interface",script:"resource"};
 const switches={deformation:["disabled","physical"],vehicle_damage:["disabled","components","threshold"],towing:["disabled","enabled"]};
-const optionalProviders=new Set(["weather","perception","decisions","navigation","volumetrics","script"]);
+const optionalProviders=new Set(["loadout","weather","perception","decisions","navigation","volumetrics","script"]);
 let sourcePackage,presets,links,namespace;
 const local=id=>{
   assert(id.startsWith(namespace),"Missing preset dependency "+id);
@@ -1121,7 +1124,7 @@ function rigControls(doc){
   if(!rigDoc)return;
   const names=doc.skins[0].joints.map(i=>doc.nodes[i].name);
   $("jointSummary").textContent=names.length+" joints · "+names.join(", ");
-  const defaults=sourcePackage.definitions;
+  const defaults=presets;
   const fields={...defaults.human_rig,...defaults.human};
   $("bindings").value=JSON.stringify(Object.fromEntries(Object.entries(fields).filter(([k])=>/^(bone|wear)\./.test(k))),null,2);
   $("faceSlot").value=defaults.human?.head_style||"";
@@ -1313,18 +1316,27 @@ $("preset").onchange=()=>blank();
 for(const k of ["author","title","throttle","model","plain"]) $(k).oninput=update;
 // Validate all choices before replacing the open project. This works offline
 // even when the package has a different namespace and version.
-function loadPresets(pack){
+function loadPresets(pack,sources=bundled){
   assert(pack.definitions && pack.authoring && valid(pack.id) && typeof pack.version==="string",
     "Choose a standalone package with authoring references");
-  const prior=[sourcePackage,presets,links,namespace];
+  const prior=[sourcePackage,presets,links,namespace,dependencies];
   let choices=[],first;
   try{
     sourcePackage=pack;presets={...pack.definitions};links=pack.authoring;namespace=pack.id+".";
+    dependencies=sources;
+    for(const [id,version] of Object.entries(pack.members||{})){
+      const child=sources[id];
+      assert(child?.id===id && child.version===version && child.requires?.[pack.id],"Missing or incompatible member "+id);
+      for(const [key,value] of Object.entries(child.definitions)){
+        assert(!Object.hasOwn(presets,key),"Duplicate definition "+key);
+        presets[key]=value;
+      }
+    }
     // An offline folder can omit its dependencies. Leave unresolved presets
     // out of the picker instead of editing an incomplete record.
     for(const k of Object.keys(presets)) {
       let parent=presets[k].preset;
-      for(let i=0;parent?.startsWith(namespace)&&i<32;i++)parent=pack.definitions[local(parent)]?.preset;
+      for(let i=0;parent?.startsWith(namespace)&&i<32;i++)parent=presets[local(parent)]?.preset;
       if(parent&&!parent.startsWith(namespace)&&!dependencies[parent.split(".")[0]])delete presets[k];
     }
     for(const k of Object.keys(presets)){
@@ -1334,7 +1346,7 @@ function loadPresets(pack){
     for(const id of Object.values(links)) resolve(local(id));
     first=links.helmet?local(links.helmet):choices[0]?.[0];
     assert(first,"No editable presets");
-  }catch(e){[sourcePackage,presets,links,namespace]=prior;throw e}
+  }catch(e){[sourcePackage,presets,links,namespace,dependencies]=prior;throw e}
   $("preset").replaceChildren();
   for(const [k,label] of choices) option($("preset"),k,label);
   $("preset").value=first;
@@ -1345,7 +1357,19 @@ $("source").onchange=guard(async()=>{
   assert(file.size<=4194304,"Manifest exceeds 4 MiB");
   loadPresets(JSON.parse(await file.text()));
 });
-$("presetFolder").onchange=guard(async()=>loadPresets(await packageFiles($("presetFolder")).manifest()));
+$("presetFolder").onchange=guard(async()=>{
+  const {manifest,file}=packageFiles($("presetFolder"));
+  const pack=await manifest(), sources={...bundled};
+  const pending=new Set([...Object.keys(pack.members||{}),...Object.keys(pack.requires||{})]);
+  for(const id of pending){
+    if(id===pack.id||!/^[a-z0-9_-]+$/.test(id))continue;
+    const dir="Packages/"+id+"/";
+    if(!file(dir+"source.json")&&!file(dir+"package.json"))continue;
+    sources[id]=await manifest(dir);
+    for(const dep of Object.keys(sources[id].requires||{}))pending.add(dep);
+  }
+  loadPresets(pack,sources);
+});
 if(installed.definitions) loadPresets(installed);
 else error(Error("Load a standalone preset package or open Creator from the built Game folder."));
 </script>

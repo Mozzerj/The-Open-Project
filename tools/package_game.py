@@ -101,11 +101,18 @@ def package(root):
         # Load both player and dedicated catalogues before publishing the build.
         subprocess.run([folder / "Server.exe", "--prepare-navigation"], cwd=folder, check=True)
         presets = json.dumps(base).replace("<", r"\u003c")
-        dependencies = {}
+        packages = {}
         for path in (folder / "assets/Packages").glob("*/package.json"):
             package = json.loads(path.read_bytes())
-            if package["id"] in base.get("requires", {}):
-                dependencies[package["id"]] = package
+            packages[package["id"]] = package
+        dependencies = {}
+        pending = set(base.get("members", {})) | set(base.get("requires", {}))
+        while pending:
+            name = min(pending)
+            pending.remove(name)
+            if name != base["id"] and name not in dependencies:
+                dependencies[name] = packages[name]
+                pending.update(packages[name].get("requires", {}))
         embedded = json.dumps(dependencies).replace("<", r"\u003c")
         (folder / "Creator.html").write_text(template.replace("/*DEPENDENCIES*/{}", embedded)
                                              .replace("/*PRESETS*/{}", presets), encoding="utf-8")

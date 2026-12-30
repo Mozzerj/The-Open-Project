@@ -28,7 +28,7 @@ inline constexpr Capability capabilities[]{
     {"audio","Audio","audio","audio",false},
     {"character","Character","character","character",false},
     {"roster","Roster","roster","roster",false},
-    {"loadout","Equipment","loadout","loadout",false},
+    {"loadout","Equipment","loadout","loadout",true},
     {"interface","Interface","interface","interface",false},
     {"script","Mission logic","resource","script",true}
 };
@@ -49,24 +49,27 @@ inline Record selectProviders(const Catalog& c,const Record& source) {
         check(it!=std::end(capabilities),source.id+" unsupported provider "+field);
         if(value=="disabled") {
             check(it->optional,source.id+" requires "+name);
-            if(name=="script") set("script","");
+            if(name=="script" || name=="loadout") set(name,"");
         } else if(*it->kind) {
             c.link(source,field,it->kind);
-            if(*it->field && name!="weather") set(it->field,value);
+            if(*it->field) set(it->field,value);
         } else {
             bool ok=name=="vehicle_damage" ? value=="components" || value=="threshold" :
                     name=="towing" ? value=="enabled" : value=="physical";
             check(ok,source.id+" invalid "+field+" "+value);
         }
     }
+    if(r.get("provider.script")=="disabled") {
+        std::erase_if(r.values,[](auto& field) {
+            return field.first.starts_with("module.") || field.first.starts_with("provider.module.");
+        });
+    }
     return r;
 }
 inline Record weatherProvider(const Catalog& c,const Record& mission) {
     const auto& base=c.link(mission,"environment","environment");
-    auto choice=mission.get("provider.weather",base.id);
-    bool disabled=choice=="disabled";
-    Record result=disabled || !mission.values.contains("provider.weather")
-        ? base : c.link(mission,"provider.weather","environment");
+    bool disabled=mission.get("provider.weather")=="disabled";
+    Record result=base;
     for(auto& [key,value]:mission.values) {
         if(!key.starts_with("extend.")) continue;
         check(key.starts_with("extend.weather.") && key.size()>15,mission.id+" unsupported extension "+key);

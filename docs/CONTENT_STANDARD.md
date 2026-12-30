@@ -15,7 +15,7 @@ folder, including a copy outside the checkout. No ID, folder name or publisher u
 |---|---|
 | `assets/source.json` | Core ID, version, Creator shortcuts and supporting files |
 | `assets/collection.json` | Selected packages, templates, release overrides and benchmark mission IDs |
-| `assets/Packages/` | Shared medicine, ground and tactics packages. The public core IDs inherit their presets |
+| `assets/Packages/` | Versioned members and shared providers listed below |
 | `assets/maps/bothnia/`, `assets/maps/skarv/`, `assets/maps/fjell/` | Meridia, Skarv and Fjell terrain recipes, worlds and local content |
 | `assets/maps/sandbox/` | A flat world and exercises, without a terrain bake |
 | `assets/studies/` | Body and head comparison packages |
@@ -79,7 +79,7 @@ Create `assets/local/field/ammunition/practice/definition.json`.
 ```
 
 That gives the cartridge the name `field.practice` and inherits the physical settings in
-`assets/ammunition/ball/definition.json`. The `core.tracer` sibling demonstrates an emitter.
+`assets/Packages/ammunition/ammunition/ball/definition.json`. The `core.tracer` sibling demonstrates an emitter.
 A cartridge alone adds no Play entry. Select it in a loadout's `feed.default` and reference
 that loadout from a mission. Magazines and boxes own capacity. Remaining rounds, damage
 and location are runtime state. A package author should never need to edit inventory code
@@ -146,6 +146,33 @@ Background missions and unplayable presets stay out of Play. The details
 come from resolved mission settings and the declared dependency graph.
 A medical profile and a weather profile can both come from one package.
 
+## Split a collection into packages
+
+Group data that changes together. Ordinary standalone packages keep their own public IDs.
+Use members when a collection needs to preserve public IDs across a split. For example,
+a parent named `expedition` lists `"members":{"alpine":"1"}`. The child named `alpine`
+at version `1` declares `"requires":{"expedition":"1"}`. Its local `winter` record
+is now `expedition.winter`. Place the child in `Packages/alpine/` under the parent for
+Creator folder imports. Every public record has one supplier. To replace a record,
+derive a new ID and select that ID in the mission. Keep the original file intact.
+
+| Area | Member folders under `assets/Packages/` |
+|---|---|
+| Environment, terrain and vegetation | climate, landscape, materials |
+| Effects and audio | particles, sound |
+| Characters and possessions | people, equipment, inventory |
+| Weapons and ammunition | arms, ammunition |
+| AI and medical | awareness, behaviour, care |
+| Vehicles with damage, service and recovery settings | motorpool, aviation |
+| Controls, UI, factions, structures and mission presets | interface, sides, structures, scenarios |
+
+Shared ground, medicine and tactics presets retain their independent IDs. Core owns
+shared resources, models and the Creator shortcuts. The mission lock includes the
+suppliers of effective links, their preset ancestry and declared dependencies.
+Changing a selected package changes its identity even if only one record is used.
+A mod using `core.ball` still declares `core`. The resolver adds ammunition.
+Use the full folder picker when editing a split collection in Creator.
+
 ## Select systems for a mission
 
 Use **Creator → mission preset** or edit the mission definition. A blank field inherits
@@ -184,7 +211,8 @@ Arena match with a modified medical profile. Other matches retain their own sett
 | `perception`, `decisions`, `navigation` | Corresponding AI record or `disabled`. Decisions and navigation require perception. Rescue requires navigation |
 | `vehicle_damage` | Per vehicle by default. Override with `threshold`, `components` or `disabled` |
 | `towing` | `enabled` permits existing hardware. `disabled` removes hitch, drawbar and recovery points |
-| `effects`, `audio`, `interface`, `character`, `roster`, `loadout` | ID of a record of the corresponding kind |
+| `effects`, `audio`, `interface`, `character`, `roster` | ID of a record of the corresponding kind |
+| `loadout` | Equipment profile ID or `disabled` for an empty starting inventory |
 | `script`, `module.<name>` | Script resource ID for the existing mission sandbox. The main script also accepts `disabled` where mission rules permit |
 
 Declare one direct dependency per external owner referenced by your own fields.
@@ -223,12 +251,11 @@ python tools/build_package.py --check assets
 ```
 
 Use `Build.bat` for the whole game. The last two package commands build the selected runtime
-asset tree and check the core compatibility export respectively. The core export requires its three shared packages and
-includes development fixtures. The collection profile marks those missions as presets,
+asset tree and check the core compatibility export respectively. The checkout includes development fixtures in the scenarios member. The collection profile marks those missions as presets,
 removes the diagnostic script and selects the baked survey. Profile changes apply to
 the staged copy. In a collection, `packages` names the source folders to mount and
 `templates` names editable examples for distribution. A `patch` entry targets an existing
-root definition by local ID. A field value replaces that field. A null field removes it
+root definition by local ID. Use `overrides` keyed by collection folder name to apply the same changes to a child package. A field value replaces that field. A null field removes it
 and a null entry omits the entire definition. The Windows distributor uses `retire_files`
 only to clean up matching unmodified legacy files. Additional packages and templates
 pass through the same builder.

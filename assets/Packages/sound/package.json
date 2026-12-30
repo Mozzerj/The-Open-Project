@@ -1,0 +1,22 @@
+{
+  "id": "sound",
+  "version": "1",
+  "requires": {
+    "core": "1"
+  },
+  "definitions": {
+    "levels": {
+      "kind": "audio",
+      "shot": 1,
+      "release": 1,
+      "insert": 1,
+      "click": 1,
+      "thud": 1,
+      "ring": 1,
+      "step": 1,
+      "blast": 1,
+      "distance_rolloff": 0.035,
+      "air_absorption": 0.012
+    }
+  }
+}

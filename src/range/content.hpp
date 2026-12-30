@@ -1303,7 +1303,10 @@ struct Mission {
             for(auto& [key,enabled]:schedule) sorted->push_back({key.second,key.first,enabled});
             timeline=sorted;
         }
-        auto& kit=c.link(mission,"loadout","loadout");
+        // An explicit empty issue keeps host identities and suppresses the
+        // diagnostic fallback inventory. No weapon or ammo records are needed.
+        const Record empty{mission.id,{{"crate_dl","1"}},{}};
+        auto& kit=mission.get("provider.loadout")=="disabled"?empty:c.link(mission,"loadout","loadout");
         actors=flag(mission,"actors") && !people.cast.empty();
         if(mission.values.contains("player_handover")) allowHandover=flag(mission,"player_handover");
         visibility.mode=lan::Visibility::parse(mission.get("network_visibility","fog"));
@@ -1980,9 +1983,11 @@ struct Library {
         for(auto& [id,r]:catalog.records) if(r.get("kind")=="mission" && catalog.locks.contains(Catalog::owner(id))) {
             if(r.get("preset_only")=="true" && r.source("preset_only")==id) continue;
             try {
+                auto config=selectProviders(catalog,r);
+                catalog.plan(config);
                 if(r.get("background")=="true") {
                     if(visuals) previews.emplace(id,r.require("name"));
-                } else list(selectProviders(catalog,r));
+                } else list(config);
             } catch(const std::exception& e) {issues.push_back(id+" "+e.what());}
         }
     }
@@ -1998,7 +2003,7 @@ struct Library {
         auto& person=catalog.link(r,"character","character");
         auto sky=weatherProvider(catalog,r);
         Listing entry{r.id,r.require("name"),w.id,float(r.number("hour",0,24)),
-                      r.get("campaign_slots")=="true",!r.get("script").empty(),catalog.locks.at(Catalog::owner(r.id)),{},{}};
+                      r.get("campaign_slots")=="true",!r.get("script").empty(),catalog.plans.at(r.id).lock,{},{}};
         std::string field="vehicle";
         if(w.get(field).empty()) for(auto& [key,value]:w.values)
             if(key.starts_with("vehicle.") && key.ends_with(".definition")) {field=key;break;}
@@ -2039,9 +2044,10 @@ struct Library {
             auto kind=r.get("kind");
             if(kind=="mission") {
                 if(!selected.empty() && selected!=id) continue;
-                const auto& lock=catalog.locks.at(Catalog::owner(id));
                 if(r.get("preset_only")=="true" && r.source("preset_only")==id) continue;
                 auto config=selectProviders(catalog,r);
+                catalog.plan(config);
+                const auto& lock=catalog.plans.at(id).lock;
                 if(r.values.contains("background") && flag(r,"background")) {
                     if(visuals) {
                         auto m=std::make_shared<Mission>(catalog,config,equipment,visuals);

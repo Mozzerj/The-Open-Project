@@ -98,6 +98,8 @@ Distinguish live payload, reserved capacity, scratch, pinned resources, queued w
 
 ### 4.1 Packages and discovery
 
+**P02 · 30 December 2026.** Keep shared resources in the foundation. Group related gameplay definitions in versioned public packages. Preserve names through explicit collection membership. Resolve selected suppliers and their dependencies once per mission. Only activate reachable records. Use public data or supported mission script modules to customise behaviour. Engine code supplies reusable execution and validation. See the [collection contract](CONTENT_STANDARD.md#split-a-collection-into-packages).
+
 **P01 · 30 December 2026.** Official packages ship installed and use the same public interfaces as mods. Document any technically necessary exception. Discover installed metadata separately from activating the selected mission. Resolve declared dependencies automatically, require consent for downloads, isolate broken content and cache unchanged compilation outside sources. Allow mission authors to replace individual compatible capabilities subject to server authority. Default new missions to fixed terrain while preserving surface properties. Retain physical deformation as an explicit option.
 
 Ship core content in the normal build. Discover local Mods and Workshop installs on launch. Mount enabled packages into one virtual Assets hierarchy, for example Assets/Vehicles/Cars. Keep installation separate from activation. Support flexible folders and modular collections. Use stable namespaced IDs for references, independent of paths, and compact resolved handles during play. Declare cross-package references. Apply profile overrides without changing anyone's source files.

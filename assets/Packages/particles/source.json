@@ -1,0 +1,7 @@
+{
+  "id": "particles",
+  "version": "1",
+  "requires": {
+    "core": "1"
+  }
+}

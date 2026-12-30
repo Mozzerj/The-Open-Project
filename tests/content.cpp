@@ -464,10 +464,14 @@ int main() try {
     auto folder=temp.path/"standalone"/"replacement";
     fs::create_directories(folder);
     fs::copy("assets",folder,fs::copy_options::recursive);
-    std::ifstream input("assets/package.json");
-    std::string text{std::istreambuf_iterator<char>(input),{}};
-    for(size_t i=0;(i=text.find("\"core",i))!=text.npos;i+=5) text.replace(i,5,"\"north");
-    std::ofstream(folder/"package.json")<<text;
+    for(auto& file:fs::recursive_directory_iterator(folder)){
+        if(file.path().filename()!="package.json") continue;
+        std::ifstream input(file.path());
+        std::string text{std::istreambuf_iterator<char>(input),{}};
+        input.close();
+        for(size_t i=0;(i=text.find("\"core",i))!=text.npos;i+=6) text.replace(i,5,"\"north");
+        std::ofstream(file.path())<<text;
+    }
     std::ofstream(folder.parent_path()/"plain.map")<<"World 2\nhalf_extent 2048\nsector plain\nfocus 0 0\nheight_grid 2\n1 5\n1 5\n"
         "soil_column A snow 0.12 dirt 0.3 0.2\nsoil_column B rock 0 rock 0 0\nsoil_grid 2\nAB\nBA\n"
         "landscape 32 8 12 600\ncover 3 23 52 12 2 0\ntown Grove -1024 0\n"

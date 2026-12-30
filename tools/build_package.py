@@ -65,16 +65,16 @@ def _pretty(obj):
 
 
 def _validate(package, folder):
-    if set(package) - {"id", "version", "authoring", "requires", "optional", "conflicts", "recommends", "definitions"}:
+    if set(package) - {"id", "version", "authoring", "requires", "optional", "conflicts", "recommends", "members", "definitions"}:
         raise ValueError(f"{folder}: unknown package metadata")
     if not _key(package.get("id")) or "." in package["id"] or not _key(package.get("version")):
         raise ValueError(f"{folder}: invalid package id or version")
-    for field in ("requires", "optional", "recommends", "conflicts", "authoring"):
+    for field in ("requires", "optional", "recommends", "conflicts", "members", "authoring"):
         values = package.get(field, {})
         def valid(value):
             if _key(value):
                 return True
-            return field != "authoring" and isinstance(value, str) and bool(
+            return field not in ("authoring", "members") and isinstance(value, str) and bool(
                 re.fullmatch(r"(?:[*]|(?:>=|\^)[0-9]+(?:\.[0-9]+){0,2})", value))
         if not isinstance(values, dict) or any(not _key(k) or not valid(v) for k, v in values.items()):
             raise ValueError(f"{folder}: invalid {field}")
@@ -234,6 +234,8 @@ def collection(folder, out, cache, env=None, templates=None, prepare=None):
     _separate(folder, out, cache)
     profile = _read(folder / "collection.json")
     names = set()
+    overrides = dict(profile.get("overrides", {}))
+    installed = {}
     for relative in profile["packages"]:
         source = package_path(folder, relative)
         name = source.name
@@ -242,7 +244,19 @@ def collection(folder, out, cache, env=None, templates=None, prepare=None):
         names.add(name.casefold())
         if prepare and env is None and (source / "design.json").is_file():
             env = prepare()
-        build(source, out / "Packages" / name, cache / name, env)
+        target = out / "Packages" / name
+        if name in overrides:
+            if (source / "design.json").exists():
+                raise ValueError("Override a mission preset rather than a baked survey")
+            stage_files(source, target, patch=overrides.pop(name))
+        else:
+            build(source, target, cache / name, env)
+        package = _read(target / "package.json")
+        if package["id"] in installed:
+            raise ValueError(f"duplicate package {package['id']}")
+        installed[package["id"]] = package
+    if overrides:
+        raise ValueError(f"unknown collection overrides {sorted(overrides)}")
     if templates:
         _separate(folder, out, cache, templates)
         for relative in profile.get("templates", []):
@@ -259,6 +273,15 @@ def collection(folder, out, cache, env=None, templates=None, prepare=None):
                 raise FileNotFoundError(name)
             generated.append(name)
     base = stage_files(folder, out, generated=generated, patch=profile.get("patch"))
+    names = set(base["definitions"])
+    for member, version in base.get("members", {}).items():
+        child = installed.get(member, {})
+        if child.get("version") != version or base["id"] not in child.get("requires", {}):
+            raise ValueError(f"missing, incompatible or unbound member {member} {version}")
+        duplicate = names.intersection(child["definitions"])
+        if duplicate:
+            raise ValueError(f"duplicate public definitions in {member}: {sorted(duplicate)}")
+        names.update(child["definitions"])
     return base, profile
 
 

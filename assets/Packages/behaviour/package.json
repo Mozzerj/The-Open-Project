@@ -1,0 +1,48 @@
+{
+  "id": "behaviour",
+  "version": "1",
+  "requires": {
+    "core": "1",
+    "tactics": "1"
+  },
+  "definitions": {
+    "civilian_decisions": {
+      "preset": "core.infantry_decisions",
+      "engagement": "never",
+      "caution": 1,
+      "confidence": 0.1
+    },
+    "foot_navigation": {
+      "preset": "tactics.foot_navigation"
+    },
+    "infantry_decisions": {
+      "preset": "tactics.infantry_decisions"
+    },
+    "reserve_decisions": {
+      "preset": "core.infantry_decisions",
+      "reaction_ticks": 45,
+      "accuracy": 0.5,
+      "composure": 0.35
+    },
+    "veteran_decisions": {
+      "preset": "core.infantry_decisions",
+      "reaction_ticks": 22,
+      "accuracy": 0.85,
+      "composure": 0.8
+    },
+    "wheel_navigation": {
+      "preset": "core.foot_navigation",
+      "vehicle": true,
+      "radius_m": 1.3,
+      "height_m": 2.6,
+      "doors": false,
+      "step_m": 0.18,
+      "max_grade": 0.4,
+      "max_depth_m": 0.35,
+      "road_factor": 0.65,
+      "cost.grass": 1.5,
+      "cost.mud": 5,
+      "cost.snow": 2.5
+    }
+  }
+}

@@ -25,7 +25,7 @@ const context=vm.createContext({
 });
 const run=code=>vm.runInContext(code,context);
 run(html.split('<script id="packageFiles">')[1].split("</script>")[0]);
-const packages=Object.fromEntries(Object.keys(manifest.requires).map(id=>[id,
+const packages=Object.fromEntries(fs.readdirSync("assets/Packages").map(id=>[id,
     JSON.parse(fs.readFileSync("assets/Packages/"+id+"/package.json"))]));
 run(source.replace("/*DEPENDENCIES*/{}",()=>JSON.stringify(packages)).replace("/*PRESETS*/{}",()=>JSON.stringify(manifest)));
 const contracts=fs.readFileSync("src/engine/public/providers.hpp","utf8");
@@ -64,6 +64,8 @@ assert.deepEqual(custom.requires,{core:"1",field:"*"});
 assert.equal(custom.definitions.asset["provider.towing"],"disabled");
 run("reopen("+JSON.stringify(custom)+")");
 assert.deepEqual(read(),custom);
+run('edit["provider.loadout"]="disabled";update()');
+assert.equal(read().definitions.asset["provider.loadout"],"disabled");
 run('edit["provider.medical"]="disabled";update()');
 assert.equal(getElementById("preview").textContent,"");
 choose("grid_world");
@@ -74,7 +76,7 @@ choose("layered_weather");
 run('edit.base_m=555;update()');
 const weather=read().definitions;
 assert.equal(weather.asset.base_m,555);
-assert.equal(weather.weather.preset,manifest.definitions.grid.environment);
+assert.equal(weather.weather.preset,packages.scenarios.definitions.grid.environment);
 assert.equal(weather.weather.volumetrics,"test_layered_weather.asset");
 assert.equal(weather.play.environment,"test_layered_weather.weather");
 for(const role of ["screen","dust","soot","flames","combustion","heat","spread","sensors"]){
@@ -107,7 +109,10 @@ assert.equal(p.definitions.asset["part.nose.z"],2);
 output(p);
 run('edit["part.gearbox.input"]="tank";update()');
 assert.equal(getElementById("preview").textContent,"");
-const alternate=JSON.parse(JSON.stringify(manifest).replaceAll('"core','"expedition'));
+const independent={...manifest,definitions:{...manifest.definitions}};
+for(const id of Object.keys(manifest.members))Object.assign(independent.definitions,packages[id].definitions);
+delete independent.members;
+const alternate=JSON.parse(JSON.stringify(independent).replaceAll('"core','"expedition'));
 alternate.version="2";
 run("loadPresets("+JSON.stringify(alternate)+")");
 choose("helmet");

@@ -8,7 +8,26 @@
     "studies/head_study",
     "Packages/medicine",
     "Packages/ground",
-    "Packages/tactics"
+    "Packages/tactics",
+    "Packages/climate",
+    "Packages/landscape",
+    "Packages/materials",
+    "Packages/particles",
+    "Packages/sound",
+    "Packages/people",
+    "Packages/equipment",
+    "Packages/inventory",
+    "Packages/arms",
+    "Packages/ammunition",
+    "Packages/awareness",
+    "Packages/behaviour",
+    "Packages/care",
+    "Packages/aviation",
+    "Packages/motorpool",
+    "Packages/interface",
+    "Packages/sides",
+    "Packages/structures",
+    "Packages/scenarios"
   ],
   "templates": [
     "templates/NightSignals",
@@ -17,13 +36,6 @@
   "benchmark_mission": "bothnia.explore",
   "rescue_mission": "bothnia.flight",
   "patch": {
-    "grid": {
-      "preset_only": true,
-      "script": null
-    },
-    "island": {
-      "preset_only": true
-    },
     "survey": {
       "path": "Packages/bothnia/bothnia.map"
     },
@@ -32,5 +44,16 @@
   "retire_files": [
     "maps/meridia.map",
     "scripts/range.js"
-  ]
+  ],
+  "overrides": {
+    "scenarios": {
+      "grid": {
+        "preset_only": true,
+        "script": null
+      },
+      "island": {
+        "preset_only": true
+      }
+    }
+  }
 }

@@ -8,8 +8,8 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 Official assets are working examples of the [public format](docs/CONTENT_STANDARD.md).
 Edit the same files and run the same [builder](tools/build_package.py) as a mod author.
-Start with [ball ammunition](assets/ammunition/ball/definition.json), [the rifle](assets/weapons/rifle/definition.json),
-[H-45](assets/vehicles/h45/definition.json), [Skarv](assets/maps/skarv) or
+Start with [ball ammunition](assets/Packages/ammunition/ammunition/ball/definition.json), [the rifle](assets/Packages/arms/weapons/rifle/definition.json),
+[H-45](assets/Packages/aviation/vehicles/h45/definition.json), [Skarv](assets/maps/skarv) or
 [Outpost](assets/templates/Outpost). The [collection](assets/collection.json)
 chooses what ships. Keep the generated compatibility manifests with their sources.
 

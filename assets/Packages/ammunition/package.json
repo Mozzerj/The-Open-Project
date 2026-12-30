@@ -1,0 +1,22 @@
+{
+  "id": "ammunition",
+  "version": "1",
+  "requires": {
+    "core": "1"
+  },
+  "definitions": {
+    "ball": {
+      "kind": "ammunition",
+      "name": "Ball",
+      "grams": 12,
+      "speed_mps": 420,
+      "visible": false
+    },
+    "tracer": {
+      "preset": "core.ball",
+      "name": "Tracer",
+      "emitter": "core.trace_light",
+      "visible": true
+    }
+  }
+}

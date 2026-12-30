@@ -1,10 +1,10 @@
 # Package sources
 
 Start with the [content standard](../docs/CONTENT_STANDARD.md). This directory is
-the editable core package. Open [source.json](source.json) for its metadata and
+the collection root. Gameplay definitions live in [member packages](Packages). Open [source.json](source.json) for its metadata and
 [collection.json](collection.json) for release selection. Edit individual files such as
-[ball ammunition](ammunition/ball/definition.json), [the rifle](weapons/rifle/definition.json)
-or [the H-45](vehicles/h45/definition.json). [Maps](maps), [studies](studies) and
+[ball ammunition](Packages/ammunition/ammunition/ball/definition.json), [the rifle](Packages/arms/weapons/rifle/definition.json)
+or [the H-45](Packages/aviation/vehicles/h45/definition.json). [Maps](maps), [studies](studies) and
 [templates](templates) are regular packages. The player and older tools read
 the generated package.json compatibility export.
 JSON has no comments. Keep explanations here and field examples in

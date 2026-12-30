@@ -12,12 +12,12 @@ Start with the [content standard](CONTENT_STANDARD.md) and [Creator](../tools/Cr
 
 | Task | Where to start |
 | --- | --- |
-| Change the core package | [Package metadata](../assets/source.json) and [category folders](../assets). Each local ID lives in a `definition.json`. The [flat manifest](../assets/package.json) remains available for compatibility. |
+| Change the core package | [Package metadata](../assets/source.json) and [gameplay members](../assets/Packages). Each local ID lives in a `definition.json`. The [flat manifest](../assets/package.json) remains available for compatibility. |
 | Select what ships | [Collection](../assets/collection.json) lists packages, templates and mission selections. See the [Windows build](../Build.bat), [package compiler](../tools/build_package.py) and [distribution tool](../tools/package_game.py). |
-| Create a mod or mission | [Templates](../assets/templates) include [Outpost](../assets/templates/Outpost) and [Night Signals](../assets/templates/NightSignals). See [core mission presets](../assets/missions) and [scripts](../assets/scripts). |
-| Edit environments | [Worlds](../assets/worlds) · [weather](../assets/environments) · [clouds](../assets/volume_profiles) · [surfaces](../assets/surfaces) · [vegetation](../assets/vegetation) · [tree species](../assets/tree_species) |
-| Equip characters | [Characters](../assets/characters) · [equipment](../assets/equipment) · [loadouts](../assets/loadouts) · [medical settings](../assets/medical) · [weapons](../assets/weapons) · [ammunition](../assets/ammunition) |
-| Define vehicles and effects | [Vehicles](../assets/vehicles) · [H-45 example](../assets/vehicles/h45/definition.json) · [assemblies](../assets/assemblies) · [effects](../assets/effects) · [emitters](../assets/emitters) · [audio](../assets/audio) |
+| Create a mod or mission | [Templates](../assets/templates) include [Outpost](../assets/templates/Outpost) and [Night Signals](../assets/templates/NightSignals). See [core mission presets](../assets/Packages/scenarios/missions) and [scripts](../assets/scripts). |
+| Edit environments | [Worlds](../assets/Packages/scenarios/worlds) · [weather](../assets/Packages/climate/environments) · [clouds](../assets/Packages/climate/volume_profiles) · [surfaces](../assets/Packages/materials/surfaces) · [vegetation](../assets/Packages/landscape/vegetation) · [tree species](../assets/Packages/landscape/tree_species) |
+| Equip characters | [Characters](../assets/Packages/people/characters) · [equipment](../assets/Packages/equipment/equipment) · [loadouts](../assets/Packages/inventory/loadouts) · [medical settings](../assets/Packages/care/medical) · [weapons](../assets/Packages/arms/weapons) · [ammunition](../assets/Packages/ammunition/ammunition) |
+| Define vehicles and effects | [Vehicles](../assets/Packages/motorpool/vehicles) · [H-45 example](../assets/Packages/aviation/vehicles/h45/definition.json) · [assemblies](../assets/Packages/aviation/assemblies) · [effects](../assets/Packages/particles/effects) · [emitters](../assets/Packages/particles/emitters) · [audio](../assets/Packages/sound/audio) |
 
 ### Map sources
 

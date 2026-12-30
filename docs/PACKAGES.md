@@ -350,7 +350,7 @@ the folders and the distinction between source and installed files.
   conversion step. The JSON examples below show this format.
 - **Split source.** Official packages use `source.json` for package metadata
   and one `<category>/<key>/definition.json` per definition. Each definition
-  carries its own `id`. For example, the [ball round](../assets/ammunition/ball/definition.json)
+  carries its own `id`. For example, the [ball round](../assets/Packages/ammunition/ammunition/ball/definition.json)
   has local ID `ball` under package `core`. Other definitions refer to it
   as `core.ball`. In a split package the checked-in
   `package.json` is a generated export retained for compatibility with package
@@ -1703,7 +1703,7 @@ inherits Sandbox and places two instances of one resource.
   skeleton. Automatic generation respects seams and a relative error from
   zero to one. Use `"lod":"manual"` to disable generation. Gaps reuse the
   previous available level. Level selection only affects presentation.
-- The game prepares installed visual packages on discovery. Source edits,
+- Play indexes metadata at discovery and prepares models for the selected mission. Full validation also checks unused models. Source edits,
   dependencies, compiler revision and settings determine the disposable
   Cache/Models entry. Source imports still read dependencies to check for
   edits. To distribute a precompiled asset, copy the generated .top2 from
@@ -1972,7 +1972,7 @@ More specific assignments override earlier ones in this order.
 4. perception.actor.2
 
 A perception record links six sense definitions by stage. See
-[the human senses definition](../assets/perception/human_senses/definition.json)
+[the human senses definition](../assets/Packages/awareness/perception/human_senses/definition.json)
 in the source tree and [build a package](#building-a-package) to test changes. Each stage accepts response
 linear, soft or strict. An optional curve of 2–256 space-separated values
 between zero and one starts at zero and overrides that response. The runtime

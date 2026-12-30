@@ -1,10 +1,10 @@
 # Development handover · 30 December 2026
 
-**[P01 · Mission packages](CONTENT_STANDARD.md#select-systems-for-a-mission)** ·
-The root package depends on medicine, ground and tactics. Rebuild the complete
-collection and start fresh slots. Preserve the prior build for older campaigns.
-The live menu, player and dedicated server select one mission at a time. Full
-validation still checks all content. See [checks and limits](results/p01.md).
+**[P02 · Gameplay packages](results/p02.md)** · Build the entire collection.
+The foundation delegates gameplay IDs to [19 members](CONTENT_STANDARD.md#split-a-collection-into-packages).
+Creator, Play and the server use the same public packages. Start fresh slots after
+migration and keep the previous build for earlier campaigns. Network matching
+still covers the installed profile. [P01 results](results/p01.md) are historical.
 
 **[FW01 · Flight Test](architecture/FW01.md)** · The [unarmed study](../assets/studies/f16/README.md)
 is a standalone public model package outside the shipped collection. Its compiled

@@ -29,6 +29,7 @@ int main() try {
     struct Cleanup {fs::path p;~Cleanup(){std::error_code ec;fs::remove_all(p,ec);}} cleanup{root};
     std::ofstream(root/"test.json")<<R"({"id":"sample","version":"1","requires":{"core":"1"},
       "definitions":{"variant":{"preset":"core.grid","name":"Renamed range"},
+      "bare":{"preset":"core.grid","provider.loadout":"disabled","provider.script":"disabled","actors":false},
       "clinic":{"preset":"core.trauma","seal_enabled":false},
       "person":{"preset":"core.human","body_kg":94,"medicine":"sample.clinic"},
       "mounted":{"preset":"core.grid","loadout":"core.mounted_kit","character":"sample.person"},
@@ -36,6 +37,10 @@ int main() try {
       "kit":{"preset":"core.kit","stock.500":"sample.token cargo 019"},
       "empty":{"preset":"core.grid","loadout":"sample.kit"}}})";
     data::Library lib("assets/package.json",root,false);
+    data::Library index("assets/package.json",root,false,{},{},true);
+    data::Library bare(index.catalog,"sample.bare",false,false);
+    check(!bare.catalog.packages.contains("arms") && !exercise(bare.missions.at("sample.bare")).empty(),
+          "Disabled equipment failed to simulate or archive");
     auto original=exercise(lib.missions.at("core.grid"));
     check(original==exercise(lib.missions.at("sample.variant")),"Package changed state");
     check(original!=exercise(lib.missions.at("sample.empty")),"Missing model-free item");
