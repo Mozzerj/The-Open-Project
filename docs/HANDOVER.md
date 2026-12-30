@@ -6,7 +6,9 @@ collection and start fresh slots. Preserve the prior build for older campaigns.
 The live menu, player and dedicated server select one mission at a time. Full
 validation still checks all content. See [checks and limits](results/p01.md).
 
-**[FW01 · Flight Test](architecture/FW01.md)** · Planning only. The owner
+**[FW01 · Flight Test](architecture/FW01.md)** · The [unarmed study](../assets/studies/f16/README.md)
+is a standalone public model package outside the shipped collection. Its compiled
+levels have 2,236, 1,714 and 1,544 triangles. The flight mode remains a plan. The owner
 wants an AI-piloted F-16, visible weight transfer, a low mountain route,
 a touch and go and genuine control-surface loss. Fjell is proposed. No
 new mode, aircraft, runway or flight provider has been implemented.

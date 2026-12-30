@@ -1,0 +1,6 @@
+{
+  "id": "airframe",
+  "kind": "model",
+  "source": "models/airframe/f16.gltf",
+  "lod": "automatic"
+}

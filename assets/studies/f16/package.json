@@ -1,0 +1,11 @@
+{
+  "id": "flightstudy",
+  "version": "1",
+  "definitions": {
+    "airframe": {
+      "kind": "model",
+      "source": "models/airframe/f16.gltf",
+      "lod": "automatic"
+    }
+  }
+}
