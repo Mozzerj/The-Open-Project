@@ -16,5 +16,6 @@
   "visibility_m": 4200,
   "water_absorption": 1.4,
   "foam": 0.68,
-  "ripple_rate": 1.65
+  "ripple_rate": 1.65,
+  "map_name": "Meridia"
 }

@@ -6,6 +6,65 @@
 using namespace top::range;
 namespace fs=std::filesystem;
 static void check(bool pass,const char* what){if(!pass) throw std::runtime_error(what);}
+static void rejected(auto action,std::string_view reason) {
+    try {action();} catch(const std::runtime_error& e) {
+        if(std::string_view(e.what()).find(reason)!=std::string_view::npos) return;
+        throw;
+    }
+    throw std::runtime_error("Incompatible campaign accepted");
+}
+static void generations(const fs::path& root) {
+    CampaignStore store(root/"generations");
+    CampaignImage image;
+    image.actors={1};
+    image.terrain={2};
+    std::string base="M08.4/trial.drive/core.grid_world/1/solo";
+    std::string deps="/core@1#1/trial@1#2/js-3";
+    auto lock=base+deps;
+    store.write(image,"M08.3"+lock.substr(5));
+    auto path=store.manifest(1);
+    auto legacy=store.load(path,1024);
+    rejected([&]{store.read(lock);},"Choose a fresh slot");
+    check(store.load(path,1024)==legacy,"Rejected legacy save changed");
+
+    // Deliberately mix intact generations. The newest wins in either file,
+    // even when only the older one is compatible.
+    store.write(image,lock);
+    check(store.read(lock).serial==2,"Stale legacy generation blocked restore");
+    auto reject=[&](const std::string& key,const char* reason) {
+        rejected([&]{store.read(key);},reason);
+    };
+    reject("M08.4/other.drive/core.grid_world/1/solo"+deps,"mission changed");
+    reject("M08.4/trial.drive/other.world/1/solo"+deps,"map changed");
+    reject("M08.4/trial.drive/core.grid_world/2/solo"+deps,"map revision changed");
+    reject("M08.4/trial.drive/core.grid_world/1/host"+deps,"host/solo");
+    reject(base+"/aaa@1#4"+deps,"added dependency aaa");
+    reject(base+"/trial@1#2/js-3","dropped dependency core");
+    reject(base+"/core@1#1/trial@1#2","script changed");
+    auto changed=base+"/core@2#4/trial@1#2/js-3";
+    store.write(image,changed);
+    reject(lock,"required package core changed");
+    check(store.read(changed).serial==3,"Newest incompatible generation lost");
+}
+// Replay the real 41-tick fork with a different catalogue. Compare persistent
+// state and resolved item keys because raw definition indices are local.
+static auto restoreFork(data::Mission& m,const fs::path& root) {
+    BindingScope selected(m.resolve());
+    Scene scene(m.layout,false);
+    m.prepare(scene);
+    auto& w=scene.world;
+    Campaign save(m.selectCampaign(w,"two",false),m.id,root);
+    auto state=std::make_unique<RangeState>(nullptr,w.casualty);
+    state->initialise(w);
+    check(save.resume(*state,w)==41,"Fork progress lost");
+    Bytes bytes;
+    StateArchive{bytes,false}.state(*state,w);
+    std::vector<std::string> items;
+    auto& kit=state->inventory;
+    for(int i=0;i<kit.count();++i) items.push_back(kit.record(i)->key);
+    check(!items.empty(),"Missing fork inventory");
+    return std::tuple{kit.definition(0),std::move(bytes),std::move(items)};
+}
 static void timers() {
     MissionProgram p;
     p.name="clock";
@@ -248,6 +307,7 @@ int main(int argc,char** argv) try {
     timers();
     auto root=fs::temp_directory_path()/("m07-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     check(fs::create_directory(root),"Test directory");
+    generations(root);
     data::Library lib("assets/package.json","",false);
     run(lib.missions.at("core.grid"),root);
     run(lib.missions.at("core.island"),root);
@@ -257,6 +317,19 @@ int main(int argc,char** argv) try {
         "definitions":{"drive":{"preset":"core.grid","campaign_seconds":10}}})";
     data::Library mods("assets/package.json",(root/"Mods").string(),false);
     run(mods.missions.at("trial.drive"),root);
+    auto [first,bytes,items]=restoreFork(mods.missions.at("trial.drive"),root);
+    std::ofstream(root/"Mods/aaa.json")<<R"({"id":"aaa","version":"1",
+        "definitions":{"tag":{"kind":"item","name":"Tag","grams":10,"volume_dl":1}}})";
+    data::Library extra("assets/package.json",root/"Mods",false);
+    check(extra.catalog.records.contains("aaa.tag"),"Unrelated package absent");
+    auto [shifted,restored,keys]=restoreFork(extra.missions.at("trial.drive"),root);
+    check(first!=shifted,"Unrelated item did not shift catalogue indices");
+    check(bytes==restored && items==keys,"Unrelated mod changed campaign contents");
+    std::ofstream(mod/"package.json")<<R"({"id":"trial","version":"1","requires":{"core":"1"},
+        "definitions":{"drive":{"preset":"core.grid","campaign_seconds":11}}})";
+    data::Library changed("assets/package.json",root/"Mods",false);
+    rejected([&]{restoreFork(changed.missions.at("trial.drive"),root);},"required package trial changed");
+    check(std::tie(first,bytes,items)==restoreFork(mods.missions.at("trial.drive"),root),"Rejected mod edit changed campaign");
     if(argc==3) {
         data::Library regional("assets/package.json",argv[1],false,{},argv[2]);
         run(regional.missions.at(argv[2]),root);

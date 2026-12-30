@@ -6,9 +6,9 @@
 #include <iostream>
 #include <chrono>
 using namespace top::range;
-int main(int argc,char** argv){
-    data::Library packages("assets/package.json","assets/maps/sandbox/package.json",argc>3,{},"sandbox.deathmatch");
-    auto& m=packages.missions.at("sandbox.deathmatch");
+static int exercise(const std::string& missionId,int argc,char** argv){
+    data::Library packages("assets/package.json","assets/maps/sandbox/package.json",argc>3,{},missionId);
+    auto& m=packages.missions.at(missionId);
     m.install();Scene scene(m.layout,false);m.prepare(scene);
     auto& w=scene.world;
     assert(w.replacements && w.script);
@@ -105,4 +105,10 @@ int main(int argc,char** argv){
     step();
     assert(s->script.routes.size()==15);
     std::cout<<"PASS individual lives, scoring, give up and isolation"<<std::endl;
+    return 0;
+}
+int main(int argc,char** argv) {
+    // Keep the timed fixture unchanged. Exercise both public layouts in CI.
+    if(argc==1) exercise("sandbox.freight",argc,argv);
+    return exercise("sandbox.deathmatch",argc,argv);
 }

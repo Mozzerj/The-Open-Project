@@ -2,7 +2,7 @@
   "id": "test",
   "loadout": "sandbox.range_kit",
   "preset": "core.grid",
-  "name": "Sandbox",
+  "name": "Free Practice",
   "world": "sandbox.floor",
   "environment": "sandbox.day",
   "spawn_x": 0,
@@ -16,5 +16,7 @@
   "network_slots": "",
   "script": "",
   "noclip": true,
-  "noclip_max_multiplier": 5000
+  "noclip_max_multiplier": 5000,
+  "mode_name": "Sandbox",
+  "mode_description": "Test equipment, movement and AI"
 }

@@ -1,0 +1,20 @@
+{
+  "id": "training",
+  "preset": "bothnia.flight",
+  "name": "Training Airfield / Rescue Flight",
+  "world": "bothnia.training_field",
+  "roster": "bothnia.training_crew",
+  "environment": "core.climate",
+  "hours_per_second": 0,
+  "spawn_x": 2,
+  "spawn_z": 1.45,
+  "flight.points": "0 0 40 0",
+  "response.base": "0 0",
+  "response.hospital": "40 0",
+  "response.site.01": "814 -6 0.14 0.00003 1 1 EAST APRON",
+  "response.site.02": "-400 380 0.18 0.00004 1 1 SOUTH FIELD",
+  "response.site.03": "",
+  "response.site.04": "",
+  "response.site.05": "",
+  "response.site.06": ""
+}

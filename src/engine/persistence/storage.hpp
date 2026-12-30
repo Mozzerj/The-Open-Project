@@ -6,6 +6,7 @@
 #include <fstream>
 #include <future>
 #include <iostream>
+#include <string_view>
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -141,8 +142,36 @@ struct CampaignStore {
     Pages previous;
     std::uint64_t serial{};
     bool recovered{};
+    // Only explain a failed exact comparison. No fields can be ignored or
+    // upgraded here, even if an older generation would match.
+    static std::string mismatch(std::string_view saved,std::string_view current) {
+        if(saved.starts_with("M08.3/")) return "M08.3 save is incompatible. Choose a fresh slot";
+        auto take=[](std::string_view& text) {
+            auto part=text.substr(0,text.find('/'));
+            text.remove_prefix(std::min(text.size(),part.size()+1));
+            return part;
+        };
+        auto before=saved,after=current;
+        for(auto reason:{"save format changed","mission changed","map changed","map revision changed","host/solo mode changed"})
+            if(take(before)!=take(after)) return reason;
+        auto package=[](std::string_view token) {
+            auto end=token.find('@');
+            return end==token.npos ? std::string{} : std::string(token.substr(0,end));
+        };
+        while(!before.empty() || !after.empty()) {
+            auto a=take(before),b=take(after);
+            if(a==b) continue;
+            auto oldId=package(a),newId=package(b);
+            if(oldId==newId) return oldId.empty() ? "mission script changed" : "required package "+oldId+" changed";
+            if(!oldId.empty() && current.find("/"+oldId+"@")==current.npos) return "dropped dependency "+oldId;
+            if(!newId.empty() && saved.find("/"+newId+"@")==saved.npos) return "added dependency "+newId;
+            return "package order changed";
+        }
+        return "save identity changed";
+    }
     CampaignImage read(const std::string& lock) {
         CampaignImage best;
+        std::string bestLock;
         bool existing=false;
         for(int i:{0,1}) {
             auto path=manifest(i);
@@ -169,13 +198,15 @@ struct CampaignStore {
                 recovered=true;
                 continue;
             }
-            requireSave(original==lock,"Campaign requires matching mission, map, packages and providers");
             if(image.serial>best.serial) {
                 best=std::move(image);
+                bestLock=std::move(original);
                 previous=std::move(pages);
             }
         }
         requireSave(!existing || best.serial,"No valid campaign generation. Originals retained");
+        if(best.serial && bestLock!=lock)
+            throw std::runtime_error("Campaign requires matching mission content. "+mismatch(bestLock,lock)+". Originals retained");
         serial=best.serial;
         return best;
     }

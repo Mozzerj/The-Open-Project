@@ -6,15 +6,16 @@ and [templates](../assets/templates). Edit the individual records. Run the publi
 changed package and use the [collection](../assets/collection.json) to select a release.
 [Migration checks](results/content-layout.md) cover the preserved exports and the staged game.
 
-**Compatibility warning** · The [project review](architecture/REVIEW_2026_12_30.md)
-reproduced a save refusal across the earlier Skarv vegetation update, including on a
-different development mission. Keep matching builds, packages and saves together.
-The folder migration preserves the immediately preceding exports. It does not migrate older saves.
+**[Play and campaigns](results/play-modes.md)** · Select mode → map, then a
+mission when several share a map. Mage Marines and SAR each have two maps.
+Use [public mission presets](CONTENT_STANDARD.md#reusable-game-modes) for more.
+M08.4 replaces the global lock with the owning package and its dependencies.
+Use fresh slots. Old campaigns remain on disk with no importer. Keep their
+original build and packages for rollback. LAN checks remain strict.
 [Follow-ups](TODO.md) also cover physiology, LAN visibility and benchmark inputs.
 Earlier entries below are dated observations. Current publishing instructions take precedence.
 
-**[Skarv vegetation](results/skarv-vegetation.md)** · Play → Skarv / Alpine
-Survey. Check the clearing at (−20, −148) and forest floor at (−36, −244).
+**[Skarv vegetation](results/skarv-vegetation.md)** · Play → Free Roam → Skarv. Check the clearing at (−20, −148) and forest floor at (−36, −244).
 Use F2 above the lake to check distant stands. For a summer comparison set
 the explore mission environment to `skarv.summer` in a local package copy.
 [Public surface settings](PACKAGES.md#surface-settings) apply to all regional
@@ -22,8 +23,7 @@ maps. Check grass transitions in motion and through the optic in the next
 combined Windows run. Some distant clusters remain recognisable. Contact
 shadows use the resting pose. Minimum GPU performance remains open.
 
-**[VOL01 · Skarv weather](results/vol01.md)** · Choose Play → Skarv / Alpine
-Survey, then F2. Ascend over the lake through 620–1,130 m and check the
+**[VOL01 · Skarv weather](results/vol01.md)** · Choose Play → Free Roam → Skarv, then F2. Ascend over the lake through 620–1,130 m and check the
 ridge edges through the optic. Inspect the same valley from above. The
 cloud pattern advects with wind. The rock textures and map bake are unchanged.
 Check the six GPU timing columns during the next combined Windows run.

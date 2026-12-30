@@ -143,6 +143,7 @@ if __name__ == "__main__":
     run(build("disclosure", "tests/acceptance/disclosure.cpp"))
     run(build("models", "tests/models.cpp"))
     run(build("content", "tests/content.cpp"))
+    run(build("mission_browser", "tests/acceptance/mission_browser.cpp"))
     # Player builds already supply SDL3. Headless-only builders can still
     # verify bindings, calibration and takeover without loading device code.
     sdl = out / "lan/x64-windows"

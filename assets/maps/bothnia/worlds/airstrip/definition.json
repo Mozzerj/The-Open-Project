@@ -7,5 +7,6 @@
   "vehicle": "core.h45",
   "vehicle_x": 3186,
   "vehicle_z": 12866,
-  "vehicle_yaw": 0
+  "vehicle_yaw": 0,
+  "map_name": "Meridia"
 }

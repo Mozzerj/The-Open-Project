@@ -43,5 +43,7 @@
   "flight.points": "3186 12866 3226 12866",
   "heading_rad": -1.57,
   "hour": 12,
-  "hours_per_second": 0.0011111111
+  "hours_per_second": 0.0011111111,
+  "mode_name": "SAR",
+  "mode_description": "Search and rescue by helicopter"
 }

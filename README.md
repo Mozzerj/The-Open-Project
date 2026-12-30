@@ -27,9 +27,9 @@ chooses what ships. Keep the generated compatibility manifests with their source
 
 | Goal | First step |
 |---|---|
-| Play | Run [Build.bat](Build.bat) on a configured Windows development machine. Open **build/Game/TheOpenProject.exe → Play → Meridia / Free Roam**. |
+| Play | Run [Build.bat](Build.bat) on a configured Windows development machine. Open **build/Game/TheOpenProject.exe → Play → Free Roam → Meridia**. |
 | Create a mission | Start with the [Outpost template](assets/templates/Outpost) and [package guide](docs/PACKAGES.md). |
-| Explore a flat range | Choose Play → Sandbox. The [Windows test guide](docs/WINDOWS.md) covers the separate Meridia diagnostics. |
+| Explore a flat range | Choose Play → Sandbox → Proving Ground → Free Practice. The [Windows test guide](docs/WINDOWS.md) covers the separate Meridia diagnostics. |
 | Test multiplayer | Follow the [trusted LAN setup](docs/PACKAGES.md#trusted-lan-test). |
 | Work on the engine | Read the [project rules](AGENTS.md), [architecture](docs/architecture/README.md), [audit](docs/architecture/AUDIT.md) and [handover](docs/HANDOVER.md). |
 
@@ -46,8 +46,22 @@ chooses what ships. Keep the generated compatibility manifests with their source
 <details>
 <summary>Expand the build instructions, controls, screenshots and engineering tests</summary>
 
-The packaged game opens the main menu. Play includes Meridia, Skarv and
-Sandbox. The Windows diagnostic preview opens Meridia. The older grid
+In **Play**, choose a game mode and then a map. When a map has several
+missions for that mode, choose one more row. The details show the required
+packages and the active systems. **Esc** goes back one step.
+
+| Mode | Maps | Activity |
+| --- | --- | --- |
+| Mage Marines | Arena, Freight Yard | Local infantry team deathmatch with AI and respawns |
+| SAR | Meridia, Training Airfield | Fly a helicopter, land near the patient and bring the medic and patient to hospital |
+| Free Roam | Meridia, Skarv | Explore the islands |
+| Sandbox | Proving Ground | Pick a training mission or a character study |
+
+Start a fresh campaign slot with this build. Older campaign saves stay on disk.
+See [campaign compatibility](docs/PACKAGES.md#campaign-slots) and
+[adding maps to a mode](docs/CONTENT_STANDARD.md#reusable-game-modes).
+
+The Windows diagnostic preview opens Meridia. The older grid
 walkthrough below documents development fixtures and historical screenshots.
 The simulation runs at 100 Hz independently of rendering. Windows uses
 Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
@@ -64,12 +78,12 @@ See [Creating and installing packages](docs/PACKAGES.md) for authoring examples.
 For local script preview, select a mission in Play, press **P** and use **F10**
 after editing a script.
 
-Select **Play → Meridia / Free Roam** for the [current island](docs/results/meridia-phase-g.md). The first build
+Select **Play → Free Roam → Meridia** for the [current island](docs/results/meridia-phase-g.md). The first build
 bakes the terrain and may fetch NumPy, SciPy and Pillow with pip into the local
 build directory. Unchanged terrain is reused. Players need no Python or
 separate map install. F2 toggles the free camera in this local mission.
 Koivu and Test range remain developer fixtures outside the playable release.
-Mods and Missions can add missions to the same list. Copy the exported Templates/Outpost folder into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [current package checks](docs/results/content-layout.md)
+Mods and Missions can extend these modes or supply new ones. Copy the exported Templates/Outpost folder into Missions and enable mods in Content. The game embeds JavaScript. See [mission authoring](docs/PACKAGES.md#create-a-mission). See [current package checks](docs/results/content-layout.md)
 for supported components and remaining limits.
 
 Run `.\tests\Windows-Test.bat rescue` for the [automated 1080p rescue flight](docs/WINDOWS.md#rescue-flight-benchmark).
@@ -265,7 +279,7 @@ side door, lower the step, climb in and walk forward to the driver's seat.
 See [vehicle assets](assets/README.md#rigid-vehicles) for rebuilding the model.
 
 Use **Settings → Controls** to change keys, alternate bindings and tap timing.
-In **Play → Sandbox**, open **I** and drag a weapon from the backpack onto
+In **Play → Sandbox → Proving Ground → Free Practice**, open **I** and drag a weapon from the backpack onto
 the primary slot. Press **1** for a long gun or **2** for the pistol.
 Double-tap **Ctrl** for low ready. Click **right mouse** to toggle sights
 and hold it to focus. **F** selects a fire mode and **Ctrl+F** toggles safety.
@@ -286,7 +300,7 @@ rail are beyond the low walls to the left of spawn. See the
 **Space** interacts, **F8** runs a grid injury trial, **F9** resets, **Ctrl + Tab** releases the mouse,
 and **Esc** opens the session prompt.
 
-For an endless daylight match, open **Play → Sandbox - Team Deathmatch**.
+For an endless daylight match, open **Play → Mage Marines → Arena** or **Freight Yard**.
 Move right around your spawn wall and follow your team into the arena.
 Hold **Tab** for team scores and individual kills, deaths and assists.
 While unconscious, hold **K** to give up or wait for treatment.

@@ -23,9 +23,9 @@ Start with the [content standard](CONTENT_STANDARD.md) and [Creator](../tools/Cr
 
 | Folder | Examples |
 | --- | --- |
-| [Bothnia](../assets/maps/bothnia) | Meridia [Free Roam](../assets/maps/bothnia/missions/explore/definition.json), [Rescue Flight](../assets/maps/bothnia/missions/flight/definition.json) and the [Winter Convoy background](../assets/maps/bothnia/missions/convoy/definition.json). |
+| [Bothnia](../assets/maps/bothnia) | Meridia [Free Roam](../assets/maps/bothnia/missions/explore/definition.json), [SAR](../assets/maps/bothnia/missions/flight/definition.json), [Training Airfield](../assets/maps/bothnia/missions/training/definition.json) and the [Winter Convoy background](../assets/maps/bothnia/missions/convoy/definition.json). |
 | [Skarv](../assets/maps/skarv) | [Alpine Survey](../assets/maps/skarv/missions/explore/definition.json), [terrain design](../assets/maps/skarv/design.json), [world settings](../assets/maps/skarv/worlds/world/definition.json) and [habitats](../assets/maps/skarv/habitats). |
-| [Sandbox](../assets/maps/sandbox) | [Flat test map](../assets/maps/sandbox/missions/test/definition.json), [team deathmatch](../assets/maps/sandbox/missions/deathmatch/definition.json) and [other test missions](../assets/maps/sandbox/missions). |
+| [Sandbox](../assets/maps/sandbox) | [Flat test map](../assets/maps/sandbox/missions/test/definition.json), [Mage Marines](../assets/maps/sandbox/missions/deathmatch/definition.json), [Freight Yard](../assets/maps/sandbox/missions/freight/definition.json) and [other test missions](../assets/maps/sandbox/missions). |
 | [Fjell](../assets/maps/fjell) | [Mountain design](../assets/maps/fjell/design.json), [erosion](../assets/maps/fjell/erosion.json) and [geology](../assets/maps/fjell/strata.json). |
 
 The [world editor guide](PACKAGES.md#world-editor-and-shared-map-build) covers survey editing and [terrain tools](../tools/terrain). [Character studies](../assets/studies) are separate from map sources.
@@ -34,6 +34,7 @@ The [world editor guide](PACKAGES.md#world-editor-and-shared-map-build) covers s
 
 | Area | Implementation and checks |
 | --- | --- |
+| Play | [Mode and map choices](../src/game/ui/mission_browser.hpp) · [Windows controls](../src/range/shell.hpp) · [Acceptance test](../tests/acceptance/mission_browser.cpp) |
 | Startup and content | [Windows player](../src/range/windows.cpp) · [server](../src/range/server.cpp) · [catalogue](../src/content/catalog.hpp) · [mission resolution](../src/range/content.hpp) · [package tests](../tests/test_game_package.py) |
 | Simulation | [Session](../src/range/session.hpp) · [tick](../src/range/simulation.hpp) · [AI](../src/game/ai) · [control](../src/game/characters/control.hpp) · [vehicles](../src/range/vehicle.hpp) · [rescue](../src/range/response.hpp) |
 | Multiplayer and saves | [LAN](../src/range/lan.hpp) · [observations](../src/range/observations.hpp) · [network rules](../src/engine/network) · [campaign storage](../src/engine/persistence/storage.hpp) |

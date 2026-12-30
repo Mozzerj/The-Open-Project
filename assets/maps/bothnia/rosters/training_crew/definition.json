@@ -1,0 +1,8 @@
+{
+  "id": "training_crew",
+  "preset": "bothnia.responders",
+  "member.00.x": -2,
+  "member.00.z": 0,
+  "member.01.x": 40,
+  "member.01.z": -11
+}

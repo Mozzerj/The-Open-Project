@@ -10,5 +10,7 @@
   "noclip_max_multiplier": 5000,
   "environment": "bothnia.maritime",
   "hour": 14.32,
-  "hours_per_second": 0.016666667
+  "hours_per_second": 0.016666667,
+  "mode_name": "Free Roam",
+  "mode_description": "Explore the island on foot or by vehicle"
 }

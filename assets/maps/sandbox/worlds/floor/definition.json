@@ -22,5 +22,6 @@
   "bank_width_m": 8,
   "bank_run_m": 6,
   "bank_top_m": 4,
-  "bank_height_m": 1.5
+  "bank_height_m": 1.5,
+  "map_name": "Proving Ground"
 }

@@ -6,6 +6,16 @@
 #include <stdexcept>
 using top::range::shell::MenuLayout;
 int main() {
+    using top::range::shell::DetailPages;
+    using top::range::shell::wrapDetail;
+    std::vector<std::wstring> lines;
+    wrapDetail(L"Winter Survey agency.rock",[](auto){return 8;},lines);
+    if(lines!=std::vector<std::wstring>{L"Winter",L"Survey",L"agency.r",L"ock"})
+        throw std::runtime_error("Word and long package ID wrapping");
+    lines.clear();
+    wrapDetail(L"\xd83d\xde00!",[](auto){return 1;},lines);
+    if(lines!=std::vector<std::wstring>{L"\xd83d\xde00",L"!"})
+        throw std::runtime_error("Split UTF-16 surrogate pair");
     auto read=[](const char* file) {
         std::istringstream saved(file),defaults("demo.convoy");
         top::range::shell::Preferences p;
@@ -24,6 +34,22 @@ int main() {
             MenuLayout m(w,h,home,split);
             if(m.x+m.width>(split?m.right:m.margin) || m.y+(home?7:9)*m.row>h ||
                m.y-(home?4:2)*m.row<0) throw std::runtime_error("Page exceeds available space");
+            if(split) {
+                int capacity=m.detailRows();
+                if(capacity<18 || m.y+m.row+capacity*m.detailStep()>m.playFooter() ||
+                   m.y+m.visible*m.row+4*m.detailStep()>m.playFooter() ||
+                   m.playFooter()+m.row/2>h)
+                    throw std::runtime_error("Mission details overlap actions or footer");
+                DetailPages p;
+                int total=capacity*4+1;
+                for(int first=0;first<total;first+=capacity) {
+                    if(p.first(total,capacity)!=first || p.count!=5 ||
+                       p.move(1)!=(first+capacity<total))
+                        throw std::runtime_error("Cannot reach every package");
+                }
+                if(!p.move(-1) || p.page!=3 || p.first(capacity,capacity)!=0 || p.move(-1))
+                    throw std::runtime_error("Stale detail page after reflow");
+            }
             for(int count:{0,1,5,7,12,100}) {
                 for(int scroll=0;scroll<=std::max(0,count-m.visible);++scroll) {
                     auto hit=[&](int x,int y){return m.hit(x,y,scroll,count);};
@@ -39,5 +65,5 @@ int main() {
             }
         }
     }
-    std::cout<<"PASS menu bounds, scrolling and gaps at six resolutions\n";
+    std::cout<<"PASS menu bounds, scrolling, package pages and wrapping at six resolutions\n";
 }

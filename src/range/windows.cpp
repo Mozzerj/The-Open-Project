@@ -689,7 +689,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
 #ifdef TOP_PLAYER
 void launch(shell::Menu& menu) {
     const auto& options=menu.options;
-    const auto& id=menu.ids.at(menu.selected);
+    const auto& id=menu.selectedMission()->id;
     // Only online sessions with a different roster need a specialised catalogue.
     std::unique_ptr<data::Library> online;
     if(!shell::endpoint.empty() && !menu.library->catalog.lookup(id,"mission").get("network_roster").empty())

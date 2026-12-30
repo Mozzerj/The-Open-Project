@@ -46,7 +46,7 @@ class PackageBuild(unittest.TestCase):
             self.assertIn(error, result.stderr)
 
     def test_official_exports(self):
-        packages = {"core": 162, "bothnia": 29, "fjell": 4, "sandbox": 53,
+        packages = {"core": 162, "bothnia": 33, "fjell": 4, "sandbox": 56,
                     "skarv": 13, "body_study": 5, "head_study": 11,
                     "outpost": 6, "signals": 7}
         # Unlisted local projects may exist under assets and must stay private.

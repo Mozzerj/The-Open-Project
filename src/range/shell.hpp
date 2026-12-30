@@ -4,6 +4,7 @@
 #include "content.hpp"
 #include "control_editor.hpp"
 #include "../game/ui/menu_layout.hpp"
+#include "../game/ui/mission_browser.hpp"
 #include <shellapi.h>
 #include <memory>
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
@@ -59,7 +60,9 @@ struct Menu {
     Page page=home;
     Options options;
     std::unique_ptr<data::Library> library;
-    std::vector<std::string> ids,files;
+    MissionBrowser browser;
+    DetailPages details;
+    std::vector<std::string> files;
     std::vector<std::wstring> rows;
     int selected=0,scroll=0;
     HWND window{};
@@ -79,22 +82,40 @@ struct Menu {
     static constexpr int visible=MenuLayout::visible;
     void refresh() {
         auto next=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled);
+        MissionBrowser choices;
+        choices.build(*next);
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
         background.discover(*next,device.get());
 #endif
         bind::profile.load(next->catalog); bind::profile.read();
         library=std::move(next);
-        ids.clear();
-        for(auto& [id,m]:library->missions) ids.push_back(id);
+        browser=std::move(choices);
+        campaignSlot=0; duplicateSlot=false;
+        entering=false; address.clear();
+        if(page==play) show(play);
+    }
+    const PlayChoice* choice() const {
+        if(!library || (page!=play && page!=loading)) return nullptr;
+        auto& entries=browser.entries();
+        return size_t(selected)<entries.size()?&entries[selected]:nullptr;
+    }
+    const data::Mission* selectedMission() const {
+        auto item=choice();
+        return item && !item->mission.empty()?&library->missions.at(item->mission):nullptr;
+    }
+    bool networkAvailable() const {
+        auto mission=selectedMission();
+        return mission && !library->catalog.lookup(mission->id,"mission").get("network_slots").empty();
     }
     void show(Page p,int index=0) {
         page=p; selected=index; scroll=std::max(0,selected-visible+1);
+        details={};
         auto state=[](bool value){return value?L"On":L"Off";};
         rows.clear();
         switch(p) {
         case home: rows={L"Play",L"Creator",L"Content",L"Settings",L"Exit"}; break;
         case play:
-            for(auto& id:ids) rows.push_back(wide(library->missions.at(id).name));
+            for(auto& item:browser.entries()) rows.push_back(wide(item.name));
             rows.push_back(L"Back"); break;
         case settings:
             rows={std::wstring(L"Fullscreen     /     ")+state(options.full),
@@ -135,6 +156,14 @@ struct Menu {
         }
         repaint();
     }
+    void back() {
+        if(page==play) {
+            campaignSlot=0; duplicateSlot=false;
+            int previous=browser.back();
+            if(previous>=0) return show(play,previous);
+        }
+        show(home);
+    }
     void open(const wchar_t* file) {
         auto path=std::filesystem::absolute(file);
         if(!std::filesystem::exists(path) ||
@@ -150,16 +179,15 @@ struct Menu {
             } else if(msg==WM_KEYDOWN && key==VK_ESCAPE) menu.entering=false;
             else if(msg==WM_KEYDOWN && key==VK_RETURN && !menu.address.empty()) menu.start(false,menu.address);
             else if(msg!=WM_KEYDOWN && msg!=WM_MOUSEMOVE && msg!=WM_LBUTTONDOWN && msg!=WM_MOUSEWHEEL) return false;
-        } else if(msg==WM_KEYDOWN && menu.page==play && menu.selected<int(menu.ids.size()) &&
-                  !menu.library->catalog.lookup(menu.ids.at(menu.selected),"mission").get("network_slots").empty()) {
+        } else if(msg==WM_KEYDOWN && menu.page==play && (key=='H' || key=='J') && menu.networkAvailable()) {
             if(key=='H') menu.start(false,L"host");
-            else if(key=='J') { menu.entering=true; menu.address.clear(); }
-            else return false;
+            else { menu.entering=true; menu.address.clear(); }
         } else return false;
         menu.repaint();
         return true;
     }
     void start(bool editing=false,std::wstring target={}) {
+        if(page!=play || !selectedMission()) return;
         options.save();
         cancelling=false;
         preview=editing;
@@ -187,13 +215,16 @@ struct Menu {
     void choose() {
         if(page==loading) return;
         if(page==home) {
-            if(selected==0) show(play);
+            if(selected==0) {browser.reset(); show(play);}
             else if(selected==2) show(contentPage);
             else if(selected==1) open(L"Creator.html");
             else if(selected==3) show(settings);
             else DestroyWindow(window);
-        } else if(selected+1==int(rows.size())) show(home);
-        else if(page==play) start();
+        } else if(selected+1==int(rows.size())) back();
+        else if(page==play) {
+            if(selectedMission()) start();
+            else if(browser.enter(selected)) show(play);
+        }
         else if(page==settings) {
             if(selected+2==int(rows.size())){bind::editor(window);repaint();return;}
             if(!selected) return toggleDisplay();
@@ -236,6 +267,15 @@ struct Menu {
             options.save(); show(contentPage);
         }
     }
+    static void missionInfo(std::vector<std::wstring>& lines,const data::Mission& m) {
+        int t=int(m.hour*60);
+        lines.push_back(L"World    /    "+wide(m.world));
+        lines.push_back(L"Local time    /    "+std::to_wstring(t/60)+(t%60<10?L":0":L":")+std::to_wstring(t%60));
+        if(!m.hasVehicle) return;
+        if(m.chassis.aircraft) lines.push_back(L"Rotorcraft");
+        else lines.push_back(std::to_wstring(m.chassis.count)+
+            (m.chassis.walkable?L" wheels    /    Walkable cabin":L" wheels    /    Direct entry"));
+    }
     MenuSheet sheet() const {
         MenuSheet s;
         auto& lines=s.details;
@@ -248,13 +288,18 @@ struct Menu {
 #endif
             return s;
         }
+        auto mission=selectedMission();
         if(page==loading) {
             s.title=cancelling?L"RETURNING":L"LOADING";
             if(!library) s.footer=L"Preparing content";
             else if(!cancelling) s.footer=L"Esc    Cancel loading";
         } else {
-            s.title=page==play?L"PLAY":page==settings?L"SETTINGS":L"CONTENT";
+            if(page==play) {
+                constexpr const wchar_t* levels[]{L"PLAY    /    GAME MODE",L"PLAY    /    MAP",L"PLAY    /    MISSION"};
+                s.title=levels[browser.depth()];
+            } else s.title=page==settings?L"SETTINGS":L"CONTENT";
             s.footer=page==settings?L"Enter    Change":L"Enter    Select";
+            if(page==play && mission) s.footer=L"Enter    Play";
             if(entering) s.footer=L"Enter    Join       Esc    Cancel";
             else s.footer+=L"       Esc    Back";
             if(rows.size()>visible)
@@ -262,28 +307,35 @@ struct Menu {
         }
         if(page==contentPage) {
             lines={options.mods?L"With mods":L"Base game",
-                   std::to_wstring(ids.size())+L" missions",
+                   std::to_wstring(library->missions.size())+L" missions",
                    std::to_wstring(library->catalog.packages.size())+L" packages loaded",
                    L"Add packages to Mods or Missions.",L"Reload packages to refresh the list."};
             if(selected>=4 && selected-4<int(files.size())) lines.push_back(wide(files[selected-4]));
-        } else if((page==play || page==loading) && library && selected<int(ids.size())) {
-            auto& m=library->missions.at(ids[selected]);
-            int t=int(m.hour*60);
-            lines={wide(m.name),wide(m.id),L"World    /    "+wide(m.world),
-                   L"Local time    /    "+std::to_wstring(t/60)+(t%60<10?L":0":L":")+std::to_wstring(t%60)};
-            if(m.hasVehicle) lines.push_back(std::to_wstring(m.chassis.count)+
-                (m.chassis.walkable?L" wheels    /    Walkable cabin":L" wheels    /    Direct entry"));
-            if(page==loading) return s;
-            lines.push_back(m.script?L"P    Preview      F2    Fly      F10    Reload scripts":L"P    Preview      F2    Fly");
-#ifdef TOP_NETWORK
-            if(!library->catalog.lookup(m.id,"mission").get("network_slots").empty())
-                lines.push_back(entering?L"IPv4    "+address+L"_":L"H    Host LAN      J    Join by IP");
-#endif
-            if(!entering && m.campaignSlots) {
-                lines.push_back(campaignSlot?L"C    Slot "+std::to_wstring(campaignSlot):L"C    Standard session");
-                if(campaignSlot) lines.push_back(duplicateSlot?L"B    Fork into next slot on launch":L"B    Duplicate      F11    Save in game");
+        } else if(page==loading && mission) {
+            lines={wide(mission->name),wide(mission->id)};
+            missionInfo(lines,*mission);
+        } else if(page==play) {
+            auto item=choice();
+            if(!item) {
+                if(browser.entries().empty()) lines={L"No missions loaded",L"Check your packages in Content."};
+                return s;
             }
-        } else if(page==play && ids.empty()) lines={L"No missions loaded",L"Check your packages in Content."};
+            lines.push_back(wide(item->name));
+            for(auto& line:item->details) lines.push_back(wide(line));
+            if(!mission) return s;
+            lines.push_back(L"MISSION");
+            missionInfo(lines,*mission);
+            auto& actions=s.actions;
+            actions.push_back(mission->script?L"P  Preview     F2  Fly     F10  Reload scripts":L"P  Preview     F2  Fly");
+#ifdef TOP_NETWORK
+            if(networkAvailable())
+                actions.push_back(entering?L"IPv4    "+address+L"_":L"H    Host LAN      J    Join by IP");
+#endif
+            if(!entering && mission->campaignSlots) {
+                actions.push_back(campaignSlot?L"C    Slot "+std::to_wstring(campaignSlot):L"C    Standard session");
+                if(campaignSlot) actions.push_back(duplicateSlot?L"B  Fork into next slot on launch":L"B  Duplicate     F11  Save in game");
+            }
+        }
         return s;
     }
     MenuLayout bounds(int w,int h) const {
@@ -339,13 +391,29 @@ struct Menu {
 #endif
                 int next=m.selected;
                 if(msg==WM_KEYDOWN || msg==WM_MOUSEWHEEL) {
-                    if(msg==WM_MOUSEWHEEL) next+=GET_WHEEL_DELTA_WPARAM(key)>0?-1:1;
+                    if(msg==WM_MOUSEWHEEL) {
+                        int step=GET_WHEEL_DELTA_WPARAM(key)>0?-1:1;
+                        if(m.page==play && m.details.count>1) {
+                            POINT mouse{short(LOWORD(l)),short(HIWORD(l))};
+                            RECT client{}; GetClientRect(w,&client);
+                            if(ScreenToClient(w,&mouse) && mouse.x>=m.bounds(client.right,client.bottom).right) {
+                                if(m.details.move(step)) m.repaint();
+                                return 0;
+                            }
+                        }
+                        next+=step;
+                    }
+                    else if(m.page==play && (key==VK_PRIOR || key==VK_NEXT)) {
+                        if(m.details.move(key==VK_PRIOR?-1:1)) m.repaint();
+                        return 0;
+                    }
                     else if(key==VK_ESCAPE) {
-                        if(m.page==home) DestroyWindow(w); else m.show(home);
+                        if(l&(1L<<30)) return 0;
+                        if(m.page==home) DestroyWindow(w); else m.back();
                         return 0;
                     } else if(key==VK_RETURN) { if(!(l&(1L<<30))) m.choose(); return 0; }
-                    else if((key=='C' || key=='B') && m.page==play && m.selected<int(m.ids.size()) &&
-                            m.library->missions.at(m.ids[m.selected]).campaignSlots) {
+                    else if((key=='C' || key=='B') && m.page==play && m.selectedMission() &&
+                            m.selectedMission()->campaignSlots) {
                         if(!(l&(1L<<30))) {
                             if(key=='C') {campaignSlot=(campaignSlot+1)%10; duplicateSlot=false;}
                             else if(campaignSlot) duplicateSlot=!duplicateSlot;
@@ -353,20 +421,23 @@ struct Menu {
                         }
                         return 0;
                     }
-                    else if(key=='P' && m.page==play && m.selected<int(m.ids.size())) { m.start(true); return 0; }
+                    else if(key=='P' && m.page==play) { m.start(true); return 0; }
                     else if(key==VK_DOWN) ++next;
                     else if(key==VK_UP) --next;
                 } else if(msg==WM_MOUSEMOVE || msg==WM_LBUTTONDOWN) {
                     RECT client{}; GetClientRect(w,&client);
                     next=m.bounds(client.right,client.bottom).hit(short(LOWORD(l)),short(HIWORD(l)),m.scroll,int(m.rows.size()));
                     if(next<0) return 0;
-                    if(msg==WM_LBUTTONDOWN) {m.selected=next; m.choose(); return 0;}
                 }
+                if(!m.rows.empty()) next=std::clamp(next,0,int(m.rows.size())-1);
                 if(next!=m.selected && !m.rows.empty()) {
-                    m.selected=std::clamp(next,0,int(m.rows.size())-1);
+                    m.selected=next;
+                    m.details={};
+                    if(m.page==play) {campaignSlot=0; duplicateSlot=false;}
                     m.scroll=std::clamp(m.scroll,m.selected-visible+1,m.selected);
                     m.repaint();
                 }
+                if(msg==WM_LBUTTONDOWN) {m.choose(); return 0;}
             }
         } catch(const std::exception& e) {
             MessageBoxW(w,wide(e.what()).c_str(),L"Content error",MB_ICONERROR);
@@ -441,7 +512,7 @@ struct Menu {
             UpdateWindow(window);
             int slot=campaignSlot;
             if(preview || (!endpoint.empty() && endpoint!="host") ||
-               !library->missions.at(ids.at(selected)).campaignSlots) campaignSlot=0;
+               !selectedMission()->campaignSlots) campaignSlot=0;
             duplicateSlot=duplicateSlot && campaignSlot;
             try {
                 if(continueLoading()) launch(*this);

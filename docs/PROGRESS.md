@@ -8,6 +8,7 @@
 
 | Area | What is available | What to verify |
 | --- | --- | --- |
+| Play and saves | [Four modes and 14 playable missions](PACKAGES.md#play). Campaigns check the selected package and its dependencies. | Check native Windows menu layout and hosted recovery with fresh M08.4 slots. |
 | Content and Creator | [Editable assets](../assets), [maps](../assets/maps) and [templates](../assets/templates) follow the [content standard](CONTENT_STANDARD.md). [Creator](../tools/Creator.html) opens split sources and flat packages. | Build official and mod examples through the [public compiler](../tools/build_package.py). Check resources in the staged game and compatibility with prior saves. |
 | Alpine terrain | [Skarv / Alpine Survey](../assets/maps/skarv) has a [valley study](results/g11.md), [seasonal ground cover](results/skarv-vegetation.md) and [volumetric weather](results/vol01.md). | Use F2 above the lake and inspect ridges through the optic. Check tree repetition and grass transitions in motion before extending the valley work. |
 | Characters and combat | [Sandbox missions](../assets/maps/sandbox/missions) exercise movement, AI and team deathmatch. [Character studies](../assets/studies) provide reference models. | Check player and AI responses to smoke, injury and handover. Review what remote observers can see in weather. |

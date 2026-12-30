@@ -3,13 +3,48 @@
 #pragma once
 #include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace top::range::shell {
 struct MenuSheet {
     std::wstring title,footer;
-    std::vector<std::wstring> details;
+    std::vector<std::wstring> details,actions;
 };
+
+// Details scroll independently. Reflowing a resized panel can reduce the
+// number of pages while the same entry remains selected.
+struct DetailPages {
+    int page{},count=1;
+    int first(int lines,int capacity) {
+        count=std::max(1,(lines+capacity-1)/capacity);
+        page=std::min(page,count-1);
+        return page*capacity;
+    }
+    bool move(int direction) {
+        int next=std::clamp(page+direction,0,count-1);
+        if(next==page) return false;
+        page=next;
+        return true;
+    }
+};
+
+// The renderer supplies the measured width in characters for its current
+// font. Break on a word where possible, but keep long package IDs readable.
+template<class Measure>
+void wrapDetail(std::wstring_view text,Measure fit,std::vector<std::wstring>& lines) {
+    while(!text.empty()) {
+        size_t n=std::clamp<size_t>(fit(text),1,text.size());
+        if(n<text.size()) {
+            auto space=text.rfind(L' ',n);
+            if(space!=text.npos && space>0) n=space;
+            if(text[n-1]>=0xd800 && text[n-1]<=0xdbff) ++n;
+        }
+        lines.emplace_back(text.substr(0,n));
+        text.remove_prefix(n);
+        while(!text.empty() && text.front()==L' ') text.remove_prefix(1);
+    }
+}
 
 struct MenuLayout {
     static constexpr int visible=7;
@@ -27,5 +62,9 @@ struct MenuLayout {
         int index=scroll+(py-y)/row;
         return index<count?index:-1;
     }
+    int detailSize() const {return std::max(1,std::min(row/3,(margin-right)/26));}
+    int detailStep() const {return detailSize()*5/4+2;}
+    int detailRows() const {return (playFooter()-y-row-row/8)/detailStep();}
+    int playFooter() const {return y+19*row/2;}
 };
 }

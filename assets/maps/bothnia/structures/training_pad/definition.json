@@ -1,0 +1,10 @@
+{
+  "id": "training_pad",
+  "preset": "bothnia.landing_pad",
+  "origin_x": 0,
+  "origin_z": 0,
+  "place.taxiway": "box 0 -0.2 36 240 0.21 18 4673360 0 2 0",
+  "place.edge_left": "box 0 0.01 28 240 0.012 0.35 14867175 0 2 0",
+  "place.edge_right": "box 0 0.01 44 240 0.012 0.35 14867175 0 2 0",
+  "place.centre": "box 0 0.01 36 240 0.012 0.25 15454534 0 2 0"
+}

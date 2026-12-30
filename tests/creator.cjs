@@ -45,6 +45,18 @@ for(const key of keys){
     assert.equal(p.definitions.asset.preset,"core."+key);
     output(p);
 }
+choose("grid");
+assert.equal(run("edit.mode_name"),"");
+assert(!("mode_name" in read().definitions.asset));
+run('edit.mode_name="Patrol";edit.mode_description="Hold the range";update()');
+const patrol=read();
+assert.equal(patrol.definitions.asset.mode_name,"Patrol");
+run("reopen("+JSON.stringify(patrol)+")");
+assert.equal(read().definitions.asset.mode_description,"Hold the range");
+choose("grid_world");
+assert.equal(run("edit.map_name"),"");
+run('edit.map_name="Quarry";update()');
+assert.equal(read().definitions.asset.map_name,"Quarry");
 choose("layered_weather");
 run('edit.base_m=555;update()');
 const weather=read().definitions;

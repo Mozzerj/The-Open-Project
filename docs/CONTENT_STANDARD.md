@@ -108,6 +108,43 @@ source, rights evidence and changes for every imported asset.
 5. Use the same creation tools for official packages. Add a complete package to the
    explicit collection only if it is meant to ship. Keep personal test work unlisted.
 
+## Reusable game modes
+
+Use a normal mission as the rules preset. Give it a `mode_name` and an optional
+`mode_description`. Give its world a `map_name`. Creator exposes these text fields
+on mission and world presets. In split source, edit them in the corresponding
+`definition.json`. Maps contain the geometry and placements. Missions select
+the world, actors, rules, environment and scripts. Keep the common rules on the
+parent and override only the parts tied to the next map. Set `preset_only` to
+true on a parent that should never launch on its own.
+
+For example, put this in `missions/late_shift/definition.json` inside a package
+that declares `"requires": {"sandbox": "1"}` in `source.json`.
+
+```json
+{
+  "id": "late_shift",
+  "preset": "sandbox.freight",
+  "name": "Late shift",
+  "hour": 17
+}
+```
+
+It joins **Mage Marines → Freight Yard** beside the original mission. The
+existing `sandbox.freight` inherits `sandbox.deathmatch` and supplies another
+world. For a different layout check the spawn points, patrols, collision
+and navigation before sharing it. For helicopter rescue compare
+`bothnia.training` with `bothnia.flight`, including the crew, pads and sites.
+A placement on one map has no implied counterpart on another.
+
+Play groups matching labels exactly. Use the same mode and map names to
+publish another mission under an existing choice. Missing mode names go
+under **Other** and an unnamed map uses its qualified world ID. Labels group
+the rows only. Launch, scripts and saves use the qualified mission ID.
+Background missions and unplayable presets stay out of Play. The details
+come from resolved mission settings and the declared dependency graph.
+A medical profile and a weather profile can both come from one package.
+
 ## Build, test and share
 
 Use Python 3.10 or newer for authoring. The terrain tools additionally use NumPy, SciPy and
@@ -161,6 +198,7 @@ declared files. A compiled map cannot recover its sculpting and erosion history.
   dependencies, fields and capability rules. Test a fresh client and headless load, plus
   a renamed mod copy. Compare deployed manifests, binary resources and campaign keys
   with the last release before claiming compatibility. Test cached terrain and clean builds.
-- Current campaigns include every mounted manifest in their lock. Even an unrelated edit
-  can block a restore. Back up the matching build, active packages and `Saves` together.
-  Keep that copy for rollback. Never bypass a mismatch or test migration on the only save.
+- M08.4 campaigns lock the mission package and its transitive requirements.
+  Keep dependencies accurate. A change anywhere in a required manifest can
+  block restore. Back up matching builds, packages and `Saves` together.
+  Start fresh for M08.3 and earlier. LAN matching still uses the whole catalogue.

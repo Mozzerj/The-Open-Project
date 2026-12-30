@@ -49,8 +49,13 @@ native check. Normal dedicated sessions retain their headless loading path.
 For a native smoke check, extract the ZIP into a fresh writable folder and
 open `TheOpenProject.exe`. Check the menu fills the monitor and Winter Convoy
 starts moving with background motion enabled. Record any loading error.
-Toggle Alt+Enter twice and check mouse selection. Choose Play →
-Meridia / Free Roam, press Esc while loading, then launch again. Confirm Esc
+Toggle Alt+Enter twice and check mouse selection. In Play, select Mage Marines
+and check Arena and Freight Yard. Use Esc and select SAR. Compare the ground
+and weather details for Meridia and Training Airfield. Confirm only core and
+bothnia are required for the stock SAR pair. Check that Sandbox always opens
+its map choice first and then the list of missions. Check a long list with
+Page Down and Page Up. Choose Play → Free Roam → Meridia, press Esc while
+loading, then launch again. Confirm Esc
 in play returns to the menu with the cursor free. Re-enter and close with
 Alt+F4. Check the same process and window survive until exit.
 

@@ -13,5 +13,6 @@
   "grass_sway": 1,
   "leaf_width": 1.08,
   "water_absorption": 0.64,
-  "water_roughness": 0.22
+  "water_roughness": 0.22,
+  "map_name": "Skarv"
 }

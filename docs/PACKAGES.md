@@ -3,21 +3,33 @@
 ## Play
 
 Extract the entire ZIP to a writable folder on Windows x64 with a Vulkan 1.3
-driver. Open `TheOpenProject.exe`. Choose Play, select a mission and press
-Enter or click. The ZIP includes the browser-based `Creator.html`, mission
+driver. Open `TheOpenProject.exe`. Choose **Play**, select a game mode and then a map.
+Use the mouse or the arrow keys and Enter. A map with one mission launches
+directly. For several missions on the same map, select a mission too.
+Esc returns one level. The details list weather, deformable ground, medical
+rules, AI and the required package versions. At a parent, a varying setting
+or a package used by only some missions is marked. Use Page Up or Page Down
+to read long lists. Launch shortcuts work on the final choice only.
+
+**Mage Marines** runs local infantry team deathmatch against AI on **Arena**
+and **Freight Yard**. **SAR** runs a helicopter rescue shift on **Meridia**
+and a flat **Training Airfield** with two incidents. Each pair uses one
+[mission preset](CONTENT_STANDARD.md#reusable-game-modes) and two authored worlds.
+
+The ZIP includes the browser-based `Creator.html`, mission
 templates and two guides, `README.md` (this file) and
 [CONTENT_STANDARD.md](CONTENT_STANDARD.md). Other links to source files,
 build tools and design documents refer to the source repository.
 Esc closes inventory first. Otherwise Esc offers to return to the menu.
 The menu saves display, scope, mute, performance and content profile options
-in profile.ini next to the player. The base game works offline. Select Play → Meridia / Free Roam. Content remembers individually disabled manifest
+in profile.ini next to the player. The base game works offline. Select Play → Free Roam → Meridia. Content remembers individually disabled manifest
 paths in the profile. Re-enable dependencies before loading their dependants.
 A standalone replacement can supply its own complete package in Mods when
 assets/package.json is absent. Keep all of its referenced resources beside it.
 
 ## Meridia / Rescue Flight
 
-Choose Play → Meridia / Rescue Flight. At the forward door, press Space
+Choose Play → SAR → Meridia. At the forward door, press Space
 to open it. Once it slides clear, press Space on Drive. Scroll to Close door
 and press Space. The rear doors lead directly to the nearest adjacent seat.
 Open your door on the ground before leaving. Tap Left Shift briefly to start. Wait about 10–11 seconds before
@@ -218,7 +230,7 @@ position is the eye, independent of model geometry.
 
 ## Sandbox
 
-Choose **Play → Sandbox**. The centre lane is clear. On the left are a
+Choose **Play → Sandbox → Proving Ground → Free Practice**. The centre lane is clear. On the left are a
 one-metre cube, a 1.8 m marker and two wall heights. On the right are
 eight 18 cm rises and a bank with two ramps. F2 toggles local free flight.
 F3 toggles telemetry. The mission starts at noon with a fixed clock.
@@ -254,7 +266,7 @@ solid flag, material and surface. See `assets/Packages/sandbox/package.json`.
 
 ## Flares, sparks and tracers
 
-Copy the entire `Templates/NightSignals` folder into `Missions/NightSignals` beside the game executable. Select **Content → With mods → Reload packages**. In Play, choose **Meridia night signals**. Look slightly up from spawn. A red signal rises at 3 seconds, the illumination flare appears at 9 seconds and an aircraft pair crosses the sky around 16 seconds. Restart the mission to replay. Remove or disable the copied package to remove the example. The normal Meridia mission stays unchanged.
+Copy the entire `Templates/NightSignals` folder into `Missions/NightSignals` beside the game executable. Select **Content → With mods → Reload packages**. In Play, choose **Free Roam → Meridia → Meridia night signals**. Look slightly up from spawn. A red signal rises at 3 seconds, the illumination flare appears at 9 seconds and an aircraft pair crosses the sky around 16 seconds. Restart the mission to replay. Remove or disable the copied package to remove the example. The normal Meridia mission stays unchanged.
 
 Use Creator or edit the source files in your own folder. For split sources
 see [building a package](#building-a-package). The shipped definitions and the example use the same public catalogue as mods. Inherit a preset, change individual fields and give the new definition a package-qualified reference. Declare the packages you use in `requires`. An empty mission flare link removes a launch inherited from another preset.
@@ -299,10 +311,10 @@ The base profile includes these packages.
 | ID | Source under the repository root | Installed content |
 | --- | --- | --- |
 | `core` | `assets/` | Shared definitions, Creator presets and the Winter Ambush background |
-| `bothnia` | `assets/maps/bothnia` | Meridia / Free Roam, Meridia / Rescue Flight and the default Winter Convoy background |
+| `bothnia` | `assets/maps/bothnia` | Free Roam on Meridia, SAR on Meridia and Training Airfield, and the Winter Convoy background |
 | `skarv` | `assets/maps/skarv` | Skarv / Alpine Survey |
 | `fjell` | `assets/maps/fjell` | Survey and world for use by missions, without a separate Play entry |
-| `sandbox` | `assets/maps/sandbox` | Sandbox, infantry and AI test missions, including Team Deathmatch |
+| `sandbox` | `assets/maps/sandbox` | Proving Ground exercises and Mage Marines on Arena and Freight Yard |
 | `body_study`, `head_study` | `assets/studies/body_study`, `assets/studies/head_study` | Three character previews using Sandbox |
 
 The game stages `core` at `assets/package.json`. It keeps `core.grid` (Test range)
@@ -685,9 +697,6 @@ pouch and a practice item. Existing missions keep their chosen loadouts.
   Use at least three wheels with pairs first and any single wheel last.
   Contacts count against the assembly budget of 256 parts.
   Specify a drive weight on the first slot of a pair or the last single wheel.
-
-Campaigns use the M08.3 compatibility lock. Keep earlier saves with their
-matching executable and content. Use a new slot when testing this build.
 
 A world may use up to 64 vehicles. Each additional placement has a unique
 key such as `vehicle.02.definition` with a qualified vehicle ID and matching
@@ -1257,6 +1266,19 @@ one species and location. This layer stores no mutable weather or tracks.
 
 ## Campaign slots
 
+**Use a fresh slot on the first run of this build.** M08.4 retires the global
+M08.3 package lock. Older slots remain on disk and require their original
+build and content. No automatic conversion is attempted.
+
+A campaign checks the mission, world, survey revision, solo or host role,
+script and modules, and the exact versions and manifest fingerprints of
+the owning package and its dependencies. A valid unrelated mod can come
+and go. Editing any definition in a required manifest still changes its
+fingerprint, even if the edit affects a different mission. A mismatch
+stops the restore and explains why. A corrupt generation can fall back
+to the previous intact one. An intact but incompatible save cannot.
+LAN peers still need the same active content.
+
 An official mission and a mod preset use the same fields. Authors can inherit them or override them in their mission definition.
 
 ```json
@@ -1271,7 +1293,7 @@ An official mission and a mod preset use the same fields. Authors can inherit th
 
 Slots default to disabled unless inherited. The interval accepts 1–86400 simulation seconds. Offline catch-up requires a calendar and advances weather on load. The last option lets an empty dedicated server continue simulating. In standard sessions, existing selective script progress remains separate.
 
-From Play, **C** cycles standard play and slots 1–9. **Enter** starts or resumes solo. **H** hosts with separate network slots. **F11** requests a save. Clean shutdown saves again. **B** arms a copy on the next launch into the following slot, wrapping from 9 to 1. An existing destination is refused. Preview and guests have no campaign writer.
+On a launchable choice in Play, **C** cycles standard play and slots 1–9. **Enter** starts or resumes solo. **H** hosts with separate network slots. **F11** requests a save. Clean shutdown saves again. **B** arms a copy on the next launch into the following slot, wrapping from 9 to 1. An existing destination is refused. Preview and guests have no campaign writer.
 
 For a dedicated campaign, run `.\Server.exe bothnia.explore first` from
 PowerShell in the game folder. After shutdown, run
@@ -1853,7 +1875,7 @@ package for player and AI characters. Edit the GLB to match a new shape.
 
 ### C08 weapons and controls
 
-Run Build.bat and choose Play → Sandbox. Press 1 and fire the carbine. Open
+Run Build.bat and choose Play → Sandbox → Proving Ground → Free Practice. Press 1 and fire the carbine. Open
 inventory with I. Drag a weapon from the Sandbox weapon bag to the primary
 slot. This returns the previous weapon to the bag with its magazine, chamber
 and selector intact. Press 2 to draw a carried pistol. Press 1 to take the
@@ -1913,7 +1935,7 @@ For a worked mod example, see [Sandbox](../assets/maps/sandbox/package.json).
 
 ## C09 perception
 
-In Play, highlight **Sandbox - Perception** and press **P** to enter local
+In Play, select Sandbox mode and the Proving Ground map, then highlight **Sandbox - Perception** and press **P** to enter local
 preview. Cycle observers and then close the overlay with **F4** (perception
 in Settings → Controls). Check actor 2 at spawn, move behind the tall wall,
 make a sound, then watch the last estimate age. The normal Sandbox stays empty.
@@ -1986,7 +2008,7 @@ replacement of native query code is outside this implementation.
 
 ## C10 individual combat decisions
 
-**Play → Sandbox - Combat** starts a local training round with two opposing
+**Play → Sandbox → Proving Ground → Sandbox - Combat** starts a local training round with two opposing
 guards, raised obstacles and the normal Sandbox loadout. The player is on the
 friendly side. A downed participant starts a three-second countdown to a
 whole-round reset. For inspection highlight the mission in Play and press
@@ -2079,7 +2101,7 @@ It does not expose a hidden target reference or bypass shared weapon handling.
 
 ## C11 navigation
 
-Play → Sandbox - Navigation runs three repeating patrols. One guard detours
+Play → Sandbox → Proving Ground → Sandbox - Navigation runs three repeating patrols. One guard detours
 around a wall, another operates a hinged door and the third climbs the stairs
 to a raised walkway and returns. Highlight the mission
 and press P to preview it. F4 cycles the observers and displays the local

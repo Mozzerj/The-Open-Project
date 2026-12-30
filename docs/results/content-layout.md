@@ -2,6 +2,8 @@
 
 [Standard](../CONTENT_STANDARD.md) · [Source index](../FILES.md) · [Baseline review](../architecture/REVIEW_2026_12_30.md)
 
+**Historical baseline.** These measurements precede the [mode browser and M08.4](play-modes.md). The current build uses new campaign slots.
+
 ## Scope
 
 The old tree kept 162 core records in one file, six shipping packages under documentation

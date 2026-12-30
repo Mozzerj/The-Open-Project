@@ -1,5 +1,6 @@
 // Test the shared package compiler and the real Jolt fleet. A staged build
-// also exercises crew entry and control on the generated Meridia airfield.
+// also exercises the selected rescue airfield. Pass flight or bothnia.training
+// for the cockpit checks and append response to check every incident site.
 #include "../src/range/content.hpp"
 #include "../src/range/session.hpp"
 #include "../src/range/rotorcraft.hpp"
@@ -9,14 +10,15 @@
 #include <chrono>
 #include <iostream>
 using namespace top::range;
-int main(int argc,char**){
-    data::Library lib("assets/package.json",{},argc>1,{},argc>1?"bothnia.flight":"core.grid");
-    auto& m=lib.missions.at(argc>1?"bothnia.flight":"core.grid");
+int main(int argc,char** argv){
+    const std::string mission=argc==1?"core.grid":std::string_view(argv[1])=="flight"?"bothnia.flight":argv[1];
+    data::Library lib("assets/package.json",{},argc>1,{},mission);
+    auto& m=lib.missions.at(mission);
     m.install();
     Scene scene(m.layout,argc>1);m.prepare(scene);
     auto& w=scene.world;
     if(argc>2){
-        // Short ground fixtures use real Meridia heights, doors, crew commands,
+        // Short ground fixtures use the map heights, doors, crew commands,
         // gear and medical ticks. Co-locate handover to isolate each approach.
         assert(w.response && w.response->sites.size()>=2);
         namespace fs=std::filesystem;
@@ -25,7 +27,7 @@ int main(int argc,char**){
         struct Cleanup {fs::path p;~Cleanup(){std::error_code ec;fs::remove_all(p,ec);}} cleanup{root};
         auto write=[&](int seat){
             std::ofstream(root/"package.json")<<R"({"id":"shift","version":"1","requires":{"bothnia":"15"},
-              "definitions":{"play":{"preset":"bothnia.flight","response.interval_s":6,"response.site.02":"",
+              "definitions":{"play":{"preset":")"<<mission<<R"(","response.interval_s":6,"response.site.02":"",
               "response.patient_seat":)"<<seat<<"}}}";
         };
         write(w.response->patientSeat);
@@ -125,7 +127,8 @@ int main(int argc,char**){
         auto& cabin=*v.cabinLayout();
         assert(cabin.points.size()==2 && v.avionics.powered && !v.avionics.generating);
         auto t=FlightReadings::read(v,w,true);
-        assert(t.clearance<.05f && std::abs(t.altitude-v.body.pose.o.y-island::activeMap().roadLevel)<.01f);
+        float datum=w.terrain.streamed?island::activeMap().roadLevel:0.f;
+        assert(t.clearance<.05f && std::abs(t.altitude-v.body.pose.o.y-datum)<.01f);
         CockpitView cockpit;
         std::vector<infantry::BodyVertex> mesh;
         auto start=std::chrono::steady_clock::now();

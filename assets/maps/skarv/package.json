@@ -5,9 +5,94 @@
     "core": "1"
   },
   "definitions": {
-    "survey": {
-      "kind": "resource",
-      "path": "skarv.map"
+    "clear": {
+      "kind": "habitat",
+      "stocking": 0,
+      "grass": 0,
+      "rocks": 0,
+      "wood": 0,
+      "relief_m": 0
+    },
+    "explore": {
+      "preset": "core.island",
+      "world": "skarv.world",
+      "name": "Skarv / Alpine Survey",
+      "noclip": true,
+      "noclip_max_multiplier": 5000,
+      "environment": "skarv.winter",
+      "spawn_x": 5,
+      "spawn_z": -100,
+      "heading_rad": 0,
+      "hour": 11.35,
+      "hours_per_second": 0.003,
+      "mode_name": "Free Roam",
+      "mode_description": "Explore the island on foot or by vehicle"
+    },
+    "fen": {
+      "preset": "skarv.taiga",
+      "infill": 0.025,
+      "saplings": 0.11,
+      "shrubs": 0.17,
+      "litter": 0.12,
+      "reeds": 0.83,
+      "micro_relief_m": 0.038,
+      "clumps": 3.8,
+      "tuft_scale": 1.22,
+      "hummock_m": 0.31,
+      "spacing_m": 6.5,
+      "stocking": 0.21,
+      "size": 0.68,
+      "grass": 2.4,
+      "wood": 0.55,
+      "rocks": 0.2,
+      "relief_m": 0.08,
+      "spruce": 0.13,
+      "pine": 0.11,
+      "birch": 0.63,
+      "snag": 0.13
+    },
+    "field": {
+      "kind": "habitat",
+      "stocking": 0.015,
+      "micro_relief_m": 0.022,
+      "clumps": 4,
+      "tuft_scale": 1.32,
+      "grass": 2.6,
+      "rocks": 0.06,
+      "wood": 0.03,
+      "relief_m": 0.04
+    },
+    "lake_weather": {
+      "preset": "core.layered_weather",
+      "base_m": 620,
+      "thickness_m": 510,
+      "coverage": 0.44,
+      "repeat_m": 4500,
+      "extinction_per_m": 0.012,
+      "detail": 0.82,
+      "seed": 840531,
+      "drift": 1.6
+    },
+    "ridge": {
+      "preset": "skarv.taiga",
+      "infill": 0.23,
+      "tuft_scale": 0.82,
+      "stocking": 0.84,
+      "size": 0.92,
+      "rocks": 2.3,
+      "relief_m": 0.31,
+      "spruce": 0.17,
+      "pine": 0.74,
+      "birch": 0.05,
+      "snag": 0.04
+    },
+    "scree": {
+      "kind": "habitat",
+      "stocking": 0,
+      "rocks": 2.3,
+      "wood": 0,
+      "grass": 0.19,
+      "relief_m": 0.23
     },
     "summer": {
       "preset": "core.winter",
@@ -25,62 +110,9 @@
       "drift": 0.008,
       "thaw_surface": "grass"
     },
-    "lake_weather": {
-      "preset": "core.layered_weather",
-      "base_m": 620,
-      "thickness_m": 510,
-      "coverage": 0.44,
-      "repeat_m": 4500,
-      "extinction_per_m": 0.012,
-      "detail": 0.82,
-      "seed": 840531,
-      "drift": 1.6
-    },
-    "winter": {
-      "volumetrics": "skarv.lake_weather",
-      "preset": "core.winter",
-      "calendar_year": 2028,
-      "calendar_month": 1,
-      "calendar_day": 20,
-      "initial_snow_mm": 240,
-      "wind_x": 3.2,
-      "wind_z": 0.9,
-      "lapse_c_m": 0.0065,
-      "mean_c": 5,
-      "annual_c": 12,
-      "snow_ratio": 10,
-      "solar_melt_mm_h": 0.14,
-      "drift": 0.008,
-      "thaw_surface": "grass"
-    },
-    "world": {
-      "preset": "core.island_world",
-      "survey": "skarv.survey",
-      "seed": 840531,
-      "forest": "skarv.woods",
-      "vehicle_x": 0,
-      "vehicle_z": -96,
-      "visibility_m": 8600,
-      "upper_haze": 0.135,
-      "fog_height_m": 48,
-      "grain_strength": 0.82,
-      "grass_sway": 1,
-      "leaf_width": 1.08,
-      "water_absorption": 0.64,
-      "water_roughness": 0.22
-    },
-    "explore": {
-      "preset": "core.island",
-      "world": "skarv.world",
-      "name": "Skarv / Alpine Survey",
-      "noclip": true,
-      "noclip_max_multiplier": 5000,
-      "environment": "skarv.winter",
-      "spawn_x": 5,
-      "spawn_z": -100,
-      "heading_rad": 0,
-      "hour": 11.35,
-      "hours_per_second": 0.003
+    "survey": {
+      "kind": "resource",
+      "path": "skarv.map"
     },
     "taiga": {
       "kind": "habitat",
@@ -109,60 +141,22 @@
       "wood": 1.2,
       "relief_m": 0.27
     },
-    "ridge": {
-      "preset": "skarv.taiga",
-      "infill": 0.23,
-      "tuft_scale": 0.82,
-      "stocking": 0.84,
-      "size": 0.92,
-      "rocks": 2.3,
-      "relief_m": 0.31,
-      "spruce": 0.17,
-      "pine": 0.74,
-      "birch": 0.05,
-      "snag": 0.04
-    },
-    "fen": {
-      "preset": "skarv.taiga",
-      "infill": 0.025,
-      "saplings": 0.11,
-      "shrubs": 0.17,
-      "litter": 0.12,
-      "reeds": 0.83,
-      "micro_relief_m": 0.038,
-      "clumps": 3.8,
-      "tuft_scale": 1.22,
-      "hummock_m": 0.31,
-      "spacing_m": 6.5,
-      "stocking": 0.21,
-      "size": 0.68,
-      "grass": 2.4,
-      "wood": 0.55,
-      "rocks": 0.2,
-      "relief_m": 0.08,
-      "spruce": 0.13,
-      "pine": 0.11,
-      "birch": 0.63,
-      "snag": 0.13
-    },
-    "clear": {
-      "kind": "habitat",
-      "stocking": 0,
-      "grass": 0,
-      "rocks": 0,
-      "wood": 0,
-      "relief_m": 0
-    },
-    "field": {
-      "kind": "habitat",
-      "stocking": 0.015,
-      "micro_relief_m": 0.022,
-      "clumps": 4,
-      "tuft_scale": 1.32,
-      "grass": 2.6,
-      "rocks": 0.06,
-      "wood": 0.03,
-      "relief_m": 0.04
+    "winter": {
+      "volumetrics": "skarv.lake_weather",
+      "preset": "core.winter",
+      "calendar_year": 2028,
+      "calendar_month": 1,
+      "calendar_day": 20,
+      "initial_snow_mm": 240,
+      "wind_x": 3.2,
+      "wind_z": 0.9,
+      "lapse_c_m": 0.0065,
+      "mean_c": 5,
+      "annual_c": 12,
+      "snow_ratio": 10,
+      "solar_melt_mm_h": 0.14,
+      "drift": 0.008,
+      "thaw_surface": "grass"
     },
     "woods": {
       "preset": "core.spruce",
@@ -181,13 +175,22 @@
       "habitat.e": "skarv.field",
       "habitat.f": "skarv.scree"
     },
-    "scree": {
-      "kind": "habitat",
-      "stocking": 0,
-      "rocks": 2.3,
-      "wood": 0,
-      "grass": 0.19,
-      "relief_m": 0.23
+    "world": {
+      "preset": "core.island_world",
+      "survey": "skarv.survey",
+      "seed": 840531,
+      "forest": "skarv.woods",
+      "vehicle_x": 0,
+      "vehicle_z": -96,
+      "visibility_m": 8600,
+      "upper_haze": 0.135,
+      "fog_height_m": 48,
+      "grain_strength": 0.82,
+      "grass_sway": 1,
+      "leaf_width": 1.08,
+      "water_absorption": 0.64,
+      "water_roughness": 0.22,
+      "map_name": "Skarv"
     }
   }
 }

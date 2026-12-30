@@ -47,17 +47,17 @@ struct Still {
 
 // One label sheet for the still, live and paused versions of every page.
 template<class Owner>
-void drawMenu(HDC dc,int w,int h,const Owner& owner,bool preparing) {
+void drawMenu(HDC dc,int w,int h,Owner& owner,bool preparing) {
     auto layout=owner.bounds(w,h);
     auto sheet=owner.sheet();
     if(preparing && owner.page==Owner::home) sheet.footer+=L"       Loading live scene...";
     int x=layout.x,y=layout.y,row=layout.row;
     constexpr auto white=RGB(246,246,241),amber=RGB(234,170,74),ink=RGB(20,25,27);
     SetBkMode(dc,TRANSPARENT);
-    auto label=[&](int left,int top,int end,int size,const std::wstring& text,COLORREF colour) {
-        if(text.empty()) return;
-        auto font=CreateFontW(-size,0,0,0,700,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Bahnschrift Condensed");
-        auto prev=SelectObject(dc,font);
+    auto typeface=[](int size) {
+        return CreateFontW(-size,0,0,0,700,0,0,0,DEFAULT_CHARSET,0,0,ANTIALIASED_QUALITY,0,L"Bahnschrift Condensed");
+    };
+    auto textLine=[&](int left,int top,int end,int size,const std::wstring& text,COLORREF colour) {
         RECT box{left,top,end,top+size*5/4+2};
         constexpr UINT flags=DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX;
         if(colour!=ink) {
@@ -68,6 +68,21 @@ void drawMenu(HDC dc,int w,int h,const Owner& owner,bool preparing) {
         }
         SetTextColor(dc,colour);
         DrawTextW(dc,text.c_str(),-1,&box,flags);
+    };
+    auto label=[&](int left,int top,int end,int size,const std::wstring& text,COLORREF colour) {
+        if(text.empty()) return;
+        auto font=typeface(size);
+        auto prev=SelectObject(dc,font);
+        if(owner.page==Owner::play && size>layout.detailSize()) {
+            SIZE extent{};
+            if(GetTextExtentPoint32W(dc,text.c_str(),int(text.size()),&extent) && extent.cx>end-left && extent.cx>0) {
+                size=std::max(layout.detailSize(),int(size*(end-left)/extent.cx));
+                SelectObject(dc,prev); DeleteObject(font);
+                font=typeface(size);
+                SelectObject(dc,font);
+            }
+        }
+        textLine(left,top,end,size,text,colour);
         SelectObject(dc,prev); DeleteObject(font);
     };
     if(owner.page==Owner::home) {
@@ -84,12 +99,44 @@ void drawMenu(HDC dc,int w,int h,const Owner& owner,bool preparing) {
         }
         label(x+row/3,top+row/9,x+layout.width-row/5,row*2/3,owner.rows[i],active?ink:white);
     }
-    bool loading=owner.page==Owner::loading;
-    int detailX=loading?x:layout.right;
-    for(size_t i=0;i<sheet.details.size();++i)
-        label(detailX,y+(i?row+int(i-1)*row*3/4:0),layout.margin,
-              i?row*2/5:row*3/4,sheet.details[i],i?white:amber);
-    label(x,y+(owner.page==Owner::home?6:8)*row,layout.margin,row/3,sheet.footer,white);
+    int footer=y+(owner.page==Owner::home?6:8)*row;
+    if(owner.page==Owner::play) {
+        footer=layout.playFooter();
+        if(!sheet.details.empty()) {
+            label(layout.right,y,layout.margin,row*3/5,sheet.details.front(),amber);
+            int size=layout.detailSize(),step=layout.detailStep();
+            auto font=typeface(size);
+            auto prev=SelectObject(dc,font);
+            // Use the real selected font, including the system fallback. Keep
+            // launch shortcuts under the list, clear of scrolling package names.
+            auto fit=[&](std::wstring_view text) {
+                SIZE extent{};
+                int n=0;
+                if(!GetTextExtentExPointW(dc,text.data(),int(text.size()),layout.margin-layout.right,&n,nullptr,&extent))
+                    return text.size();
+                return size_t(n);
+            };
+            std::vector<std::wstring> body;
+            body.reserve(sheet.details.size());
+            for(size_t i=1;i<sheet.details.size();++i) wrapDetail(sheet.details[i],fit,body);
+            auto& pages=owner.details;
+            int first=pages.first(int(body.size()),layout.detailRows());
+            int end=std::min(int(body.size()),first+layout.detailRows());
+            for(int i=first;i<end;++i)
+                textLine(layout.right,y+row+(i-first)*step,layout.margin,size,body[i],white);
+            for(size_t i=0;i<sheet.actions.size();++i)
+                textLine(x,y+layout.visible*row+int(i)*step,x+layout.width,size,sheet.actions[i],white);
+            SelectObject(dc,prev); DeleteObject(font);
+            if(pages.count>1) sheet.footer+=L"     PgUp / PgDn  Details  "+
+                std::to_wstring(pages.page+1)+L" / "+std::to_wstring(pages.count);
+        }
+    } else {
+        int detailX=owner.page==Owner::loading?x:layout.right;
+        for(size_t i=0;i<sheet.details.size();++i)
+            label(detailX,y+(i?row+int(i-1)*row*3/4:0),layout.margin,
+                  i?row*2/5:row*3/4,sheet.details[i],i?white:amber);
+    }
+    label(x,footer,layout.margin,row/3,sheet.footer,white);
 }
 
 struct Background {
@@ -150,7 +197,7 @@ struct Background {
         select(device);
     }
     template<class Owner>
-    void makeSheet(HDC dc,int w,int h,const Owner& owner) {
+    void makeSheet(HDC dc,int w,int h,Owner& owner) {
         // A destination DC requests a complete still frame. With no DC,
         // generate only the transparent overlay consumed by Vulkan.
         if(!dc) labels.resize(size_t(w)*h*4);

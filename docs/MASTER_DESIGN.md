@@ -128,6 +128,13 @@ A helicopter can route engine power through a transmission to rotors. Authors tu
 
 ### 4.5 Missions
 
+**Play and reusable modes · 30 December 2026.** Choose mode, then map even
+when only one map is available. Offer a mission list for a map only when
+several missions match. Each mode shares rules through a public mission
+preset. Authored missions define valid pairings. Show systems and required
+packages on selection, flagging differences across variants. Use the same
+authoring fields, dependency resolution and launch path for every publisher.
+
 A mission folder contains its scripts, setup, any authored spatial data and small supporting assets. Transfer it on join. Allow UI, images, audio, placements, simple props and variants. Distribute full new classes, maps and system implementations as packages. Missions select what to persist.
 
 Expose the map directly through the scripting API. Let creators add named positions, routes, areas and volumes where useful. Automatically include the editable source of every reusable script helper a mission uses and run that local version under §12.
@@ -209,6 +216,12 @@ Distinguish underlying material, physical deformation and temporary surface cond
 Pause an empty running server by default. Allow continuous operation or mission-controlled pauses. Respect disconnect and character policies. Freeze a shut-down world by default. Creators may opt into elapsed-time changes for environmental processes such as weather, seasons and vegetation. This option grants no offline advance to combat, AI orders or mission deadlines.
 
 ### 5.6 Saving and recovery
+
+Use the mission package and its declared transitive dependencies for campaign
+compatibility. Installing unrelated content must leave that campaign playable.
+Match the selected mission, map revision, scripts and role. Keep session matching
+strict for network play. The approved M08.4 transition starts new campaigns
+and leaves old slots untouched.
 
 Support temporary sessions, selective mission persistence and complete campaigns. A complete save represents one committed simulation tick including package locks, identities, clock, random state, ongoing actions, character and AI state, equipment, world changes, timers, objectives and declared script state. Late join and recovery must agree with continued play.
 

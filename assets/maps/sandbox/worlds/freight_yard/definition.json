@@ -1,0 +1,9 @@
+{
+  "id": "freight_yard",
+  "preset": "sandbox.arena",
+  "map_name": "Freight Yard",
+  "extent_m": 128,
+  "grid_minor_m": 2,
+  "grid_major_m": 20,
+  "obstacles": "sandbox.freight_stacks"
+}

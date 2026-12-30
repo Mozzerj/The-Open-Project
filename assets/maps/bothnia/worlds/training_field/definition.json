@@ -1,0 +1,17 @@
+{
+  "id": "training_field",
+  "kind": "world",
+  "map_name": "Training Airfield",
+  "layout": "flat",
+  "seed": 72,
+  "terrain": "core.atlas",
+  "surfaces": "core.surfaces",
+  "extent_m": 1200,
+  "grid_minor_m": 5,
+  "grid_major_m": 50,
+  "obstacles": "bothnia.training_pad",
+  "vehicle": "core.h45",
+  "vehicle_x": 0,
+  "vehicle_z": 0,
+  "vehicle_yaw": 0
+}

@@ -10,5 +10,7 @@
   "spawn_z": -100,
   "heading_rad": 0,
   "hour": 11.35,
-  "hours_per_second": 0.003
+  "hours_per_second": 0.003,
+  "mode_name": "Free Roam",
+  "mode_description": "Explore the island on foot or by vehicle"
 }

@@ -834,7 +834,11 @@ const ids=()=>Object.keys(edit).filter(k=>k.startsWith("part.")&&k.endsWith(".ty
 const field=(id,k)=>edit[prefix(id)+k];
 function option(target,value,text=value){target.add(new Option(text,value))}
 function blank(key=$("preset").value){
-  base=resolve(key); edit={...base}; active="";
+  base=resolve(key);
+  // Optional Play fields use the same delta export as any preset setting.
+  if(base.kind==="mission") {base.mode_name??="";base.mode_description??=""}
+  if(base.kind==="world") base.map_name??="";
+  edit={...base}; active="";
   $("model").value=""; $("plain").checked=false;
   $("title").value=base.name||key.replaceAll("_"," ");
   render();
@@ -865,7 +869,7 @@ function render(){
     const label=document.createElement("label");
     label.textContent=name.replaceAll("_"," ");
     let input=document.createElement("input");
-    if(name==="starter" || name==="input" || (typeof v==="string" && v.startsWith(namespace) && !v.includes(" "))){
+    if(name==="starter" || name==="input" || (typeof v==="string" && v.startsWith(namespace) && !v.includes(" ") && !["mode_name","mode_description","map_name"].includes(k))){
       input=document.createElement("select");
       if(name==="starter" || name==="input"){
         for(const id of ids()) if(field(id,"type")===(name==="starter"?"battery":sources[field(active,"type")])) option(input,id);

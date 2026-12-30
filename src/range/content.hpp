@@ -1267,7 +1267,7 @@ struct Mission {
     SessionAssets paths;
     float hour{},rate{},azimuth{},x{},z{},heading{};
     Climate climate;
-    bool actors{},casualty{},noclip{};
+    bool actors{},casualty{},noclip{},deformable{};
     float flightMultiplier=25;
     std::shared_ptr<const std::vector<World::Order>> timeline;
     std::array<SoilProfile,12> soils{};
@@ -1501,6 +1501,9 @@ struct Mission {
         auto key=w.require("layout");
         check(layouts.contains(key),world+" unsupported layout "+key);
         layout=layouts.at(key);
+        // Soil needs a contact area. A calendar alone also enables weather
+        // on a flat floor, but cannot turn that floor into deformable ground.
+        deformable=layout==Scene::Layout::grid || layout==Scene::Layout::finland;
         if(layout==Scene::Layout::flat) {
             auto& f=paths.floor;
             setting(w,"extent_m",f.extent,4,5000);
@@ -1613,6 +1616,7 @@ struct Mission {
             if(w.values.contains("terrain_cache_mib")) paths.landscapeBudget=w.integer("terrain_cache_mib",32,512);
             island::Plan plan(paths.survey);
             paths.regional=!plan.ground.habitats.empty();
+            deformable=plan.forestry || plan.ground.side>0;
             paths.forestry=plan.forestry && !paths.regional;
             paths.surveyRevision=plan.revision;
             if(paths.forestry) paths.channel=float(w.number("channel_x",-450,450));
@@ -1802,7 +1806,7 @@ struct Mission {
         check(campaignSlots && identifier(slot) && slot.size()<=32,id+" invalid or disabled campaign slot");
         check(!p.offlineEnvironment || w.soilArea.climate,id+" campaign_offline_environment requires a calendar");
         p.slot=(network?"host-":"solo-")+slot;
-        p.lock="M08.3/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
+        p.lock="M08.4/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
         for(auto& package:lock->order)
             p.lock+="/"+package.id+"@"+package.version+"#"+std::to_string(package.content);
         if(script) {
@@ -1966,12 +1970,12 @@ struct Library {
             catalog.reference(ns,target);
             check(catalog.records.contains(target),ns+" invalid authoring target "+name);
         }
-        auto lock=std::make_shared<const PackageLock>(catalog.resolved);
         bind::Profile{}.load(catalog);
         InventoryCompiler equipment(catalog,visuals);
         for(auto& [id,r]:catalog.records) {
             auto kind=r.get("kind");
             if(kind=="mission") {
+                const auto& lock=catalog.locks.at(Catalog::owner(id));
                 if(r.get("preset_only")=="true" && r.source("preset_only")==id) continue;
                 if(r.values.contains("background") && flag(r,"background")) {
                     if(visuals) {

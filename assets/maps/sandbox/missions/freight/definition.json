@@ -1,0 +1,6 @@
+{
+  "id": "freight",
+  "preset": "sandbox.deathmatch",
+  "name": "Freight Yard - Team Deathmatch",
+  "world": "sandbox.freight_yard"
+}

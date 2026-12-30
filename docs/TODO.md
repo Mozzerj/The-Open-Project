@@ -4,11 +4,11 @@
 
 [Source evidence and acceptance tests](architecture/REVIEW_2026_12_30.md) · [Content migration](results/content-layout.md)
 
-- Protect pinned versions. Report exactly which package differs before restoring. Test mission-scoped dependencies and rollback on copies. Never weaken a campaign lock to work around an update.
+- Keep pinned versions available for rollback. Check M08.4 save messages and restoring a slot after installing an unrelated mod on Windows.
 - Test resting smoke exposure and recovery, motion-based exertion, and grounded online placement for every controller.
 - Verify fog and cloud disclosure for projectiles, expired slot fallback and hosted play while the owner opens menus.
 - Restore representative contact inputs in benchmark views. Isolate or label terrain GPU timings. Check wide canopy bounds in both renderers and verify binding capacity and scope memory on hardware.
-- Verify the new Windows archive on the next scheduled run. The two appearance studies remain explicitly selected to preserve the existing release and campaign keys.
+- Verify the new Windows archive on the next scheduled run. Check [Play navigation](WINDOWS.md) with mouse and keyboard and confirm long package lists remain readable.
 
 ## Meridia performance · 27 December 2026
 

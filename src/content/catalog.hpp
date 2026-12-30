@@ -167,12 +167,14 @@ struct PackageLock {
     bool operator==(const PackageLock&) const=default;
 };
 struct Catalog {
-    PackageLock resolved;
+    // A mission uses its own package and its declared dependencies. Share one
+    // dependency-first list between all missions from the same package.
+    std::map<std::string,std::shared_ptr<const PackageLock>> locks;
     std::map<std::string,model::Result> models;
     std::map<std::string,std::uint64_t> identities;
     std::map<std::string,Package> packages;
     std::map<std::string,Record> records;
-    std::set<std::string> visiting,done;
+    std::set<std::string> visiting;
     std::string load(const fs::path& file,const std::set<std::string>& bundled={}) {
         try {
             check(fs::file_size(file)<=4*1024*1024,"Manifest too large");
@@ -193,15 +195,19 @@ struct Catalog {
         } catch(const std::exception& e) {throw std::runtime_error(file.filename().string()+": "+e.what());}
     }
     void order(const std::string& id) {
-        if(done.contains(id)) return;
+        if(locks.contains(id)) return;
         check(visiting.size()<64 && visiting.insert(id).second,"Dependency cycle at "+id);
+        auto lock=std::make_shared<PackageLock>();
+        std::set<std::string> included;
         for(auto& [dep,version]:packages.at(id).dependencies) {
             check(packages.contains(dep) && packages.at(dep).version==version,id+" requires "+dep+" "+version);
             order(dep);
+            for(const auto& entry:locks.at(dep)->order)
+                if(included.insert(entry.id).second) lock->order.push_back(entry);
         }
         visiting.erase(id);
-        done.insert(id);
-        resolved.order.push_back({id,packages.at(id).version,identities.at(id)});
+        lock->order.push_back({id,packages.at(id).version,identities.at(id)});
+        locks.emplace(id,std::move(lock));
     }
     static std::string owner(const std::string& id) {return id.substr(0,id.find('.'));}
     void reference(const std::string& from,const std::string& to) const {
