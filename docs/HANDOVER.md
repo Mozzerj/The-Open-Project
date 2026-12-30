@@ -1,4 +1,13 @@
-# Development handover · 29 December 2026
+# Development handover · 30 December 2026
+
+**[Skarv vegetation](results/skarv-vegetation.md)** · Play → Skarv / Alpine
+Survey. Check the clearing at (−20, −148) and forest floor at (−36, −244).
+Use F2 above the lake to check distant stands. For a summer comparison set
+the explore mission environment to `skarv.summer` in a local package copy.
+[Public surface settings](PACKAGES.md#surface-settings) apply to all regional
+maps. Check grass transitions in motion and through the optic in the next
+combined Windows run. Some distant clusters remain recognisable. Contact
+shadows use the resting pose. Minimum GPU performance remains open.
 
 **[VOL01 · Skarv weather](results/vol01.md)** · Choose Play → Skarv / Alpine
 Survey, then F2. Ascend over the lake through 620–1,130 m and check the

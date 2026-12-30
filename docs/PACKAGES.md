@@ -1255,7 +1255,18 @@ The environment owns the physical rule. The other settings affect presentation o
 | World | rut_detail_m | 0–16, default 0 | Inner road refinement radius around a position snapped to 4 m |
 | World | grain_strength | 0–2, default 0 | Short-range photographed grain on tracks |
 | World | stone_size | 0.25–3, default 1 | Scale of small decorative stones |
-| World | leaf_width | 0.25–3, default 1 | Width of ground foliage |
+| World | leaf_width | 0.25–3, default 1 | Width of close grass blades and fronds |
+| World | grass_sway | 0–2, default 1 | Response to the local wind, with 0 for still plants |
+| Habitat | tuft_scale | 0.25–1.75, default 1 | Size of off-road tufts and fronds, and height of sparse grass |
+
+See [Skarv's package](authoring/skarv/package.json). Its field uses
+`tuft_scale` 1.32, fen 1.22, taiga 1.04 and ridge 0.82. Set this on the
+habitat or inherit it from a preset. Use `clumps` and `grass` to change
+density independently. Road margins keep their own size rule. The world's
+`grass_sway` changes rendering only. Wind and snow come from the environment.
+Loose snow shortens exposed grass, then the raised snow surface hides it.
+Foliage recovers as cover melts. Static distant detail and debris stay still.
+These controls do not alter physical cover or require a new elevation bake.
 
 The world terrain resource accepts eight RGB8 square layers at 128, 256,
 512 or 1024 pixels per side. Optionally append three equally sized RGB8

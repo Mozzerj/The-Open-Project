@@ -1601,6 +1601,7 @@ struct Mission {
             setting(w,"rut_detail_m",paths.rutDetail,0,16);
             setting(w,"stone_size",paths.stoneSize,.25,3);
             setting(w,"leaf_width",paths.leafWidth,.25,3);
+            setting(w,"grass_sway",paths.grassSway,0,2);
             setting(w,"grain_strength",paths.grainStrength,0,2);
             setting(w,"foam",paths.foam,0,1);
             setting(w,"ripple_rate",paths.ripple,0,5);
@@ -1672,6 +1673,7 @@ struct Mission {
                     setting(rec,"shade",h.shade,0,1);
                     setting(rec,"micro_relief_m",h.microRelief,0,.15);
                     setting(rec,"clumps",h.clumps,0,4);
+                    setting(rec,"tuft_scale",h.tuftScale,.25,1.75);
                     setting(rec,"relief_m",h.relief,0,.6);
                     h.exclusion=h.trees==0 && h.cover==0 && h.rocks==0 && h.wood==0;
                     setting(rec,"stone_scale",h.stones,.1,3);

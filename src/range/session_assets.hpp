@@ -34,11 +34,12 @@ struct SessionAssets {
         bool exclusion=false;
         float stones=1,shrubs=0,saplings=0,litter=0,reeds=0,hummock=0,spacing=6,cluster=0;
         std::array<float,4> mix{};
+        float tuftScale=1;
     };
     std::array<Habitat,26> habitats{};
     bool regional=false,layered=false;
     Vec wetLook{.22f,.16f,0};
-    float rutDetail=0,stoneSize=1,leafWidth=1,grainStrength=0;
+    float rutDetail=0,stoneSize=1,leafWidth=1,grassSway=1,grainStrength=0;
     float waterAbsorption=1,foam=0,ripple=1;
     float clearing=2,coverRange=115,rockRange=300;
     float detailRange=22,recoveryHours=24;

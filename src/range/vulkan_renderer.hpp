@@ -802,6 +802,7 @@ public:
         u.sceneExposure=f.lighting.exposure;
         u.waves=f.lighting.waves;
         u.weatherMap=f.lighting.weatherMap;
+        u.grassMotion=f.lighting.grassMotion;
         u.foliageSnow=f.lighting.foliageSnow();
         u.snowLift=f.marks && f.marks->area.map ? f.marks->area.map->winter : Vec{};
         if(auto bed=photoBed()) {

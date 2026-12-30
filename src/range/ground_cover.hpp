@@ -9,8 +9,19 @@ namespace top::range::island {
 enum GroundForm { tuft,shortTuft,frond,root,grit,groundForms };
 inline Mesh clumpModel(int form) {
     MeshBuilder out;
-    Scatter rng(form,11,302);
-    int count=form==tuft ? 11 : form==shortTuft ? 4 : form==frond ? 6 : form==root ? 3 : 5;
+    // Both grass levels start with the same six blades. Redistribute
+    // the total basal width across those six at a distance.
+    Scatter rng(form==shortTuft ? tuft : form,11,302);
+    int count=form==tuft ? 14 : form==grit ? 5 : form==root ? 0 : 6;
+    if(form==root) {
+        // One fallen twig with a kink and a fork, embedded at both ends.
+        Vec a{-.21f,0,-.045f},b{.018f,.026f,.014f},c{.23f,.004f,-.01f};
+        Vec side{0,0,.012f};
+        out.quad(a-side,a+side,b+side,b-side,rgb(0x635036));
+        out.quad(b-side,b+side,c+side*.4f,c-side*.4f,rgb(0x705b42));
+        out.tri(b-side,b+side,{.117f,.009f,.14f},rgb(0x5c4734));
+        out.tri(a+side,b-side,{-.14f,.012f,.019f},rgb(0x806439));
+    }
     for(int i=0;i<count;++i) {
         float angle=2.4f*i+.65f*rng.next();
         Vec d{std::cos(angle),0,std::sin(angle)},s{d.z,0,-d.x};
@@ -25,24 +36,27 @@ inline Mesh clumpModel(int form) {
             a.y+=.022f; b.y+=.022f;
             out.quad(p,a,b,q,colour);
             out.tri(a,top,b,colour*1.07f);
-        } else if(form==root) {
-            Vec tip=d*(.16f+.23f*rng.next());
-            out.tri(s*.034f,{0,.057f,0},tip,rgb(0x665238));
-            out.tri({0,.057f,0},s*(-.034f),tip,rgb(0x4d412e));
         } else {
             bool wide=form==frond;
-            auto base=d*(wide ? .02f : .11f*rng.next());
-            auto end=base+d*(.08f+.15f*rng.next())+Vec{0,.11f+.17f*rng.next(),0};
-            // Taper bent leaves without extra triangles or alpha textures.
-            auto side=s*((wide ? .021f : form==shortTuft ? .014f : .009f)*assets().leafWidth);
-            if(wide) {
-                Vec mid=(base+end)*.5f+Vec{0,.026f+.052f*rng.next(),0};
-                out.tri(base-side,base+side,mid-side,rgb(0x59612b));
-                out.tri(mid-side,base+side,end,rgb(0x71793d));
-            } else out.tri(base-side,base+side,end,rgb(i%3 ? 0x747b40 : 0x908053));
+            float reach=rng.next(),vigour=rng.next();
+            auto base=d*(wide ? .025f : .022f+.12f*reach);
+            float span=wide ? .17f+.21f*reach : .055f+.16f*reach;
+            float height=wide ? .09f+.18f*vigour : .17f+.25f*vigour-.09f*reach;
+            auto end=base+d*span+s*(.064f*(vigour-reach))+Vec{0,height,0};
+            float width=wide ? .014f : form==shortTuft ? .021f : .009f;
+            auto side=s*(width*assets().leafWidth);
+            auto colour=wide ? rgb(i%2 ? 0x778844 : 0x4f6734) :
+                        rgb(i%5==0 ? 0xa49a55 : i%2 ? 0x808f42 : 0x657932);
+            if(wide || (form==tuft && i<6)) {
+                // Upright at the base, arch outwards from the knee.
+                Vec mid=base+(end-base)*.44f+Vec{0,wide ? .135f : .061f,0};
+                Vec edge=side*(wide ? 2.2f : .67f);
+                out.quad(base-side,base+side,mid+edge,mid-edge,colour);
+                out.tri(mid-edge,mid+edge,end,colour);
+            } else out.tri(base-side,base+side,end,colour);
         }
     }
-    for(auto& v:out.mesh) v.material=50;
+    for(auto& v:out.mesh) v.material=form<=frond ? 50.5f : 50.f;
     return std::move(out.mesh);
 }
 struct Clump {
@@ -50,6 +64,15 @@ struct Clump {
     int form;
 };
 using Understory=std::map<std::pair<int,int>,std::vector<Clump>>;
+// Rounding can reach the next tile at either addition. Repair only those
+// candidates. A tile ending at zero also needs the local limit, since
+// subtracting its origin from the previous world float rounds back to 8.
+inline float clumpPosition(int origin,float& offset) {
+    float position=origin+offset,edge=float(origin+8);
+    if(position<edge) return position;
+    offset=std::min(std::nextafter(8.f,0.f),std::nextafter(edge,float(origin))-origin);
+    return origin+offset;
+}
 inline std::vector<Clump> scatterClumps(int x,int z) {
     std::vector<Clump> result;
     // Share the same triangular ground interpolation as standHeight, reusing
@@ -59,7 +82,8 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
     Scatter rng(x,z,8109);
     for(int k=0;k<256;++k) {
         float u=(k%16+rng.next())*.5f,v=(k/16+rng.next())*.5f;
-        float a=x+u,b=z+v,roll=rng.next(),choice=rng.next(),size=.58f+.76f*rng.next(),angle=rng.next()*6.283185f;
+        float a=clumpPosition(x,u),b=clumpPosition(z,v);
+        float roll=rng.next(),choice=rng.next(),size=.58f+.76f*rng.next(),angle=rng.next()*6.283185f;
         auto rule=habitat(a,b,.09f);
         // Scatter loose stones on unsealed tracks. Allow grass only
         // on opted-in margins and medians. Clear strips stay clear.
@@ -109,6 +133,10 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
                 (l>=r?h[j][i+1]:h[j+1][i])*std::abs(l-r);
         Vec p{a,y-activeMap().plan.ground.initialWear(a,b),b};
         if(!dry(p)) continue;
+        // Use the same broad patches as density. Never redraw candidates or
+        // widen the opted-in road median as the surrounding meadow grows.
+        if(!track && (form==tuft || form==frond))
+            size*=rule->tuftScale*(.67f+.57f*saturate(patch));
         p.y-=form==tuft || form==frond ? .024f : .004f;
         result.push_back({p,{size,std::cos(angle),std::sin(angle)},form});
     }
@@ -209,7 +237,7 @@ inline Mesh floorDetail(int i,int j,bool grass) {
                 p.y+=.04f;
                 out.beam(p,q,.022f,0x514433);
             } else {
-                float height=(.11f+.22f*rng.next())*std::min(1.6f,h->cover);
+                float height=(.11f+.22f*rng.next())*std::min(1.6f,h->cover)*h->tuftScale;
                 for(int k=0;k<7;++k) {
                     float a=angle+k*2.4f;
                     Vec dir{std::sin(a),0,std::cos(a)},side{.018f*dir.z,0,-.018f*dir.x};

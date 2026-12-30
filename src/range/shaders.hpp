@@ -73,6 +73,8 @@ uniform vec4 maps[2];
 uniform vec4 burstData[4];
 uniform float burstTime;
 uniform vec3 snowLift;
+uniform vec3 grassMotion;
+uniform float foliageSnow;
 uniform vec3 weatherMap;
 uniform vec4 seasonData[24];
 // Decode the same sparse weather lattice used in the material pass.
@@ -416,10 +418,25 @@ void main(){
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
         placed.xz=rotation*placed.xz;
         placed.y*=velocity.x;
-        placed=centre+variation.x*placed;
         surfaceNormal.xz=rotation*surfaceNormal.xz;
-        surfaceNormal.xz*=velocity.x;
-        colour=tint*(.87+.16*variation.y);
+        colour=tint*(.93+.13*variation.y);
+        if(material>50.25){
+            // Bend in world space. A quadratic profile pins both position
+            // and tangent at the root. Flattened and buried blades move less.
+            float snow=weatherMap.z<=0. ? 0. : foliageSnow;
+            if(snow<0.) snow=min(1.,coverDepth(centre.xz)/.09);
+            float h=clamp(position.y*3.,0.,1.);
+            float upright=velocity.x*(1.-.38*snow);
+            // The cached contact shadow represents the resting silhouette.
+            if(mode!=0){
+                float gust=.56+.44*sin(dot(centre.xz,vec2(.64,.37))-grassMotion.z);
+                placed.xz+=grassMotion.xy*(gust*h*h*upright);
+            }
+            placed.y*=1.-.38*snow;
+            surfaceDetail=vec4(h,snow,0.,-1.);
+            colour=mix(colour,vec3(.63,.52,.32)*(.95+.16*variation.y),snow);
+        }
+        placed=centre+variation.x*placed;
         kind=17;
     } else if(kind>=40){
         surfaceDetail=vec4(tint.xy,float(kind-40)*2.,tint.z);
@@ -431,8 +448,15 @@ void main(){
             // and one pair of texture reads, varying the repeated trees by
             // world root so they stay stable when the camera turns.
             float width=max(1.,velocity.y);
-            filmDetail=vec4(tint.x,velocity.x,round(width),fract(centre.x*.117+centre.z*.323));
-            placed.x*=width;
+            // Reuse the flat pair for card constants. Interpolating a seed
+            // by even one ULP can change a lane's hash when moving.
+            particleInfo=vec2(round(width),fract(centre.x*.117+centre.z*.323));
+            filmDetail.xy=vec2(tint.x,velocity.x);
+            // Turn the group about its centre so a hillside viewed from
+            // above does not resolve into horizontal rows. Single trees
+            // still face the camera. The horizontal half extent is unchanged.
+            float turn=width>1. ? (particleInfo.y-.5)*1.32 : 0.;
+            placed.xz=vec2(sqrt(1.-turn*turn),turn)*(placed.x*width);
             placed.z-=placed.y*velocity.z;
         }
         placed.xz=rotation*placed.xz;
@@ -1288,7 +1312,13 @@ void main(){
         if(w.z>0.) rock+=w.z*groundMap(world.xy,a.xy,b.xy,k,id);
         albedo=colour*rock*1.45;
     }
-    if(kind==17 && weatherMap.z>0.){
+    if(kind==17 && surfaceDetail.w<0.){
+        // Treat thin leaves as one softly lit canopy. Lighting individual
+        // back faces makes alternate sides of a tuft look black.
+        n=normalize(vec3(n.x*.32,1.,n.z*.32));
+        albedo*=.68+.54*surfaceDetail.x;
+        albedo=mix(albedo,vec3(.79,.83,.82),surfaceDetail.y*.22*surfaceDetail.x);
+    } else if(kind==17 && weatherMap.z>0.){
         vec4 season=surfaceWeather(world.xz);
         albedo=mix(albedo*(1.-.24*season.x),vec3(.72,.78,.81),min(1.,season.y)*smoothstep(.12,.88,n.y));
     }
@@ -1691,14 +1721,33 @@ void main(){
         vec3 uv=surfaceDetail.xyz;
         vec3 x=dFdx(world),y=dFdy(world);
         vec2 s=dFdx(uv.xy),t=dFdy(uv.xy);
+        float tone=1.;
         if(kind>=43){
-            if(filmDetail.z>1.){
-                float cell=filmDetail.x*filmDetail.z;
-                float seed=fract(filmDetail.w+.618*floor(cell));
-                float shrink=1.+.29*seed;
-                uv.x=(mod(filmDetail.y+floor(cell),4.)+.07+.86*fract(cell))*.25;
-                uv.y=clamp(uv.y*shrink,0.,1.);
-                vec2 ratio=vec2(filmDetail.z*.86/.98,shrink);
+            if(particleInfo.x>1.){
+                // Adjacent intervals use the same displaced endpoint. The
+                // derivative stays in [.6,1.4], so no tree folds or repeats.
+                float count=particleInfo.x;
+                float cell=clamp(filmDetail.x,0.,.99999)*count;
+                vec2 ends=floor(cell)+vec2(0.,1.);
+                vec2 q=ends+particleInfo.y;
+                vec2 d=.40*(fract(q*q*.754877666)-.5);
+                if(ends.x==0.) d.x=0.;
+                if(ends.y==count) d.y=0.;
+                float u=cell+mix(d.x,d.y,fract(cell));
+                float lane=floor(u);
+                float k=lane+particleInfo.y+.37;
+                vec3 seed=fract(k*k*vec3(.618034,1.324718,2.414214));
+                float shrink=1.+.34*seed.x;
+                tone=.92+.16*seed.y;
+                float sector=mod(round(filmDetail.y)+floor(4.*seed.z),4.);
+                uv.x=(sector+.07+.86*fract(u))*.25;
+                // Scale around the root of the -0.5 to 19.98 m card.
+                // Half a texel at mip 3 keeps mod atlases from wrapping.
+                const float foot=.5/20.48;
+                uv.y=foot+(uv.y-foot)*shrink;
+                if(uv.y<0. || uv.y>1.) discard;
+                uv.y=clamp(uv.y,1./64.,63./64.);
+                vec2 ratio=vec2(count*(1.+d.y-d.x)*.86/.98,shrink);
                 s*=ratio;t*=ratio;
             }
             // A 256px atlas stores four views horizontally. Coarser than
@@ -1713,7 +1762,7 @@ void main(){
         float inv=sign(s.x*t.y-s.y*t.x)*inversesqrt(max(1.e-18,max(dot(a,a),dot(b,b))));
         vec2 slope=grain.rg*2.-1.;
         n=normalize(n+inv*(a*slope.x+b*slope.y)*.8);
-        albedo=paint.rgb*colour*surfaceDetail.w;
+        albedo=paint.rgb*colour*(surfaceDetail.w*tone);
         materialRoughness=clamp(grain.b,.52,.95);
         if(kind>=41){
             // The outward top surface receives snow. Its underside stays dark.

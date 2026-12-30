@@ -270,6 +270,12 @@ struct SurfaceData {
         if(assets().regional) for(int i=0;i<island::groundForms;++i) {
             auto part=island::clumpModel(i);
             auto& g=groups[treeGroups+i];
+            for(auto& v:part) g.radius=std::max(g.radius,infantry::length(v.pos));
+            if(i<=island::frond) g.radius+=Lighting::maxGrassBend;
+            if(i==island::shortTuft) {
+                auto& full=groups[treeGroups+island::tuft];
+                full.radius=std::max(full.radius,g.radius);
+            }
             g.first=int(all.size());
             g.count=int(part.size());
             all.insert(all.end(),part.begin(),part.end());
@@ -676,12 +682,17 @@ struct SurfaceData {
                 Vec d=plant.base-eye;
                 float r2=infantry::dot(d,d);
                 if(r2>=range*range) continue;
-                bool scope=player.observing && inView(d,forward,right,.62f/Player::zoom*std::min(1.f,aspect)*(frame.pip ? .81f : 1.f),1,1.5f);
-                bool visible=inView(d,forward,right,.62f,aspect,.65f) && (!player.observing || frame.pip || scope);
+                // A sphere about the root encloses the whole bent prototype.
+                // Distance fading and flattening can only shrink the bound.
+                float radius=groups[treeGroups+plant.form].radius*plant.rotation.x;
+                bool scope=player.observing && inView(d,forward,right,.62f/Player::zoom*std::min(1.f,aspect)*(frame.pip ? .81f : 1.f),1,radius);
+                bool visible=inView(d,forward,right,.62f,aspect,radius) && (!player.observing || frame.pip || scope);
                 bool shadow=r2<64 && plant.form!=island::grit;
                 if(!visible && !shadow) continue;
                 int form=plant.form;
-                if(form==island::tuft && r2>100*plant.rotation.x) form=island::shortTuft;
+                // Switch at a constant apparent size. Keep the six main
+                // blades and their tips in both meshes.
+                if(form==island::tuft && r2>49*plant.rotation.x*plant.rotation.x) form=island::shortTuft;
                 Vec root=plant.base;
                 float upright=1;
                 if(changed) {

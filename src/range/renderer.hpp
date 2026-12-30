@@ -778,6 +778,8 @@ public:
         }
         auto depth=assets().reliefDepth;
         Uniform3f(GetUniformLocation(program,"reliefDepth"),depth.x,depth.y,depth.z);
+        auto bend=frame.lighting.grassMotion;
+        Uniform3f(GetUniformLocation(program,"grassMotion"),bend.x,bend.y,bend.z);
         Uniform1f(GetUniformLocation(program,"foliageSnow"),frame.lighting.foliageSnow());
         auto region=frame.lighting.weatherMap;
         Uniform3f(GetUniformLocation(program,"weatherMap"),region.x,region.y,region.z);

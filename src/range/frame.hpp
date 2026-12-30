@@ -144,6 +144,8 @@ struct Lighting {
     // Two 12-bit samples per exact integer float keep the shared fragment
     // uniform block small. These are presentation samples, never contacts.
     Vec weatherMap{},waves{0,1,0};
+    Vec grassMotion{}; // Maximum X/Z bend in prototype metres and phase.
+    static constexpr float maxGrassBend=.075f;
     // The fourth component holds six independent 4-bit ice samples.
     std::array<std::array<float,4>,24> seasons{};
     // Only take the constant branch when every decoded snow sample
@@ -199,7 +201,15 @@ struct Lighting {
     Moon moon{};
     Vec environment(const Weather* weather,Vec eye,Vec wind,std::int64_t ticks=0,float cover=0) {
         moon={};
-        if(!weather || !weather->layout) return wind;
+        // Drive both views from the same fixed clock. One phase per frame
+        // keeps the instance buffer static through gusts and on pause.
+        auto motion=[&](Vec flow) {
+            float speed=std::hypot(flow.x,flow.z);
+            float gain=std::min(.017f*assets().grassSway,maxGrassBend/std::max(.001f,speed));
+            grassMotion={flow.x*gain,flow.z*gain,float(ticks%400)*.01570796327f};
+            return flow;
+        };
+        if(!weather || !weather->layout) return motion(wind);
         conditions(*weather);
         auto air=weather->air(eye.x,eye.z);
         exposure*=1-.2f*air.cloud;
@@ -210,7 +220,7 @@ struct Lighting {
             moon.light*=dusk;
             moon.disc*=dusk;
         }
-        return {air.windX,0,air.windZ};
+        return motion({air.windX,0,air.windZ});
     }
     // Slot zero owns the directional shadow map on nights with a dominant flare.
     void finish(const EffectFrame& fx,Vec eye,float gain,bool shadows) {

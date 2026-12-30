@@ -1,6 +1,7 @@
 // The island suite runs camera routes headlessly and optionally verifies Vulkan buffers.
 // Landscape evaluates actual hierarchy demand while Terrain stays authoritative.
 #include "../src/range/landscape.hpp"
+#include "../src/range/frame.hpp"
 #include <iostream>
 #include "../src/peak_memory.hpp"
 #ifdef TOP_VULKAN
@@ -9,7 +10,55 @@
 #endif
 using namespace top::range;
 using namespace top::range::island;
+static void checkGroundCover() {
+    for(int shape=0;shape<groundForms;++shape) {
+        auto mesh=clumpModel(shape);
+        if(mesh.empty() || mesh.size()%3) throw std::runtime_error("Incomplete ground cover");
+        for(auto& v:mesh)
+            if(!std::isfinite(v.pos.x) || !std::isfinite(v.pos.y) || !std::isfinite(v.pos.z) ||
+               v.material!=(shape<=frond ? 50.5f : 50.f))
+                throw std::runtime_error("Invalid ground cover vertex or bend classification");
+    }
+    // Six arched blades and eight straight blades reduce to six straight
+    // ones. Width can change, but their root centres and tips must agree.
+    auto full=clumpModel(tuft),low=clumpModel(shortTuft);
+    if(full.size()!=26*3 || low.size()!=6*3) throw std::runtime_error("Grass triangle budget");
+    for(int i=0;i<6;++i) {
+        int j=i*9;
+        Vec delta=full[j].pos+full[j+1].pos-low[3*i].pos-low[3*i+1].pos;
+        if(infantry::length(delta)>1.e-6f || full[j+8].pos!=low[3*i+2].pos)
+            throw std::runtime_error("Blade moved on detail change");
+    }
+    Lighting light;
+    auto motion=[&](Vec wind,int tick) {
+        if(light.environment(nullptr,{},wind,tick)!=wind) throw std::runtime_error("Vegetation changed wind");
+        return light.grassMotion;
+    };
+    Vec wind{30,0,-40},gust=motion(wind,37);
+    if(std::abs(std::hypot(gust.x,gust.y)-Lighting::maxGrassBend)>1.e-6f ||
+       gust!=motion(wind,437) || gust==motion(wind,38) || motion({},0)!=Vec{})
+        throw std::runtime_error("Grass wind limit or phase");
+    auto settings=std::make_shared<SessionAssets>();
+    settings->grassSway=0;
+    auto profile=std::make_shared<Bindings>();
+    profile->assets=settings;
+    BindingScope scope(profile);
+    if(motion(wind,0)!=Vec{}) throw std::runtime_error("Disabled grass moved");
+}
 int main() {
+    checkGroundCover();
+    // The last half-metre stratum can round to exactly 8 m before or
+    // after adding the tile origin. All four corners must stay in h[5][5].
+    for(int base:{-65536,-3936,-16,-8,0,552,65528}) {
+        for(float raw:{0.f,3.15625f,7.5f,std::nextafter(8.f,0.f),8.f}) {
+            float local=raw,world=clumpPosition(base,local);
+            if(world<base || world>=base+8 || world!=base+local ||
+               local<0 || int(local*.5f)+1>4)
+                throw std::runtime_error("Ground cover left its tile");
+            if(base+raw<base+8 && local!=raw)
+                throw std::runtime_error("Interior ground cover moved");
+        }
+    }
 #ifdef TOP_VULKAN
     // Isolated static geometry pass. Settle the hierarchy before uploading,
     // then read back the same view twice to verify its resident buffers.
