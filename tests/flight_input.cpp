@@ -40,7 +40,9 @@ static void cameraControls() {
 int main(){
     cameraControls();
     top::content::Catalog catalog;
-    catalog.load("assets/package.json");catalog.compile();
+    catalog.load("assets/package.json");
+    for(auto& path:top::content::manifests("assets/Packages")) catalog.load(path);
+    catalog.compile();
     Profile p;p.load(catalog);
     for(auto& a:p.rows)for(auto k:a.keys)assert(!p.conflicts(a,k));
     auto key=[&](int context,int vk,Op op){

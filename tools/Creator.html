@@ -804,6 +804,13 @@ Replace SOURCE with that folder and OUTPUT with a separate new folder. Open the 
 <script>
 "use strict";
 const installed=/*PRESETS*/{};
+const dependencies=/*DEPENDENCIES*/{};
+const providerKinds={weather:"environment",deformation:"",surfaces:"surfaces",medical:"medical",
+  perception:"perception",decisions:"decisions",navigation:"navigation",vehicle_damage:"",towing:"",
+  volumetrics:"volume_profile",effects:"effects",audio:"audio",character:"character",roster:"roster",
+  loadout:"loadout",interface:"interface",script:"resource"};
+const switches={deformation:["disabled","physical"],vehicle_damage:["disabled","components","threshold"],towing:["disabled","enabled"]};
+const optionalProviders=new Set(["weather","perception","decisions","navigation","volumetrics","script"]);
 let sourcePackage,presets,links,namespace;
 const local=id=>{
   assert(id.startsWith(namespace),"Missing preset dependency "+id);
@@ -817,6 +824,12 @@ const resolve=(key,depth=0)=>{
   const definition=presets[key];
   assert(definition,"Unknown base preset");
   const {preset,...fields}=definition;
+  if(preset&&!preset.startsWith(namespace)){
+    const [owner,...parts]=preset.split(".");
+    const parent=dependencies[owner]?.definitions[parts.join(".")];
+    assert(parent&&!parent.preset,"Missing preset dependency "+preset);
+    return {...parent,...fields};
+  }
   const result={...(preset?resolve(local(preset),depth+1):{}),...fields};
   for(const k of Object.keys(fields)) if(k.startsWith("remove.")){
     for(const part of Object.keys(result)) if(part.startsWith("part."+k.slice(7)+".")) delete result[part];
@@ -836,7 +849,10 @@ function option(target,value,text=value){target.add(new Option(text,value))}
 function blank(key=$("preset").value){
   base=resolve(key);
   // Optional Play fields use the same delta export as any preset setting.
-  if(base.kind==="mission") {base.mode_name??="";base.mode_description??=""}
+  if(base.kind==="mission") {
+    base.mode_name??="";base.mode_description??="";
+    for(const key of Object.keys(providerKinds))base["provider."+key]??="";
+  }
   if(base.kind==="world") base.map_name??="";
   edit={...base}; active="";
   $("model").value=""; $("plain").checked=false;
@@ -869,7 +885,23 @@ function render(){
     const label=document.createElement("label");
     label.textContent=name.replaceAll("_"," ");
     let input=document.createElement("input");
-    if(name==="starter" || name==="input" || (typeof v==="string" && v.startsWith(namespace) && !v.includes(" ") && !["mode_name","mode_description","map_name"].includes(k))){
+    if(k.startsWith("provider.")){
+      const key=k.slice(9);
+      if(switches[key]){
+        input=document.createElement("select");
+        option(input,"","Inherit");
+        for(const value of switches[key])option(input,value);
+      }else{
+        input.placeholder=optionalProviders.has(key)?"Inherit, disabled or package.id":"Inherit or package.id";
+        const list=document.createElement("datalist");
+        list.id="options-"+key;
+        const suggest=value=>{const o=document.createElement("option");o.value=value;list.append(o)};
+        if(optionalProviders.has(key))suggest("disabled");
+        for(const id of Object.keys(presets))if(resolve(id).kind===providerKinds[key])suggest(namespace+id);
+        input.setAttribute?.("list",list.id);
+        label.append(list);
+      }
+    } else if(name==="starter" || name==="input" || (typeof v==="string" && v.startsWith(namespace) && presets[local(v)] && !v.includes(" ") && !["mode_name","mode_description","map_name"].includes(k))){
       input=document.createElement("select");
       if(name==="starter" || name==="input"){
         for(const id of ids()) if(field(id,"type")===(name==="starter"?"battery":sources[field(active,"type")])) option(input,id);
@@ -943,6 +975,11 @@ function build(){
   const entry={preset:namespace+key,name};
   for(const [k,v] of Object.entries(edit)){
     if(typeof v==="number") assert(Number.isFinite(v),"Check "+k);
+    if(k.startsWith("provider.")){
+      if(!v)continue;
+      const key=k.slice(9);
+      if(!switches[key]) assert((v==="disabled"&&optionalProviders.has(key))||/^[a-z0-9_-]+\.[a-z0-9_.-]+$/.test(v),"Expected a package reference for "+k);
+    }
     if(v!==base[k]) entry[k]=v;
   }
   for(const k of Object.keys(base)) if(k.startsWith("part.") && !(k in edit))
@@ -1024,7 +1061,12 @@ function build(){
     } else if(kind==="loadout") mission.loadout=ref;
     else mission[kind]=ref;
   }
-  return {id:ns,version:"1",requires:{[sourcePackage.id]:sourcePackage.version},definitions:d};
+  const requires={[sourcePackage.id]:sourcePackage.version};
+  for(const [key,value] of Object.entries(entry))if(key.startsWith("provider.")&&value.includes(".")){
+    const owner=value.split(".")[0];
+    if(owner!==ns)requires[owner]??=dependencies[owner]?.version||"*";
+  }
+  return {id:ns,version:"1",requires,definitions:d};
 }
 function draw(){
   const ctx=$("plot").getContext("2d");
@@ -1277,7 +1319,14 @@ function loadPresets(pack){
   const prior=[sourcePackage,presets,links,namespace];
   let choices=[],first;
   try{
-    sourcePackage=pack;presets=pack.definitions;links=pack.authoring;namespace=pack.id+".";
+    sourcePackage=pack;presets={...pack.definitions};links=pack.authoring;namespace=pack.id+".";
+    // An offline folder can omit its dependencies. Leave unresolved presets
+    // out of the picker instead of editing an incomplete record.
+    for(const k of Object.keys(presets)) {
+      let parent=presets[k].preset;
+      for(let i=0;parent?.startsWith(namespace)&&i<32;i++)parent=pack.definitions[local(parent)]?.preset;
+      if(parent&&!parent.startsWith(namespace)&&!dependencies[parent.split(".")[0]])delete presets[k];
+    }
     for(const k of Object.keys(presets)){
       const r=resolve(k);
       if(r.kind!=="resource") choices.push([k,r.kind+" / "+k]);

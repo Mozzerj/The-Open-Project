@@ -46,7 +46,7 @@ class PackageBuild(unittest.TestCase):
             self.assertIn(error, result.stderr)
 
     def test_official_exports(self):
-        packages = {"core": 162, "bothnia": 33, "fjell": 4, "sandbox": 56,
+        packages = {"medicine": 1, "ground": 1, "tactics": 2, "core": 162, "bothnia": 33, "fjell": 4, "sandbox": 56,
                     "skarv": 13, "body_study": 5, "head_study": 11,
                     "outpost": 6, "signals": 7}
         # Unlisted local projects may exist under assets and must stay private.
@@ -70,6 +70,17 @@ class PackageBuild(unittest.TestCase):
                 self.assertFalse(any(out.rglob("source.json")))
                 observed[actual["id"]] = len(actual["definitions"])
         self.assertEqual(observed, packages)
+
+    def test_dependency_tables(self):
+        package = {"id": "clinic", "version": "1", "requires": {"medicine": "^1"},
+                   "optional": {"ground": ">=1.2"}, "conflicts": {"other": "*"},
+                   "recommends": {"tactics": "1"}, "definitions": {"care": {"preset": "medicine.trauma"}}}
+        write(self.src / "package.json", package)
+        self.cli(self.src, self.out)
+        self.assertEqual(json.loads((self.out / "package.json").read_bytes()), package)
+        package["optional"]["ground"] = "^1.x"
+        write(self.src / "package.json", package)
+        self.cli(self.src, self.root / "bad", error="invalid optional")
 
     def test_renamed_copy(self):
         original = ASSETS / "maps/sandbox"

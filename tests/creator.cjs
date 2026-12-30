@@ -25,7 +25,12 @@ const context=vm.createContext({
 });
 const run=code=>vm.runInContext(code,context);
 run(html.split('<script id="packageFiles">')[1].split("</script>")[0]);
-run(source.replace("/*PRESETS*/{}",()=>JSON.stringify(manifest)));
+const packages=Object.fromEntries(Object.keys(manifest.requires).map(id=>[id,
+    JSON.parse(fs.readFileSync("assets/Packages/"+id+"/package.json"))]));
+run(source.replace("/*DEPENDENCIES*/{}",()=>JSON.stringify(packages)).replace("/*PRESETS*/{}",()=>JSON.stringify(manifest)));
+const contracts=fs.readFileSync("src/engine/public/providers.hpp","utf8");
+const expected=Array.from(contracts.matchAll(/^    \{"([a-z_]+)","[^"]+","([a-z_]*)",/gm),m=>[m[1],m[2]]);
+assert.deepEqual(JSON.parse(run("JSON.stringify(providerKinds)")),Object.fromEntries(expected));
 const keys=getElementById("preset").options.map(o=>o.value);
 assert(keys.length>30);
 function choose(key) {
@@ -53,6 +58,14 @@ const patrol=read();
 assert.equal(patrol.definitions.asset.mode_name,"Patrol");
 run("reopen("+JSON.stringify(patrol)+")");
 assert.equal(read().definitions.asset.mode_description,"Hold the range");
+run('edit["provider.medical"]="field.care";edit["provider.towing"]="disabled";edit["provider.deformation"]="physical";update()');
+const custom=read();
+assert.deepEqual(custom.requires,{core:"1",field:"*"});
+assert.equal(custom.definitions.asset["provider.towing"],"disabled");
+run("reopen("+JSON.stringify(custom)+")");
+assert.deepEqual(read(),custom);
+run('edit["provider.medical"]="disabled";update()');
+assert.equal(getElementById("preview").textContent,"");
 choose("grid_world");
 assert.equal(run("edit.map_name"),"");
 run('edit.map_name="Quarry";update()');

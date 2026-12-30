@@ -15,6 +15,7 @@ int main(int argc,char** argv) {
     auto& mission=library.missions.at(argv[2]);
     mission.install();
     Scene scene(mission.layout);
+    mission.deformable=true; // This probe explicitly exercises physical ground.
     mission.prepare(scene);
     auto& terrain=scene.world.terrain;
     auto& plan=activeMap().plan;

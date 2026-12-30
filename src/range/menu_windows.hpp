@@ -142,9 +142,10 @@ void drawMenu(HDC dc,int w,int h,Owner& owner,bool preparing) {
 struct Background {
     HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
     Preferences prefs;
-    std::vector<backdrop::Definition> choices;
+    struct Choice {std::string id,name;};
+    std::vector<Choice> choices;
+    std::optional<backdrop::Definition> current;
     size_t selected{};
-    std::map<std::string,std::string> invalid;
     std::string selectionError;
     const char* step="selecting the mission";
     std::string title() const {
@@ -171,30 +172,31 @@ struct Background {
         scene.reset();
         std::vector<Byte>().swap(labels);
     }
-    void select(gpu::Device* device) {
+    void select(gpu::Device* device,const data::Library& library) {
         retire(device);
         disabled=false; selected=0;
+        current.reset();
         selectionError.clear();
         still={};
         if(prefs.scene!="random") {
-            if(auto it=invalid.find(prefs.scene);it!=invalid.end()) selectionError=it->second;
-            else if(prefs.scene.empty()) selectionError="Missing or empty assets/default-background.txt";
+            if(prefs.scene.empty()) selectionError="Missing or empty assets/default-background.txt";
             else if(std::none_of(choices.begin(),choices.end(),[&](auto& c){return c.id==prefs.scene;}))
                 selectionError="Mission "+prefs.scene+" was not found in the loaded packages.";
-        } else if(choices.empty()) selectionError=invalid.empty()?"No live backgrounds are installed.":invalid.begin()->second;
+        } else if(choices.empty()) selectionError="No live backgrounds are installed.";
         if(!selectionError.empty()) return;
         if(prefs.scene=="random") selected=size_t(GetTickCount64()%choices.size());
         else for(size_t i=0;i<choices.size();++i) if(choices[i].id==prefs.scene) selected=i;
-        still.read(choices[selected].preview);
+        auto& id=choices[selected].id;
+        try {
+            data::Library active(library.catalog,id,true,false);
+            current.emplace(active,id);
+            still.read(current->preview);
+        } catch(const std::exception& e) {selectionError=id+" "+e.what();}
     }
     void discover(const data::Library& library,gpu::Device* device) {
         choices.clear();
-        invalid.clear();
-        for(auto& [id,r]:library.backgrounds) {
-            try {choices.emplace_back(library,id);}
-            catch(const std::exception& e){invalid[id]=id+": "+e.what();}
-        }
-        select(device);
+        for(auto& [id,name]:library.previews) choices.push_back({id,name});
+        select(device,library);
     }
     template<class Owner>
     void makeSheet(HDC dc,int w,int h,Owner& owner) {
@@ -247,7 +249,7 @@ struct Background {
         if(!scene) {
             UpdateWindow(window);
             step="starting Vulkan and the mission loader";
-            scene=std::make_unique<backdrop::Playback>(m.graphics(),choices.at(selected),rw,rh);
+            scene=std::make_unique<backdrop::Playback>(m.graphics(),current.value(),rw,rh);
         }
         step="loading the live background";
         if(!scene->loaded()) return 20;

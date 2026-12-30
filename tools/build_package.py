@@ -65,13 +65,18 @@ def _pretty(obj):
 
 
 def _validate(package, folder):
-    if set(package) - {"id", "version", "authoring", "requires", "definitions"}:
+    if set(package) - {"id", "version", "authoring", "requires", "optional", "conflicts", "recommends", "definitions"}:
         raise ValueError(f"{folder}: unknown package metadata")
     if not _key(package.get("id")) or "." in package["id"] or not _key(package.get("version")):
         raise ValueError(f"{folder}: invalid package id or version")
-    for field in ("requires", "authoring"):
+    for field in ("requires", "optional", "recommends", "conflicts", "authoring"):
         values = package.get(field, {})
-        if not isinstance(values, dict) or any(not _key(k) or not _key(v) for k, v in values.items()):
+        def valid(value):
+            if _key(value):
+                return True
+            return field != "authoring" and isinstance(value, str) and bool(
+                re.fullmatch(r"(?:[*]|(?:>=|\^)[0-9]+(?:\.[0-9]+){0,2})", value))
+        if not isinstance(values, dict) or any(not _key(k) or not valid(v) for k, v in values.items()):
             raise ValueError(f"{folder}: invalid {field}")
     definitions = package.get("definitions")
     if not isinstance(definitions, dict) or not 0 < len(definitions) <= 4096:

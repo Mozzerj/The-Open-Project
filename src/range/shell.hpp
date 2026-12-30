@@ -19,7 +19,7 @@ inline std::wstring wide(const std::string& text) {
     return out;
 }
 struct Options {
-    bool mods=false,full=true,scope=true,mute=false,stats=false;
+    bool mods=true,full=true,scope=true,mute=false,stats=false;
     static constexpr std::array<int,6> distances{-1,5000,10000,15000,25000,0};
     unsigned landscape{};
     std::set<std::string> disabled;
@@ -81,13 +81,13 @@ struct Menu {
     bool cancelling=false;
     static constexpr int visible=MenuLayout::visible;
     void refresh() {
-        auto next=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled);
+        auto next=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled,std::string{},true);
         MissionBrowser choices;
         choices.build(*next);
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
         background.discover(*next,device.get());
 #endif
-        bind::profile.load(next->catalog); bind::profile.read();
+        bind::profile.load(next->catalog,&next->issues); bind::profile.read();
         library=std::move(next);
         browser=std::move(choices);
         campaignSlot=0; duplicateSlot=false;
@@ -99,9 +99,9 @@ struct Menu {
         auto& entries=browser.entries();
         return size_t(selected)<entries.size()?&entries[selected]:nullptr;
     }
-    const data::Mission* selectedMission() const {
+    const data::Listing* selectedMission() const {
         auto item=choice();
-        return item && !item->mission.empty()?&library->missions.at(item->mission):nullptr;
+        return item && !item->mission.empty()?&library->listings.at(item->mission):nullptr;
     }
     bool networkAvailable() const {
         auto mission=selectedMission();
@@ -240,7 +240,7 @@ struct Menu {
                 case 6: {
                     size_t next=b.scene=="random" || !background.selectionError.empty()?0:background.selected+1;
                     b.scene=next<background.choices.size()?background.choices[next].id:"random";
-                    background.select(device.get()); break;
+                    background.select(device.get(),*library); break;
                 }
                 case 7: cycle(b.scale,b.scales); break;
                 case 8: cycle(b.fps,b.rates); break;
@@ -267,14 +267,11 @@ struct Menu {
             options.save(); show(contentPage);
         }
     }
-    static void missionInfo(std::vector<std::wstring>& lines,const data::Mission& m) {
+    static void missionInfo(std::vector<std::wstring>& lines,const data::Listing& m) {
         int t=int(m.hour*60);
         lines.push_back(L"World    /    "+wide(m.world));
         lines.push_back(L"Local time    /    "+std::to_wstring(t/60)+(t%60<10?L":0":L":")+std::to_wstring(t%60));
-        if(!m.hasVehicle) return;
-        if(m.chassis.aircraft) lines.push_back(L"Rotorcraft");
-        else lines.push_back(std::to_wstring(m.chassis.count)+
-            (m.chassis.walkable?L" wheels    /    Walkable cabin":L" wheels    /    Direct entry"));
+        if(!m.vehicle.empty()) lines.push_back(wide(m.vehicle));
     }
     MenuSheet sheet() const {
         MenuSheet s;
@@ -307,9 +304,10 @@ struct Menu {
         }
         if(page==contentPage) {
             lines={options.mods?L"With mods":L"Base game",
-                   std::to_wstring(library->missions.size())+L" missions",
-                   std::to_wstring(library->catalog.packages.size())+L" packages loaded",
+                   std::to_wstring(library->listings.size())+L" missions",
+                   std::to_wstring(library->catalog.packages.size())+L" packages discovered",
                    L"Add packages to Mods or Missions.",L"Reload packages to refresh the list."};
+            for(auto& issue:library->issues) lines.push_back(wide(issue));
             if(selected>=4 && selected-4<int(files.size())) lines.push_back(wide(files[selected-4]));
         } else if(page==loading && mission) {
             lines={wide(mission->name),wide(mission->id)};

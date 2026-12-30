@@ -5,16 +5,32 @@
     "maps/sandbox",
     "maps/skarv",
     "studies/body_study",
-    "studies/head_study"
+    "studies/head_study",
+    "Packages/medicine",
+    "Packages/ground",
+    "Packages/tactics"
   ],
-  "templates": ["templates/NightSignals", "templates/Outpost"],
+  "templates": [
+    "templates/NightSignals",
+    "templates/Outpost"
+  ],
   "benchmark_mission": "bothnia.explore",
   "rescue_mission": "bothnia.flight",
   "patch": {
-    "grid": {"preset_only": true, "script": null},
-    "island": {"preset_only": true},
-    "survey": {"path": "Packages/bothnia/bothnia.map"},
+    "grid": {
+      "preset_only": true,
+      "script": null
+    },
+    "island": {
+      "preset_only": true
+    },
+    "survey": {
+      "path": "Packages/bothnia/bothnia.map"
+    },
     "range_script": null
   },
-  "retire_files": ["maps/meridia.map", "scripts/range.js"]
+  "retire_files": [
+    "maps/meridia.map",
+    "scripts/range.js"
+  ]
 }

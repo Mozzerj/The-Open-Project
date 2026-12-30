@@ -17,14 +17,11 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
         for(unsigned char c:s) hash=(hash^c)*16777619u;
         hash*=16777619u;
     };
-    add("top-lan-16");
+    add("top-lan-17");
     add("ray-spring-1");
     add(mission.id);
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
-    for(auto& [id,r]:library.catalog.records) {
-        add(id);
-        for(auto& [k,v]:r.values) {add(k); add(v);}
-    }
+    add(std::to_string(library.networkProfile?*library.networkProfile:library.catalog.profileHash()));
     if(auto p=mission.script) {
         auto script=[&](std::string text) {
             // Git may check the same source out as CRLF on Windows.

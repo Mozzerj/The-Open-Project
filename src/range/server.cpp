@@ -29,7 +29,8 @@ int main(int argc,char** argv) try {
     }
     if(argc<2 || argc>4) throw std::runtime_error("Pass a mission ID and optional campaign slot and fork destination");
     profiling=false;
-    data::Library library("assets/package.json","Mods",false,{},argv[1]);
+    data::Library index("assets/package.json","Mods",false,{},{},true);
+    data::Library library(index.catalog,argv[1],false,true);
     auto& m=library.missions.at(argv[1]);
     BindingScope selected(m.resolve());
     Scene scene(m.layout,false);

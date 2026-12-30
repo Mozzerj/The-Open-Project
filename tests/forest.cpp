@@ -56,6 +56,7 @@ int main(int argc,char** argv) try {
     if(published) sky={mission.hour,mission.paths.exposure,mission.azimuth};
     BindingScope selected(mission.resolve());
     Scene scene(mission.layout);
+    mission.deformable=true; // This probe explicitly exercises physical ground.
     mission.prepare(scene);
     SurfaceData data;
     data.prototypes(scene.world.forest);

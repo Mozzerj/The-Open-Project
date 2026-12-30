@@ -1,5 +1,11 @@
 # Development handover · 30 December 2026
 
+**[P01 · Mission packages](CONTENT_STANDARD.md#select-systems-for-a-mission)** ·
+The root package depends on medicine, ground and tactics. Rebuild the complete
+collection and start fresh slots. Preserve the prior build for older campaigns.
+The live menu, player and dedicated server select one mission at a time. Full
+validation still checks all content. See [checks and limits](results/p01.md).
+
 **[FW01 · Flight Test](architecture/FW01.md)** · Planning only. The owner
 wants an AI-piloted F-16, visible weight transfer, a low mountain route,
 a touch and go and genuine control-surface loss. Fjell is proposed. No

@@ -52,28 +52,38 @@ struct Profile {
     std::array<Button,numEnter+1> buttons{};
     int context=1;
     void clear() {buttons={};for(auto& a:rows)a.on=false;}
-    template<class Catalog> void load(const Catalog& c) {
+    template<class Catalog> void load(const Catalog& c,std::vector<std::string>* issues=nullptr) {
         rows.clear();clear();delay=280;saved.clear();pilot={};channelsById.clear();++revision;
         for(auto& [id,r]:c.records) if(r.get("kind")=="controls") {
-            for(auto& [field,value]:r.values) if(field.starts_with("axis.")){
-                auto it=std::find(std::begin(channels),std::end(channels),value);
-                if(it==std::end(channels) || field.size()==5)throw std::runtime_error(id+" invalid "+field);
-                channelsById.push_back({id+"."+field,Axis(it-channels)});
+            auto before=rows.size(),axes=channelsById.size();
+            try {append(id,r);}
+            catch(const std::exception& e) {
+                if(!issues) throw;
+                rows.resize(before);
+                channelsById.resize(axes);
+                issues->push_back(e.what());
             }
-            for(auto& [field,value]:r.values) if(field.starts_with("bind.")) {
-                std::istringstream in(value);
-                std::string command,key,gesture,extra;
-                int mask{};
-                if(!(in>>command>>key>>gesture>>mask) || mask<=0 || mask>63 || in>>extra)
-                    throw std::runtime_error(id+" invalid "+field);
-                auto op=std::find(std::begin(names),std::end(names),command);
-                auto g=std::find(std::begin(gestures),std::end(gestures),gesture);
-                if(op==std::end(names)||g==std::end(gestures)) throw std::runtime_error(id+" unknown action or gesture "+field);
-                auto split=key.find('+');
-                Key k{code(key.substr(split+1)),split==key.npos?0:code(key.substr(0,split)),int(g-gestures)};
-                if(!k.valid()) throw std::runtime_error(id+" invalid binding");
-                rows.push_back({id+"."+field.substr(5),field.substr(5),Op(op-names),mask,k,{k,{}}});
-            }
+        }
+    }
+    template<class Record> void append(const std::string& id,const Record& r) {
+        for(auto& [field,value]:r.values) if(field.starts_with("axis.")){
+            auto it=std::find(std::begin(channels),std::end(channels),value);
+            if(it==std::end(channels) || field.size()==5)throw std::runtime_error(id+" invalid "+field);
+            channelsById.push_back({id+"."+field,Axis(it-channels)});
+        }
+        for(auto& [field,value]:r.values) if(field.starts_with("bind.")) {
+            std::istringstream in(value);
+            std::string command,key,gesture,extra;
+            int mask{};
+            if(!(in>>command>>key>>gesture>>mask) || mask<=0 || mask>63 || in>>extra)
+                throw std::runtime_error(id+" invalid "+field);
+            auto op=std::find(std::begin(names),std::end(names),command);
+            auto g=std::find(std::begin(gestures),std::end(gestures),gesture);
+            if(op==std::end(names)||g==std::end(gestures)) throw std::runtime_error(id+" unknown action or gesture "+field);
+            auto split=key.find('+');
+            Key k{code(key.substr(split+1)),split==key.npos?0:code(key.substr(0,split)),int(g-gestures)};
+            if(!k.valid()) throw std::runtime_error(id+" invalid binding");
+            rows.push_back({id+"."+field.substr(5),field.substr(5),Op(op-names),mask,k,{k,{}}});
         }
     }
     void read(const std::string& path="controls.ini") {

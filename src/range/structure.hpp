@@ -64,10 +64,11 @@ inline Structure structure(const content::Record& record) {
 inline const Structure& diagnosticStructure(const std::string& key) {
     static const auto fixtures=[] {
         content::Catalog c;
-        c.load("assets/package.json");
+        auto root=c.load("assets/package.json");
+        for(auto& file:content::manifests("assets/Packages")) c.load(file);
         c.compile();
         std::map<std::string,Structure> result;
-        for(auto& [alias,id]:c.packages.begin()->second.authoring)
+        for(auto& [alias,id]:c.packages.at(root).authoring)
             if(c.records.at(id).get("kind")=="structure") result.emplace(alias,structure(c.records.at(id)));
         return result;
     }();

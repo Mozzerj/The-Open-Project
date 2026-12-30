@@ -33,38 +33,11 @@ inline std::string resource(const Catalog& c,const Record& r,const std::string& 
     return target.string()+(directory?"/":"");
 }
 // Resolve paths at the defining package, including inherited model fields.
-// No compiler or file reads occur in a simulation tick.
-inline void prepareModels(Catalog& c,bool visuals) {
-    for(auto& [id,r]:c.records) if(r.get("kind")=="model") {
-        try {
-            model::Recipe spec;
-            std::string lod=r.get("lod","automatic");
-            check(lod=="automatic" || lod=="manual","Expected automatic or manual lod");
-            spec.automatic=lod=="automatic";
-            if(r.values.contains("lod_error")) spec.error=float(r.number("lod_error",0,1));
-            for(int i=0;i<6;++i) {
-                std::string key=i==0 ? "source" : i==5 ? "shadow" : "lod."+std::to_string(i);
-                if(i && r.get(key).empty()) continue;
-                fs::path file=r.require(key);
-                check(!file.has_root_path() && file.string().find(':')==std::string::npos &&
-                      std::find(file.begin(),file.end(),"..")==file.end(),"Invalid "+key);
-                if(!visuals) continue;
-                auto dir=c.records.at(r.source(key)).directory;
-                auto root=fs::canonical(fs::absolute(dir.empty()?fs::path("."):dir));
-                auto src=fs::canonical(root/file);
-                auto rel=src.lexically_relative(root);
-                check(!rel.empty() && *rel.begin()!=".." && fs::is_regular_file(src),"Invalid "+key);
-                spec.files[i]=src;
-            }
-            if(visuals) c.models.emplace(id,model::compile(spec,"Cache/Models"));
-        } catch(const std::exception& e) {throw std::runtime_error(id+" ("+r.get("source")+"): "+e.what());}
-    }
-}
 inline std::string modelPath(const Catalog& c,const Record& r) {
     auto id=r.require("model");
-    if(!c.models.contains(id)) return resource(c,r,"model");
+    if(!c.records.contains(id) || c.records.at(id).get("kind")!="model") return resource(c,r,"model");
     c.link(r,"model","model");
-    auto& result=c.models.at(id);
+    auto& result=c.modelFor(id);
     auto& a=*result.asset;
     check(std::any_of(a.levels[0].begin(),a.levels[0].end(),[&](auto& p){return a.nodes[p.node].name=="body";}),
           r.id+" needs a named body mesh in "+id);
@@ -957,7 +930,7 @@ struct CharacterProfile {
             auto n=[&](std::string k,double min){return float(rig.number(std::string(names[i])+"."+k,min,2));};
             human.hit[i]={{n("x",-2),n("y",-2),n("z",-2)},{n("hx",.001),n("hy",.001),n("hz",.001)}};
         }
-        const auto& med=c.link(character,"medicine","medical");
+        const auto& med=mission.values.contains("provider.medical")?c.link(mission,"provider.medical","medical"):c.link(character,"medicine","medical");
         human.bloodLoss=float(med.number("blood_loss_scale",0,100));
         human.fracturePain=float(med.number("fracture_pain",0,1));
         human.tissuePain=float(med.number("tissue_pain",0,1));
@@ -1207,7 +1180,7 @@ inline void wardrobe(const Catalog& c,const Record& mission,SessionAssets& paths
     if(!visuals) return;
     auto& rig=c.link(person,"rig","skeleton");
     auto& suit=paths.wearer;
-    suit.asset=c.models.at(art.id).asset;
+    suit.asset=c.modelFor(art.id).asset;
     auto& a=*suit.asset;
     dress(person,suit);
     check(a.skins.size()==1 && a.skins[0].joints.size()<=256,art.id+" needs a single live skeleton with up to 256 joints");
@@ -1401,13 +1374,16 @@ struct Mission {
         setting(w,"rut_depth_m",paths.rut,0,.5);
         setting(w,"stream_width_m",paths.streamWidth,1,50);
         objects(c,w,paths);
-        auto& ground=c.link(w,"surfaces","surfaces");
+        auto& ground=mission.values.contains("provider.surfaces")?c.link(mission,"provider.surfaces","surfaces"):c.link(w,"surfaces","surfaces");
         for(size_t i=0;i<soils.size();++i) {
             auto get=[&](std::string k,double hi){return float(ground.number(std::string(surfaceNames[i])+"."+k,0,hi));};
             soils[i]={get("depth_m",4),get("moisture",1),get("strength_kpa",100000),get("grip",5),get("drag",5)};
         }
         const auto sky=weatherProvider(c,mission);
-        if(sky.get("volumetrics","disabled")!="disabled")
+        if(mission.values.contains("provider.volumetrics")) {
+            if(mission.get("provider.volumetrics")!="disabled")
+                paths.volume=compileVolume(c.link(mission,"provider.volumetrics","volume_profile"));
+        } else if(sky.get("volumetrics","disabled")!="disabled")
             paths.volume=compileVolume(c.link(sky,"volumetrics","volume_profile"));
         float rain=0;
         setting(sky,"wetness",rain,0,1);
@@ -1549,7 +1525,7 @@ struct Mission {
                 setting(anim,"weight",play.weight,0,1);
                 setting(w,prefix+"phase",play.phase,0,1);
                 if(visuals) {
-                    auto& a=*c.models.at(asset.id).asset;
+                    auto& a=*c.modelFor(asset.id).asset;
                     check(!a.skins.empty(),asset.id+" needs a skin");
                     auto find=[&](auto& rows,const std::string& name) {
                         for(model::Key j=0;j<rows.size();j++) if(rows[j].name==name) return j;
@@ -1570,7 +1546,7 @@ struct Mission {
             setting(w,prefix+"scale",instance.scale,.001,1000);
             setting(w,prefix+"yaw_rad",instance.yaw,-6.29,6.29);
             if(visuals) {
-                instance.asset=c.models.at(asset.id).asset;
+                instance.asset=c.modelFor(asset.id).asset;
                 if(person && person->id==mission.get("character") && !paths.wearer.sections.empty()) {
                     // Preserve each preview transform and clip while sharing the live mesh.
                     auto motion=std::move(instance.motion);
@@ -1701,6 +1677,10 @@ struct Mission {
             }
             if(visuals) paths.trees=resource(c,forest,"trees",true);
         }
+        bool physical=mission.get("provider.deformation","disabled")=="physical";
+        check(!physical || deformable,id+" physical deformation requires a soil contact area");
+        deformable=physical;
+        bool towing=mission.get("provider.towing","enabled")!="disabled";
         // A mission can select one public damage policy across the fleet.
         const auto policy=mission.get("provider.vehicle_damage");
         check(policy.empty() || policy=="disabled" || policy=="components" || policy=="threshold",
@@ -1726,7 +1706,8 @@ struct Mission {
             art.vehicle=!visuals || v.get("model").empty()?"":modelPath(c,v);
             float angle=0;
             setting(w,prefix+"yaw",angle,-6.29f,6.29f);
-            auto parent=w.get(prefix+"tow");
+            if(!towing) {spec->hitch.reset();spec->drawbar.reset();spec->service.points.clear();}
+            auto parent=towing?w.get(prefix+"tow"):"";
             int tow=-1;
             if(!parent.empty()) {
                 check(placed.contains(parent),w.id+" tow must reference a preceding vehicle placement");
@@ -1827,6 +1808,7 @@ struct Mission {
     // Both launch paths bind gameplay placement after terrain exists.
     void prepare(Scene& scene,bool publishNavigation=false) const {
         auto& w=scene.world;
+        w.soilArea.deformable=deformable;
         BindingScope scope(w.definitions());
         auto position=[&](float px,float pz,float lift) {
             check(w.terrain.contains(px,pz,.001f),id+" spawn outside terrain");
@@ -1924,7 +1906,19 @@ struct Mission {
     void install() const {installed=resolve();}
 
 };
+// Play keeps only strings and lock references until a mission is launched.
+struct Listing {
+    std::string id,name,world;
+    float hour;
+    bool campaignSlots,script;
+    std::shared_ptr<const PackageLock> lock;
+    Fields systems;
+    std::string vehicle;
+};
 struct Library {
+    std::map<std::string,Listing> listings;
+    Fields previews;
+    std::vector<std::string> issues;
     Catalog catalog;
     std::map<std::string,Mission> missions;
     std::map<std::string,std::shared_ptr<const Mission>> backgrounds;
@@ -1946,26 +1940,95 @@ struct Library {
         return selected;
     }
     explicit Library(const fs::path& primary="assets/package.json",const fs::path& extra={},bool visuals=true,
-                     const std::set<std::string>& disabled={},const std::string& online={}) {
+                     const std::set<std::string>& disabled={},const std::string& online={},bool browse=false) {
+        auto mount=[&](const fs::path& file,const std::set<std::string>& skip={}) {
+            try {return catalog.load(file,skip);}
+            catch(const std::exception& e) {
+                if(!browse) throw;
+                issues.push_back(file.string()+" "+e.what());
+                return std::string{};
+            }
+        };
         std::set<std::string> bundled;
         if(fs::is_regular_file(primary)) {
             catalog.load(primary);
             for(auto& file:manifests(primary.parent_path()/"Packages"))
-                bundled.insert(catalog.load(file));
+                bundled.insert(mount(file));
         }
         else check(!extra.empty(),"Missing base package and no active content folder");
         if(!extra.empty()) for(auto& file:manifests(extra)) {
-            if(!disabled.contains(file.lexically_relative(extra).generic_string())) catalog.load(file,bundled);
+            if(disabled.contains(file.lexically_relative(extra).generic_string())) continue;
+            if(!mount(file,bundled).empty() && file.filename()=="package.json" && file.parent_path()!=extra)
+                for(auto& child:manifests(file.parent_path()/"Packages")) mount(child,bundled);
         }
         if(!extra.empty() && extra.filename()=="Mods") {
             auto root=extra.parent_path()/"Missions";
             for(auto& file:manifests(root)) {
                 auto key="Missions/"+file.lexically_relative(root).generic_string();
-                if(!disabled.contains(key)) catalog.load(file,bundled);
+                if(!disabled.contains(key)) mount(file,bundled);
             }
         }
-        catalog.compile();
-        prepareModels(catalog,visuals);
+        catalog.compile(browse?&issues:nullptr);
+        if(!browse) {compile(visuals,online,{});return;}
+        for(auto& [ns,p]:catalog.packages) for(auto& [dep,version]:p.recommends) {
+            auto candidate=catalog.packages.find(dep);
+            try {
+                if(candidate==catalog.packages.end() || !matchesVersion(candidate->second.version,version))
+                    issues.push_back(ns+" recommends "+dep+" "+version+" (optional)");
+            } catch(const std::exception& e) {issues.push_back(ns+" "+e.what());}
+        }
+        for(auto& [id,r]:catalog.records) if(r.get("kind")=="mission" && catalog.locks.contains(Catalog::owner(id))) {
+            if(r.get("preset_only")=="true" && r.source("preset_only")==id) continue;
+            try {
+                if(r.get("background")=="true") {
+                    if(visuals) previews.emplace(id,r.require("name"));
+                } else list(selectProviders(catalog,r));
+            } catch(const std::exception& e) {issues.push_back(id+" "+e.what());}
+        }
+    }
+    Library(const Catalog& index,const std::string& id,bool visuals,bool network)
+        : catalog(index.active(id)) {
+        if(network) networkProfile=index.profileHash();
+        compile(visuals,network?id:"",id);
+    }
+    // Preserve strict LAN matching without retaining the discovery index.
+    std::optional<unsigned> networkProfile;
+    void list(const Record& r) {
+        auto& w=catalog.link(r,"world","world");
+        auto& person=catalog.link(r,"character","character");
+        auto sky=weatherProvider(catalog,r);
+        Listing entry{r.id,r.require("name"),w.id,float(r.number("hour",0,24)),
+                      r.get("campaign_slots")=="true",!r.get("script").empty(),catalog.locks.at(Catalog::owner(r.id)),{},{}};
+        std::string field="vehicle";
+        if(w.get(field).empty()) for(auto& [key,value]:w.values)
+            if(key.starts_with("vehicle.") && key.ends_with(".definition")) {field=key;break;}
+        if(!w.get(field).empty()) {
+            auto& v=catalog.link(w,field,"vehicle");
+            auto wheels=std::count_if(v.values.begin(),v.values.end(),[](auto& part){
+                return part.first.ends_with(".type") && part.second=="wheel";
+            });
+            entry.vehicle=v.get("motion")=="rotorcraft"?"Rotorcraft":std::to_string(wheels)+
+                (v.get("entry")=="walk"?" wheels    /    Walkable cabin":" wheels    /    Direct entry");
+        }
+        auto& systems=entry.systems;
+        systems["Weather"]=r.get("provider.weather",sky.id);
+        systems["Deformable ground"]=r.get("provider.deformation","disabled");
+        systems["Medical"]=r.get("provider.medical",person.require("medicine"));
+        systems["Ground materials"]=r.get("provider.surfaces",w.require("surfaces"));
+        systems["Volumetrics"]=r.get("provider.volumetrics",sky.get("volumetrics","disabled"));
+        for(auto& cap:capabilities) if(!systems.contains(cap.label)) {
+            auto value=r.get("provider."+std::string(cap.key),r.get(cap.field));
+            if(value.empty()) value=std::string_view(cap.key)=="vehicle_damage"?"Per vehicle":
+                std::string_view(cap.key)=="towing"?"Per vehicle":"disabled";
+            systems[cap.label]=value;
+        }
+        if(entry.vehicle.empty()) systems["Vehicle damage"]=systems["Towing"]="disabled";
+        listings.emplace(r.id,std::move(entry));
+    }
+    void compile(bool visuals,const std::string& online,const std::string& selected) {
+        // Full validation still visits unused recipes. Play materialises art on first use.
+        if(selected.empty()) for(auto& [id,r]:catalog.records)
+            if(r.get("kind")=="model") catalog.prepareModel(r,visuals);
         for(auto& [ns,p]:catalog.packages) for(auto& [name,target]:p.authoring) {
             catalog.reference(ns,target);
             check(catalog.records.contains(target),ns+" invalid authoring target "+name);
@@ -1975,11 +2038,13 @@ struct Library {
         for(auto& [id,r]:catalog.records) {
             auto kind=r.get("kind");
             if(kind=="mission") {
+                if(!selected.empty() && selected!=id) continue;
                 const auto& lock=catalog.locks.at(Catalog::owner(id));
                 if(r.get("preset_only")=="true" && r.source("preset_only")==id) continue;
+                auto config=selectProviders(catalog,r);
                 if(r.values.contains("background") && flag(r,"background")) {
                     if(visuals) {
-                        auto m=std::make_shared<Mission>(catalog,r,equipment,visuals);
+                        auto m=std::make_shared<Mission>(catalog,config,equipment,visuals);
                         check(!m->campaignSlots && r.get("network_slots").empty() && m->script,
                               id+" background requires a script and forbids network slots and saves");
                         m->lock=lock;
@@ -1987,7 +2052,7 @@ struct Library {
                     }
                     continue;
                 }
-                auto config=r;
+                list(config);
                 if(id==online && !r.get("network_roster").empty()) {
                     config.values["roster"]=r.require("network_roster");
                     config.origins["roster"]=r.source("network_roster");
@@ -1995,6 +2060,7 @@ struct Library {
                 }
                 missions.try_emplace(id,catalog,config,equipment,visuals).first->second.lock=lock;
             }
+            else if(!selected.empty()) continue; // Standalone validation and benches belong to the full check.
             else if(kind=="assembly") {
                 auto& graph=assemblies.emplace(id,Assembly::compile(r)).first->second;
                 auto bench=std::make_shared<VehicleSpec>();
@@ -2019,7 +2085,7 @@ struct Library {
                        kind=="controls" || kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
                        kind=="loadout" || kind=="vegetation" || kind=="habitat",id+" unknown kind "+kind);
         }
-        check(!missions.empty(),"No playable missions");
+        check(!missions.empty() || backgrounds.contains(selected),"No playable missions "+selected);
     }
 };
 }

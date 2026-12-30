@@ -54,5 +54,10 @@
   "include": [
     "README.md",
     "default-background.txt"
-  ]
+  ],
+  "requires": {
+    "medicine": "1",
+    "ground": "1",
+    "tactics": "1"
+  }
 }

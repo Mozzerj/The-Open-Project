@@ -1,27 +1,4 @@
 {
   "id": "foot_navigation",
-  "kind": "navigation",
-  "radius_m": 0.32,
-  "height_m": 1.82,
-  "step_m": 0.22,
-  "max_grade": 0.7,
-  "max_depth_m": 0.8,
-  "cell_m": 0.5,
-  "region_m": 128,
-  "cache_tiles": 16,
-  "road_factor": 0.92,
-  "regional_weight": 1.6,
-  "regional_refresh_ticks": 10000,
-  "direct_cost": 1.25,
-  "queue_spacing_m": 1.2,
-  "avoid_m": 1.25,
-  "cover_m": 12,
-  "retry_ticks": 50,
-  "timeout_ticks": 300,
-  "doors": true,
-  "cost.asphalt": 1,
-  "cost.grass": 1.2,
-  "cost.mud": 2,
-  "cost.snow": 1.6,
-  "cost.deep": 5
+  "preset": "tactics.foot_navigation"
 }

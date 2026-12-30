@@ -1,21 +1,4 @@
 {
   "id": "trauma",
-  "kind": "medical",
-  "blood_loss_scale": 1,
-  "fracture_pain": 0.67,
-  "tissue_pain": 0.32,
-  "collapse_oxygen": 0.55,
-  "recover_oxygen": 0.68,
-  "recovery_ticks": 100,
-  "debt_limit": 8,
-  "dress_ticks": 250,
-  "pressure_ticks": 350,
-  "tourniquet_ticks": 300,
-  "splint_ticks": 500,
-  "seal_ticks": 300,
-  "dress_supply": "dressing",
-  "pressure_supply": "pressure",
-  "tourniquet_supply": "tourniquet",
-  "splint_supply": "splint",
-  "seal_supply": "seal"
+  "preset": "medicine.trauma"
 }

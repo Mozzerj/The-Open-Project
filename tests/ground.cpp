@@ -17,6 +17,7 @@ int main(int argc,char** argv) {
     }
     mission.install();
     Scene scene(mission.layout);
+    mission.deformable=true; // This probe explicitly exercises physical ground.
     mission.prepare(scene);
     auto& plan=island::activeMap().plan;
     auto& m=plan.ground;

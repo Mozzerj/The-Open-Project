@@ -209,7 +209,7 @@ static void run(data::Mission& m,const fs::path& root) {
         }
         std::cout<<"Travel ticks "<<n<<" z "<<truck.body.pose.o.z<<" speed "<<truck.speed()<<std::endl;
         check(region(truck)!=start,"No regional crossing");
-        check(!moving->soil.tiles.empty() && infantry::length(camera.view.feet)>1000,"Travel evidence");
+        check((!moving->soil.tiles.empty())==m.deformable && infantry::length(camera.view.feet)>1000,"Travel evidence");
         auto loaded=profile;
         loaded.slot="solo-drive";
         Campaign save(loaded,m.id,root);
@@ -314,7 +314,7 @@ int main(int argc,char** argv) try {
     auto mod=root/"Mods"/"Trial";
     fs::create_directories(mod);
     std::ofstream(mod/"package.json")<<R"({"id":"trial","version":"1","requires":{"core":"1"},
-        "definitions":{"drive":{"preset":"core.grid","campaign_seconds":10}}})";
+        "definitions":{"drive":{"preset":"core.grid","provider.deformation":"physical","campaign_seconds":10}}})";
     data::Library mods("assets/package.json",(root/"Mods").string(),false);
     run(mods.missions.at("trial.drive"),root);
     auto [first,bytes,items]=restoreFork(mods.missions.at("trial.drive"),root);
@@ -326,7 +326,7 @@ int main(int argc,char** argv) try {
     check(first!=shifted,"Unrelated item did not shift catalogue indices");
     check(bytes==restored && items==keys,"Unrelated mod changed campaign contents");
     std::ofstream(mod/"package.json")<<R"({"id":"trial","version":"1","requires":{"core":"1"},
-        "definitions":{"drive":{"preset":"core.grid","campaign_seconds":11}}})";
+        "definitions":{"drive":{"preset":"core.grid","provider.deformation":"physical","campaign_seconds":11}}})";
     data::Library changed("assets/package.json",root/"Mods",false);
     rejected([&]{restoreFork(changed.missions.at("trial.drive"),root);},"required package trial changed");
     check(std::tie(first,bytes,items)==restoreFork(mods.missions.at("trial.drive"),root),"Rejected mod edit changed campaign");

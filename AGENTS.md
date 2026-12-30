@@ -75,6 +75,8 @@ Choose the simplest design that meets the master design, correctness and perform
 
 ## Permanent content rules
 
+- Build the entire official game through the public interfaces available to modders. Document the technical justification for any exception. A mission selects capabilities and compatible replacements through public data. Resolve dependencies once before play. Keep installed content separate from active work and never download missing content without consent.
+
 - Work as a mod author. Follow the [content standard](docs/CONTENT_STANDARD.md) for all game content. Use one editable definition per folder, stable namespaced references and optional art. Shared resources have one owner. Keep maps, missions, presets, templates and profiles under the same public authoring root. No shipping sources in documentation or private official-only fields, builders or runtime branches.
 - Edit split records and source metadata. Rebuild and verify compatibility exports with the public tools. Test renamed mod copies, release and headless loads, dependencies, assets, cache reuse and campaign locks. Treat profile changes as compatibility changes. Keep installed personal content outside build-managed folders.
 

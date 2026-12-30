@@ -581,7 +581,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
             reloadPreview=false;
             try {
                 // Re-read only declared sources. Layout and stock remain pinned.
-                simulation.reloadPreview(scene.world,data::readProgram(library.catalog,library.catalog.lookup(mission.id,"mission")));
+                simulation.reloadPreview(scene.world,data::readProgram(library.catalog,top::content::selectProviders(library.catalog,library.catalog.lookup(mission.id,"mission"))));
                 MessageBoxW(window,L"Scripts reloaded",L"Local preview",MB_OK);
             } catch(const std::exception& error) {
                 MessageBoxW(window,shell::wide(error.what()).c_str(),L"Previous script retained",MB_ICONWARNING);
@@ -690,11 +690,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
 void launch(shell::Menu& menu) {
     const auto& options=menu.options;
     const auto& id=menu.selectedMission()->id;
-    // Only online sessions with a different roster need a specialised catalogue.
-    std::unique_ptr<data::Library> online;
-    if(!shell::endpoint.empty() && !menu.library->catalog.lookup(id,"mission").get("network_roster").empty())
-        online=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled,id);
-    auto& library=online ? *online : *menu.library;
+    data::Library library(menu.library->catalog,id,true,!shell::endpoint.empty());
     auto& mission=library.missions.at(id);
     BindingScope selected(mission.resolve(options.landscape ? float(shell::Options::distances[options.landscape]) : 0));
     running=true;
@@ -761,7 +757,8 @@ int main(int argc,char** argv) try {
     const bool test=mode=="benchmark";
     if(!test && mode!="preview") throw std::runtime_error("Expected preview or benchmark");
     auto loadStart=Clock::now();
-    data::Library library(argv[2],"",true);
+    data::Library index(argv[2],"",false,{},{},true);
+    data::Library library(index.catalog,argv[3],true,false);
     if(test) std::cout<<"Catalogue ms="<<millisecondsSince(loadStart)<<std::endl;
     auto& mission=library.missions.at(argv[3]);
     BindingScope selected(test ? Snapshot{} : mission.resolve());

@@ -3,6 +3,7 @@
 #pragma once
 #include "model.hpp"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <charconv>
 #include <filesystem>
@@ -135,9 +136,28 @@ template<class T> struct Definitions {
         return it->second;
     }
 };
+// Existing exact version strings stay valid. Ranges compare integers, never floats.
+inline bool matchesVersion(const std::string& actual,const std::string& spec) {
+    if(spec=="*") return true;
+    if(!spec.starts_with(">=") && !spec.starts_with("^")) return spec==actual;
+    auto parts=[](std::string_view text){
+        std::array<unsigned,3> v{};
+        for(unsigned i=0;;++i) {
+            check(i<v.size() && !text.empty(),"Invalid numeric version");
+            auto end=text.data()+text.size();
+            auto [ptr,ec]=std::from_chars(text.data(),end,v[i]);
+            check(ec==std::errc{} && (ptr==end || *ptr=='.'),"Invalid numeric version");
+            if(ptr==end) return v;
+            text.remove_prefix(size_t(ptr-text.data())+1);
+        }
+    };
+    auto a=parts(actual),b=parts(spec.substr(spec.front()=='^'?1:2));
+    if(a<b || spec.front()!='^') return a>=b;
+    return a[0]==b[0] && (b[0] || (a[1]==b[1] && (b[1] || a[2]==b[2])));
+}
 struct Package {
     std::string id,version;
-    Fields dependencies,authoring;
+    Fields dependencies,authoring,optional,conflicts,recommends;
     std::map<std::string,Record> definitions;
     static Package parse(const fs::path& file,const std::string& source) {
         Package p;
@@ -146,7 +166,14 @@ struct Package {
             if(k=="id") p.id=r.quoted();
             else if(k=="version") p.version=r.quoted();
             else if(k=="authoring") r.object([&](auto name){p.authoring[name]=r.quoted();});
-            else if(k=="requires") r.object([&](auto name){p.dependencies[name]=r.quoted();});
+            else if(k=="requires" || k=="optional" || k=="conflicts" || k=="recommends") {
+                auto& table=k=="requires"?p.dependencies:k=="optional"?p.optional:k=="conflicts"?p.conflicts:p.recommends;
+                r.object([&](auto name){
+                    auto v=r.quoted();
+                    check(identifier(name) && name.find('.')==name.npos && !v.empty() &&
+                          table.emplace(name,v).second,"Invalid dependency "+name);
+                });
+            }
             else if(k=="definitions") r.object([&](auto name){
                 Record rec{name,{},file.parent_path()};
                 r.object([&](auto field){rec.values[field]=r.scalar();});
@@ -170,7 +197,38 @@ struct Catalog {
     // A mission uses its own package and its declared dependencies. Share one
     // dependency-first list between all missions from the same package.
     std::map<std::string,std::shared_ptr<const PackageLock>> locks;
-    std::map<std::string,model::Result> models;
+    // Only called during single-threaded mission construction. Results live
+    // with the selected catalogue. The model compiler owns the disk cache.
+    mutable std::map<std::string,model::Result> models;
+    void prepareModel(const Record& r,bool visuals) const {
+        auto& id=r.id;
+        try {
+            model::Recipe spec;
+            std::string lod=r.get("lod","automatic");
+            check(lod=="automatic" || lod=="manual","Expected automatic or manual lod");
+            spec.automatic=lod=="automatic";
+            if(r.values.contains("lod_error")) spec.error=float(r.number("lod_error",0,1));
+            for(int i=0;i<6;++i) {
+                std::string key=i==0 ? "source" : i==5 ? "shadow" : "lod."+std::to_string(i);
+                if(i && r.get(key).empty()) continue;
+                fs::path file=r.require(key);
+                check(!file.has_root_path() && file.string().find(':')==std::string::npos &&
+                      std::find(file.begin(),file.end(),"..")==file.end(),"Invalid "+key);
+                if(!visuals) continue;
+                auto dir=records.at(r.source(key)).directory;
+                auto root=fs::canonical(fs::absolute(dir.empty()?fs::path("."):dir));
+                auto src=fs::canonical(root/file);
+                auto rel=src.lexically_relative(root);
+                check(!rel.empty() && *rel.begin()!=".." && fs::is_regular_file(src),"Invalid "+key);
+                spec.files[i]=src;
+            }
+            if(visuals) models.emplace(id,model::compile(spec,"Cache/Models"));
+        } catch(const std::exception& e) {throw std::runtime_error(id+" ("+r.get("source")+"): "+e.what());}
+    }
+    const model::Result& modelFor(const std::string& id) const {
+        if(!models.contains(id)) prepareModel(lookup(id,"model"),true);
+        return models.at(id);
+    }
     std::map<std::string,std::uint64_t> identities;
     std::map<std::string,Package> packages;
     std::map<std::string,Record> records;
@@ -199,19 +257,29 @@ struct Catalog {
         check(visiting.size()<64 && visiting.insert(id).second,"Dependency cycle at "+id);
         auto lock=std::make_shared<PackageLock>();
         std::set<std::string> included;
-        for(auto& [dep,version]:packages.at(id).dependencies) {
-            check(packages.contains(dep) && packages.at(dep).version==version,id+" requires "+dep+" "+version);
+        const auto& p=packages.at(id);
+        auto needs=p.dependencies;
+        for(auto& [dep,version]:p.optional) if(packages.contains(dep))
+            check(needs.emplace(dep,version).second,id+" repeats dependency "+dep);
+        for(auto& [dep,version]:needs) {
+            check(packages.contains(dep),id+" requires "+dep+" "+version+" (missing, install with consent)");
+            check(matchesVersion(packages.at(dep).version,version),id+" requires "+dep+" "+version+" (found "+packages.at(dep).version+")");
             order(dep);
             for(const auto& entry:locks.at(dep)->order)
                 if(included.insert(entry.id).second) lock->order.push_back(entry);
         }
         visiting.erase(id);
         lock->order.push_back({id,packages.at(id).version,identities.at(id)});
+        included.insert(id);
+        for(auto& e:lock->order) for(auto& [other,spec]:packages.at(e.id).conflicts)
+            if(included.contains(other) && matchesVersion(packages.at(other).version,spec))
+                check(false,id+" conflicts: "+e.id+" and "+other);
         locks.emplace(id,std::move(lock));
     }
     static std::string owner(const std::string& id) {return id.substr(0,id.find('.'));}
     void reference(const std::string& from,const std::string& to) const {
-        check(owner(from)==owner(to) || packages.at(owner(from)).dependencies.contains(owner(to)),
+        check(owner(from)==owner(to) || packages.at(owner(from)).dependencies.contains(owner(to)) ||
+              (packages.contains(owner(to)) && packages.at(owner(from)).optional.contains(owner(to))),
               from+" needs a dependency on "+owner(to));
     }
     const Record& resolve(const std::string& id) {
@@ -257,9 +325,50 @@ struct Catalog {
         reference(from.source(key),id);
         return lookup(id,kind);
     }
-    void compile() {
-        for(auto& [id,p]:packages) order(id);
-        for(auto& [id,p]:packages) for(auto& entry:p.definitions) resolve(id+"."+entry.first);
+    // LAN admission compares every discovered definition, including inactive mods.
+    unsigned profileHash() const {
+        unsigned hash=2166136261u;
+        auto add=[&](const std::string& s) {
+            for(unsigned char c:s) hash=(hash^c)*16777619u;
+            hash*=16777619u;
+        };
+        for(auto& [id,p]:packages) {add(id);add(p.version);}
+        for(auto& [id,r]:records) {
+            add(id);
+            for(auto& [k,v]:r.values) {add(k);add(v);}
+        }
+        return hash;
+    }
+    // A session owns only the definitions reachable from its package.
+    // The discovery catalogue stays immutable for the next launch.
+    Catalog active(const std::string& mission) const {
+        Catalog result;
+        lookup(mission,"mission");
+        check(locks.contains(owner(mission)),"Unavailable package for "+mission);
+        for(auto& e:locks.at(owner(mission))->order) {
+            result.locks.emplace(e.id,locks.at(e.id));
+            result.identities.emplace(e.id,e.content);
+            const auto& src=packages.at(e.id);
+            result.packages.emplace(e.id,src);
+            for(const auto& [key,def]:src.definitions) {
+                auto id=e.id+"."+key;
+                check(records.contains(id),"Unavailable definition "+id);
+                result.records.emplace(id,records.at(id));
+            }
+        }
+        return result;
+    }
+    void compile(std::vector<std::string>* issues=nullptr) {
+        auto attempt=[&](auto work) {
+            try { work(); } catch(const std::exception& e) {
+                visiting.clear();
+                if(!issues) throw;
+                issues->push_back(e.what());
+            }
+        };
+        for(auto& [id,p]:packages) attempt([&]{order(id);});
+        for(auto& [id,p]:packages) if(locks.contains(id))
+            for(auto& entry:p.definitions) attempt([&]{resolve(id+"."+entry.first);});
     }
 };
 // Resolve a complete set before the caller publishes it. Registry objects

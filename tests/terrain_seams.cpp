@@ -59,6 +59,7 @@ int main(int argc,char** argv) {
     auto mission=lib.missions.at(argc>=4 ? argv[3] : "bothnia.explore");
     mission.install();
     Scene scene(mission.layout);
+    mission.deformable=true; // This probe explicitly exercises physical ground.
     mission.prepare(scene);
     Soil soil;
     soil.start(scene.world.soilArea);

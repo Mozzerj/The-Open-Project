@@ -58,7 +58,7 @@ static void verify(const data::Library& lib,bool staged) {
             auto& leaf=b.entries()[indexOf(b,map)];
             auto& m=lib.missions.at(id);
             check(leaf.mission==id && m.chassis.aircraft && m.response && m.response->sites.size()>=2 &&
-                  m.deformable==(m.id=="bothnia.flight") && !shows(leaf,"sandbox v"),"Wrong rescue preset");
+                  !m.deformable && !shows(leaf,"sandbox v"),"Wrong rescue preset");
         }
     } else {
         check(b.enter(indexOf(b,"Solo")) && b.entries().size()==1 &&
@@ -68,14 +68,35 @@ static void verify(const data::Library& lib,bool staged) {
         check(b.enter(indexOf(b,"Sandbox")) && b.enter(indexOf(b,"Proving Ground")) &&
               b.entries()[indexOf(b,"Another")].mission=="extra.more","Map with multiple missions");
         auto& lock=lib.missions.at("extra.more").lock->order;
-        check(lock.size()==3 && lock[0].id=="core" && lock[1].id=="sandbox" && lock[2].id=="extra",
+        check(lock.size()==6 && lock[3].id=="core" && lock[4].id=="sandbox" && lock[5].id=="extra",
               "Diamond dependency order");
     }
     std::cout<<b.modes.size()<<" modes, "<<seen.size()<<" playable missions\n";
 }
 int main(int argc,char** argv) {
     if(argc==2 && std::string_view(argv[1])=="--staged") {
-        verify(data::Library("assets/package.json",{},false),true);
+        auto start=std::chrono::steady_clock::now();
+        data::Library index("assets/package.json",{},true,{},{},true);
+        auto elapsed=[&]{return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();};
+        std::cout<<"Discovery "<<elapsed()<<" ms, "<<index.listings.size()<<" missions, "<<index.catalog.models.size()<<" models\n";
+        check(index.issues.empty() && index.missions.empty() && index.catalog.models.empty(),"Discovery performed activation or found errors");
+        start=std::chrono::steady_clock::now();
+        data::Library full("assets/package.json",{},true);
+        std::cout<<"Full validation "<<elapsed()<<" ms, "<<full.catalog.models.size()<<" models\n";
+        verify(full,true);
+        check(full.missions.size()==index.listings.size() && index.previews.size()==full.backgrounds.size(),"Index parity");
+        for(auto& [id,name]:index.previews) {
+            data::Library background(index.catalog,id,true,false);
+            check(background.backgrounds.size()==1 && background.missions.empty(),"Background isolation");
+        }
+        for(auto& [id,row]:index.listings) {
+            start=std::chrono::steady_clock::now();
+            data::Library active(index.catalog,id,true,false);
+            auto& m=active.missions.at(id);
+            check(active.catalog.packages.size()==row.lock->order.size() && active.missions.size()==1 &&
+                  *m.lock==*row.lock && m.name==row.name && m.world==row.world && !m.deformable,"Session isolation");
+            std::cout<<id<<" "<<elapsed()<<" ms, "<<active.catalog.models.size()<<" models\n";
+        }
         return 0;
     }
     auto root=fs::temp_directory_path()/("play-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -90,4 +111,32 @@ int main(int argc,char** argv) {
         "solo":{"preset":"sandbox.test","name":"Solo test","mode_name":"Solo","provider.weather":"disabled"}
       }})";
     verify(data::Library("assets/package.json",root,false),false);
+    std::ofstream(root/"clinic.json")<<R"({
+      "id":"clinic","version":"2.1","requires":{"core":"^1"},"optional":{"absent":"*"},
+      "recommends":{"extra":"1"},"definitions":{
+        "care":{"preset":"core.trauma","blood_loss_scale":0.25},
+        "surface":{"preset":"core.surfaces","concrete.grip":0.6}
+      }})";
+    std::ofstream(root/"trial.json")<<R"({
+      "id":"trial","version":"1","requires":{"clinic":">=2.0","core":"1"},
+      "conflicts":{"extra":"*"},"definitions":{
+        "play":{"preset":"core.grid","provider.medical":"clinic.care","provider.surfaces":"clinic.surface",
+                "provider.weather":"disabled","provider.towing":"disabled","provider.deformation":"physical"},
+        "wrong":{"preset":"core.grid","provider.medical":"core.climate"}
+      }})";
+    std::ofstream(root/"broken.json")<<"{";
+    std::ofstream(root/"missing.json")<<R"({"id":"missing","version":"1","requires":{"absent":"1"},"definitions":{"bad":{"preset":"core.grid"}}})";
+    std::ofstream(root/"clash.json")<<R"({"id":"clash","version":"1","requires":{"trial":"1","extra":"1"},"definitions":{"bad":{"preset":"trial.play"}}})";
+    data::Library index("assets/package.json",root,false,{},{},true);
+    check(index.issues.size()==4 && !index.listings.contains("trial.wrong") && index.listings.contains("extra.solo"),"Error isolation");
+    data::Library active(index.catalog,"trial.play",false,false);
+    auto& m=active.missions.at("trial.play");
+    check(m.people.human.bloodLoss==.25f && m.soils[0].grip==.6f && m.deformable &&
+          m.chassis.service.points.empty() && !m.chassis.hitch && !m.chassis.drawbar && !active.catalog.packages.contains("extra"),"Provider activation");
+    check(!top::content::matchesVersion("2","^1") && top::content::matchesVersion("1.10",">=1.2"),"Version ordering");
+    Soil soil;
+    soil.area.deformable=false;
+    ContactPatch p{{},{0,0,1},1,1,10000,1,.1f};
+    soil.submit(p);soil.press(p);soil.commit();
+    check(soil.pending.empty() && soil.tiles.empty(),"Disabled ground allocated state");
 }

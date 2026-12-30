@@ -15,6 +15,7 @@ folder, including a copy outside the checkout. No ID, folder name or publisher u
 |---|---|
 | `assets/source.json` | Core ID, version, Creator shortcuts and supporting files |
 | `assets/collection.json` | Selected packages, templates, release overrides and benchmark mission IDs |
+| `assets/Packages/` | Shared medicine, ground and tactics packages. The public core IDs inherit their presets |
 | `assets/maps/bothnia/`, `assets/maps/skarv/`, `assets/maps/fjell/` | Meridia, Skarv and Fjell terrain recipes, worlds and local content |
 | `assets/maps/sandbox/` | A flat world and exercises, without a terrain bake |
 | `assets/studies/` | Body and head comparison packages |
@@ -145,6 +146,69 @@ Background missions and unplayable presets stay out of Play. The details
 come from resolved mission settings and the declared dependency graph.
 A medical profile and a weather profile can both come from one package.
 
+## Select systems for a mission
+
+Use **Creator → mission preset** or edit the mission definition. A blank field inherits
+its preset. Select a listed option or enter a qualified record ID. The browser shows
+the resulting settings and packages. Use the Content page for rejected manifests and
+missing dependencies. Install trusted dependencies manually and refresh. No downloader
+runs during discovery.
+
+For a complete example save this as `Mods/fieldtest.json`. It uses the existing
+Arena match with a modified medical profile. Other matches retain their own settings.
+
+```json
+{
+  "id": "fieldtest",
+  "version": "1",
+  "requires": {"sandbox": "1", "medicine": "^1"},
+  "definitions": {
+    "care": {"preset": "medicine.trauma", "blood_loss_scale": 0.5},
+    "match": {
+      "preset": "sandbox.deathmatch",
+      "name": "Arena medical trial",
+      "provider.medical": "fieldtest.care",
+      "provider.weather": "disabled",
+      "provider.deformation": "disabled"
+    }
+  }
+}
+```
+
+| Mission field after `provider.` | Accepted selection |
+|---|---|
+| `weather` | Environment ID or `disabled` for fixed conditions |
+| `volumetrics` | Volume profile ID or `disabled`. An explicit selection overrides the weather link |
+| `surfaces`, `medical` | Surfaces or medical ID. Defaults come from the world and character |
+| `deformation` | `disabled` by default. Use `physical` only on terrain with a soil contact area |
+| `perception`, `decisions`, `navigation` | Corresponding AI record or `disabled`. Decisions and navigation require perception. Rescue requires navigation |
+| `vehicle_damage` | Per vehicle by default. Override with `threshold`, `components` or `disabled` |
+| `towing` | `enabled` permits existing hardware. `disabled` removes hitch, drawbar and recovery points |
+| `effects`, `audio`, `interface`, `character`, `roster`, `loadout` | ID of a record of the corresponding kind |
+| `script`, `module.<name>` | Script resource ID for the existing mission sandbox. The main script also accepts `disabled` where mission rules permit |
+
+Declare one direct dependency per external owner referenced by your own fields.
+Creator adds a wildcard for an unknown external provider. Pin tested versions before
+publishing. Each dependency table maps package IDs to version strings.
+
+- `requires` adds the named package and its dependencies.
+- `optional` adds a package if installed and enabled. Its version must then match.
+  An unconditional link to a missing optional record still fails.
+- `recommends` supplies advisory information only.
+- `conflicts` rejects a matching pair in the same activation. Separate missions can use different packages.
+
+An exact string such as `1` matches literally. `*` accepts any installed version.
+Numeric constraints accept up to three components, with missing components treated as
+zero. `>=1.2` sets a minimum. `^1.2` also stays within major version 1.
+For a zero major, `^0.2` stays within minor 2 and `^0.0.3` pins that patch.
+Install one version per ID. Keep missions with different package requirements in
+separate packages. The lock covers the owning package and its dependencies.
+
+These selections replace data and sandboxed logic within existing engine contracts.
+Required profiles cannot be disabled. A new native solver needs an engine change.
+The host controls the session. Use a fresh campaign after changing the package graph
+and keep the previous install with its original saves.
+
 ## Build, test and share
 
 Use Python 3.10 or newer for authoring. The terrain tools additionally use NumPy, SciPy and
@@ -159,7 +223,7 @@ python tools/build_package.py --check assets
 ```
 
 Use `Build.bat` for the whole game. The last two package commands build the selected runtime
-asset tree and check the core compatibility export respectively. A standalone core export
+asset tree and check the core compatibility export respectively. The core export requires its three shared packages and
 includes development fixtures. The collection profile marks those missions as presets,
 removes the diagnostic script and selects the baked survey. Profile changes apply to
 the staged copy. In a collection, `packages` names the source folders to mount and

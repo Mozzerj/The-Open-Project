@@ -392,6 +392,14 @@ No SDK, Python, account or rebuild is needed to create variations.
 
 ## Package format
 
+See [Select systems for a mission](CONTENT_STANDARD.md#select-systems-for-a-mission)
+for Creator fields, dependencies, replacement profiles and a complete example.
+New profiles discover installed mods by default. Existing profile choices are preserved.
+Play prepares the chosen mission when launched. The live menu activates its own selection.
+Physical ground deformation is opt-in. Surface grip, weather and pre-authored ruts
+remain available when contact writes are disabled.
+
+
 A package is a UTF-8 JSON file in Mods or a subfolder containing package.json
 and local resources. Use a unique lower-case ID and literal UTF-8 names.
 Manifest fields are shallow objects with single-line scalar values. Use

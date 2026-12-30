@@ -16,7 +16,7 @@ struct SoilArea {
     std::vector<SurfaceType> surfaces;
     float (*height)(int,int){};
     SurfaceType (*classify)(float,float){};
-    bool relief{};
+    bool relief{},deformable=true; // Mission policy only gates contact writes.
     const SoilMap* map{}; // Owned by the immutable active Plan.
     std::shared_ptr<const WeatherLayout> climate{};
     bool enabled() const {return climate || map || !surfaces.empty();}
@@ -368,6 +368,7 @@ struct Soil {
         return skin==Skin::soil && surface.moisture>=rules.mud ? Skin::mud : skin;
     }
     void submit(ContactPatch p) {
+        if(!area.deformable) return;
         if(!(p.length>0 && p.width>0 && p.seconds>0 && p.newtons>0)) return;
         if(!regional() && area.map && area.surveyed(p.at.x,p.at.z) && std::max(p.length,p.width)>area.map->spacing()) {
             // Large loads can span multiple remote samples. Divide both force
@@ -451,6 +452,7 @@ struct Soil {
         return value;
     }
     void press(const ContactPatch& p) {
+        if(!area.deformable) return;
         if(!regional() && area.surveyed(p.at.x,p.at.z)) {
             auto [k,i]=address(p.at);
             auto n=entry(k,i);

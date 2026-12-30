@@ -151,7 +151,7 @@ inline void assemble(const Catalog& c,const Record& person,const Record& mission
         if(r.get("worn_model").empty()) continue;
         check(r.get("fit")==fit,def.key+" incompatible with "+fit);
         auto& art=c.link(r,"worn_model","model");
-        auto& src=*c.models.at(art.id).asset;
+        auto& src=*c.modelFor(art.id).asset;
         auto k=material(src,r.require("worn_section"),def.key);
         if(&src!=&base) {
             if(!expanded) expanded=std::make_shared<model::Asset>(base);

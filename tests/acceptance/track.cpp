@@ -10,6 +10,7 @@ int main(int argc,char** argv) {
     auto& mission=library.missions.at(argv[2]);
     mission.install();
     Scene scene(mission.layout,false);
+    mission.deformable=true; // This probe explicitly exercises physical ground.
     mission.prepare(scene);
     auto& w=scene.world;
     Soil soil;

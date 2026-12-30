@@ -101,7 +101,14 @@ def package(root):
         # Load both player and dedicated catalogues before publishing the build.
         subprocess.run([folder / "Server.exe", "--prepare-navigation"], cwd=folder, check=True)
         presets = json.dumps(base).replace("<", r"\u003c")
-        (folder / "Creator.html").write_text(template.replace("/*PRESETS*/{}", presets), encoding="utf-8")
+        dependencies = {}
+        for path in (folder / "assets/Packages").glob("*/package.json"):
+            package = json.loads(path.read_bytes())
+            if package["id"] in base.get("requires", {}):
+                dependencies[package["id"]] = package
+        embedded = json.dumps(dependencies).replace("<", r"\u003c")
+        (folder / "Creator.html").write_text(template.replace("/*DEPENDENCIES*/{}", embedded)
+                                             .replace("/*PRESETS*/{}", presets), encoding="utf-8")
         shutil.copyfile(root / "docs/PACKAGES.md", folder / "README.md")
         shutil.copyfile(root / "docs/CONTENT_STANDARD.md", folder / "CONTENT_STANDARD.md")
         # Authors get the exact compiler used above. Playing requires no Python.

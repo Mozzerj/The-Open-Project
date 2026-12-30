@@ -98,6 +98,8 @@ Distinguish live payload, reserved capacity, scratch, pinned resources, queued w
 
 ### 4.1 Packages and discovery
 
+**P01 · 30 December 2026.** Official packages ship installed and use the same public interfaces as mods. Document any technically necessary exception. Discover installed metadata separately from activating the selected mission. Resolve declared dependencies automatically, require consent for downloads, isolate broken content and cache unchanged compilation outside sources. Allow mission authors to replace individual compatible capabilities subject to server authority. Default new missions to fixed terrain while preserving surface properties. Retain physical deformation as an explicit option.
+
 Ship core content in the normal build. Discover local Mods and Workshop installs on launch. Mount enabled packages into one virtual Assets hierarchy, for example Assets/Vehicles/Cars. Keep installation separate from activation. Support flexible folders and modular collections. Use stable namespaced IDs for references, independent of paths, and compact resolved handles during play. Declare cross-package references. Apply profile overrides without changing anyone's source files.
 
 Use the [shared source layout](CONTENT_STANDARD.md) for every kind of content.
