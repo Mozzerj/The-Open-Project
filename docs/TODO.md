@@ -1,5 +1,11 @@
 # Open Project follow-ups
 
+## Flight Test · Planned
+
+- [ ] [FW01](architecture/FW01.md) · Verify an F-16 placeholder and a rolling
+  brake test, then an AI mountain circuit, touch and go and control-surface
+  loss. Confirm the proposed Fjell runway and failure cases before coding.
+
 ## 30 December review
 
 [Source evidence and acceptance tests](architecture/REVIEW_2026_12_30.md) · [Content migration](results/content-layout.md)

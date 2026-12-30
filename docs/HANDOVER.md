@@ -1,5 +1,10 @@
 # Development handover · 30 December 2026
 
+**[FW01 · Flight Test](architecture/FW01.md)** · Planning only. The owner
+wants an AI-piloted F-16, visible weight transfer, a low mountain route,
+a touch and go and genuine control-surface loss. Fjell is proposed. No
+new mode, aircraft, runway or flight provider has been implemented.
+
 **Content migration** · Use the [same package tool](CONTENT_STANDARD.md) for official work and mods.
 Sources live under [assets](../assets) including [maps](../assets/maps), [studies](../assets/studies)
 and [templates](../assets/templates). Edit the individual records. Run the public check on each
