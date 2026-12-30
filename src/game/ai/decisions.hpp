@@ -17,7 +17,7 @@ inline bool permitted(const Behaviour& b,const Choice& d,int64_t tick){
     default:return d.release;
     }
 }
-inline void choose(Choice& d,const Behaviour& b,const Mind& m,const Policy& p,const Self& s,int64_t now){
+inline void choose(Choice& d,const Behaviour& b,const Mind& m,const Policy& p,const Self& s,int64_t now,int replacement=-1){
     const bool first=d.last<0;
     if(first)d.anchor=s.eye;
     float dt=first?0:float(now-d.last)*.01f;
@@ -61,28 +61,32 @@ inline void choose(Choice& d,const Behaviour& b,const Mind& m,const Policy& p,co
     d.reason=!rank?Why::routine:!visual?Why::stale:!known?Why::unknown:
         !s.loaded?Why::empty:!engage?Why::restricted:now<d.ready?Why::waiting:Why::tracking;
     d.scores.fill(-1);
-    auto score=[&](Task action,bool valid,float value){
-        int k=int(action);
-        if(!valid || !b.weights[k])return;
-        d.scores[k]=std::max(0.f,b.weights[k]*value+d.bias[k]);
-    };
-    score(Task::duty,true,.5f+b.discipline*.5f);
-    score(Task::observe,rank>0,.55f+.45f*best.belief);
-    score(Task::investigate,travel,.5f+b.initiative*.6f);
-    score(Task::protect,b.protect && d.stress>0,d.stress*(1+b.caution-.5f*b.confidence));
-    score(Task::reload,s.armed && (s.loading || (!s.loaded && s.spare)),1);
-    score(Task::engage,engage && now>=d.ready,.7f+.3f*b.confidence);
+    int request=d.requested>=0?d.requested:replacement;
     Task chosen=Task::duty;
-    float high=-1;
-    for(int k=0;k<actions;++k){
-        if(d.scores[k]<0)continue;
-        float value=d.scores[k]+(d.task==Task(k)?b.margin:0);
-        if(value>high){high=value;chosen=Task(k);}
-    }
-    if(b.control==Mode::scripted || d.requested>=0){
-        if(d.requested>=0 && d.scores[d.requested]>=0){
-            chosen=Task(d.requested);d.reason=Why::script;
-        }else{chosen=Task::duty;d.reason=Why::restricted;}
+    if(request>=0 || b.control==Mode::scripted){
+        const bool allowed[]={true,rank>0,travel,b.protect && d.stress>0,
+            s.armed && (s.loading || (!s.loaded && s.spare)),engage && now>=d.ready};
+        if(request>=0 && request<actions && allowed[request] && b.weights[request]){
+            chosen=Task(request);d.reason=Why::script;d.scores[request]=1;
+        }else d.reason=Why::restricted;
+    }else{
+        auto score=[&](Task action,bool valid,float value){
+            int k=int(action);
+            if(!valid || !b.weights[k])return;
+            d.scores[k]=std::max(0.f,b.weights[k]*value+d.bias[k]);
+        };
+        score(Task::duty,true,.5f+b.discipline*.5f);
+        score(Task::observe,rank>0,.55f+.45f*best.belief);
+        score(Task::investigate,travel,.5f+b.initiative*.6f);
+        score(Task::protect,b.protect && d.stress>0,d.stress*(1+b.caution-.5f*b.confidence));
+        score(Task::reload,s.armed && (s.loading || (!s.loaded && s.spare)),1);
+        score(Task::engage,engage && now>=d.ready,.7f+.3f*b.confidence);
+        float high=-1;
+        for(int k=0;k<actions;++k){
+            if(d.scores[k]<0)continue;
+            float value=d.scores[k]+(d.task==Task(k)?b.margin:0);
+            if(value>high){high=value;chosen=Task(k);}
+        }
     }
     if(d.paused || b.control==Mode::passive || (s.ordered && (!b.interrupt || b.control==Mode::strict))){
         chosen=Task::duty;d.reason=Why::restricted;

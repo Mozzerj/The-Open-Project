@@ -1,5 +1,11 @@
 # Development handover · 30 December 2026
 
+**[P03 · Replaceable calculations](results/p03.md)** · See [API 1](CONTENT_STANDARD.md#replace-simulation-calculations).
+Use the Simulation template to exercise the public path. The standard build prepares
+the pinned Wasmtime C SDK once and distributes its runtime and licence. No new player
+tools are required. Ordinary missions keep native behaviour and their P02 save layout.
+Windows build and minimum hardware checks remain open.
+
 **[P02 · Gameplay packages](results/p02.md)** · Build the entire collection.
 The foundation delegates gameplay IDs to [19 members](CONTENT_STANDARD.md#split-a-collection-into-packages).
 Creator, Play and the server use the same public packages. Start fresh slots after

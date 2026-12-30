@@ -263,6 +263,15 @@ template<bool ReadOnly> struct ActorActions {
     }
 };
 struct RangeState {
+    std::unique_ptr<sim::SimulationBatches> providers;
+    void startProviders(){
+        providers.reset();
+        if(installed && installed->simulation){
+            auto& plan=*installed->simulation;
+            if(!plan.decisions.empty() || !plan.flight.id.empty())
+                providers=std::make_unique<sim::SimulationBatches>(plan,assets().perception.ids);
+        }
+    }
     // Only actors which have used equipment need this cold state. Walking
     // and mission routes use the roster directly.
     std::map<PersistentId,Participant> participants;
@@ -429,6 +438,7 @@ struct RangeState {
     size_t nextOrder{};
     void initialise(const World& w) {
         BindingScope scope(w.definitions());
+        startProviders();
         if(w.initialProgress) script.snapshot=*w.initialProgress;
         objects=w.initial;
         soil.start(w.soilArea);
@@ -523,13 +533,14 @@ struct RangeState {
             bool stopped=interceptPlayer(world,start,velocity,dir,limit,shooter!=0);
             if(world.replacements && health.wounds.size()>before)match.hit(Store::player,shooter,contacts.tick);
             return stopped;
-        },shooter);
+        },shooter,providers.get());
     }
     bool tick(const World& scene,const Sight& geometry,Input in,
               std::span<const infantry::MotionOrder> orders={}) {
         BindingScope scope(scene.definitions());
         if(in.keys&~validKeys) return false;
-        if(in.keys&reset) { nextOrder=0; script={}; scriptReady=false; }
+        if(providers && !providers->fault.empty())throw std::runtime_error(providers->fault);
+        if(in.keys&reset) { startProviders();nextOrder=0; script={}; scriptReady=false; }
         else if(scene.script) {
             if(!scriptReady) script.advance(*scene.script,scriptInput());
             scriptReady=false;

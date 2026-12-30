@@ -39,7 +39,7 @@ class Distribution(unittest.TestCase):
                 shutil.copyfile(ROOT / path, root / path)
             for path in ("assets/maps/bothnia/bothnia.map", "build/jolt-5.3.0/LICENSE",
                          "build/ridge.vert.spv", "build/ridge.frag.spv", "build/branches.frag.spv", "build/crowns.comp.spv",
-                         "build/TheOpenProject.exe", "build/Server.exe", "build/Ridge.exe",
+                         "build/wasmtime.dll", "build/wasmtime-v52.0.1-x86_64-windows-c-api/LICENSE", "build/TheOpenProject.exe", "build/Server.exe", "build/Ridge.exe",
                          "build/lan/x64-windows/share/gns/copyright"):
                 (root / path).parent.mkdir(parents=True, exist_ok=True)
                 (root / path).touch()
@@ -55,6 +55,9 @@ class Distribution(unittest.TestCase):
                 package_game.package(root)
                 self.assertEqual(prepare.call_args.args[0][-1], "--prepare-navigation")
             self.assertTrue((game / "SDL3.dll").is_file())
+            self.assertTrue((game / "wasmtime.dll").is_file())
+            self.assertTrue((game / "wasmtime-LICENSE.txt").is_file())
+            self.assertTrue((game / "Templates/Simulation/providers/decision/rule.js").is_file())
             self.assertEqual((game / "assets/default-background.txt").read_text().strip(), "bothnia.convoy")
             # Inspect the live temporary tree before the launcher removes it.
             for mode in ("preview", "benchmark", "rescue"):

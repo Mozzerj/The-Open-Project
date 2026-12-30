@@ -95,17 +95,34 @@ struct Projectiles {
         return true;
     }
     template<class Resolve,class Intercept>
-    void tick(const Queries& queries,Resolve resolve,Intercept intercept,int shooter=0) {
+    void tick(const Queries& queries,Resolve resolve,Intercept intercept,int shooter=0,sim::SimulationBatches* providers=nullptr) {
+        bool custom=providers && providers->trajectoryVM;
+        size_t row=0;
+        if(custom){
+            auto& batch=providers->projectiles;
+            batch.clear();
+            for(auto& round:rounds)if(round.ticks){
+                auto q=definition(round.profile);
+                auto wind=q?assets().wind*q->wind:Vec{};
+                auto v=round.velocity;
+                batch.push_back({v.x,v.y,v.z,wind.x,wind.y,wind.z,q?q->drag:0.f,0});
+            }
+            if(!batch.empty())providers->integrate();
+        }
         for (auto& round:rounds) {
             if (!round.ticks) continue;
             auto q=definition(round.profile);
             Vec before=round.velocity;
-            if(q && q->drag){
+            if(custom){
+                auto& v=providers->projectiles[row++];
+                round.velocity={float(v[0]),float(v[1]),float(v[2])};
+            }else if(q && q->drag){
                 Vec relative=before-assets().wind*q->wind;
                 float drag=q->drag*.01f*infantry::length(relative);
-                round.velocity=before-relative*(drag/(1+drag));
+                auto dragLaw=responseCurve(sim::drag);
+                round.velocity=before-relative*(dragLaw?(*dragLaw)(drag):drag/(1+drag));
             }
-            round.velocity.y-=.0981f;
+            if(!custom)round.velocity.y-=.0981f;
             Vec delta=(before+round.velocity)*.005f;
             auto impact=[&]{return q?round.velocity*std::sqrt(q->projectileGrams/(12.f*q->pellets)):round.velocity;};
             float distance=std::sqrt(length2(delta.x,delta.z)+delta.y*delta.y);

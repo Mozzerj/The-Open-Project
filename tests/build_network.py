@@ -28,7 +28,7 @@ for target, file in [(check, "tests/participants.cpp"), (server, "src/range/serv
     sp.run([os.environ.get("CXX", "g++"), "-std=c++20", "-O1", "-pthread", "-Wall", "-Wextra",
             "-Wpedantic", "-Werror", "-DSTEAMNETWORKINGSOCKETS_STATIC_LINK", "-DTOP_NETWORK",
             "-isystem", source / "include", file, build / "vehicle.o", build / "model.o", build / "recast-1.6.0/libnavigation.a", build / "jolt-5.3.0/libJolt.a",
-            build / "mission_script.o", build / "quickjs-ng-0.19.0/libqjs.a",
+            build / "mission_script.o", build/"wasmtime-v52.0.1-x86_64-linux-c-api/lib/libwasmtime.so", "-Wl,-rpath,"+str(build/"wasmtime-v52.0.1-x86_64-linux-c-api/lib"), build / "quickjs-ng-0.19.0/libqjs.a",
             out / "src/libGameNetworkingSockets_s.a", "-lprotobuf", "-lcrypto", "-o", target],
            cwd=root, check=True)
 
@@ -39,9 +39,14 @@ with tempfile.TemporaryDirectory() as tmp:
     (work / "assets").symlink_to(root / "assets", target_is_directory=True)
     mod = work / "Mods" / "Trial"
     mod.mkdir(parents=True)
+    # Load the same public simulation provider in both processes. Keep native
+    # behaviour on the two baseline missions.
+    (mod / "weather.js").write_text("(a,n)=>{for(let i=0;i<n*8;i+=8)a[i+7]=1-a[i]}")
     (mod / "package.json").write_text(json.dumps({
         "id": "trial", "version": "1", "requires": {"core": "1"},
         "definitions": {
+            "snow_code": {"kind": "resource", "path":"weather.js"},
+            "partition": {"kind":"simulation_provider","contract":"snow","api":1,"program":"trial.snow_code"},
             "team": {"preset": "core.team", "member.00.id": 31, "member.01.id": 45},
             "weather": {"preset":"core.winter", "calendar_year":2028, "calendar_month":2, "calendar_day":29,
                         "weather_side":4, "initial_snow_mm":25},
@@ -55,7 +60,7 @@ with tempfile.TemporaryDirectory() as tmp:
             "session": {"preset": "core.grid", "world": "trial.yard", "roster": "trial.team", "network_slots": "31 45",
                         "network_visibility": "friendly", "player_handover": True, "snapshot_ticks": 4, "smoothing_ticks": 4, "environment":"trial.weather", "hours_per_second":1,
                         "provider.navigation":"core.foot_navigation", "nav_preload":"0 0",
-                        "campaign_offline_environment":True}
+                        "simulation.snow":"trial.partition","campaign_offline_environment":True}
         }
     }))
     def profile(name):
@@ -69,6 +74,18 @@ with tempfile.TemporaryDirectory() as tmp:
             try:
                 if not select.select([host.stdout], [], [], 30)[0] or b"ready" not in host.stdout.readline():
                     raise RuntimeError("Host could not start")
+                if mission == "trial.session":
+                    # Keep manifests identical while changing a single public program.
+                    code = mod / "weather.js"
+                    original = code.read_bytes()
+                    try:
+                        code.write_bytes(original + b"\n// edited")
+                        mismatch = sp.run([client, mission], cwd=work, env=profile("mismatch"), timeout=30)
+                        if mismatch.returncode != 1:
+                            raise RuntimeError("Server accepted changed simulation source")
+                        print("PASS mismatched simulation program refused")
+                    finally:
+                        code.write_bytes(original)
                 with sp.Popen([client, mission], cwd=work, env=profile("one"), stdout=sp.PIPE) as first:
                     other = sp.check_output([client, mission], cwd=work, env=profile("two"), timeout=30)
                     one = first.communicate(timeout=30)[0]

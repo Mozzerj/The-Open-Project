@@ -2,6 +2,7 @@
 // Legacy free functions borrow it for the current call. World owners retain the data.
 #pragma once
 #include <memory>
+#include "../engine/public/simulation.hpp"
 #include <utility>
 #include "../engine/runtime/session.hpp"
 
@@ -21,6 +22,7 @@ struct Bindings {
     Bindings()=default;
     Bindings(const Bindings&)=delete;
     std::shared_ptr<const content::PackageLock> packages;
+    std::shared_ptr<const sim::Plan> simulation;
     std::shared_ptr<const SessionAssets> assets;
     std::shared_ptr<const infantry::Human> person;
     std::shared_ptr<const VehicleSpec> chassis;
@@ -33,6 +35,9 @@ struct Bindings {
 };
 using Snapshot=std::shared_ptr<const Bindings>;
 inline thread_local Snapshot installed;
+inline const sim::Response* responseCurve(sim::Stage key,int actor=0){
+    return installed && installed->simulation ? installed->simulation->get(key,actor) : nullptr;
+}
 class BindingScope {
     Snapshot previous;
     bool changed;

@@ -31,7 +31,8 @@
   ],
   "templates": [
     "templates/NightSignals",
-    "templates/Outpost"
+    "templates/Outpost",
+    "templates/Simulation"
   ],
   "benchmark_mission": "bothnia.explore",
   "rescue_mission": "bothnia.flight",

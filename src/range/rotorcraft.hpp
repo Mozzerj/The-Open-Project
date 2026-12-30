@@ -88,7 +88,8 @@ AirLoads flightLoads(Truck& v,DriveInput input,const World& world,Trace trace){
     r.vortex+=(risk-r.vortex)*dt*2;
     float translation=1+.18f*saturate(1-r.inflow/std::max(hover,1.f));
     float axial=std::clamp(1-air.y*.038f,.35f,1.45f);
-    r.lift=base*r.collective*translation*axial*(1+a.effect*r.ground)*(1-a.vortex*r.vortex);
+    auto liftLaw=v.spec().curve(sim::lift);
+    r.lift=base*(liftLaw?(*liftLaw)(r.collective):r.collective*translation*axial)*(1+a.effect*r.ground)*(1-a.vortex*r.vortex);
     // The governor can only supply available shaft torque. The freewheel
     // lets descending airflow replenish energy when the drive falls behind.
     float induced=r.lift*(r.inflow*a.induced+std::max(0.f,air.y));
@@ -102,8 +103,9 @@ AirLoads flightLoads(Truck& v,DriveInput input,const World& world,Trace trace){
     v.rpm=r.speed*(30/pi);
     r.power=power>0?saturate(torque*nominal/power):0;
     float burn=0;
+    auto consumption=v.spec().curve(sim::fuel);
     for(auto& motor:a.engines)if(v.running && v.output(motor.slot)>0)
-        burn+=motor.idle+(motor.full-motor.idle)*r.power;
+        burn+=motor.idle+(motor.full-motor.idle)*(consumption?(*consumption)(r.power):r.power);
     v.fuel=std::max(0.,v.fuel-dt*(burn/3600+v.spec().leak*(1-v.function(2))));
     v.temperatureC+=((v.running?v.spec().operatingC:temp)-v.temperatureC)*dt/v.spec().thermalSeconds;
     // Stability augmentation commands the same bounded cyclic and tail as

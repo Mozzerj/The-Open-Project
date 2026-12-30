@@ -1,0 +1,52 @@
+{
+  "id": "simulation_example",
+  "version": "1",
+  "requires": {
+    "core": "1",
+    "sandbox": "1"
+  },
+  "definitions": {
+    "decision": {
+      "kind": "simulation_provider",
+      "api": 1,
+      "contract": "decision",
+      "program": "simulation_example.observe"
+    },
+    "drive": {
+      "kind": "simulation_provider",
+      "api": 1,
+      "contract": "drive",
+      "program": "simulation_example.pedal"
+    },
+    "observe": {
+      "kind": "resource",
+      "path": "providers/decision/rule.js"
+    },
+    "partition": {
+      "kind": "resource",
+      "path": "providers/snow/rule.js"
+    },
+    "pedal": {
+      "kind": "resource",
+      "path": "providers/drive/rule.js"
+    },
+    "pedals": {
+      "preset": "core.grid",
+      "name": "Progressive pedal",
+      "simulation.drive.type.core.utility": "simulation_example.drive"
+    },
+    "review": {
+      "preset": "sandbox.combat",
+      "name": "Provider study",
+      "simulation.decision": "simulation_example.decision",
+      "simulation.decision.actor.2": "native",
+      "simulation.snow": "simulation_example.snow"
+    },
+    "snow": {
+      "kind": "simulation_provider",
+      "api": 1,
+      "contract": "snow",
+      "program": "simulation_example.partition"
+    }
+  }
+}

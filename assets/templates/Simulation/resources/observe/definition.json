@@ -1,0 +1,5 @@
+{
+  "id": "observe",
+  "kind": "resource",
+  "path": "providers/decision/rule.js"
+}

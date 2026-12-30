@@ -19,7 +19,7 @@ folder, including a copy outside the checkout. No ID, folder name or publisher u
 | `assets/maps/bothnia/`, `assets/maps/skarv/`, `assets/maps/fjell/` | Meridia, Skarv and Fjell terrain recipes, worlds and local content |
 | `assets/maps/sandbox/` | A flat world and exercises, without a terrain bake |
 | `assets/studies/` | Body and head comparison packages |
-| `assets/templates/` | Outpost and NightSignals, examples built with the public tools |
+| `assets/templates/` | Outpost, NightSignals and Simulation, examples built with the public tools |
 | `assets/local/<your_package>/` | Suggested working location for an independent package. Unlisted work stays outside the release. |
 
 The installed game reads `assets/package.json`, `assets/Packages/<folder>/package.json`
@@ -172,6 +172,98 @@ suppliers of effective links, their preset ancestry and declared dependencies.
 Changing a selected package changes its identity even if only one record is used.
 A mod using `core.ball` still declares `core`. The resolver adds ammunition.
 Use the full folder picker when editing a split collection in Creator.
+
+## Replace simulation calculations
+
+Use the [Simulation template](../assets/templates/Simulation) as a local mod. In a
+release copy Templates/Simulation to Mods/Simulation and refresh Content. The
+observation study changes one AI's decisions. The pedal study gives the utility
+vehicle a progressive throttle. Other missions keep their normal behaviour.
+
+1. Create a resource with a relative path to a .js function expression or a
+   portable .wasm module. Keep the editable source alongside the resource.
+2. Add a record of kind `simulation_provider` with `api` set to 1, `contract`
+   set to a stage below and `program` set to the resource ID.
+3. Choose a mission preset in Creator and enter the provider ID in its simulation
+   field. Empty fields inherit. Use `native` to restore the built-in calculation.
+   Declare every external package used by the mission.
+4. For individual exceptions edit the definition file. For example,
+   `"simulation.decision.actor.2":"native"` uses the authored actor ID.
+   For vehicles the placement wins over the type, which wins over the
+   mission default. Use `simulation.drive.type.core.utility` or
+   `simulation.drive.vehicle.primary` for the single vehicle slot. For fleets
+   the suffix is the name from `vehicle.<name>.definition`.
+
+A replacement owns the indicated calculation. The engine retains world access,
+validations and execution. Select several stages together to change a system.
+The current API does not expose an arbitrary world object, replacement physics
+backend, fixed-wing solver or a native plug-in loader.
+
+### API 1
+
+A JavaScript file contains one synchronous function expression taking a
+Float64Array and row count. Modify the supplied array in place and return
+nothing. No imports, mission object or promises. A Wasm module exports
+`memory` and `update(i32)` with no return. The argument is the row count.
+Reserve memory from byte zero for up to 1,024 rows of eight little-endian doubles.
+Keep your stack and constants clear of that area. No imported functions or WASI.
+Leave at least 64 KiB for the buffer. Supply a regular portable module. The engine
+does not accept precompiled machine code. No player tools are required.
+
+For sampled contracts write one result to cell 7 of each row. Cell 0 is the
+input, sampled at 257 evenly spaced points from 0 to 1. Other cells are reserved.
+The game interpolates adjacent values and clamps inputs at the endpoints.
+Use these for smooth response curves. The evaluator is discarded after loading.
+In this example half pedal produces one quarter throttle.
+
+```js
+(data, count) => {
+    for (let i = 0; i < count * 8; i += 8)
+        data[i + 7] = data[i] * data[i];
+}
+```
+
+| Contract | Cell 0 | Cell 7 | Override scope |
+|---|---|---|---|
+| sight, hearing | Signal after physical checks | Evidence strength 0–1 | Mission, actor |
+| travel | Ground drag | Added traversal cost 0–8 | Mission |
+| snow | Temperature relative to freezing, −10 to +10 °C | Snow fraction 0–1 | Mission |
+| bleeding | Positive loss rate | Loss per second 0–4 | Mission |
+| exertion | Activity | Effective activity 0–1 | Mission |
+| recoil | Aim fraction | Base kick 0–0.1 radians | Mission |
+| drag | Relative speed × drag coefficient × 0.01 | Velocity fraction removed 0–1 | Mission |
+| drive | Positive pedal | Throttle 0–1 | Mission, type, placement |
+| lift | Collective | Rotor lift factor 0–2, replacing collective, translation and axial response | Mission, type, placement |
+| damage | Positive component loss after resistance or unzoned load | Applied loss 0–4 | Mission, type, placement |
+| repair | Completed service fraction | Work rate multiplier 0–4 | Mission, type, placement |
+| winch | Tension divided by rated pull | Reel rate multiplier 0–2 | Mission, type, placement |
+| fuel | Ground engine demand or rotor power fraction | Interpolation factor from idle to full use 0–4 | Mission, type, placement |
+
+Two live contracts use the same row layout. Write every requested output.
+Validation runs a probe before play. A bad result stops the affected run and
+reports an error. Remove the faulty change and reload a compatible checkpoint.
+
+- `decision` works at mission and actor scope. Inputs in cells 0–5 are actor ID,
+  tick, known contact count, strongest belief, stress and loaded flag. Cell 6 is
+  one persistent number per actor, initially zero, bounded to ±1 billion. Cell 7
+  selects duty (0), observe (1), investigate (2), protect (3), reload (4) or
+  engage (5). Return duty for the all-zero probe. The engine retains contact
+  ranking, order precedence, safety, permissions, movement and valid-action checks.
+  Explicit mission requests take precedence. Only due AI need decisions.
+- `trajectory` controls the mission's projectile velocity integration. Input
+  cells 0–2 contain velocity in m/s, 3–5 the effective wind and 6 the drag
+  coefficient. Write updated velocity to cells 0–2 for one 0.01 s tick and
+  mark cell 7 with 1. Include gravity if desired. Maximum speed is 10,000 m/s.
+  The engine integrates the mean velocity and traces contacts. Selecting both
+  a custom drag curve and a custom trajectory is invalid.
+
+Use only explicit state. JS globals and Wasm memory are scratch and are recreated
+on load. Neither is checkpointed. Provider bytes and sampled results contribute
+to save and network compatibility. Keep algorithms deterministic. The source
+limit is 64 KiB per provider and 1 MiB per mission, with at most 64 providers.
+JS has a 4 MiB heap limit per runtime and a 10 ms interrupt watchdog per batch.
+Wasm has a 1 MiB linear memory limit and a fuel budget. These guardrails do
+not guarantee frame rate or bound all native compilation and host memory.
 
 ## Select systems for a mission
 

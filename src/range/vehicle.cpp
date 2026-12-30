@@ -1010,7 +1010,9 @@ struct RigidWorld {
             c.tension=std::abs(distance->GetTotalLambdaPosition())*collisionSteps/tickSeconds;
             if(c.tension>limit) {rig.disconnect();c={};continue;}
             if(c.reeling && c.tension<p.pull && c.length>.25f) {
-                c.length=std::max(.25f,c.length-p.speed*tickSeconds);
+                auto reel=v.spec().curve(sim::winch);
+                float speed=reel?p.speed*(*reel)(c.tension/p.pull):p.speed;
+                c.length=std::max(.25f,c.length-speed*tickSeconds);
                 system.GetBodyInterface().ActivateBody(first->GetID());
                 if(c.target) system.GetBodyInterface().ActivateBody(second->GetID());
             }
@@ -1170,6 +1172,7 @@ static void controls(const World& w,Truck& v,DriveInput& in) {
             if(in.reverse) in.throttle=1;
         }
     } else v.reversing=0;
+    if(auto throttle=v.spec().curve(sim::drive); throttle && in.throttle>0)in.throttle=(*throttle)(in.throttle);
     if(in.ignition) { if(v.running) v.running=false; else v.startEngine(); }
     if(v.speed()<.6f) {
         if(in.shift) v.direction=v.direction==-1 ? 1 : v.direction-1;
@@ -1188,8 +1191,10 @@ static void consume(Truck& v,const DriveInput& in) {
     if(v.running && engine.damage.cooling>=0)
         target+=(engine.operatingC-engine.ambientC)*(1-v.function(engine.damage.cooling))*saturate(in.throttle);
     v.temperatureC+=(target-v.temperatureC)*(1-std::exp(-tickSeconds/engine.thermalSeconds));
+    auto consumption=engine.curve(sim::fuel);
+    float demand=saturate(in.throttle)*saturate(v.rpm/engine.maxRpm);
     float burn=v.running ? (engine.idleLph+(engine.loadedLph-engine.idleLph)*
-        saturate(in.throttle)*saturate(v.rpm/engine.maxRpm))/3600.f : 0;
+        (consumption?(*consumption)(demand):demand))/3600.f : 0;
     v.fuel=std::max(0.,v.fuel-tickSeconds*(burn+engine.leak*(1-v.condition[2])));
 }
 void VehiclePhysics::couple(size_t child,int parent) {

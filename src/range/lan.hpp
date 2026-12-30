@@ -20,6 +20,7 @@ inline unsigned fingerprint(const data::Library& library,const data::Mission& mi
     add("top-lan-17");
     add("ray-spring-1");
     add(mission.id);
+    if(mission.simulation)add("simulation1-"+std::to_string(mission.simulation->fingerprint));
     if(mission.paths.surveyRevision) add(std::to_string(mission.paths.surveyRevision));
     add(std::to_string(library.networkProfile?*library.networkProfile:library.catalog.profileHash()));
     if(auto p=mission.script) {

@@ -813,6 +813,7 @@ const providerKinds={weather:"environment",deformation:"",surfaces:"surfaces",me
   volumetrics:"volume_profile",effects:"effects",audio:"audio",character:"character",roster:"roster",
   loadout:"loadout",interface:"interface",script:"resource"};
 const switches={deformation:["disabled","physical"],vehicle_damage:["disabled","components","threshold"],towing:["disabled","enabled"]};
+const simulationStages=["decision","sight","hearing","travel","snow","bleeding","exertion","recoil","drag","drive","lift","damage","repair","winch","fuel","trajectory"];
 const optionalProviders=new Set(["loadout","weather","perception","decisions","navigation","volumetrics","script"]);
 let sourcePackage,presets,links,namespace;
 const local=id=>{
@@ -855,6 +856,7 @@ function blank(key=$("preset").value){
   if(base.kind==="mission") {
     base.mode_name??="";base.mode_description??="";
     for(const key of Object.keys(providerKinds))base["provider."+key]??="";
+    for(const key of simulationStages)base["simulation."+key]??="";
   }
   if(base.kind==="world") base.map_name??="";
   edit={...base}; active="";
@@ -888,7 +890,10 @@ function render(){
     const label=document.createElement("label");
     label.textContent=name.replaceAll("_"," ");
     let input=document.createElement("input");
-    if(k.startsWith("provider.")){
+    if(k.startsWith("simulation.")){
+      input.placeholder="Inherit, native or package.id";
+      label.textContent="Simulation / "+name.slice(11);
+    }else if(k.startsWith("provider.")){
       const key=k.slice(9);
       if(switches[key]){
         input=document.createElement("select");
@@ -978,6 +983,10 @@ function build(){
   const entry={preset:namespace+key,name};
   for(const [k,v] of Object.entries(edit)){
     if(typeof v==="number") assert(Number.isFinite(v),"Check "+k);
+    if(k.startsWith("simulation.")){
+      if(!v)continue;
+      assert(v==="native"||/^[a-z0-9_-]+\.[a-z0-9_.-]+$/.test(v),"Expected native or package.id for "+k);
+    }
     if(k.startsWith("provider.")){
       if(!v)continue;
       const key=k.slice(9);
@@ -1065,7 +1074,7 @@ function build(){
     else mission[kind]=ref;
   }
   const requires={[sourcePackage.id]:sourcePackage.version};
-  for(const [key,value] of Object.entries(entry))if(key.startsWith("provider.")&&value.includes(".")){
+  for(const [key,value] of Object.entries(entry))if((key.startsWith("provider.")||key.startsWith("simulation."))&&value.includes(".")){
     const owner=value.split(".")[0];
     if(owner!==ns)requires[owner]??=dependencies[owner]?.version||"*";
   }

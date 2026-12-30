@@ -76,6 +76,8 @@ def package(root):
         with zipfile.ZipFile(root / "third_party/recast-1.6.0.zip") as recast:
             (folder / "recast-LICENSE.txt").write_bytes(recast.read("License.txt"))
         shutil.copyfile(root / "third_party/quickjs-LICENSE.txt", folder / "quickjs-LICENSE.txt")
+        shutil.copyfile(build / "wasmtime.dll", folder / "wasmtime.dll")
+        shutil.copyfile(build / "wasmtime-v52.0.1-x86_64-windows-c-api/LICENSE", folder / "wasmtime-LICENSE.txt")
         deps = build / "lan/x64-windows"
         if not (deps / "bin/GameNetworkingSockets.dll").is_file():
             raise FileNotFoundError("Missing GameNetworkingSockets runtime. Run Build.bat.")

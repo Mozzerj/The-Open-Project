@@ -156,7 +156,8 @@ struct Rifle {
         if (trigger && !kit.chamber()) ++emptyClicks;
         if (trigger && kit.chamber()) {
             const auto& weapon=kit.info(kit.primary());
-            p.kick+=weapon.recoilScale*(.024f-.010f*p.aim)*kit.recoil(kit.primary(),limits.hands()==2)
+            auto kick=responseCurve(sim::recoil);
+            p.kick+=weapon.recoilScale*(kick?(*kick)(p.aim):(.024f-.010f*p.aim))*kit.recoil(kit.primary(),limits.hands()==2)
                     *(1+limits.instability(p.supported));
             auto ammo=kit.appearance(kit.chamber());
             auto token=kit.chamber();

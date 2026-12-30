@@ -72,6 +72,8 @@ enum class VehicleType { direct,walk,utility4x4=direct,btr80=walk };
 enum class Station { driver,commander,gunner,passenger };
 using Loads=std::vector<float>;
 struct VehicleSpec {
+    std::shared_ptr<const sim::Set> responses;
+    const sim::Response* curve(sim::Stage key) const {return responses?(*responses)[key].get():nullptr;}
     std::shared_ptr<const Rotorcraft> aircraft;
     DamageProfile damage;
     ServiceProfile service;
@@ -328,13 +330,16 @@ struct Truck {
         const auto& profile=spec().damage;
         if(profile.mode==DamageMode::disabled || !(load>0) || missing(i)) return 0;
         if(profile.mode==DamageMode::threshold) i=0;
+        auto law=spec().curve(sim::damage);
         if(sections.empty()) {
+            if(law)load=(*law)(load);
             condition.at(i)=saturate(condition.at(i)-load);
             return load;
         }
         const auto& z=profile.zones.at(i);
         auto& state=sections.at(i);
         float loss=std::max(0.f,load-z.armour)/z.resistance;
+        if(law && loss>0)loss=(*law)(loss);
         if(!loss) return 0;
         condition[i]=saturate(condition[i]-loss);
         state.dent=std::min(profile.dent,state.dent+profile.dent*loss);

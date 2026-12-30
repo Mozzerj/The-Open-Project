@@ -45,7 +45,7 @@ template<class State> void observe(State& state,const World& world,const Sight& 
         auto& vitals=a.patient(body.host)->vitals;
         auto user=state.participants.find(a.placement(i).id);
         Sample s;
-        s.key=body.host;s.team=plan.teams[i];s.group=plan.groups[i];
+        s.identity=int(plan.ids[i]);s.key=body.host;s.team=plan.teams[i];s.group=plan.groups[i];
         s.vehicle=motion.vehicleHost;s.awake=vitals.awake();
         s.human=user!=state.participants.end() && user->second.connected;
         s.eye=body.joints.head.o;s.axis=motion.gaze();s.chest=body.joints.chest.o;

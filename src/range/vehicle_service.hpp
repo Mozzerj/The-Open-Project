@@ -192,7 +192,8 @@ inline void advanceWork(VehiclePhysics& fleet,Truck& v,Inventory& kit,const Char
         j.actor=0;
         return;
     }
-    j.elapsed+=.01f;
+    auto speed=v.spec().curve(sim::repair);
+    j.elapsed+=speed?.01f*(*speed)(j.elapsed/j.duration):.01f;
     if(j.elapsed>=j.duration) completeWork(fleet,v,kit,access);
 }
 }

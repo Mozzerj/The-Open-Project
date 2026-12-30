@@ -32,6 +32,7 @@ inline std::string resource(const Catalog& c,const Record& r,const std::string& 
           (directory ? fs::is_directory(target) : fs::is_regular_file(target)),asset.id+" invalid resource");
     return target.string()+(directory?"/":"");
 }
+#include "../engine/public/simulation_content.inc"
 // Resolve paths at the defining package, including inherited model fields.
 inline std::string modelPath(const Catalog& c,const Record& r) {
     auto id=r.require("model");
@@ -1231,6 +1232,7 @@ inline void wardrobe(const Catalog& c,const Record& mission,SessionAssets& paths
     }
 }
 struct Mission {
+    std::shared_ptr<const sim::Plan> simulation;
     std::shared_ptr<const PackageLock> lock;
     CampaignProfile campaign;
     bool campaignSlots{};
@@ -1691,11 +1693,14 @@ struct Mission {
         // The legacy single spawn and repeatable entries use the same compiler.
         std::map<std::string,int> placed;
         std::set<int> occupied;
+        SimulationCompiler kernels(c,mission);
+        simulation=kernels.plan;
         auto place=[&](std::string field,std::string prefix) {
             check(fleet.size()<64,w.id+" too many vehicles");
             auto& v=c.link(w,field,"vehicle");
             auto& art=fleet.empty()?paths:paths.fleet.emplace_back();
             auto spec=std::make_shared<VehicleSpec>(vehicle(v,v.get("entry")=="walk",&art,&mission));
+            kernels.vehicle(*spec,v.id,field=="vehicle"?"primary":field.substr(8,field.size()-19));
             check(!spec->aircraft || (!campaignSlots && mission.get("network_slots").empty()),
                   id+" aircraft currently require local, non-campaign missions");
             if(!policy.empty()) spec->damage.mode=policy=="disabled" ? DamageMode::disabled :
@@ -1727,6 +1732,7 @@ struct Mission {
         for(auto& [field,value]:w.values)
             if(field.starts_with("vehicle.") && field.ends_with(".definition"))
                 place(field,field.substr(0,field.size()-10));
+        kernels.finish(people.cast,paths.perception.decisions.enabled());
         hasVehicle=!fleet.empty();
         if(hasVehicle) {
             chassis=*fleet.front().config;
@@ -1793,6 +1799,7 @@ struct Mission {
         p.lock="M08.4/"+id+"/"+world+"/"+std::to_string(paths.surveyRevision)+(network?"/host":"/solo");
         for(auto& package:lock->order)
             p.lock+="/"+package.id+"@"+package.version+"#"+std::to_string(package.content);
+        if(simulation)p.lock+="/simulation1-"+std::to_string(simulation->fingerprint);
         if(script) {
             auto program=std::make_shared<MissionProgram>(*script);
             program->campaign=true;
@@ -1884,6 +1891,7 @@ struct Mission {
         files->volume.prepare();
         if(range>0) files->landscapeRange=range;
         next->packages=lock;
+        next->simulation=simulation;
         next->assets=files;
         next->person=std::make_shared<infantry::Human>(people.human);
         auto care=std::make_shared<Treatments>();
@@ -2028,6 +2036,10 @@ struct Library {
             systems[cap.label]=value;
         }
         if(entry.vehicle.empty()) systems["Vehicle damage"]=systems["Towing"]="disabled";
+        for(auto& [field,value]:r.values) if(field.starts_with("simulation.")){
+            simulationStage(catalog,r,field);
+            systems["Simulation / "+field.substr(11)]=value;
+        }
         listings.emplace(r.id,std::move(entry));
     }
     void compile(bool visuals,const std::string& online,const std::string& selected) {
@@ -2089,7 +2101,7 @@ struct Library {
                        kind=="flame_profile" || kind=="heat_profile" || kind=="spread_profile" ||
                        kind=="air_source" || kind=="impact_material" || kind=="emitter" || kind=="flare_launch" || kind=="effects" || kind=="audio" || kind=="interface" || kind=="character" || kind=="skeleton" || kind=="roster" || kind=="faction" ||
                        kind=="controls" || kind=="medical" || kind=="animation" || kind=="resource" || kind=="item" || kind=="ammunition" || kind=="world" ||
-                       kind=="loadout" || kind=="vegetation" || kind=="habitat",id+" unknown kind "+kind);
+                       kind=="simulation_provider" || kind=="loadout" || kind=="vegetation" || kind=="habitat",id+" unknown kind "+kind);
         }
         check(!missions.empty() || backgrounds.contains(selected),"No playable missions "+selected);
     }

@@ -3,6 +3,7 @@
 // owning cells. SoilMap supplies the common physical material vocabulary.
 #pragma once
 #include "soil_map.hpp"
+#include "bindings.hpp"
 #include <chrono>
 #include <bit>
 #include <span>
@@ -179,6 +180,7 @@ struct Weather {
             float noon=float(std::fmod(m.clock.hour+t,24.)-12);
             if(std::abs(noon)<span*.5f) solar=m.solarMelt*std::cos(noon*std::numbers::pi_v<float>/span);
         }
+        auto partition=responseCurve(sim::snow);
         Budget budget;
         std::vector<float> runoff(cells.size()),drifts(cells.size());
         auto take=[](float& store,float demand) {
@@ -193,7 +195,7 @@ struct Weather {
             float temp=a.temperature-m.freezingPoint;
             float fall=a.precip*dt;
             budget.input+=fall;
-            float snow=fall*std::clamp(.5f-.5f*temp,0.f,1.f);
+            float snow=fall*(partition?(*partition)(.5f+temp*.05f):std::clamp(.5f-.5f*temp,0.f,1.f));
             float rain=fall-snow;
             w.canopy+=take(rain,m.interception*r.canopy-w.canopy);
             float drying=m.evaporation*dt*(1-a.cloud)*std::clamp((temp+3)/15,0.f,2.f);

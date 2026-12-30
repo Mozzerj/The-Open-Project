@@ -100,7 +100,8 @@ struct Physiology {
     // Range simulation runs at 100 Hz. Wake only after sustained improvement.
     void tick(float activity=0) {
         if(life==Life::dead) return;
-        blood=saturate(blood-bleeding*.01f);
+        auto loss=responseCurve(sim::bleeding);
+        blood=saturate(blood-(loss && bleeding>0?(*loss)(bleeding):bleeding)*.01f);
         pain=std::max(0.f,pain-.00035f);
         trauma=std::max(0.f,trauma-.0006f);
         assess();
@@ -108,6 +109,7 @@ struct Physiology {
         // well below its onset to avoid alternating sprint/walk ticks.
         float delivery=circulation*breathing;
         float strain=(1-delivery)+pain*.5f;
+        if(auto effort=responseCurve(sim::exertion))activity=(*effort)(activity);
         exertion=saturate(exertion+(awake() ? activity : 0)*strain*.006f-.00085f);
         if(exertion>.84f) winded=true;
         if(exertion<.45f) winded=false;

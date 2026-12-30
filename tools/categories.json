@@ -1,4 +1,5 @@
 {
+  "simulation_provider": "providers",
   "air_source": "air_sources",
   "ammunition": "ammunition",
   "animation": "animations",

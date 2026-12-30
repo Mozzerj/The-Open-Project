@@ -366,6 +366,12 @@ struct StateArchive {
     }
     void state(RangeState& s,const World& w) {
         BindingScope scope(w.definitions());
+        if(installed && installed->simulation && (!installed->simulation->decisions.empty() || !installed->simulation->flight.id.empty())){
+            if(reading)s.startProviders();
+            requireSave(s.providers && s.providers->fault.empty(),"Failed simulation provider cannot be saved");
+            same(unsigned(0x50303301));
+            for(auto& value:s.providers->memory){field(value);requireSave(std::abs(value)<=1e9);}
+        }
         auto& c=s.contacts;
         fields(c.tick,c.first,c.resets,s.nextOrder,s.drillStep,s.score);
         list(c.entries,Contacts::limit);

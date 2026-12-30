@@ -23,7 +23,8 @@ inline int surface(const World& w,Vec v,const Profile& p,float& cost){
         materials()[int(layers.exposed=area.material(v.x,v.z))];
     int type=int(layers.snow>=60?SurfaceType::snow:layers.exposed);
     if(mat.depth>p.depth)return -1;
-    cost=p.costs[type]+mat.drag*p.drag;
+    auto rule=responseCurve(sim::travel);
+    cost=p.costs[type]+(rule?(*rule)(mat.drag):mat.drag*p.drag);
     if(area.map && p.road!=1 && area.map->routes.at(v.x+area.map->originX,v.z+area.map->originZ).column>=0)
         cost*=p.road;
     return type;

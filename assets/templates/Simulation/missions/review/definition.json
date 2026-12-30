@@ -1,0 +1,8 @@
+{
+  "id": "review",
+  "preset": "sandbox.combat",
+  "name": "Provider study",
+  "simulation.decision": "simulation_example.decision",
+  "simulation.decision.actor.2": "native",
+  "simulation.snow": "simulation_example.snow"
+}

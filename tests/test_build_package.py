@@ -68,7 +68,7 @@ class PackageBuild(unittest.TestCase):
             "interface": 2,
             "sides": 4,
             "structures": 10,
-            "scenarios": 6
+            "simulation_example": 8, "scenarios": 6
         })
         # Unlisted local projects may exist under assets and must stay private.
         profile = json.loads((ASSETS / "collection.json").read_bytes())

@@ -1,5 +1,13 @@
 # Portable player and content creator
 
+## Simulation providers
+
+Choose a mission in Creator to set simulation defaults. The [API 1 guide](CONTENT_STANDARD.md#replace-simulation-calculations)
+describes per-actor and vehicle exceptions, typed batches and limits. Copy the
+Simulation template into Mods to try the observation and pedal examples.
+The player includes both runtimes. Only advanced authors compiling WebAssembly
+need an external compiler.
+
 ## Play
 
 Extract the entire ZIP to a writable folder on Windows x64 with a Vulkan 1.3

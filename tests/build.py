@@ -26,11 +26,11 @@ def build(name, source, *libraries):
     target = out / (name + (".exe" if windows else ""))
     libraries += (out / "recast-1.6.0" / ("navigation.lib" if windows else "libnavigation.a"),)
     libraries += (out / ("model.obj" if windows else "model.o"),)
-    if name in ("rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
+    if name in ("content","weather","track","ground","regions","participants","providers", "rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
-            libraries += (out/"mission_script.o", out/"quickjs-ng-0.19.0/libqjs.a", out/"vehicle.o", out/"jolt-5.3.0/libJolt.a")
+            libraries += (out/"mission_script.o", out/"wasmtime-v52.0.1-x86_64-linux-c-api/lib/libwasmtime.so", "-Wl,-rpath,"+str(out/"wasmtime-v52.0.1-x86_64-linux-c-api/lib"), out/"quickjs-ng-0.19.0/libqjs.a", out/"vehicle.o", out/"jolt-5.3.0/libJolt.a")
     if windows:
         run("cl", "/nologo", "/std:c++20", "/EHsc", "/O2", "/W4", source,
             f"/Fo{out / name}.obj", f"/Fe{target}", "Psapi.lib", *libraries)
@@ -91,6 +91,7 @@ if __name__ == "__main__":
                 "-Wall", "-Wextra", "-Wpedantic", "-Werror", "-isystem", out/"jolt-5.3.0",
                 "-c", "src/range/vehicle.cpp", "-o", out/"vehicle.o")
         if args.m08:
+            run(build("providers","tests/acceptance/providers.cpp"))
             run(build("components","tests/acceptance/components.cpp"))
             run(build("damage","tests/acceptance/damage.cpp"))
             run(build("service","tests/acceptance/service.cpp"))

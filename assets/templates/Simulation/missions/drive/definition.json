@@ -1,0 +1,6 @@
+{
+  "id": "pedals",
+  "preset": "core.grid",
+  "name": "Progressive pedal",
+  "simulation.drive.type.core.utility": "simulation_example.drive"
+}

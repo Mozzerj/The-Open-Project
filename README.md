@@ -8,6 +8,10 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 Official assets are working examples of the [public format](docs/CONTENT_STANDARD.md).
 Edit the same files and run the same [builder](tools/build_package.py) as a mod author.
+[Replace simulation calculations](docs/CONTENT_STANDARD.md#replace-simulation-calculations)
+with JavaScript or WebAssembly using the [Simulation template](assets/templates/Simulation).
+The first source build downloads a verified Wasmtime 52.0.1 C SDK into the build cache.
+
 Start with [ball ammunition](assets/Packages/ammunition/ammunition/ball/definition.json), [the rifle](assets/Packages/arms/weapons/rifle/definition.json),
 [H-45](assets/Packages/aviation/vehicles/h45/definition.json), [Skarv](assets/maps/skarv) or
 [Outpost](assets/templates/Outpost). The [collection](assets/collection.json)

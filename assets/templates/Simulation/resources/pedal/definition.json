@@ -1,0 +1,5 @@
+{
+  "id": "pedal",
+  "kind": "resource",
+  "path": "providers/drive/rule.js"
+}

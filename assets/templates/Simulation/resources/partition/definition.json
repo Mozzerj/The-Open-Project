@@ -1,0 +1,5 @@
+{
+  "id": "partition",
+  "kind": "resource",
+  "path": "providers/snow/rule.js"
+}

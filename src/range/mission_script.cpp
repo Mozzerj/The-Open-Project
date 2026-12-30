@@ -640,3 +640,5 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     commands=flags;
 }
 }
+
+#include "../engine/public/simulation_runtime.inc"

@@ -124,10 +124,12 @@ A helicopter can route engine power through a transmission to rotors. Authors tu
 
 ### 4.4 Systems and programming
 
+**P03 · 30 December 2026.** Keep built-in simulation kernels in C++ and expose bounded replacement stages through the [public simulation contract](CONTENT_STANDARD.md#replace-simulation-calculations). Select the mission default, then applicable type and entity overrides. Permit whole calculations and narrower responses. Keep authority, physical validation and publishing in the engine. Only one implementation owns a calculation. Batch recurring work and compile stable responses once. Preserve explicit state and pin compatible inputs. A failed replacement must stop with a diagnostic. Never silently switch an active simulation to a different provider.
+
 - Validate the complete declared API of each provider, including types, results and required behaviour. Test behaviour against shared examples. Reject missing or incompatible contracts with the exact reason. Expose clear errors when a requested capability is disabled.
 - Expose ordered events before actions, permitted changes during validation and results afterwards. Authority decides the outcome. Declare server-only, shared and client responsibilities and validate replicated and persistent fields.
 - Prefer events, scheduled updates, dirty data and on-demand work. Reserve fixed ticks for continuous simulation. Keep background and rendering jobs separate. Avoid a script callback per object per frame.
-- Use embedded JavaScript for accessible mission logic with no player installation of Java, Node or a compiler. Keep intensive work in shared C++ systems. Benchmark the current QuickJS-NG path before finalising the runtime. WebAssembly remains a possible advanced option. Restrict scripts to authorised APIs and resource budgets. Downloaded packages cannot load arbitrary native code.
+- Use embedded JavaScript for accessible mission logic with no player installation of Java, Node or a compiler. Keep intensive work in shared C++ systems. Benchmark the current QuickJS-NG path before finalising the runtime. Wasmtime is the advanced API 1 simulation runtime. Keep portable Wasm separate from the mission script runtime. Restrict scripts to authorised APIs and resource budgets. Downloaded packages cannot load arbitrary native code.
 - Use external code editors with in-game inspection and debugging. Reload validated edits in local preview only, retaining the previous working version on failure. Lock live multiplayer.
 
 ### 4.5 Missions

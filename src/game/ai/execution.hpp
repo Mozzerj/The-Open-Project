@@ -42,6 +42,40 @@ template<class State> void execute(State& state,const World& world,const Sight& 
     merged.reserve(previous+roster.size());
     roster.lookup.build(merged,view.bodies);
     auto index=[&](size_t i){return previous<2?size_t(0):roster.lookup.rows.values[i];};
+    // Gather only due, capable AI. Resolve every batch before writing choices.
+    auto* providers=state.providers && !state.providers->batches.empty()?state.providers.get():nullptr;
+    if(providers){
+        providers->clear();
+        for(size_t i=0;i<roster.size();++i){
+            auto& d=data.choices[i];
+            if(!providers->assignment[i] || d.next>now || d.paused || d.requested>=0)continue;
+            auto& policy=plan.decisions.profiles[d.policy];
+            if(policy.control==Mode::passive)continue;
+            auto& body=view.bodies[i];
+            auto it=state.participants.find(plan.ids[i]);
+            if(it!=state.participants.end() && it->second.connected)continue;
+            auto order=roster.lookup.find(std::span<const infantry::MotionOrder>(merged).first(previous),body.handle);
+            if(order && (index(body.handle.slot)<external || policy.control==Mode::strict || !policy.interrupt))continue;
+            auto motion=roster.motion(body.host);
+            if(motion.aboard() || motion.occupied() || motion.crossing.active() || motion.rescuing || motion.riding)continue;
+            auto& vitals=roster.patient(body.host)->vitals;
+            if(!vitals.awake() || roster.placement(i).role==infantry::Role::casualty)continue;
+            const auto& mind=data.minds[i];
+            float belief=0;
+            int known=0;
+            for(auto& raw:mind.contacts){
+                auto c=Knowledge::aged(raw,plan.presets[mind.policy],now);
+                if(c.stage && c.belief>0 && c.team!=plan.teams[i] && c.team<=2){
+                    ++known;belief=std::max(belief,c.belief);
+                }
+            }
+            Inventory::Scope wearer(state.inventory,body.host);
+            bool loaded=body.kit.rifle>=0 && state.inventory.hasRifle() && state.inventory.chamber();
+            providers->push(i,{double(plan.ids[i]),double(now),double(known),belief,d.stress,
+                double(loaded),0,-1});
+        }
+        providers->run();
+    }
     for(size_t i=0;i<roster.size();++i){
         auto& d=data.choices[i];
         auto& b=plan.decisions.profiles[d.policy];
@@ -71,7 +105,7 @@ template<class State> void execute(State& state,const World& world,const Sight& 
             bool loading=actor && (actor->weapon.loading || actor->weapon.cycling);
             Self self{m.camera(),id,plan.teams[i],armed,loaded,
                 armed && !loaded && (kit.loaded() || kit.replacement()>=0),loading,bool(incoming),injury};
-            choose(d,b,mind,plan.presets[mind.policy],self,now);
+            choose(d,b,mind,plan.presets[mind.policy],self,now,providers?providers->result[i]:-1);
         }
         Input cmd;
         if(d.task==Task::duty){

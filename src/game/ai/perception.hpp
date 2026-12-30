@@ -14,6 +14,7 @@ struct Sample {
     float hearingGain=1;
     float motion{},height=1.7f,condition=1,zoom=1,contrast=1;
     bool awake=true,radio{},human{};
+    int identity{};
 };
 struct Event {Vec position;Cue cue;int owner;float gain;};
 struct Stats {unsigned candidates{},rays{},observers{},heard{},overdue{},deferred{},evictions{};};
@@ -133,7 +134,8 @@ struct Perception {
         float foliage=vegetation(s.eye,target.chest,p.foliage);
         visibility*=foliage*target.contrast*(1+p.motion*target.motion);
         float signal=saturate(visibility*(1-dist/limit));
-        float value=p.response(0,signal);
+        auto rule=responseCurve(sim::sight,s.identity);
+        float value=rule?(*rule)(signal):p.response(0,signal);
         if(!data.samples.empty() && signal>0){
             float radius=(1-value)*dist*p.error;
             sample(i,{0,target.chest+offset(i,data.now,radius*.5f),value,radius,data.now,
@@ -165,7 +167,8 @@ struct Perception {
         if(muffled)r*=p.wall;
         if(distance>=r)return;
         float signal=1-distance/r;
-        float strength=p.response(1,signal);
+        auto rule=responseCurve(sim::hearing,s.identity);
+        float strength=rule?(*rule)(signal):p.response(1,signal);
         float error=std::max(1.f,distance*p.error*(muffled?2:1));
         Vec estimate=e.position+offset(i,data.now,error*.75f);
         Contact c{0,1,0,s.key,Source::noise,estimate,data.now,-1,strength*.6f,error,int(e.cue)};
