@@ -3,10 +3,9 @@
 ## Flight Test
 
 - [x] [FW01 ground check](results/fw01.md) · Load the F-16C on Fjell, taxi, brake, settle and present measured results.
-- [ ] Review the brake footage before flight. Check Windows Vulkan and minimum PC performance.
-- [ ] [Flight plan](architecture/FW01.md) · Validate the runway entry, intact flight,
-  gear, mountain clearance and touch and go. Compare intact handling with
-  staged loss of a flaperon and the opposite horizontal tail, then assess recovery.
+- [x] [FW02](results/fw02.md) · Continue from FW01 to takeoff, retract the gear and measure a stable climb.
+- [ ] Review the departure footage. Check Windows Vulkan and minimum PC performance.
+- [ ] [Flight plan](architecture/FW01.md) · Check aborts, approach, landing and go-around before extending to the mountain circuit and touch and go. Compare intact handling with staged loss of a flaperon and the opposite horizontal tail, then assess recovery.
 
 ## 30 December review
 

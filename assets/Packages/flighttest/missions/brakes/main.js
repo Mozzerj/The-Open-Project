@@ -1,5 +1,6 @@
-// The ground trial uses only ordinary AI routes. The vehicle decides how
-// far it rolls, how much the legs compress and when the airframe settles.
+// Fjell runs one continuous departure. Taxi uses ground
+// routes. The seated pilot uses normalized controls and measured motion
+// for takeoff. Replay and observer cameras have no physics authority.
 const pilot = 1, placement = 0, nose = 2;
 const target = 8, mark = 100, deadline = 21;
 let start, fx, fz, braking = false, finished = false;
@@ -38,6 +39,17 @@ mission.onStart(() => {
 mission.every(.01,({seconds}) => {
     if (finished) return;
     const v=mission.vehicleMotion(placement,nose);
+    if (phase) {
+        depart(v,seconds);
+        if (!finished && phase>=ROLL && seconds>=nextReading) {
+            // Refresh the existing status panel four times a second.
+            nextReading=seconds+.25;
+            const detail=phase===RETRACT ? Math.round(100*v.gear)+"% stowed" :
+                Math.max(0,Math.round(v.y-start.y))+" m above field";
+            mission.objective(label+"\n"+Math.round(v.airspeed)+" m/s   /   "+detail);
+        }
+        return;
+    }
     const distance=(v.x-start.x)*fx+(v.z-start.z)*fz;
     view(v,distance);
     if (!v.crewed) return fail(v,"Pilot lost control");
@@ -60,7 +72,97 @@ mission.every(.01,({seconds}) => {
     held=Math.abs(v.speed)<.1 && Math.abs(v.pitch-pitchAt)<.008 ? held+1 : 0;
     if (held<150) return;
     if (peak<.01 || compression<.03) return fail(v,"Insufficient weight transfer");
-    finished=true;
+    phase=HOLD;
+    release=seconds+4;
     mission.objective("PASS / BRAKES\n"+(distance-brakeAt).toFixed(1)+" m stop   "+
         (peak*180/Math.PI).toFixed(1)+" deg dip\n"+Math.round(compression*1000)+" mm compression");
 });
+
+// East valley runway. Metres along the strip and across it share the
+// map survey datum. The two turns use the centreline of the apron.
+const cx=9600, cz=4352, ux=.258819045, uz=.965925826;
+function point(s,r=0) {return [cx+s*ux+r*uz,cz+s*uz-r*ux];}
+const taxi=[[640,40],[600,40],[594.82,39.32],[590,37.32],[585.86,34.14],
+            [582.68,30],[580.68,25.18],[580,20],[579.32,14.82],
+            [577.32,10],[574.14,5.86],[570,2.68],[565.18,.68],[560,0],
+            [530,0],[500,0]].map(([s,r])=>point(s,r));
+const HOLD=1, TAXI=2, ALIGN=3, READY=4, ROLL=5, ROTATE=6, LIFT=7, RETRACT=8, CLIMB=9;
+const rotationSpeed=85, climbSpeed=140, climbPitch=.20;
+let phase=0, release=0, go=0, airborne=0, stable=0, label="", nextReading=0;
+function limit(x) {return Math.max(-1,Math.min(x,1));}
+function status(next,text) {
+    phase=next;
+    label=text;
+    nextReading=0;
+    if(phase<ROLL) mission.objective(text);
+}
+function review(text) {
+    finished=true;
+    mission.objective(text);
+    mission.finishObservation();
+}
+function follow(v,back,side,above) {
+    const k=1/Math.max(.001,Math.hypot(v.forwardX,v.forwardZ));
+    const dx=(back*v.forwardX+side*v.forwardZ)*k;
+    const dz=(back*v.forwardZ-side*v.forwardX)*k;
+    mission.camera(v.x-dx,v.y+above,v.z-dz,Math.atan2(dx,-dz),Math.atan2(-above,Math.hypot(back,side)));
+}
+function depart(v,t) {
+    if(t<release) return;
+    const s=(v.x-cx)*ux+(v.z-cz)*uz, r=(v.x-cx)*uz-(v.z-cz)*ux;
+    const h=v.forwardX*uz-v.forwardZ*ux;
+    const height=v.y-start.y;
+    if (phase<=READY) follow(v,16,9,6);
+    else if (phase<ROTATE && v.speed<65) follow(v,17,-5,3);
+    else if (phase<=LIFT) follow(v,6,-14,1);
+    else if (phase===RETRACT) follow(v,5,-13,-4.8);
+    else follow(v,18,-9,-2);
+    if (!v.crewed) return review("FAIL   /   Pilot lost control");
+    if (phase===HOLD) {
+        mission.vehicleRoute(pilot,taxi,7);
+        status(TAXI,"TAXI   /   EAST APRON");
+    }
+    if (phase===TAXI && s<=560) status(ALIGN,"LINE UP   /   NORTHBOUND");
+    if (phase<=ALIGN) {
+        if(t-release>72) return fail(v,"Taxi timeout");
+        if(phase===ALIGN && s<503 && Math.abs(v.speed)<.1 && Math.abs(r)<1 && Math.abs(h)<.02) {
+            status(READY,"CENTRELINE   /   HOLD");
+            go=t+1.5;
+        }
+        return;
+    }
+    if (t<go) return;
+    if(phase===READY) status(ROLL,"TAKEOFF   /   FULL POWER");
+    if(phase===ROLL && v.airspeed>=rotationSpeed) status(ROTATE,"ROTATE");
+    if(phase===ROTATE && v.contacts===0 && v.climb>2 && height>1) {
+        airborne=t;
+        status(LIFT,"POSITIVE CLIMB");
+    }
+    if (phase<LIFT && (s<-850 || Math.abs(r)>12 || t-go>25)) {
+        mission.flightControls(pilot,-1,0,0,0,0,false);
+        finished=true;
+        return mission.objective("FAIL   /   TAKEOFF ABORTED");
+    }
+    if(phase>=LIFT && (v.contacts || v.climb<=0 || Math.abs(v.bank)>.45))
+        return review("FAIL   /   Climb lost");
+    if(phase===LIFT && t-airborne>=1.5 && height>10)
+        status(RETRACT,"GEAR UP   /   RETRACTING");
+    if(phase===RETRACT && v.gear===1) status(CLIMB,"GEAR STOWED   /   CLIMB");
+    if(t-go>40) return review("FAIL   /   Departure timeout");
+
+    // Close the loop on heading, bank and pitch rate. Let speed build
+    // before trimming power. The pilot never sets the flight path directly.
+    const steer=(-.12*r-2.4*h-.38*v.yawRate)/(1+.004*v.speed*v.speed);
+    const rudder=-.33*h-.012*r-.37*v.yawRate;
+    const roll=-2.2*v.bank-.9*v.rollRate;
+    const pitch=phase<ROTATE?0:.12+3.3*(climbPitch-v.pitch)-1.25*v.pitchRate;
+    const power=Math.max(0,Math.min(1,.4+.04*(climbSpeed-v.airspeed)));
+    mission.flightControls(pilot,power,limit(steer),limit(pitch),limit(roll),limit(rudder),phase>=RETRACT);
+    if (phase!==CLIMB) return;
+    const steady=height>120 && v.climb>20 && Math.abs(v.airspeed-climbSpeed)<3 &&
+        Math.abs(v.pitchRate)<.025 && Math.abs(v.pitch-climbPitch)<.06 &&
+        Math.abs(v.bank)<.045 && Math.abs(h)<.025 && v.gear===1;
+    stable=steady?stable+1:0;
+    if(stable>=300) review("PASS   /   STABLE CLIMB\n"+Math.round(height)+" m climb   /   "+
+        Math.round(v.airspeed)+" m/s\nGear stowed");
+}

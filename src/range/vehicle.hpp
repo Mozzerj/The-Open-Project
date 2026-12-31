@@ -57,6 +57,33 @@ struct RotorState {
     bool trim{},sas{},hover{},forceHeld{},centring{};
     bool operator==(const RotorState&)const=default;
 };
+// Fixed surfaces and gear pivots are shared. Each airframe keeps only
+// actuator positions and the latest indications for its pilot.
+struct FixedWing {
+    struct Surface {
+        Vec centre;
+        float area{},slope{},incidence{},stall{},induced{},pitch{},roll{},yaw{};
+        bool vertical{};
+        std::string mesh;
+    };
+    struct Leg {float pitch{},roll{},door{}; std::string doorMesh; Vec pivot{};};
+    std::vector<Surface> surfaces;
+    float dragArea{},gearArea{},rate{};
+    std::vector<Leg> legs;
+    float taxiThrust{},gearSeconds{};
+};
+// Collision and rendering share one hinge path. The leg clears the bay
+// before the door moves. On extension the same motion runs backwards.
+inline constexpr float gearClearance=.82f;
+inline float gearFold(float t) { return infantry::ease(t/gearClearance); }
+inline infantry::Frame gearPivot(const infantry::Frame& deployed,const FixedWing::Leg& leg,float t) {
+    float fold=gearFold(t);
+    return deployed.pitch(fold*leg.pitch).tilt(fold*leg.roll);
+}
+struct FlightState {
+    float elevator{},aileron{},rudder{},airspeed{},alpha{},retraction{};
+    bool operator==(const FlightState&) const = default;
+};
 struct DriveInput {
     Switch panel{};
     float throttle{},steer{},brake{};
@@ -64,6 +91,8 @@ struct DriveInput {
     float collective{},pedal{};
     float lever=-1;
     bool trim{},sas{},hover{},setTrim{},forceTrim{},clearTrim{},stopEngine{};
+    float elevator{},aileron{};
+    bool gearUp{};
     bool operator==(const DriveInput&) const = default;
 };
 struct Module { Vec center,half; int part; };
@@ -75,6 +104,7 @@ struct VehicleSpec {
     std::shared_ptr<const sim::Set> responses;
     const sim::Response* curve(sim::Stage key) const {return responses?(*responses)[key].get():nullptr;}
     std::shared_ptr<const Rotorcraft> aircraft;
+    std::shared_ptr<const FixedWing> wing;
     DamageProfile damage;
     ServiceProfile service;
     std::shared_ptr<const content::Assembly> assembly;
@@ -234,6 +264,7 @@ struct Truck {
     AvionicsState avionics;
     const Interior* cabinLayout()const{return spec().aircraft?spec().aircraft->interior.get():nullptr;}
     RotorState rotor{};
+    FlightState flight{};
     std::array<PanelMotion,2*panelsPerSide> panels{};
     std::array<int,4> climbing{};
     float turretYaw{};
@@ -471,7 +502,7 @@ struct Truck {
         if(spec().walkable) for(int i=0;i<int(panels.size());++i) {
             if(!missing(panelSlot(i))) test(panelBox(i),spec().hinges[i%panelsPerSide].half,sections.empty()?0:panelSlot(i));
         }
-        for(int i=0;i<spec().count;++i) if(!missing(3+i)) test(wheels[i].pose,{spec().width*.5f,spec().wheelRadius(i),spec().wheelRadius(i)},3+i);
+        for(int i=0;i<spec().count;++i) if(flight.retraction<1 && !missing(3+i)) test(wheelFrame(i),{spec().width*.5f,spec().wheelRadius(i),spec().wheelRadius(i)},3+i);
         for(int i=panelSlot(spec().walkable?8:0);i<int(sections.size());++i) {
             const auto& z=spec().damage.zones[i];
             if(z.half.x && !missing(i)) test(body.pose.at(z.centre),z.half,i);
@@ -488,13 +519,23 @@ struct Truck {
     // Use the collision box frame on both sides of separation.
     infantry::Frame impactFrame(int i) const {
         if(!missing(i)) {
-            if(i>=3 && i<panelSlot(0)) return wheels[i-3].pose;
+            if(i>=3 && i<panelSlot(0)) return wheelFrame(i-3);
             if(spec().walkable && i>=panelSlot(0) && i<panelSlot(8)) return panelBox(i-panelSlot(0));
         }
         return i<int(spec().damage.zones.size())?sectionFrame(i):body.pose;
     }
     infantry::Frame wheelFrame(int i) const {
-        return missing(3+i)?sectionFrame(3+i):wheels[i].pose;
+        if(missing(3+i)) return sectionFrame(3+i);
+        auto pose=wheels[i].pose;
+        if(flight.retraction<=0) return pose;
+        // Hits and rendering use the same hinge, actual extension and spin.
+        const auto& cfg=spec().wing->legs[i];
+        const auto& f=body.pose;
+        const auto pivot=gearPivot(f.at(cfg.pivot),cfg,flight.retraction);
+        auto rotate=[&](Vec d){
+            return pivot.x*infantry::dot(f.x,d)+pivot.y*infantry::dot(f.y,d)+pivot.z*infantry::dot(f.z,d);
+        };
+        return {pivot.o+rotate(pose.o-pivot.o),rotate(pose.x),rotate(pose.y),rotate(pose.z)};
     }
     infantry::Frame visiblePanel(int i) const {
         if(!missing(panelSlot(i))) return panel(i);
@@ -535,7 +576,7 @@ inline void Truck::separate(int root) {
     const auto& zones=spec().damage.zones;
     if(missing(root) || !zones.at(root).strength) return;
     auto pose=body.pose.at(zones[root].centre);
-    if(root>=3 && root<panelSlot(0)) pose=wheels[root-3].pose;
+    if(root>=3 && root<panelSlot(0)) pose=wheelFrame(root-3);
     if(spec().walkable && root>=panelSlot(0) && root<panelSlot(8)) pose=panelBox(root-panelSlot(0));
     // A mirrored panel basis cannot be represented by a Jolt quaternion.
     pose.x=infantry::cross(pose.y,pose.z);

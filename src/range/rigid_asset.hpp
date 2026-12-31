@@ -6,6 +6,7 @@
 #include <fstream>
 #include <map>
 #include <span>
+#include <string_view>
 #include <stdexcept>
 
 namespace top::range {
@@ -20,7 +21,10 @@ struct RigidAsset {
         Mesh wheel,strut;
     };
     std::vector<Suspension> suspension;
-    explicit RigidAsset(const std::string& path,std::span<const std::string> wheels={}) {
+    struct Hinge { Vec pivot{}; Mesh mesh; };
+    std::vector<Hinge> hinges;
+    explicit RigidAsset(const std::string& path,std::span<const std::string> wheels={},
+                        std::span<const std::string_view> articulated={}) {
         if(path.ends_with(".top2")) {
             auto a=model::load(path);
             struct Binding { Mesh* mesh{}; Vec pivot{}; };
@@ -33,17 +37,28 @@ struct RigidAsset {
                     auto& node=a.nodes.at(key);
                     auto& target=bindings.at(key);
                     if(target.mesh!=&hull || node.name=="body")
-                        throw std::runtime_error("Overlapping wheel or strut binding: "+node.name);
+                        throw std::runtime_error("Overlapping rigid mesh binding: "+node.name);
                     target={&mesh,model::point(node.world,{})};
                     return target.pivot;
                 };
+                auto find=[&](std::string_view name) {
+                    auto it=std::find_if(a.nodes.begin(),a.nodes.end(),[&](auto& n){return n.name==name;});
+                    if(it==a.nodes.end()) throw std::runtime_error("Missing rigid node: "+std::string(name));
+                    return model::Key(it-a.nodes.begin());
+                };
+                hinges.resize(articulated.size());
+                for(size_t i=0;i<articulated.size();++i) if(!articulated[i].empty())
+                    hinges[i].pivot=bind(find(articulated[i]),hinges[i].mesh);
                 for(size_t i=0;i<wheels.size();++i) {
                     auto& leg=suspension[i];
-                    auto it=std::find_if(a.nodes.begin(),a.nodes.end(),[&](auto& n){return n.name==wheels[i];});
-                    if(it==a.nodes.end()) throw std::runtime_error("Missing wheel node: "+wheels[i]);
-                    leg.hub=bind(model::Key(it-a.nodes.begin()),leg.wheel);
-                    if(it->parent==model::none || a.nodes.at(it->parent).name=="body") continue;
-                    leg.mount=bind(it->parent,leg.strut);
+                    auto key=find(wheels[i]);
+                    leg.hub=bind(key,leg.wheel);
+                    auto parent=a.nodes[key].parent;
+                    if(parent==model::none || a.nodes.at(parent).name=="body") {
+                        if(!articulated.empty()) throw std::runtime_error("Retractable wheel needs a strut parent: "+wheels[i]);
+                        continue;
+                    }
+                    leg.mount=bind(parent,leg.strut);
                     float drop=leg.hub.y-leg.mount.y;
                     if(drop>=-.001f) throw std::runtime_error("Strut pivot must be above wheel: "+wheels[i]);
                     leg.inverseDrop=1.f/drop;
@@ -56,6 +71,9 @@ struct RigidAsset {
                 for(auto i:p.indices) binding.mesh->push_back({model::point(node.world,p.vertices[i].position)-binding.pivot,
                     {std::sqrt(c[0]),std::sqrt(c[1]),std::sqrt(c[2])},0});
             }
+            for(size_t i=0;i<articulated.size();++i)
+                if(!articulated[i].empty() && hinges[i].mesh.empty())
+                    throw std::runtime_error("Empty rigid mesh: "+std::string(articulated[i]));
             for(size_t i=0;i<suspension.size();++i)
                 if(suspension[i].wheel.empty()) throw std::runtime_error("Empty wheel mesh: "+wheels[i]);
             return;

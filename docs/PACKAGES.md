@@ -15,7 +15,7 @@ package for the [graded strip](results/fw01-runway.md).
   `spring_mass_kg` for tuning sag and `brake_nm` for service braking.
   Steering and parking brakes are separate. The wheels roll freely.
   Omit a powered transmission and wheel drive weights. This provider applies
-  forward force at the centre of mass and has no aerodynamic model.
+  forward force at the centre of mass. Add the optional flight profile below for aerodynamics.
 - With `model_rig` set to `wheeled`, reference the rotating wheel nodes
   by mesh name. Give each its own moving strut parent. Bind the wheel
   centre to the socket in the model and keep physics dimensions in the
@@ -30,6 +30,42 @@ package for the [graded strip](results/fw01-runway.md).
   contact and crew status. Bad indices fail the script. Use
   `mission.objective` for short status lines. The performance panel and
   perception inspector take precedence when enabled.
+
+## Fixed-wing departure
+
+The public [Fjell departure](../assets/Packages/flighttest/missions/brakes/main.js)
+continues the local ground example. Use the same record and script format
+for an installed mod. Omit `model` and `model_rig` together to test against
+the authored collision boxes. All quantities are in metres, seconds, kg,
+newtons and radians. Local +Z is forward, +X is pilot left, +Y is up.
+
+| Record | Authoring fields |
+| --- | --- |
+| Vehicle | Set `flight.fixed_wing` to true. `flight.taxi_thrust_n` caps AI ground-route thrust. The engine's `thrust_n` supplies full power. |
+| Airframe | `flight.drag_m2` is equivalent drag area. `flight.gear_drag_m2` adds drag area in proportion to extension. `flight.actuator_rate` is normalized travel per second. `flight.gear_seconds` sets full gear travel time. |
+| Each `surface` part | Supply a centre `x,y,z`, `area_m2`, lift `slope` per radian, `incidence_rad`, `stall_rad` and induced drag factor `induced`. Set `vertical` true for a side force. Optional signed `pitch_rad`, `roll_rad` and `yaw_rad` mix the actuator positions. Provide authority on all three axes across the assembly. |
+| Wheel parts | Supply `hinge_x`, `hinge_y`, `hinge_z`, `retract_pitch_rad`, `retract_roll_rad`. Fit a moving strut parent at the hinge. Optional `door_mesh` names the rigid door pivot and uses `door_roll_rad`. |
+| Rig | A surface's optional `mesh` is its moving node. Art names are arbitrary. This study's positive-X geometry has the suffix `_right`. Use signed local coordinates when assigning forces. |
+
+The shared lift provider can map normalized incidence magnitude to lift
+magnitude before stall. It must return zero at zero. The solver applies
+direction, local pressure, post-stall loss, drag and moments. A steering
+order cannot substitute for missing lift. Ground routes use taxi power.
+
+- Call `mission.flightControls(actor,power,steering,elevator,aileron,rudder,gearUp)`
+  for a seated AI pilot. Each axis is in [−1,1]. Negative power applies wheel
+  braking. Positive elevator commands nose up, positive roll and yaw command
+  right. The final argument is boolean. This replaces that actor's route
+  order. A later route replaces these controls. Explicit player input wins.
+- The local observer's `mission.vehicleMotion` also returns `airspeed`,
+  `climb`, `alpha`, `bank`, `pitchRate`, `rollRate`, `yawRate`, the number
+  of wheel `contacts` and actual `gear` travel (0 down, 1 stowed).
+  The pilot in the example waits for all wheels to clear and sustained
+  positive climb. The physical interlock independently rejects a loaded
+  gear. A leg only supports the vehicle when fully deployed.
+- Write a short result with `mission.objective` (64 characters maximum).
+  `mission.finishObservation()` holds a completed local observer mission
+  for review until reset or exit. Ordinary missions cannot do this.
 
 ## Simulation providers
 

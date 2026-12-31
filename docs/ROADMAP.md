@@ -12,9 +12,10 @@ The [master](MASTER_DESIGN.md) defines the intended game. This document sets the
 
 ## Flight Test
 
-[FW01](architecture/FW01.md) sits under M08. The [ground check](results/fw01.md)
-is ready for review on Fjell. Takeoff, gear, the valley circuit, touch and go
-and staged surface loss remain planned. No change to milestone order or closure.
+The [fixed-wing series](architecture/FW01.md) sits under M08. The
+[brake test](results/fw01.md) was accepted. [FW02](results/fw02.md) adds
+runway entry, rotation, retraction and climb. Review before starting the
+valley circuit, touch and go or staged surface loss. No change to milestone order or closure.
 
 ## What constitutes the finished game
 

@@ -89,8 +89,9 @@ struct Assembly {
             static const std::map<std::string,std::set<std::string>> fields{
                 {"tank",{"litres"}},{"battery",{"capacity_ah","charge_ah","start_ah","charge_a"}},{"engine",{"starter","idle_rpm","max_rpm","torque_nm","thrust_n","idle_lph","loaded_lph","ambient_c","operating_c","thermal_seconds"}},
                 {"axle",{"radius_m","width_m","track_pitch_m","wheel_kg","pressure_kpa","reduced_kpa","brake_nm","parking_nm","second_steer_rad","low_ratio"}},
+                {"surface",{"area_m2","slope","incidence_rad","stall_rad","induced","pitch_rad","roll_rad","yaw_rad","vertical"}},
                 {"landing_gear",{"width_m","wheel_kg","pressure_kpa","parking_nm"}},
-                {"wheel",{"steer_rad","parking","drive_weight","radius_m","brake_nm","spring_mass_kg"}},
+                {"wheel",{"steer_rad","parking","drive_weight","radius_m","brake_nm","spring_mass_kg","retract_pitch_rad","retract_roll_rad","door_mesh","door_roll_rad","hinge_x","hinge_y","hinge_z"}},
                 {"transmission",{"ratio","forward","reverse","downshift","upshift"}},{"seat",{"role","facing_rad"}},{"door",{"angle_rad"}},{"box",{"damage","colour","target"}}};
             static const std::set<std::string> common{"type","input","parent","mass_kg","slot","mesh","x","y","z","hx","hy","hz",
                 "impact","exposure","armour","resistance","strength","ignition","resource","loss","heat","spread"};

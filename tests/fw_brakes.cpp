@@ -1,6 +1,7 @@
 // Headless rolling check for the common Jolt chassis. Two simple collision
 // boxes and a flat slab isolate weight transfer from art, pilot and terrain.
 #include "../src/range/world.hpp"
+#include "../src/range/fleet_probe.hpp"
 #include <iostream>
 
 using namespace top::range;
@@ -82,6 +83,57 @@ Result run(const World& world,const std::shared_ptr<const VehicleSpec>& spec,flo
              <<" residual_deg="<<r.settled*180/infantry::pi<<'\n';
     return r;
 }
+
+// One lifting surface through the mass centre and a temporary headwind
+// give the rig real clearance without a long runway or scripted poses.
+void gearCycle(World& world) {
+    auto spec=std::make_shared<VehicleSpec>(fixture());
+    auto wing=std::make_shared<FixedWing>();
+    wing->gearSeconds=.2f;
+    wing->legs.resize(3);
+    for(int i=0;i<3;++i) {
+        wing->legs[i].pivot=spec->mounts[i];
+        wing->legs[i].pitch=infantry::pi*.5f;
+    }
+    spec->wing=wing;
+    VehiclePhysics fleet;
+    fleet.enabled=true;
+    auto& v=fleet.truck;
+    v=Truck(VehicleType::direct,{0,1.92f,0},spec);
+    wing->surfaces={{v.centre,30,5,.18f,.3f,0,0,0,0,false,{}}};
+    auto& travel=v.flight.retraction;
+    auto contact=[&]{return std::count_if(v.wheels.begin(),v.wheels.end(),[](auto& w){return w.contact;});};
+    auto step=[&](bool up){
+        bool loaded=contact()>0;
+        auto casts=fleetProbe.casts;
+        fleet.step(world,{.gearUp=up},{});
+        if(loaded)require(travel==0,"Gear unlocked under load");
+        if(travel>0) {
+            require(!contact(),"Unlocked gear carried load");
+            // Only the fleet profiling build counts suspension rays.
+            require(fleetProbe.casts==casts,"Unlocked gear cast a suspension ray");
+        }
+    };
+    fleet.step(world,{.parking=true},{});
+    for(int i=0;i<150;++i)step(true);
+    require(travel==0 && contact()==3,"Missing ground support");
+    world.breeze={0,0,-110};
+    for(int i=0;i<100 && travel==0;++i)step(true);
+    require(travel>0 && travel<.1f && !contact() && v.body.velocity.y>0,"Failed airborne unlock");
+    for(int i=0;i<20;++i)step(true);
+    require(travel==1 && v.wheelFrame(2).o.y-v.wheels[2].pose.o.y>.4f,"Leg did not fold");
+    world.breeze={};
+    for(int i=0;i<150 && (v.body.velocity.y>=0 || v.body.pose.o.y>2.6f);++i)step(true);
+    require(travel==1 && !contact(),"Gear extended in descent");
+    bool overlap=false;
+    for(int i=0;i<22 && travel>0;++i) {
+        step(false);
+        if(travel>0 && v.body.pose.o.y<2.f)overlap=true;
+    }
+    require(overlap && travel==0,"No gear stroke across ground level");
+    for(int i=0;i<300;++i)step(false);
+    require(contact()==3 && std::abs(v.body.pose.o.y-1.92f)<.04f,"Extended gear failed to support chassis");
+}
 }
 
 int main() {
@@ -106,4 +158,11 @@ int main() {
     v.fuel=0;
     fleet.step(world,{.throttle=1},{});
     require(!v.running && v.rpm==0 && workStats.throttle==0,"Thrust persisted after fuel loss");
+    v.fuel=100;
+    fleet.step(world,{.throttle=1,.ignition=true},{});
+    require(v.running && workStats.throttle>0,"No power after restart");
+    v.condition[1]=0;
+    fleet.step(world,{.throttle=1},{});
+    require(!v.running && v.rpm==0 && workStats.throttle==0,"Thrust persisted after engine loss");
+    gearCycle(world);
 }

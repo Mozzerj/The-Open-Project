@@ -111,6 +111,18 @@ inline void driveRoutes(MissionScript& script,const infantry::Actors& actors,con
         auto& path=order.path;
         Input in{};
         auto& d=in.drive;
+        if(path.points.empty()) {
+            if(!v->spec().wing) throw std::runtime_error("Flight controls require a fixed-wing pilot station");
+            d.throttle=std::max(0.f,order.power);
+            d.brake=std::max(0.f,-order.power);
+            d.steer=order.steering;
+            d.elevator=order.elevator;
+            d.aileron=order.aileron;
+            d.pedal=order.rudder;
+            d.gearUp=order.gearUp;
+            orders.push_back({target,in});
+            continue;
+        }
         float speed=std::abs(order.speed);
         bool reverse=order.speed<0;
         Vec forward=f.z*(reverse?-1.f:1.f);
@@ -154,6 +166,9 @@ inline void driveRoutes(MissionScript& script,const infantry::Actors& actors,con
         if(!d.brake) {
             d.reverse=reverse && error>0;
             if(!reverse) d.throttle=saturate(error*.4f);
+            // Ground route following requests taxi power. Only an explicit
+            // pilot command can request maximum thrust for the takeoff roll.
+            if(auto wing=v->spec().wing.get()) d.throttle*=wing->taxiThrust/v->spec().thrustN;
         }
         orders.push_back({target,in});
     }

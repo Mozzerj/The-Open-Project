@@ -354,6 +354,14 @@ mountain circuit and touch and go, compare an intact run with a second
 run that loses a flaperon and then the opposite horizontal tail. Measure
 the response and the pilot's recovery attempt independently.
 
+**[FW02 · Approved departure](results/fw02.md).** Carry the reviewed brake
+test forward on the same vehicle. Release the brakes and taxi onto the runway,
+align on the centreline, accelerate under thrust, rotate and lift off under
+aerodynamic forces, retract after a sustained positive climb and establish a
+stable climb. Show the actual run before extending it to the low-level circuit.
+Keep the pilot in the ordinary command path. Data owns the flight surfaces,
+actuator limits, wheel hinges, aircraft tuning and mission criteria.
+
 **SAR01 · Agreed flight behaviour.** Target Arma 3 Advanced Flight Model
 handling for a fictional medium twin-engine rescue helicopter. Use the
 public vehicle assembly, mission and control paths for stock and mods.

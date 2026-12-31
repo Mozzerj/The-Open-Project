@@ -17,23 +17,41 @@ inline void appendVehicleParts(const RigidAsset& asset,Emit emit,const Truck& v,
     if(!(distant && draw("distant",f)) && !draw("body",f))
         throw std::runtime_error("Vehicle model requires a body mesh");
     if(!asset.suspension.empty()) {
+        auto* wing=v.spec().wing.get();
+        const float retraction=wing?v.flight.retraction:0;
+        const float close=infantry::ease((retraction-gearClearance)/(1-gearClearance));
         for(int i=0;i<v.spec().count;++i) {
             auto& leg=asset.suspension[i];
+            bool missing=v.missing(3+i);
+            auto strut=f.at(leg.mount);
+            if(wing) {
+                auto& cfg=wing->legs[i];
+                auto& door=asset.hinges[i];
+                if(!door.mesh.empty()) emit(door.mesh,f.at(door.pivot).tilt(close*cfg.door));
+                if(!missing && retraction>=1) continue;
+                if(!missing && retraction>0) strut=gearPivot(strut,cfg,retraction);
+            }
             auto pose=v.wheelFrame(i);
             if(!leg.strut.empty()) {
-                auto strut=f.at(leg.mount);
-                // Compress along the body's vertical axis. The upper pivot
-                // stays fixed while the lower end follows the measured hub.
-                // A detached wheel must not pull the strut along with it.
-                if(!v.missing(3+i)) strut.y=strut.y+(pose.o-f.point(leg.hub))*leg.inverseDrop;
+                // The top stays fixed. A detached wheel never pulls the leg.
+                if(!missing) strut.y=strut.y+(pose.o-strut.point(leg.hub-leg.mount))*leg.inverseDrop;
                 emit(leg.strut,strut);
             }
             emit(leg.wheel,pose);
+        }
+        if(wing) for(size_t i=0;i<wing->surfaces.size();++i) {
+            auto& part=asset.hinges[wing->legs.size()+i];
+            if(part.mesh.empty()) continue;
+            auto& surface=wing->surfaces[i];
+            float angle=surface.pitch*v.flight.elevator+surface.roll*v.flight.aileron+surface.yaw*v.flight.rudder;
+            auto hinge=f.at(part.pivot);
+            emit(part.mesh,surface.vertical?hinge.turn(angle):hinge.pitch(-angle));
         }
         return;
     }
     draw("turret",f.at(resources.turret).turn(v.turretYaw));
     for(int i=0;i<v.spec().count;++i) {
+        if(v.flight.retraction>=1 && !v.missing(3+i)) continue;
         auto pose=v.wheelFrame(i);
         if(v.missing(3+i) && draw("wheel.broken",pose)) continue;
         if(distant && draw("rolling",pose)) continue;

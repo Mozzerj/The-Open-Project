@@ -56,8 +56,10 @@ static void verify(const data::Library& lib,bool staged) {
         auto& test=b.entries()[indexOf(b,"Fjell")];
         auto& brakes=lib.missions.at(test.mission);
         check(test.mission=="flighttest.brakes" && brakes.script && brakes.script->observer &&
-              brakes.chassis.thrustN>0 && brakes.chassis.count==3 && !brakes.campaignSlots &&
-              shows(test,"fjell v") && shows(test,"flightstudy v"),"Invalid ground test");
+              brakes.chassis.wing && brakes.chassis.wing->surfaces.size()==5 &&
+              brakes.chassis.wing->legs.size()==3 && brakes.chassis.wing->taxiThrust<brakes.chassis.thrustN &&
+              brakes.chassis.count==3 && !brakes.campaignSlots &&
+              shows(test,"fjell v") && shows(test,"flightstudy v"),"Invalid departure test");
         b.reset();
         auto sar=indexOf(b,"SAR");
         check(shows(b.entries()[sar],"Varies") && b.enter(sar) && b.entries().size()==2,"SAR map choices");

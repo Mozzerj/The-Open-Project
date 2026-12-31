@@ -476,6 +476,46 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
           (!walkable || doors.size()==4),r.id+" incomplete running gear, seat, panel or hull slots");
     compileDamage(r,graph,s);
     if(thrust) s.damage.drive=1;
+    if(toggle("flight.fixed_wing",false)) {
+        check(thrust,r.id+" fixed wings need thrust and rolling gear");
+        auto wing=std::make_shared<FixedWing>();
+        wing->taxiThrust=float(r.number("flight.taxi_thrust_n",1,s.thrustN));
+        wing->dragArea=float(r.number("flight.drag_m2",0,500));
+        wing->gearArea=float(r.number("flight.gear_drag_m2",0,100));
+        wing->rate=float(r.number("flight.actuator_rate",.01,100));
+        wing->gearSeconds=float(r.number("flight.gear_seconds",.1,120));
+        wing->legs.resize(s.count);
+        bool pitch=false,roll=false,yaw=false;
+        for(auto& p:graph.parts) {
+            auto k="part."+p.id+".";
+            if(p.type=="wheel") {
+                auto& leg=wing->legs[r.integer(k+"slot",0,s.count-1)];
+                leg.pivot={float(r.number(k+"hinge_x",-s.halfWidth,s.halfWidth)),
+                           float(r.number(k+"hinge_y",-50,50)),float(r.number(k+"hinge_z",-s.halfLength,s.halfLength))};
+                leg.pitch=float(r.number(k+"retract_pitch_rad",-3.15,3.15));
+                leg.roll=float(r.number(k+"retract_roll_rad",-3.15,3.15));
+                leg.doorMesh=r.get(k+"door_mesh");
+                if(!leg.doorMesh.empty()) leg.door=float(r.number(k+"door_roll_rad",-3.15,3.15));
+                check(leg.pitch || leg.roll,r.id+" missing retract angle for "+p.id);
+            }
+            if(p.type!="surface") continue;
+            auto& panel=wing->surfaces.emplace_back();
+            panel.mesh=p.mesh;
+            panel.centre={float(r.number(k+"x",-s.halfWidth,s.halfWidth)),float(r.number(k+"y",-50,50)),
+                          float(r.number(k+"z",-s.halfLength,s.halfLength))};
+            panel.area=float(r.number(k+"area_m2",.001,1000));
+            panel.slope=float(r.number(k+"slope",.01,15));
+            panel.incidence=float(r.number(k+"incidence_rad",-.5,.5));
+            panel.stall=float(r.number(k+"stall_rad",.05,1.45));
+            panel.induced=float(r.number(k+"induced",0,2));
+            panel.vertical=toggle(k+"vertical",false);
+            auto angle=[&](const char* name){return r.values.contains(k+name) ? float(r.number(k+name,-1,1)) : 0.f;};
+            panel.pitch=angle("pitch_rad"); panel.roll=angle("roll_rad"); panel.yaw=angle("yaw_rad");
+            pitch|=panel.pitch!=0; roll|=panel.roll!=0; yaw|=panel.yaw!=0;
+        }
+        check(pitch && roll && yaw,r.id+" define pitch, roll and yaw authority on flight surfaces");
+        s.wing=std::move(wing);
+    }
     if(flying){
         auto a=std::make_shared<Rotorcraft>();
         auto value=[&](const char* key,float low,float high){return float(r.number(std::string("flight.")+key,low,high));};
@@ -1759,6 +1799,8 @@ struct Mission {
             auto& art=fleet.empty()?paths:paths.fleet.emplace_back();
             auto spec=std::make_shared<VehicleSpec>(vehicle(v,v.get("entry")=="walk",&art,&mission));
             kernels.vehicle(*spec,v.id,field=="vehicle"?"primary":field.substr(8,field.size()-19));
+            if(spec->wing) if(auto law=spec->curve(sim::lift))
+                check(law->y[0]==0,v.id+" fixed-wing lift response must be zero at zero incidence");
             check((!spec->aircraft && !spec->thrustN) || (!campaignSlots && mission.get("network_slots").empty()),
                   id+" aircraft currently require local, non-campaign missions");
             if(!policy.empty()) spec->damage.mode=policy=="disabled" ? DamageMode::disabled :

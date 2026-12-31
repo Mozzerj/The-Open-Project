@@ -56,6 +56,9 @@ struct MissionScript {
         int leader{};
         float speed{},gap{};
         Route path;
+        // An empty path means a pilot is supplying normalized controls.
+        float power{},steering{},elevator{},aileron{},rudder{};
+        bool gearUp{};
         bool operator==(const VehicleOrder&) const = default;
     };
     struct Seat {
@@ -80,6 +83,7 @@ struct MissionScript {
     MissionScript(MissionScript&&) noexcept;
     MissionScript& operator=(MissionScript&&) noexcept;
     const PresentationInput* view() const;
+    bool observationEnded() const;
     void advance(const MissionProgram&,MissionInput);
     bool operator==(const MissionScript& other) const {
         return drivers==other.drivers && seats==other.seats && routes==other.routes && commands==other.commands && objective==other.objective && snapshot==other.snapshot;

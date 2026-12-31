@@ -114,6 +114,11 @@ constexpr char bootstrap[]=R"JS(
           !points.every(p=>Array.isArray(p) && p.length===2)) throw RangeError("Expected 1-64 [x,z] waypoints");
       return present(actor,speed,leader,gap,...points.flat());
     },
+    flightControls(actor,power,steering,elevator,aileron,rudder,gearUp) {
+      if(typeof gearUp!=="boolean") throw TypeError("Expected landing gear switch");
+      return present(actor,power,steering,elevator,aileron,rudder,Number(gearUp));
+    },
+    finishObservation() { return present(); },
     camera(x,y,z,yaw,pitch) { return present(x,y,z,yaw,pitch); },
     drive(pedal,steer,brake,vehicle=0) { return driveVehicle(pedal,steer,brake,vehicle); },
     onStart(fn) { add(events,{type:"start",fn}); },
@@ -406,6 +411,7 @@ struct MissionScript::Engine {
     PresentationInput* presentation{};
     // A local spectator may direct the view, never supply vehicle pedals.
     PresentationInput observer;
+    bool ended=false;
     MissionScript* orders{};
     // Direct controls are scoped to the local presentation host. Never let
     // the slot index select an out-of-range vehicle or bypass crew priority.
@@ -425,6 +431,31 @@ struct MissionScript::Engine {
     }
     static JSValue present(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
         auto vm=static_cast<Engine*>(JS_GetContextOpaque(ctx));
+        if(argc==0 && vm->presentation==&vm->observer) {
+            vm->ended=true;
+            return JS_UNDEFINED;
+        }
+        if(vm->orders && argc==7) {
+            double a[7]{};
+            for(int i=0;i<7;++i)
+                if(!JS_IsNumber(argv[i]) || JS_ToFloat64(ctx,a+i,argv[i])<0 ||
+                   !std::isfinite(a[i]) || std::abs(a[i])>(i?1:2147483647))
+                    return JS_ThrowRangeError(ctx,"Invalid pilot control");
+            auto& drivers=vm->orders->drivers;
+            int id=int(a[0]);
+            if(id<=0 || a[0]!=id || (drivers.size()>=256 && !drivers.contains(id)))
+                return JS_ThrowRangeError(ctx,"Invalid pilot ID");
+            auto [it,added]=drivers.try_emplace(id);
+            // Check a new roster target once. Axis samples for the same
+            // pilot do not require revalidating every route in the world.
+            vm->orders->changedRoutes|=added;
+            auto& o=it->second;
+            o.path.points.clear();
+            o.leader=0;
+            o.power=float(a[1]); o.steering=float(a[2]); o.elevator=float(a[3]);
+            o.aileron=float(a[4]); o.rudder=float(a[5]); o.gearUp=a[6]!=0;
+            return JS_UNDEFINED;
+        }
         if(vm->orders && argc>=4 && argc<=132 && argc%2==0) {
             double a[132];
             for(int i=0;i<argc;++i)
@@ -503,6 +534,18 @@ struct MissionScript::Engine {
             number("pitch",std::asin(std::clamp(frame.z.y,-1.f,1.f)));
             number("speed",infantry::dot(frame.z,v.body.velocity));
             number("leg",v.wheels[leg].travel);
+            if(v.spec().wing) {
+                number("airspeed",v.flight.airspeed); number("alpha",v.flight.alpha);
+                number("climb",v.body.velocity.y);
+                number("bank",std::atan2(frame.x.y,frame.y.y));
+                number("pitchRate",-infantry::dot(frame.x,v.body.spin));
+                number("rollRate",infantry::dot(frame.z,v.body.spin));
+                number("yawRate",-infantry::dot(frame.y,v.body.spin));
+                number("gear",v.flight.retraction);
+                int contacts=0;
+                for(auto& wheel:v.wheels) contacts+=wheel.contact;
+                number("contacts",float(contacts));
+            }
             JS_SetPropertyStr(ctx,result,"contact",JS_NewBool(ctx,v.wheels[leg].contact));
             JS_SetPropertyStr(ctx,result,"crewed",JS_NewBool(ctx,v.driving.owner!=0));
             return result;
@@ -592,6 +635,7 @@ struct MissionScript::Engine {
             throw std::runtime_error(program.name+" - use synchronous mission callbacks");
     }
 };
+bool MissionScript::observationEnded() const { return engine && engine->ended; }
 const PresentationInput* MissionScript::view() const {
     return engine && engine->observer.cameraChanged ? &engine->observer : nullptr;
 }

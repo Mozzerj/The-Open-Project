@@ -1,10 +1,11 @@
 # Development handover · 31 December 2026
 
-**[FW01 · Ground test](results/fw01.md)** · Rebuild the collection and select
-Play → Flight Test → Fjell. The [airframe](../assets/studies/f16) and
-[local observer mission](../assets/Packages/flighttest) ship with Fjell 11.
-Camera and results come from the mission. F9 repeats the check by default.
-Hold flight work for review. Windows Vulkan and minimum hardware checks remain open.
+**[FW02 · AI departure](results/fw02.md)** · Build the collection, then choose
+Play → Flight Test → Fjell. [flightstudy 3](../assets/studies/f16) and
+[flighttest 2](../assets/Packages/flighttest) extend the [FW01 brake check](results/fw01.md)
+on the unchanged Fjell 11 strip. The observation ends in a stable climb.
+F9 repeats it by default. Hold the mountain circuit for review. Windows Vulkan
+and minimum PC timing remain open. Keep the preceding profile for locked sessions.
 
 **[Four landscape studies](results/landscapes.md)** · Run Build.bat and choose Play → Free Roam.
 F2 enables the existing free camera. Creator edits channels, lake seeds and ridges.

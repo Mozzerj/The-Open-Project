@@ -17,6 +17,7 @@ struct VehicleVisual {
         VehicleType type{};
         infantry::Frame pose{};
         float turret{},steer{},rpm{},speed{},pitch{},roll{},lever{},pedal{},fan{};
+        float retraction{};
         bool cabinLight{};
         bool distant{},cargo{};
         unsigned lights{};
@@ -51,6 +52,12 @@ struct VehicleVisual {
                 next.lever=v.rotor.collective;next.pedal=v.avionics.pedals;
                 next.cabinLight=v.avionics.light && v.avionics.powered;
             }
+        }
+        if(v.spec().wing) {
+            next.retraction=v.flight.retraction;
+            next.pitch=v.flight.elevator;
+            next.roll=v.flight.aileron;
+            next.pedal=v.flight.rudder;
         }
         next.distant=distant;
         next.cargo=v.service.cargoLayout;
@@ -103,13 +110,32 @@ struct UtilityModel {
         if(resources.wheeledRig && !resources.vehicle.empty()) {
             if(resources.wheels.empty() || resources.wheels.size()!=size_t(utility.count))
                 throw std::runtime_error("Wheeled rig needs a mesh binding for every wheel");
-            model.emplace(resources.vehicle,resources.wheels);
+            // Unbound geometry remains in one static hull. Optional doors and
+            // flying surfaces have one transform each, with no per-frame lookup.
+            std::vector<std::string_view> hinges;
+            if(auto wing=utility.wing.get()) {
+                if(wing->legs.size()!=resources.wheels.size())
+                    throw std::runtime_error("Wheel and landing gear counts differ");
+                for(auto& leg:wing->legs) hinges.push_back(leg.doorMesh);
+                for(auto& surface:wing->surfaces) hinges.push_back(surface.mesh);
+            }
+            model.emplace(resources.vehicle,resources.wheels,hinges);
             return;
         }
         if(!resources.vehicle.empty() && (type==VehicleType::walk || resources.walkable==0))
             model.emplace(resources.vehicle);
         constexpr unsigned green=0x585e46,trim=0x303530,rubber=0x202223,steel=0x858779;
         infantry::Model m;
+        if(utility.wing && !model) {
+            // A model-free aircraft previews its physical box layout. One
+            // unit tyre serves all radii through the normal rigid draw path.
+            for(auto& b:utility.shell) m.box(b.center,b.half*2,steel);
+            hull.swap(m.part.mesh);
+            float half=utility.width*.5f;
+            m.shell({},{{-half,0,0},{-half,1,1},{half,1,1},{half,0,0}},rubber);
+            tyre.swap(m.part.mesh);
+            return;
+        }
         if(utility.aircraft){
             auto& a=*utility.aircraft;
             for(auto& b:utility.shell)m.box(b.center,b.half*2,b.center.y<-.7f?rubber:0xbc5328);
@@ -247,6 +273,18 @@ struct UtilityModel {
         auto f=v.body.pose;
         if(model && !model->suspension.empty()) {
             appendVehicleParts(*model,emit,v,distant,tyre,*art);
+            return;
+        }
+        if(v.spec().wing && !model) {
+            emit(hull,f);
+            for(int i=0;i<v.spec().count;++i) {
+                if(v.flight.retraction>=1 && !v.missing(3+i)) continue;
+                auto axle=v.wheelFrame(i).tilt(infantry::pi*.5f);
+                float radius=v.spec().wheelRadius(i);
+                axle.x=axle.x*radius;
+                axle.z=axle.z*radius;
+                emit(tyre,axle);
+            }
             return;
         }
         if(auto a=v.spec().aircraft.get()){

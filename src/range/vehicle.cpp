@@ -1,6 +1,6 @@
 // VehiclePhysics integrates ground and flight loads on the same dynamic bodies.
 // It uses Jolt for suspension and collision and Soil for terrain reaction.
-#include "rotorcraft.hpp"
+#include "fixed_wing.hpp"
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -52,10 +52,11 @@ public:
     std::span<const WheelState> previous;
     float rebound{};
     std::vector<unsigned char> absent;
+    bool unlocked=false;
     bool Collide(PhysicsSystem& system,const VehicleConstraint& vehicle,uint i,RVec3Arg origin,
                  Vec3Arg direction,const BodyID& own,Body*& body,SubShapeID& sub,RVec3& point,
                  Vec3& normal,float& length) const override {
-        if(!absent.empty() && absent[i]) return false;
+        if(unlocked || (!absent.empty() && absent[i])) return false;
         TOP_FLEET_COUNT(casts);
         TOP_FLEET_TIME(wheels);
         if(!VehicleCollisionTesterRay::Collide(system,vehicle,i,origin,direction,own,body,sub,point,normal,length)) return false;
@@ -621,6 +622,9 @@ struct RigidWorld {
             rebuild(v);
             chassis=world.add(shell,v.body.pose.o,EMotionType::Dynamic,Quat::sRotation(Vec3::sAxisY(),std::atan2(v.body.pose.z.x,v.body.pose.z.z)));
             weigh(v);
+            // A flying airframe gets its drag from the air model. Jolt's
+            // default linear damping would otherwise duplicate it at speed.
+            if(spec->wing) chassis->GetMotionProperties()->SetLinearDamping(0);
             if(spec->aircraft){
                 chassis->SetFriction(spec->aircraft->friction);
                 return;
@@ -858,7 +862,7 @@ struct RigidWorld {
             }
             return pedal;
         }
-        void input(Truck& v,DriveInput in) {
+        void input(Truck& v,DriveInput in,const World& atmosphere) {
             in.camera=false; // controls() handles the view. It cannot wake the chassis.
             tester->terrain=world.terrainSource;
             tester->previous=v.wheels;
@@ -883,6 +887,19 @@ struct RigidWorld {
             }
             // Force acts through the mass centre. Wheel braking acts at the
             // actual contacts, so spring compression and pitch emerge together.
+            if(spec->wing) {
+                // Weight on wheels inhibits the up command. A moving or
+                // stowed leg cannot act as a locked suspension constraint.
+                auto& travel=v.flight.retraction;
+                if(in.gearUp || travel>0) {
+                    bool allowed=travel>0 || (v.body.velocity.y>0 &&
+                        std::none_of(v.wheels.begin(),v.wheels.end(),[](auto& w){return w.contact;}));
+                    if(allowed) travel=saturate(travel+(in.gearUp?tickSeconds:-tickSeconds)/spec->wing->gearSeconds);
+                    tester->unlocked=travel>0;
+                }
+                auto loads=wingLoads(v,in,atmosphere);
+                system.GetBodyInterface().AddForceAndTorque(chassis->GetID(),j(loads.force),j(loads.moment));
+            }
             if(spec->thrustN>0 && pedal>0) chassis->AddForce(j(v.body.pose.z*(spec->thrustN*pedal)));
             float brake=v.park || in.handbrake ? 1.f : saturate(in.brake);
             if(tracks) {
@@ -1291,7 +1308,7 @@ void VehiclePhysics::advance(const World& w,std::span<DriveInput> inputs,std::sp
             TOP_FLEET_TIME(input);
             for(size_t i=size();i--;){
                 if(at(i).spec().aircraft)runtime->rigs[i]->fly(at(i),inputs[i],w);
-                else runtime->rigs[i]->input(at(i),inputs[i]);
+                else runtime->rigs[i]->input(at(i),inputs[i],w);
             }
             runtime->links(*this);
             runtime->recover(*this);

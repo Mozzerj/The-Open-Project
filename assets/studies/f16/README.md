@@ -1,6 +1,6 @@
-# FW01 aircraft study
+# FW02 aircraft study
 
-Original unarmed single-seat F-16C placeholder for The Open Project, package version 2.
+Original unarmed single-seat F-16C placeholder for The Open Project, package version 3.
 The Open Project / Codex, 30 December 2026. Original geometry and material colours.
 No third-party model, texture, insignia or external art files. No third-party attribution required.
 General proportions reference the [USAF fact sheet](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104505/f-16-fighting-falcon/).
@@ -12,6 +12,9 @@ left and right wing, leading edge, flaperon, stabilator, ventral fin,
 speed brake, strut, wheel and door nodes. The rudder is a child of the fin.
 The engine and pilot eye are reference points. The origin is an art datum.
 The mesh does not specify dynamics. The [vehicle record](vehicles/f16c/definition.json)
-defines ground thrust, contact points, mass and braking. The [test mission](../../Packages/flighttest)
-seats the pilot and observes this vehicle. Changing the art must preserve the
-wheel names and their parents. Check swept clearances before adding flight.
+defines the thrust, wheels, mass, control surfaces and drag. The
+[test mission](../../Packages/flighttest) seats an AI driver and commands
+the aircraft through takeoff and initial climb. The same physical model
+works without artwork. Follow the [authoring guide](../../../docs/PACKAGES.md#fixed-wing-departure)
+when replacing the named nodes or changing the gear pivots. The wheel
+bays are simplified and there is no airframe-specific flight validation.

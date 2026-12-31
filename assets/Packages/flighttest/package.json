@@ -1,10 +1,10 @@
 {
   "id": "flighttest",
-  "version": "1",
+  "version": "2",
   "requires": {
     "core": "1",
     "fjell": "11",
-    "flightstudy": "2"
+    "flightstudy": "3"
   },
   "definitions": {
     "apron": {
@@ -67,7 +67,7 @@
     },
     "brakes": {
       "preset": "core.island",
-      "name": "F-16C / Taxi and brake check",
+      "name": "F-16C / Taxi, takeoff and climb",
       "world": "flighttest.apron",
       "mode_name": "Flight Test",
       "mode_description": "Observe aircraft handling tests",

@@ -540,6 +540,9 @@ struct RangeState {
         BindingScope scope(scene.definitions());
         if(in.keys&~validKeys) return false;
         if(providers && !providers->fault.empty())throw std::runtime_error(providers->fault);
+        // A completed local observation holds the measured state for review.
+        // Restart stays available. No input or camera controls the result.
+        if(scene.script && scene.script->observer && script.observationEnded() && !(in.keys&reset)) return true;
         if(in.keys&reset) { startProviders();nextOrder=0; script={}; scriptReady=false; }
         else if(scene.script) {
             if(!scriptReady) script.advance(*scene.script,scriptInput());
