@@ -51,14 +51,17 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 #mapwork .row>*{flex:auto}
 #mapwork .row label{flex-basis:35%}
 #mapwork input[type=checkbox]{width:auto;accent-color:#c3d69d}
+#townEdit input[type=color]{height:32px;padding:2px}
+#townBuildings>div{border-top:1px solid #465358;padding:8px 0}
 #mapwork button:focus-visible,#mapwork select:focus-visible{outline:2px solid #c3d69d}
+#mapList{color-scheme:dark}
 #mapList option{padding:5px 2px;overflow:hidden;text-overflow:ellipsis}
 #mapwork .toolbar{margin:12px 0;background:#1a2226;padding:6px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #mapwork .toolbar label{margin:0}
 #mapwork .toolbar input,#mapwork #bedFile{width:116px;padding:0;border:none;color:transparent;background:none}
 #mapwork input[type=file]::file-selector-button{padding:7px;background:#263433;border:1px solid #536360;color:#e1e7e4;cursor:pointer;width:110px}
 #mapList option.issue:checked{color:#fff;background:#993f33}
-#mapList option:checked{background:#c3d69d;color:#182118}
+#mapList option:checked{background:#355844;color:#e6f4c5;-webkit-text-fill-color:#e6f4c5}
 #mapwork #projects input{color:inherit;border:1px solid #465358;padding:6px 8px;width:148px}
 #mapwork #projectTitle{width:202px}
 #projects .toolbar{align-items:end;margin-bottom:0}
@@ -79,11 +82,11 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 #mapwork[open]~main,body:has(#mapwork[open]) #save{display:none}
 @media(max-width:1000px){
  #mapwork article{grid-template-columns:220px minmax(0,1fr)}
- #mapwork #mapEdit,#mapwork #airEdit{grid-column:1/-1}
+ #mapwork #mapEdit,#mapwork #airEdit,#mapwork #townEdit{grid-column:1/-1}
 }
 @media(max-width:670px){#mapwork article{display:block}#mapwork #mapList{height:98px}}
 </style>
-<details id="mapwork"><summary>World editor &nbsp; / &nbsp; Terrain, roads and vegetation</summary>
+<details id="mapwork"><summary>World editor &nbsp; / &nbsp; Terrain, roads, airfields and settlements</summary>
 <div id="projects" hidden>
 <div class="toolbar">
 <label>Source<select id="projectSource" aria-label="Map template or project"></select></label>
@@ -153,7 +156,7 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 <button id="mapFit">Fit</button></div>
 <div class="row">
 <label>Canvas<select id="mapMode"><option value="edit">Edit guide</option><option value="pick">Select guide</option>
-<option value="field">Airfield layout</option>
+<option value="field">Airfield layout</option><option value="town">Settlement layout</option>
 <option value="pin">Place preview pin</option><option value="measure">Measure distance</option></select></label>
 <label>Jump to<select id="mapJump" disabled></select></label>
 <button id="mapGo" disabled>Go</button>
@@ -225,6 +228,57 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 <div class="row"><button class="primary" id="airApply">Apply</button><button id="airCancel">Cancel</button>
 <button id="airRemove">Delete part</button></div>
 <output id="airNotice" role="status"></output>
+</section>
+<section id="townEdit" hidden>
+<h2>Settlement layout</h2>
+<label>Editing<select id="townType">
+<option value="review">Review plots</option>
+<option value="lots">Manual plot</option>
+<option value="buildings">Building preset</option><option value="properties">Property preset</option>
+<option value="settlements">Settlement boundary</option><option value="frontages">Road frontage</option>
+</select></label>
+<label id="townParent" hidden>Settlement<select id="townSite"></select></label>
+<div id="townReview" hidden>
+<div class="row"><button id="townZoom">Frame settlement</button><button id="townBuild">Save &amp; regenerate</button></div>
+<p id="townCount"></p>
+<label>Plot<select id="townPlot"></select></label>
+<p id="townDetail"></p>
+<div class="row"><button id="townCentre">View plot</button><button id="townPin">Pin as manual</button>
+<button id="townOmit">Omit</button><button id="townRestore">Restore</button></div>
+<p>Teal plots follow roads. Gold plots stay fixed. Select a plot to inspect it. Change the boundary seed to vary property choices.</p>
+</div>
+<div id="townForm">
+<label>Existing or new<select id="townItem"></select></label>
+<div class="row"><label>Local ID<input id="townId" maxlength="32"></label><button id="townCopy">Duplicate</button></div>
+<small id="townHint"></small>
+<div class="settings">
+<div class="row" id="townInputs"></div>
+<div id="townGeometry" hidden>
+<label>Control point<select id="townNode"></select></label>
+<div class="row"><label>East (km)<input type="number" step="any" id="townEast"></label>
+<label>South (km)<input type="number" step="any" id="townSouth"></label></div>
+<div class="row"><button id="townAdd">Add point</button><button id="townMove">Move point</button>
+<button id="townDrop">Remove point</button><button id="townFocus">Centre view</button></div>
+</div>
+<div id="townFront" hidden>
+<div class="readout" id="townLength"></div>
+<label>Property choice<select id="townChoice"></select></label>
+<div class="row"><button id="townAppend">Add choice</button><button id="townPop">Remove last</button></div>
+<small>Repeat a choice to make it more likely. </small><small id="townChoices"></small>
+</div>
+<div id="townParts" hidden>
+<p>Place buildings relative to the property centre. Allow 4 m to each property edge and 7 m between walls.</p>
+<div id="townBuildings"></div>
+<button id="townAddBuilding">Add building</button>
+</div>
+</div>
+<div class="row"><button class="primary" id="townApply">Apply</button><button id="townCancel">Cancel</button>
+<button id="townDelete">Delete</button></div>
+</div>
+<output id="townNotice" role="status"></output>
+<details><summary>Settlement files</summary>
+<label>Replace layout with settlements.json<input type="file" id="townImport" accept=".json"></label>
+<button id="townExport">Export settlements.json</button></details>
 </section></article></details>
 <script id="packageFiles">
 // All folder imports use the editable records when present. A generated
@@ -288,6 +342,7 @@ let workspace={},pin,nextId=1;
 let places=[],ruler=[];
 let roadNodes=[],roadIndex=new Map(),snapOnRelease=false;
 let airfields,airPoints=[],airControl=-1,airDrag=-1;
+let villages;
 const brushes={sculpt:"Sculpt (+ raise / − lower)",rock:"Paint geology",resistance:"Bed resistance (−1 to +1)",protect:"Protect from erosion",cliff:"Guide cliff",no_cliff:"Exclude formations"};
 const brush=t=>Object.hasOwn(brushes,t);
 kind.disabled=true;
@@ -436,7 +491,8 @@ function draw(){
   for(let i=1;i<places.length;i++){
    const {name,km}=places[i],x=(km[0]-ox)*k,y=(km[1]-oz)*k;
    if(x<0||y<0||x>canvas.width||y>canvas.height)continue;
-   const toLeft=x+(ctx.measureText(name)?.width||0)+18>canvas.width;
+   const width=(ctx.measureText(name)?.width||0)+18;
+   const toLeft=x+width>canvas.width||el("mapMode").value==="town"&&x>=width;
    ctx.textAlign=toLeft?"right":"left";
    const labelX=x+(toLeft?-12:12),labelY=y<42?y+35:y-15;
    ctx.strokeText(name,labelX,labelY);ctx.fillText(name,labelX,labelY);
@@ -445,6 +501,9 @@ function draw(){
  }
  if(el("mapMode").value==="field"){
   el("bedSection").hidden=true;drawAirfield(line,k);return;
+ }
+ if(el("mapMode").value==="town"){
+  el("bedSection").hidden=true;drawTown(line);return;
  }
  if(selection.length>1){
   el("bedSection").hidden=true;
@@ -754,22 +813,24 @@ function select(id=""){
  if(unknown)notice.textContent="Unsupported feature. Its settings are preserved on export.";
 }
 // Committed files are immutable. Share untouched features and paths across history.
-function state(){return {design,layers,recipes,workspace,selection,routes,airfields}}
+function state(){return {design,layers,recipes,workspace,selection,routes,airfields,villages}}
 function commit(next,id,message,refresh=true){
  past.push(state());if(past.length>100)past.shift();future=[];
  design=next.design??design;layers=next.layers??layers;recipes=next.recipes??recipes;
  workspace=next.workspace??workspace;
  if(next.routes){routes=next.routes;presets()}
  if(next.airfields)airfields=next.airfields;
+ if(next.villages)villages=next.villages;
  if(refresh)select(id);
  else {el("mapUndo").disabled=false;el("mapRedo").disabled=true}
  notice.textContent=message;changed();
 }
 function history(from,to,action){
  if(!from.length)return;
- to.push(state());({design,layers,recipes,workspace,selection,routes,airfields}=from.pop());presets();
+ to.push(state());({design,layers,recipes,workspace,selection,routes,airfields,villages}=from.pop());presets();
  select(selection);settings();processFields();locations();
  if(el("mapMode").value==="field")openAirfields();
+ if(el("mapMode").value==="town")openTown();
  notice.textContent=action;changed();
 }
 function setItems(next,key,items){
@@ -795,6 +856,7 @@ el("mapRedo").onclick=()=>history(future,past,"Restored change");
 // so removing an earlier feature cannot shift a later operation's target.
 function batch(copy){
  if(el(copy?"mapCopy":"mapRemove").disabled)return;
+ if(!copy&&selection.some(id=>townUses(paths(id[0])[+id.slice(1)])))return;
  const next={},entries={...workspace.entries},keys=new Set(selection),created=[];
  const names=new Set(layers.features.map(v=>v.id));
  for(const k of new Set(selection.map(id=>id[0]))){
@@ -1091,7 +1153,12 @@ function showSurvey(){
  const visible=survey&&el("bedVisible").checked;
  el("mapView").textContent=visible?"Survey bed":sourceTitle;
  el("bedInfo").hidden=!visible;
- el("mapCoord").textContent="East / South · Origin at the north-west corner";draw();
+ el("mapCoord").textContent="East / South · Origin at the north-west corner";
+ if(el("mapMode").value==="town"){
+  if(townType.value==="review"){reviewPlots();return}
+  if(townType.value==="frontages")townInputs.children[0].children[0].onchange();
+ }
+ draw();
 }
 el("bedVisible").onchange=showSurvey;
 el("bedFile").onchange=async e=>{
@@ -1116,7 +1183,8 @@ el("surveyFolder").onchange=async e=>{
   for(const name of Object.keys(processGroups))if(file(name))processes[name]=await read(name);
   const [d,l,ground,pkg,rt,hab]=await Promise.all([read("design.json"),read("layers.json",{version:1,features:[]}),
    read("ground.json"),manifest(),read("routes.json",{}),read("habitats.json",{})]);
-  const [meta,layouts]=await Promise.all([read("creator.json",{}),read("airfields.json",null)]);
+  const [meta,layouts,towns]=await Promise.all([read("creator.json",{}),read("airfields.json",null),read("settlements.json",null)]);
+  if(file("settlements.json"))checkTowns(towns);
   if(layouts&&(layouts.version!==1||!Array.isArray(layouts.fields)||layouts.fields.some(f=>!f||typeof f.airport!=="string")))
    throw Error("Expected airfields.json version 1 with named fields.");
   if(!meta||typeof meta!=="object"||Array.isArray(meta))throw Error("Invalid creator.json");
@@ -1148,7 +1216,7 @@ el("surveyFolder").onchange=async e=>{
   recipes=processes;processFile.replaceChildren();
   for(const name of Object.keys(recipes))processFile.add(new Option(name,name));
   el("mapRecipe").hidden=!processFile.options.length;
-  workspace=prepared;nextId=workspace.nextId;airfields=layouts;
+  workspace=prepared;nextId=workspace.nextId;airfields=layouts;villages=towns;
   design=d;layers=l;processFields();span=d.half_extent/500;shore=preview;
   clearance=hab.runway;routes=rt;columns=ground.columns;habitats=habitat;presets();
   for(const option of [...kind.options])if(brush(option.value)||guide(option.value))option.remove();
@@ -1167,7 +1235,9 @@ el("surveyFolder").onchange=async e=>{
   el("mapWrite").disabled=el("mapDesign").disabled=false;
   el("mapCoord").textContent="East / South · Origin at the north-west corner";
   ruler=[];el("mapMode").value="edit";el("rulerInfo").textContent=el("pinName").value="";
-  el("mapEdit").hidden=false;el("airEdit").hidden=true;
+  el("mapEdit").hidden=false;el("airEdit").hidden=el("townEdit").hidden=true;
+  el("townType").value=towns?.settlements.length?"review":"buildings";
+  el("townSite").replaceChildren();el("townItem").replaceChildren();
   active="";selection=[];points=[];pin=undefined;roadNodes=[];roadIndex.clear();
   locations();movePin(places[0].km,1);
   settings();select();notice.textContent=l.features.length+" layers · "+ridges().length+" ridges";
@@ -1365,6 +1435,392 @@ function drawAirfield(line,k){
  mark(part.value,draft,airPoints,true);
  line(airPoints,"#ffd269",false,true);
 }
+// The same local presets are used by hand-placed and generated properties.
+// Draft controls never modify a saved record until Apply.
+const townType=el("townType"),townItem=el("townItem"),townId=el("townId"),townNotice=el("townNotice");
+const townSite=el("townSite"),townInputs=el("townInputs"),townPlot=el("townPlot");
+let townPoints=[],townControl=-1,townDrag=-1,chosen=[];
+const emptyTowns=()=>({version:1,buildings:{},properties:{},settlements:[]});
+const localId=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9_-]{0,31}$/.test(id);
+const turns={"0":"0°","1":"90°","2":"180°","3":"270°"};
+const townDefaults={
+ buildings:{width_m:12,depth_m:8,height_m:3.1,door_m:2,door_height_m:2.2,wall_m:.22,windows:true,colour:9713221,roof_colour:3553852},
+ properties:{width_m:32,depth_m:32,setback_m:3,drive_m:3.5,surface:"",grade:.14,max_relief_m:1,fence_m:0,fence_colour:8217940}
+};
+function checkTowns(data){
+ const table=v=>v&&typeof v==="object"&&!Array.isArray(v);
+ if(data?.version!==1||!table(data.buildings)||!table(data.properties)||!Array.isArray(data.settlements))
+  throw Error("Expected settlements.json version 1 with buildings, properties and settlements.");
+ for(const group of ["buildings","properties"])for(const [id,row] of Object.entries(data[group])){
+  if(!localId(id)||!table(row))throw Error("Invalid "+group+" preset "+id);
+  if(group==="properties"&&(!Array.isArray(row.buildings)||row.buildings.some(b=>!localId(b?.id)||!Array.isArray(b.offset))))
+   throw Error("Check building offsets in "+id);
+ }
+ const pair=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
+ for(const s of data.settlements){
+  if(!localId(s?.id)||!Array.isArray(s.points)||!s.points.every(pair)||
+    s.frontages!==undefined&&(!Array.isArray(s.frontages)||s.frontages.some(f=>!localId(f?.id)||!Array.isArray(f.choices)))||
+    s.lots!==undefined&&(!Array.isArray(s.lots)||s.lots.some(l=>!localId(l?.id)||!pair(l.point)))||
+    s.omit!==undefined&&(!Array.isArray(s.omit)||!s.omit.every(localId)))throw Error("Invalid settlement "+(s?.id||"ID"));
+ }
+}
+function townUses(f){
+ if(f.kind!=="road")return false;
+ const site=villages?.settlements.find(s=>s.frontages?.some(v=>v.road===f.id)||s.lots?.some(v=>v.road===f.id));
+ if(site)notice.textContent="Change the linked road in "+site.id+" before deleting, disabling or renaming "+f.id+".";
+ return !!site;
+}
+function townFields(box,values,menus={}){
+ box.replaceChildren();
+ for(const [key,v] of Object.entries(values)){
+  const menu=menus[key],label=document.createElement("label"),input=document.createElement(menu?"select":"input");
+  input.dataset.key=key;
+  label.textContent=({turn:"Clockwise turn",east:"Local X (m)",south:"Local Z (m)",grade:"Max drive grade (ratio)",
+   fence_m:"Fence height (m, 0 off)",door_m:"Door width (m)",wall_m:"Wall thickness (m)",drive_m:"Drive width (m)"})[key]
+   ||key.replace(/_m$/," (m)").replaceAll("_"," ").replace(/^./,s=>s.toUpperCase());
+  if(menu){
+   for(const [id,name] of Object.entries(menu))input.add(new Option(name,id));
+   input.value=String(v);
+  }else if(typeof v==="boolean"){input.type="checkbox";input.checked=v}
+  else if(key.endsWith("colour")){input.type="color";input.value="#"+v.toString(16).padStart(6,"0")}
+  else{
+   if(typeof v==="number"){input.type="number";input.step="any"}
+   input.value=v;
+  }
+  label.append(input);box.append(label);
+ }
+}
+function townValues(box){
+ const result={};
+ for(const label of box.children){
+  const input=label.children[0],key=input.dataset.key;
+  const value=input.type==="checkbox"?input.checked:input.type==="color"?parseInt(input.value.slice(1),16):
+   input.type==="number"?input.valueAsNumber:key==="turn"?Number(input.value):input.value.trim();
+  if(typeof value==="number"&&!Number.isFinite(value))throw Error("Enter a number for "+key);
+  result[key]=value;
+ }
+ return result;
+}
+const partsBox=el("townBuildings");
+function addHouse(part){
+ const box=document.createElement("div"),inputs=document.createElement("div"),remove=document.createElement("button");
+ const names=Object.keys(villages?.buildings||{});
+ townFields(inputs,{id:part?.id||"",preset:part?.preset||names[0]||"",east:part?.offset[0]??0,south:part?.offset[1]??0,turn:part?.turn??0},
+  {preset:Object.fromEntries(names.map(n=>[n,n])),turn:turns});
+ inputs.className="row";
+ remove.textContent="Remove building";remove.onclick=()=>box.remove();
+ box.append(inputs,remove);partsBox.append(box);
+}
+el("townAddBuilding").onclick=()=>addHouse();
+const currentTown=()=>villages?.settlements.find(s=>s.id===townSite.value);
+const townRows=()=>townType.value==="settlements"?villages?.settlements||[]:currentTown()?.[townType.value]||[];
+function openTown(id=townItem.value){
+ if(!townType.value)townType.value="buildings";
+ const group=townType.value,sites=villages?.settlements||[],site=townSite.value;
+ townSite.replaceChildren(...sites.map(s=>new Option(s.id,s.id)));
+ townSite.value=sites.some(s=>s.id===site)?site:sites[0]?.id||"";
+ el("townParent").hidden=!!townDefaults[group]||group==="settlements";
+ el("townReview").hidden=group!=="review";el("townForm").hidden=group==="review";
+ el("townExport").disabled=!villages;
+ if(group==="review"){
+  townNotice.textContent="";townPoints=[];townControl=townDrag=-1;reviewPlots();return;
+ }
+ const list=townDefaults[group]?Object.keys(villages?.[group]||{}):townRows().map(s=>s.id);
+ townItem.replaceChildren(new Option("New…",""),...list.map(name=>new Option(name,name)));
+ townItem.value=list.includes(id)?id:"";
+ loadTown();
+}
+function loadTown(){
+ const group=townType.value,id=townItem.value,property=group==="properties";
+ townId.maxLength=group==="frontages"?24:32;
+ el("townCopy").hidden=group==="settlements";
+ townId.value=id;townId.disabled=!!id;
+ el("townCopy").disabled=el("townDelete").disabled=!id;
+ townNotice.textContent="";
+ townPoints=[];townControl=townDrag=-1;
+ el("townParts").hidden=!property;partsBox.replaceChildren();
+ el("townGeometry").hidden=group!=="settlements"&&group!=="lots";
+ el("townAdd").hidden=el("townDrop").hidden=group==="lots";
+ el("townFront").hidden=group!=="frontages";
+ if(!townDefaults[group]){loadLayout(group,townRows().find(s=>s.id===id));return}
+ const record=villages?.[group][id];
+ const defaults=townDefaults[group],values={};
+ for(const [key,v] of Object.entries(defaults))values[key]=record?.[key]??v;
+ const surface={"":"Match road",...Object.fromEntries(Object.keys(columns).map(k=>[k,k+" · "+columns[k][0]]))};
+ townFields(townInputs,values,{surface});
+ el("townHint").textContent=property?"Set dimensions and add one or more buildings.":"Set dimensions, openings and colours. Apply to update every use.";
+ if(property){
+  if(!Object.keys(villages?.buildings||{}).length)townNotice.textContent="Create a building preset first.";
+  for(const b of record?.buildings||[{id:"main",offset:[0,0]}])addHouse(b);
+ }
+ draw();
+}
+townType.onchange=townSite.onchange=()=>openTown("");
+townItem.onchange=el("townCancel").onclick=loadTown;
+el("townCopy").onclick=()=>{
+ townItem.value="";townId.disabled=false;townId.value="";
+ el("townCopy").disabled=el("townDelete").disabled=true;
+ townNotice.textContent="Enter a new local ID and apply the copy.";
+};
+function roadNames(){
+ const names=layers.features.filter(f=>f.kind==="road"&&f.enabled!==false).map(f=>f.id);
+ for(const key of Object.keys(routes))for(const [i] of (design[key]||[]).entries())names.push(key+" "+(i+1));
+ if(currentBuild()&&survey?.fitted)names.push(...survey.fitted.keys());
+ return Object.fromEntries(names.map(n=>[n,n]));
+}
+function loadLayout(group,row){
+ if(group==="settlements"){
+  if(row)townSite.value=row.id;
+  el("townHint").textContent="Click corners, drag a point or enter coordinates. The boundary closes automatically.";
+  townFields(townInputs,{seed:row?.seed??0});
+  townPoints=structuredClone(row?.points||[]);
+  townSelect(townPoints.length?0:-1);
+  return;
+ }
+ const roads=roadNames(),road=row?.road??Object.keys(roads)[0]??"",props=Object.keys(villages?.properties||{});
+ if(!currentTown())townNotice.textContent="Create a settlement boundary first.";
+ else if(!road)townNotice.textContent="Apply a road guide before linking a property.";
+ else if(!props.length)townNotice.textContent="Create a property preset first.";
+ if(group==="lots"){
+  el("townHint").textContent="Click or drag the plot centre. The drive faces north at 0°. A matching frontage slot ID pins that plot.";
+  townFields(townInputs,{road,preset:row?.preset||props[0]||"",turn:row?.turn??0},
+   {road:roads,preset:Object.fromEntries(props.map(n=>[n,n])),turn:turns});
+  townInputs.onchange=draw;
+  townPoints=[(row?.point||pin).slice()];townSelect(0);return;
+ }
+ el("townHint").textContent="Distances start at the first road point. Choose the left or right side facing the end of the road.";
+ townFields(townInputs,{road,side:row?.side??"right",start_m:row?.start_m??0,end_m:row?.end_m??100,
+  spacing_m:row?.spacing_m??48},{road:roads,side:{left:"Left",right:"Right"}});
+ const roadInput=townInputs.children[0].children[0];
+ roadInput.onchange=()=>{
+  const fit=currentBuild()&&survey?.fitted?.get(roadInput.value);
+  el("townLength").textContent=fit?"Fitted length "+fit.length_m.toFixed(2)+" m":"Build and load survey to check fitted distances.";
+ };
+ roadInput.onchange();
+ const choice=el("townChoice");
+ choice.replaceChildren(...props.map(n=>new Option(n,n)));choice.value=props[0]||"";
+ chosen=row?.choices.slice()||props.slice(0,1);showChoices();draw();
+}
+function showChoices(){
+ el("townChoices").textContent=chosen.join(" · ")||"Add at least one choice.";
+ el("townAppend").disabled=!el("townChoice").value||chosen.length>=64;
+ el("townPop").disabled=!chosen.length;
+}
+el("townAppend").onclick=()=>{chosen.push(el("townChoice").value);showChoices()};
+el("townPop").onclick=()=>{chosen.pop();showChoices()};
+function townSelect(i){
+ townControl=i;
+ const list=el("townNode"),p=townPoints[i]||pin;
+ if(list.length!==townPoints.length)list.replaceChildren(...townPoints.map((_,i)=>new Option("Point "+(i+1),String(i))));
+ list.selectedIndex=i;el("townEast").value=p[0];el("townSouth").value=p[1];
+ el("townDrop").disabled=el("townMove").disabled=el("townFocus").disabled=i<0;
+ draw();
+}
+el("townNode").onchange=e=>townSelect(e.target.selectedIndex);
+function townPoint(add){
+ const p=[el("townEast").valueAsNumber,el("townSouth").valueAsNumber];
+ if(!p.every(v=>v>=0&&v<=span)){townNotice.textContent="Point outside the survey.";return}
+ if(add)townPoints.push(p);else townPoints[townControl]=p;
+ townSelect(add?townPoints.length-1:townControl);
+}
+el("townAdd").onclick=()=>townPoint(true);
+el("townMove").onclick=()=>townPoint(false);
+el("townDrop").onclick=()=>{townPoints.splice(townControl,1);townSelect(Math.min(townControl,townPoints.length-1))};
+function frameTown(path){
+ if(!path?.length)return;
+ const axes=[0,1].map(i=>path.map(p=>p[i]));
+ const extents=axes.map(a=>Math.max(...a)-Math.min(...a));
+ movePin(axes.map((a,i)=>+(Math.min(...a)+extents[i]/2).toFixed(6)),span/(1.2*Math.max(.08,...extents)));
+}
+el("townFocus").onclick=()=>frameTown(townPoints);
+el("townZoom").onclick=()=>frameTown(currentTown()?.points);
+// The compiler owns placement. Never regenerate suggestions in JavaScript
+// or pin coordinates from a stale profile. Unbuilt maps show source lots.
+const townReport=()=>currentBuild()?survey?.settlements?.get(townSite.value):undefined;
+const townResults=()=>townReport()?.plots||currentTown()?.lots||[];
+const selectedPlot=()=>townResults().find(p=>p.id===townPlot.value);
+function reviewPlots(){
+ const s=currentTown(),report=townReport(),options=[],id=townPlot.value;
+ if(report)townNotice.textContent="";
+ for(const p of townResults())options.push(new Option((p.manual===false?"Generated":"Manual")+" · "+p.id,p.id));
+ for(const p of report?.skipped||[])options.push(new Option("Skipped · "+p.id,p.id));
+ for(const key of s?.omit||[])options.push(new Option("Omitted · "+key,key));
+ townPlot.replaceChildren(...options);
+ townPlot.value=options.some(o=>o.value===id)?id:options[0]?.value||"";
+ el("townCount").textContent=!s?"Create a settlement boundary first.":report?
+  report.plots.length+" placed · "+report.skipped.length+" skipped · "+(s.omit?.length||0)+" omitted":
+  project?"Load the current survey or rebuild to inspect generated plots.":"Open in Creator.bat and build to inspect generated plots.";
+ el("townBuild").disabled=!project;el("townZoom").disabled=!s;
+ showPlot();
+}
+function showPlot(){
+ const p=selectedPlot(),id=townPlot.value,manual=p&&p.manual!==false;
+ const omitted=currentTown()?.omit?.includes(id);
+ const parts=p?[p.preset,p.road,"E "+p.point[0]+" km","S "+p.point[1]+" km"]: [];
+ if(p?.grade!==undefined)parts.push("Drive "+(p.grade*100).toFixed(1)+"%");
+ for(const b of p?.buildings||[])parts.push(b.id+" · "+b.width_m+" × "+b.depth_m+" m · relief "+b.relief_m+" m");
+ el("townDetail").textContent=parts.join(" · ")||townReport()?.skipped.find(v=>v.id===id)?.reason||
+  (omitted?"Excluded until restored.":"");
+ el("townCentre").disabled=el("townPin").disabled=!p;
+ el("townPin").textContent=manual?"Edit manual":"Pin as manual";
+ el("townOmit").hidden=!!omitted;el("townOmit").disabled=!p||manual;
+ el("townRestore").hidden=!omitted;draw();
+}
+townPlot.onchange=showPlot;
+el("townCentre").onclick=()=>movePin(selectedPlot()?.point,span/.16);
+el("townBuild").onclick=()=>el("projectBuild").click();
+function overridePlot(action){
+ const s=currentTown(),p=selectedPlot(),id=townPlot.value;
+ if(!s||!id||action!=="restore"&&!p)return;
+ if(action==="pin"&&p.manual!==false){townType.value="lots";openTown(id);return}
+ const next={...s};
+ if(action==="pin"){
+  const {point,preset,road,turn}=p;
+  next.lots=[...(s.lots||[]),{id,point:point.slice(),preset,road,turn}];
+ }else if(action==="omit")next.omit=[...(s.omit||[]),id];
+ else next.omit=s.omit.filter(key=>key!==id);
+ const text=({pin:"Pinned ",omit:"Omitted ",restore:"Restored "})[action]+id+" · Save and regenerate to refresh.";
+ commit({villages:{...villages,settlements:villages.settlements.map(v=>v===s?next:v)}},selection,text,false);
+ reviewPlots();townNotice.textContent=text;
+}
+el("townPin").onclick=()=>overridePlot("pin");
+el("townOmit").onclick=()=>overridePlot("omit");
+el("townRestore").onclick=()=>overridePlot("restore");
+function lotSize(p){
+ const preset=villages?.properties[p.preset];
+ if(!preset)return;
+ return p.turn%2?[preset.depth_m,preset.width_m]:[preset.width_m,preset.depth_m];
+}
+function pickPlot([x,z]){
+ for(const p of townResults()){
+  const size=lotSize(p);
+  if(size&&Math.abs(x-p.point[0])*2000<=size[0]&&Math.abs(z-p.point[1])*2000<=size[1]){
+   townPlot.value=p.id;showPlot();return;
+  }
+ }
+}
+function drawTown(line){
+ const group=townType.value,boundary=group==="settlements";
+ for(const site of villages?.settlements||[])if(!boundary||site.id!==townItem.value)
+  line(site.points,site.id===townSite.value?"#d4b878":"#c6cdac",true);
+ if(boundary)line(townPoints,"#ffce6d",townPoints.length>=3,true);
+ function rect([x,z],w,d,colour){
+  const u=w/2000,v=d/2000;
+  line([[x-u,z-v],[x+u,z-v],[x+u,z+v],[x-u,z+v]],colour,true);
+ }
+ const reach=span/scale;
+ for(const p of townResults()){
+  const [x,z]=p.point;
+  if(group==="lots"&&p.id===townItem.value||x<ox-.06||z<oz-.06||x>ox+reach+.06||z>oz+reach+.06)continue;
+  const size=lotSize(p),selected=group==="review"&&p.id===townPlot.value;
+  if(size)rect(p.point,...size,selected?"#ffffff":p.manual===false?"#5affd5":"#ffce6d");
+  if(p.drive)line(p.drive,"#f1d1a8",false);
+  for(const b of p.buildings||[])rect(b.point,b.width_m,b.depth_m,selected?"#ffde79":"#ecf2ec");
+ }
+ if(group==="lots"&&townPoints.length){
+  const lot=townValues(townInputs),size=lotSize(lot);
+  if(size)rect(townPoints[0],...size,"#fff2ae");
+  line(townPoints,"#fff2ae",false,true);
+ }
+}
+function updateLayout(group,id,remove,data){
+ const parent=currentTown(),items=townRows().slice(),i=items.findIndex(s=>s.id===id);
+ if(group!=="settlements"&&!parent)throw Error("Create a settlement boundary first.");
+ if(i>=0&&!townItem.value)throw Error("ID already in use · "+id);
+ if(remove){
+  if(i<0)throw Error("Select an existing entry.");
+  if(group==="settlements"&&(items[i].frontages?.length||items[i].lots?.length))throw Error("Remove frontages and lots first.");
+  items.splice(i,1);
+ }else{
+  const row={...items[i],id,...townValues(townInputs)};
+  if(group==="settlements"){
+   if(!Number.isInteger(row.seed)||row.seed<0||row.seed>=2**32)throw Error("Seed must be a whole number from 0 to 4294967295.");
+   if(townPoints.length<3||townPoints.length>512||new Set(townPoints.map(p=>p.join(","))).size!==townPoints.length)
+    throw Error("Use 3–512 distinct boundary points.");
+   row.points=structuredClone(townPoints);
+  }else if(group==="lots"){
+   if(!Object.hasOwn(roadNames(),row.road)||!Object.hasOwn(data.properties,row.preset))throw Error("Choose a road and a property preset.");
+   if(parent.omit?.includes(id))throw Error("Restore this omitted slot before pinning.");
+   row.point=townPoints[0].slice();
+  }else{
+   if(!Object.hasOwn(roadNames(),row.road))throw Error("Choose a linked road.");
+   const fit=currentBuild()&&survey?.fitted?.get(row.road);
+   if(id.length>24)throw Error("Frontage ID exceeds 24 characters.");
+   if(row.start_m<0||row.end_m<row.start_m||fit&&row.end_m>fit.length_m+.001)
+    throw Error("Check frontage distances"+(fit?" against "+fit.length_m.toFixed(2)+" m of fitted road.":"."));
+   if(row.spacing_m<10||row.spacing_m>500)throw Error("Use 10–500 m spacing.");
+   if(!chosen.length||chosen.some(key=>!Object.hasOwn(data.properties,key)))throw Error("Choose a property preset.");
+   row.choices=chosen.slice();
+  }
+  items[i<0?items.length:i]=row;
+ }
+ return {...data,settlements:group==="settlements"?items:data.settlements.map(s=>s===parent?{...s,[group]:items}:s)};
+}
+function checkProperty(name,p,buildings){
+ const seen=new Set(),bounds=[];
+ if(!p.buildings.length||p.buildings.length>32)throw Error(name+" needs 1–32 buildings.");
+ for(const {id,preset,offset:[x,z],turn} of p.buildings){
+  if(!localId(id)||seen.has(id))throw Error(name+" needs distinct local building IDs.");
+  seen.add(id);
+  if(!Object.hasOwn(buildings,preset))throw Error(name+" needs the building preset "+(preset||"shown above")+".");
+  const b=buildings[preset],w=(turn%2?b.depth_m:b.width_m)/2,d=(turn%2?b.width_m:b.depth_m)/2;
+  if(Math.abs(x)+w+4>p.width_m/2||Math.abs(z)+d+4>p.depth_m/2)throw Error(name+" · "+id+" needs 4 m to the property edge.");
+  if(bounds.some(a=>Math.abs(x-a.x)<w+a.w+7&&Math.abs(z-a.z)<d+a.d+7))throw Error(name+" · "+id+" needs 7 m between buildings.");
+  bounds.push({x,z,w,d});
+ }
+}
+function updateTownPreset(group,id,remove,data){
+  const table={...data[group]},next={...data,[group]:table};
+  if(!townItem.value&&Object.hasOwn(table,id))throw Error("ID already in use · "+id);
+  if(remove){
+   if(group==="properties"&&data.settlements.some(s=>s.lots?.some(l=>l.preset===id)||s.frontages?.some(f=>f.choices.includes(id))))
+    throw Error("Replace this property in lots and frontages first.");
+   delete table[id];
+  }else{
+   const row=table[id]={...table[id],...townValues(townInputs)};
+   const range=(key,min,max)=>{
+    if(!(row[key]>=min&&row[key]<=max))throw Error(key+" must be "+min+" to "+max);
+   };
+   if(group==="buildings"){
+    range("width_m",5,30);range("depth_m",5,30);range("height_m",2.6,6);
+    range("wall_m",.15,.5);range("door_m",2,Math.min(5,row.width_m-2+1e-9));range("door_height_m",2.1,row.height_m-.3+1e-9);
+   }else{
+    range("width_m",10,120);range("depth_m",10,120);range("setback_m",0,60);range("drive_m",1,8);
+    range("grade",.01,.35);range("max_relief_m",.05,5);if(row.fence_m)range("fence_m",.5,2.5);
+    if(!row.surface)delete row.surface;
+    row.buildings=Array.from(partsBox.children,box=>{
+     const {id,preset,east,south,turn}=townValues(box.children[0]);
+     return {id,preset,offset:[east,south],turn};
+    });
+   }
+  }
+  for(const [name,p] of Object.entries(next.properties))checkProperty(name,p,next.buildings);
+  return next;
+}
+function storeTown(remove){
+ const group=townType.value,id=townId.value.trim(),data=villages||emptyTowns();
+ try{
+  if(!localId(id))throw Error("Use 1–32 lowercase letters, digits, hyphens or underscores. Begin with a letter or digit.");
+  const next=(townDefaults[group]?updateTownPreset:updateLayout)(group,id,remove,data);
+  const text=(remove?"Removed ":"Applied ")+id;
+  commit({villages:next},selection,text,false);openTown(remove?"":id);townNotice.textContent=text;
+ }catch(e){townNotice.textContent=e.message}
+}
+el("townApply").onclick=()=>storeTown(false);
+el("townDelete").onclick=()=>storeTown(true);
+el("townExport").onclick=()=>download("settlements.json",villages);
+el("townImport").onchange=async e=>{
+ const file=e.target.files[0],owner=design,before=villages;e.target.value="";
+ if(!file)return;
+ try{
+  if(file.size>4194304)throw Error("Settlement layout exceeds 4 MiB");
+  const data=JSON.parse(await file.text());
+  if(owner!==design||before!==villages)return;
+  checkTowns(data);
+  commit({villages:data},selection,"Imported settlements.json",false);openTown();draw();
+  townNotice.textContent="Imported layout · Undo restores the previous layout.";
+ }catch(err){townNotice.textContent=err.message}
+};
 function movePin(km,zoom){
  if(!shore||!Array.isArray(km)||km.length!==2||km.some(v=>!Number.isFinite(v)||v<0||v>span))return;
  pin=km.slice();
@@ -1394,8 +1850,10 @@ el("pinSave").onclick=()=>{
 };
 el("mapMode").onchange=()=>{
  const field=el("mapMode").value==="field"&&!!design;
- el("mapEdit").hidden=field;el("airEdit").hidden=!field;
+ const town=el("mapMode").value==="town"&&!!design;
+ el("mapEdit").hidden=field||town;el("airEdit").hidden=!field;el("townEdit").hidden=!town;
  if(field)openAirfields();
+ if(town)openTown();
  ruler=[];el("rulerInfo").textContent={
   measure:"Choose two points. A third click starts a new measurement.",
   pin:"Click a preview position on the map.",
@@ -1451,6 +1909,15 @@ canvas.onpointerdown=e=>{
  const mode=el("mapMode").value;
  if(mode==="pick"){pick(point(e),e.ctrlKey||e.shiftKey||e.metaKey);return}
  if(e.shiftKey){pan={x:e.clientX,y:e.clientY,ox,oz};return}
+ if(mode==="town"){
+  if(townType.value==="review"){pickPlot(point(e));return}
+  if(townType.value==="lots"){townPoints=[point(e,true)];townSelect(0);townDrag=0;return}
+  if(townType.value!=="settlements")return;
+  const p=point(e);
+  townDrag=townPoints.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<span*9/scale/canvas.clientWidth);
+  if(townDrag<0){townDrag=townPoints.length;townPoints.push(point(e,true))}
+  townSelect(townDrag);return;
+ }
  if(mode==="field"){
   const p=point(e);
   airDrag=airPoints.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<span*9/scale/canvas.clientWidth);
@@ -1481,21 +1948,23 @@ canvas.onpointermove=e=>{
   ox=clamp(pan.ox+(pan.x-e.clientX)*k);oz=clamp(pan.oz+(pan.y-e.clientY)*k);draw();return
  }
  const p=point(e,true);
- el("mapCoord").textContent=coordinates(p)+" · "+(el("mapMode").value==="field"?airPoints:points).length+" points";
+ const mode=el("mapMode").value;
+ el("mapCoord").textContent=coordinates(p)+" · "+(mode==="field"?airPoints:mode==="town"?townPoints:points).length+" points";
  if(survey&&el("bedVisible").checked){
   const {height,dx,dz}=survey.inspect(...p.map(v=>Math.round(v*1000/design.step)));
   el("mapCoord").textContent+=" · Bed "+height.toFixed(2)+" m · Slope "+(Math.atan(Math.hypot(dx,dz))*180/Math.PI).toFixed(1)+"°";
  }
- if(airDrag>=0&&el("mapMode").value==="field"){airPoints[airDrag]=p;airSelect(airDrag);return}
+ if(townDrag>=0&&mode==="town"){townPoints[townDrag]=p;townSelect(townDrag);return}
+ if(airDrag>=0&&mode==="field"){airPoints[airDrag]=p;airSelect(airDrag);return}
  if(drag===-2){
   const [x,z]=points.at(-1);
   if(Math.hypot(x-p[0],z-p[1])*1000>=design.step/2){points.push(p);draw()}
  }else if(drag>=0){points[drag].splice(0,2,...p);snapOnRelease=true;control(node)}
 };
-canvas.onpointercancel=()=>{airDrag=drag=-1;pan=null};
+canvas.onpointercancel=()=>{townDrag=airDrag=drag=-1;pan=null};
 canvas.onpointerup=()=>{
  if(snapOnRelease&&drag>=0&&kind.value==="road"){snapRoad(drag);control(drag)}
- airDrag=drag=-1;pan=null;
+ townDrag=airDrag=drag=-1;pan=null;
 };
 canvas.oncontextmenu=e=>{e.preventDefault();if(el("mapMode").value==="edit")removePoint(points.length-1)};
 el("mapApply").onclick=()=>{
@@ -1549,6 +2018,7 @@ el("mapApply").onclick=()=>{
   }
  }else f.preset=t==="exclude"?clearance:style.value;
  if(t==="road"){
+  if(active&&(selected().id!==f.id||f.enabled===false)&&townUses(selected()))return;
   f.manual=!!el("routing").selectedIndex;
   const pins=roadNodes.flatMap((p,i)=>p.pinned&&i>0&&i<points.length-1?[i]:[]);
   if(pins.length)f.pins=pins;else delete f.pins;
@@ -1577,6 +2047,7 @@ function projectFiles(){
  // Undo after a save must clear the file on disk, not silently retain it.
  if(Object.keys(routes).length||project?.files?.["routes.json"])files["routes.json"]=routes;
  if(airfields||project?.files?.["airfields.json"])files["airfields.json"]=airfields||{version:1,fields:[]};
+ if(villages||project?.files?.["settlements.json"])files["settlements.json"]=villages||emptyTowns();
  return files;
 }
 function report(text,error=false){
@@ -1624,7 +2095,7 @@ function checkLayers(){
 }
 function currentBuild(){
  return project?.status==="current"&&savedInputs&&savedInputs.design===design&&savedInputs.layers===layers&&
-  savedInputs.recipes===recipes&&savedInputs.routes===routes&&savedInputs.airfields===airfields;
+  savedInputs.recipes===recipes&&savedInputs.routes===routes&&savedInputs.airfields===airfields&&savedInputs.villages===villages;
 }
 function buildLabel(){
  if(!project)return;
@@ -1639,8 +2110,11 @@ function buildLabel(){
 async function readBed(){
  const ticket=++request;
  const bed=await surveyBed(await send("bed",{id:project.id}),design);
- if(ticket===request&&currentBuild()&&Object.keys(routes).length)
-  bed.fitted=indexFits(await send("profiles",{id:project.id}));
+ if(ticket===request&&currentBuild()&&(Object.keys(routes).length||villages)){
+  const profiles=await send("profiles",{id:project.id});
+  bed.fitted=indexFits(profiles);
+  bed.settlements=new Map((profiles.settlements||[]).map(s=>[s.id,s]));
+ }
  if(ticket!==request)return;
  survey=bed;survey.linked=true;el("bedVisible").disabled=false;el("bedVisible").checked=true;
  el("fittedVisible").disabled=!bed.fitted?.size;
@@ -1661,7 +2135,8 @@ async function buildProject(){
  }
  project.status=result.status;buildLabel();
  const seconds=((performance.now()-t)/1000).toFixed(2);
- if(!survey?.linked||!result.unchanged||(!survey.fitted&&Object.keys(routes).length))await readBed();
+ if(!survey?.linked||!result.unchanged||(!survey.fitted&&(Object.keys(routes).length||villages)))await readBed();
+ else showSurvey();
  report(result.log+" · "+seconds+" s · Cache/Creator/"+project.id+"/Built/Map");
 }
 

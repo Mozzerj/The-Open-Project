@@ -75,13 +75,13 @@ def _axis(design, field):
     return np.array([east,south])*1000, along, np.array([-along[1],along[0]]), length*500
 
 
-def _polygon(points, where):
+def _polygon(points, where, noun='apron'):
     """Reject ambiguous self-crossings before using the same outline for soil and height."""
     x,z = points.T
     if abs(x @ np.roll(z,1) - z @ np.roll(x,1)) < .01:
-        raise ValueError(f'{where}: apron needs positive area')
+        raise ValueError(f'{where}: {noun} needs positive area')
     if len(np.unique(points,axis=0)) != len(points):
-        raise ValueError(f'{where}: repeated apron corner')
+        raise ValueError(f'{where}: repeated {noun} corner')
 
     def side(a,b,p):
         x,z = np.moveaxis(b-a,-1,0)
@@ -97,7 +97,7 @@ def _polygon(points, where):
         if hit.any():
             a,b,c,d = points[i],end[i],points[span][hit],end[span][hit]
             if np.any((side(a,b,c)*side(a,b,d)<=0) & (side(c,d,a)*side(c,d,b)<=0)):
-                raise ValueError(f'{where}: crossing apron edges')
+                raise ValueError(f'{where}: crossing {noun} edges')
 
 
 def read(folder, design):
@@ -184,7 +184,7 @@ def read(folder, design):
 
 
 def _distance(x, z, points, closed):
-    """Signed distance to an apron, or unsigned distance to a route axis."""
+    """Signed distance to a polygon, or unsigned distance to a route axis."""
     best = np.inf
     inside = False
     for (a,b),(c,d) in zip(points, np.roll(points,-1,axis=0) if closed else points[1:]):
@@ -337,8 +337,25 @@ def write(target, fields, design, bed, water, section_offset, corridors=None, ro
             if corridors is not None:
                 radius = style['width_m']/2 + style['shoulder_m']
                 corridors.extend((x,z,radius) for x,z in _segments(xy-origin,12))
-    _fixtures(target,fields,design)
-    return section_offset+len(styles),route_spans
+    count = _fixtures(target,fields,design)
+    return section_offset+len(styles),route_spans,count
+
+
+def check_obstacle(field,design,level,corners,height,label):
+    """Check both threshold slopes for airfield buildings and nearby settlements."""
+    centre,axis,normal,half=_axis(design,field)
+    r=field['runway']
+    width=max(r['width_m']/2+r['shoulder_m'],r['clearance_m'])
+    across=(corners-centre)@normal
+    if across.min()>width or across.max() < -width:
+        return
+    along=(corners-centre)@axis
+    near=max(along.min(),-along.max())-half
+    if near<=0:
+        raise ValueError(f"{field['airport']}: {label} obstructs runway clearance")
+    sign=1 if along.min()>0 else -1
+    if near<=r['approach_m'] and height>level+sign*half*r['grade']+near*math.tan(math.radians(r['approach_deg'])):
+        raise ValueError(f"{field['airport']}: {label} obstructs the approach")
 
 
 def _clearance(fields, field, design, bed, water):
@@ -378,19 +395,9 @@ def _clearance(fields, field, design, bed, water):
     for owner in fields:
         for box in owner['buildings']:
             corners = _box(box)
-            along = (corners-centre) @ axis
-            across = (corners-centre) @ normal
-            if across.min()>width or across.max() < -width:
-                continue
-            near = max(along.min(),-along.max())-half
-            if near <= 0:
-                raise ValueError(f"{name}: {box['id']} obstructs runway clearance")
-            if near <= r['approach_m']:
-                sign = 1 if along.min()>0 else -1
-                footprint = np.vstack((corners,corners.mean(axis=0)))
-                height = max(_sample(bed,footprint,step))+box['height_m']
-                if height > level+sign*half*r['grade']+near*slope:
-                    raise ValueError(f"{name}: {box['id']} obstructs the approach")
+            footprint = np.vstack((corners,corners.mean(axis=0)))
+            height = max(_sample(bed,footprint,step))+box['height_m']
+            check_obstacle(field,design,level,corners,height,box['id'])
 
     occupied = []
     for bay in field['parking']:
@@ -491,3 +498,4 @@ def _fixtures(target, fields, design):
         for box in field['buildings']:
             p = np.array(box['point'])*1000
             emit('site_box',*(p-origin),box['width_m'],box['depth_m'],box['height_m'],box['colour'])
+    return count

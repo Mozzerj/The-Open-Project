@@ -99,6 +99,14 @@ inline bool stem(int x,int z,Tree& t) {
     t={p,size,random.next()*6.283185f,species,int(v%(species==2 ? 3 : species==3 ? 1 : 5))};
     return true;
 }
+// Query the final size. Close trees, distant crowns and all kinds of young
+// growth must respect the same yard when crossing a stand boundary.
+inline bool treeFits(const Tree& tree) {
+    auto& map=activeMap();
+    auto o=map.plan.origin;
+    float r=std::max(assets().clearing,assets().radius[tree.species]*tree.scale);
+    return !map.sites.cleared(tree.root.x+o.x,tree.root.z+o.z,r);
+}
 // Far crowns are deterministic subsamples of the very same candidate grid.
 // Cache a bounded number of 512 m blocks rather than millions of instances.
 inline const std::vector<Tree>& crowns(int i,int j,int stride) {
@@ -115,13 +123,14 @@ inline const std::vector<Tree>& crowns(int i,int j,int stride) {
         Scatter r(x,z,319);
         Tree t;
         int a=int(r.next()*(stride/8))*8,b=int(r.next()*(stride/8))*8;
-        if(stem(x+a,z+b,t)) result.push_back(t);
+        if(stem(x+a,z+b,t) && treeFits(t)) result.push_back(t);
     }
     return result;
 }
 inline StandCell grow(int i,int j) {
     StandCell out;
     auto plant=[&](Tree tree){
+        if(!treeFits(tree)) return false;
         out.trees.push_back(tree);
         float margin=12*tree.scale;
         out.low=std::min(out.low,tree.root.y-margin);
@@ -129,11 +138,11 @@ inline StandCell grow(int i,int j) {
         out.pad=std::max(out.pad,margin);
         float r=assets().radius[tree.species]*tree.scale,h=assets().heights[tree.species]*tree.scale;
         out.solids.push_back({{tree.root-Vec{r,.35f,r},tree.root+Vec{r,h,r}},Form::pine,0});
+        return true;
     };
     for(int z=j*64;z<(j+1)*64;z+=8) for(int x=i*64;x<(i+1)*64;x+=8) {
         Tree t;
-        if(!stem(x,z,t)) continue;
-        plant(t);
+        if(!stem(x,z,t) || !plant(t)) continue;
         Scatter young(x,z,182);
         auto h=habitat(t.root.x,t.root.z,0);
         if(t.species>=3 || !h || young.next()>=h->saplings) continue;
@@ -231,6 +240,7 @@ inline StandCell grow(int i,int j) {
         if(!dry(p) && (log || p.y+map.roadLevel+.45f*r<m.level(x+m.originX,z+m.originZ))) continue;
         Vec half=log ? Vec{.14f,.14f,.63f+r} : Vec{r*.79f,r*.59f,r*.7f};
         if(log && random.next()<.5f) std::swap(half.x,half.z);
+        if(map.sites.cleared(x+m.originX,z+m.originZ,std::max(half.x,half.z))) continue;
         out.solids.push_back({{p-half,p+half},log ? Form::timber : Form::rock,log ? 0x534637u : 0x676961u});
     }
     return out;

@@ -3,6 +3,7 @@
 #pragma once
 #include "koivu.hpp"
 #include "population.hpp"
+#include "site_ground.hpp"
 
 namespace top::range::island {
 // Embed the local road datum in the survey. This samples an immutable
@@ -10,6 +11,7 @@ namespace top::range::island {
 inline const std::vector<Landmark>& regionalSolids(int,int);
 struct Meridia {
     Plan plan;
+    SiteGround sites{plan.fixtures};
     float roadLevel=survey(plan,float(plan.origin.x),float(plan.origin.z)).land.metres;
     Landmarks landmarks=populate(*this);
     Meridia() {
@@ -33,7 +35,7 @@ struct Meridia {
         if(plan.ground.rocks) plan.ground.rocks->finish({float(plan.origin.x),roadLevel,float(plan.origin.z)});
         plan.fixtures.place({float(plan.origin.x),0,float(plan.origin.z)},landmarks,[&](int x,int z){
             return elevation(x+plan.origin.x,z+plan.origin.z)-roadLevel-bed.initialWear(x,z);
-        });
+        },roadLevel);
     }
     // Negative offsets describe peat hollows. Surface water can occupy
     // these without modifying the permanent bed or any saved tyre marks.
@@ -82,7 +84,7 @@ struct Meridia {
     }
     float elevation(int x,int z) const {
         int u=x-plan.origin.x,v=z-plan.origin.z;
-        if(assets().regional || !plan.forestry) return terrainNode(x,z);
+        if(assets().regional || !plan.forestry) return sites.grade(x,z,terrainNode(x,z));
         int outside=std::max(std::abs(u),std::abs(v))-koivu::radius;
         if(outside<=0) return roadLevel+koivu::node(u,v);
         float base=terrainNode(x,z);

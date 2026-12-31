@@ -1,5 +1,5 @@
 {
-  "id":"signals", "version":"1", "requires":{"core":"1","bothnia":"16"},
+  "id":"signals", "version":"1", "requires":{"core":"1","bothnia":"17"},
   "definitions":{
     "signal":{"kind":"flare_launch","emitter":"core.signal","tick":300,
       "position_x":1,"position_y":2,"position_z":-163,

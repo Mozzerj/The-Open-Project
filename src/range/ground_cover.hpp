@@ -75,6 +75,8 @@ inline float clumpPosition(int origin,float& offset) {
 }
 inline std::vector<Clump> scatterClumps(int x,int z) {
     std::vector<Clump> result;
+    auto& world=activeMap();
+    auto origin=world.plan.origin;
     // Share the same triangular ground interpolation as standHeight, reusing
     // 25 height queries across up to 256 plants on this 8 metre tile.
     float h[5][5];
@@ -84,6 +86,7 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
         float u=(k%16+rng.next())*.5f,v=(k/16+rng.next())*.5f;
         float a=clumpPosition(x,u),b=clumpPosition(z,v);
         float roll=rng.next(),choice=rng.next(),size=.58f+.76f*rng.next(),angle=rng.next()*6.283185f;
+        if(world.sites.bare(a+origin.x,b+origin.z)) continue;
         auto rule=habitat(a,b,.09f);
         // Scatter loose stones on unsealed tracks. Allow grass only
         // on opted-in margins and medians. Clear strips stay clear.
@@ -170,9 +173,12 @@ inline Mesh floorDetail(int i,int j,bool grass) {
             }
         }
     } else {
+        auto& world=activeMap();
+        auto origin=world.plan.origin;
         Scatter rng(i,j,1777);
         for(int n=0;n<640;++n) {
             float x=i*64+64*rng.next(),z=j*64+64*rng.next();
+            if(world.sites.bare(x+origin.x,z+origin.z)) continue;
             auto h=habitat(x,z,.1f);
             if(!h) continue;
             // Keep the same plant groups on either side of a page seam.

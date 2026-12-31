@@ -165,6 +165,8 @@ Expose autonomous, directed, strict, scripted and passive AI control. Tasks repo
 
 [ME02](results/me02.md) extends the same workspace with fitted roads, manual pins, shared junctions and a small regional airfield. Use public presets, editable geometry and the ordinary survey compiler for stock and mod content. Keep derived engineering profiles in the authoring cache. Maintain one physical surface across collision, locomotion, navigation and rendering. Fit terrain offline and reuse the watershed when the axis and terrain inputs are unchanged. Kuusela demonstrates a gravel runway with grass shoulders, taxiway, apron, parking, markings, drainage, lights and a solid placeholder. See the [authoring contract](PACKAGES.md#roads-and-airfields-in-creator).
 
+[ME03](results/me03.md) adds settlement authoring to Creator. Define property and building presets, a boundary and frontages along fitted roads. Generate repeatable lots offline, allow manual overrides and omissions, and show why a placement failed. Keep entrances, level ground, walls, vegetation clearance, movement, visibility and AI cover consistent across the public map pipeline. Use Kuusela on Meridia for the first 15–25 accessible single-storey placeholders. See the [settlement guide](PACKAGES.md#settlements-in-creator).
+
 ### 4.8 Dependencies, distribution and compatibility
 
 1. Declare required, optional, incompatible and recommended dependencies, including capabilities. Resolve deterministically. Require explicit precedence for conflicting edits and explain unresolved conflicts.

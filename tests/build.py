@@ -26,7 +26,7 @@ def build(name, source, *libraries):
     target = out / (name + (".exe" if windows else ""))
     libraries += (out / "recast-1.6.0" / ("navigation.lib" if windows else "libnavigation.a"),)
     libraries += (out / ("model.obj" if windows else "model.o"),)
-    if name in ("content","weather","track","ground","regions","participants","providers", "rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
+    if name in ("content","weather","track","ground","regions","participants","providers", "rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "village", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -160,6 +160,7 @@ if __name__ == "__main__":
     run(build("perception", "tests/perception.cpp", *(("Gdi32.lib","User32.lib") if windows else ("-l:libcairo.so.2",))))
     run(build("road_network", "tests/road_network.cpp"))
     run(build("site_details", "tests/site_details.cpp"))
+    run(build("site_ground", "tests/site_ground.cpp"))
     if args.island:
         run(build("island_stream", "tests/island_stream.cpp"))
         run(build("landscape", "tests/landscape.cpp"))
@@ -208,11 +209,13 @@ if __name__ == "__main__":
             trees = build("forest", "tests/forest.cpp", "-DTOP_VULKAN", "-Ibuild",
                           "-lvulkan", "-l:libcairo.so.2")
             convoy = build("live_convoy", "tests/live_convoy.cpp")
+            village = build("village", "tests/village.cpp")
             seams = build("terrain_seams", "tests/terrain_seams.cpp")
             with tempfile.TemporaryDirectory(dir=out) as tmp:
                 stage_assets(root, Path(tmp))
                 manifest = Path(tmp).relative_to(root) / "assets/package.json"
                 subprocess.run([convoy], cwd=tmp, check=True, timeout=120)
+                subprocess.run([village], cwd=tmp, check=True, timeout=120)
                 run(seams, manifest)
                 subprocess.run([trees, manifest, out / "forest-"], cwd=root, check=True, timeout=480)
     print("PASS additional tests" if regressions_only else "PASS automated suite", flush=True)

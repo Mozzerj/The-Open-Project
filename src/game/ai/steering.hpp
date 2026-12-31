@@ -138,6 +138,10 @@ inline bool cover(const World& w,const Settings& settings,const Profile& p,Vec p
         bool screen=false;
         for(auto& b:w.solids)if(boxEntry(b,eye,dir,std::min(range,3.f))>=0){screen=true;break;}
         for(auto& o:w.dynamic)if(o.trace(eye,dir,std::min(range,3.f))>=0)screen=true;
+        if(!screen && w.terrain.landmarks)
+            w.terrain.landmarks->fixedSolids(eye,std::min(range,3.f),[&](const Box& box){
+                if(!screen && boxEntry(box,eye,dir,std::min(range,3.f))>=0)screen=true;
+            });
         float price;
         if(screen && straight(w,pos,at,p,price)){
             score=dist;best=at;found=true;
@@ -148,11 +152,17 @@ inline bool cover(const World& w,const Settings& settings,const Profile& p,Vec p
         auto closestPoint=Vec{std::clamp(pos.x,b.lo.x,b.hi.x),0,std::clamp(pos.z,b.lo.z,b.hi.z)};
         if(distance(closestPoint,pos)>score)return;
         float pad=p.radius+.24f;
-        candidate({b.lo.x-pad,0,closestPoint.z});candidate({b.hi.x+pad,0,closestPoint.z});
-        candidate({closestPoint.x,0,b.lo.z-pad});candidate({closestPoint.x,0,b.hi.z+pad});
+        candidate({b.lo.x-pad,pos.y,closestPoint.z});candidate({b.hi.x+pad,pos.y,closestPoint.z});
+        candidate({closestPoint.x,pos.y,b.lo.z-pad});candidate({closestPoint.x,pos.y,b.hi.z+pad});
     };
     for(auto& b:w.solids)around(b);
     for(auto& o:w.dynamic)around({o.center-o.half,o.center+o.half});
+    if(w.terrain.landmarks)w.terrain.landmarks->fixedSolids(pos,score,[&](const Box& box){
+        // Sills, wall panels and fence sections can shelter a crouched
+        // character. Skip distant roofs before testing routes to them.
+        if(box.lo.y<pos.y+p.height+score*p.grade && box.hi.y>pos.y-score*p.grade)
+            around(box);
+    });
     return found;
 }
 }

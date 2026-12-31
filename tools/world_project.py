@@ -82,8 +82,9 @@ def _inputs(folder, manifest, include):
         yield "source.json"
         for path in _definitions(folder):
             yield path.relative_to(folder).as_posix()
-    for name in ("design.json", "ground.json", "layers.json", "routes.json", "airfields.json", "habitats.json",
-                 "erosion.json", "formations.json", "strata.json", "cliff.json", "atlas.json",
+    for name in ("design.json", "ground.json", "layers.json", "routes.json", "airfields.json",
+                 "settlements.json", "habitats.json", "erosion.json", "formations.json",
+                 "strata.json", "cliff.json", "atlas.json",
                  "shore.png", "relief.jpg", "creator.json", "README.md", "LICENSE", "LICENSE.md"):
         if (folder / name).is_file():
             yield name

@@ -5,6 +5,7 @@ const html=fs.readFileSync(process.argv[2]||"tools/Creator.html","utf8");
 const script=html.split('<script id="packageFiles">')[1].split("</script>")[0]+
  html.split("<script>")[1].split("</script>")[0];
 class Element {
+ classList={toggle(){}};
  constructor(){this.value="";this.children=[];this.dataset={};this.width=this.clientWidth=1100}
  get length(){return this.children.length}
  get options(){return this.children}
@@ -27,9 +28,14 @@ function el(id){
  return elements.get(id);
 }
 const env={document:{getElementById:el,createElement:tag=>Object.assign(new Element(),{tag})},structuredClone,
- Option:class {constructor(text,value){this.text=text;this.value=value}},Blob,setTimeout(){}};
+ Option:class extends Element {constructor(text,value){super();this.text=text;this.value=value}},Blob,setTimeout(){},clearTimeout(){}};
 vm.runInNewContext(script.replace(/\}\)\(\);\s*$/, `
  globalThis.snapshot=()=>JSON.stringify(projectFiles());globalThis.validate=checkLayers;
+ globalThis.townProfile=report=>{
+  if(!report){survey=project=undefined;dirty=false;return}
+  survey={settlements:new Map([[report.id,report]])};
+  project={status:"current",files:projectFiles()};savedInputs=state();
+ };
  globalThis.fitted=data=>{
   survey={fitted:indexFits(data)};project={status:"current"};savedInputs=state();
   el("fittedVisible").checked=true;draw();
@@ -209,6 +215,79 @@ function check(id,on){const field=el(id);field.checked=on;field.onchange({target
  click("mapUndo");assert.deepEqual(save(),full);
  await open({...island,...full});assert.deepEqual(save(),full);
  console.log("PASS fitted road diagnostics and airfield runway, taxiway, apron, parking and building round trips");
+ const blank={...island};
+ delete blank["settlements.json"];
+ await open(blank);mode("town");
+ const layout=()=>save()["settlements.json"];
+ const setTown=(id,key,v)=>{el("townId").value=id;if(key)input("townInputs",key).value=v;click("townApply")};
+ assert.equal(layout(),undefined);
+ setTown("home","width_m",12);
+ assert.equal(layout().buildings.home.width_m,12,el("townNotice").textContent);
+ click("mapUndo");assert.equal(layout(),undefined);click("mapRedo");
+ click("townCopy");setTown("shed","width_m",6);
+ assert.equal(layout().buildings.shed.width_m,6);assert.equal(layout().buildings.home.width_m,12);
+ value("townType","properties");click("townAddBuilding");
+ const houseParts=el("townBuildings");
+ const editPart=(i,key,v)=>houseParts.children[i].querySelectorAll("input").find(n=>n.dataset.key===key).value=v;
+ editPart(1,"id","store");
+ houseParts.children[1].querySelectorAll("select")[0].value="shed";
+ setTown("yard","width_m",56);assert.match(el("townNotice").textContent,/7 m/);
+ editPart(1,"east",23);click("townApply");assert.match(el("townNotice").textContent,/4 m/);
+ editPart(1,"east",16);click("townApply");
+ assert.deepEqual(layout().properties.yard.buildings[1],{id:"store",preset:"shed",offset:[16,0],turn:0});
+ assert(!("surface" in layout().properties.yard));
+ const withYard=save();
+ value("townType","buildings");value("townItem","shed");click("townDelete");
+ assert.deepEqual(save(),withYard);assert.match(el("townNotice").textContent,/shed/);
+ const importTown=data=>el("townImport").onchange({target:{files:[{text:async()=>JSON.stringify(data)}]}});
+ await importTown({version:2});assert.deepEqual(save(),withYard);assert.match(el("townNotice").textContent,/version 1/);
+ await importTown({...layout(),properties:{}});assert.deepEqual(layout().properties,{});
+ click("mapUndo");assert.deepEqual(save(),withYard);
+ await open({...blank,...withYard});assert.deepEqual(save(),withYard);
+ console.log("PASS optional settlement presets, copies, nested offsets, spacing, dependencies, import and undo");
+ mode("town");value("townType","settlements");
+ const townPoint=(x,z,edit="townAdd")=>{el("townEast").value=x;el("townSouth").value=z;click(edit)};
+ townPoint(8,6.7);townPoint(8.45,6.7);
+ setTown("hamlet","seed",3);assert.match(el("townNotice").textContent,/distinct/);
+ townPoint(8.45,7.15);townPoint(8,7.1);townPoint(8,7.15,"townMove");
+ click("townApply");
+ const hamlet=()=>layout().settlements[0];
+ assert.deepEqual(hamlet().points,[[8,6.7],[8.45,6.7],[8.45,7.15],[8,7.15]]);
+ click("townFocus");
+ value("townType","frontages");
+ const menu=key=>el("townInputs").querySelectorAll("select").find(o=>o.dataset.key===key);
+ menu("road").value="local 1";menu("road").onchange();
+ setTown("south","spacing_m",5);assert.match(el("townNotice").textContent,/spacing/);
+ click("townAppend");setTown("south","spacing_m",45);
+ assert.deepEqual(hamlet().frontages,[{id:"south",road:"local 1",side:"right",choices:["yard","yard"],start_m:0,end_m:100,spacing_m:45}]);
+ const withFront=save();click("mapUndo");assert(!hamlet().frontages);click("mapRedo");
+ value("townType","properties");value("townItem","yard");click("townDelete");assert.deepEqual(save(),withFront);
+ mode("edit");select(key("local 1"));click("mapRemove");assert.match(el("mapNotice").textContent,/hamlet/);
+ el("mapName").value="Missing";click("mapApply");assert.match(el("mapNotice").textContent,/hamlet/);
+ assert.deepEqual(save(),withFront);
+ await open({...blank,...withFront});assert.deepEqual(save(),withFront);
+ console.log("PASS settlement boundary, frontage choices, road and property dependency checks");
+ const generated={id:"south_0",point:[8.186264,6.968599],turn:1,preset:"yard",road:"local 1",manual:false,
+  buildings:[{id:"main",point:[8.186264,6.968599],width_m:8,depth_m:12,relief_m:.38}],
+  drive:[[8.15,6.92],[8.186,6.96]],grade:.063};
+ env.townProfile({id:"hamlet",plots:[generated],skipped:[{id:"south_1",reason:"Outside boundary"}]});
+ mode("town");value("townType","review");
+ assert.match(el("townCount").textContent,/1 placed.*1 skipped/);
+ value("townPlot","south_1");assert.match(el("townDetail").textContent,/Outside boundary/);assert(el("townPin").disabled);
+ value("townPlot","south_0");assert.match(el("townDetail").textContent,/6.3%.*8 × 12/);
+ click("townOmit");assert.deepEqual(hamlet().omit,["south_0"]);assert(el("townPin").disabled);
+ click("townRestore");assert.deepEqual(hamlet().omit,[]);
+ click("mapUndo");click("mapUndo");assert.deepEqual(save(),withFront);
+ click("townPin");assert.match(el("townCount").textContent,/rebuild/);
+ assert.deepEqual(hamlet().lots,[{id:"south_0",preset:"yard",point:generated.point,road:"local 1",turn:1}]);
+ assert.equal(el("townPlot").length,1,"unsaved edits must hide stale suggestions");
+ click("townPin");assert.equal(el("townType").value,"lots");
+ townPoint(8.21,6.999,"townMove");click("townApply");assert.deepEqual(hamlet().lots[0].point,[8.21,6.999]);
+ menu("turn").value="3";click("townApply");assert.equal(hamlet().lots[0].turn,3);
+ const pinned=save();click("townDelete");assert.deepEqual(hamlet().lots,[]);
+ click("mapUndo");assert.deepEqual(save(),pinned);env.townProfile();
+ await open({...blank,...pinned});assert.deepEqual(save(),pinned);
+ console.log("PASS compiled plot inspection, rejected reason, omit/restore, pin, manual move and stale guard");
  const tiny={...source,"design.json":{half_extent:1024,step:1024,focus:[0,0],seed:1},"layers.json":{version:1,features:[]}};
  delete tiny["creator.json"];
  await open(tiny);

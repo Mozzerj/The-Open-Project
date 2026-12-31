@@ -261,7 +261,8 @@ def validate(kind, style, columns):
 def profile(report, label, style, xy, bed, water, step, y):
     """Cache ground and the serialised centreline, never ship UI samples to players."""
     data = report.setdefault(label,dict(id=label,points=[],length_m=0.,peak_grade=0.,
-        max_cut_m=0.,max_fill_m=0.,cut_m3=0.,fill_m3=0.,warnings=[]))
+        max_cut_m=0.,max_fill_m=0.,cut_m3=0.,fill_m3=0.,warnings=[],
+        width_m=style["width_m"],shoulder_m=style["shoulder_m"],blend_m=style["blend_m"],surface=style["surface"]))
     # One row at a shared station. Preserve centimetres in survey heights
     # and millimetres in fitted heights, matching the exported World 2 records.
     xy = np.round(xy,3)

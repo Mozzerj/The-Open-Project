@@ -111,7 +111,10 @@ class Engineering(unittest.TestCase):
     def test_split_earthwork_at_zero(self):
         report = {}
         bed = np.array([[2.,-2.],[2.,-2.]])
-        roads.profile(report,'r',dict(grade=.1,width_m=6),np.array([[0,0],[20,0]]),
+        corridor=dict(width_m=6,shoulder_m=1,blend_m=3,surface='G')
+        roads.profile(report,'r',dict(grade=.1,**corridor),np.array([[0,0],[20,0]]),
                       bed,bed-300,20,np.zeros(2))
+        for key,value in corridor.items():
+            self.assertEqual(report['r'][key],value)
         self.assertEqual(report['r']['cut_m3'],60.)
         self.assertEqual(report['r']['fill_m3'],60.)

@@ -1,13 +1,19 @@
 # Development handover · 31 December 2026
 
-**[ME02 · Kuusela roads and airfield](results/me02.md)** · Use bothnia
-16 with the current game and NightSignals dependency. Run Creator → Meridia
-→ Create copy → Save & build → Airfield layout → Kuusela → Centre view.
+**[ME03 · Kuusela village](results/me03.md)** · Use bothnia 17 with
+the matching NightSignals example, client and server. In Creator copy
+Meridia, save and build, then use **Settlement layout → Review plots →
+Frame settlement**. The [settlement guide](PACKAGES.md#settlements-in-creator)
+covers regeneration and manual lots. The village has 19 accessible shells
+on 12 properties. One automatic slot exceeds its relief limit. Preview
+both seasons. Finished interiors, operable doors, live traffic and Windows
+minimum PC measurements remain open. Keep old games, projects and session
+locks with their matching versions.
+
+**[ME02 · Kuusela roads and airfield](results/me02.md)** · The original
+airfield shipped in bothnia 16. Use Airfield layout → Kuusela → Centre view.
 Choose **3D at pin** for the local preview. Inspect **local 12** for
-the approach profile. Keep older projects, games and locks with their
-matching packages. The [public workflow](PACKAGES.md#roads-and-airfields-in-creator)
-includes the new mod files. The village, finished architecture, active
-air traffic and minimum PC qualification remain open.
+the approach profile. See the [public workflow](PACKAGES.md#roads-and-airfields-in-creator).
 
 **[ME01 · Creator projects](results/me01.md)** · Run Creator → Meridia →
 Create copy → Save & build → 3D at pin. Kuusela is the first authoring

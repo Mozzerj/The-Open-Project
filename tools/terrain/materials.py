@@ -208,8 +208,14 @@ def export(folder, survey, out):
                                          profiles, {f['airport'] for f in sites})
         elif layers.read(folder,design,{'road'}):
             raise ValueError('Roads need a routes.json file with the selected presets')
+        fixtures=0
         if sites:
-            airfields.write(target,sites,design,bed,water,sections,corridors,route_spans=spans)
+            sections,spans,fixtures=airfields.write(target,sites,design,bed,water,sections,corridors,spans)
+        report=dict(routes=list(profiles.values()))
+        if (folder/'settlements.json').is_file():
+            import settlements
+            report['settlements']=settlements.write(target,folder,design,bed,water,profiles,
+                sites,sections,spans,rules['columns'],corridors,fixtures)
         if type(rules.get('survey_lod', False)) is not bool:
             raise ValueError('survey_lod must be a boolean')
         local = {} if rules.get('survey_lod') else None
@@ -222,7 +228,7 @@ def export(folder, survey, out):
             import terrain_error
             terrain_error.survey_levels(target, bed, spacing, local)
     # Only the staging cache consumes engineering data. It is never a mod input.
-    (out/'profiles').write_text(json.dumps(dict(routes=list(profiles.values())),
+    (out/'profiles').write_text(json.dumps(report,
             separators=(',',':'),allow_nan=False),encoding='utf8')
     (out/'package.json').write_text(json.dumps(manifest), encoding='utf8')
 

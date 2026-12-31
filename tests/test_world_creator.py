@@ -12,6 +12,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from world_creator import Projects, EDITABLE, version
+from world_project import stage_template
 
 
 class Workspace(unittest.TestCase):
@@ -122,6 +123,28 @@ class Workspace(unittest.TestCase):
         self.assertEqual(self.host.open(path)["status"], "stale")
         (path / "design.json").write_text(json.dumps(project["files"]["design.json"]))
         self.assertEqual(launch_build()["status"], "current")
+
+    def test_optional_settlements_survive_draft_release_and_fork(self):
+        project = self.host.run(dict(action="new", id="village", title="Village"))
+        path = self.host.path("village")
+        name = "settlements.json"
+        self.assertNotIn(name, project["files"])
+        files = {k: v for k, v in project["files"].items() if k in EDITABLE}
+        files["creator.json"] = {}
+        files[name] = dict(version=1, buildings={}, properties={}, settlements=[])
+        request = dict(id=path.name, version=project["version"], files=files)
+        self.host.run(dict(action="draft", **request))
+        self.assertEqual(self.host.open(path)["draft"][name], files[name])
+        self.assertFalse((path / name).exists())
+        saved = self.host.run(dict(action="save", **request))
+        self.assertNotEqual(project["version"].split(".")[0], saved["version"].split(".")[0])
+        self.assertEqual(self.host.open(path)["files"][name], files[name])
+        target = self.root / "Templates/Worlds/village"
+        stage_template(path, target)
+        fork = Projects(self.root).run(dict(action="copy", template=True, source="village",
+                                            id="other", title="Other"))
+        self.assertEqual(fork["files"][name], files[name])
+        self.assertEqual((self.host.path("other") / name).read_bytes(), (path / name).read_bytes())
 
     def test_road_and_airfield_round_trip(self):
         project = self.host.run(dict(action="new", id="mod_field", title="Mod field"))

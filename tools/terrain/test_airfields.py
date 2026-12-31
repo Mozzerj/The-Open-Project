@@ -77,9 +77,10 @@ class AirfieldTests(unittest.TestCase):
         self.assertEqual(labels[146,130],ord('F'))
         self.assertEqual(labels[10,10],ord('A'))
         f = BytesIO()
-        sections,spans = airfields.write(f,fields,self.design,self.bed,self.water,4,route_spans=10)
+        sections,spans,fixtures = airfields.write(f,fields,self.design,self.bed,self.water,4,route_spans=10)
         self.assertEqual(sections,6)
         rows = [line.split() for line in f.getvalue().decode().splitlines()]
+        self.assertEqual(fixtures,sum(row[0] in ("site_box","parking","marking","beacon") for row in rows))
         self.assertEqual(spans,10+sum(row[0]=='route_span' for row in rows))
         self.assertEqual(rows[1][:5],['route_span','4','-324.000','-24.000','85.000'])
         self.assertEqual([r[1] for r in rows if r[0]=='parking'],['left'])

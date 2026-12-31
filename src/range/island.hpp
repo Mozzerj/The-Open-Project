@@ -195,7 +195,8 @@ struct Plan {
             if(type=="route_margin") {ground.routes.margin(row); continue;}
             if(type=="route_wear") {ground.routes.wear(row); continue;}
             if(type=="route_span") {ground.routes.span(row,half); continue;}
-            if(type=="marking" || type=="beacon" || type=="parking" || type=="site_box") {
+            if(type=="marking" || type=="beacon" || type=="parking" || type=="site_box" ||
+               type=="site_home" || type=="site_fence" || type=="site_yard") {
                 fixtures.read(type,row,half);
                 continue;
             }

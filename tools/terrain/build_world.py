@@ -58,8 +58,12 @@ def source_keys(folder):
     base = digest(source, [layers['version'],terrain])
     files = [folder/'ground.json',TOOLS/'materials.py',TOOLS/'roads.py',TOOLS/'terrain_error.py',TOOLS/'build_world.py']
     files.extend(p for p in (folder/'routes.json',folder/'habitats.json',data) if p.exists())
+    if (folder/'airfields.json').exists() or (folder/'settlements.json').exists():
+        files.append(TOOLS/'airfields.py')
     if (folder/'airfields.json').exists():
-        files.extend([folder/'airfields.json',TOOLS/'airfields.py'])
+        files.append(folder/'airfields.json')
+    if (folder/'settlements.json').exists():
+        files.extend([folder/'settlements.json',TOOLS/'settlements.py'])
     if (folder/'formations.json').exists():
         files.extend([folder/'formations.json',TOOLS/'formations.py'])
     if (folder/'cliff.json').exists() and not (folder/'strata.json').exists():

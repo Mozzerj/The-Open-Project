@@ -1,0 +1,38 @@
+{
+  "version":1,
+  "buildings":{
+    "red_house":{"width_m":12,"depth_m":8,"height_m":3.15,"door_m":2.1,"windows":true,"colour":9580605,"roof_colour":3028020},
+    "cream_house":{"width_m":10,"depth_m":9,"height_m":3.3,"door_m":2.1,"windows":true,"colour":14664597,"roof_colour":5197112},
+    "cottage":{"width_m":9,"depth_m":7,"height_m":2.85,"door_m":2,"windows":true,"colour":9150572,"roof_colour":4079683},
+    "workshop":{"width_m":18,"depth_m":12,"height_m":4.6,"door_m":4.8,"door_height_m":3.9,"wall_m":0.33,"windows":true,"colour":12685476,"roof_colour":3882301},
+    "barn":{"width_m":12,"depth_m":18,"height_m":4.9,"door_m":4.5,"door_height_m":4.1,"windows":false,"colour":8401964,"roof_colour":4277573},
+    "shed":{"width_m":7,"depth_m":6,"height_m":2.8,"door_m":2.8,"windows":false,"colour":9924172,"roof_colour":3749947}
+  },
+  "properties":{
+    "farm":{"width_m":56,"depth_m":52,"setback_m":4,"max_relief_m":1.65,"grade":0.125,"surface":"L","drive_m":4.5,
+      "buildings":[{"id":"farmhouse","preset":"red_house","offset":[-12,6]},{"id":"barn","preset":"barn","offset":[12,0],"turn":3}]},
+    "croft":{"width_m":56,"depth_m":48,"setback_m":6,"max_relief_m":1.4,"grade":0.125,"surface":"L","drive_m":4.5,
+      "buildings":[{"id":"farmhouse","preset":"cream_house","offset":[12,7]},{"id":"barn","preset":"barn","offset":[-11,-3],"turn":1}]},
+    "garage":{"width_m":54,"depth_m":40,"setback_m":3,"max_relief_m":1.2,"grade":0.13,"surface":"K","drive_m":5,
+      "buildings":[{"id":"service","preset":"workshop","offset":[-4,5]},{"id":"store","preset":"shed","offset":[17,-4],"turn":3}]},
+    "homestead":{"width_m":42,"depth_m":34,"setback_m":6,"grade":0.15,"surface":"K","fence_m":1.05,"fence_colour":8877411,
+      "buildings":[{"id":"house","preset":"cream_house","offset":[-6,3]},{"id":"store","preset":"shed","offset":[11,-5],"turn":3}]},
+    "garden":{"width_m":30,"depth_m":36,"setback_m":3,"grade":0.15,"surface":"L","fence_m":0.95,"fence_colour":10650223,
+      "buildings":[{"id":"house","preset":"red_house","offset":[1,5]}]},
+    "cabin":{"width_m":28,"depth_m":28,"setback_m":5,"grade":0.14,"surface":"L",
+      "buildings":[{"id":"house","preset":"cottage","offset":[-2,4]}]}
+  },
+  "settlements":[{
+    "id":"kuusela","seed":7035,
+    "points":[[8.015,6.923],[8.070,6.638],[8.250,6.645],[8.315,6.813],[8.555,6.898],[8.510,7.126],[8.088,7.056]],
+    "frontages":[
+      {"id":"farm_lane","road":"tracks 2","start_m":85,"end_m":240,"spacing_m":76,"side":"left","choices":["farm"]},
+      {"id":"upland","road":"local 1","start_m":96,"end_m":334,"spacing_m":57,"side":"right","choices":["cabin","homestead","garden"]},
+      {"id":"birches","road":"local 1","start_m":96,"end_m":326,"spacing_m":64,"side":"left","choices":["homestead","garden","cabin"]}
+    ],
+    "lots":[
+      {"id":"farm_lane_1","preset":"croft","point":[8.138,6.747],"turn":1,"road":"tracks 2"},
+      {"id":"corner","preset":"garage","point":[8.180,6.979],"turn":0,"road":"local 1"}],
+    "omit":[]
+  }]
+}

@@ -24,7 +24,7 @@ struct Landmarks {
         auto p=item.centre();
         cells[{index(p.x),index(p.z)}].push_back(item);
     }
-    template<class F> void visit(float x,float z,float right,float end,F emit) const {
+    template<class F> void visit(float x,float z,float right,float end,F emit,bool includeStream=true) const {
         // Match the half-open centre test below. A 64 m tile ending on a
         // cell boundary must not generate its three neighbours.
         int stopX=int(std::ceil(right/64)),stopZ=int(std::ceil(end/64));
@@ -38,8 +38,17 @@ struct Landmarks {
                     }
                 };
                 if(it!=cells.end()) each(it->second);
-                if(stream) each(stream(i,j));
+                if(includeStream && stream) each(stream(i,j));
             }
+    }
+    // Local cover planning uses authored solids without requesting forest
+    // generation or holding a reference into a potentially evicted stand.
+    template<class F> void fixedSolids(Vec p,float range,F emit) const {
+        if(cells.empty()) return;
+        float r=range+24;
+        visit(p.x-r,p.z-r,p.x+r,p.z+r,[&](const Landmark& item){
+            if(item.solid()) emit(item.bounds);
+        },false);
     }
     template<class F> void nearby(Vec p,F emit) const {
         // Every solid footprint is narrower than 48 m.

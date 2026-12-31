@@ -22,7 +22,8 @@ import build_package
 import world_project
 
 ROOT = Path(__file__).resolve().parents[1]
-EDITABLE = {"design.json", "layers.json", "erosion.json", "strata.json", "habitats.json", "creator.json", "routes.json", "airfields.json"}
+EDITABLE = {"design.json", "layers.json", "erosion.json", "strata.json", "habitats.json",
+            "creator.json", "routes.json", "airfields.json", "settlements.json"}
 READABLE = EDITABLE | {"ground.json"}
 LIMIT = 16 * 1024 * 1024
 
@@ -366,7 +367,7 @@ class Projects:
             return self.build(folder, query)
         if action == "profiles":
             if self.status(folder, version(folder)) != "current":
-                raise ValueError("Build the current map before inspecting fitted routes")
+                raise ValueError("Build the current map before inspecting routes or settlements")
             return read_json(self.output(folder) / "profiles")
         if action == "bed":
             return self.bed(folder)

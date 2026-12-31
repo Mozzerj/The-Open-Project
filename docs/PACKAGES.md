@@ -1328,7 +1328,7 @@ the game needs neither Python nor a running editor.
    reload Creator. Use regular files and folders without links.
 2. Choose **Jump to → Site · Kuusela** or **Airfield · Kuusela** and
    press **Go**. The Kuusela layout adds actual surfaces and fixtures to the
-   original runway guide. See [road and airfield editing](#roads-and-airfields-in-creator). **Select guide** picks
+   original runway guide. See [road and airfield editing](#roads-and-airfields-in-creator) and [settlements](#settlements-in-creator). **Select guide** picks
    visible geometry. Use Ctrl or Shift in the list for multiple selections.
    Grouping changes list order and leaves paint order intact. Lock protects
    the selection. Hide only affects the editor. Use **Include in build**
@@ -1458,6 +1458,71 @@ on a private bed copy. Road, material and layout edits reuse the watershed.
 Moving or resizing a runway axis can require a fresh watershed. Rebuild
 player and server together for new survey records. Keep a previous release
 and its matching map for sessions locked to an earlier package version.
+
+### Settlements in Creator
+
+Start with **Creator → Meridia → Create copy → Save & build**. On the
+canvas select **Settlement layout → Review plots → Kuusela → Frame
+settlement**. Select a property in the list or on the plan. **View plot**
+moves the view to it. Use **3D at pin** for the local mission preview.
+The road junction is at 8.150 km east, 6.920 km south.
+
+- Teal plots follow the road. **Pin as manual** copies the current position,
+  property and orientation into an editable lot. Use **Edit manual** and
+  **Apply** for further changes. Gold lots take priority during regeneration.
+- **Omit** leaves a gap in a row. **Restore** allows that suggestion to
+  return. Adjacent slots keep their IDs. Undo and redo work across these
+  edits. Use **Save & regenerate** to replace the compiled preview.
+- The report lists each skipped suggestion and its reason. A conflict on a
+  manual lot stops the build. Correct its position, preset or road and
+  regenerate. The previous successful build remains available on disk.
+- **Export settlements.json** shares the applied layout. Import replaces
+  the layout in the working copy. Check road names and surface columns on
+  the receiving map. Use the normal map package for distribution.
+
+#### Creating a village
+
+Keep [settlements.json](../assets/maps/bothnia/settlements.json) beside
+the map's design and road files. The optional document has `version` 1,
+two dictionaries named `buildings` and `properties`, and a `settlements`
+array. Every map package goes through the same compiler. Fitted plots
+and rejection reports belong in the build cache.
+
+1. **Building preset** sets width and depth (5–30 m), eaves (2.6–6 m),
+   wall thickness, open doorway, window openings, wall and roof colours
+   (packed RGB integers). A door defaults to 2 m wide and 2.2 m high.
+   Zero turns faces north. Each quarter turn adds 90° clockwise.
+2. **Property preset** groups buildings under local IDs. Give each a
+   `preset`, an `offset` in metres [right, back from the front] relative
+   to the lot centre, and an optional extra `turn`. Leave 4 m to the
+   property edge and 7 m between buildings. Set lot width, depth,
+   driveway width, optional surface, maximum driveway grade as a ratio
+   and maximum foundation relief in metres. A positive `fence_m` closes
+   the back and sides. The road-facing edge stays open.
+3. **Settlement boundary** takes a simple polygon of 3–512 points in
+   kilometres [east, south] from the north-west corner. A seed selects
+   property types independently by settlement and slot.
+4. **Road frontage** uses the fitted route ID and distances along it in
+   metres, measured from the first point. Left and right follow increasing
+   distance. The property setback starts beyond the shoulder and grading
+   blend. Repeat a choice for more weight. This row is from Kuusela.
+
+```json
+{"id":"upland","road":"local 1","start_m":96,"end_m":334,
+ "spacing_m":57,"side":"right","choices":["cabin","homestead","garden"]}
+```
+
+5. **Manual plot** takes a property preset, centre point, turn and road.
+   Reuse a generated ID such as `upland_0` to replace that slot, or use
+   a new ID for an independent lot. Keep frontage IDs stable when editing.
+   The `omit` array lists suppressed IDs.
+
+Check the result in both seasons. These are unfurnished single-storey
+placeholders with open entrances. The floor is graded ground and can
+carry snow. Driveways reach the front of the yard. Footpaths, interior
+floor materials and operable doors remain future work. Airfield solid
+shelters follow the separate airfield layout. See the
+[Kuusela measurements](results/me03.md) for tested limits and cameras.
 
 ### Offline folder tools
 
@@ -1777,7 +1842,7 @@ Use a snow hold below 1 for the road treatment. Snow depth follows the
 current climate and local compression. The slush control changes
 presentation only. This does not shift the surveyed road or clear more
 trees. Rebuild the map after editing [routes.json](../assets/maps/bothnia/routes.json).
-Bothnia 16 leaves the optional edge trio off all roads. Use `snow_hold`
+Bothnia 17 leaves the optional edge trio off all roads. Use `snow_hold`
 of 1 to inherit surrounding snow. With a worn route you can also set
 `rut_snow_hold` (0–1) to reduce retention only in existing wheel grooves.
 The writer appends `ruts` and this value to the five margin values.
@@ -1820,7 +1885,7 @@ the texture nor the reflection enters simulation, AI, saves or multiplayer.
 
 ### Winter surface example
 
-Bothnia 16 retains the annual cycle. Its repeating western front uses
+Bothnia 17 retains the annual cycle. Its repeating western front uses
 `front.west.cooling_c` of −5 to warm the affected area by up to 5°C.
 It begins with 1.75 mm of surface water and `rut_fill` of 0.26.
 These environment choices affect gameplay. Changing `canopy_reflection`
