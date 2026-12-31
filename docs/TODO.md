@@ -6,9 +6,10 @@
 - [x] [FW02](results/fw02.md) · Continue from FW01 to takeoff, retract the gear and measure a stable climb.
 - [x] Review the departure footage and check approach, landing and go-around on a separate strip.
 - [x] [FW03](results/fw03.md) · Run the two-valley circuit, ridge camera and blocked-route check.
-- [ ] Review the circuit footage. Check Windows Vulkan and minimum PC performance, including P95 and worst simulation ticks.
+- [x] Review the circuit and complete [FW04](results/fw04.md), the intact touch-and-go.
+- [ ] Review the second takeoff. Profile the FW04 taxi and circuit timing regression on Windows Vulkan and check minimum PC performance.
 - [ ] Check the western lake seam on descent and profile script deadlines on unoptimised builds. Keep the sandbox limits.
-- [ ] [Flight plan](architecture/FW01.md) · Add a touch-and-go, then evaluate recovery after staged loss of a flaperon and the opposite horizontal tail.
+- [ ] [Flight plan](architecture/FW01.md) · Compare the intact sortie with recovery after staged loss of a flaperon and the opposite horizontal tail.
 - [ ] Compare different aircraft through the same gates with their own physical definitions and pilot tuning. Start with simple, unarmed placeholders.
 
 ## 30 December review

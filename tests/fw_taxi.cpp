@@ -1,5 +1,5 @@
 // Run a public spectator mission without graphics. Use the actual seated driver,
-// mission clock and loaded survey through the brake, departure and circuit checks.
+// mission clock and loaded survey through the circuit and touch-and-go checks.
 // Pass the staged core manifest, optional mods folder and qualified mission ID.
 #include "../src/range/content.hpp"
 #include "../src/range/session.hpp"
@@ -127,6 +127,82 @@ static void circuit(Simulation& sim,const World& world,int departure) {
     throw std::runtime_error("Circuit did not finish");
 }
 
+// Independently check the physical sequence on Fjell's 2,000 x 40 m strip.
+// Wheel contact alone can include a rebounding, fully extended suspension.
+// Use the single vehicle's measured Jolt loads to prove a continuous roll.
+static void touchAndGo(Simulation& sim) {
+    const auto& v=*sim.vehicle();
+    const int pilot=v.driving.owner;
+    auto fuel=v.fuel;
+    int extend=0,locked=0,touch=0,lift=0,retract=0,stow=0,steady=0;
+    int loaded=0,longest=0;
+    float first=0,roll=0,slow=1e6f,gain=0,offset=0;
+    for(int t=1;t<=45000;++t) {
+        auto last=v.body.pose.o;
+        float climb=v.body.velocity.y;
+        Input neutral;
+        check(sim.pump(std::chrono::milliseconds(10),neutral),"Return tick rejected");
+        const auto& f=v.body.pose;
+        const auto& text=sim.objective();
+        if(text.starts_with("FAIL")) throw std::runtime_error(text);
+        check(v.driving.owner==pilot && v.running && v.fuel>0 && v.fuel<=fuel &&
+              infantry::length(f.o-last)<3,"Aircraft or pilot discontinuity on return");
+        fuel=v.fuel;
+        float gear=v.flight.retraction;
+        if(!extend && gear<1) extend=t;
+        if(!locked && gear==0) locked=t;
+        if(locked && !lift) check(gear==0,"Gear unlocked before liftoff");
+        bool main=v.wheels[0].contact || v.wheels[1].contact;
+        bool nose=v.wheels[2].contact;
+        if(main || nose) {
+            check(!lift && main,"Bounce or nose-only contact");
+            float s=(f.o.x-9600)*.258819045f+(f.o.z-4352)*.965925826f;
+            float r=(f.o.x-9600)*.965925826f-(f.o.z-4352)*.258819045f;
+            offset=std::max(offset,std::abs(r));
+            check(std::abs(s)<1000 && offset+v.spec().halfWidth<20 &&
+                  f.z.x*.258819045f+f.z.z*.965925826f<-.98f,"Outside northbound runway");
+            if(!touch) {
+                check(extend && locked-extend>=300 && locked<t && !nose && climb<0 && climb>-5,
+                      "Missing gear lock, nose-first or hard touchdown");
+                touch=t;
+                std::cout<<"Touchdown s "<<s<<" offset_m "<<r<<" sink_mps "<<-climb
+                         <<" air_mps "<<v.flight.airspeed<<'\n';
+            }
+            slow=std::min(slow,v.flight.airspeed);
+            gain=std::max(gain,v.flight.airspeed-slow);
+            if(workStats.wheels.at(0).load>0 && workStats.wheels.at(1).load>0) {
+                if(!loaded) first=s;
+                if(++loaded>longest) {
+                    longest=loaded;
+                    roll=first-s;
+                }
+            } else loaded=0;
+        } else if(touch && !lift) {
+            check(longest>=100 && roll>=80 && gain>1 && v.body.velocity.y>0,
+                  "No sustained loaded roll, acceleration or positive liftoff");
+            lift=t;
+        }
+        if(lift && !stow) {
+            check(v.body.velocity.y>0,"Lost climb during second departure");
+            if(!retract && gear>0) retract=t;
+            if(gear==1) stow=t;
+        }
+        if(stow && f.o.y>182 && v.body.velocity.y>10 && v.flight.airspeed>100 && gear==1 &&
+           std::abs(f.x.y)<.09f && std::abs(infantry::dot(f.x,v.body.spin))<.05f) ++steady;
+        else steady=0;
+        if(text.starts_with("PASS   /   TOUCH AND GO")) {
+            check(lift && retract-lift>=100 && stow-retract>=300 && steady>=100,
+                  "Missing sustained climb, second gear cycle or stable departure");
+            std::cout<<"Return ticks "<<t<<" locked "<<locked<<" touch "<<touch
+                     <<" loaded_ticks "<<longest<<" roll_m "<<roll<<" gain_mps "<<gain
+                     <<" max_offset_m "<<offset<<" lift "<<lift<<" retract "<<retract
+                     <<" stow "<<stow<<" steady "<<steady<<'\n'<<text<<'\n';
+            return;
+        }
+    }
+    throw std::runtime_error("Touch-and-go did not finish");
+}
+
 int main(int argc,char** argv) try {
     check(argc==4,"Expected core manifest, mods directory and mission");
     data::Library index(argv[1],argv[2],false,{}, {},true);
@@ -220,6 +296,7 @@ int main(int argc,char** argv) try {
           stow-unlock>=300 && stable>=300 && maxOffset<2 && sim.objective().starts_with("PASS   /   STABLE"),
           "Invalid departure sequence");
     circuit(sim,scene.world,departure);
+    touchAndGo(sim);
     fuel=v.fuel;
     auto end=v.body.pose;
     Input idle;

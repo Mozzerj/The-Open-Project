@@ -101,6 +101,39 @@ Compile with the same collection or mod tools as any other mission.
   24 m. Larger aircraft will need a tiled sweep. Keep camera offsets
   independent of guidance. For a chase-only replay remove `lookout`.
 
+## Fixed-wing return and touch-and-go
+
+The [Flight Test example](../assets/Packages/flighttest/missions/brakes)
+uses three public modules. Declare each under `module.<name>` in the mission
+definition and give it an ordinary resource record. The compiler resolves
+local imports within the package. No native extension is required.
+
+1. In [route.js](../assets/Packages/flighttest/missions/brakes/route.js),
+   connect the last outbound gate to `inbound.gates`. Give the base turn
+   space to settle before handing off to final. Keep the entire route
+   and the pilot's look-ahead samples inside the active map.
+2. Set `field.cx` and `cz` to the centre of a graded strip. The unit
+   vector `ux,uz` points towards the approaching aircraft. The station
+   decreases as it flies forward. Distances use metres and angles use
+   radians. Set the half dimensions, glide slope (rise over run), aim
+   station, speed, flare and camera offsets. For a different map also
+   update taxi guides, markers and the starting pose. Start on level
+   pavement at runway elevation.
+3. Set the two main wheel indices and nose index to match the vehicle
+   definition. Tune the speed, pitch, settling and compression thresholds
+   for that airframe. [approach.js](../assets/Packages/flighttest/missions/brakes/approach.js)
+   samples unloaded travel with gear down, then requires both mains to
+   compress for a minimum time and distance before accelerating.
+4. The pilot checks the approach and pavement for static obstructions
+   and goes around if the approach is unstable. The camera observes.
+   [main.js](../assets/Packages/flighttest/missions/brakes/main.js)
+   uses the departure controls again for rotation and retraction. Edit
+   the source records, refresh and check the package, then rebuild the
+   collection. Test the flight and a rejected approach before release.
+
+The example is for a calm, local, tricycle-gear test on a level runway.
+It cannot schedule traffic, detect moving hazards or choose an alternate strip.
+
 ## Simulation providers
 
 Choose a mission in Creator to set simulation defaults. The [API 1 guide](CONTENT_STANDARD.md#replace-simulation-calculations)

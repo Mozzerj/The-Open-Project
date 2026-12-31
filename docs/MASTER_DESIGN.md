@@ -373,6 +373,14 @@ Use ordinary controls in the shared simulation. Show the chase view and
 a fixed pass before extending the sortie to a touch-and-go. Later compare
 other aircraft using the same mission and public vehicle definitions.
 
+**[FW04 · Intact touch-and-go](results/fw04.md).** Continue from the reviewed
+valley exit. Use one continuous local sortie with measured alignment, gear lock,
+flare, sustained compression on both main struts, runway travel and renewed
+acceleration. A low pass, bounce or abandoned approach must not earn a pass.
+Confirm the second climb before retracting and hold for review once stable.
+Preserve this intact flight for the later comparison with damaged aircraft.
+Keep the procedure, gates, gear layout and tolerances in the public mission.
+
 **SAR01 · Agreed flight behaviour.** Target Arma 3 Advanced Flight Model
 handling for a fictional medium twin-engine rescue helicopter. Use the
 public vehicle assembly, mission and control paths for stock and mods.

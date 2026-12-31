@@ -4,7 +4,7 @@
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 const axis=x=>clamp(x,-1,1);
 
-export function startCircuit(plan,actor,startTime,review,follow) {
+export function startCircuit(plan,actor,startTime,review,follow,complete) {
     const gates=plan.gates, last=gates.length-1;
     if(last<1 || !gates.every(g=>g.length===5 && g.slice(0,4).every(Number.isFinite) &&
         g[3]>0 && typeof g[4]==="string")) throw Error("Expected flight gates with x, z, height, speed and label");
@@ -117,7 +117,7 @@ export function startCircuit(plan,actor,startTime,review,follow) {
             const y=v.y+(previous.y-v.y)*f;
             if(Math.abs((x-b[0])*leg.z-(z-b[1])*leg.x)>plan.gateWidth ||
                Math.abs(y-b[2])>plan.gateHeight) return fail("Missed "+b[4]);
-            if(++index===last) return review("PASS   /   MOUNTAIN CIRCUIT\n"+last+" gates   /   "+Math.floor(minimum)+" m margin");
+            if(++index===last) return complete(v,t,Math.floor(minimum));
             progress=0;
             display=0;
         }
@@ -135,7 +135,7 @@ export function startCircuit(plan,actor,startTime,review,follow) {
         mission.flightControls(actor,clamp(power,0,1),0,axis(pitch),axis(roll),0,true);
         if(t>=display){
             display=t+.25;
-            mission.objective("GATE "+(index+1)+"/"+last+"   /   "+gates[index+1][4]+"\n"+
+            mission.objective((plan.label || "GATE")+" "+(index+1)+"/"+last+"   /   "+gates[index+1][4]+"\n"+
                 Math.round(v.airspeed)+" m/s   /   "+Math.round(v.y-mission.mapHeight(v.x,v.z))+" m AGL");
         }
     };

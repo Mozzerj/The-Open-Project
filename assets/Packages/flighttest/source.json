@@ -1,6 +1,6 @@
 {
   "id": "flighttest",
-  "version": "3",
+  "version": "4",
   "requires": {
     "core": "1",
     "fjell": "11",

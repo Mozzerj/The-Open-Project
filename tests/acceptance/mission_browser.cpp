@@ -57,6 +57,7 @@ static void verify(const data::Library& lib,bool staged) {
         auto& brakes=lib.missions.at(test.mission);
         check(test.mission=="flighttest.brakes" && brakes.script && brakes.script->observer &&
               brakes.script->modules.contains("route") && brakes.script->modules.contains("circuit") &&
+              brakes.script->modules.contains("approach") &&
               brakes.chassis.wing && brakes.chassis.wing->surfaces.size()==5 &&
               brakes.chassis.wing->legs.size()==3 && brakes.chassis.wing->taxiThrust<brakes.chassis.thrustN &&
               brakes.chassis.count==3 && !brakes.campaignSlots &&

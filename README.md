@@ -4,10 +4,11 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 [Content standard](docs/CONTENT_STANDARD.md) · [Current review](docs/architecture/REVIEW_2026_12_30.md) · [Progress](docs/PROGRESS.md) · [Performance](docs/PERFORMANCE.md) · [File index](docs/FILES.md) · [Roadmap](docs/ROADMAP.md) · [Master design](docs/MASTER_DESIGN.md) · [Open tasks](docs/TODO.md)
 
-**Play → Flight Test → Fjell** runs the [mountain circuit](docs/results/fw03.md).
-Watch the F-16C brake, taxi, take off and retract its gear. Follow it through
-the east valley, over the saddle and down the western lake. The result holds
-at the exit gate. Use Reset (F9 by default) to repeat.
+**Play → Flight Test → Fjell** runs the [touch-and-go](docs/results/fw04.md).
+Watch the F-16C brake, taxi, take off and retract its gear. After the
+[mountain circuit](docs/results/fw03.md) it returns over the southern ridge,
+lands on the same runway and takes off again. The result holds after the
+second climb. Use Reset (F9 by default) to repeat.
 
 ## Creating content
 

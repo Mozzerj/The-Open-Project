@@ -40,3 +40,53 @@ export const route = {
         escapePitch: .25, escapeTrim: .12, escapeGain: 3.3, escapeDamping: 1.25
     }
 };
+
+// Return round the south shoulder. Share the route pilot, its safety
+// margins and the preceding exit fix. The last point aims up the strip.
+export const inbound = {
+    ...route, label:"RETURN", timeout:220, minSpeed:108,
+    gates:[
+        route.gates[route.gates.length-1],
+        [-650, 5400, 245,163,"West river"],
+        [-680, 7300, 275,154,"Foothills"],
+        [-680, 8200, 385,149,"South turn"],
+        [-531,9005, 475,149,"South turn"],
+        [-103,9704, 560,149,"South turn"],
+        [ 547,10202, 670,149,"South turn"],
+        [1215,10419, 850,149,"Ridge climb"],
+        [1567,10447, 935,149,"Ridge climb"],
+        [2470,10447,1120,152,"Shoulder"],
+        [3590,10447,1120,152,"High point"],
+        [4860,10447, 1000,152,"East crossing"],
+        [6430,10447, 826,150,"East crossing"],
+        [7880,10447, 610,144,"East crossing"],
+        [ 9148,10447, 480,140,"Base turn"],
+        [ 9721,10341, 449,136,"Base turn"],
+        [10219,10036, 418,132,"Base turn"],
+        [10574, 9573, 387,129,"Base turn"],
+        [10739, 9014, 354,125,"Intercept"],
+        [10693, 8433, 324,122,"Intercept"],
+        [10519, 7781, 265,118,"Final"]
+    ],
+    lookout:null, chase:[[1,22,7,4],[4,16,-13,3],[8,21,0,7],[14,16,-11,3],[18,24,4,6]]
+};
+
+// Measurements refer to the aircraft origin, the local field datum
+// and the paved strip. Positive station points back towards the approach.
+export const field={
+    cx:9600, cz:4352, ux:.258819045, uz:.965925826,
+    halfLength:1000, halfWidth:20, aim:655, slope:.0524,
+    speed:96, flare:14, trim:.24, descentPitch:-.005, flarePitch:.065,
+    idle:.17, speedGain:.05, pitchGain:3.3, damping:1.25,
+    // Final checks are in metres, seconds, m/s and radians. The aim
+    // station defines the glide line. Actual contact follows the flare.
+    mains:[0,1], nose:2, minRoll:140, minSeconds:1.5, powerSpeed:108,
+    minAcceleration:3, minCompression:.002, settleSeconds:.3,
+    checkAt:1700, maxOffset:5, speedError:9, bankLimit:.10,
+    headingError:.04, maxSink:9, touchdownSink:3.5, lastTouch:130,
+    timeout:55, abortPitch:.25, abortSeconds:5,
+    trackSeconds:4, maxCorrection:.07, glideResponse:360, bankGain:2.2, rollDamping:.9,
+    // Camera offsets use metres behind, across and above the aircraft.
+    gearView:[6,13,-4], finalView:[22,-4,5], flareView:[7,-13,1.1],
+    groundView:[2,-13,.35], sideViewAt:1350, groundViewAt:810
+};

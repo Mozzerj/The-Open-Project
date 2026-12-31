@@ -1,9 +1,10 @@
-// Fjell runs a continuous departure and mountain circuit. Taxi uses ground
+// Fjell runs a continuous circuit and touch-and-go. Taxi uses ground
 // routes. The seated pilot uses normalized controls and measured motion
 // for takeoff. Replay and observer cameras have no physics authority.
-import { route } from "route";
+import { startApproach, steering, yawCorrection } from "approach";
+import { route, inbound, field } from "route";
 import { startCircuit } from "circuit";
-const pilot = 1, placement = 0, nose = 2;
+const pilot = 1, placement = 0, nose = field.nose;
 const target = 8, mark = 100, deadline = 21;
 let start, fx, fz, braking = false, finished = false;
 let brakeAt, pitchAt, lengthAt, held = 0, peak = 0, compression = 0;
@@ -83,7 +84,7 @@ mission.every(.01,({seconds}) => {
 
 // East valley runway. Metres along the strip and across it share the
 // map survey datum. The two turns use the centreline of the apron.
-const cx=9600, cz=4352, ux=.258819045, uz=.965925826;
+const {cx,cz,ux,uz}=field;
 function point(s,r=0) {return [cx+s*ux+r*uz,cz+s*uz-r*ux];}
 const taxi=[[640,40],[600,40],[594.82,39.32],[590,37.32],[585.86,34.14],
             [582.68,30],[580.68,25.18],[580,20],[579.32,14.82],
@@ -137,11 +138,14 @@ function depart(v,t) {
     if (t<go) return;
     if(phase===READY) status(ROLL,"TAKEOFF   /   FULL POWER");
     if(phase===ROLL && v.airspeed>=rotationSpeed) status(ROTATE,"ROTATE");
+    if(second && !v.contacts && rollDistance===undefined)
+        rollDistance=Math.round(touchStation-s);
     if(phase===ROTATE && v.contacts===0 && v.climb>2 && height>1) {
         airborne=t;
         status(LIFT,"POSITIVE CLIMB");
     }
-    if (phase<LIFT && (s<-850 || Math.abs(r)>12 || t-go>25)) {
+    if(second && rollDistance!==undefined && v.contacts) return review("FAIL   /   Bounce");
+    if (phase<LIFT && (s<-field.halfLength+150 || Math.abs(r)>field.halfWidth-v.halfWidth || t-go>25)) {
         mission.flightControls(pilot,-1,0,0,0,0,false);
         finished=true;
         return mission.objective("FAIL   /   TAKEOFF ABORTED");
@@ -155,8 +159,8 @@ function depart(v,t) {
 
     // Close the loop on heading, bank and pitch rate. Let speed build
     // before trimming power. The pilot never sets the flight path directly.
-    const steer=(-.12*r-2.4*h-.38*v.yawRate)/(1+.004*v.speed*v.speed);
-    const rudder=-.33*h-.012*r-.37*v.yawRate;
+    const steer=steering(v,r,h);
+    const rudder=yawCorrection(v,r,h);
     const roll=-2.2*v.bank-.9*v.rollRate;
     const pitch=phase<ROTATE?0:.12+3.3*(climbPitch-v.pitch)-1.25*v.pitchRate;
     const power=Math.max(0,Math.min(1,.4+.04*(climbSpeed-v.airspeed)));
@@ -167,8 +171,26 @@ function depart(v,t) {
         Math.abs(v.bank)<.045 && Math.abs(h)<.025 && v.gear===1;
     stable=steady?stable+1:0;
     if(stable>=300) {
-        circuit=startCircuit(route,pilot,t,review,follow);
+        if(second) return review("PASS   /   TOUCH AND GO\n"+rollDistance+" m on wheels   /   Gear stowed");
+        circuit=startCircuit(route,pilot,t,review,follow,returnToField);
         mission.objective("PASS   /   STABLE CLIMB");
     }
 }
-let circuit;
+let circuit, second=false, touchStation, rollDistance;
+function returnToField(v,t,margin) {
+    mission.objective("PASS   /   MOUNTAIN CIRCUIT\n"+(route.gates.length-1)+" gates   /   "+margin+" m margin");
+    circuit=startCircuit(inbound,pilot,t,review,follow,onFinal);
+}
+function onFinal(v,t) {
+    circuit=startApproach(field,pilot,placement,t,start.y,review,follow,rotateAgain);
+    circuit(v,t);
+}
+function rotateAgain(v,t,station) {
+    touchStation=station;
+    circuit=null;
+    second=true;
+    go=t;
+    stable=0;
+    status(ROTATE,"ROTATE   /   SECOND TAKEOFF");
+    depart(v,t);
+}

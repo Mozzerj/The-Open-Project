@@ -1,10 +1,16 @@
 # Development handover · 31 December 2026
 
+**[FW04 · Fjell touch-and-go](results/fw04.md)** · Play → Flight Test → Fjell.
+Use flighttest 4 with flightstudy 3 and Fjell 11. The public approach pilot
+runs after the return gates, then hands back to the existing departure logic.
+Review ends after the second stable climb. Preserve `a17863d` for circuit-only
+locks. Keep staged damage and a second aircraft separate from this intact test.
+
 **[FW03 · Fjell mountain circuit](results/fw03.md)** · Play → Flight Test →
 Fjell. Ship flighttest 3 with flightstudy 3 and Fjell 11. It continues
 through 16 gates and holds for review. Keep the previous profile at
-`1bb8ff7` for older locks. The next checkpoint is a touch-and-go after
-review. Aircraft variants and target hardware qualification remain open.
+`1bb8ff7` for older locks. FW04 now continues after that checkpoint.
+Aircraft variants and target hardware qualification remain open.
 
 **[FW02 · AI departure](results/fw02.md)** · Build the collection, then choose
 Play → Flight Test → Fjell. [flightstudy 3](../assets/studies/f16) and

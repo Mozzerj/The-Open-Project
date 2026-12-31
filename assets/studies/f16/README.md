@@ -14,7 +14,8 @@ The engine and pilot eye are reference points. The origin is an art datum.
 The mesh does not specify dynamics. The [vehicle record](vehicles/f16c/definition.json)
 defines the thrust, wheels, mass, control surfaces and drag. The
 [test mission](../../Packages/flighttest) seats an AI driver and commands
-the aircraft through takeoff and the [mountain circuit](../../../docs/results/fw03.md). The same physical model
+the aircraft through takeoff, the [mountain circuit](../../../docs/results/fw03.md)
+and a [touch-and-go](../../../docs/results/fw04.md). The same physical model
 works without artwork. Follow the [authoring guide](../../../docs/PACKAGES.md#fixed-wing-departure)
 when replacing the named nodes or changing the gear pivots. The wheel
 bays are simplified and there is no airframe-specific flight validation.

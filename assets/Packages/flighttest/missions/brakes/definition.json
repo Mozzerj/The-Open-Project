@@ -1,7 +1,7 @@
 {
   "id": "brakes",
   "preset": "core.island",
-  "name": "F-16C / Mountain circuit",
+  "name": "F-16C / Touch and go",
   "world": "flighttest.apron",
   "mode_name": "Flight Test",
   "mode_description": "Observe aircraft handling tests",
@@ -20,5 +20,6 @@
   "environment": "flighttest.calm",
   "script": "flighttest.trial",
   "module.route": "flighttest.route",
-  "module.circuit": "flighttest.circuit"
+  "module.circuit": "flighttest.circuit",
+  "module.approach": "flighttest.approach"
 }
