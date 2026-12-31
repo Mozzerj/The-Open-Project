@@ -42,20 +42,34 @@ export function startCircuit(plan,actor,startTime,review,follow,complete) {
         return gates[k][field]+f*(gates[k+1][field]-gates[k][field]);
     }
     let previous, radius=0, coveredX,coveredZ,top,minimum=Infinity,scan=0,escape=0;
+    // The public API allows eight terrain queries per tick, each with
+    // half-width up to 24 m. Tile a wide footprint into four equal squares.
+    let probes=0,pad=0;
+    function upper(x,z,r){
+        if(r<=24) {
+            ++probes;
+            return mission.mapHeight(x,z,r);
+        }
+        probes+=4;
+        const h=r*.5;
+        return Math.max(mission.mapHeight(x-h,z-h,h),mission.mapHeight(x+h,z-h,h),
+                        mission.mapHeight(x-h,z+h,h),mission.mapHeight(x+h,z+h,h));
+    }
     // A disk enclosing the whole banked airframe fits in the cached square.
     // Refresh before it leaves. Both endpoints must fit, so the straight
     // sweep between consecutive physics ticks is always covered too.
     function clearance(v){
         if(!previous) {
             radius=Math.hypot(v.halfWidth,v.halfLength)+plan.envelopeMargin;
+            const bound=radius+plan.maxSpeed*.01<=24?24:48;
+            pad=Math.min(bound-radius,Math.max(3,radius*.5));
             previous=v;
         }
-        const pad=Math.min(24-radius,Math.max(3,radius*.5));
         if(top===undefined || Math.max(Math.abs(v.x-coveredX),Math.abs(v.z-coveredZ))>pad){
             if(Math.max(Math.abs(v.x-previous.x),Math.abs(v.z-previous.z))>pad)
                 return false;
             coveredX=v.x; coveredZ=v.z;
-            top=mission.mapHeight(v.x,v.z,radius+pad);
+            top=upper(v.x,v.z,radius+pad);
         }
         const margin=Math.min(v.y,previous.y)-radius-top;
         minimum=Math.min(minimum,margin);
@@ -81,19 +95,24 @@ export function startCircuit(plan,actor,startTime,review,follow,complete) {
     }
     const fail=why=>review("FAIL   /   "+why);
     return function fly(v,t) {
+        probes=0;
         watch(v);
         if(!v.crewed) return fail("Pilot lost control");
         if(v.contacts || v.gear!==1) return fail("Check gear or ground contact");
         if(t-startTime>plan.timeout) return fail("Circuit timeout");
         if(v.airspeed<plan.minSpeed || v.airspeed>plan.maxSpeed) return fail("Airspeed");
-        if(!previous && Math.hypot(v.halfWidth,v.halfLength)+plan.envelopeMargin+plan.maxSpeed*.01>24)
+        if(!previous && Math.hypot(v.halfWidth,v.halfLength)+plan.envelopeMargin+plan.maxSpeed*.01>48)
             return fail("Airframe exceeds clearance probe");
         if(!clearance(v)) return fail("Clearance lost");
-        if(!escape && t>=scan){
+        // At a handover the approach can spend three probes surveying
+        // the strip. Do not forecast beyond the end of the last leg.
+        const leg=legs[index],a=gates[index],b=gates[index+1];
+        const along=(v.x-a[0])*leg.x+(v.z-a[1])*leg.z;
+        if(!escape && t>=scan && (index+1<last || along<leg.length)){
             scan=t+.1;
             const dt=plan.forecast;
             const ahead=v.airspeed*dt;
-            const high=mission.mapHeight(sample(ahead,0),sample(ahead,1),radius);
+            const high=upper(sample(ahead,0),sample(ahead,1),radius);
             // Predict an achievable climb from measured vertical speed.
             const ramp=Math.min(dt,Math.max(0,(plan.maxClimb-v.climb)/plan.pullUp));
             const rise=v.climb*ramp+.5*plan.pullUp*ramp*ramp+plan.maxClimb*(dt-ramp);
@@ -106,8 +125,7 @@ export function startCircuit(plan,actor,startTime,review,follow,complete) {
             if(t-escape>=plan.escapeTime) return fail("Route blocked / climb-out");
             return mission.objective("ABORT   /   Terrain ahead");
         }
-        const leg=legs[index],a=gates[index],b=gates[index+1];
-        progress=(v.x-a[0])*leg.x+(v.z-a[1])*leg.z;
+        progress=along;
         if(progress>=leg.length){
             const overshoot=progress-leg.length;
             const move=(v.x-previous.x)*leg.x+(v.z-previous.z)*leg.z;
@@ -133,7 +151,7 @@ export function startCircuit(plan,actor,startTime,review,follow,complete) {
         const pitch=c.pitchTrim+c.bankTrim*(load-1)+c.pitch*(Math.asin(dy/v.airspeed)-v.pitch)-c.pitchDamping*v.pitchRate;
         const power=c.cruise+c.speedGain*(sample(v.airspeed*c.speedLead,3)-v.airspeed)+dy*c.climbGain;
         mission.flightControls(actor,clamp(power,0,1),0,axis(pitch),axis(roll),0,true);
-        if(t>=display){
+        if(t>=display && probes<8){
             display=t+.25;
             mission.objective((plan.label || "GATE")+" "+(index+1)+"/"+last+"   /   "+gates[index+1][4]+"\n"+
                 Math.round(v.airspeed)+" m/s   /   "+Math.round(v.y-mission.mapHeight(v.x,v.z))+" m AGL");

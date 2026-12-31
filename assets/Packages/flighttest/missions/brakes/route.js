@@ -90,3 +90,33 @@ export const field={
     gearView:[6,13,-4], finalView:[22,-4,5], flareView:[7,-13,1.1],
     groundView:[2,-13,.35], sideViewAt:1350, groundViewAt:810
 };
+
+// Keep one set of geographic gates. An alternate profile can cap the
+// speed on the crossing and slow progressively for the final turn.
+export function flightPlan(profile) {
+    if(!profile.label || !["camera","taxi","rotate","climbSpeed","climbPitch","minClimb",
+        "departureSeconds","rollSeconds","power","speedGain","pitchGain","pitchDamping"]
+        .every(k=>Number.isFinite(profile[k]) && profile[k]>0) || !Number.isFinite(profile.pitchTrim) ||
+        profile.rotate>=profile.climbSpeed || !((profile.align??.02)>0 && (profile.align??.02)<=field.headingError))
+        throw Error("Invalid departure profile");
+    const runway={...field,...profile.landing};
+    if(profile.cruise===undefined) return {route,inbound,field:runway};
+    if(![profile.cruise,profile.final,profile.climbGrade??1].every(v=>Number.isFinite(v) && v>0))
+        throw Error("Invalid route speeds or climb grade");
+    const referenceSpeed=inbound.gates[inbound.gates.length-1][3];
+    const control={...route.control,...profile.control};
+    function leg(plan) {
+        const gates=plan.gates.map(([x,z,y,speed,label])=>[
+            x,z,y,Math.min(profile.cruise,speed*profile.final/referenceSpeed),label
+        ]);
+        // Plan backwards from high passes. A slower climber needs to
+        // start earlier, without relaxing a single clearance check.
+        if(profile.climbGrade) for(let i=gates.length-2;i>=0;--i) {
+            const a=gates[i], b=gates[i+1];
+            a[2]=Math.max(a[2],b[2]-profile.climbGrade*Math.hypot(b[0]-a[0],b[1]-a[1]));
+        }
+        return {...plan, gates, control, maxBank:profile.maxBank, minSpeed:profile.minSpeed,
+                timeout:plan.timeout*170/profile.cruise};
+    }
+    return {route:leg(route),inbound:leg(inbound),field:runway};
+}

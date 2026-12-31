@@ -23,5 +23,6 @@
   "module.circuit": "flighttest.circuit",
   "module.approach": "flighttest.approach",
   "module.trialcase": "flighttest.finish",
-  "module.recovery": "flighttest.recovery"
+  "module.recovery": "flighttest.recovery",
+  "module.profile": "flighttest.f16_profile"
 }

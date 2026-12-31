@@ -47,7 +47,8 @@ class PackageBuild(unittest.TestCase):
 
     def test_official_exports(self):
         packages = {"medicine": 1, "ground": 1, "tactics": 2, "core": 11, "bothnia": 33, "fjell": 4, "sandbox": 56,
-                    "skarv": 13, "body_study": 5, "head_study": 11, "flightstudy": 2, "flighttest": 14,
+                    "skarv": 13, "body_study": 5, "head_study": 11,
+                    "flightstudy": 2, "a10study": 2, "c130study": 2, "flighttest": 21,
                     "estuary": 11, "citadel": 11, "amber": 12, "meadow": 11,
                     "outpost": 6, "signals": 7}
         packages.update({
@@ -91,9 +92,17 @@ class PackageBuild(unittest.TestCase):
                 self.assertFalse(any(out.rglob("definition.json")))
                 self.assertFalse(any(out.rglob("source.json")))
                 if actual["id"] == "flighttest":
-                    # Keep the comparison missions distinct even if the browser
-                    # still shows three names after a module binding mistake.
+                    # A distinct browser name alone does not prove that the
+                    # pilot received the right aircraft, profile or trial.
                     definitions = actual["definitions"]
+                    for mission, aircraft, profile_id in (("brakes", "flightstudy.f16c", "f16_profile"),
+                                                          ("a10", "a10study.a10", "a10_profile"),
+                                                          ("c130", "c130study.c130", "c130_profile")):
+                        world = definitions[mission]["world"].removeprefix("flighttest.")
+                        self.assertEqual(definitions[world]["vehicle"], aircraft)
+                        self.assertEqual(definitions[mission]["module.profile"], f"flighttest.{profile_id}")
+                        self.assertEqual(definitions[profile_id]["path"], f"missions/{mission}/profile.js")
+                        self.assertTrue((out / definitions[profile_id]["path"]).is_file())
                     for mission, case in (("brakes", "finish"), ("intact", "baseline"), ("loss", "failures")):
                         self.assertEqual(definitions[mission]["module.trialcase"], f"flighttest.{case}")
                         self.assertTrue((out / definitions[case]["path"]).is_file())

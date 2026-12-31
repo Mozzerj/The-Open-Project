@@ -12,7 +12,9 @@
 - [x] [FW05](results/fw05.md) · Compare the intact sortie with recovery after staged loss of a flaperon and the opposite horizontal tail.
 - [ ] Review the paired flight. A safe approach and landing after damage remain unproven. Recheck the 10 ms script deadline under CPU contention.
 - [ ] **Deferred by owner · Stream collision for loose components independently.** On Fjell the [first release](results/fw05.md#cost-and-open-work) took about 9 ms. The terrain follower drops its altitude shortcut and still tracks the parent. Verify a fragment landing beyond the parent's loaded cells, compare the same intact and damaged runs, and test wheel and cargo debris before considering a shared change. Keep the current flight unchanged for comparison.
-- [ ] Compare different aircraft through the same gates with their own physical definitions and pilot tuning. Start with simple, unarmed placeholders.
+- [x] [FW06](results/fw06.md) · Compare unarmed A-10 and C-130H placeholders with the F-16C on the Fjell course.
+- [ ] Fix source-only mission browser fixture discovery. The unbuilt checkout loads Flight Test without the map and study packages. The released collection passes. An isolated source move to `assets/studies/flighttest` passed the fixture and produced an identical release. Confirm the source move with the owner first.
+- [ ] Check the wide-aircraft taxi, approach and terrain query timings in the next Windows batch. Independent engines, propeller dynamics and damage flights for the new aircraft remain outside this comparison.
 
 ## 30 December review
 

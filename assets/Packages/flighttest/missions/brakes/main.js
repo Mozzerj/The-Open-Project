@@ -1,11 +1,14 @@
 // Fjell runs a continuous circuit and touch-and-go. Taxi uses ground
 // routes. The seated pilot uses normalized controls and measured motion
 // for takeoff. Replay and observer cameras have no physics authority.
-import { startApproach, steering, yawCorrection } from "approach";
-import { route, inbound, field } from "route";
+import { startApproach, steering, yawCorrection, outsideStrip } from "approach";
+import { flightPlan } from "route";
+import { profile } from "profile";
 import { startCircuit } from "circuit";
 import { losses } from "trialcase";
 import { startTrial } from "recovery";
+const {route,inbound,field}=flightPlan(profile);
+const scale=profile.camera;
 const pilot = 1, placement = 0, nose = field.nose;
 const target = 8, mark = 100, deadline = 21;
 let start, fx, fz, braking = false, finished = false;
@@ -15,9 +18,9 @@ function view(v, distance) {
     // Leave the horizon level. Change from a following view to the fixed
     // brake gate early enough to see the aircraft arrive, dip and settle.
     const side = distance >= mark - 17;
-    const x = side ? start.x + fx*(mark+3) - fz*12.5 : v.x - fx*15 - fz*8;
-    const z = side ? start.z + fz*(mark+3) + fx*12.5 : v.z - fz*15 + fx*8;
-    const y = start.y + (side ? .32 : 3.5);
+    const x = side ? start.x + fx*(mark+3) - fz*12.5*scale : v.x - fx*15*scale - fz*8*scale;
+    const z = side ? start.z + fz*(mark+3) + fx*12.5*scale : v.z - fz*15*scale + fx*8*scale;
+    const y = start.y + (side ? .32 : 3.5)*scale;
     const aim = side ? Math.min(3,Math.max(-9,distance-mark+3)) : 0;
     const dx = (side ? start.x+fx*(mark+aim) : v.x) - x;
     const dz = (side ? start.z+fz*(mark+aim) : v.z) - z;
@@ -38,7 +41,7 @@ mission.onStart(() => {
     fx=start.forwardX;
     fz=start.forwardZ;
     view(start,0);
-    mission.objective("F-16C   /   TAXI\nTarget 8 m/s   /   Brake at orange posts");
+    mission.objective(profile.label+"   /   TAXI\nTarget 8 m/s   /   Brake at orange posts");
     mission.vehicleRoute(pilot,[[start.x+fx*(mark+60),start.z+fz*(mark+60)]],target);
 });
 mission.every(.01,({seconds}) => {
@@ -69,7 +72,7 @@ mission.every(.01,({seconds}) => {
         brakeAt=distance;
         pitchAt=v.pitch;
         lengthAt=v.leg;
-        mission.objective("F-16C   /   BRAKING\nEntry "+v.speed.toFixed(2)+" m/s");
+        mission.objective(profile.label+"   /   BRAKING\nEntry "+v.speed.toFixed(2)+" m/s");
     }
     if (!v.contact) return fail(v,"Lost nose contact");
     if (distance > mark+12) return fail(v,"Overran brake zone");
@@ -88,12 +91,12 @@ mission.every(.01,({seconds}) => {
 // map survey datum. The two turns use the centreline of the apron.
 const {cx,cz,ux,uz}=field;
 function point(s,r=0) {return [cx+s*ux+r*uz,cz+s*uz-r*ux];}
-const taxi=[[640,40],[600,40],[594.82,39.32],[590,37.32],[585.86,34.14],
+const taxi=(profile.apron || [[640,40],[600,40],[594.82,39.32],[590,37.32],[585.86,34.14],
             [582.68,30],[580.68,25.18],[580,20],[579.32,14.82],
             [577.32,10],[574.14,5.86],[570,2.68],[565.18,.68],[560,0],
-            [530,0],[500,0]].map(([s,r])=>point(s,r));
+            [530,0],[500,0]]).map(([s,r])=>point(s,r));
 const HOLD=1, TAXI=2, ALIGN=3, READY=4, ROLL=5, ROTATE=6, LIFT=7, RETRACT=8, CLIMB=9;
-const rotationSpeed=85, climbSpeed=140, climbPitch=.20;
+const {rotate:rotationSpeed,climbSpeed,climbPitch,align=.02}=profile;
 let phase=0, release=0, go=0, airborne=0, stable=0, label="", nextReading=0;
 function limit(x) {return Math.max(-1,Math.min(x,1));}
 function status(next,text) {
@@ -108,10 +111,13 @@ function review(text) {
     mission.finishObservation();
 }
 function follow(v,back,side,above) {
-    const k=1/Math.max(.001,Math.hypot(v.forwardX,v.forwardZ));
+    const k=scale/Math.max(.001,Math.hypot(v.forwardX,v.forwardZ));
     const dx=(back*v.forwardX+side*v.forwardZ)*k;
     const dz=(back*v.forwardZ-side*v.forwardX)*k;
-    mission.camera(v.x-dx,v.y+above,v.z-dz,Math.atan2(dx,-dz),Math.atan2(-above,Math.hypot(back,side)));
+    // Retraction starts at 10 m above the field. Scaling the camera down
+    // by the full span could otherwise put a transport shot underground.
+    const height=Math.max(-8,above*scale);
+    mission.camera(v.x-dx,v.y+height,v.z-dz,Math.atan2(dx,-dz),Math.atan2(-height,Math.hypot(back,side)*scale));
 }
 function depart(v,t) {
     if(t<release) return;
@@ -125,13 +131,13 @@ function depart(v,t) {
     else follow(v,18,-9,-2);
     if (!v.crewed) return review("FAIL   /   Pilot lost control");
     if (phase===HOLD) {
-        mission.vehicleRoute(pilot,taxi,7);
+        mission.vehicleRoute(pilot,taxi,profile.taxi);
         status(TAXI,"TAXI   /   EAST APRON");
     }
     if (phase===TAXI && s<=560) status(ALIGN,"LINE UP   /   NORTHBOUND");
     if (phase<=ALIGN) {
-        if(t-release>72) return fail(v,"Taxi timeout");
-        if(phase===ALIGN && s<503 && Math.abs(v.speed)<.1 && Math.abs(r)<1 && Math.abs(h)<.02) {
+        if(t-release>72*7/profile.taxi) return fail(v,"Taxi timeout");
+        if(phase===ALIGN && s<503 && Math.abs(v.speed)<.1 && Math.abs(r)<1 && Math.abs(h)<align) {
             status(READY,"CENTRELINE   /   HOLD");
             go=t+1.5;
         }
@@ -147,7 +153,7 @@ function depart(v,t) {
         status(LIFT,"POSITIVE CLIMB");
     }
     if(second && rollDistance!==undefined && v.contacts) return review("FAIL   /   Bounce");
-    if (phase<LIFT && (s<-field.halfLength+150 || Math.abs(r)>field.halfWidth-v.halfWidth || t-go>25)) {
+    if (phase<LIFT && (s<-field.halfLength+150 || outsideStrip(field,v,r,h) || t-go>profile.rollSeconds)) {
         mission.flightControls(pilot,-1,0,0,0,0,false);
         finished=true;
         return mission.objective("FAIL   /   TAKEOFF ABORTED");
@@ -157,18 +163,18 @@ function depart(v,t) {
     if(phase===LIFT && t-airborne>=1.5 && height>10)
         status(RETRACT,"GEAR UP   /   RETRACTING");
     if(phase===RETRACT && v.gear===1) status(CLIMB,"GEAR STOWED   /   CLIMB");
-    if(t-go>40) return review("FAIL   /   Departure timeout");
+    if(t-go>profile.departureSeconds) return review("FAIL   /   Departure timeout");
 
     // Close the loop on heading, bank and pitch rate. Let speed build
     // before trimming power. The pilot never sets the flight path directly.
     const steer=steering(v,r,h);
     const rudder=yawCorrection(v,r,h);
-    const roll=-2.2*v.bank-.9*v.rollRate;
-    const pitch=phase<ROTATE?0:.12+3.3*(climbPitch-v.pitch)-1.25*v.pitchRate;
-    const power=Math.max(0,Math.min(1,.4+.04*(climbSpeed-v.airspeed)));
+    const roll=-route.control.roll*v.bank-route.control.rollDamping*v.rollRate;
+    const pitch=phase<ROTATE?0:profile.pitchTrim+profile.pitchGain*(climbPitch-v.pitch)-profile.pitchDamping*v.pitchRate;
+    const power=Math.max(0,Math.min(1,profile.power+profile.speedGain*(climbSpeed-v.airspeed)));
     mission.flightControls(pilot,power,limit(steer),limit(pitch),limit(roll),limit(rudder),phase>=RETRACT);
     if (phase!==CLIMB) return;
-    const steady=height>120 && v.climb>20 && Math.abs(v.airspeed-climbSpeed)<3 &&
+    const steady=height>120 && v.climb>profile.minClimb && Math.abs(v.airspeed-climbSpeed)<3 &&
         Math.abs(v.pitchRate)<.025 && Math.abs(v.pitch-climbPitch)<.06 &&
         Math.abs(v.bank)<.045 && Math.abs(h)<.025 && v.gear===1;
     stable=steady?stable+1:0;

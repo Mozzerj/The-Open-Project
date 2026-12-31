@@ -1,0 +1,8 @@
+{
+  "id": "a10",
+  "preset": "flighttest.brakes",
+  "name": "A-10 / Touch and go",
+  "world": "flighttest.a10_apron",
+  "spawn_x": 9884,
+  "module.profile": "flighttest.a10_profile"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "c130_apron",
+  "preset": "flighttest.apron",
+  "vehicle": "c130study.c130",
+  "part.marker00.x": 9868.87449,
+  "part.marker00.z": 5108.17624,
+  "part.marker01.x": 9868.87449,
+  "part.marker01.z": 5108.17624,
+  "part.marker02.x": 9868.87449,
+  "part.marker02.z": 5108.17624,
+  "part.marker10.x": 9870.80634,
+  "part.marker10.z": 5107.6586,
+  "part.marker11.x": 9870.80634,
+  "part.marker11.z": 5107.6586,
+  "part.marker12.x": 9870.80634,
+  "part.marker12.z": 5107.6586
+}

@@ -16,8 +16,9 @@ The [fixed-wing series](architecture/FW01.md) sits under M08. The
 [brake test](results/fw01.md) and [departure](results/fw02.md) were accepted.
 [FW03](results/fw03.md) added the valleys. [FW04](results/fw04.md) returns
 to the strip and performs a touch-and-go. [FW05](results/fw05.md) compares
-intact and damaged flight after the second climb. Review the result before
-using the same tools with another airframe. M08 remains in development.
+intact and damaged flight after the second climb. [FW06](results/fw06.md) runs
+the intact circuit and touch-and-go with the A-10 and C-130H through
+the same flight system. M08 remains in development.
 
 ## What constitutes the finished game
 

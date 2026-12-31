@@ -1,12 +1,29 @@
 {
   "id": "flighttest",
-  "version": "5",
+  "version": "6",
   "requires": {
     "core": "1",
     "fjell": "11",
-    "flightstudy": "4"
+    "flightstudy": "4",
+    "a10study": "1",
+    "c130study": "1"
   },
   "definitions": {
+    "a10": {
+      "preset": "flighttest.brakes",
+      "name": "A-10 / Touch and go",
+      "world": "flighttest.a10_apron",
+      "spawn_x": 9884,
+      "module.profile": "flighttest.a10_profile"
+    },
+    "a10_apron": {
+      "preset": "flighttest.apron",
+      "vehicle": "a10study.a10"
+    },
+    "a10_profile": {
+      "kind": "resource",
+      "path": "missions/a10/profile.js"
+    },
     "approach": {
       "kind": "resource",
       "path": "missions/brakes/approach.js"
@@ -97,7 +114,35 @@
       "module.circuit": "flighttest.circuit",
       "module.approach": "flighttest.approach",
       "module.trialcase": "flighttest.finish",
-      "module.recovery": "flighttest.recovery"
+      "module.recovery": "flighttest.recovery",
+      "module.profile": "flighttest.f16_profile"
+    },
+    "c130": {
+      "preset": "flighttest.brakes",
+      "name": "C-130H / Touch and go",
+      "world": "flighttest.c130_apron",
+      "spawn_x": 9884,
+      "module.profile": "flighttest.c130_profile"
+    },
+    "c130_apron": {
+      "preset": "flighttest.apron",
+      "vehicle": "c130study.c130",
+      "part.marker00.x": 9868.87449,
+      "part.marker00.z": 5108.17624,
+      "part.marker01.x": 9868.87449,
+      "part.marker01.z": 5108.17624,
+      "part.marker02.x": 9868.87449,
+      "part.marker02.z": 5108.17624,
+      "part.marker10.x": 9870.80634,
+      "part.marker10.z": 5107.6586,
+      "part.marker11.x": 9870.80634,
+      "part.marker11.z": 5107.6586,
+      "part.marker12.x": 9870.80634,
+      "part.marker12.z": 5107.6586
+    },
+    "c130_profile": {
+      "kind": "resource",
+      "path": "missions/c130/profile.js"
     },
     "calm": {
       "preset": "fjell.summer",
@@ -117,6 +162,10 @@
       "member.00.z": 5211,
       "member.00.yaw": -0.2618,
       "member.00.issue": 3
+    },
+    "f16_profile": {
+      "kind": "resource",
+      "path": "missions/brakes/profile.js"
     },
     "failures": {
       "kind": "resource",

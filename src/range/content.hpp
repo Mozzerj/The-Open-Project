@@ -279,7 +279,10 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     if(r.values.contains("lamp_outer_deg")) s.lampOuter=std::cos(float(r.number("lamp_outer_deg",1,89))*infantry::pi/180);
     check(s.lampInner>s.lampOuter,r.id+" lamp_inner_deg must be smaller than lamp_outer_deg");
     s.authored=true;
-    s.halfWidth=float(r.number("half_width_m",.3,10));
+    // A wing can overhang the wheel track. Keep the full footprint plus
+    // one step of flight inside the streamed collision neighbourhood.
+    const bool fixedWing=toggle("flight.fixed_wing",false);
+    s.halfWidth=float(r.number("half_width_m",.3,fixedWing?24:10));
     s.halfLength=float(r.number("half_length_m",.5,20));
     auto anchor=[&](std::string name,std::optional<Vec>& out) {
         if(r.values.contains(name+"_x") || r.values.contains(name+"_y") || r.values.contains(name+"_z"))
@@ -476,7 +479,8 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
           (!walkable || doors.size()==4),r.id+" incomplete running gear, seat, panel or hull slots");
     compileDamage(r,graph,s);
     if(thrust) s.damage.drive=1;
-    if(toggle("flight.fixed_wing",false)) {
+    if(fixedWing) {
+        check(std::hypot(s.halfWidth,s.halfLength)<=30,r.id+" fixed-wing half diagonal exceeds 30 m");
         check(thrust,r.id+" fixed wings need thrust and rolling gear");
         auto wing=std::make_shared<FixedWing>();
         wing->taxiThrust=float(r.number("flight.taxi_thrust_n",1,s.thrustN));

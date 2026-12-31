@@ -27,6 +27,7 @@ Start with the [content standard](CONTENT_STANDARD.md) and [Creator](../tools/Cr
 | [Skarv](../assets/maps/skarv) | [Alpine Survey](../assets/maps/skarv/missions/explore/definition.json), [terrain design](../assets/maps/skarv/design.json), [world settings](../assets/maps/skarv/worlds/world/definition.json) and [habitats](../assets/maps/skarv/habitats). |
 | [Sandbox](../assets/maps/sandbox) | [Flat test map](../assets/maps/sandbox/missions/test/definition.json), [Mage Marines](../assets/maps/sandbox/missions/deathmatch/definition.json), [Freight Yard](../assets/maps/sandbox/missions/freight/definition.json) and [other test missions](../assets/maps/sandbox/missions). |
 | [Flight Test](../assets/Packages/flighttest) | [Aircraft sections](../assets/studies/f16/vehicles/f16c/definition.json), [missions](../assets/Packages/flighttest/missions), [fault selection](../assets/Packages/flighttest/missions/brakes/failures.js) and [paired results](results/fw05.md). |
+| [Airframe comparison](results/fw06.md) | [A-10](../assets/studies/a10), [C-130H](../assets/studies/c130), [pilot profiles](PACKAGES.md#aircraft-profiles) and [flight test](../tests/fw_taxi.cpp). |
 | [Fjell](../assets/maps/fjell) | [Mountain design](../assets/maps/fjell/design.json), [erosion](../assets/maps/fjell/erosion.json) and [geology](../assets/maps/fjell/strata.json). |
 
 The [world editor guide](PACKAGES.md#world-editor-and-shared-map-build) covers survey editing and [terrain tools](../tools/terrain). [Character studies](../assets/studies) are separate from map sources.

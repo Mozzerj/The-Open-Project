@@ -1,5 +1,12 @@
 # Development handover · 31 December 2026
 
+**[FW06 · Flight comparison](results/fw06.md)** · Play → Flight Test →
+Fjell. Select A-10 or C-130H / Touch and go. The three F-16C choices
+remain available. Build flighttest 6 with flightstudy 4, a10study 1,
+c130study 1 and fjell 11. Use `c63c49a` with its original packages for
+the FW05 baseline. The new flights use combined thrust and unarmed placeholder
+art. Preserve the [deferred debris work](TODO.md#flight-test) separately.
+
 **[FW05 · Fjell surface loss](results/fw05.md)** · Play → Flight Test → Fjell
 now offers the touch-and-go checkpoint, intact comparison and staged loss.
 Use flighttest 5, flightstudy 4 and Fjell 11 together. Preserve `7a3fbeb`

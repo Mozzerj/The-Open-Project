@@ -8,11 +8,11 @@
 
 | Area | What is available | What to verify |
 | --- | --- | --- |
-| Play and saves | [Five modes and 21 playable missions](PACKAGES.md#play). Campaigns check the selected package and its dependencies. | Check native Windows menu layout and hosted recovery with fresh M08.4 slots. |
+| Play and saves | [Five modes and 23 playable missions](PACKAGES.md#play). Campaigns check the selected package and its dependencies. | Check native Windows menu layout and hosted recovery with fresh M08.4 slots. |
 | Content and Creator | [Editable assets](../assets), [maps](../assets/maps) and [templates](../assets/templates) follow the [content standard](CONTENT_STANDARD.md). [Creator](../tools/Creator.html) opens split sources and flat packages. | Build official and mod examples through the [public compiler](../tools/build_package.py). Check resources in the staged game and compatibility with prior saves. |
 | Alpine terrain | [Skarv / Alpine Survey](../assets/maps/skarv) has a [valley study](results/g11.md), [seasonal ground cover](results/skarv-vegetation.md) and [volumetric weather](results/vol01.md). | Use F2 above the lake and inspect ridges through the optic. Check tree repetition and grass transitions in motion before extending the valley work. |
 | Characters and combat | [Sandbox missions](../assets/maps/sandbox/missions) exercise movement, AI and team deathmatch. [Character studies](../assets/studies) provide reference models. | Check player and AI responses to smoke, injury and handover. Review what remote observers can see in weather. |
-| Fixed-wing flight | [Fjell](results/fw05.md) offers the touch-and-go, intact baseline and staged control loss. | Review the recovery footage, then check a different aircraft. |
+| Fixed-wing flight | [Fjell](results/fw06.md) compares three unarmed aircraft on the same course. The F-16C also supports [staged control loss](results/fw05.md). | Check the transport approach and review the next batched Windows timings. |
 | Rescue and vehicles | [Meridia / Rescue Flight](../assets/maps/bothnia/missions/flight/definition.json) pairs a human pilot with an AI medic. [Vehicle damage](results/m08-damage.md) and [service](results/m08-service.md) have separate evidence. | Check pickup, hospital handover and the next call using the [rescue benchmark](WINDOWS.md#rescue-flight-benchmark). |
 | Measurement | [Incident capture](results/incidents.md) is limited to explicit diagnostics and benchmarks. [Performance history](PERFORMANCE.md) records earlier comparisons. | Verify equivalent work, GPU attribution, frame tails and memory on the [minimum system](MASTER_DESIGN.md#2-performance-and-scale). The 1080p, 60 FPS target remains unverified. |
 

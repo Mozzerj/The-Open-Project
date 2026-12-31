@@ -1,9 +1,11 @@
 {
   "id": "flighttest",
-  "version": "5",
+  "version": "6",
   "requires": {
     "core": "1",
     "fjell": "11",
-    "flightstudy": "4"
+    "flightstudy": "4",
+    "a10study": "1",
+    "c130study": "1"
   }
 }

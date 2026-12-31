@@ -9,8 +9,17 @@ export function yawCorrection(v,r,h) {
     return -.33*h-.012*r-.37*v.yawRate;
 }
 
+// A wide wing may overhang pavement only inside a surveyed obstacle-free
+// corridor. Include the projected fore/aft extent during yaw.
+export function outsideStrip(p,v,r,h) {
+    const edge=Math.abs(r)+Math.abs(h)*v.halfLength;
+    return edge+(p.gearHalfWidth??v.halfWidth)>=p.halfWidth ||
+           edge+v.halfWidth>=(p.clearHalfWidth??p.halfWidth);
+}
+
 export function startApproach(p,actor,placement,begin,level,review,follow,rotate) {
-    if(!Object.values(p).flat().every(Number.isFinite) ||
+    const width=p.clearHalfWidth??p.halfWidth;
+    if(width<p.halfWidth || width>24 || (p.gearHalfWidth??1)<=0 || !Object.values(p).flat().every(Number.isFinite) ||
        Math.abs(Math.hypot(p.ux,p.uz)-1)>.001 || p.maxOffset<=0 || p.halfWidth<=p.maxOffset || p.halfWidth>24 ||
        p.halfLength<=p.aim || p.lastTouch<=0 || p.aim<=p.lastTouch || p.checkAt<=p.halfLength ||
        p.powerSpeed<=p.speed || p.slope<=0 || p.flare<=0 || p.speed<=0 ||
@@ -26,6 +35,9 @@ export function startApproach(p,actor,placement,begin,level,review,follow,rotate
     const ground=mission.mapHeight(p.cx,p.cz);
     // Survey the final and strip once in overlapping squares. Spread work
     // over ticks, starting at the near end. Include static runway obstacles.
+    // Two boxes enclose the two halves of each rotated strip segment.
+    // Its half diagonal bounds both world axes, even on diagonal fields.
+    const side=width*.5, size=Math.hypot(side,p.halfWidth*.5);
     let probe=p.checkAt;
     return function approach(v,t) {
         const s=(v.x-p.cx)*p.ux+(v.z-p.cz)*p.uz, r=(v.x-p.cx)*p.uz-(v.z-p.cz)*p.ux;
@@ -41,7 +53,9 @@ export function startApproach(p,actor,placement,begin,level,review,follow,rotate
                 freeRight=main(1).leg;
             }
             if(probe>=-p.halfLength) {
-                const high=mission.mapHeight(p.cx+probe*p.ux,p.cz+probe*p.uz,p.halfWidth);
+                const x=p.cx+probe*p.ux, z=p.cz+probe*p.uz;
+                const high=Math.max(mission.mapHeight(x+side*p.uz,z-side*p.ux,size),
+                                    mission.mapHeight(x-side*p.uz,z+side*p.ux,size));
                 const allowance=Math.max(0,(probe-p.halfLength)*p.slope);
                 if(high>ground+allowance+.5) reason="Runway obstructed";
                 probe-=p.halfWidth;
@@ -71,7 +85,7 @@ export function startApproach(p,actor,placement,begin,level,review,follow,rotate
         }
         if(touchdown) {
             if(v.contacts<=Number(v.contact) || v.gear!==0) return fail("Bounce or gear unlocked");
-            if(s< -p.halfLength || Math.abs(r)+v.halfWidth>=p.halfWidth || t-begin>p.timeout)
+            if(s< -p.halfLength || outsideStrip(p,v,r,h) || t-begin>p.timeout)
                 return fail("Runway limits");
             // A ray touching the road alone is insufficient. Both springs
             // must compress and stay compressed during the qualifying roll.

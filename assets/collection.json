@@ -11,6 +11,8 @@
     "studies/body_study",
     "studies/head_study",
     "studies/f16",
+    "studies/a10",
+    "studies/c130",
     "Packages/flighttest",
     "Packages/medicine",
     "Packages/ground",

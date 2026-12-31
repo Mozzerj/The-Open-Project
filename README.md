@@ -4,9 +4,10 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 [Content standard](docs/CONTENT_STANDARD.md) · [Current review](docs/architecture/REVIEW_2026_12_30.md) · [Progress](docs/PROGRESS.md) · [Performance](docs/PERFORMANCE.md) · [File index](docs/FILES.md) · [Roadmap](docs/ROADMAP.md) · [Master design](docs/MASTER_DESIGN.md) · [Open tasks](docs/TODO.md)
 
-**Play → Flight Test → Fjell** offers three F-16C observer missions.
+**Play → Flight Test → Fjell** offers five observer missions. Try the
+[A-10 and C-130H](docs/results/fw06.md) alongside the three F-16C flights.
 All start at the apron, fly the [mountain circuit](docs/results/fw03.md)
-and perform a [touch-and-go](docs/results/fw04.md). Choose *Touch and go*
+and perform a [touch-and-go](docs/results/fw04.md). Choose any *Touch and go*
 to stop after the second climb. *Intact comparison* and *Staged surface loss*
 continue through the same bank check. In the [damage test](docs/results/fw05.md),
 watch the left flaperon and then the right stabilator separate. The pilot

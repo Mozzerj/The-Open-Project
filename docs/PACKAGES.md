@@ -31,6 +31,35 @@ package for the [graded strip](results/fw01-runway.md).
   `mission.objective` for short status lines. The performance panel and
   perception inspector take precedence when enabled.
 
+## Aircraft profiles
+
+Use the [A-10](../assets/studies/a10) or [transport](../assets/studies/c130)
+as a template. The [transport mission](../assets/Packages/flighttest/missions/c130/definition.json)
+inherits the observer, crew, route and controls from `flighttest.brakes`.
+
+1. Give your package its own ID. Declare the required aircraft and mission
+   packages. Inherit the [apron](../assets/Packages/flighttest/worlds/apron/definition.json)
+   and select the vehicle by ID. Space the posts, taxi route and spectator
+   spawn outside the swept wings. Keep the runway clear.
+2. Set the mission's `world` and `module.profile`. The latter names a
+   resource exporting `profile` like [this example](../assets/Packages/flighttest/missions/c130/profile.js).
+   Speeds are m/s, times seconds and angles radians. The optional apron
+   pairs are metres along and across the runway. Camera scale changes
+   the observation distance. It has no effect on guidance.
+3. Set rotation and climb targets for the aircraft. For a slower cruise,
+   set `cruise`, `final`, `maxBank` and `minSpeed`. Optional `climbGrade`
+   gives metres of rise per horizontal metre. The route planner works
+   backwards from each crest to raise earlier gates where needed. The
+   map coordinates, order and minimum clearance stay fixed.
+4. Supply landing overrides for this gear and approach. Use
+   `gearHalfWidth` to bound the widest loaded tyres and `clearHalfWidth`
+   for the obstacle-free wing corridor (up to 24 m either side).
+   Omitting them checks the whole aircraft against the pavement.
+   Both checks include the projected length when yawed. The paired
+   survey squares enclose the angled corridor between stations.
+5. Test the packaged mission and repeat with Reset. The [comparison](results/fw06.md)
+   includes the headless checks and example measurements.
+
 ## Fixed-wing departure
 
 The public [Fjell departure](../assets/Packages/flighttest/missions/brakes/main.js)
@@ -41,7 +70,7 @@ newtons and radians. Local +Z is forward, +X is pilot left, +Y is up.
 
 | Record | Authoring fields |
 | --- | --- |
-| Vehicle | Set `flight.fixed_wing` to true. `flight.taxi_thrust_n` caps AI ground-route thrust. The engine's `thrust_n` supplies full power. |
+| Vehicle | Set `flight.fixed_wing` to true. The loader allows up to 24 m half-width and a 30 m horizontal half-diagonal for fixed wings. Other vehicles retain the 10 m half-width limit. `flight.taxi_thrust_n` caps AI ground-route thrust. The engine's `thrust_n` supplies full power. |
 | Airframe | `flight.drag_m2` is equivalent drag area. `flight.gear_drag_m2` adds drag area in proportion to extension. `flight.actuator_rate` is normalized travel per second. `flight.gear_seconds` sets full gear travel time. |
 | Each `surface` part | Supply a centre `x,y,z`, `area_m2`, lift `slope` per radian, `incidence_rad`, `stall_rad` and induced drag factor `induced`. Set `vertical` true for a side force. Optional signed `pitch_rad`, `roll_rad` and `yaw_rad` mix the actuator positions. Provide authority on all three axes across the assembly. |
 | Wheel parts | Supply `hinge_x`, `hinge_y`, `hinge_z`, `retract_pitch_rad`, `retract_roll_rad`. Fit a moving strut parent at the hinge. Optional `door_mesh` names the rigid door pivot and uses `door_roll_rad`. |
@@ -97,8 +126,10 @@ Compile with the same collection or mod tools as any other mission.
   raise errors. Call inside a mission callback after module loading.
 - The observer's `vehicleMotion` includes the aircraft's `halfWidth` and
   `halfLength`. The example encloses the airframe using their diagonal
-  plus `envelopeMargin`. Keep that radius plus one tick of movement within
-  24 m. Larger aircraft will need a tiled sweep. Keep camera offsets
+  plus `envelopeMargin`. The pilot caches the surrounding square
+  until the swept footprint leaves it. For half sizes above 24 m it
+  uses four quadrants. A forecast can use the other four calls. On
+  those ticks the altitude display waits for a free call. Keep camera offsets
   independent of guidance. For a chase-only replay remove `lookout`.
 
 ## Fixed-wing return and touch-and-go

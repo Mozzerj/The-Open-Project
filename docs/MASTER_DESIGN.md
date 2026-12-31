@@ -389,6 +389,14 @@ a local observer mission. Keep fault timing outside the pilot. Judge
 recovery from flight measurements and record the decision separately
 from any later return or landing. Verify the same paths with renamed mods.
 
+**[FW06 · Airframe comparison](results/fw06.md).** Fly unarmed, full-size
+placeholders over the same geography using one seated pilot and one
+combined thrust source per vehicle. Put mass, gear and panels in vehicle
+definitions. Put pilot speeds, taxi points, climb planning and views in
+public mission profiles. Derive clearance from the whole aircraft, with a
+separate pavement check for the wheels. Keep the existing terrain query
+limits. Leave individual engines and propeller aerodynamics for later.
+
 **SAR01 · Agreed flight behaviour.** Target Arma 3 Advanced Flight Model
 handling for a fictional medium twin-engine rescue helicopter. Use the
 public vehicle assembly, mission and control paths for stock and mods.
