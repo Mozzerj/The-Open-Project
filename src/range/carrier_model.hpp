@@ -43,6 +43,13 @@ inline void appendVehicleParts(const RigidAsset& asset,Emit emit,const Truck& v,
             auto& part=asset.hinges[wing->legs.size()+i];
             if(part.mesh.empty()) continue;
             auto& surface=wing->surfaces[i];
+            if(surface.section>=0 && v.missing(surface.section)) {
+                // The mesh is relative to its hinge. Once loose, only the
+                // physical fragment drives it, including any parent offset.
+                const auto& zone=v.spec().damage.zones[surface.section];
+                emit(part.mesh,v.sectionFrame(surface.section).at(part.pivot-zone.centre));
+                continue;
+            }
             float angle=surface.pitch*v.flight.elevator+surface.roll*v.flight.aileron+surface.yaw*v.flight.rudder;
             auto hinge=f.at(part.pivot);
             emit(part.mesh,surface.vertical?hinge.turn(angle):hinge.pitch(-angle));

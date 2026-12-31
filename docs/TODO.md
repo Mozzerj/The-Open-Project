@@ -7,9 +7,11 @@
 - [x] Review the departure footage and check approach, landing and go-around on a separate strip.
 - [x] [FW03](results/fw03.md) · Run the two-valley circuit, ridge camera and blocked-route check.
 - [x] Review the circuit and complete [FW04](results/fw04.md), the intact touch-and-go.
-- [ ] Review the second takeoff. Profile the FW04 taxi and circuit timing regression on Windows Vulkan and check minimum PC performance.
+- [ ] Profile the FW04 taxi and circuit timing regression on Windows Vulkan and check minimum PC performance.
 - [ ] Check the western lake seam on descent and profile script deadlines on unoptimised builds. Keep the sandbox limits.
-- [ ] [Flight plan](architecture/FW01.md) · Compare the intact sortie with recovery after staged loss of a flaperon and the opposite horizontal tail.
+- [x] [FW05](results/fw05.md) · Compare the intact sortie with recovery after staged loss of a flaperon and the opposite horizontal tail.
+- [ ] Review the paired flight. A safe approach and landing after damage remain unproven. Recheck the 10 ms script deadline under CPU contention.
+- [ ] **Deferred by owner · Stream collision for loose components independently.** On Fjell the [first release](results/fw05.md#cost-and-open-work) took about 9 ms. The terrain follower drops its altitude shortcut and still tracks the parent. Verify a fragment landing beyond the parent's loaded cells, compare the same intact and damaged runs, and test wheel and cargo debris before considering a shared change. Keep the current flight unchanged for comparison.
 - [ ] Compare different aircraft through the same gates with their own physical definitions and pilot tuning. Start with simple, unarmed placeholders.
 
 ## 30 December review

@@ -37,12 +37,14 @@ inline AirLoads wingLoads(Truck& v,DriveInput in,const World& world) {
     for(const auto& panel:spec.surfaces) {
         // Only chordwise and normal velocity load the panel. Local angular
         // velocity gives each side its own incidence and produces rate damping.
+        const bool lost=!v.loose.empty() && panel.section>=0 && v.missing(panel.section);
+        if(lost && panel.retainedArea==0) continue;
         Vec arm=panel.centre-v.centre;
         Vec flow=air+infantry::cross(spin,arm);
         float normal=panel.vertical?flow.x:flow.y;
         float speed=std::sqrt(flow.z*flow.z+normal*normal);
         if(speed==0) continue;
-        float incidence=panel.incidence+panel.pitch*flight.elevator+
+        float incidence=lost ? panel.incidence : panel.incidence+panel.pitch*flight.elevator+
                         panel.roll*flight.aileron+panel.yaw*flight.rudder;
         float angle=std::atan2(-normal,std::abs(flow.z))+(flow.z<0?-incidence:incidence);
         float magnitude=std::abs(angle);
@@ -56,6 +58,7 @@ inline AirLoads wingLoads(Truck& v,DriveInput in,const World& world) {
         // The basis vectors have length speed. Multiplying by one more
         // factor of speed supplies dynamic pressure without normalisation.
         float scale=.5f*rho*panel.area*speed;
+        if(lost) scale*=panel.retainedArea;
         float across=scale*(lift*flow.z-resistance*normal);
         float along=scale*(-lift*normal-resistance*flow.z);
         Vec load=panel.vertical?Vec{across,0,along}:Vec{0,across,along};

@@ -1,6 +1,7 @@
 // Run a public spectator mission without graphics. Use the actual seated driver,
 // mission clock and loaded survey through the circuit and touch-and-go checks.
-// Pass the staged core manifest, optional mods folder and qualified mission ID.
+// Pass the staged manifest, mods directory and mission. Append intact or loss
+// to check the corresponding FW05 continuation and its Reset behaviour.
 #include "../src/range/content.hpp"
 #include "../src/range/session.hpp"
 #include "../src/range/map_height.hpp"
@@ -10,9 +11,10 @@ using top::content::check;
 
 // Only the local observer may inspect wheel state. It cannot acquire the
 // direct pedal controls reserved for a background presentation.
-static void observerAccess() {
+static void observerAccess(const Truck& aircraft) {
     VehiclePhysics fleet;
     fleet.enabled=true;
+    fleet.truck=aircraft;
     MissionInput input{};
     input.fleet=&fleet;
     MissionProgram probe;
@@ -27,12 +29,37 @@ static void observerAccess() {
         denied(()=>mission.flightControls(1,1,0,NaN,0,0,false));
         denied(()=>mission.vehicleMotion(1,0));
         denied(()=>mission.vehicleMotion(0,255));
+        denied(()=>mission.separatePart(1,"flaperon_left"));
+        denied(()=>mission.separatePart(0,"unknown"));
+        denied(()=>mission.separatePart(0,"lifting_left"));
+        mission.separatePart(0,"flaperon_left");
+        denied(()=>mission.separatePart(0,"stabilator_right"));
         mission.objective("checked");
     }))JS";
     probe.observer=true;
     MissionScript observer;
     observer.advance(probe,input);
     check(observer.objective=="checked","Observer checks did not execute");
+    check(observer.separateVehicle==0 &&
+          observer.separateSection==aircraft.spec().damage.index("flaperon_left") &&
+          fleet.truck.loose.empty(),"Separation must queue until the simulation commits the tick");
+    probe.source=R"JS(mission.onStart(()=>{
+        try {mission.separatePart(0,"flaperon_left");} catch(e) {mission.objective("denied");}
+    }))JS";
+    probe.observer=false;
+    for(bool background:{false,true}) {
+        PresentationInput camera{};
+        input.presentation=background?&camera:nullptr;
+        MissionScript blocked;
+        blocked.advance(probe,input);
+        check(blocked.separateVehicle<0 && blocked.objective=="denied","Unprivileged section release");
+    }
+    input.presentation=nullptr;
+    probe.observer=true;
+    fleet.truck.separate(observer.separateSection);
+    MissionScript duplicate;
+    duplicate.advance(probe,input);
+    check(duplicate.separateVehicle<0 && duplicate.objective=="denied","Detached section released twice");
     probe.observer=false;
     probe.source=R"JS(mission.onStart(()=>{
         try {mission.finishObservation();return;} catch(e) {}
@@ -203,8 +230,57 @@ static void touchAndGo(Simulation& sim) {
     throw std::runtime_error("Touch-and-go did not finish");
 }
 
+// Check the final physical state independently of the public pilot's HUD.
+// A comparison run must fly the whole preceding mission in the same seat.
+static void recovery(Simulation& sim,bool damaged) {
+    const auto& v=*sim.vehicle();
+    const auto& zones=v.spec().damage.zones;
+    const int pilot=v.driving.owner;
+    int first=0,second=0,steady=0;
+    float peak=0;
+    bool abort=false;
+    check(v.loose.empty(),"Control loss before the second climb");
+    for(int t=1;t<=3600;++t) {
+        Input neutral{};
+        check(sim.pump(std::chrono::milliseconds(10),neutral),"Recovery tick rejected");
+        const auto& f=v.body.pose;
+        const auto& text=sim.objective();
+        check(v.driving.owner==pilot && v.running && v.flight.retraction==1 &&
+              !text.starts_with("FAIL"),"Interrupted recovery");
+        check(v.loose.size()<=(damaged?2u:0u),"Unexpected separation");
+        if(!v.loose.empty() && !first) {
+            check(steady>=149 && zones[v.loose[0].root].id=="flaperon_left","Wrong first release or unsteady entry");
+            first=t;
+        }
+        if(v.loose.size()==2 && !second) {
+            check(t-first==600 && zones[v.loose[1].root].id=="stabilator_right","Wrong opposite release");
+            second=t;
+        }
+        float bank=std::atan2(f.x.y,f.y.y);
+        if(first && t-first<200) peak=std::max(peak,std::abs(bank));
+        bool level=std::abs(bank)<.025f && std::abs(infantry::dot(f.z,v.body.spin))<.018f &&
+                   std::abs(infantry::dot(f.x,v.body.spin))<.015f && std::abs(v.body.velocity.y)<2 &&
+                   std::abs(v.flight.airspeed-145)<3;
+        steady=level?steady+1:0;
+        abort|=text.find("RECOVER")!=std::string::npos;
+        if(!text.starts_with("RESULT")) continue;
+        check(text.find("STABLE")!=std::string::npos && steady>=200 && abort==damaged,
+              "Pilot decision or measured stability mismatch");
+        if(damaged)
+            check(first && second && peak>.01f && std::abs(v.flight.aileron)>.08f &&
+                  text.find("Return advised")!=std::string::npos,"Missing response to control loss");
+        else check(std::abs(v.flight.aileron)<.01f && text.find("Holding course")!=std::string::npos,
+                   "Unnecessary correction on intact airframe");
+        std::cout<<"Comparison ticks "<<t<<" release ticks "<<first<<" "<<second
+                 <<" steady "<<steady<<" roll control "<<v.flight.aileron<<'\n'<<text<<'\n';
+        return;
+    }
+    throw std::runtime_error("Recovery did not finish");
+}
+
 int main(int argc,char** argv) try {
-    check(argc==4,"Expected core manifest, mods directory and mission");
+    check(argc==4 || (argc==5 && (std::string_view(argv[4])=="intact" || std::string_view(argv[4])=="loss")),
+          "Expected core manifest, mods directory, mission and optional intact or loss");
     data::Library index(argv[1],argv[2],false,{}, {},true);
     for(auto& issue:index.issues) std::cerr<<issue<<'\n';
     data::Library library(index.catalog,argv[3],false,false);
@@ -215,7 +291,7 @@ int main(int argc,char** argv) try {
     Simulation sim(scene.world,scene.collision);
     BindingScope scope(sim.definitions());
     check(sim.observingMission() && sim.vehicle(),"Expected local vehicle observer");
-    observerAccess();
+    observerAccess(*sim.vehicle());
     auto& v=*sim.vehicle();
     auto start=v.body.pose;
     auto initialFuel=v.fuel;
@@ -297,6 +373,7 @@ int main(int argc,char** argv) try {
           "Invalid departure sequence");
     circuit(sim,scene.world,departure);
     touchAndGo(sim);
+    if(argc==5) recovery(sim,std::string_view(argv[4])=="loss");
     fuel=v.fuel;
     auto end=v.body.pose;
     Input idle;
@@ -307,7 +384,7 @@ int main(int argc,char** argv) try {
     check(sim.pump(std::chrono::milliseconds(10),restart),"Reset rejected");
     Input neutral;
     check(sim.pump(std::chrono::milliseconds(10),neutral) && sim.vehicle() && sim.vehicle()->driving.owner==pilot &&
-          sim.vehicle()->flight.retraction==0 && std::abs(sim.vehicle()->fuel-initialFuel)<.02 &&
+          sim.vehicle()->loose.empty() && sim.vehicle()->flight.retraction==0 && std::abs(sim.vehicle()->fuel-initialFuel)<.02 &&
           infantry::length(sim.vehicle()->body.pose.o-start.o)<.5f && sim.objective().find("TAXI")!=std::string::npos,
           "Reset failed to restore the aircraft and pilot");
 } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}

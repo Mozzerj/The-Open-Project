@@ -547,6 +547,14 @@ struct RangeState {
         else if(scene.script) {
             if(!scriptReady) script.advance(*scene.script,scriptInput(&scene));
             scriptReady=false;
+            if(script.separateVehicle>=0) {
+                auto& vehicle=vehicles.at(script.separateVehicle);
+                int part=script.separateSection;
+                vehicle.sections.at(part).bond=0;
+                vehicle.condition.at(part)=0;
+                vehicle.separate(part);
+                script.separateVehicle=script.separateSection=-1;
+            }
             for(auto& c:script.pendingAir) {
                 Vec point{c.x,c.y,c.z};
                 auto& rules=assets().emitters.air;

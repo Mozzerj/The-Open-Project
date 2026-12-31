@@ -101,6 +101,7 @@ struct UtilityModel {
     std::optional<RigidAsset> model;
     Mesh hull,tyre,controls,needle,seat,mainBlade,tailBlade,cockpit,pedal,lever,light;
     std::vector<Mesh> sliding,farDoors;
+    std::vector<std::pair<int,Mesh>> wingSections;
     std::array<Mesh,panelsPerSide> panels;
     const SessionAssets* art;
     UtilityModel(VehicleType type=VehicleType::direct,const SessionAssets& resources=top::range::assets(),
@@ -127,10 +128,28 @@ struct UtilityModel {
         constexpr unsigned green=0x585e46,trim=0x303530,rubber=0x202223,steel=0x858779;
         infantry::Model m;
         if(utility.wing && !model) {
-            // A model-free aircraft previews its physical box layout. One
-            // unit tyre serves all radii through the normal rigid draw path.
-            for(auto& b:utility.shell) m.box(b.center,b.half*2,steel);
-            hull.swap(m.part.mesh);
+            // Mirror the physical boxes. Batch each breakable subtree once
+            // so separation changes only its frame, never its vertices.
+            const auto& zones=utility.damage.zones;
+            auto box=[&](int slot,Vec centre,Vec size) {
+                if(zones.empty()) slot=-1;
+                while(slot>=0 && !zones[slot].strength) slot=zones[slot].parent;
+                Mesh* mesh=&hull;
+                if(slot>=0) {
+                    centre=centre-zones[slot].centre;
+                    auto it=std::find_if(wingSections.begin(),wingSections.end(),[&](auto& s){return s.first==slot;});
+                    mesh=it==wingSections.end()?&wingSections.emplace_back(slot,Mesh{}).second:&it->second;
+                }
+                mesh->swap(m.part.mesh);
+                m.box(centre,size,steel);
+                mesh->swap(m.part.mesh);
+            };
+            for(int i=0;i<utility.modules;++i) {
+                const auto& b=utility.shell[i];
+                box(b.part,b.center,b.half*2);
+            }
+            for(int i=3+utility.count+(utility.walkable?8:0);i<int(zones.size());++i)
+                if(zones[i].half.x>0) box(i,zones[i].centre,zones[i].half*2);
             float half=utility.width*.5f;
             m.shell({},{{-half,0,0},{-half,1,1},{half,1,1},{half,0,0}},rubber);
             tyre.swap(m.part.mesh);
@@ -276,7 +295,8 @@ struct UtilityModel {
             return;
         }
         if(v.spec().wing && !model) {
-            emit(hull,f);
+            if(!hull.empty()) emit(hull,f);
+            for(auto& [slot,mesh]:wingSections) emit(mesh,v.sectionFrame(slot));
             for(int i=0;i<v.spec().count;++i) {
                 if(v.flight.retraction>=1 && !v.missing(3+i)) continue;
                 auto axle=v.wheelFrame(i).tilt(infantry::pi*.5f);

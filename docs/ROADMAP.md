@@ -15,9 +15,9 @@ The [master](MASTER_DESIGN.md) defines the intended game. This document sets the
 The [fixed-wing series](architecture/FW01.md) sits under M08. The
 [brake test](results/fw01.md) and [departure](results/fw02.md) were accepted.
 [FW03](results/fw03.md) added the valleys. [FW04](results/fw04.md) returns
-to the strip and performs a touch-and-go. Review the intact flight before
-introducing staged surface loss. Compare other airframes using the same
-flight tools. No change to M08 closure.
+to the strip and performs a touch-and-go. [FW05](results/fw05.md) compares
+intact and damaged flight after the second climb. Review the result before
+using the same tools with another airframe. M08 remains in development.
 
 ## What constitutes the finished game
 

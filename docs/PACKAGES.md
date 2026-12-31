@@ -104,7 +104,7 @@ Compile with the same collection or mod tools as any other mission.
 ## Fixed-wing return and touch-and-go
 
 The [Flight Test example](../assets/Packages/flighttest/missions/brakes)
-uses three public modules. Declare each under `module.<name>` in the mission
+uses five public module bindings. Declare each under `module.<name>` in the mission
 definition and give it an ordinary resource record. The compiler resolves
 local imports within the package. No native extension is required.
 
@@ -133,6 +133,35 @@ local imports within the package. No native extension is required.
 
 The example is for a calm, local, tricycle-gear test on a level runway.
 It cannot schedule traffic, detect moving hazards or choose an alternate strip.
+
+## Fixed-wing control loss
+
+Copy the [Fjell missions](../assets/Packages/flighttest/missions) and
+[airframe](../assets/studies/f16/vehicles/f16c/definition.json) with their
+resources and new package IDs. Keep the map and aircraft versions pinned.
+
+1. Give each detachable part a `section` with a positive `strength`, mass
+   and hit box. Avoid overlapping the fixed hull. Include its mass in
+   the original vehicle total. Set the aerodynamic `surface` part's
+   `parent` to the section ID. Bind its optional moving mesh as usual.
+2. Set `retained_area` to the fraction of neutral panel area that stays
+   after the control leaves. It ranges from 0 to 1 and requires a
+   breakable ancestor. Omit it for an entirely movable panel. A retained
+   section contributes fixed lift and drag with no actuator deflection.
+3. Point `module.trialcase` at a package resource. The example exports
+   `losses` as null for the touch-and-go checkpoint, an empty array for
+   the intact comparison, or one section ID per release station. Set
+   target conditions, timing, views and recovery limits in
+   [recovery.js](../assets/Packages/flighttest/missions/brakes/recovery.js).
+   Keep the extension over clear terrain and test the new route.
+4. From a live local observer callback, call
+   `mission.separatePart(placement, name)` once per simulation step at most.
+   The zero-based placement must exist, use component damage and own
+   that intact breakable part. The request queues until script dispatch
+   succeeds. Check `mission.vehiclePart(motion.host, name).detached` in
+   the next callback using the host from `mission.vehicleMotion(placement)`.
+   Invalid calls throw. Ordinary play, multiplayer and background missions
+   cannot schedule these test failures.
 
 ## Simulation providers
 

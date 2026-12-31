@@ -47,7 +47,7 @@ class PackageBuild(unittest.TestCase):
 
     def test_official_exports(self):
         packages = {"medicine": 1, "ground": 1, "tactics": 2, "core": 11, "bothnia": 33, "fjell": 4, "sandbox": 56,
-                    "skarv": 13, "body_study": 5, "head_study": 11, "flightstudy": 2, "flighttest": 8,
+                    "skarv": 13, "body_study": 5, "head_study": 11, "flightstudy": 2, "flighttest": 14,
                     "estuary": 11, "citadel": 11, "amber": 12, "meadow": 11,
                     "outpost": 6, "signals": 7}
         packages.update({
@@ -90,6 +90,15 @@ class PackageBuild(unittest.TestCase):
                 self.assertEqual((out / "package.json").read_bytes(), expected)
                 self.assertFalse(any(out.rglob("definition.json")))
                 self.assertFalse(any(out.rglob("source.json")))
+                if actual["id"] == "flighttest":
+                    # Keep the comparison missions distinct even if the browser
+                    # still shows three names after a module binding mistake.
+                    definitions = actual["definitions"]
+                    for mission, case in (("brakes", "finish"), ("intact", "baseline"), ("loss", "failures")):
+                        self.assertEqual(definitions[mission]["module.trialcase"], f"flighttest.{case}")
+                        self.assertTrue((out / definitions[case]["path"]).is_file())
+                    self.assertEqual(definitions["brakes"]["module.recovery"], "flighttest.recovery")
+                    self.assertTrue((out / definitions["recovery"]["path"]).is_file())
                 observed[actual["id"]] = len(actual["definitions"])
         self.assertEqual(observed, packages)
 

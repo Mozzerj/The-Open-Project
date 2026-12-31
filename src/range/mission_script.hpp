@@ -80,6 +80,9 @@ struct MissionScript {
         bool operator==(const AirCommand&) const = default;
     };
     std::vector<AirCommand> pendingAir;
+    // A local test may request one named structural failure per tick.
+    // The simulation applies it only after the script returns successfully.
+    int separateVehicle=-1,separateSection=-1;
     int commands{};
     std::string objective,snapshot;
     MissionScript();

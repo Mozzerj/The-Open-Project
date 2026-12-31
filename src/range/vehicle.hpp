@@ -65,6 +65,10 @@ struct FixedWing {
         float area{},slope{},incidence{},stall{},induced{},pitch{},roll{},yaw{};
         bool vertical{};
         std::string mesh;
+        // An attached section can carry a movable part of a larger panel.
+        // With that part gone the fixed area still contributes lift and drag.
+        int section=-1;
+        float retainedArea{};
     };
     struct Leg {float pitch{},roll{},door{}; std::string doorMesh; Vec pivot{};};
     std::vector<Surface> surfaces;

@@ -1,0 +1,6 @@
+{
+  "id": "intact",
+  "preset": "flighttest.brakes",
+  "name": "F-16C / Intact comparison",
+  "module.trialcase": "flighttest.baseline"
+}

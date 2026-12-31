@@ -1,9 +1,9 @@
 {
   "id": "flighttest",
-  "version": "4",
+  "version": "5",
   "requires": {
     "core": "1",
     "fjell": "11",
-    "flightstudy": "3"
+    "flightstudy": "4"
   }
 }

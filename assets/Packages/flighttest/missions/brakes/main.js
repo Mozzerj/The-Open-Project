@@ -4,6 +4,8 @@
 import { startApproach, steering, yawCorrection } from "approach";
 import { route, inbound, field } from "route";
 import { startCircuit } from "circuit";
+import { losses } from "trialcase";
+import { startTrial } from "recovery";
 const pilot = 1, placement = 0, nose = field.nose;
 const target = 8, mark = 100, deadline = 21;
 let start, fx, fz, braking = false, finished = false;
@@ -171,7 +173,13 @@ function depart(v,t) {
         Math.abs(v.bank)<.045 && Math.abs(h)<.025 && v.gear===1;
     stable=steady?stable+1:0;
     if(stable>=300) {
-        if(second) return review("PASS   /   TOUCH AND GO\n"+rollDistance+" m on wheels   /   Gear stowed");
+        if(second) {
+            const result="PASS   /   TOUCH AND GO\n"+rollDistance+" m on wheels   /   Gear stowed";
+            if(!losses) return review(result);
+            mission.objective(result);
+            circuit=startTrial(route,pilot,placement,t,losses,review,follow);
+            return;
+        }
         circuit=startCircuit(route,pilot,t,review,follow,returnToField);
         mission.objective("PASS   /   STABLE CLIMB");
     }

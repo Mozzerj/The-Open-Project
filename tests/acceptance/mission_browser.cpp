@@ -52,16 +52,19 @@ static void verify(const data::Library& lib,bool staged) {
     b.build(lib);
     check(b.depth()==0,"Refresh retained path");
     if(staged) {
-        check(b.enter(indexOf(b,"Flight Test")),"Missing test mode");
-        auto& test=b.entries()[indexOf(b,"Fjell")];
-        auto& brakes=lib.missions.at(test.mission);
-        check(test.mission=="flighttest.brakes" && brakes.script && brakes.script->observer &&
-              brakes.script->modules.contains("route") && brakes.script->modules.contains("circuit") &&
-              brakes.script->modules.contains("approach") &&
-              brakes.chassis.wing && brakes.chassis.wing->surfaces.size()==5 &&
-              brakes.chassis.wing->legs.size()==3 && brakes.chassis.wing->taxiThrust<brakes.chassis.thrustN &&
-              brakes.chassis.count==3 && !brakes.campaignSlots &&
-              shows(test,"fjell v") && shows(test,"flightstudy v"),"Invalid flight circuit");
+        check(b.enter(indexOf(b,"Flight Test")) && b.entries().size()==1 &&
+              b.enter(indexOf(b,"Fjell")) && b.entries().size()==3,"Missing Fjell flight test choices");
+        for(auto id:{"flighttest.brakes","flighttest.intact","flighttest.loss"}) {
+            const auto& m=lib.missions.at(id);
+            const auto& test=b.entries()[indexOf(b,m.name)];
+            check(test.mission==id && m.script && m.script->observer &&
+                  m.script->modules.contains("route") && m.script->modules.contains("circuit") &&
+                  m.script->modules.contains("approach") &&
+                  m.chassis.wing && m.chassis.wing->surfaces.size()==5 &&
+                  m.chassis.wing->legs.size()==3 && m.chassis.wing->taxiThrust<m.chassis.thrustN &&
+                  m.chassis.count==3 && !m.campaignSlots &&
+                  shows(test,"fjell v") && shows(test,"flightstudy v"),"Invalid flight circuit "+m.name);
+        }
         b.reset();
         auto sar=indexOf(b,"SAR");
         check(shows(b.entries()[sar],"Varies") && b.enter(sar) && b.entries().size()==2,"SAR map choices");

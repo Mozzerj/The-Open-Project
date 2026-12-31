@@ -119,6 +119,12 @@ constexpr char bootstrap[]=R"JS(
       if(typeof gearUp!=="boolean") throw TypeError("Expected landing gear switch");
       return present(actor,power,steering,elevator,aileron,rudder,Number(gearUp));
     },
+    separatePart(placement,name) {
+      if(!Number.isSafeInteger(placement) || placement<0 || placement>63 ||
+         typeof name!=="string" || !name || name.length>128)
+        throw TypeError("Expected a placement and part name");
+      return present(placement,name);
+    },
     finishObservation() { return present(); },
     camera(x,y,z,yaw,pitch) { return present(x,y,z,yaw,pitch); },
     drive(pedal,steer,brake,vehicle=0) { return driveVehicle(pedal,steer,brake,vehicle); },
@@ -453,6 +459,33 @@ struct MissionScript::Engine {
             vm->ended=true;
             return JS_UNDEFINED;
         }
+        if(argc==2) {
+            // This authoring event is restricted to the existing local,
+            // non-persistent observer. Never expose it to players or LAN.
+            if(!vm->orders || !vm->fleet || vm->presentation!=&vm->observer ||
+               !vm->fleet->enabled || vm->ended)
+                return JS_ThrowTypeError(ctx,"Part separation requires a live local observer");
+            int32_t index{};
+            if(JS_ToInt32(ctx,&index,argv[0])<0 || index<0 || size_t(index)>=vm->fleet->size())
+                return JS_ThrowRangeError(ctx,"Unknown observation placement");
+            auto& v=vm->fleet->at(index);
+            auto& damage=v.spec().damage;
+            if(damage.mode!=DamageMode::components)
+                return JS_ThrowTypeError(ctx,"Component damage is disabled");
+            size_t size{};
+            auto name=JS_ToCStringLen(ctx,&size,argv[1]);
+            if(!name) return JS_EXCEPTION;
+            int id=damage.index(std::string_view(name,size));
+            JS_FreeCString(ctx,name);
+            if(id<0 || size_t(id)>=v.sections.size() || damage.zones[id].strength<=0)
+                return JS_ThrowRangeError(ctx,"Expected a breakable component");
+            if(v.missing(id)) return JS_ThrowRangeError(ctx,"Part already detached");
+            if(vm->orders->separateVehicle>=0)
+                return JS_ThrowRangeError(ctx,"One separation per tick");
+            vm->orders->separateVehicle=index;
+            vm->orders->separateSection=id;
+            return JS_UNDEFINED;
+        }
         if(vm->orders && argc==7) {
             double a[7]{};
             for(int i=0;i<7;++i)
@@ -552,6 +585,7 @@ struct MissionScript::Engine {
             number("pitch",std::asin(std::clamp(frame.z.y,-1.f,1.f)));
             number("speed",infantry::dot(frame.z,v.body.velocity));
             number("leg",v.wheels[leg].travel);
+            JS_SetPropertyStr(ctx,result,"host",JS_NewInt32(ctx,v.host));
             if(v.spec().wing) {
                 number("halfWidth",v.spec().halfWidth); number("halfLength",v.spec().halfLength);
                 number("airspeed",v.flight.airspeed); number("alpha",v.flight.alpha);
@@ -677,6 +711,7 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     JSValue args[]={JS_NewFloat64(ctx,in.tick),JS_NewFloat64(ctx,in.x),JS_NewFloat64(ctx,in.y),
                     JS_NewFloat64(ctx,in.z),JS_NewInt32(ctx,in.score),JS_NewInt32(ctx,in.vehicle),
                     JS_NewFloat64(ctx,in.friendlyScore),JS_NewFloat64(ctx,in.hostileScore)};
+    separateVehicle=separateSection=-1;
     changedRoutes=false; vm.orders=this; vm.fleet=in.fleet;
     vm.knowledge=in.senses;vm.topology=in.topology;
     vm.presentation=program.observer ? &vm.observer : in.presentation;

@@ -381,6 +381,14 @@ Confirm the second climb before retracting and hold for review once stable.
 Preserve this intact flight for the later comparison with damaged aircraft.
 Keep the procedure, gates, gear layout and tolerances in the public mission.
 
+**[FW05 · Flight control damage](results/fw05.md).** Compare a continuous
+intact sortie with a staged flaperon and opposite horizontal tail loss
+after the second climb. Use the shared component graph, transferable
+mass, collision, panel loads and optional hinges. Author faults through
+a local observer mission. Keep fault timing outside the pilot. Judge
+recovery from flight measurements and record the decision separately
+from any later return or landing. Verify the same paths with renamed mods.
+
 **SAR01 · Agreed flight behaviour.** Target Arma 3 Advanced Flight Model
 handling for a fictional medium twin-engine rescue helicopter. Use the
 public vehicle assembly, mission and control paths for stock and mods.

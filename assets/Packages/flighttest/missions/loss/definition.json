@@ -1,0 +1,6 @@
+{
+  "id": "loss",
+  "preset": "flighttest.brakes",
+  "name": "F-16C / Staged surface loss",
+  "module.trialcase": "flighttest.failures"
+}

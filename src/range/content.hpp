@@ -501,6 +501,13 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             if(p.type!="surface") continue;
             auto& panel=wing->surfaces.emplace_back();
             panel.mesh=p.mesh;
+            panel.section=s.damage.index(p.id);
+            if(r.values.contains(k+"retained_area")) {
+                int root=panel.section;
+                while(root>=0 && !s.damage.zones[root].strength) root=s.damage.zones[root].parent;
+                check(root>=0,r.id+" retained_area needs a breakable section for "+p.id);
+                panel.retainedArea=float(r.number(k+"retained_area",0,1));
+            }
             panel.centre={float(r.number(k+"x",-s.halfWidth,s.halfWidth)),float(r.number(k+"y",-50,50)),
                           float(r.number(k+"z",-s.halfLength,s.halfLength))};
             panel.area=float(r.number(k+"area_m2",.001,1000));

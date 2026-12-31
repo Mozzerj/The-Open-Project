@@ -1,0 +1,5 @@
+{
+  "id": "recovery",
+  "kind": "resource",
+  "path": "missions/brakes/recovery.js"
+}

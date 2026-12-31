@@ -1,10 +1,10 @@
 {
   "id": "flighttest",
-  "version": "4",
+  "version": "5",
   "requires": {
     "core": "1",
     "fjell": "11",
-    "flightstudy": "3"
+    "flightstudy": "4"
   },
   "definitions": {
     "approach": {
@@ -69,6 +69,10 @@
       "part.marker12.hz": 0.11,
       "part.marker12.colour": 14309663
     },
+    "baseline": {
+      "kind": "resource",
+      "path": "missions/brakes/baseline.js"
+    },
     "brakes": {
       "preset": "core.island",
       "name": "F-16C / Touch and go",
@@ -91,7 +95,9 @@
       "script": "flighttest.trial",
       "module.route": "flighttest.route",
       "module.circuit": "flighttest.circuit",
-      "module.approach": "flighttest.approach"
+      "module.approach": "flighttest.approach",
+      "module.trialcase": "flighttest.finish",
+      "module.recovery": "flighttest.recovery"
     },
     "calm": {
       "preset": "fjell.summer",
@@ -111,6 +117,28 @@
       "member.00.z": 5211,
       "member.00.yaw": -0.2618,
       "member.00.issue": 3
+    },
+    "failures": {
+      "kind": "resource",
+      "path": "missions/brakes/failures.js"
+    },
+    "finish": {
+      "kind": "resource",
+      "path": "missions/brakes/finish.js"
+    },
+    "intact": {
+      "preset": "flighttest.brakes",
+      "name": "F-16C / Intact comparison",
+      "module.trialcase": "flighttest.baseline"
+    },
+    "loss": {
+      "preset": "flighttest.brakes",
+      "name": "F-16C / Staged surface loss",
+      "module.trialcase": "flighttest.failures"
+    },
+    "recovery": {
+      "kind": "resource",
+      "path": "missions/brakes/recovery.js"
     },
     "route": {
       "kind": "resource",

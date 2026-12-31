@@ -21,5 +21,7 @@
   "script": "flighttest.trial",
   "module.route": "flighttest.route",
   "module.circuit": "flighttest.circuit",
-  "module.approach": "flighttest.approach"
+  "module.approach": "flighttest.approach",
+  "module.trialcase": "flighttest.finish",
+  "module.recovery": "flighttest.recovery"
 }

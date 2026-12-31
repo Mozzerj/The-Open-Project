@@ -4,11 +4,13 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 [Content standard](docs/CONTENT_STANDARD.md) · [Current review](docs/architecture/REVIEW_2026_12_30.md) · [Progress](docs/PROGRESS.md) · [Performance](docs/PERFORMANCE.md) · [File index](docs/FILES.md) · [Roadmap](docs/ROADMAP.md) · [Master design](docs/MASTER_DESIGN.md) · [Open tasks](docs/TODO.md)
 
-**Play → Flight Test → Fjell** runs the [touch-and-go](docs/results/fw04.md).
-Watch the F-16C brake, taxi, take off and retract its gear. After the
-[mountain circuit](docs/results/fw03.md) it returns over the southern ridge,
-lands on the same runway and takes off again. The result holds after the
-second climb. Use Reset (F9 by default) to repeat.
+**Play → Flight Test → Fjell** offers three F-16C observer missions.
+All start at the apron, fly the [mountain circuit](docs/results/fw03.md)
+and perform a [touch-and-go](docs/results/fw04.md). Choose *Touch and go*
+to stop after the second climb. *Intact comparison* and *Staged surface loss*
+continue through the same bank check. In the [damage test](docs/results/fw05.md),
+watch the left flaperon and then the right stabilator separate. The pilot
+responds to measured motion. Use Reset (F9 by default) to repeat.
 
 ## Creating content
 

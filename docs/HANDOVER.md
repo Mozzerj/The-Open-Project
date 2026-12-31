@@ -1,5 +1,14 @@
 # Development handover · 31 December 2026
 
+**[FW05 · Fjell surface loss](results/fw05.md)** · Play → Flight Test → Fjell
+now offers the touch-and-go checkpoint, intact comparison and staged loss.
+Use flighttest 5, flightstudy 4 and Fjell 11 together. Preserve `7a3fbeb`
+for the previous package lock. Both runs complete the same second climb.
+The damaged pilot stabilised and recommended returning. No damaged
+landing was tested. The owner deferred [debris collision streaming](TODO.md#flight-test)
+to a separate change. Keep this run as the reference. Review the paired
+footage before another aircraft.
+
 **[FW04 · Fjell touch-and-go](results/fw04.md)** · Play → Flight Test → Fjell.
 Use flighttest 4 with flightstudy 3 and Fjell 11. The public approach pilot
 runs after the return gates, then hands back to the existing departure logic.
