@@ -58,6 +58,8 @@ def source_keys(folder):
     base = digest(source, [layers['version'],terrain])
     files = [folder/'ground.json',TOOLS/'materials.py',TOOLS/'roads.py',TOOLS/'terrain_error.py',TOOLS/'build_world.py']
     files.extend(p for p in (folder/'routes.json',folder/'habitats.json',data) if p.exists())
+    if (folder/'airfields.json').exists():
+        files.extend([folder/'airfields.json',TOOLS/'airfields.py'])
     if (folder/'formations.json').exists():
         files.extend([folder/'formations.json',TOOLS/'formations.py'])
     if (folder/'cliff.json').exists() and not (folder/'strata.json').exists():
@@ -82,7 +84,8 @@ def compile_world(folder, out, cache, env=None):
     cache.mkdir(parents=True, exist_ok=True)
     stamp = cache/'digest'
     result = cache/'survey.map'
-    if not (result.exists() and stamp.exists() and stamp.read_text()==key):
+    profiles = cache/'profiles'
+    if not (result.exists() and profiles.exists() and stamp.exists() and stamp.read_text()==key):
         print('Baking terrain',folder.name,flush=True)
         with tempfile.TemporaryDirectory(dir=cache) as path:
             scratch = Path(path)
@@ -105,6 +108,7 @@ def compile_world(folder, out, cache, env=None):
             subprocess.run([sys.executable,TOOLS/'materials.py',folder,bed,scratch/'out'],env=env,check=True)
             stamp.unlink(missing_ok=True)
             (scratch/'out'/name).replace(result)
+            (scratch/'out'/'profiles').replace(profiles)
             stamp.write_text(key)
     else:
         print('Reusing terrain',folder.name)

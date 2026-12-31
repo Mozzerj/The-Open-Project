@@ -20,7 +20,10 @@
     {"id":"local 9","kind":"road","preset":"local","points":[[17.26,21.05],[17.34,22.15],[16.91,23.89],[17.21,25.25]]},
     {"id":"local 10","kind":"road","preset":"local","points":[[13.93,24.81],[14.72,23.83],[14.17,22.57],[13.93,21.83]]},
     {"id":"local 11","kind":"road","preset":"local","points":[[19.67,19.39],[19.67,19.16]]},
-    {"id":"local 12","kind":"road","preset":"local","points":[[9.38,7.13],[9.38,6.84]]},
+    {"id":"local 12","kind":"road","preset":"local",
+     "points":[[9.38,7.13],[9.34,7.01],[9.36,6.89]],"pins":[1],"junction_radius_m":34,
+     "parameters":{"grade":0.066,"turn_cost":1.8,"earthwork_cost":0.7,"vertical_m":24,"bend_m":26,
+                   "station_m":20,"lateral_m":4,"search_m":32,"max_cut_m":1,"max_fill_m":1}},
     {"id":"local 13","kind":"road","preset":"local","points":[[12.36,25.25],[12.36,24.98],[11.96,24.94],[11.91,24.67]]},
     {"id":"local 14","kind":"road","preset":"local","points":[[24.29,22.74],[25.04,22.74],[25.22,22.22]]},
     {"id":"tracks 1","kind":"road","preset":"tracks","points":[[16.15,5.1],[15.62,5.65],[14.57,5.93],[14.62,7.05]]},
@@ -40,6 +43,7 @@
     {"id":"paths 2","kind":"road","preset":"paths","points":[[11.27,8.24],[10.61,8.55],[11.02,9.38]]},
     {"id":"paths 3","kind":"road","preset":"paths","points":[[8.15,6.92],[8.55,6.48],[9.38,7.13]]},
     {"id":"Forestry access","kind":"road","preset":"tracks","parameters":{"search_m":0,"bend_m":9,"vertical_m":14},"points":[[16.384,7.265],[16.38,6.8],[16.384,6.656],[16.361,6.54],[16.348,6.45],[16.418,6.28],[16.411,6.216],[16.397,6.177],[16.386,6.158],[16.384,6.144],[16.384,6.105],[16.384,5.92],[16.367,5.8],[16.384,5.632],[16.13,5.03],[16.32,4.24],[17.34,3.64],[18.36,4.14],[19.29,5.83]]},
+    {"id":"Kuusela grass shoulders","kind":"material","preset":"A","points":[[9.14,6.7],[10.06,6.7],[10.06,6.8],[9.14,6.8]]},
     {"id":"Meadow beside forestry road","kind":"habitat","preset":"E","points":[[16.396,6.125],[16.46,6.125],[16.5,6.216],[16.451,6.24],[16.411,6.187],[16.398,6.16]]}
   ]
 }

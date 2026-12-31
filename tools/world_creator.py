@@ -22,8 +22,8 @@ import build_package
 import world_project
 
 ROOT = Path(__file__).resolve().parents[1]
-EDITABLE = {"design.json", "layers.json", "erosion.json", "strata.json", "habitats.json", "creator.json"}
-READABLE = EDITABLE | {"routes.json", "ground.json"}
+EDITABLE = {"design.json", "layers.json", "erosion.json", "strata.json", "habitats.json", "creator.json", "routes.json", "airfields.json"}
+READABLE = EDITABLE | {"ground.json"}
 LIMIT = 16 * 1024 * 1024
 
 
@@ -263,6 +263,9 @@ class Projects:
             record = dict(source=stamp.split(".")[0], compiler=self.compiler, survey=survey,
                           size=path.stat().st_size, half=design["half_extent"], step=design["step"],
                           focus=design.get("focus", [0, 0]))
+            # Publish matching diagnostic profiles with this exact build. A failed
+            # recompile can change Bake, but must never change the current preview.
+            shutil.copyfile(out.parent / "Bake/profiles", staged / "profiles")
             (staged / "stamp").write_bytes(build_package._pretty(record))
             previous = out.with_name("Previous")
             if previous.exists():
@@ -361,6 +364,10 @@ class Projects:
             return self.launch(folder, query)
         if action == "build":
             return self.build(folder, query)
+        if action == "profiles":
+            if self.status(folder, version(folder)) != "current":
+                raise ValueError("Build the current map before inspecting fitted routes")
+            return read_json(self.output(folder) / "profiles")
         if action == "bed":
             return self.bed(folder)
         if action in ("draft", "save"):

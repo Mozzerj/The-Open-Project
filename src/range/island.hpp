@@ -3,6 +3,7 @@
 #pragma once
 #include "../engine/core/worker_budget.hpp"
 #include "session_assets.hpp"
+#include "site_details.hpp"
 #include "soil_map.hpp"
 #include <algorithm>
 #include <array>
@@ -96,6 +97,7 @@ struct Plan {
     std::vector<Point> outliers;
     bool forestry=true;
     std::vector<float> grid;
+    SiteDetails fixtures;
     explicit Plan(const std::filesystem::path& file=assets().survey) {
         std::ifstream in(file,std::ios::binary);
         if(!in && file.is_relative()) in.open(".."/file,std::ios::binary);
@@ -193,6 +195,10 @@ struct Plan {
             if(type=="route_margin") {ground.routes.margin(row); continue;}
             if(type=="route_wear") {ground.routes.wear(row); continue;}
             if(type=="route_span") {ground.routes.span(row,half); continue;}
+            if(type=="marking" || type=="beacon" || type=="parking" || type=="site_box") {
+                fixtures.read(type,row,half);
+                continue;
+            }
             if(type=="soil_column") {ground.column(row); continue;}
             if(type=="habitat_grid") {ground.regions(row,in); continue;}
             if(type=="environment_grid") {ground.climateGrid(row,in); continue;}

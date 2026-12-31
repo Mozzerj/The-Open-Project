@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 import shutil
+import airfields
 import layers
 from build_world import survey_inputs
 
@@ -55,7 +56,7 @@ def environment(bed, water, spacing, settings):
     return bank, moisture, exposure, grade
 
 
-def habitats(target, folder, cells, fields, water, half, presets):
+def habitats(target, folder, cells, fields, water, half, presets, sites=()):
     """Bake regional labels from soil, authored clearings and runway footprints."""
     rules = json.loads((folder/'habitats.json').read_text(encoding='utf8'))
     design = json.loads((folder/'design.json').read_text(encoding='utf8'))
@@ -75,6 +76,10 @@ def habitats(target, folder, cells, fields, water, half, presets):
             raise ValueError(f'Invalid snow retention for habitat {key}')
         target.write(f'snow_hold {key} {amount}\n'.encode('ascii'))
     layers.paint(folder,design,labels,water,{'habitat','exclude'},presets)
+    if sites:
+        if rules['runway'] not in presets:
+            raise ValueError("Select a defined clear habitat for airfields")
+        airfields.clear(sites,design,labels,water,rules['runway'])
     target.write(f'habitat_grid {len(labels)}\n'.encode('ascii'))
     for row in labels:
         target.write(row.tobytes()+b'\n')
@@ -106,9 +111,15 @@ def export(folder, survey, out):
     if bed.shape != water.shape or bed.shape != (len(bed), len(bed)) or not 2 <= len(bed) <= 2049:
         raise ValueError('Expected matching square bed and water rasters')
     spacing = 2*half/(len(bed)-1)
+    design = json.loads((folder/'design.json').read_text(encoding='utf8'))
+    sites = airfields.read(folder,design)
+    original = bed
+    if sites:
+        # Work on a private copy. The watershed remains reusable after edits.
+        bed = bed.copy()
+        airfields.grade(sites,design,bed,water)
     grade = np.hypot(*np.gradient(bed,spacing))
     cells = classify(rules,bed,water,spacing,grade)
-    design = json.loads((folder/'design.json').read_text(encoding='utf8'))
     if 'geology' in design:
         rock = np.load(survey/'Rock.npy',allow_pickle=False,mmap_mode='r')
         presets = list(design['geology']['rocks'].values())
@@ -148,6 +159,8 @@ def export(folder, survey, out):
                 cells[region] = ord(rule['soil'])
     if (folder/'layers.json').is_file():
         layers.paint(folder,design,cells,water,{'material'},rules['columns'])
+    if sites:
+        airfields.paint(sites,design,cells,water,rules['columns'])
     for code, count in zip(*np.unique(cells, return_counts=True)):
         print(chr(code), rules['columns'][chr(code)][0], count)
     out.mkdir(parents=True, exist_ok=True)
@@ -158,6 +171,22 @@ def export(folder, survey, out):
                 if source.readline().strip()!=b'World 2':
                     raise ValueError('Binary terrain needs a World 2 survey')
                 target.write(b'World 2B\n')
+            else:
+                target.write(source.readline())
+            if sites:
+                # Patch the same survey read by collision, LOD and Creator.
+                # Copy untouched text verbatim, avoiding a second full-grid bake.
+                for _ in range(4):
+                    target.write(source.readline())
+                for old,new in zip(original,bed):
+                    line = source.readline()
+                    changed = np.flatnonzero(old!=new)
+                    if changed.size:
+                        values = line.split()
+                        for i in changed:
+                            values[i] = b'%.2f' % new[i]
+                        line = b' '.join(values)+b'\n'
+                    target.write(line)
             shutil.copyfileobj(source, target)
         target.write(b'\n')
         for key, params in rules['columns'].items():
@@ -166,14 +195,21 @@ def export(folder, survey, out):
         for row in cells:
             target.write(row.tobytes()+b'\n')
         if (folder/'habitats.json').is_file():
-            habitats(target, folder, cells, fields, water, half, labels)
+            habitats(target, folder, cells, fields, water, half, labels, sites)
         write_water(target, water)
         if (folder/'layers.json').is_file():
             layers.eroded_tiles(target,folder,bed,water)
         corridors = [] if any((folder/name).is_file() for name in ('formations.json','strata.json')) else None
+        profiles = {}
+        sections = spans = 0
         if (folder/'routes.json').is_file():
             import roads
-            roads.write(target, folder, bed, water, spacing, corridors)
+            sections,spans = roads.write(target, folder, bed, water, spacing, corridors,
+                                         profiles, {f['airport'] for f in sites})
+        elif layers.read(folder,design,{'road'}):
+            raise ValueError('Roads need a routes.json file with the selected presets')
+        if sites:
+            airfields.write(target,sites,design,bed,water,sections,corridors,route_spans=spans)
         if type(rules.get('survey_lod', False)) is not bool:
             raise ValueError('survey_lod must be a boolean')
         local = {} if rules.get('survey_lod') else None
@@ -185,6 +221,9 @@ def export(folder, survey, out):
                 raise ValueError('survey_lod requires a habitat grid')
             import terrain_error
             terrain_error.survey_levels(target, bed, spacing, local)
+    # Only the staging cache consumes engineering data. It is never a mod input.
+    (out/'profiles').write_text(json.dumps(dict(routes=list(profiles.values())),
+            separators=(',',':'),allow_nan=False),encoding='utf8')
     (out/'package.json').write_text(json.dumps(manifest), encoding='utf8')
 
 

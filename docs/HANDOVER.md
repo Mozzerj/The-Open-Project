@@ -1,12 +1,20 @@
 # Development handover · 31 December 2026
 
+**[ME02 · Kuusela roads and airfield](results/me02.md)** · Use bothnia
+16 with the current game and NightSignals dependency. Run Creator → Meridia
+→ Create copy → Save & build → Airfield layout → Kuusela → Centre view.
+Choose **3D at pin** for the local preview. Inspect **local 12** for
+the approach profile. Keep older projects, games and locks with their
+matching packages. The [public workflow](PACKAGES.md#roads-and-airfields-in-creator)
+includes the new mod files. The village, finished architecture, active
+air traffic and minimum PC qualification remain open.
+
 **[ME01 · Creator projects](results/me01.md)** · Run Creator → Meridia →
 Create copy → Save & build → 3D at pin. Kuusela is the first authoring
-area, with site and airfield markers. Stock Meridia remains unchanged in play.
+area, with site and airfield markers. ME01 left stock play unchanged. ME02 adds the airfield.
 Check the [workflow](PACKAGES.md#creator-projects) and the Windows preview
 before treating this as hardware-qualified. Keep personal work in Projects,
-outside the release assets. The next map pass can author the settlement
-and airfield. Existing markers and roads are the starting point.
+outside the release assets. Existing markers and roads remain the starting point for the settlement.
 
 **[FW06 · Flight comparison](results/fw06.md)** · Play → Flight Test →
 Fjell. Select A-10 or C-130H / Touch and go. The three F-16C choices

@@ -1,0 +1,10 @@
+{
+  "access": {
+    "search_m": 48, "bend_m": 16, "vertical_m": 22, "grade": 0.09,
+    "width_m": 5, "shoulder_m": 1, "crossfall": 0.025,
+    "blend_m": 8, "ditch_m": 0.18, "drain": 0.65,
+    "surface": "K", "edge": "A", "bank": "A",
+    "trunk_clearance_m": 3, "young_clearance_m": 1, "regrowth": 0.2,
+    "strip_m": 4, "snow_hold": 0.7
+  }
+}

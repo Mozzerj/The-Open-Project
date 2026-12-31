@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "airport": "Kuusela",
+      "runway": {
+        "surface": "K",
+        "edge": "A",
+        "width_m": 30,
+        "shoulder_m": 3,
+        "grade": 0,
+        "drain": 0.9,
+        "snow_hold": 0,
+        "markings": true,
+        "marking_style": "threshold",
+        "marking_width_m": 0.6,
+        "lights_m": 60,
+        "light_intensity": 0.85
+      },
+      "taxiways": [
+        {
+          "id": "kuusela_link",
+          "points": [[9.32, 6.75], [9.32, 6.855]],
+          "width_m": 12,
+          "shoulder_m": 2,
+          "surface": "K",
+          "edge": "K"
+        }
+      ],
+      "aprons": [
+        {
+          "id": "kuusela_south",
+          "points": [[9.26, 6.83], [9.38, 6.83], [9.38, 6.89], [9.26, 6.89]],
+          "surface": "K",
+          "blend_m": 32
+        }
+      ],
+      "parking": [
+        {"id": "kuusela_west", "point": [9.29, 6.86], "heading_deg": 45, "radius_m": 12},
+        {"id": "kuusela_east", "point": [9.35, 6.86], "heading_deg": -45, "radius_m": 12}
+      ],
+      "buildings": [
+        {"id": "kuusela_shelter", "point": [9.29, 6.91], "width_m": 30, "depth_m": 20, "height_m": 8}
+      ]
+    }
+  ]
+}

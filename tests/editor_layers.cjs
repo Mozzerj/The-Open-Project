@@ -30,6 +30,16 @@ const env={document:{getElementById:el,createElement:tag=>Object.assign(new Elem
  Option:class {constructor(text,value){this.text=text;this.value=value}},Blob,setTimeout(){}};
 vm.runInNewContext(script.replace(/\}\)\(\);\s*$/, `
  globalThis.snapshot=()=>JSON.stringify(projectFiles());globalThis.validate=checkLayers;
+ globalThis.fitted=data=>{
+  survey={fitted:indexFits(data)};project={status:"current"};savedInputs=state();
+  el("fittedVisible").checked=true;draw();
+  const text=el("profileInfo").textContent;
+  project.status="stale";draw();const hidden=el("bedSection").hidden;
+  project.status="current";savedInputs.routes={};draw();
+  const unsaved=el("bedSection").hidden;
+  project=survey=undefined;
+  return {text,hidden,unsaved};
+ };
 })();`),env);
 const save=()=>JSON.parse(env.snapshot());
 function map(name){
@@ -53,6 +63,9 @@ function point(x,y,ctrlKey=false){
  canvas.onpointerdown({isPrimary:true,clientX:x,clientY:y,ctrlKey});
  canvas.onpointerup();
 }
+const input=(box,key)=>el(box).querySelectorAll("input").find(i=>i.dataset.key===key);
+function value(id,v){const field=el(id);field.value=v;field.onchange({target:field})}
+function check(id,on){const field=el(id);field.checked=on;field.onchange({target:field})}
 (async()=>{
  const source=map("skarv");
  source["creator.json"]={bookmarks:[{name:"Crag",km:[1.32,3]}],extension:{sea:2}};
@@ -123,6 +136,79 @@ function point(x,y,ctrlKey=false){
  point(...at(0));assert.equal(el("mapList").value,"f0");
  point(...at(1),true);assert.equal(el("mapSelection").textContent,"2 selected");
  console.log("PASS picks, Kuusela site and airfield, map focus transforms and bookmarks");
+ const feature=id=>save()["layers.json"].features.find(f=>f.id===id);
+ const key=id=>"f"+island["layers.json"].features.findIndex(f=>f.id===id);
+ mode("edit");select(key("local 1"));
+ const report=env.fitted({routes:[{id:"local 1",points:[[8.15,6.92,30,30],[9.38,7.13,60,61]],
+  length_m:1247.8,peak_grade:.06,cut_m3:7.4,fill_m3:123.7,max_cut_m:.45,max_fill_m:1,warnings:["Near grade limit"]}]});
+ assert.match(report.text,/Peak grade 6.00%.*124 m³.*Near grade limit/);
+ assert(report.hidden&&report.unsaved,"stale or changed inputs must hide the compiled profile");
+ value("routeList","local");input("presetInputs","width_m").value=5;
+ input("presetInputs","earthwork_cost").value=1.2;
+ el("routeName").value="access";click("routeCopy");
+ assert.equal(save()["routes.json"].access.width_m,5);
+ assert.equal(save()["routes.json"].access.earthwork_cost,1.2);
+ assert.equal(save()["routes.json"].local.width_m,6);
+ click("mapUndo");assert(!save()["routes.json"].access);click("mapRedo");
+ const beforeMove=save();
+ el("roadSnap").checked=true;
+ canvas.onpointerdown({isPrimary:true,clientX:8.15*1100/32.768,clientY:6.92*1100/32.768});
+ canvas.onpointermove({isPrimary:true,clientX:8.16*1100/32.768,clientY:6.92*1100/32.768});
+ canvas.onpointerup();click("mapApply");
+ assert.equal(feature("tracks 2").points[0][0],8.16,"moving a junction must not snap back");
+ click("mapUndo");
+ value("ridgeEast",8.17);el("roadRadius").value=14;
+ input("routeInputs","max_cut_m").value=3.5;
+ input("routeInputs","turn_cost").value=11;click("mapApply");
+ assert.match(el("mapNotice").textContent,/turn_cost/);assert.deepEqual(save(),beforeMove);
+ input("routeInputs","turn_cost").value=2;
+ el("ridgeNode").onchange({target:{selectedIndex:1}});check("roadPin",true);
+ click("mapApply");
+ assert.deepEqual(feature("local 1").pins,[1],el("mapNotice").textContent);
+ assert.equal(feature("local 1").junction_radius_m,14);
+ assert.equal(feature("local 1").parameters.turn_cost,2);
+ assert.equal(feature("local 1").parameters.max_cut_m,3.5);
+ for(const id of ["local 1","tracks 2","paths 3"])assert.deepEqual(feature(id).points[0],[8.17,6.92]);
+ click("mapUndo");assert.deepEqual(save(),beforeMove);click("mapRedo");
+ select(key("tracks 2"));click("mapLock");select(key("local 1"));
+ const protectedState=save();
+ value("ridgeEast",8.18);click("mapApply");
+ assert.match(el("mapNotice").textContent,/tracks 2.*locked/);assert.deepEqual(save(),protectedState);
+ check("roadDetach",true);click("mapApply");assert.deepEqual(feature("local 1").points[0],[8.18,6.92]);
+ assert.deepEqual(feature("tracks 2").points[0],[8.17,6.92]);
+ click("mapClear");el("mapKind").value="road";el("mapKind").onchange();
+ value("mapStyle","access");el("mapName").value="Test connector";el("roadSnap").checked=true;
+ point(8.78*1100/32.768,7.025*1100/32.768);point(8.78*1100/32.768,7.45*1100/32.768);
+ click("mapApply");
+ assert.deepEqual(feature("local 1").pins,[2],el("mapNotice").textContent);
+ assert.deepEqual(feature("local 1").points[1],feature("Test connector").points[0]);
+ click("mapUndo");assert.deepEqual(feature("local 1").pins,[1]);assert(!feature("Test connector"));
+ console.log("PASS preset copy, shared moves, pin reindexing, T-junction split, locks and detachment");
+ mode("field");value("airSite","Kuusela");
+ const beforeLayout=save();
+ input("airInputs","grade").value=.04;click("airApply");
+ assert.match(el("airNotice").textContent,/Grade/);assert.deepEqual(save(),beforeLayout);
+ input("airInputs","grade").value=.01;
+ input("airInputs","lights_m").value=50;click("airApply");
+ const field=()=>save()["airfields.json"].fields.find(v=>v.airport==="Kuusela");
+ assert.equal(field().runway.lights_m,50,el("airNotice").textContent);
+ assert.equal(field().runway.grade,.01);assert.deepEqual(save()["design.json"],island["design.json"]);
+ click("mapUndo");assert.deepEqual(save(),beforeLayout);click("mapRedo");
+ click("airFocus");
+ for(const [group,coords] of [["taxiways",[[9.5,6.75],[9.5,6.84]]],
+  ["aprons",[[9.45,6.82],[9.55,6.82],[9.55,6.90],[9.45,6.90]]],
+  ["parking",[[9.48,6.86]]],["buildings",[[9.5,6.95]]]]){
+  value("airPart",group);el("airId").value="me02_"+group;
+  for(const [x,z] of coords)point(550+(x-9.6)*1100/(.88*1.35),550+(z-6.75)*1100/(.88*1.35));
+  click("airApply");
+  const record=field()[group].find(i=>i.id==="me02_"+group);
+  assert.deepEqual(record.points||[record.point],coords,el("airNotice").textContent);
+ }
+ const full=save();
+ click("airRemove");assert(!field().buildings.some(b=>b.id==="me02_buildings"));
+ click("mapUndo");assert.deepEqual(save(),full);
+ await open({...island,...full});assert.deepEqual(save(),full);
+ console.log("PASS fitted road diagnostics and airfield runway, taxiway, apron, parking and building round trips");
  const tiny={...source,"design.json":{half_extent:1024,step:1024,focus:[0,0],seed:1},"layers.json":{version:1,features:[]}};
  delete tiny["creator.json"];
  await open(tiny);

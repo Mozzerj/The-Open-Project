@@ -123,6 +123,37 @@ class Workspace(unittest.TestCase):
         (path / "design.json").write_text(json.dumps(project["files"]["design.json"]))
         self.assertEqual(launch_build()["status"], "current")
 
+    def test_road_and_airfield_round_trip(self):
+        project = self.host.run(dict(action="new", id="mod_field", title="Mod field"))
+        path = self.host.path("mod_field")
+        out = self.host.output(path)
+        files = {k:v for k,v in project["files"].items() if k in EDITABLE}
+        files["creator.json"] = {}
+        files["design.json"]["airports"] = [["Grass",1,1,.6,0]]
+        files["airfields.json"] = dict(version=1, fields=[
+            dict(airport="Grass",runway=dict(width_m=17,lights_m=120))])
+        files["routes.json"]["access"]["width_m"] = 4
+        files["layers.json"] = dict(version=1,features=[
+            dict(kind="road",id="Spur",preset="access",points=[[.5,.3],[1.,.3]])])
+        saved = self.host.run(dict(action="save",id=path.name,files=files,version=project["version"]))
+        self.host.run(dict(action="build",id=path.name,version=saved["version"]))
+        self.assertEqual(self.host.open(path)["files"]["airfields.json"],files["airfields.json"])
+        content = (out/"Map/mod_field.map").read_bytes()
+        self.assertIn(b'route_section 17 ',content)
+        self.assertIn(b'beacon ',content)
+        self.assertFalse((out/"Map/profiles").exists())
+        routes = self.host.run(dict(action="profiles",id=path.name))["routes"]
+        self.assertEqual(routes[0]["id"],"Spur")
+        self.assertAlmostEqual(routes[0]["length_m"],500.)
+        stamp = (out.parent/"Bake/watershed/Bed.npy").stat().st_mtime_ns
+        files["airfields.json"]["fields"][0]["runway"]["lights_m"] = 0
+        saved = self.host.run(dict(action="save",id=path.name,files=files,version=saved["version"]))
+        with self.assertRaisesRegex(ValueError,"current map"):
+            self.host.run(dict(action="profiles",id=path.name))
+        self.host.run(dict(action="build",id=path.name,version=saved["version"]))
+        self.assertEqual(stamp,(out.parent/"Bake/watershed/Bed.npy").stat().st_mtime_ns)
+        self.assertNotIn(b'beacon ',(out/"Map/mod_field.map").read_bytes())
+
     def test_pin_transform_uses_compiled_snapshot(self):
         out = self.host.output(self.project)
         (out / "Map").mkdir(parents=True)

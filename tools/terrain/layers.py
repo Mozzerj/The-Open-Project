@@ -120,13 +120,22 @@ def paint(folder, design, grid, water, kinds, allowed):
         grid[mask(item,grid.shape,design['step']) & (water<=-200)] = ord(code)
 
 
-def routes(folder):
+def routes(folder, guides=None, individual=()):
+    """Resolve guide overrides once. A preset shared by many guides costs one section.
+
+    Optional metadata is indexed by the resolved section and line number so
+    fitting never needs names or point identities embedded in the world file.
+    """
     source, config = [json.loads((folder/p).read_text(encoding='utf8')) for p in ('design.json','routes.json')]
     # An optional route section supplies the physical and visual surface of
     # each graded runway. Its axis always follows the same airport record.
     paved = False
+    if not isinstance(config, dict):
+        raise ValueError("Expected named presets in routes.json")
     for kind,style in config.items():
-        if kind=='airports':
+        if not kind.strip() or kind.startswith('@') or not isinstance(style,dict):
+            raise ValueError(f'Invalid route preset {kind}')
+        if kind in ('airports','sites','focus') or not isinstance(source.get(kind,[]),list):
             raise ValueError("Use a distinct route name for the airports list")
         source.setdefault(kind,[])
         if type(style.get("runways",False)) is not bool:
@@ -135,24 +144,50 @@ def routes(folder):
             if paved or style.get('search_m') or style.get('bend_m') or style.get('crossfall'):
                 raise ValueError('Use one straight, flat runway route preset')
             paved = True
-            for _,x,z,length,yaw in source.get('airports',[]):
+            for name,x,z,length,yaw in source.get('airports',[]):
+                if name in individual:
+                    continue  # A per-airport layout owns this surface.
                 a = math.radians(yaw)
                 source[kind].append([[x+t*math.cos(a),z+t*math.sin(a)]
                                      for t in (-length/2,length/2)])
+    presets = set(config)
     for item in read(folder,source,{'road'}):
-        style = item['preset']
-        if style not in config:
-            raise ValueError(f"Unknown road preset on {item['id']}")
+        name,style = item['id'],item['preset']
+        if style not in presets:
+            raise ValueError(f"Unknown road preset on {name}")
+        if type(item.get('manual',False)) is not bool:
+            raise ValueError(f"Expected manual true or false on {name}")
+        if not isinstance(name,str) or any(type(x) not in (int,float) for pt in item['points'] for x in pt):
+            raise ValueError(f"Expected a road name and numeric coordinates on {name}")
+        pins = item.get('pins',[])
+        radius = item.get('junction_radius_m',0)
+        if (not isinstance(pins,list) or any(type(i) is not int or not 0<i<len(item['points'])-1 for i in pins)
+                or len(set(pins))!=len(pins)):
+            raise ValueError(f"Pin each interior road point at most once on {name}")
+        if type(radius) not in (int,float) or not 0<=radius<=40:
+            raise ValueError(f"Junction radius must be 0–40 m on {name}")
         overrides = item.get('parameters',{})
+        extra = {'turn_cost','earthwork_cost','station_m','lateral_m','max_earthwork_m','max_cut_m','max_fill_m'}
+        if (not isinstance(overrides,dict) or 'runways' in overrides or
+                overrides.keys()-config[style].keys()-extra):
+            raise ValueError(f"Unknown road parameter on {name}")
         if overrides or item.get('manual'):
-            if overrides.keys()-config[style].keys():
-                raise ValueError(f"Unknown road parameter on {item['id']}")
-            custom = '@'+item['id']
-            config[custom] = dict(config[style],**overrides)
+            settings = dict(config[style],**overrides)
             if item.get('manual'):
-                config[custom].update(search_m=0,bend_m=0)
-            style = custom
-            source[style] = []
+                settings.update(search_m=0,bend_m=0)
+            # Booleans compare equal to 0 / 1 in Python. Reject them before
+            # deduplication so a bad override cannot hide behind a preset.
+            if any(type(v) is bool for v in overrides.values()):
+                raise ValueError(f"Expected numeric or material road parameters on {name}")
+            style = next((key for key,value in config.items() if value==settings),None)
+            if style is None:
+                style = '@'+name
+                source[style] = []
+                config[style] = settings
+                if len(config)>64:
+                    raise ValueError(f'Too many road sections on {name}, share route presets')
+        if guides is not None:
+            guides[style,len(source[style])] = item
         source[style].append(item['points'])
     if len(config)>64:
         raise ValueError('Too many road sections, share route presets')

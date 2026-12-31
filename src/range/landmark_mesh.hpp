@@ -3,9 +3,42 @@
 // so switching to a distant silhouette never changes physical obstacles.
 #pragma once
 #include "landmarks.hpp"
+#include "site_details.hpp"
 #include "shapes.hpp"
 
 namespace top::range::island {
+// Build once in the same static batches as structures. Painted strips follow
+// both edges of the terrain. Beacon lenses use the shared unlit material, so
+// a runway doesn't spend one dynamic light or shadow map per post.
+template<class Height,class Batch>
+void drawFixtures(const SiteDetails& site,Height ground,Batch batch) {
+    for(auto& m:site.markings) {
+        Vec delta=m.b-m.a;
+        float length=std::hypot(delta.x,delta.z);
+        Vec side=Vec{-delta.z,0,delta.x}*(.5f*m.width/length);
+        auto paint=[&](Vec p) {
+            p.y=ground(p.x,p.z)+.035f;
+            return p;
+        };
+        Vec a=paint(m.a-side),b=paint(m.a+side);
+        int steps=int(std::ceil(length/2));
+        for(int i=1;i<=steps;++i) {
+            Vec p=m.a+delta*(float(i)/steps);
+            Vec c=paint(p+side),d=paint(p-side);
+            batch(p.x,p.z).quad(a,b,c,d,rgb(m.colour));
+            a=d;
+            b=c;
+        }
+    }
+    for(auto& light:site.beacons) {
+        Vec p=light.base;
+        p.y=ground(p.x,p.z);
+        auto& out=batch(p.x,p.z);
+        out.beam(p-Vec{0,.05f,0},p+Vec{0,light.height,0},.04f,0x4c514e);
+        out.box(p.x,p.y+light.height-.08f,p.z,.25f,.16f,.25f,light.colour,15);
+    }
+}
+
 inline void drawLandmark(MeshBuilder& out,const Landmark& item,int width) {
     auto p=item.centre(),a=item.bounds.lo,b=item.bounds.hi,span=b-a;
     auto kind=item.form;

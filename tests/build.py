@@ -158,6 +158,8 @@ if __name__ == "__main__":
     run(build("navigation", "tests/navigation.cpp"))
     run(build("decisions", "tests/decisions.cpp"))
     run(build("perception", "tests/perception.cpp", *(("Gdi32.lib","User32.lib") if windows else ("-l:libcairo.so.2",))))
+    run(build("road_network", "tests/road_network.cpp"))
+    run(build("site_details", "tests/site_details.cpp"))
     if args.island:
         run(build("island_stream", "tests/island_stream.cpp"))
         run(build("landscape", "tests/landscape.cpp"))

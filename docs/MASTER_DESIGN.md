@@ -163,6 +163,8 @@ Expose autonomous, directed, strict, scripted and passive AI control. Tasks repo
 
 [ME01](architecture/ME01.md) is the World workspace. Expose editable geological features and material presets through non-destructive layers. Support manual and automatic cliff selection, linked 2D and engine views, seasonal previews, diagnostic overlays and dependency-aware local compilation. Use the public compiler and retain the last valid build. The accepted first twenty steps extend Creator. Keep a map project as a normal public source package, store editor-only organisation separately, recover drafts and open an isolated local mission at the selected point. Use the Kuusela area on Meridia as the first workflow check. See the [measured scope](results/me01.md) for outstanding work.
 
+[ME02](results/me02.md) extends the same workspace with fitted roads, manual pins, shared junctions and a small regional airfield. Use public presets, editable geometry and the ordinary survey compiler for stock and mod content. Keep derived engineering profiles in the authoring cache. Maintain one physical surface across collision, locomotion, navigation and rendering. Fit terrain offline and reuse the watershed when the axis and terrain inputs are unchanged. Kuusela demonstrates a gravel runway with grass shoulders, taxiway, apron, parking, markings, drainage, lights and a solid placeholder. See the [authoring contract](PACKAGES.md#roads-and-airfields-in-creator).
+
 ### 4.8 Dependencies, distribution and compatibility
 
 1. Declare required, optional, incompatible and recommended dependencies, including capabilities. Resolve deterministically. Require explicit precedence for conflicting edits and explain unresolved conflicts.

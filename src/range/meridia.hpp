@@ -31,6 +31,9 @@ struct Meridia {
                 throw std::runtime_error("Fault page overlaps another cut or crosses a page boundary");
         }
         if(plan.ground.rocks) plan.ground.rocks->finish({float(plan.origin.x),roadLevel,float(plan.origin.z)});
+        plan.fixtures.place({float(plan.origin.x),0,float(plan.origin.z)},landmarks,[&](int x,int z){
+            return elevation(x+plan.origin.x,z+plan.origin.z)-roadLevel-bed.initialWear(x,z);
+        });
     }
     // Negative offsets describe peat hollows. Surface water can occupy
     // these without modifying the permanent bed or any saved tyre marks.

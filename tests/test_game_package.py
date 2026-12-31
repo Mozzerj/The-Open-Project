@@ -45,7 +45,7 @@ class Distribution(unittest.TestCase):
             (personal / "source.json").write_text('{"id":"personal","version":"1"}')
             (personal / "draft.txt").write_text("work in progress")
             for path in ("Creator.bat", "tools/world_project.py", "tools/world_creator.py",
-                         "tools/build_package.py", "tools/categories.json", "tools/terrain/build_world.py",
+                         "tools/build_package.py", "tools/categories.json", "tools/terrain/build_world.py", "tools/terrain/airfields.py",
                          "tools/Creator.html", "docs/PACKAGES.md", "docs/CONTENT_STANDARD.md",
                          "third_party/recast-1.6.0.zip", "third_party/cgltf/LICENSE.txt", "third_party/meshoptimizer/LICENSE.md", "third_party/quickjs-LICENSE.txt"):
                 (root / path).parent.mkdir(parents=True,exist_ok=True)
@@ -120,6 +120,8 @@ host.run(dict(action="copy", template=True, source="bothnia", id="workshop", tit
                              "Creator.bat", "tools/world_creator.py", "tools/world_project.py",
                              "Templates/WorldStart/ground.json", "Templates/WorldStart/worlds/world/definition.json",
                              "Templates/Worlds/bothnia/source.json", "Templates/Worlds/bothnia/creator.json",
+                             "Templates/Worlds/bothnia/airfields.json", "Templates/WorldStart/routes.json",
+                             "tools/terrain/airfields.py",
                              "tools/build_package.py", "tools/terrain/build_world.py", "tools/categories.json"):
                     self.assertIn(name, archive.namelist())
                 for path in private:

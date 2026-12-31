@@ -17,6 +17,7 @@ struct RoadNetwork {
         float snow=1,trunks=-1,young{},regrowth{},strip{};
         float rut{},gauge{},tyre{},verge{},grass{},wave{},tread{},variation{},lipRatio=.26f;
         float snowEdge{},snowFrequency{},slush{},rutSnow=1;
+        bool rutCover{},inUse{};
         // Sample in survey metres. Oblique waves spaced across the road
         // give opposite banks distinct profiles without a route-side seam.
         float snowOffset(float x,float z) const {
@@ -27,11 +28,17 @@ struct RoadNetwork {
             return snowEdge*std::clamp(.94f*broad+.68f*patch,-1.f,1.f);
         }
     };
-    struct Span {int section; float x,z,y,dx,dz,rise,inv,drain0{},drain1{};};
+    struct Span {
+        int section;
+        float x,z,y,dx,dz,rise,inv,drain0{},drain1{};
+        // One coefficient per station fades the cross-section into a flat
+        // junction. Legacy spans retain their full profile by default.
+        float taper0=1,taper1=1;
+    };
     struct Sample {
         float height{},weight{},drain{};
         int column=-1,span=-1;
-        float distance{};
+        float distance{},taper=1;
     };
     std::vector<Section> sections;
     std::vector<Span> spans;
@@ -39,11 +46,12 @@ struct RoadNetwork {
     static int cell(float x) {return int(std::floor(x/64));}
     static int key(int x,int z) {return z*8192+x;}
     void section(std::istream& row,const auto& columns) {
+        if(sections.size()>=64) throw std::runtime_error("At most 64 route sections. Share compatible road presets.");
         Section s{};
         char a,b,c;
         std::string extra;
         if(!(row>>s.width>>s.shoulder>>s.crown>>s.blend>>s.ditch>>s.drain>>a>>b>>c) || row>>extra ||
-           sections.size()>=64 || !(s.width>=.4f && s.width<=40 && s.shoulder>=0 && s.shoulder<=10 &&
+           !(s.width>=.4f && s.width<=40 && s.shoulder>=0 && s.shoulder<=10 &&
            s.crown>=0 && s.crown<=.15f && s.blend>=1 && s.blend<=40 && s.ditch>=0 && s.ditch<=2 &&
            s.drain>=0 && s.drain<=1)) throw std::runtime_error("Invalid route section");
         for(char id:{a,b,c}) if(id<'A' || id>'Z' || !columns[id-'A'].defined)
@@ -55,6 +63,7 @@ struct RoadNetwork {
     void margin(std::istream& row) {
         if(sections.empty()) throw std::runtime_error("Missing section for forest margin");
         auto& s=sections.back();
+        if(s.inUse) throw std::runtime_error("Place route_margin before the first span of its section");
         std::string extra;
         if(s.trunks>=0 || !(row>>s.trunks>>s.young>>s.regrowth>>s.strip>>s.snow) ||
            !(s.snow>=0 && s.snow<=1 && s.trunks>=s.young && s.trunks<=s.blend+s.shoulder && s.young>=.25f &&
@@ -66,6 +75,7 @@ struct RoadNetwork {
             if(!(row>>mode>>s.rutSnow) || mode!="ruts" || s.snow!=1 ||
                !(s.rutSnow>=0 && s.rutSnow<=1) || row>>extra)
                 throw std::runtime_error("Invalid rut snow retention");
+            s.rutCover=true;
         } else if(!row.eof()) {
             float wave;
             if(!(row>>s.snowEdge>>wave>>s.slush) || row>>extra ||
@@ -80,6 +90,7 @@ struct RoadNetwork {
     void wear(std::istream& row) {
         if(sections.empty()) throw std::runtime_error("Missing route section for wear");
         auto& s=sections.back();
+        if(s.inUse) throw std::runtime_error("Place route_wear before the first span of its section");
         std::string extra;
         if(s.rut || !(row>>s.rut>>s.gauge>>s.tyre>>s.verge>>s.grass))
             throw std::runtime_error("Invalid route wear");
@@ -102,23 +113,28 @@ struct RoadNetwork {
         worn=true;
     }
     void span(std::istream& row,int half) {
+        if(spans.size()>=150000) throw std::runtime_error("At most 150000 route spans per survey");
         Span p{};
         float x,z,y;
         std::string extra;
         if(!(row>>p.section>>p.x>>p.z>>p.y>>x>>z>>y) ||
-           spans.size()>=150000 || unsigned(p.section)>=sections.size() ||
+           unsigned(p.section)>=sections.size() ||
            !(std::max({std::abs(p.x),std::abs(p.z),std::abs(x),std::abs(z)})<=half &&
              std::abs(y)<=10000 && std::abs(p.y)<=10000)) throw std::runtime_error("Invalid route span");
         p.dx=x-p.x; p.dz=z-p.z; p.rise=y-p.y;
         float d=p.dx*p.dx+p.dz*p.dz;
-        if(!(d>.001f && d<=128*128)) throw std::runtime_error("Invalid route length");
+        if(!(d>.001f && d<=128*128)) throw std::runtime_error("Route span is too short or longer than 128 m");
         p.inv=1/d;
         auto& s=sections[p.section];
+        if(s.rutCover && !s.rut) throw std::runtime_error("Rut snow retention requires route_wear");
         p.drain0=p.drain1=s.drain;
         if(s.variation && (!(row>>p.drain0>>p.drain1) ||
             !(p.drain0>=0 && p.drain0<=1 && p.drain1>=0 && p.drain1<=1)))
             throw std::runtime_error("Invalid road station drainage");
-        if(row>>extra) throw std::runtime_error("Unexpected route span field");
+        if((row>>extra) && (extra!="taper" || !(row>>p.taper0>>p.taper1) || row>>extra ||
+               !(p.taper0>=0 && p.taper0<=1 && p.taper1>=0 && p.taper1<=1)))
+            throw std::runtime_error("Expected taper followed by two factors in [0,1]");
+        s.inUse=true;
         float r=s.width*.5f+s.shoulder+s.blend;
         for(int j=cell(std::min(z,p.z)-r);j<=cell(std::max(z,p.z)+r);++j)
             for(int i=cell(std::min(x,p.x)-r);i<=cell(std::max(x,p.x)+r);++i)
@@ -130,7 +146,7 @@ struct RoadNetwork {
         if(buckets.empty() || !(std::abs(x)<=132000 && std::abs(z)<=132000)) return hit;
         auto bucket=buckets.find(key(cell(x),cell(z)));
         if(bucket==buckets.end()) return hit;
-        float best=1e8f;
+        float best=1e8f,station=0;
         for(int id:bucket->second) {
             auto& p=spans[id];
             auto& s=sections[p.section];
@@ -139,28 +155,32 @@ struct RoadNetwork {
             float distance=std::sqrt(a*a+b*b),edge=distance-.5f*s.width,bank=edge-s.shoulder;
             if(bank>=s.blend || edge>=best) continue;
             best=edge;
+            station=t;
             hit.span=id;
             hit.distance=distance;
-            float u=std::max(0.f,bank/s.blend);
-            hit.weight=1-u*u*(3-2*u);
-            hit.height=p.y+t*p.rise-s.crown*distance;
-            if(s.verge && bank>0) {
-                float t=std::min(1.f,bank/s.blend);
-                // Long, uneven piles taper to zero at either edge. Use the
-                // same world coordinates for tyres, footsteps and terrain.
-                float rough=s.wave>0 ?
-                    .78f+.36f*std::sin((x+.34f*z)*(6.283185f/s.wave))+.25f*std::sin(z*1.7f-x*.23f) :
-                    .72f+.21f*std::sin(x*.77f+z*.44f)+.23f*std::sin(z*1.7f-x*.23f);
-                hit.height+=s.verge*rough*4*t*(1-t);
-            }
-            hit.column=edge<=0 ? s.centre : bank<=0 ? s.edge : -1;
-            hit.drain=bank<=0 ? (s.variation ? std::lerp(p.drain0,p.drain1,t) : s.drain) : 0;
-            if(s.ditch>0 && bank>0 && bank<4) {
-                float cut=1-std::abs(bank-2)*.5f;
-                hit.height-=cut*s.ditch;
-                hit.column=s.bank;
-                hit.drain=-cut*s.drain;
-            }
+        }
+        // Several segments overlap at bends and junctions. Evaluate the
+        // detailed profile and drainage only once for the winning segment.
+        if(hit.span<0) return hit;
+        const auto& p=spans[hit.span];
+        const auto& s=sections[p.section];
+        float bank=best-s.shoulder,u=std::max(0.f,bank/s.blend);
+        hit.weight=1-u*u*(3-2*u);
+        hit.taper=std::lerp(p.taper0,p.taper1,station);
+        hit.height=p.y+station*p.rise-s.crown*hit.distance*hit.taper;
+        if(s.verge && bank>0 && hit.taper>0) {
+            float rough=s.wave>0 ?
+                .78f+.36f*std::sin((x+.34f*z)*(6.283185f/s.wave))+.25f*std::sin(z*1.7f-x*.23f) :
+                .72f+.21f*std::sin(x*.77f+z*.44f)+.23f*std::sin(z*1.7f-x*.23f);
+            hit.height+=s.verge*rough*4*u*(1-u)*hit.taper;
+        }
+        hit.column=best<=0 ? s.centre : bank<=0 ? s.edge : -1;
+        hit.drain=bank<=0 ? (s.variation ? std::lerp(p.drain0,p.drain1,station) : s.drain) : 0;
+        if(s.ditch>0 && bank>0 && bank<4 && hit.taper>0) {
+            float cut=(1-std::abs(bank-2)*.5f)*hit.taper;
+            hit.height-=cut*s.ditch;
+            hit.column=s.bank;
+            hit.drain=-cut*s.drain;
         }
         return hit;
     }
@@ -173,7 +193,7 @@ struct RoadNetwork {
     float cut(const Sample& hit,float x,float z) const {
         if(hit.span<0) return 0;
         auto& s=sections[spans[hit.span].section];
-        if(!s.rut || hit.distance>=s.width*.5f) return 0;
+        if(!s.rut || !hit.taper || hit.distance>=s.width*.5f) return 0;
         float drift=.09f*std::sin(x*.62f+z*.47f)+.035f*std::sin(z*2.1f-x);
         float d=std::abs(hit.distance-s.gauge*.5f-drift)/s.tyre;
         // Break up sustained wear without changing the route alignment.
@@ -192,7 +212,7 @@ struct RoadNetwork {
         // rut edges so authored relief never changes a neighbouring road.
         if(s.tread && track>0)
             depth+=s.tread*track*(.6f*std::sin(x*12+z*15)+.4f*std::sin(z*8-x*5));
-        return wear*depth*std::min(1.f,(s.width*.5f-hit.distance)*4);
+        return wear*depth*std::min(1.f,(s.width*.5f-hit.distance)*4)*hit.taper;
     }
 };
 }

@@ -79,7 +79,7 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 #mapwork[open]~main,body:has(#mapwork[open]) #save{display:none}
 @media(max-width:1000px){
  #mapwork article{grid-template-columns:220px minmax(0,1fr)}
- #mapwork #mapEdit{grid-column:1/-1}
+ #mapwork #mapEdit,#mapwork #airEdit{grid-column:1/-1}
 }
 @media(max-width:670px){#mapwork article{display:block}#mapwork #mapList{height:98px}}
 </style>
@@ -125,6 +125,15 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 <label>Inspect compiled .map<input id="bedFile" type="file" accept=".map" disabled></label>
 <label><input id="bedVisible" type="checkbox" disabled> Show survey bed</label>
 <p>Ridges, channels, lakes and geology live in design.json. Brush strokes, roads and polygons live in layers.json.</p>
+<details id="presetPanel" hidden><summary>Road presets</summary>
+<label>Shared preset<select id="routeList"></select></label>
+<small id="routeUse"></small>
+<div class="settings" id="presetInputs"></div>
+<button id="routeStore">Update preset</button>
+<div class="row"><label>New name<input id="routeName" maxlength="64"></label><button id="routeCopy">Copy as</button></div>
+<label>Import new presets<input id="routeImport" type="file" accept=".json"></label>
+<button id="routeWrite">Export routes.json</button>
+</details>
 <details id="mapRecipe" hidden><summary>Terrain processes</summary>
 <label>Source file<select id="mapProcess"></select></label>
 <p>Apply changes, then export this source file. Rebuild the survey to see the result.</p>
@@ -138,11 +147,13 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 </section><section>
 <div class="bar"><h2 id="mapView">Survey</h2>
 <label><input type="checkbox" id="mapOverlay" checked> Guides</label>
+<label><input type="checkbox" id="fittedVisible" checked disabled> Fitted roads</label>
 <label><input type="checkbox" id="mapSnap"> Snap to grid</label>
 <span class="readout" id="mapZoom">1×</span>
 <button id="mapFit">Fit</button></div>
 <div class="row">
 <label>Canvas<select id="mapMode"><option value="edit">Edit guide</option><option value="pick">Select guide</option>
+<option value="field">Airfield layout</option>
 <option value="pin">Place preview pin</option><option value="measure">Measure distance</option></select></label>
 <label>Jump to<select id="mapJump" disabled></select></label>
 <button id="mapGo" disabled>Go</button>
@@ -181,9 +192,39 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 <label id="strengthLabel">Strength or offset in metres<input id="mapValue" type="number" step="0.1" value="1"></label>
 <label id="fadeLabel">Blend inside boundary (m)<input id="mapFade" type="number" min="0" value="64"></label>
 <div id="roadFields"><label>Routing<select id="routing"><option>Terrain following</option><option>Follow control points</option></select></label>
-<details><summary>Road parameters</summary><div id="routeInputs"></div></details></div>
+<label><input id="roadPin" type="checkbox"> Pin selected point</label>
+<small>Endpoints are fixed. Pin an interior point to make the automatic route pass through it.</small>
+<label><input id="roadSnap" type="checkbox" checked> Snap to roads</label>
+<label><input id="roadDetach" type="checkbox"> Detach selected junction</label>
+<label>Junction radius (m)<input id="roadRadius" type="number" step="any" min="0" max="40" value="0"></label>
+<small>Move a joined point to move every connected guide. Detach first to move this guide alone.</small>
+<details><summary>Override road parameters</summary>
+<small>Applies to this guide only. Grade and crossfall are ratios. Empty optional fields use compiler defaults. Turn and earthwork costs run from 0 to 10.</small>
+<div id="routeInputs"></div><button id="routeReset">Reset to preset</button></details></div>
 <div class="row"><button class="primary" id="mapApply" disabled>Apply</button><button id="mapCancel">Cancel edits</button></div>
 <output id="mapNotice" role="status">Select a source folder to begin.</output>
+</section>
+<section id="airEdit" hidden>
+<h2>Airfield layout</h2>
+<label>Airport<select id="airSite"></select></label>
+<div class="row"><button id="airFocus">Centre view</button><button id="airWrite">Export airfields.json</button></div>
+<label>Component<select id="airPart">
+<option value="runway">Runway</option><option value="taxiways">Taxiway</option>
+<option value="aprons">Apron</option><option value="parking">Parking bay</option><option value="buildings">Building</option>
+</select></label>
+<label id="airList">Existing or new<select id="airItem"></select></label>
+<label><span id="airIdLabel">Name</span><input id="airId" maxlength="96"></label>
+<label>Control point<select id="airNode"></select></label>
+<div class="row"><label>East (km)<input type="number" id="airEast" step="any"></label>
+<label>South (km)<input type="number" id="airSouth" step="any"></label></div>
+<div class="row"><button id="airPin">Use pin</button><button id="airDrop">Remove point</button></div>
+<div id="airAxis" class="row"><label>Length (km)<input type="number" id="airLength" step="any"></label>
+<label>Clockwise from east (°)<input type="number" id="airAngle" step="any"></label></div>
+<small id="airHint"></small>
+<div id="airInputs" class="settings"></div>
+<div class="row"><button class="primary" id="airApply">Apply</button><button id="airCancel">Cancel</button>
+<button id="airRemove">Delete part</button></div>
+<output id="airNotice" role="status"></output>
 </section></article></details>
 <script id="packageFiles">
 // All folder imports use the editable records when present. A generated
@@ -245,6 +286,8 @@ let shore,routes,columns,habitats,clearance,span,scale=1,ox=0,oz=0,drag=-1,pan;
 let recipes={},design,layers,points=[],active="",selection=[],past=[],future=[],node=-1;
 let workspace={},pin,nextId=1;
 let places=[],ruler=[];
+let roadNodes=[],roadIndex=new Map(),snapOnRelease=false;
+let airfields,airPoints=[],airControl=-1,airDrag=-1;
 const brushes={sculpt:"Sculpt (+ raise / − lower)",rock:"Paint geology",resistance:"Bed resistance (−1 to +1)",protect:"Protect from erosion",cliff:"Guide cliff",no_cliff:"Exclude formations"};
 const brush=t=>Object.hasOwn(brushes,t);
 kind.disabled=true;
@@ -369,6 +412,16 @@ function draw(){
   }
   layers.features.forEach((f,i)=>{if(visible("f"+i)&&f.enabled!==false)line(f.points,tone(f.kind,f.value),f.kind!=="road",false,f.radius_m)});
  }
+ if(showFits()){
+  layers.features.forEach((f,i)=>{
+   if(f.kind!=="road"||entry("f"+i).hidden)return;
+   const fit=survey.fitted.get(f.id);
+   if(!fit)return;
+   const colour="f"+i===active?"#5fffe1":"#5bc6bb";
+   if(fit.path){ctx.lineWidth=("f"+i===active?4:2)/k;ctx.strokeStyle=colour;ctx.stroke(fit.path)}
+   else line(fit.points,colour,false);
+  });
+ }
  if(ruler.length)line(ruler,"#ffe381",false,true);
  if(pin){
   const [x,z]=pin,s=13/k;
@@ -390,6 +443,9 @@ function draw(){
   }
   ctx.restore();
  }
+ if(el("mapMode").value==="field"){
+  el("bedSection").hidden=true;drawAirfield(line,k);return;
+ }
  if(selection.length>1){
   el("bedSection").hidden=true;
   for(const id of selection)if(!entry(id).hidden){
@@ -403,20 +459,189 @@ function draw(){
  profile(t);
  if(t==="channel")ribbon(points);
  line(points,tone(t,+el("mapValue").value),t!=="road"&&!guide(t),true,brush(t)?+el("brushRadius").value:0);
+ if(t==="road")roadNodes.forEach((v,i)=>{
+  const joined=v.insert||(!v.detached&&roadIndex.has(v.from))||roadIndex.has(points[i].join(","));
+  if(!joined&&!v.pinned)return;
+  const [x,z]=points[i];
+  ctx.beginPath();ctx.arc(x,z,Math.max(10/k,joined?+el("roadRadius").value/1000:0),0,Math.PI*2);
+  ctx.strokeStyle=joined?"#98f5ff":"#ffc251";ctx.lineWidth=3/k;ctx.stroke();
+ });
 }
-function fields(values={}){
- const box=el("routeInputs");box.replaceChildren();
- if(kind.value!=="road")return;
- for(const [key,v] of Object.entries(routes?.[style.value]||{})){
+// Shared and per-guide fields use the same public preset. Preserve opaque
+// extension data and never coerce booleans into strings during editing.
+const routeList=el("routeList");
+const optionalRoad=["station_m","lateral_m","turn_cost","earthwork_cost","max_earthwork_m","max_cut_m","max_fill_m"];
+function routeFields(box,base,values={}){
+ box.replaceChildren();
+ if(!Object.keys(base).length)return;
+ for(const key of new Set([...Object.keys(base),...optionalRoad])){
+  const v=base[key],optional=optionalRoad.includes(key);
+  if(!optional&&!["string","number"].includes(typeof v))continue;
   const label=document.createElement("label"),input=document.createElement("input");
   label.textContent=key.replaceAll("_"," ");input.dataset.key=key;
-  if(typeof v==="number"){input.type="number";input.step="any"}
-  input.value=values[key]??v;label.append(input);box.append(label);
+  if(typeof v==="number"||optional){input.type="number";input.step="any";input.min=0}
+  if(optional){input.dataset.optional="yes";input.placeholder="Optional"}
+  input.value=values[key]??v??"";label.append(input);box.append(label);
  }
 }
+function fields(values={}){
+ routeFields(el("routeInputs"),kind.value==="road"?routes?.[style.value]||{}:{},values);
+}
+function routeValues(box){
+ const values={};
+ for(const input of el(box).querySelectorAll("input")){
+  const key=input.dataset.key,value=input.type==="number"?input.valueAsNumber:input.value.trim();
+  if(input.dataset.optional&&input.value==="")continue;
+  if(input.type==="number"&&!Number.isFinite(value))throw Error("Enter a number for "+key);
+  values[key]=value;
+ }
+ return values;
+}
+function checkRoute(name,s){
+ if(!s||typeof s!=="object"||Array.isArray(s))throw Error("Missing road preset "+name);
+ for(const key of ["surface","edge","bank"])if(!Object.hasOwn(columns,s[key]))
+  throw Error(name+" · "+key+" needs a ground column ("+Object.keys(columns).join(", ")+")");
+ for(const [key,[min,max]] of Object.entries({width_m:[.4,40],shoulder_m:[0,10],crossfall:[0,.15],blend_m:[1,40],ditch_m:[0,2],
+   drain:[0,1],grade:[0,1],vertical_m:[0,4096],search_m:[0,4096],bend_m:[0,4096],station_m:[12,128],lateral_m:[2,64],
+   turn_cost:[0,10],earthwork_cost:[0,10],max_earthwork_m:[0,Infinity],max_cut_m:[0,Infinity],max_fill_m:[0,Infinity]})){
+  if(s[key]===undefined&&optionalRoad.includes(key))continue;
+  if(!Number.isFinite(s[key])||s[key]<min||s[key]>max||!s[key]&&(key==="grade"||key==="vertical_m"))
+   throw Error(name+" · Check "+key+" ("+min+"–"+max+")");
+ }
+ if(s.search_m>=33*(s.lateral_m??16))throw Error(name+" · Reduce search distance or increase lateral spacing.");
+}
+function showPreset(){
+ const key=routeList.value,s=routes[key];
+ const n=layers.features.filter(f=>f.kind==="road"&&f.preset===key).length;
+ el("routeUse").textContent=s?n+" guides use this preset. Material codes come from ground.json.":"Import a routes.json file first.";
+ el("routeStore").disabled=el("routeCopy").disabled=el("routeWrite").disabled=!s;
+ routeFields(el("presetInputs"),s||{});
+}
+function presets(current=routeList.value){
+ const keys=Object.keys(routes);
+ el("presetPanel").hidden=false;
+ routeList.replaceChildren(...keys.map(k=>new Option(k,k)));
+ routeList.value=keys.includes(current)?current:keys[0]||"";
+ for(const option of kind.options)if(option.value==="road")option.disabled=!keys.length;
+ showPreset();
+}
+routeList.onchange=showPreset;
+el("routeReset").onclick=()=>fields();
+el("routeWrite").onclick=()=>download("routes.json",routes);
+function storePreset(copy){
+ const key=routeList.value,name=copy?el("routeName").value.trim():key;
+ try{
+  if(copy&&(!/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(name)||name in design||name in routes))
+   throw Error("Enter a distinct preset name starting with a letter.");
+  if(copy&&routes[key].runways)throw Error("Only one preset may generate runways.");
+  const record={...routes[key],...routeValues("presetInputs")};
+  for(const input of el("presetInputs").querySelectorAll("input"))if(input.dataset.optional&&input.value==="")delete record[input.dataset.key];
+  checkRoute(name,record);
+  commit({routes:{...routes,[name]:record}},selection,"Updated routes.json · "+name);
+  routeList.value=name;showPreset();el("routeName").value="";
+ }catch(e){notice.textContent=e.message}
+}
+el("routeStore").onclick=()=>storePreset(false);
+el("routeCopy").onclick=()=>storePreset(true);
+el("routeImport").onchange=async e=>{
+ const file=e.target.files[0],owner=design;e.target.value="";
+ if(!file)return;
+ try{
+  if(file.size>4194304)throw Error("Route presets exceed 4 MiB");
+  const incoming=JSON.parse(await file.text());
+  if(owner!==design)return;
+  if(!incoming||typeof incoming!=="object"||Array.isArray(incoming)||!Object.keys(incoming).length)
+   throw Error("Choose a routes.json object with named presets.");
+  for(const [name,record] of Object.entries(incoming)){
+   if(!name||name in routes||name in design)throw Error("Preset name already in use · "+name);
+   checkRoute(name,record);
+  }
+  commit({routes:{...routes,...incoming}},selection,"Imported "+Object.keys(incoming).length+" presets");
+ }catch(e){notice.textContent=e.message}
+};
+// The public fitter joins identical coordinate pairs. Rebuild the index at
+// selection time only. Keep proposed splits in the draft until Apply.
+function roadLinks(){
+ roadIndex.clear();
+ layers.features.forEach((f,index)=>{
+  if(f.kind!=="road"||f.enabled===false||"f"+index===active)return;
+  f.points.forEach((p,i)=>{
+   const key=p.join(",");
+   if(!roadIndex.has(key))roadIndex.set(key,[]);
+   roadIndex.get(key).push({index,i});
+  });
+ });
+}
+function snapRoad(i){
+ const v=roadNodes[i],p=points[i];
+ delete v.insert;
+ if(!el("roadSnap").checked||v.detached||!el("mapOverlay").checked)return;
+ const radius=Math.min(.03,span*9/scale/canvas.clientWidth);
+ let nearest=radius,snap;
+ // Prefer an exact shared vertex to projecting onto a nearby segment.
+ for(const [key,links] of roadIndex)for(const {index,i:j} of links){
+  // A shared handle must not snap back to its own uncommitted siblings.
+  if(v.from===key)break;
+  if(entry("f"+index).hidden)continue;
+  const [x,z]=layers.features[index].points[j],d=Math.hypot(x-p[0],z-p[1]);
+  if(d<nearest){nearest=d;snap=[x,z]}
+  break;
+ }
+ if(snap){points[i]=snap;return}
+ layers.features.forEach((f,index)=>{
+  if(f.kind!=="road"||f.enabled===false||"f"+index===active||entry("f"+index).hidden)return;
+  for(let j=1;j<f.points.length;j++){
+   if(v.from&&(v.from===f.points[j-1].join(",")||v.from===f.points[j].join(",")))continue;
+   const [a,b]=f.points[j-1],dx=f.points[j][0]-a,dz=f.points[j][1]-b;
+   const t=((p[0]-a)*dx+(p[1]-b)*dz)/(dx*dx+dz*dz);
+   if(!(t>0&&t<1))continue;
+   const x=a+t*dx,z=b+t*dz,d=Math.hypot(x-p[0],z-p[1]);
+   if(d<nearest){
+    nearest=d;snap=[+x.toFixed(6),+z.toFixed(6)];v.insert={index,j,t};
+   }
+  }
+ });
+ if(snap)points[i]=snap;
+}
+function validatePoints(f){
+ if(f.points.some(([x,z],i,a)=>i&&Math.hypot(a[i-1][0]-x,a[i-1][1]-z)<.00004))
+  throw Error(f.id+" · Adjacent road points need at least 4 cm separation.");
+}
+function joinedFeatures(f){
+ const items=layers.features.slice(),changed=new Set(),splits=[];
+ function sibling(index){
+  const info=entry("f"+index);
+  if(info.locked||info.hidden)throw Error(items[index].id+" is locked or hidden. Unlock and show it, or detach the junction.");
+  if(!changed.has(index)){
+   items[index]={...items[index],points:items[index].points.slice()};changed.add(index);
+  }
+  return items[index];
+ }
+ validatePoints(f);
+ if(f.enabled===false)return items;
+ roadNodes.forEach((v,i)=>{
+  const p=f.points[i];
+  if(!v.detached&&v.from!==p.join(","))
+   for(const ref of roadIndex.get(v.from)||[])sibling(ref.index).points[ref.i]=p;
+  if(v.insert)splits.push({...v.insert,p});
+ });
+ // Insert right-to-left so multiple junctions keep their original indices.
+ for(const {index,j,p} of splits.sort((a,b)=>b.j-a.j||b.t-a.t)){
+  const target=sibling(index);
+  target.points.splice(j,0,p);
+  if(target.pins)target.pins=target.pins.map(i=>i>=j?i+1:i);
+ }
+ for(const index of changed)validatePoints(items[index]);
+ return items;
+}
+el("roadRadius").oninput=draw;
+el("roadDetach").onchange=()=>{
+ const v=roadNodes[node];
+ if(v){v.detached=el("roadDetach").checked;delete v.insert;control(node)}
+};
 function control(i){
  node=i;
- if(guide(kind.value)){
+ if(guide(kind.value)||kind.value==="road"){
   const pick=el("ridgeNode"),p=points[node];
   if(pick.length!==points.length)pick.replaceChildren(...points.map((_,j)=>new Option("Point "+(j+1),j)));
   pick.selectedIndex=i;
@@ -424,31 +649,54 @@ function control(i){
   el("ridgeHeight").value=p?.[2]??el("ridgeHeight").value;
   el("ridgeEast").disabled=el("ridgeSouth").disabled=el("ridgeRemove").disabled=!p;
   el("ridgeInsert").disabled=!p||!points[i+1];
-  el("ridgeInfo").textContent=kind.value==="channel"?"Place points along a level reach. Width is bank to bank. Keep both ends enclosed.":kind.value==="lake"?"Place one seed inside a closed depression below the water level.":p?"Uplift is measured above the base terrain.":"Place a point on the survey to start a ridge.";
+  el("roadPin").disabled=!p||i===0||i===points.length-1;
+  el("roadPin").checked=!!p&&(el("roadPin").disabled||!!roadNodes[i]?.pinned);
+  el("ridgeInfo").textContent=kind.value==="road"?"":kind.value==="channel"?"Place points along a level reach. Width is bank to bank. Keep both ends enclosed.":kind.value==="lake"?"Place one seed inside a closed depression below the water level.":p?"Uplift is measured above the base terrain.":"Place a point on the survey to start a ridge.";
+  if(kind.value==="road"){
+   const v=roadNodes[i],links=roadIndex.get(v?.from);
+   el("roadDetach").disabled=!links;el("roadDetach").checked=!!v?.detached;
+   const ids=v?.insert?[v.insert.index]:(roadIndex.get(p?.join(","))||(!v?.detached&&links)||[]).map(ref=>ref.index);
+   if(ids.length)el("ridgeInfo").textContent="Junction · "+ids.map(k=>layers.features[k].id).join(", ");
+  }
  }
  draw();
 }
 el("ridgeNode").onchange=e=>control(e.target.selectedIndex);
+el("roadPin").onchange=()=>{if(roadNodes[node]){roadNodes[node].pinned=el("roadPin").checked;draw()}};
 el("ridgeInsert").onclick=()=>{
  if(!editing())return;
+ if(kind.value==="road")roadNodes.splice(node+1,0,{});
  points.splice(node+1,0,points[node].map((v,j)=>(v+points[node+1][j])/2));control(node+1);
 };
-el("ridgeRemove").onclick=()=>{if(editing()){points.splice(node,1);control(Math.min(node,points.length-1))}};
+function removePoint(i){
+ if(!editing()||i<0)return;
+ if(kind.value==="road"&&roadIndex.has(roadNodes[i].from)&&!roadNodes[i].detached){
+  notice.textContent="Detach this shared point before removing it.";control(i);return
+ }
+ if(kind.value==="road")roadNodes.splice(i,1);
+ points.splice(i,1);control(Math.min(i,points.length-1));
+}
+el("ridgeRemove").onclick=()=>removePoint(node);
 for(const [i,id] of ["ridgeEast","ridgeSouth","ridgeHeight"].entries()){
  el(id).onchange=e=>{
   const value=e.target.valueAsNumber;
   if(node<0||!editing())return;
   if(!Number.isFinite(value)||value<0||(i<2&&value>span)){notice.textContent="Check the point coordinates and value.";control(node);return}
-  points[node][i]=value;draw();
+  if(kind.value==="road")delete roadNodes[node].insert;
+  points[node][i]=value;control(node);
  };
 }
 function choices(f={}){
  const t=kind.value,r=guide(t),numeric=["resistance","level","erosion","sculpt"].includes(t);
- el("mapIdentity").hidden=r;el("ridgeFields").hidden=!r;
+ const road=t==="road";
+ if(road)roadLinks();
+ el("roadRadius").value=f.junction_radius_m??0;
+ roadNodes=road?points.map((p,i)=>({pinned:!!f.pins?.includes(i),from:p.join(",")})):[];
+ el("mapIdentity").hidden=r;el("ridgeFields").hidden=!r&&!road;
  el("mapEnabled").checked=f.enabled!==false;el("mapName").value=f.id||"";
  el("ridgeGrade").value=f.grade??1.2;el("ridgeWidth").value=f.half_width_m??0;
- el("gradeFields").hidden=t!=="ridge";el("heightField").hidden=t==="lake";
- el("levelField").hidden=t==="ridge";el("channelFields").hidden=t!=="channel";
+ el("gradeFields").hidden=t!=="ridge";el("heightField").hidden=t==="lake"||road;
+ el("levelField").hidden=t==="ridge"||road;el("channelFields").hidden=t!=="channel";
  el("waterLevel").value=f.level_m??design?.geology?.base_m??10;
  el("waterDepth").value=f.depth_m??6;el("waterBank").value=f.bank_m??Math.max(60,design?.step||1);
  el("pointLabel").textContent=t==="channel"?"Full width (m)":"Uplift (m)";
@@ -466,7 +714,7 @@ function choices(f={}){
   if(![...style.options].some(o=>o.value===f.preset))style.add(new Option(f.preset,f.preset));
   style.value=f.preset;
  }
- fields(f.parameters);control(r&&points.length?0:-1);
+ fields(f.parameters);control((r||road)&&points.length?0:-1);
 }
 function select(id=""){
  selection=Array.isArray(id)?id:id?[id]:[];
@@ -506,19 +754,23 @@ function select(id=""){
  if(unknown)notice.textContent="Unsupported feature. Its settings are preserved on export.";
 }
 // Committed files are immutable. Share untouched features and paths across history.
-function state(){return {design,layers,recipes,workspace,selection}}
+function state(){return {design,layers,recipes,workspace,selection,routes,airfields}}
 function commit(next,id,message,refresh=true){
  past.push(state());if(past.length>100)past.shift();future=[];
  design=next.design??design;layers=next.layers??layers;recipes=next.recipes??recipes;
  workspace=next.workspace??workspace;
+ if(next.routes){routes=next.routes;presets()}
+ if(next.airfields)airfields=next.airfields;
  if(refresh)select(id);
  else {el("mapUndo").disabled=false;el("mapRedo").disabled=true}
  notice.textContent=message;changed();
 }
 function history(from,to,action){
  if(!from.length)return;
- to.push(state());({design,layers,recipes,workspace,selection}=from.pop());
- select(selection);settings();processFields();locations();notice.textContent=action;changed();
+ to.push(state());({design,layers,recipes,workspace,selection,routes,airfields}=from.pop());presets();
+ select(selection);settings();processFields();locations();
+ if(el("mapMode").value==="field")openAirfields();
+ notice.textContent=action;changed();
 }
 function setItems(next,key,items){
  if(key==="f"){next.layers={...layers,features:items};return}
@@ -526,9 +778,9 @@ function setItems(next,key,items){
  const change=key==="r"?{ridges:{...geology.ridges,lines:items}}:{[guides[key]+"s"]:items};
  next.design={...design,geology:{...geology,...change}};
 }
-function replace(id,value,message){
+function replace(id,value,message,items=paths(id[0]).slice()){
  const key=id[0],index=+id.slice(1);
- const items=paths(key).slice(),next={};
+ const next={};
  items[index]=value;setItems(next,key,items);
  const info=workspace.entries[key].slice();
  if(index===info.length)info.push({id:"item-"+nextId++});
@@ -762,9 +1014,53 @@ let expectedMap,sourceTitle,survey,request=0;
 // Sample by horizontal distance in guide order. Bound work on long paths
 // and reuse the sample buffer while dragging. The fitted road may differ.
 const sectionHeights=new Float64Array(2049);
+// Only the stamped linked build can supply a fitted profile. Reuse its
+// centreline paths on redraw, and plot heights by true station distance.
+function indexFits(data){
+ const result=new Map();
+ for(const fit of data.routes){
+  if(fit.points.length<2)continue;
+  if(typeof Path2D!=="undefined"){
+   const path=new Path2D();path.moveTo(...fit.points[0].slice(0,2));
+   for(const [x,z] of fit.points)path.lineTo(x,z);
+   fit.path=path;
+  }
+  result.set(fit.id,fit);
+ }
+ return result;
+}
+const showFits=()=>survey?.fitted?.size&&el("fittedVisible").checked&&currentBuild();
+el("fittedVisible").onchange=draw;
+function plotFit(fit){
+ const plot=el("profilePlot"),c=plot.getContext("2d"),w=plot.width,h=plot.height;
+ const pts=fit.points;
+ let lo=Infinity,hi=-Infinity;
+ for(const [,,a,b] of pts){lo=Math.min(lo,a,b);hi=Math.max(hi,a,b)}
+ c.clearRect(0,0,w,h);
+ for(const channel of [2,3]){
+  c.beginPath();
+  let station=0;
+  for(let i=0;i<pts.length;i++){
+   const p=pts[i];
+   if(i)station+=1000*Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);
+   const x=w*station/fit.length_m,y=h-10-(h-20)*(p[channel]-lo)/Math.max(.01,hi-lo);
+   if(i)c.lineTo(x,y);else c.moveTo(x,y);
+  }
+  c.strokeStyle=channel===2?"#e7d5a4":"#5fffe1";c.lineWidth=channel===2?5:2;c.stroke();
+ }
+ const parts=["Survey bed (gold) / compiled road (teal)",fit.length_m.toFixed(1)+" m",
+  lo.toFixed(1)+"–"+hi.toFixed(1)+" m elevation","Peak grade "+(fit.peak_grade*100).toFixed(2)+"%"];
+ for(const key of ["cut","fill"])parts.push(key+" ≈ "+Math.round(fit[key+"_m3"])+" m³ · max "+fit["max_"+key+"_m"].toFixed(2)+" m");
+ el("profileInfo").textContent=[...parts,...fit.warnings].join(" · ");
+ el("bedSection").hidden=false;
+}
 function profile(type){
  const panel=el("bedSection");
  panel.hidden=true;
+ if(type==="road"&&showFits()){
+  const fit=survey.fitted.get(selected()?.id);
+  if(fit)return plotFit(fit);
+ }
  if(!survey||!el("bedVisible").checked||points.length<2||(type!=="ridge"&&type!=="road"&&type!=="channel"))return;
  const length=i=>Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);
  let distance=0;
@@ -805,7 +1101,7 @@ el("bedFile").onchange=async e=>{
   if(file.name!==expectedMap)throw Error("Select "+expectedMap+" from the compiled package.");
   const next=await surveyBed(file,design);
   if(ticket!==request)return;
-  survey=next;el("bedVisible").disabled=false;el("bedVisible").checked=true;
+  survey=next;el("fittedVisible").disabled=true;el("bedVisible").disabled=false;el("bedVisible").checked=true;
   el("bedInfo").textContent="External survey · Source match unverified · Before roads and fine layers";
   if(project)report("External survey · Source match unverified");
   showSurvey();notice.textContent="Loaded "+file.name+" · "+survey.preview.width+"² nodes";
@@ -820,7 +1116,9 @@ el("surveyFolder").onchange=async e=>{
   for(const name of Object.keys(processGroups))if(file(name))processes[name]=await read(name);
   const [d,l,ground,pkg,rt,hab]=await Promise.all([read("design.json"),read("layers.json",{version:1,features:[]}),
    read("ground.json"),manifest(),read("routes.json",{}),read("habitats.json",{})]);
-  const meta=await read("creator.json",{});
+  const [meta,layouts]=await Promise.all([read("creator.json",{}),read("airfields.json",null)]);
+  if(layouts&&(layouts.version!==1||!Array.isArray(layouts.fields)||layouts.fields.some(f=>!f||typeof f.airport!=="string")))
+   throw Error("Expected airfields.json version 1 with named fields.");
   if(!meta||typeof meta!=="object"||Array.isArray(meta))throw Error("Invalid creator.json");
   if(!Number.isFinite(d.half_extent)||d.half_extent<=0||!Number.isFinite(d.step)||d.step<=0||!ground.columns||!pkg.definitions)throw Error("Invalid map source");
   const validPath=path=>Array.isArray(path)&&path.every(p=>Array.isArray(p)&&p.length>=2&&p.every(Number.isFinite));
@@ -850,17 +1148,17 @@ el("surveyFolder").onchange=async e=>{
   recipes=processes;processFile.replaceChildren();
   for(const name of Object.keys(recipes))processFile.add(new Option(name,name));
   el("mapRecipe").hidden=!processFile.options.length;
-  workspace=prepared;nextId=workspace.nextId;
+  workspace=prepared;nextId=workspace.nextId;airfields=layouts;
   design=d;layers=l;processFields();span=d.half_extent/500;shore=preview;
-  clearance=hab.runway;routes=rt;columns=ground.columns;habitats=habitat;
+  clearance=hab.runway;routes=rt;columns=ground.columns;habitats=habitat;presets();
   for(const option of [...kind.options])if(brush(option.value)||guide(option.value))option.remove();
   if(g)for(const [key,label] of Object.entries(brushes))if(key==="resistance"?file("strata.json"):!key.endsWith("cliff")||file("formations.json"))kind.add(new Option(label,key));
   if(g){kind.add(new Option("River channel","channel"));kind.add(new Option("Lake seed","lake"))}
   if(g?.ridges)kind.add(new Option("Ridge guide","ridge"));
-  for(const option of kind.options)option.disabled=option.value==="road"?!file("routes.json"):["habitat","exclude"].includes(option.value)&&!clearance;
+  for(const option of kind.options)option.disabled=option.value==="road"?!Object.keys(routes).length:["habitat","exclude"].includes(option.value)&&!clearance;
   kind.value=g?"sculpt":file("routes.json")?"road":"level";
   past=[];future=[];scale=1;ox=oz=0;pan=null;drag=-1;
-  request++;survey=null;expectedMap=pkg.definitions.survey?.path;
+  request++;survey=null;expectedMap=pkg.definitions.survey?.path;el("fittedVisible").disabled=true;
   el("bedFile").disabled=!expectedMap;el("bedVisible").disabled=true;el("bedVisible").checked=false;
   el("bedInfo").hidden=true;
   sourceTitle=el("mapView").textContent=backdrop?(g?"Source relief":"Shoreline"):"Guide view";
@@ -869,7 +1167,8 @@ el("surveyFolder").onchange=async e=>{
   el("mapWrite").disabled=el("mapDesign").disabled=false;
   el("mapCoord").textContent="East / South · Origin at the north-west corner";
   ruler=[];el("mapMode").value="edit";el("rulerInfo").textContent=el("pinName").value="";
-  active="";selection=[];points=[];pin=undefined;
+  el("mapEdit").hidden=false;el("airEdit").hidden=true;
+  active="";selection=[];points=[];pin=undefined;roadNodes=[];roadIndex.clear();
   locations();movePin(places[0].km,1);
   settings();select();notice.textContent=l.features.length+" layers · "+ridges().length+" ridges";
   return true;
@@ -888,6 +1187,183 @@ const clamp=v=>Math.min(span-span/scale,Math.max(0,v));
 function coordinates(p){
  const [x,z]=p.map((v,i)=>Math.round((v*1000-design.half_extent-(design.focus?.[i]||0))*100)/100);
  return "E "+p[0]+" km · S "+p[1]+" km · X "+x+" m · Z "+z+" m";
+}
+// Airports own the graded platform. Component-only edits stay in
+// airfields.json, so the public compiler can keep the watershed.
+const site=el("airSite"),part=el("airPart"),item=el("airItem"),airNotice=el("airNotice");
+const axis=()=>design?.airports?.find(a=>a[0]===site.value);
+const layout=()=>airfields?.fields.find(f=>f.airport===site.value);
+const multiplePoints=()=>part.value==="taxiways"||part.value==="aprons";
+function openAirfields(name=site.value){
+ const airports=design.airports||[];
+ site.replaceChildren(...airports.map(a=>new Option(a[0],a[0])),new Option("New airfield",""));
+ if(!airports.some(a=>a[0]===name)){
+  const nearest=airports.slice().sort((a,b)=>Math.hypot(a[1]-pin[0],a[2]-pin[1])-Math.hypot(b[1]-pin[0],b[2]-pin[1]))[0];
+  name=nearest?.[0]||"";
+ }
+ site.value=name;changeSite();
+}
+function changeSite(){
+ part.value="runway";
+ part.disabled=!layout();
+ el("airWrite").disabled=!airfields;
+ el("airFocus").disabled=!axis();
+ components();
+}
+site.onchange=changeSite;
+el("airFocus").onclick=()=>movePin(axis().slice(1,3),span/Math.max(.2,axis()[3]*1.35));
+el("airWrite").onclick=()=>download("airfields.json",airfields);
+function components(id=""){
+ const records=part.value==="runway"?[]:layout()?.[part.value]||[];
+ item.replaceChildren(new Option("New component",""),...records.map(x=>new Option(x.id,x.id)));
+ item.value=id;loadPart();
+}
+part.onchange=()=>components();
+item.onchange=el("airCancel").onclick=loadPart;
+function airDefaults(){
+ const material=Object.keys(columns)[0],runway={width_m:30,shoulder_m:3,blend_m:16,grade:0,drain:.9,snow_hold:1,
+  surface:Object.hasOwn(columns,"K")?"K":material,edge:Object.hasOwn(columns,"A")?"A":material,
+  markings:true,marking_style:"threshold",marking_width_m:.35,marking_colour:0xfff7e0,
+  lights_m:60,light_intensity:1,light_height_m:.45,light_colour:0xffedce,
+  clearance_m:50,approach_m:2000,approach_deg:3,...layout()?.runway};
+ return {runway,
+  taxiways:{width_m:12,shoulder_m:2,blend_m:12,surface:runway.surface,edge:runway.edge,drain:runway.drain,snow_hold:runway.snow_hold,markings:true},
+  aprons:{surface:runway.surface,blend_m:32},parking:{heading_deg:0,radius_m:12},
+  buildings:{width_m:12,depth_m:10,height_m:6,colour:0x7b8276}};
+}
+function loadPart(){
+ const runway=part.value==="runway",a=axis();
+ const current=runway?layout()?.runway:layout()?.[part.value]?.find(v=>v.id===item.value);
+ el("airAxis").hidden=!runway;el("airList").hidden=runway;
+ el("airIdLabel").textContent=runway?"Airport name":"Component ID";
+ el("airId").value=runway?site.value:item.value;el("airId").disabled=runway&&!!a;
+ el("airRemove").disabled=!current||runway;el("airDrop").hidden=!multiplePoints();
+ el("airLength").value=a?.[3]??.8;el("airAngle").value=a?.[4]??0;
+ el("airHint").textContent=runway?"Click the centre or drag it. Axis changes regrade terrain. Grade is a ratio. Light spacing 0 turns lights off.":
+  multiplePoints()?"Click to add points. Drag a handle or edit its coordinates.":"Click to place. Park inside an apron. Heading runs clockwise from north.";
+ const box=el("airInputs");box.replaceChildren();
+ for(const [key,initial] of Object.entries(airDefaults()[part.value])){
+  const val=current?.[key]??initial;
+  const label=document.createElement("label"),input=document.createElement("input");
+  label.textContent=key.replaceAll("_"," ");input.dataset.key=key;
+  if(typeof initial==="boolean"){input.type="checkbox";input.checked=val}
+  else{
+   if(typeof initial==="number"){input.type="number";input.step="any"}
+   if(key==="surface"||key==="edge")label.textContent+=" ("+Object.keys(columns).join(" ")+")";
+   if(key==="marking_style")label.textContent+=" (centre or threshold)";
+   if(key.endsWith("colour"))label.textContent+=" (RGB24)";
+   input.value=val;
+  }
+  input.oninput=draw;label.append(input);box.append(label);
+ }
+ airPoints=structuredClone(runway?[a?a.slice(1,3):pin]:current?.points||(current?.point?[current.point]:[]));
+ airNotice.textContent=runway&&!layout()?"Apply the runway before adding components.":"";
+ airSelect(airPoints.length?0:-1);
+}
+function airSelect(i){
+ airControl=i;
+ const pick=el("airNode"),p=airPoints[i];
+ if(pick.length!==airPoints.length)pick.replaceChildren(...airPoints.map((_,j)=>new Option("Point "+(j+1),String(j))));
+ pick.selectedIndex=i;el("airEast").value=p?.[0]??"";el("airSouth").value=p?.[1]??"";
+ el("airEast").disabled=el("airSouth").disabled=el("airDrop").disabled=!p;
+ draw();
+}
+function addAirPoint(p){
+ if(multiplePoints())airPoints.push(p.slice());else airPoints=[p.slice()];
+ airSelect(airPoints.length-1);
+}
+el("airNode").onchange=e=>airSelect(e.target.selectedIndex);
+el("airPin").onclick=()=>addAirPoint(pin);
+el("airDrop").onclick=()=>{airPoints.splice(airControl,1);airSelect(Math.min(airControl,airPoints.length-1))};
+el("airLength").oninput=el("airAngle").oninput=draw;
+for(const [i,id] of ["airEast","airSouth"].entries())el(id).onchange=e=>{
+ const v=e.target.valueAsNumber;
+ if(v>=0&&v<=span&&airPoints[airControl])airPoints[airControl][i]=v;
+ else airNotice.textContent="Select a point inside this survey.";
+ airSelect(airControl);
+};
+function airValues(){
+ const record={};
+ for(const input of el("airInputs").querySelectorAll("input"))
+  record[input.dataset.key]=input.type==="checkbox"?input.checked:input.type==="number"?input.valueAsNumber:input.value.trim();
+ return record;
+}
+function savePart(remove){
+ const key=part.value,runway=key==="runway",id=el("airId").value.trim();
+ const name=runway?id:site.value,field={...layout(),airport:name},next={};
+ const fail=message=>{airNotice.textContent=message};
+ if(!id||!runway&&!/^[A-Za-z0-9_.-]{1,96}$/.test(id))return fail("Enter a valid name or component ID.");
+ const record=airValues();
+ if(!remove){
+  const minimum=key==="taxiways"?2:key==="aprons"?3:1;
+  if(new Set(airPoints.map(p=>p.join(","))).size<minimum)return fail("Add "+minimum+" distinct points.");
+  for(const [k,v] of Object.entries(record)){
+   if(typeof v==="number"&&!Number.isFinite(v))return fail("Enter a number for "+k);
+   if(["surface","edge"].includes(k)&&!Object.hasOwn(columns,v))return fail("Unknown "+k+" ground column.");
+  }
+ }
+ if(runway){
+  const a=axis(),length=el("airLength").valueAsNumber,degrees=el("airAngle").valueAsNumber;
+  if(!a&&design.airports?.some(row=>row[0]===id))return fail("Choose a unique airport name.");
+  if(!(length>0&&length<=span*1.5&&Math.abs(degrees)<=360))return fail("Check runway length and angle.");
+  if(Math.abs(record.grade)>.03||record.lights_m!==0&&!(record.lights_m>=10&&record.lights_m<=500))
+   return fail("Grade must be within ±0.03. Use light spacing 0 or 10–500 m.");
+  const row=[name,...airPoints[0],length,degrees];
+  if(!a||row.some((v,i)=>v!==a[i])){
+   const airports=(design.airports||[]).slice();airports[a?airports.indexOf(a):airports.length]=row;
+   next.design={...design,airports};
+  }
+  field.runway=record;
+ }else{
+  const rows=(field[key]||[]).slice(),index=rows.findIndex(it=>it.id===item.value);
+  if(remove){if(index<0)return;rows.splice(index,1)}
+  else{
+   if(id!==item.value&&["taxiways","aprons","parking","buildings"].some(k=>field[k]?.some(v=>v.id===id)))
+    return fail("Choose a unique component ID.");
+   const geometry=multiplePoints()?{points:airPoints}:{point:airPoints[0]};
+   rows[index<0?rows.length:index]={id,...record,...structuredClone(geometry)};
+  }
+  field[key]=rows;
+ }
+ const fields=(airfields?.fields||[]).slice(),i=fields.findIndex(f=>f.airport===name);
+ fields[i<0?fields.length:i]=field;
+ next.airfields={version:1,fields};
+ commit(next,selection,"Applied airfield edit",false);
+ if(next.design)locations();
+ if(runway)openAirfields(name);else components(remove?"":id);
+ airNotice.textContent=(remove?"Removed ":"Applied ")+id+(project?" · Save project":" · Export airfields.json"+(next.design?" and design.json":""));
+}
+el("airApply").onclick=()=>savePart(false);
+el("airRemove").onclick=()=>savePart(true);
+function drawAirfield(line,k){
+ const a=axis(),field=layout(),defaults=airDefaults(),draft=airValues();
+ const mark=(key,v,p,editing)=>{
+  if(!p.length)return;
+  const color=editing?"#ffd269":"#98e0ee",[x,z]=p[0];
+  if(key==="runway"||key==="taxiways"){
+   let path=p;
+   if(key==="runway"){
+    const angle=(editing?el("airAngle").valueAsNumber:a[4])*Math.PI/180;
+    const h=(editing?el("airLength").valueAsNumber:a[3])/2;
+    path=[-h,h].map(t=>[x+t*Math.cos(angle),z+t*Math.sin(angle)]);
+   }
+   line(path,color,false,false,Math.max(0,v.width_m/2+v.shoulder_m));
+   line(path,color,false);
+  }else if(key==="aprons")line(p,color,true);
+  else if(key==="parking"){
+   const r=Math.max(0,v.radius_m)/1000,angle=v.heading_deg*Math.PI/180;
+   ctx.beginPath();ctx.arc(x,z,r,0,Math.PI*2);ctx.strokeStyle=color;ctx.lineWidth=2/k;ctx.stroke();
+   line([[x,z],[x+r*Math.sin(angle),z-r*Math.cos(angle)]],color,false);
+  }else{
+   const dx=v.width_m/2000,dz=v.depth_m/2000;
+   line([[x-dx,z-dz],[x+dx,z-dz],[x+dx,z+dz],[x-dx,z+dz]],color,true);
+  }
+ };
+ if(a&&part.value!=="runway")mark("runway",defaults.runway,[a.slice(1,3)],false);
+ for(const group of ["taxiways","aprons","parking","buildings"])for(const v of field?.[group]||[])
+  if(group!==part.value||v.id!==item.value)mark(group,{...defaults[group],...v},v.points||[v.point],false);
+ mark(part.value,draft,airPoints,true);
+ line(airPoints,"#ffd269",false,true);
 }
 function movePin(km,zoom){
  if(!shore||!Array.isArray(km)||km.length!==2||km.some(v=>!Number.isFinite(v)||v<0||v>span))return;
@@ -917,6 +1393,9 @@ el("pinSave").onclick=()=>{
  locations();el("mapJump").value=String(places.length-1);el("pinName").value="";
 };
 el("mapMode").onchange=()=>{
+ const field=el("mapMode").value==="field"&&!!design;
+ el("mapEdit").hidden=field;el("airEdit").hidden=!field;
+ if(field)openAirfields();
  ruler=[];el("rulerInfo").textContent={
   measure:"Choose two points. A third click starts a new measurement.",
   pin:"Click a preview position on the map.",
@@ -972,19 +1451,28 @@ canvas.onpointerdown=e=>{
  const mode=el("mapMode").value;
  if(mode==="pick"){pick(point(e),e.ctrlKey||e.shiftKey||e.metaKey);return}
  if(e.shiftKey){pan={x:e.clientX,y:e.clientY,ox,oz};return}
+ if(mode==="field"){
+  const p=point(e);
+  airDrag=airPoints.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<span*9/scale/canvas.clientWidth);
+  if(airDrag<0){addAirPoint(point(e,true));airDrag=airControl}
+  else airSelect(airDrag);
+  return
+ }
  if(mode==="pin"){movePin(point(e,true));return}
  if(mode==="measure"){measure(point(e,true));return}
  if(!editing()||!kind.value||kind.selectedOptions[0]?.disabled)return;
  const p=point(e,true),r=guide(kind.value);
  const [px,pz]=point(e);
+ snapOnRelease=false;
  drag=points.findIndex(([x,z])=>Math.hypot(px-x,pz-z)<span*9/scale/canvas.clientWidth);
  if(drag<0){
   if(brush(kind.value)){points=[p];drag=-2;draw();return}
   if(kind.value==="lake"){points=[p];drag=0;control(0);return}
   if(r)p.push(+el("ridgeHeight").value);
+  if(kind.value==="road"){roadNodes.push({});snapOnRelease=true}
   points.push(p);drag=points.length-1;
  }
- control(r?drag:-1);
+ control(r||kind.value==="road"?drag:-1);
 };
 canvas.onpointermove=e=>{
  if(!shore||!e.isPrimary)return;
@@ -993,25 +1481,30 @@ canvas.onpointermove=e=>{
   ox=clamp(pan.ox+(pan.x-e.clientX)*k);oz=clamp(pan.oz+(pan.y-e.clientY)*k);draw();return
  }
  const p=point(e,true);
- el("mapCoord").textContent=coordinates(p)+" · "+points.length+" points";
+ el("mapCoord").textContent=coordinates(p)+" · "+(el("mapMode").value==="field"?airPoints:points).length+" points";
  if(survey&&el("bedVisible").checked){
   const {height,dx,dz}=survey.inspect(...p.map(v=>Math.round(v*1000/design.step)));
   el("mapCoord").textContent+=" · Bed "+height.toFixed(2)+" m · Slope "+(Math.atan(Math.hypot(dx,dz))*180/Math.PI).toFixed(1)+"°";
  }
+ if(airDrag>=0&&el("mapMode").value==="field"){airPoints[airDrag]=p;airSelect(airDrag);return}
  if(drag===-2){
   const [x,z]=points.at(-1);
   if(Math.hypot(x-p[0],z-p[1])*1000>=design.step/2){points.push(p);draw()}
- }else if(drag>=0){points[drag].splice(0,2,...p);control(node)}
+ }else if(drag>=0){points[drag].splice(0,2,...p);snapOnRelease=true;control(node)}
 };
-canvas.onpointercancel=canvas.onpointerup=()=>{drag=-1;pan=null};
-canvas.oncontextmenu=e=>{e.preventDefault();if(editing()&&el("mapMode").value==="edit"){points.pop();control(guide(kind.value)?points.length-1:-1)}};
+canvas.onpointercancel=()=>{airDrag=drag=-1;pan=null};
+canvas.onpointerup=()=>{
+ if(snapOnRelease&&drag>=0&&kind.value==="road"){snapRoad(drag);control(drag)}
+ airDrag=drag=-1;pan=null;
+};
+canvas.oncontextmenu=e=>{e.preventDefault();if(el("mapMode").value==="edit")removePoint(points.length-1)};
 el("mapApply").onclick=()=>{
  if(el("mapApply").disabled)return;
  const t=kind.value;
  const minimum=brush(t)||t==="lake"?1:["road","ridge","channel"].includes(t)?2:3;
  if(!shore||kind.selectedOptions[0]?.disabled||new Set(points.map(p=>p.slice(0,2).join(","))).size<minimum){notice.textContent="Add more distinct points first.";return}
  for(const input of el("mapEdit").querySelectorAll("input[type=number]")){
-  if(!input.disabled&&input.offsetParent!==null&&!Number.isFinite(input.valueAsNumber)){notice.textContent="Check the numeric fields.";return}
+  if(!input.disabled&&input.offsetParent!==null&&!(input.dataset.optional&&input.value==="")&&!Number.isFinite(input.valueAsNumber)){notice.textContent="Check the numeric fields.";return}
  }
  const f={...selected(),points:structuredClone(points)};
  if(t==="lake"||t==="channel"){
@@ -1056,11 +1549,22 @@ el("mapApply").onclick=()=>{
   }
  }else f.preset=t==="exclude"?clearance:style.value;
  if(t==="road"){
-  f.manual=!!el("routing").selectedIndex;f.parameters={...f.parameters};
-  for(const input of el("routeInputs").querySelectorAll("input")){
-   const key=input.dataset.key,value=input.type==="number"?+input.value:input.value;
-   if(value!==routes[f.preset]?.[key])f.parameters[key]=value;else delete f.parameters[key];
-  }
+  f.manual=!!el("routing").selectedIndex;
+  const pins=roadNodes.flatMap((p,i)=>p.pinned&&i>0&&i<points.length-1?[i]:[]);
+  if(pins.length)f.pins=pins;else delete f.pins;
+  try{
+   const radius=el("roadRadius").valueAsNumber;
+   if(!(radius>=0&&radius<=40))throw Error("Junction radius must be 0–40 m.");
+   if(radius||"junction_radius_m" in f)f.junction_radius_m=radius;
+   const base=routes[f.preset],values=routeValues("routeInputs");
+   checkRoute(f.id,{...base,...values});
+   f.parameters={};
+   for(const [key,value] of Object.entries(values)){
+    if(value!==base[key])f.parameters[key]=value;else delete f.parameters[key];
+   }
+   if(!Object.keys(f.parameters).length)delete f.parameters;
+   replace(active||"f"+layers.features.length,f,"Applied "+f.id,joinedFeatures(f));return;
+  }catch(e){notice.textContent=e.message;return}
  }
  replace(active||"f"+layers.features.length,f,"Applied "+f.id);
 };
@@ -1068,7 +1572,13 @@ el("mapApply").onclick=()=>{
 // The standalone page retains folder import and individual file exports.
 const session=/*PROJECT_SESSION*/null;
 let project,dirty=false,timer,busy=false,savedInputs;
-function projectFiles(){return {"design.json":design,"layers.json":layers,"creator.json":workspace,...recipes}}
+function projectFiles(){
+ const files={"design.json":design,"layers.json":layers,"creator.json":workspace,...recipes};
+ // Undo after a save must clear the file on disk, not silently retain it.
+ if(Object.keys(routes).length||project?.files?.["routes.json"])files["routes.json"]=routes;
+ if(airfields||project?.files?.["airfields.json"])files["airfields.json"]=airfields||{version:1,fields:[]};
+ return files;
+}
 function report(text,error=false){
  const status=el("projectStatus");status.textContent=text;status.classList.toggle("error",error);
 }
@@ -1099,6 +1609,12 @@ function checkLayers(){
   else if(f.points.some(p=>p.length!==2||p.some(v=>!Number.isFinite(v)||v<0||v>span)))issue="Point outside the survey";
   else if(new Set(f.points.map(p=>p.join(","))).size<needed)issue="Expected "+needed+" distinct points";
   else if(f.kind==="road"&&!Object.hasOwn(routes,f.preset))issue="Unknown road preset";
+  else if(f.kind==="road"){
+   try{
+    validatePoints(f);checkRoute(f.id,{...routes[f.preset],...f.parameters});
+    if(f.pins&&(!Array.isArray(f.pins)||new Set(f.pins).size!==f.pins.length||f.pins.some(j=>!Number.isInteger(j)||j<=0||j>=f.points.length-1)))issue="Pin interior road points only";
+   }catch(e){issue=e.message}
+  }
   if(issue){
    const message="layers.json · "+f.id+" · "+issue;
    highlight("f"+i,message);throw Error(message);
@@ -1106,10 +1622,15 @@ function checkLayers(){
   named.add(f.id);
  }
 }
+function currentBuild(){
+ return project?.status==="current"&&savedInputs&&savedInputs.design===design&&savedInputs.layers===layers&&
+  savedInputs.recipes===recipes&&savedInputs.routes===routes&&savedInputs.airfields===airfields;
+}
 function buildLabel(){
  if(!project)return;
  const exists=project.status!=="unbuilt";
- const stale=project.status==="stale"||!savedInputs||savedInputs[0]!==design||savedInputs[1]!==layers||savedInputs[2]!==recipes;
+ const stale=!currentBuild();
+ el("fittedVisible").disabled=stale||!survey?.fitted?.size;
  el("projectBuild").disabled=false;
  el("projectBed").disabled=el("projectView").disabled=!exists;
  el("buildState").textContent=!exists?"No build":stale?"Out of date · Last good build available":"Current build";
@@ -1118,8 +1639,11 @@ function buildLabel(){
 async function readBed(){
  const ticket=++request;
  const bed=await surveyBed(await send("bed",{id:project.id}),design);
+ if(ticket===request&&currentBuild()&&Object.keys(routes).length)
+  bed.fitted=indexFits(await send("profiles",{id:project.id}));
  if(ticket!==request)return;
  survey=bed;survey.linked=true;el("bedVisible").disabled=false;el("bedVisible").checked=true;
+ el("fittedVisible").disabled=!bed.fitted?.size;
  el("bedInfo").textContent="Last compiled survey bed · Before roads and fine layers · Nearest node";
  showSurvey();
 }
@@ -1137,7 +1661,7 @@ async function buildProject(){
  }
  project.status=result.status;buildLabel();
  const seconds=((performance.now()-t)/1000).toFixed(2);
- if(!survey?.linked||!result.unchanged)await readBed();
+ if(!survey?.linked||!result.unchanged||(!survey.fitted&&Object.keys(routes).length))await readBed();
  report(result.log+" · "+seconds+" s · Cache/Creator/"+project.id+"/Built/Map");
 }
 
@@ -1157,8 +1681,9 @@ function changed(){
 }
 async function saveProject(){
  clearTimeout(timer);
- const result=await send("save",{id:project.id,version:project.version,files:projectFiles()});
- project.version=result.version;project.status=result.status;dirty=false;savedInputs=[design,layers,recipes];buildLabel();project.draft=null;el("projectRecover").hidden=true;
+ const files=projectFiles(),result=await send("save",{id:project.id,version:project.version,files});
+ Object.assign(project.files,files);
+ project.version=result.version;project.status=result.status;dirty=false;savedInputs=state();buildLabel();project.draft=null;el("projectRecover").hidden=true;
  report("Saved · Projects/Worlds/"+project.id);
 }
 async function loadProject(data,recover=false){
@@ -1169,7 +1694,7 @@ async function loadProject(data,recover=false){
  for(const [key,value] of Object.entries(data.images))
   add(key,new Blob([Uint8Array.from(atob(value),ch=>ch.charCodeAt(0))]));
  if(!await el("surveyFolder").onchange({target:{files},linked:true}))throw Error(notice.textContent);
- clearTimeout(timer);dirty=false;project=data;savedInputs=recover?null:[design,layers,recipes];buildLabel();
+ clearTimeout(timer);dirty=false;project=data;savedInputs=recover?null:state();buildLabel();
  el("projectSave").disabled=false;
  el("projectRecover").hidden=!data.draft||recover;
  const start=workspace.start,site=start&&design[start.kind]?.find?.(v=>v[0]===start.name);

@@ -217,7 +217,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
                     for(auto v:{a,c,b,a,d,c}) {
                         float distance=offset+((v.x-(a.x+c.x)*.5f)*line.dz-(v.z-(a.z+c.z)*.5f)*line.dx)*scale;
                         float bank=std::abs(distance)-half-section.shoulder;
-                        float ditch=section.ditch>0 ? std::max(0.f,1-std::abs(bank-2)*.5f) : 0;
+                        float ditch=section.ditch>0 ? route.taper*std::max(0.f,1-std::abs(bank-2)*.5f) : 0;
                         tint.x=std::lerp(base.brightness(),ground.columns[section.bank].brightness(),ditch);
                         tint.z=distance/half;
                         page->mesh.push_back({v,tint,float(base.finish())});
@@ -754,16 +754,24 @@ public:
         // Group immutable authored structures only. Interactive and damaged
         // objects retain their own render and collision state.
         std::map<PatchKey,MeshBuilder> groups;
-        for(auto b:assets().blocks) {
-            PatchKey k{int(std::floor(b.x/edge))*edge,int(std::floor(b.z/edge))*edge,0};
-            groups[k].box(b.x,b.y-b.h/2,b.z,b.w,b.h,b.d,b.colour);
+        auto batch=[&](float x,float z)->MeshBuilder& {
+            return groups[{int(std::floor(x/edge))*edge,int(std::floor(z/edge))*edge,0}];
+        };
+        for(auto b:assets().blocks)
+            batch(b.x,b.z).box(b.x,b.y-b.h/2,b.z,b.w,b.h,b.d,b.colour);
+        auto& plan=activeMap().plan;
+        auto terrain=surface();
+        drawFixtures(plan.fixtures,[&](float x,float z){return terrain.ground(x,z);},batch);
+        // Legacy populated cells already draw their entire landmark index.
+        if(!plan.populated || assets().regional) for(auto& box:plan.fixtures.boxes) {
+            auto p=box.centre();
+            drawLandmark(batch(p.x,p.z),box,edge);
         }
         for(auto& [key,group]:groups) {
             auto p=std::make_shared<Patch>();
             p->mesh=std::move(group.mesh);
             structures.emplace(key,p);
         }
-        auto& plan=activeMap().plan;
         seed({-plan.half-plan.origin.x,-plan.half-plan.origin.z,2*plan.half});
         warm(plan);
         // Warm only the coarse cover during loading. Never wait inside a frame.

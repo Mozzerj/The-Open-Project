@@ -1327,8 +1327,8 @@ the game needs neither Python nor a running editor.
    list, put a working copy under `Projects/Worlds/<package-id>` and
    reload Creator. Use regular files and folders without links.
 2. Choose **Jump to → Site · Kuusela** or **Airfield · Kuusela** and
-   press **Go**. Site labels and runway guides mark authoring coordinates.
-   They do not place buildings or pave runways. **Select guide** picks
+   press **Go**. The Kuusela layout adds actual surfaces and fixtures to the
+   original runway guide. See [road and airfield editing](#roads-and-airfields-in-creator). **Select guide** picks
    visible geometry. Use Ctrl or Shift in the list for multiple selections.
    Grouping changes list order and leaves paint order intact. Lock protects
    the selection. Hide only affects the editor. Use **Include in build**
@@ -1370,6 +1370,94 @@ copy if preparing a release. Only `Cache/Creator/<id>/Built/Map` contains
 the compiled map to distribute. Leave the sibling `View`, build stamp,
 bake cache and recovery files out. The player loads core maps and installed
 mods through the existing catalogue. No player reads the workspace.
+
+### Roads and airfields in Creator
+
+Try **Meridia → Create copy → Save & build**. In **Canvas**, pick
+**Airfield layout**, choose **Kuusela** and press **Centre view**.
+Select a component and its ID to edit it. Move the preview pin to inspect
+another part of the site in 3D. The same steps work on an editable mod.
+An earlier project stays at its saved version. Start a fresh copy to
+inspect changes shipped in a newer template.
+
+#### Fit a road
+
+1. Choose **Road presets**. Edit a shared preset or use **Copy as** for a
+   variant. The blank terrain includes an access road preset. Importing
+   presets requires matching keys in the map's own `ground.json` columns.
+   Save shared settings in `routes.json`. Per-guide overrides live with the
+   road in `layers.json`. Only one setting needs to change to override it.
+2. Select a guide, use the point controls or drag a handle. With **Snap to
+   roads**, release near another visible road point or segment. Applying
+   an insertion splits the segment. Moving a shared point moves all joined
+   guides in one undo step. Unlock affected guides before moving them, or
+   detach the selected point and move it away. Crossing lines without a
+   shared vertex remain independent. Exact coincident points always join.
+3. Automatic alignment fixes endpoints, joins and the interior indices
+   in `pins` (zero-based). `manual: true` keeps every turn in plan view.
+   Both modes fit elevation. A shared point uses the largest connected
+   `junction_radius_m` (0–40 m). Zero leaves the old profile. The inner
+   half stays level. Crown, ditch, bank and rut depth return on the outer
+   half. Reduce the radius or extend the approach if the grade cannot fit.
+4. Turn on **Fitted roads** after a linked build. Select a road for the
+   survey (gold) and final alignment (teal) sampled along the fitted line.
+   The report shows distance, peak grade, maximum depths, separate cut
+   and fill estimates, near-limit grades and possible stream crossings.
+   A stale build hides its fitted line. Offline imports retain the
+   guide-only survey plot. The `profiles` cache stays outside the Map export.
+
+Use metres except for east/south coordinates in kilometres and grade as
+rise divided by horizontal run. Width is 0.4–40 m, shoulder 0–10 m per side,
+crossfall 0–0.15, blend 1–40 m, ditch depth 0–2 m and drainage 0–1.
+`surface`, `edge` and `bank` use defined soil letters. Optional `turn_cost`
+and `earthwork_cost` in 0–10 favour gentler direction changes and less
+midpoint excavation. Zero omits that search cost. A positive earthwork
+cost also tests water between candidate stations. The search retains at most
+65 lateral candidates. The compiler rejects infeasible endpoint grades.
+The ordinary centreline uses millimetre output precision. Refined junction
+spans budget whole millimetres of rise, including short segments.
+
+Set `max_cut_m`, `max_fill_m` or a common `max_earthwork_m` on the
+preset or guide. The tighter bound applies. These are station limits against
+the solver's supporting surface, including water at stream crossings. Report
+volumes instead compare the fitted surface with the original bed along the
+road. The estimate integrates width times signed centreline difference,
+splitting at zero. It excludes shoulders, side slopes and overlap subtraction.
+It is useful for comparing alternatives on the same survey.
+
+#### Lay out an airfield
+
+The runway axis stays in `design.json` as
+`[name, east_km, south_km, length_km, degrees_clockwise_from_east]` under
+`airports`. Create or select that axis, set the runway and apply, then
+select each component. Place points with the canvas, coordinates or pin.
+Press **Apply** after each edit. Save the project or export both files
+when working offline. Keep airfield names unique.
+
+[Kuusela](../assets/maps/bothnia/airfields.json) demonstrates the optional
+`airfields.json` file. Version 1 has a `fields` array. Each entry references
+an `airport` by name. An individual layout supersedes a blanket
+`runways` route for that airport. Other airports retain their existing
+behaviour. Widths, lengths outside the axis, spacing and heights use metres.
+
+| Component | Controls and behaviour |
+| --- | --- |
+| Runway | Width, shoulders, surface, edge, blend, drain and longitudinal grade from −0.03 to +0.03. Zero grade is level. Snow retention uses `snow_hold` from 0 to 1. Kuusela clears its strip and taxiway. |
+| Taxiways | Two or more points. Each inherits runway materials, drainage and snow unless overridden. Shared road spans carry the surface and shoulders. |
+| Aprons | A simple polygon with three or more vertices, a surface and a grading blend. Aprons share the runway plane. The soil grid sets their material resolution and habitat controls winter snow. |
+| Parking | Unique ID, point, heading clockwise from north and clearance radius. Keep the entire circle inside an apron and away from traffic lanes, other bays and buildings. |
+| Buildings | Axis-aligned solid placeholder, centre point, width, depth, height and packed RGB colour. A foundation encloses the local terrain lattice. |
+| Markings | Toggle `markings`, choose `centre` or `threshold`, adjust width and RGB colour. Taxi and stand guidance uses yellow. |
+| Edge lights | Set `lights_m` to 0 or 10–500. Colour, height and intensity control the static lenses. Taxiway openings omit conflicting posts. No per-lamp dynamic light pass. |
+| Clearance | Check surveyed terrain and building bounds with `clearance_m` half-width, `approach_m` and `approach_deg`. The earlier runway platform and water checks still apply. Inspect generated vegetation and traffic separately. |
+
+The map supports up to 64 compiled route sections, 150,000 spans and
+16,384 static site records. Identical guide overrides reuse a section.
+The compiler grades only the affected airfield footprint and its blend
+on a private bed copy. Road, material and layout edits reuse the watershed.
+Moving or resizing a runway axis can require a fresh watershed. Rebuild
+player and server together for new survey records. Keep a previous release
+and its matching map for sessions locked to an earlier package version.
 
 ### Offline folder tools
 
@@ -1689,7 +1777,7 @@ Use a snow hold below 1 for the road treatment. Snow depth follows the
 current climate and local compression. The slush control changes
 presentation only. This does not shift the surveyed road or clear more
 trees. Rebuild the map after editing [routes.json](../assets/maps/bothnia/routes.json).
-Bothnia 15 leaves the optional edge trio off all roads. Use `snow_hold`
+Bothnia 16 leaves the optional edge trio off all roads. Use `snow_hold`
 of 1 to inherit surrounding snow. With a worn route you can also set
 `rut_snow_hold` (0–1) to reduce retention only in existing wheel grooves.
 The writer appends `ruts` and this value to the five margin values.
@@ -1732,7 +1820,7 @@ the texture nor the reflection enters simulation, AI, saves or multiplayer.
 
 ### Winter surface example
 
-Bothnia 15 retains the annual cycle. Its repeating western front uses
+Bothnia 16 retains the annual cycle. Its repeating western front uses
 `front.west.cooling_c` of −5 to warm the affected area by up to 5°C.
 It begins with 1.75 mm of surface water and `rut_fill` of 0.26.
 These environment choices affect gameplay. Changing `canopy_reflection`
