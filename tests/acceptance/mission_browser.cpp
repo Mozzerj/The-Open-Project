@@ -1,5 +1,5 @@
 // Run in the checkout for mod inheritance or from a staged release with
-// --staged for both playable modes. No Win32, GPU or interactive input needed.
+// --staged for the shipped modes. No Win32, GPU or interactive input needed.
 #include "../../src/game/ui/mission_browser.hpp"
 #include <chrono>
 #include <iostream>
@@ -52,6 +52,13 @@ static void verify(const data::Library& lib,bool staged) {
     b.build(lib);
     check(b.depth()==0,"Refresh retained path");
     if(staged) {
+        check(b.enter(indexOf(b,"Flight Test")),"Missing test mode");
+        auto& test=b.entries()[indexOf(b,"Fjell")];
+        auto& brakes=lib.missions.at(test.mission);
+        check(test.mission=="flighttest.brakes" && brakes.script && brakes.script->observer &&
+              brakes.chassis.thrustN>0 && brakes.chassis.count==3 && !brakes.campaignSlots &&
+              shows(test,"fjell v") && shows(test,"flightstudy v"),"Invalid ground test");
+        b.reset();
         auto sar=indexOf(b,"SAR");
         check(shows(b.entries()[sar],"Varies") && b.enter(sar) && b.entries().size()==2,"SAR map choices");
         for(auto& [map,id]:{std::pair{"Meridia","bothnia.flight"},std::pair{"Training Airfield","bothnia.training"}}) {

@@ -1,5 +1,6 @@
 {
   "half_extent":16384, "step":16, "seed":847291, "focus":[0,5120],
+  "airports":[["East valley",25.984,25.856,2.0,75]],
   "geology":{
     "version":1,"default":"gneiss","base_m":680,"warp_km":0.55,"branches":28,
     "relief_m":850,"fracture_km":0.42,"fracture_m":4,"drainage_step_m":64,"guide_step_m":64,

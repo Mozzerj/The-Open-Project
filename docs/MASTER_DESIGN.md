@@ -344,6 +344,16 @@ Permit in-mission changes at suitable facilities through the same compatible def
 
 ### 7.6 Aircraft
 
+**[FW01 · Agreed test sequence](architecture/FW01.md).** Begin in daylight on
+Fjell with one unarmed AI F-16C, a following camera and a trackside camera.
+Run the taxi and brake check first. The nose dip must follow actual tyre
+loads and suspension travel. Review the result before developing flight.
+Use ordinary public vehicle, map and mission definitions. Keep observer
+controls local and give them no authority over motion. For the later
+mountain circuit and touch and go, compare an intact run with a second
+run that loses a flaperon and then the opposite horizontal tail. Measure
+the response and the pilot's recovery attempt independently.
+
 **SAR01 · Agreed flight behaviour.** Target Arma 3 Advanced Flight Model
 handling for a fictional medium twin-engine rescue helicopter. Use the
 public vehicle assembly, mission and control paths for stock and mods.

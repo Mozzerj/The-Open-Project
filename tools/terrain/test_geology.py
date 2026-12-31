@@ -21,7 +21,7 @@ class MountainTests(unittest.TestCase):
         self.source.mkdir()
         template = Path(__file__).resolve().parents[2]/'assets/maps/fjell'
         self.d = json.loads((template/'design.json').read_text())
-        self.d.update(half_extent=1024,focus=[0,0],step=16)
+        self.d.update(half_extent=1024,focus=[0,0],step=16,airports=[])
         g = self.d['geology']
         g.update(base_m=12345,warp_km=0,ranges=[],uplift=[],peaks=[],passes=[],lakes=[],
                  bands=[],detail=[],valleys=[],fracture_m=0)
@@ -32,6 +32,44 @@ class MountainTests(unittest.TestCase):
 
     def write(self,name,data):
         (self.source/(name+'.json')).write_text(json.dumps(data))
+
+    def test_airport(self):
+        # An independently named surface follows the platform's angled axis.
+        self.d['airports']=[['Ridge',1.024,1.024,.6,30]]
+        self.write('design',self.d)
+        section=dict(runways=True,width_m=24,shoulder_m=2,surface='J',edge='G',
+                     bank='A',search_m=0,bend_m=0,vertical_m=12,grade=.01,
+                     crossfall=0,ditch_m=0,blend_m=8,drain=1)
+        self.write('routes',{'paving':section})
+        route=layers.routes(self.source)[0]['paving'][0]
+        np.testing.assert_allclose(np.mean(route,axis=0),[1.024,1.024])
+        np.testing.assert_allclose(np.diff(route,axis=0),[[.3*np.sqrt(3),.3]])
+        self.write('layers',dict(version=1,features=[
+            dict(id='bump',kind='sculpt',points=[[1,1]],radius_m=80,value=8)]))
+        # Generate at a supported game elevation and check the public output.
+        self.d['geology']['base_m']=520
+        self.write('design',self.d)
+        build_world.compile_world(self.source,self.root/'out',self.root/'cache')
+        result=(self.root/'out'/'ridge.map').read_bytes()
+        self.assertIn(b'route_span 0 ',result)
+        bed=np.load(self.root/'cache'/'watershed'/'Bed.npy')
+        self.assertEqual(np.ptp(bed[63:66,63:66]),0)
+        section['bend_m']=24
+        self.write('routes',{'paving':section})
+        with self.assertRaisesRegex(ValueError,'straight'):
+            layers.routes(self.source)
+
+    def test_airport_rejects_obstruction_and_water(self):
+        self.d['airports']=[['Ridge',1.024,1.024,.6,0]]
+        bed=np.full((129,129),520,dtype='f')
+        water=np.full_like(bed,-200)
+        water[65,64]=521
+        with self.assertRaisesRegex(ValueError,'Flooded'):
+            author.check_runways(self.d,bed,.016,water)
+        water.fill(-200)
+        bed[64,95]+=25
+        with self.assertRaisesRegex(ValueError,'Obstructed'):
+            author.check_runways(self.d,bed,.016,water)
 
     def test_brush(self):
         stroke=dict(kind='sculpt',id='cut',points=[[1.024,1.024]],radius_m=96,value=-43)

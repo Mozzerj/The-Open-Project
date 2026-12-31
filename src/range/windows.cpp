@@ -644,6 +644,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
             inspector.show(*senses,simulation.definitions()->assets->perception);
             local.presentation.meter(inspector);
         }else if(metrics && performance.ready()) local.presentation.meter(performance.overlay);
+        else if(view.w>0 && view.h>0) local.missionStatus();
         double interval=std::chrono::duration<double,std::milli>(now-last).count();
         last=now;
         const auto& actors=simulation.actors();

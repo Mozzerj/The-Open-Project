@@ -301,7 +301,15 @@ def bake(folder,out,d,fill):
         out.mkdir(parents=True, exist_ok=True)
         np.save(out/'Loose.npy',loose,allow_pickle=False)
     carve_channels(bed,d,protected)
+    if d.get('airports'):
+        from author import grade_runways, check_runways
+        km = d['step']/1000
+        axis = np.arange(len(bed))*km
+        grade_runways(d,bed,np.broadcast_to(axis,bed.shape),np.broadcast_to(axis[:,None],bed.shape))
+        np.round(bed,2,out=bed)
     water,basins,flow,sinks = drainage(bed,d,fill)
+    if d.get('airports'):
+        check_runways(d,bed,km,water)
     out.mkdir(parents=True,exist_ok=True)
     grid.write(out/'survey.map',bed,d['half_extent'],d['focus'])
     for key,values in [('Bed',bed),('Water',water),('Rock',rock)]:

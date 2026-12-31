@@ -1,28 +1,66 @@
-// carrier_model.hpp and gear_models.hpp use this file to decode bounded indexed TOP1 meshes by part name.
-// It uses shapes.hpp to emit consistently wound primitives for meshes and collision.
+// carrier_model.hpp and gear_models.hpp consume named rigid meshes. Decode
+// legacy TOP1 or use model.hpp for compiled glTF and its optional wheel pivots.
 #pragma once
 #include "shapes.hpp"
 #include "../content/model.hpp"
 #include <fstream>
 #include <map>
+#include <span>
 #include <stdexcept>
 
 namespace top::range {
 // Blender glTF is packed offline. No parser or modelling dependency in the client.
 struct RigidAsset {
     std::map<std::string,Mesh> parts;
-    explicit RigidAsset(const std::string& path) {
+    // A wheeled rig is authored in a single rest pose. Resolve names and
+    // subtract the bind pivots once, keeping local +X as the wheel axle.
+    struct Suspension {
+        Vec hub{},mount{};
+        float inverseDrop{};
+        Mesh wheel,strut;
+    };
+    std::vector<Suspension> suspension;
+    explicit RigidAsset(const std::string& path,std::span<const std::string> wheels={}) {
         if(path.ends_with(".top2")) {
             auto a=model::load(path);
+            struct Binding { Mesh* mesh{}; Vec pivot{}; };
+            std::vector<Binding> bindings;
+            if(!wheels.empty()) {
+                auto& hull=parts["body"];
+                bindings.resize(a.nodes.size(),Binding{&hull,{}});
+                suspension.resize(wheels.size());
+                auto bind=[&](model::Key key,Mesh& mesh) {
+                    auto& node=a.nodes.at(key);
+                    auto& target=bindings.at(key);
+                    if(target.mesh!=&hull || node.name=="body")
+                        throw std::runtime_error("Overlapping wheel or strut binding: "+node.name);
+                    target={&mesh,model::point(node.world,{})};
+                    return target.pivot;
+                };
+                for(size_t i=0;i<wheels.size();++i) {
+                    auto& leg=suspension[i];
+                    auto it=std::find_if(a.nodes.begin(),a.nodes.end(),[&](auto& n){return n.name==wheels[i];});
+                    if(it==a.nodes.end()) throw std::runtime_error("Missing wheel node: "+wheels[i]);
+                    leg.hub=bind(model::Key(it-a.nodes.begin()),leg.wheel);
+                    if(it->parent==model::none || a.nodes.at(it->parent).name=="body") continue;
+                    leg.mount=bind(it->parent,leg.strut);
+                    float drop=leg.hub.y-leg.mount.y;
+                    if(drop>=-.001f) throw std::runtime_error("Strut pivot must be above wheel: "+wheels[i]);
+                    leg.inverseDrop=1.f/drop;
+                }
+            }
             for(auto& p:a.levels[0]) {
                 auto& node=a.nodes[p.node];
-                auto& mesh=parts[node.name];
+                auto binding=bindings.empty()?Binding{&parts[node.name],{}}:bindings[p.node];
                 auto& c=a.materials[p.material].colour;
-                for(auto i:p.indices) mesh.push_back({model::point(node.world,p.vertices[i].position),
+                for(auto i:p.indices) binding.mesh->push_back({model::point(node.world,p.vertices[i].position)-binding.pivot,
                     {std::sqrt(c[0]),std::sqrt(c[1]),std::sqrt(c[2])},0});
             }
+            for(size_t i=0;i<suspension.size();++i)
+                if(suspension[i].wheel.empty()) throw std::runtime_error("Empty wheel mesh: "+wheels[i]);
             return;
         }
+        if(!wheels.empty()) throw std::runtime_error("Wheeled model rig requires compiled glTF");
         std::ifstream stream(path,std::ios::binary);
         if(!stream) stream.open("../"+path,std::ios::binary);
         auto fail=[&]{ throw std::runtime_error("Missing or invalid rigid model: "+path); };

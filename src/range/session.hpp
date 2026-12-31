@@ -191,6 +191,17 @@ public:
         life_.restart();
     }
     const std::string& progress() const { return state_.script.snapshot; }
+    bool observingMission() const {return world_.script && world_.script->observer;}
+    Player observerView() const {
+        if(auto v=state_.script.view()){
+            Player p{};
+            p.feet={v->x,v->y,v->z};
+            p.eye=0; p.yaw=v->yaw; p.pitch=v->pitch;
+            p.armed=false;
+            return p;
+        }
+        return player();
+    }
     const std::string& objective() const { return state_.script.objective; }
     const Match& match() const {return state_.match;}
     const Reinforcements* replacements() const {return world_.replacements.get();}

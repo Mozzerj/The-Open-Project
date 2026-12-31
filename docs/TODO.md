@@ -1,10 +1,12 @@
 # Open Project follow-ups
 
-## Flight Test · Planned
+## Flight Test
 
-- [ ] [FW01](architecture/FW01.md) · Verify an F-16 placeholder and a rolling
-  brake test, then an AI mountain circuit, touch and go and control-surface
-  loss. Confirm the proposed Fjell runway and failure cases before coding.
+- [x] [FW01 ground check](results/fw01.md) · Load the F-16C on Fjell, taxi, brake, settle and present measured results.
+- [ ] Review the brake footage before flight. Check Windows Vulkan and minimum PC performance.
+- [ ] [Flight plan](architecture/FW01.md) · Validate the runway entry, intact flight,
+  gear, mountain clearance and touch and go. Compare intact handling with
+  staged loss of a flaperon and the opposite horizontal tail, then assess recovery.
 
 ## 30 December review
 

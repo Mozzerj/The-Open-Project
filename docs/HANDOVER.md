@@ -1,5 +1,11 @@
 # Development handover · 31 December 2026
 
+**[FW01 · Ground test](results/fw01.md)** · Rebuild the collection and select
+Play → Flight Test → Fjell. The [airframe](../assets/studies/f16) and
+[local observer mission](../assets/Packages/flighttest) ship with Fjell 11.
+Camera and results come from the mission. F9 repeats the check by default.
+Hold flight work for review. Windows Vulkan and minimum hardware checks remain open.
+
 **[Four landscape studies](results/landscapes.md)** · Run Build.bat and choose Play → Free Roam.
 F2 enables the existing free camera. Creator edits channels, lake seeds and ridges.
 The public collection includes all four new packages. Rebuild clients and servers together.
@@ -16,13 +22,6 @@ The foundation delegates gameplay IDs to [19 members](CONTENT_STANDARD.md#split-
 Creator, Play and the server use the same public packages. Start fresh slots after
 migration and keep the previous build for earlier campaigns. Network matching
 still covers the installed profile. [P01 results](results/p01.md) are historical.
-
-**[FW01 · Flight Test](architecture/FW01.md)** · The [unarmed study](../assets/studies/f16/README.md)
-is a standalone public model package outside the shipped collection. Its compiled
-levels have 2,236, 1,714 and 1,544 triangles. The flight mode remains a plan. The owner
-wants an AI-piloted F-16, visible weight transfer, a low mountain route,
-a touch and go and genuine control-surface loss. Fjell is proposed. No
-new mode, aircraft, runway or flight provider has been implemented.
 
 **Content migration** · Use the [same package tool](CONTENT_STANDARD.md) for official work and mods.
 Sources live under [assets](../assets) including [maps](../assets/maps), [studies](../assets/studies)

@@ -1,0 +1,11 @@
+{
+  "id": "crew",
+  "kind": "roster",
+  "member.00.id": 1,
+  "member.00.behaviour": "guard",
+  "member.00.faction": "core.friendly",
+  "member.00.x": 9875,
+  "member.00.z": 5211,
+  "member.00.yaw": -0.2618,
+  "member.00.issue": 3
+}

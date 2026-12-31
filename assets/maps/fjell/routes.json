@@ -1,0 +1,18 @@
+{
+  "runway": {
+    "runways": true, "width_m": 40, "shoulder_m": 2,
+    "surface": "J", "edge": "G", "bank": "A",
+    "search_m": 0, "bend_m": 0, "vertical_m": 12, "grade": 0.01,
+    "crossfall": 0, "ditch_m": 0, "blend_m": 9, "drain": 1,
+    "trunk_clearance_m": 10, "young_clearance_m": 9,
+    "regrowth": 0, "strip_m": 11, "snow_hold": 0
+  },
+  "taxi": {
+    "width_m": 16, "shoulder_m": 2,
+    "surface": "J", "edge": "G", "bank": "A",
+    "search_m": 0, "bend_m": 0, "vertical_m": 12, "grade": 0.01,
+    "crossfall": 0, "ditch_m": 0, "blend_m": 8, "drain": 1,
+    "trunk_clearance_m": 10, "young_clearance_m": 9,
+    "regrowth": 0, "strip_m": 10, "snow_hold": 0
+  }
+}

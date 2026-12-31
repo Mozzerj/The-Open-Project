@@ -1,5 +1,36 @@
 # Portable player and content creator
 
+## Local ground tests
+
+Use [flightstudy](../assets/studies/f16) for the vehicle and
+[flighttest](../assets/Packages/flighttest) for the mission. Both use the
+usual public collection builder. Give a copy its own package IDs and
+update the references and dependency versions. Use the underlying map
+package for the [graded strip](results/fw01-runway.md).
+
+- The [vehicle](../assets/studies/f16/vehicles/f16c/definition.json) uses
+  `motion` set to `thrust`. Set the dry centre in metres, one fuelled engine
+  with `thrust_n`, and a `landing_gear` group with at least three wheel
+  records. Put paired wheels first. Each wheel supplies `radius_m`,
+  `spring_mass_kg` for tuning sag and `brake_nm` for service braking.
+  Steering and parking brakes are separate. The wheels roll freely.
+  Omit a powered transmission and wheel drive weights. This provider applies
+  forward force at the centre of mass and has no aerodynamic model.
+- With `model_rig` set to `wheeled`, reference the rotating wheel nodes
+  by mesh name. Give each its own moving strut parent. Bind the wheel
+  centre to the socket in the model and keep physics dimensions in the
+  vehicle record. The mesh is optional for simulation.
+- Set `observer` to true on a scripted local mission. Omit network slots,
+  campaign slots and progress versions. Use the [sample script](../assets/Packages/flighttest/missions/brakes/main.js)
+  to seat a pilot and issue ordinary AI route orders. Use
+  `mission.camera(x,y,z,yaw,pitch)` with metres and radians for the view.
+  `mission.vehicleMotion(placement,wheel)` reads zero-based placement and
+  wheel indices. It returns position `x,y,z`, forward components `forwardX,forwardZ`,
+  pitch in radians, signed forward speed in m/s, leg length in metres,
+  contact and crew status. Bad indices fail the script. Use
+  `mission.objective` for short status lines. The performance panel and
+  perception inspector take precedence when enabled.
+
 ## Simulation providers
 
 Choose a mission in Creator to set simulation defaults. The [API 1 guide](CONTENT_STANDARD.md#replace-simulation-calculations)

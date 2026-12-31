@@ -1,5 +1,5 @@
 {
-  "columns":{"A":["grass",0.18,"dirt",0.8,0.23],"C":["rock",0,"rock",0,0.06],
+  "columns":{"J":["asphalt",0.12,"gravel",0.43,0],"A":["grass",0.18,"dirt",0.8,0.23],"C":["rock",0,"rock",0,0.06],
     "R":["rock",0,"rock",0,0.01],"S":["gravel",0.08,"rock",0,0.14],
     "G":["gravel",0.15,"rock",0,0.24],"W":["wet",0.16,"gravel",0.5,0.76]},
   "default":"A","outcrop_grade":0.53,

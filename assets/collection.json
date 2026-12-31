@@ -10,6 +10,8 @@
     "maps/meadow",
     "studies/body_study",
     "studies/head_study",
+    "studies/f16",
+    "Packages/flighttest",
     "Packages/medicine",
     "Packages/ground",
     "Packages/tactics",

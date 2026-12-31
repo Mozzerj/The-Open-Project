@@ -122,8 +122,23 @@ def paint(folder, design, grid, water, kinds, allowed):
 
 def routes(folder):
     source, config = [json.loads((folder/p).read_text(encoding='utf8')) for p in ('design.json','routes.json')]
-    for kind in config:
+    # An optional route section supplies the physical and visual surface of
+    # each graded runway. Its axis always follows the same airport record.
+    paved = False
+    for kind,style in config.items():
+        if kind=='airports':
+            raise ValueError("Use a distinct route name for the airports list")
         source.setdefault(kind,[])
+        if type(style.get("runways",False)) is not bool:
+            raise ValueError("runways must be a boolean")
+        if style.get('runways'):
+            if paved or style.get('search_m') or style.get('bend_m') or style.get('crossfall'):
+                raise ValueError('Use one straight, flat runway route preset')
+            paved = True
+            for _,x,z,length,yaw in source.get('airports',[]):
+                a = math.radians(yaw)
+                source[kind].append([[x+t*math.cos(a),z+t*math.sin(a)]
+                                     for t in (-length/2,length/2)])
     for item in read(folder,source,{'road'}):
         style = item['preset']
         if style not in config:

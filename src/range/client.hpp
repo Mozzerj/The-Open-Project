@@ -2,6 +2,7 @@
 // It uses session.hpp to advance local simulation and expose the state needed by presentation.
 #pragma once
 #include "session.hpp"
+#include <sstream>
 #include "free_camera.hpp"
 #include "presentation.hpp"
 #include "audio_events.hpp"
@@ -17,6 +18,8 @@ class LocalClient {
     std::optional<PanelState> board;
     uint64_t boardVersion=0;
     bool boardOpen=false;
+    std::optional<Meter> caption;
+    std::string captionText;
 public:
     bool showScores=false;
     double simulationMs{};
@@ -27,6 +30,21 @@ public:
     LocalClient(Resolver resolve,const World& world,const Sight& sight,const Mesh& mesh,Capture capture=Capture::play)
         : geometry(sight),simulation(world,sight,capture),presentation(resolve,world,sight,mesh) {}
 
+    // The status and diagnostic meters share one panel and GPU texture.
+    // Windows selects a single owner per frame. Only redraw changed text.
+    void missionStatus() {
+        if(simulation.observingMission() && !simulation.objective().empty()) {
+            if(!caption || captionText!=simulation.objective()) {
+                if(!caption) caption.emplace().revision=1u<<31;
+                captionText=simulation.objective();
+                std::vector<std::string> lines;
+                std::istringstream source(captionText);
+                for(std::string row;lines.size()<6 && std::getline(source,row);) lines.push_back(row);
+                caption->update(lines);
+            }
+            presentation.meter(*caption);
+        }
+    }
     template<class AudioOutput>
     void frame(std::chrono::nanoseconds elapsed,Input& input,AudioOutput& audio,
                bool muted,int width,int height,bool pip,bool review,InventoryMenu* menu=nullptr,
@@ -35,8 +53,15 @@ public:
         if(simulation.network) flight=nullptr;
 #endif
         BindingScope scope(simulation.definitions());
-        bool detached=flight && flight->active;
+        bool observer=simulation.observingMission();
+        bool detached=observer || (flight && flight->active);
         Input neutral;
+        if(observer) {
+            // Leave the restart edge in the real input until a tick consumes it.
+            auto restart=input.keys&reset;
+            input={};
+            input.keys=restart;
+        }
         if(detached) {
             menu=nullptr;
             review=false;
@@ -47,7 +72,7 @@ public:
         auto tick=simulation.ticks();
         auto start=profileStart();
         vehicleStepMs=0;
-        if(!simulation.pump(elapsed,detached ? neutral : input))
+        if(!simulation.pump(elapsed,detached && !observer ? neutral : input))
             throw std::runtime_error("Simulation rejected an input");
         workStats.ticks=int(simulation.ticks()-tick);
         simulationMs=millisecondsSince(start);
@@ -55,7 +80,8 @@ public:
         if(simulation.network && simulation.network->waiting()) return;
 #endif
         const auto& actors=simulation.actors();
-        const auto& listener=simulation.player();
+        auto camera=observer ? simulation.observerView() : simulation.player();
+        const auto& listener=observer ? camera : simulation.player();
         auto contacts=simulation.contacts();
         sounds.update(audio.mixer,!muted && audio.available(),geometry,listener,
                       weaponSounds(simulation.weapon(),simulation.inventory().fittings()),actors.footPhase(),contacts,simulation.objects(),&actors);
@@ -75,13 +101,12 @@ public:
             menu->selector.advance(std::chrono::duration<float>(elapsed).count());
             menu->canInteract=focus.choices.size>0;
         }
-        Player camera=listener;
 #ifdef TOP_NETWORK
         if(simulation.network) camera.feet=camera.feet+simulation.network->cameraCorrection();
 #endif
         auto truck=simulation.currentVehicle();
         if(truck) stationView(camera,listener,truck,Store::player,input.observing,geometry);
-        if(detached) camera=flight->advance(camera,input,std::chrono::duration<float>(elapsed).count());
+        if(flight && flight->active) camera=flight->advance(camera,input,std::chrono::duration<float>(elapsed).count());
         auto visible=actors.view();
         auto& match=simulation.match();
         if(!match.fallen.empty()){

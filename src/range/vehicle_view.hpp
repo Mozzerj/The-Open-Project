@@ -100,6 +100,12 @@ struct UtilityModel {
                  const VehicleSpec* config=nullptr) : art(&resources) {
         const auto& utility=config?*config:top::range::utility;
         const auto& carrier=config?*config:top::range::carrier;
+        if(resources.wheeledRig && !resources.vehicle.empty()) {
+            if(resources.wheels.empty() || resources.wheels.size()!=size_t(utility.count))
+                throw std::runtime_error("Wheeled rig needs a mesh binding for every wheel");
+            model.emplace(resources.vehicle,resources.wheels);
+            return;
+        }
         if(!resources.vehicle.empty() && (type==VehicleType::walk || resources.walkable==0))
             model.emplace(resources.vehicle);
         constexpr unsigned green=0x585e46,trim=0x303530,rubber=0x202223,steel=0x858779;
@@ -239,6 +245,10 @@ struct UtilityModel {
             else infantry::appendSection(out,mesh,pose);
         };
         auto f=v.body.pose;
+        if(model && !model->suspension.empty()) {
+            appendVehicleParts(*model,emit,v,distant,tyre,*art);
+            return;
+        }
         if(auto a=v.spec().aircraft.get()){
             if(model)appendVehicleParts(*model,emit,v,distant,tyre,*art);
             else emit(hull,f);

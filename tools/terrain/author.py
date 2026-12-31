@@ -155,6 +155,64 @@ def fill(surface, basin=None, runoff=None, edges=None):
     return h.reshape(surface.shape)[1:-1, 1:-1]
 
 
+def grade_runways(d, h, x, y, dist=None):
+    """Cut and fill the platform after erosion. Coastal maps retain protected water edges."""
+    for name, u, v, length, degrees in d['airports']:
+        if (not isinstance(name,str) or not name or not all(type(a) in (float,int)
+                and np.isfinite(a) for a in (u,v,length,degrees)) or length<=0):
+            raise ValueError('Runway needs a name, a positive length and finite coordinates')
+        angle = np.radians(degrees)
+        s, c = np.sin(angle), np.cos(angle)
+        half = d['half_extent']/1000
+        if abs(u-half)+abs(c)*length/2>half or abs(v-half)+abs(s)*length/2>half:
+            raise ValueError("Runway outside the survey at "+name)
+        # Limit cut/fill work to the runway and its full transition margin.
+        km = d['step']/1000
+        def region(centre, direction):
+            reach = abs(direction)*length/2+.34+1.5*km
+            return slice(max(0,int((centre-reach)/km)),int((centre+reach)/km)+1)
+        rows, cols = region(v,s),region(u,c)
+        patch = h[rows,cols]
+        dx, dy = x[rows,cols]-u,y[rows,cols]-v
+        along = dx*c+dy*s
+        cross = dy*c-dx*s
+        radius = np.hypot(np.maximum(0, abs(along)-length/2-.04), np.maximum(0, abs(cross)-.05))
+        if not np.any(radius==0):
+            raise ValueError("Runway outside the survey at "+name)
+        level = np.median(patch[radius == 0])
+        if dist is None:
+            # Keep neighbouring interpolation nodes level under the shoulders.
+            radius = np.maximum(0, radius - 1.5*km)
+            patch += (level-patch)*(1-ease(radius/.23))
+        else:
+            patch += (level-patch)*(1-ease(radius/.23))*ease(dist[rows,cols]/.07)
+
+
+def check_runways(d, h, km, water=None):
+    """Check the finished survey. Route clearance and loaded aircraft checks remain separate."""
+    for name, u, v, length, degrees in d['airports']:
+        axis = np.array([np.cos(np.radians(degrees)), np.sin(np.radians(degrees))])
+        pts = sample([[u,v]-axis*length/2, [u,v]+axis*length/2], km/2)
+        if np.any(pts < 0) or np.any(pts > (len(h)-1)*km):
+            raise ValueError("Runway outside the survey at "+name)
+        if water is not None:
+            across = np.array([-axis[1], axis[0]])*.05
+            sweep = pts[:,None,:]+np.linspace(-across,across,1+int(np.ceil(.2/km)))
+            wet = nd.map_coordinates(water, np.moveaxis(sweep[..., ::-1],-1,0)/km, order=1)
+            if np.any(wet > -200):
+                raise ValueError("Flooded runway at "+name)
+        z = nd.map_coordinates(h, pts[:, ::-1].T/km, order=1)
+        if np.ptp(z) > .01:
+            raise ValueError("Uneven runway at "+name)
+        for sign in (-1, 1):
+            t = np.arange(0, 2001, 8)
+            approach = [u, v]+axis*sign*(length/2+t[:, None]/1000)
+            ground = nd.map_coordinates(h, approach[:, ::-1].T/km, order=1)
+            if np.any(ground > z[0]+t*np.tan(np.radians(3))+.01):
+                raise ValueError("Obstructed approach at "+name)
+        print(name, round(z[0], 2))
+
+
 def bake(folder, out):
     d = json.loads((folder/'design.json').read_text(encoding='utf8'))
     if 'geology' in d:
@@ -235,14 +293,7 @@ def bake(folder, out):
     for p in paths:
         h[tuple(p.T)] = water[tuple(p.T)]-1.2
 
-    for name, u, v, length, degrees in d['airports']:
-        angle = np.radians(degrees)
-        s, c = np.sin(angle), np.cos(angle)
-        along = (x-u)*c+(y-v)*s
-        cross = (y-v)*c-(x-u)*s
-        radius = np.hypot(np.maximum(0, abs(along)-length/2-.04), np.maximum(0, abs(cross)-.05))
-        level = np.median(h[radius == 0])
-        h += (level-h)*(1-ease(radius/.23))*ease(dist/.07)
+    grade_runways(d,h,x,y,dist)
 
     h = np.round(h, 2)
     water = np.round(water, 2)
@@ -264,19 +315,7 @@ def bake(folder, out):
     print('Range', h.min(), h.max(), 'dry km²', (~wet).sum()*km**2)
     for p in paths:
         assert np.all(np.diff(water[tuple(p.T)]) <= 0)
-    for name, u, v, length, degrees in d['airports']:
-        axis = np.array([np.cos(np.radians(degrees)), np.sin(np.radians(degrees))])
-        pts = sample([[u,v]-axis*length/2, [u,v]+axis*length/2], km/2)
-        z = nd.map_coordinates(h, pts[:, ::-1].T/km, order=1)
-        if np.ptp(z) > .01:
-            raise ValueError("Uneven runway at "+name)
-        for sign in (-1, 1):
-            t = np.arange(0, 2001, 8)
-            approach = [u, v]+axis*sign*(length/2+t[:, None]/1000)
-            ground = nd.map_coordinates(h, approach[:, ::-1].T/km, order=1)
-            if np.any(ground > z[0]+t*np.tan(np.radians(3))+.01):
-                raise ValueError("Obstructed approach at "+name)
-        print(name, round(z[0], 2))
+    check_runways(d,h,km)
     for kind in ('roads', 'local', 'tracks'):
         crossings = []
         maximum = 0

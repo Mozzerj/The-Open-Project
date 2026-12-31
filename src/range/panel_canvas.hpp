@@ -174,7 +174,7 @@ struct Meter : PanelCanvas {
     void update(const std::vector<std::string>& lines) {
         margin=width-1280;
         pixels.assign(width*900,0);
-        box(-margin,0,width,height,0x10191e,215);
+        box(-margin,0,width,std::min(height,int(lines.size())*22+16),0x10191e,215);
         int y=22;
         for(auto& line:lines) {
             text(12-margin,y,line,16,y==22 ? 0x97e5c3 : 0xf0f4f6);

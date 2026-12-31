@@ -16,6 +16,22 @@ inline void appendVehicleParts(const RigidAsset& asset,Emit emit,const Truck& v,
     auto f=v.body.pose;
     if(!(distant && draw("distant",f)) && !draw("body",f))
         throw std::runtime_error("Vehicle model requires a body mesh");
+    if(!asset.suspension.empty()) {
+        for(int i=0;i<v.spec().count;++i) {
+            auto& leg=asset.suspension[i];
+            auto pose=v.wheelFrame(i);
+            if(!leg.strut.empty()) {
+                auto strut=f.at(leg.mount);
+                // Compress along the body's vertical axis. The upper pivot
+                // stays fixed while the lower end follows the measured hub.
+                // A detached wheel must not pull the strut along with it.
+                if(!v.missing(3+i)) strut.y=strut.y+(pose.o-f.point(leg.hub))*leg.inverseDrop;
+                emit(leg.strut,strut);
+            }
+            emit(leg.wheel,pose);
+        }
+        return;
+    }
     draw("turret",f.at(resources.turret).turn(v.turretYaw));
     for(int i=0;i<v.spec().count;++i) {
         auto pose=v.wheelFrame(i);

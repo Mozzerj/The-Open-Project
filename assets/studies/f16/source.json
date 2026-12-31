@@ -1,5 +1,7 @@
 {
   "id": "flightstudy",
-  "version": "1",
-  "include": ["README.md"]
+  "version": "2",
+  "include": [
+    "README.md"
+  ]
 }

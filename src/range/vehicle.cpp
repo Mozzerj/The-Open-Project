@@ -495,7 +495,7 @@ struct RigidWorld {
                 transform.SetAxisX(j(f.x)); transform.SetAxisY(j(f.y)); transform.SetAxisZ(j(f.z));
                 RefConst<Shape> shape;
                 if(z.kind=="wheel") {
-                    shape=new CylinderShape(.5f*spec->width,spec->radius,.01f);
+                    shape=new CylinderShape(.5f*spec->width,spec->wheelRadius(part.root-3),.01f);
                     transform=transform*Mat44::sRotationZ(.5f*JPH_PI);
                 } else {
                     StaticCompoundShapeSettings block;
@@ -556,12 +556,12 @@ struct RigidWorld {
             return world.patches[tile].id==wheel.GetContactBodyID();
         }
         VehicleSpec const* spec{};
-        Road contact(const Wheel& wheel,float force) const {
+        Road contact(int i,const Wheel& wheel,float force) const {
             return Road::footprint({read(wheel.GetContactPosition()),read(wheel.GetContactLongitudinal()),
-                                    spec->patchLength(force,soft),spec->width,force,0,tickSeconds},soil);
+                                    spec->patchLength(force,soft,i),spec->width,force,0,tickSeconds},soil);
         }
-        Road road(const Wheel& wheel) const {
-            return onSoil(wheel) ? contact(wheel,load(wheel)) : world.firm;
+        Road road(int i,const Wheel& wheel) const {
+            return onSoil(wheel) ? contact(i,wheel,load(wheel)) : world.firm;
         }
         float load(const Wheel& wheel) const {
             float normal=wheel.GetSuspensionLambda()/(tickSeconds/collisionSteps);
@@ -615,7 +615,7 @@ struct RigidWorld {
             spec=&v.spec();
             grip.resize(spec->count);
             for(int i=0;i<spec->count;++i)
-                reach=std::max(reach,infantry::length(spec->mounts[i])+spec->suspensionMax+spec->width+spec->radius);
+                reach=std::max(reach,infantry::length(spec->mounts[i])+spec->suspensionMax+spec->width+spec->wheelRadius(i));
             for(int i=0;i<spec->modules;++i)
                 reach=std::max(reach,infantry::length(spec->shell[i].center)+infantry::length(spec->shell[i].half));
             rebuild(v);
@@ -651,10 +651,19 @@ struct RigidWorld {
             } else {
                 drive=new WheeledVehicleControllerSettings;
                 settings.mController=drive;
-                power(*drive);
-                drive->mDifferentials.resize((spec->count+1)/2);
+                if(spec->thrustN>0) {
+                    // Jolt requires a wheel speed reference even in neutral.
+                    // Keep one input with zero torque and no engaged gear.
+                    drive->mTransmission.mMode=ETransmissionMode::Manual;
+                    drive->mEngine.mMaxTorque=0;
+                    drive->mDifferentials.resize(1);
+                    drive->mDifferentials[0].mLeftWheel=0;
+                } else {
+                    power(*drive);
+                    drive->mDifferentials.resize((spec->count+1)/2);
+                }
             }
-            settings.mAntiRollBars.resize(v.spec().count/2);
+            if(!spec->thrustN) settings.mAntiRollBars.resize(v.spec().count/2);
             for(int i=0;i<v.spec().count;++i) {
                 WheelSettings* wheel;
                 if(belts) {
@@ -665,24 +674,25 @@ struct RigidWorld {
                     belts->mTracks[i%2].mWheels.push_back(i);
                 } else {
                     auto* tyre=new WheelSettingsWV;
-                    tyre->mInertia=.5f*spec->wheelKg*spec->radius*spec->radius;
+                    float radius=spec->wheelRadius(i);
+                    tyre->mInertia=.5f*spec->wheelKg*radius*radius;
                     tyre->mMaxSteerAngle=spec->authored ? spec->steering[i] : i<2 ? spec->maxSteer : i<4 ? spec->secondSteer : 0;
                     tyre->mMaxHandBrakeTorque=spec->authored ? spec->parkingTorque[i] : i<spec->count/2 ? 0 : spec->parking;
-                    tyre->mMaxBrakeTorque=spec->brake;
+                    tyre->mMaxBrakeTorque=spec->brakeTorque.empty()?spec->brake:spec->brakeTorque[i];
                     wheel=tyre;
                 }
                 wheel->mPosition=j(v.spec().mounts[i]);
-                wheel->mRadius=v.spec().radius;
+                wheel->mRadius=spec->wheelRadius(i);
                 wheel->mWidth=v.spec().width;
                 wheel->mSuspensionMinLength=spec->suspensionMin;
                 wheel->mSuspensionMaxLength=spec->suspensionMax;
                 // Size each spring for the package target sag at dry weight.
                 // Payload and COM changes then compress individual corners.
-                float mass=v.spec().dryKg/v.spec().count;
+                float mass=spec->springMass.empty()?spec->dryKg/spec->count:spec->springMass[i];
                 float stiffness=mass*9.81f/spec->sag;
                 wheel->mSuspensionSpring={ESpringMode::StiffnessAndDamping,stiffness,spec->damping*std::sqrt(stiffness*mass)};
                 settings.mWheels.push_back(wheel);
-                if(i%2==0) {
+                if(i%2==0 && !spec->thrustN) {
                     if(belts) {
                         auto& bar=settings.mAntiRollBars[i/2];
                         bar.mLeftWheel=i;
@@ -713,7 +723,7 @@ struct RigidWorld {
             else wheels=static_cast<WheeledVehicleController*>(suspension->GetController());
             suspension->SetCombineFriction([this](uint i,float& x,float& y,const Body&,const SubShapeID&) {
                 auto wheel=suspension->GetWheel(i);
-                float scale=grip[i]*road(*wheel).grip;
+                float scale=grip[i]*road(i,*wheel).grip;
                 // A broken belt still supports weight but cannot transmit drive.
                 x*=scale*belt[i%2];
                 y*=scale;
@@ -796,15 +806,12 @@ struct RigidWorld {
             if(!chassis->IsActive() && !v.running && r.speed<.05f)return;
             system.GetBodyInterface().AddForceAndTorque(chassis->GetID(),j(loads.force),j(loads.moment));
         }
-        void input(Truck& v,DriveInput in) {
-            in.camera=false; // controls() handles the view. It cannot wake the chassis.
-            tester->terrain=world.terrainSource;
-            tester->previous=v.wheels;
-            split(v);
-            weigh(v);
-            // In neutral an idling engine cannot apply torque. Fuel, battery
-            // and temperature still advance through consume() every tick.
-            bool idle=v.park && v.running && !v.direction && v.rpm==spec->idleRpm;
+        float propel(Truck& v,const DriveInput& in) {
+            if(spec->thrustN>0) {
+                float power=v.running?saturate(in.throttle)*v.driveOutput():0;
+                v.rpm=v.running?std::lerp(spec->idleRpm,spec->maxRpm,power):0;
+                return power;
+            }
             auto& engine=tracks ? tracks->GetEngine() : wheels->GetEngine();
             auto& gearbox=tracks ? tracks->GetTransmission() : wheels->GetTransmission();
             // Bias towards the slower wheels progressively, avoiding a near
@@ -849,6 +856,18 @@ struct RigidWorld {
                 gearbox.Set(gearbox.GetCurrentGear()-1,1.f);
                 stalled=0;
             }
+            return pedal;
+        }
+        void input(Truck& v,DriveInput in) {
+            in.camera=false; // controls() handles the view. It cannot wake the chassis.
+            tester->terrain=world.terrainSource;
+            tester->previous=v.wheels;
+            split(v);
+            weigh(v);
+            // In neutral an idling engine cannot apply torque. Fuel, battery
+            // and temperature still advance through consume() every tick.
+            bool idle=v.park && v.running && !v.direction && v.rpm==spec->idleRpm;
+            float pedal=propel(v,in);
             v.steerStep(in.steer*v.function(spec->damage.steering));
             in.brake*=v.function(spec->damage.brakes);
             soft=v.soft;
@@ -858,15 +877,18 @@ struct RigidWorld {
                 auto& wheel=*suspension->GetWheel(i);
                 if(wheel.HasContact()) {
                     float force=load(wheel);
-                    auto surface=onSoil(wheel) ? contact(wheel,force) : world.firm;
+                    auto surface=onSoil(wheel) ? contact(i,wheel,force) : world.firm;
                     resistance+=surface.resistance*force/(kg*9.81f);
                 }
             }
+            // Force acts through the mass centre. Wheel braking acts at the
+            // actual contacts, so spring compression and pitch emerge together.
+            if(spec->thrustN>0 && pedal>0) chassis->AddForce(j(v.body.pose.z*(spec->thrustN*pedal)));
             float brake=v.park || in.handbrake ? 1.f : saturate(in.brake);
             if(tracks) {
                 // Jolt requires non-zero ratios. Ground coupling owns drive loss.
                 tracks->SetDriverInput(pedal,1-.9f*std::max(-v.steer,0.f),1-.9f*std::max(v.steer,0.f),brake);
-            } else wheels->SetDriverInput(pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
+            } else wheels->SetDriverInput(spec->thrustN>0?0:pedal,v.steer,saturate(in.brake),(v.park || in.handbrake) ? 1.f : 0.f);
             // Let Jolt settle a parked neutral chassis. An engaged drivetrain,
             // a control change or a physical disturbance must still wake it.
             if((v.running && !idle) || in!=DriveInput{} || v.speed()>.05f)
@@ -919,7 +941,7 @@ struct RigidWorld {
             if(spec->aircraft)return;
             auto& engine=tracks ? tracks->GetEngine() : wheels->GetEngine();
             auto& gearbox=tracks ? tracks->GetTransmission() : wheels->GetTransmission();
-            v.rpm=v.running ? engine.GetCurrentRPM() : 0;
+            if(!spec->thrustN) v.rpm=v.running ? engine.GetCurrentRPM() : 0;
             v.gear=gearbox.GetCurrentGear();
             if(workStats.wheels.size()<v.wheels.size()) workStats.wheels.resize(v.wheels.size());
             workStats.wheelCount=spec->count;
@@ -933,11 +955,11 @@ struct RigidWorld {
                     bool ground=onSoil(*wheel);
                     auto n=ground ? soil->sample(at) : SoilNode{};
                     float force=load(*wheel);
-                    float patch=spec->patchLength(force,soft);
+                    float patch=spec->patchLength(force,soft,i);
                     Vec forward=read(wheel->GetContactLongitudinal());
                     auto surface=ground ? Road::footprint({at,forward,patch,spec->width,force,0,tickSeconds},soil) : world.firm;
                     auto relative=chassis->GetPointVelocity(wheel->GetContactPosition())-wheel->GetContactPointVelocity();
-                    float slip=std::abs(wheel->GetAngularVelocity()*spec->radius-relative.Dot(wheel->GetContactLongitudinal()));
+                    float slip=std::abs(wheel->GetAngularVelocity()*spec->wheelRadius(i)-relative.Dot(wheel->GetContactLongitudinal()));
                     if(tracks) lateral=relative.Dot(wheel->GetContactLateral());
                     sample={force,surface.grip*grip[i],surface.resistance,.001f*force/(patch*spec->width),
                             patch,slip,at.x,at.z,n.depth,n.packing,n.churn,ground ? int(soil->area.material(at.x,at.z)) : 0};
@@ -1154,7 +1176,9 @@ static void controls(const World& w,Truck& v,DriveInput& in) {
         return;
     }
     // A sustained opposite pedal first stops the vehicle, then changes direction.
-    if(in.reverse || in.throttle>0) {
+    if(v.spec().thrustN>0) {
+        if(in.reverse) { in.throttle=0; in.brake=1; }
+    } else if(in.reverse || in.throttle>0) {
         int requested=in.reverse ? -1 : 1;
         if(in.reverse && in.throttle>0) { in.brake=1; in.throttle=0; v.reversing=0; }
         else if(requested!=v.direction) {
@@ -1174,7 +1198,7 @@ static void controls(const World& w,Truck& v,DriveInput& in) {
     } else v.reversing=0;
     if(auto throttle=v.spec().curve(sim::drive); throttle && in.throttle>0)in.throttle=(*throttle)(in.throttle);
     if(in.ignition) { if(v.running) v.running=false; else v.startEngine(); }
-    if(v.speed()<.6f) {
+    if(!v.spec().thrustN && v.speed()<.6f) {
         if(in.shift) v.direction=v.direction==-1 ? 1 : v.direction-1;
         if(in.range) v.low=!v.low;
         if(in.lock && v.spec().locking) v.locked=!v.locked;

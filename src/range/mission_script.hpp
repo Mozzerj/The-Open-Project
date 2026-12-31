@@ -25,7 +25,7 @@ struct MissionProgram {
     std::string name,source;
     std::map<std::string,std::string,std::less<>> modules;
     int version{},saveSeconds=30;
-    bool campaign{};
+    bool campaign{},observer{};
 };
 struct VehiclePhysics;
 struct AirState;
@@ -79,6 +79,7 @@ struct MissionScript {
     ~MissionScript();
     MissionScript(MissionScript&&) noexcept;
     MissionScript& operator=(MissionScript&&) noexcept;
+    const PresentationInput* view() const;
     void advance(const MissionProgram&,MissionInput);
     bool operator==(const MissionScript& other) const {
         return drivers==other.drivers && seats==other.seats && routes==other.routes && commands==other.commands && objective==other.objective && snapshot==other.snapshot;

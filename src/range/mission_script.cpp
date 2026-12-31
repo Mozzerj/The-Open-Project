@@ -146,6 +146,12 @@ constexpr char bootstrap[]=R"JS(
       return sense(id,6,action,fn(sense(id,3)));
     },
     selectPerception(id,profile) { return sense(id,2,profile); },
+    vehicleMotion(placement, wheel=0) {
+      if(!Number.isSafeInteger(placement) || placement<0 || placement>63 ||
+         !Number.isSafeInteger(wheel) || wheel<0 || wheel>255)
+        throw TypeError("Expected a placement and wheel index");
+      return Object.freeze(inspect(placement,wheel,true));
+    },
     vehicleService(host) {
       if(!Number.isSafeInteger(host) || host<1 || host>2147483647)
         throw TypeError("Expected vehicle host");
@@ -398,6 +404,8 @@ struct MissionScript::Engine {
     }
     std::vector<AirCommand>* pending{};
     PresentationInput* presentation{};
+    // A local spectator may direct the view, never supply vehicle pedals.
+    PresentationInput observer;
     MissionScript* orders{};
     // Direct controls are scoped to the local presentation host. Never let
     // the slot index select an out-of-range vehicle or bypass crew priority.
@@ -479,6 +487,26 @@ struct MissionScript::Engine {
     static JSValue inspect(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
         auto* vm=static_cast<Engine*>(JS_GetContextOpaque(ctx));
         int32_t host{};
+        if(argc==3 && vm->fleet && vm->presentation==&vm->observer) {
+            int32_t index{},leg{};
+            if(JS_ToInt32(ctx,&index,argv[0])<0 || index<0 || size_t(index)>=vm->fleet->size())
+                return JS_ThrowRangeError(ctx,"Unknown observation placement");
+            auto& v=index ? vm->fleet->others[index-1] : vm->fleet->truck;
+            if(JS_ToInt32(ctx,&leg,argv[1])<0 || leg<0 || size_t(leg)>=v.wheels.size())
+                return JS_ThrowRangeError(ctx,"Unknown observation wheel");
+            auto result=JS_NewObjectProto(ctx,JS_NULL);
+            if(JS_IsException(result)) return result;
+            auto number=[&](const char* key,float f){JS_SetPropertyStr(ctx,result,key,JS_NewFloat64(ctx,f));};
+            auto& frame=v.body.pose;
+            number("x",frame.o.x); number("y",frame.o.y); number("z",frame.o.z);
+            number("forwardX",frame.z.x); number("forwardZ",frame.z.z);
+            number("pitch",std::asin(std::clamp(frame.z.y,-1.f,1.f)));
+            number("speed",infantry::dot(frame.z,v.body.velocity));
+            number("leg",v.wheels[leg].travel);
+            JS_SetPropertyStr(ctx,result,"contact",JS_NewBool(ctx,v.wheels[leg].contact));
+            JS_SetPropertyStr(ctx,result,"crewed",JS_NewBool(ctx,v.driving.owner!=0));
+            return result;
+        }
         if(!vm->fleet || (argc!=1 && argc!=2) || JS_ToInt32(ctx,&host,argv[0])<0)
             return JS_ThrowTypeError(ctx,"Vehicle query outside mission update");
         auto v=vm->fleet->find(host);
@@ -564,6 +592,9 @@ struct MissionScript::Engine {
             throw std::runtime_error(program.name+" - use synchronous mission callbacks");
     }
 };
+const PresentationInput* MissionScript::view() const {
+    return engine && engine->observer.cameraChanged ? &engine->observer : nullptr;
+}
 MissionScript::MissionScript()=default;
 MissionScript::~MissionScript()=default;
 MissionScript::MissionScript(MissionScript&&) noexcept=default;
@@ -584,7 +615,7 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
                     JS_NewFloat64(ctx,in.friendlyScore),JS_NewFloat64(ctx,in.hostileScore)};
     changedRoutes=false; vm.orders=this; vm.fleet=in.fleet;
     vm.knowledge=in.senses;vm.topology=in.topology;
-    vm.presentation=in.presentation;
+    vm.presentation=program.observer ? &vm.observer : in.presentation;
     pendingAir.clear();
     vm.optics={assets().emitters.air.enabled?in.air:nullptr,in.weather,in.environmentTick}; vm.pending=&pendingAir;
     Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,8,args)};

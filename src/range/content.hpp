@@ -201,7 +201,7 @@ inline void compileDamage(const Record& r,const Assembly& graph,VehicleSpec& s,b
         z.capacity=number(k+"resource",0);
         z.loss=number(k+"loss",0);
         z.heat=number(k+"heat",0);
-        if(wheel) z.half={s.width*.5f,s.radius,s.radius};
+        if(wheel) z.half={s.width*.5f,s.wheelRadius(slot-3),s.wheelRadius(slot-3)};
         if(z.strength) check(z.mass>0 && z.half.x>0,r.id+" breakable part needs mass and volume "+p.id);
         if(z.mass) detachable+=z.mass*(door?2:1);
         if(door) {
@@ -264,7 +264,11 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
         return v=="true";
     };
     const bool flying=r.get("motion","ground")=="rotorcraft";
-    check(flying || r.get("motion","ground")=="ground",r.id+" unknown motion provider");
+    const bool thrust=r.get("motion")=="thrust";
+    check(flying || thrust || r.get("motion","ground")=="ground",r.id+" unknown motion provider");
+    auto rig=r.get("model_rig");
+    check(rig.empty() || (rig=="wheeled" && !flying && !r.get("model").empty()),r.id+" invalid model rig");
+    if(assets) assets->wheeledRig=rig=="wheeled";
     s.locking=toggle("locking",true);
     s.inflation=toggle("inflation",true);
     s.speedAssist=toggle("speed_assist",true);
@@ -317,6 +321,13 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     s.steering.resize(s.count);
     s.parkingTorque.resize(s.count);
     s.driveWeights.resize((s.count+1)/2);
+    if(thrust) {
+        s.dryCentre={float(r.number("centre_x",-s.halfWidth,s.halfWidth)),float(r.number("centre_y",-4,4)),
+                     float(r.number("centre_z",-s.halfLength,s.halfLength))};
+        s.radii.resize(s.count);
+        s.brakeTorque.resize(s.count);
+        s.springMass.resize(s.count);
+    }
     if(assets) assets->wheels.resize(s.count);
     check(s.capacity>=(walkable?2:1),r.id+" invalid seat count");
     s.seats.resize(s.capacity);
@@ -328,7 +339,26 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
     std::set<int> seats,boxes,doors,wheels;
     for(auto& p:graph.parts) {
         std::string key="part."+p.id+".";
-        if(p.type=="axle") {
+        if(thrust && p.type=="engine") {
+            check(!s.thrustN,r.id+" expected one thrust engine");
+            s.thrustN=float(r.number(key+"thrust_n",1,1000000));
+            s.idleRpm=p.idle; s.maxRpm=p.maximum;
+            s.ambientC=p.cold; s.operatingC=p.hot; s.thermalSeconds=p.seconds;
+            s.idleLph=p.idleBurn; s.loadedLph=p.burn;
+            s.fuelLitres=graph.parts.at(p.input).litres;
+            if(p.starter>=0) {
+                auto& battery=graph.parts.at(p.starter);
+                s.capacityAh=battery.capacityAh; s.initialAh=battery.initialAh;
+                s.startAh=battery.startAh; s.chargeA=battery.chargeA;
+            }
+        } else if(p.type=="landing_gear") {
+            ++axles;
+            s.width=float(r.number(key+"width_m",.05,1.5));
+            s.wheelKg=float(r.number(key+"wheel_kg",1,1000));
+            s.pressure=s.reduced=float(r.number(key+"pressure_kpa",10,2000));
+            s.parking=float(r.number(key+"parking_nm",0,100000));
+        } else if(p.type=="axle") {
+            check(!thrust,r.id+" thrust propulsion needs free-rolling landing gear");
             ++axles;
             auto value=[&](const char* field,double lo,double hi){return float(r.number(key+field,lo,hi));};
             s.radius=value("radius_m",.1,1.5);
@@ -373,6 +403,13 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
             int i=r.integer(key+"slot",0,s.count-1);
             check(wheels.insert(i).second,r.id+" duplicate wheel slot");
             s.mounts[i]=vector3(p.centre);
+            if(!rig.empty()) check(!p.mesh.empty(),r.id+" missing wheel mesh "+p.id);
+            if(thrust) {
+                s.radii[i]=float(r.number(key+"radius_m",.1,1.5));
+                s.brakeTorque[i]=float(r.number(key+"brake_nm",0,100000));
+                s.springMass[i]=float(r.number(key+"spring_mass_kg",1,100000));
+            } else check(!r.values.contains(key+"radius_m") && !r.values.contains(key+"brake_nm") &&
+                         !r.values.contains(key+"spring_mass_kg"),r.id+" per-leg tuning requires landing gear");
             if(assets) assets->wheels[i]=p.mesh;
         } else if(p.type=="seat") {
             int i=r.integer(key+"slot",0,s.capacity-1);
@@ -405,6 +442,10 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
         s.steering[i]=r.values.contains(key+"steer_rad") ? float(r.number(key+"steer_rad",0,1.5)) :
                       (i<2?s.maxSteer:i<4?s.secondSteer:0);
         s.parkingTorque[i]=toggle(key+"parking",i>=s.count/2)?s.parking:0;
+        if(thrust) {
+            check(!r.values.contains(key+"drive_weight"),r.id+" landing gear cannot drive");
+            continue;
+        }
         if(i%2) check(!r.values.contains(key+"drive_weight"),r.id+" set drive weight on the first wheel of each pair");
         else {
             auto weight=r.values.contains(key+"drive_weight") ? float(r.number(key+"drive_weight",0,100)) : 1.f;
@@ -421,12 +462,20 @@ inline VehicleSpec vehicle(const Record& r,bool walkable,SessionAssets* assets=n
                 check(std::abs(s.mounts[k].z-a.z)>.01f,r.id+" duplicated track support");
         }
     }
-    check(flying || total>0,r.id+" requires a driven axle");
-    for(auto& weight:s.driveWeights) weight/=total;
+    if(thrust) {
+        check(s.thrustN>0,r.id+" requires a thrust engine");
+        s.radius=*std::max_element(s.radii.begin(),s.radii.end());
+        s.brake=*std::max_element(s.brakeTorque.begin(),s.brakeTorque.end());
+        check(s.brake>0,r.id+" needs at least one braked wheel");
+    } else {
+        check(flying || total>0,r.id+" requires a driven axle");
+        for(auto& weight:s.driveWeights) weight/=total;
+    }
     s.modules=int(boxes.size());
     check(axles==(flying?0:1) && int(wheels.size())==s.count && int(seats.size())==s.capacity && s.modules && *boxes.rbegin()==s.modules-1 &&
           (!walkable || doors.size()==4),r.id+" incomplete running gear, seat, panel or hull slots");
     compileDamage(r,graph,s);
+    if(thrust) s.damage.drive=1;
     if(flying){
         auto a=std::make_shared<Rotorcraft>();
         auto value=[&](const char* key,float low,float high){return float(r.number(std::string("flight.")+key,low,high));};
@@ -1085,6 +1134,10 @@ inline std::shared_ptr<const MissionProgram> readProgram(const Catalog& c,const 
     if(!mission.get("script").empty()) {
         auto program=std::make_shared<MissionProgram>();
         program->name=id;
+        program->observer=mission.values.contains("observer") && flag(mission,"observer");
+        check(!program->observer || (mission.get("campaign_slots")!="true" && mission.get("network_slots").empty()),
+              id+" scripted observation is local and cannot save");
+        check(!program->observer || !mission.values.contains("progress_version"),id+" observers cannot store progress");
         if(mission.values.contains("progress_version"))
             program->version=mission.integer("progress_version",0,1000000);
         if(mission.values.contains("save_seconds"))
@@ -1274,6 +1327,7 @@ struct Mission {
         if(mission.values.contains("noclip_max_multiplier"))
             flightMultiplier=float(mission.number("noclip_max_multiplier",1,5000));
         script=readProgram(c,mission);
+        check(script || mission.get("observer","false")=="false",id+" scripted observation needs a mission script");
         if(mission.values.contains("campaign_slots")) campaignSlots=flag(mission,"campaign_slots");
         if(mission.values.contains("campaign_seconds")) campaign.seconds=mission.integer("campaign_seconds",1,86400);
         if(mission.values.contains("campaign_offline_environment"))
@@ -1705,7 +1759,7 @@ struct Mission {
             auto& art=fleet.empty()?paths:paths.fleet.emplace_back();
             auto spec=std::make_shared<VehicleSpec>(vehicle(v,v.get("entry")=="walk",&art,&mission));
             kernels.vehicle(*spec,v.id,field=="vehicle"?"primary":field.substr(8,field.size()-19));
-            check(!spec->aircraft || (!campaignSlots && mission.get("network_slots").empty()),
+            check((!spec->aircraft && !spec->thrustN) || (!campaignSlots && mission.get("network_slots").empty()),
                   id+" aircraft currently require local, non-campaign missions");
             if(!policy.empty()) spec->damage.mode=policy=="disabled" ? DamageMode::disabled :
                 policy=="threshold" ? DamageMode::threshold : DamageMode::components;

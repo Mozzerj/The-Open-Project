@@ -88,6 +88,12 @@ struct VehicleSpec {
     float reverse=2.9f,downshift=.2f,upshift=.6f;
     std::vector<float> steering,parkingTorque;
     std::vector<float> driveWeights;
+    // A thrust-driven chassis rolls on unpowered wheels. Content may
+    // specify independent leg sizes, brakes and design loads in kilograms.
+    float thrustN{};
+    Vec dryCentre{};
+    std::vector<float> radii,brakeTorque,springMass;
+    float wheelRadius(int i) const {return radii.empty()?radius:radii[i];}
     float capacityAh{},initialAh{},startAh{},chargeA{};
     float suspensionMin=.16f,suspensionMax=.51f,sag=.115f,damping=1.5f,maxSteer=.56f;
     float aisleHalf=.955f,aisleRear=-1.4f,aisleFront=1.65f;
@@ -119,11 +125,11 @@ struct VehicleSpec {
     float trackPitch{};
     std::optional<Vec> hitch,drawbar;
     float swing=1.22f;
-    float patchLength(float load,bool soft) const {
+    float patchLength(float load,bool soft,int i=0) const {
         if(trackPitch>0) return trackPitch;
-        float reference=dryKg*9.81f/count;
+        float reference=springMass.empty()?dryKg*9.81f/count:springMass[i]*9.81f;
         float area=std::sqrt(reference*std::max(0.f,load))/(1000*(soft ? reduced : pressure));
-        return std::clamp(area/width,.18f*radius,.95f*radius);
+        return std::clamp(area/width,.18f*wheelRadius(i),.95f*wheelRadius(i));
     }
     bool locking=true,inflation=true,speedAssist=true;
     std::vector<Vec> mounts{{.81f,-.08f,1.42f},{-.81f,-.08f,1.42f},{.81f,-.08f,-1.42f},{-.81f,-.08f,-1.42f}};
@@ -402,7 +408,8 @@ struct Truck {
         occupants.resize(spec().capacity);
         loads.resize(spec().capacity);
         weigh(loads,0);
-        for(int i=0;i<spec().count;++i) wheels[i].pose=body.pose.at(spec().mounts[i]-Vec{0,.395f,0});
+        float length=spec().thrustN>0?spec().suspensionMax-spec().sag:.395f;
+        for(int i=0;i<spec().count;++i) wheels[i].pose=body.pose.at(spec().mounts[i]-Vec{0,length,0});
     }
     bool operator==(const Truck&) const = default;
     int seat(int host) const {
@@ -425,6 +432,7 @@ struct Truck {
         auto* a=spec().aircraft.get();
         float fuelKg=float(fuel)*(a?a->density:.83f);
         mass=spec().dryKg+fuelKg+freight+walking;
+        if(spec().thrustN>0)moment=moment+spec().dryCentre*spec().dryKg;
         moment=moment+(a?a->cargo*freight+a->tank*fuelKg:Vec{0,.55f*freight,-1.55f*freight-fuelKg});
         for(int i=0;i<spec().capacity;++i) {
             mass+=loads[i];
@@ -463,7 +471,7 @@ struct Truck {
         if(spec().walkable) for(int i=0;i<int(panels.size());++i) {
             if(!missing(panelSlot(i))) test(panelBox(i),spec().hinges[i%panelsPerSide].half,sections.empty()?0:panelSlot(i));
         }
-        for(int i=0;i<spec().count;++i) if(!missing(3+i)) test(wheels[i].pose,{spec().width*.5f,spec().radius,spec().radius},3+i);
+        for(int i=0;i<spec().count;++i) if(!missing(3+i)) test(wheels[i].pose,{spec().width*.5f,spec().wheelRadius(i),spec().wheelRadius(i)},3+i);
         for(int i=panelSlot(spec().walkable?8:0);i<int(sections.size());++i) {
             const auto& z=spec().damage.zones[i];
             if(z.half.x && !missing(i)) test(body.pose.at(z.centre),z.half,i);

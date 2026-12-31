@@ -1,0 +1,22 @@
+{
+  "id": "brakes",
+  "preset": "core.island",
+  "name": "F-16C / Taxi and brake check",
+  "world": "flighttest.apron",
+  "mode_name": "Flight Test",
+  "mode_description": "Observe aircraft handling tests",
+  "observer": true,
+  "actors": true,
+  "roster": "flighttest.crew",
+  "casualty": false,
+  "campaign_slots": false,
+  "network_slots": "",
+  "network_roster": "",
+  "spawn_x": 9864,
+  "spawn_z": 5103,
+  "heading_rad": -1.48,
+  "hour": 10,
+  "hours_per_second": 0,
+  "environment": "flighttest.calm",
+  "script": "flighttest.trial"
+}

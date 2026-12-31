@@ -10,12 +10,11 @@ Phase 15 · 26 December 2026 · Planning complete. M01–M04 closed by the owner
 
 The [master](MASTER_DESIGN.md) defines the intended game. This document sets the order of delivery and the evidence required to move on. The owner accepted the Phase 14 recommendations. The audited implementation is the starting point. No milestone earns a pass from an empty file, a design decision or a historical benchmark.
 
-## Proposed flight test
+## Flight Test
 
-[FW01 · AI fixed-wing test](architecture/FW01.md) records the planned F-16
-sortie and acceptance checks under M08. The first review would cover the
-placeholder layout and rolling brake test. Implementation awaits agreement.
-No change to milestone order or closure.
+[FW01](architecture/FW01.md) sits under M08. The [ground check](results/fw01.md)
+is ready for review on Fjell. Takeoff, gear, the valley circuit, touch and go
+and staged surface loss remain planned. No change to milestone order or closure.
 
 ## What constitutes the finished game
 

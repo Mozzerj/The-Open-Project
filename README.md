@@ -4,6 +4,10 @@ A C++20 military sandbox in early development. Explore Meridia in Free Roam, bui
 
 [Content standard](docs/CONTENT_STANDARD.md) · [Current review](docs/architecture/REVIEW_2026_12_30.md) · [Progress](docs/PROGRESS.md) · [Performance](docs/PERFORMANCE.md) · [File index](docs/FILES.md) · [Roadmap](docs/ROADMAP.md) · [Master design](docs/MASTER_DESIGN.md) · [Open tasks](docs/TODO.md)
 
+**Play → Flight Test → Fjell** starts the [AI taxi and brake check](docs/results/fw01.md).
+Watch the F-16C approach the orange posts, brake and settle. Use the reset action
+(default F9) to repeat it. This first test ends on the ground.
+
 ## Creating content
 
 Official assets are working examples of the [public format](docs/CONTENT_STANDARD.md).

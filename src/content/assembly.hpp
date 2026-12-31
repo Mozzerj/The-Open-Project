@@ -69,7 +69,10 @@ struct Assembly {
                 source="tank";
                 p.idle=value("idle_rpm",1,100000);
                 p.maximum=value("max_rpm",p.idle+1,200000);
-                p.torque=value("torque_nm",1,1000000);
+                if(n.values.contains("thrust_n")) {
+                    check(!n.values.contains("torque_nm") && record.get("motion")=="thrust",n.id+" expects thrust propulsion only");
+                    value("thrust_n",1,1000000);
+                } else p.torque=value("torque_nm",1,1000000);
                 p.idleBurn=value("idle_lph",0,100000);
                 p.burn=value("loaded_lph",p.idleBurn,100000);
                 p.cold=value("ambient_c",-80,80);
@@ -79,13 +82,15 @@ struct Assembly {
                 source="engine";
                 p.ratio=value("ratio",.01,1000);
             } else if(p.type=="rotor" || p.type=="axle") source="transmission";
-            else if(p.type=="wheel") source="axle";
+            else if(p.type=="wheel") source=record.get("motion")=="thrust" ? "landing_gear" : "axle";
+            else if(p.type=="landing_gear") check(record.get("motion")=="thrust",n.id+" requires thrust propulsion");
             else check(p.type=="section" || p.type=="surface" || p.type=="rack" || p.type=="cooling" ||
                        p.type=="steering" || p.type=="brakes" || p.type=="ammunition" || p.type=="door" || p.type=="seat" || p.type=="box",n.id+" unsupported component "+p.type);
             static const std::map<std::string,std::set<std::string>> fields{
-                {"tank",{"litres"}},{"battery",{"capacity_ah","charge_ah","start_ah","charge_a"}},{"engine",{"starter","idle_rpm","max_rpm","torque_nm","idle_lph","loaded_lph","ambient_c","operating_c","thermal_seconds"}},
+                {"tank",{"litres"}},{"battery",{"capacity_ah","charge_ah","start_ah","charge_a"}},{"engine",{"starter","idle_rpm","max_rpm","torque_nm","thrust_n","idle_lph","loaded_lph","ambient_c","operating_c","thermal_seconds"}},
                 {"axle",{"radius_m","width_m","track_pitch_m","wheel_kg","pressure_kpa","reduced_kpa","brake_nm","parking_nm","second_steer_rad","low_ratio"}},
-                {"wheel",{"steer_rad","parking","drive_weight"}},
+                {"landing_gear",{"width_m","wheel_kg","pressure_kpa","parking_nm"}},
+                {"wheel",{"steer_rad","parking","drive_weight","radius_m","brake_nm","spring_mass_kg"}},
                 {"transmission",{"ratio","forward","reverse","downshift","upshift"}},{"seat",{"role","facing_rad"}},{"door",{"angle_rad"}},{"box",{"damage","colour","target"}}};
             static const std::set<std::string> common{"type","input","parent","mass_kg","slot","mesh","x","y","z","hx","hy","hz",
                 "impact","exposure","armour","resistance","strength","ignition","resource","loss","heat","spread"};

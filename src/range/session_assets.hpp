@@ -80,6 +80,7 @@ struct SessionAssets {
     std::array<std::string,4> panels{"upper","step","hatch","visor"};
     std::vector<std::string> seats;
     std::vector<std::string> wheels;
+    bool wheeledRig=false;
     Vec turret{0,1.18f,.78f};
     struct Block { float x,y,z,w,h,d; unsigned colour; };
     std::vector<Block> blocks;
