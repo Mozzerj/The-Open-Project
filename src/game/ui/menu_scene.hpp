@@ -134,7 +134,7 @@ struct Scene {
         state=std::make_unique<RangeState>(nullptr,world.casualty);
         state->initialise(world);
         state->cameraHost.emplace().vehicles.resize(state->vehicles.size());
-        state->script.advance(*world.script,state->scriptInput());
+        state->script.advance(*world.script,state->scriptInput(&world));
         state->scriptReady=true;
         content::check(state->cameraHost->cameraChanged,"Call mission.camera on start");
         if(!state->script.seats.empty()) {

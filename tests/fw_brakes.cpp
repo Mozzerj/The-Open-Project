@@ -134,6 +134,33 @@ void gearCycle(World& world) {
     for(int i=0;i<300;++i)step(false);
     require(contact()==3 && std::abs(v.body.pose.o.y-1.92f)<.04f,"Extended gear failed to support chassis");
 }
+// A cell that was far below the fuselage must become solid on descent
+// even if neither the aircraft nor the camera crosses a tile boundary.
+void streamedDescent(bool raised) {
+    Landmarks scenery;
+    if(raised) scenery.add({{{623,0,15},{657,26,49}},Form::hangar,0});
+    World world(Terrain{flat,1024,nullptr,0,0,true,&scenery});
+    world.roadMesh={{{{-1,0,-1},{-1,0,1},{1,0,1}}}}; // Pinned origin, well outside the test.
+    auto spec=std::make_shared<VehicleSpec>(fixture());
+    auto wing=std::make_shared<FixedWing>();
+    wing->gearSeconds=.5f;
+    wing->legs.resize(3);
+    spec->wing=wing;
+    VehiclePhysics fleet;
+    fleet.enabled=true;
+    auto& v=fleet.truck;
+    v=Truck(VehicleType::direct,{640,160,32},spec);
+    v.flight.retraction=1;
+    float floor=raised?26.f:0.f;
+    bool near=false;
+    for(int tick=0;tick<900;++tick) {
+        fleet.step(world,{.parking=!tick,.gearUp=true},{});
+        require(v.body.pose.o.y>floor-.1f,"Missed terrain or roof after high flight");
+        near|=v.body.pose.o.y<floor+2;
+    }
+    require(near,"Descent did not exercise streamed collision");
+}
+
 }
 
 int main() {
@@ -165,4 +192,6 @@ int main() {
     fleet.step(world,{.throttle=1},{});
     require(!v.running && v.rpm==0 && workStats.throttle==0,"Thrust persisted after engine loss");
     gearCycle(world);
+    streamedDescent(false);
+    streamedDescent(true);
 }

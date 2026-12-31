@@ -192,7 +192,10 @@ struct RigidWorld {
     // The detailed sector stays pinned with its mutable soil. Outside it,
     // retain 64 m collision patches under every vehicle, including parked ones.
     using Cell=std::pair<int,int>;
-    std::map<Cell,BodyID> groundCells;
+    // An invalid ID normally means an empty cell. A finite top marks
+    // solid triangles whose Jolt shape was deferred during high flight.
+    struct GroundCell { BodyID id; float top=-std::numeric_limits<float>::infinity(); };
+    std::map<Cell,GroundCell> groundCells;
     std::map<Cell,Patch> rolling;
     Scratch<Cell> nearCells;
     // Stream the same 8 m, 10 cm heightfields used along the authored track.
@@ -273,6 +276,23 @@ struct RigidWorld {
         bool procedural=(surface.surveyBed && surface.surveyBed->pagedBed) || rocks || (surface.landmarks && surface.landmarks->stream);
         bool fine=surface.soil && surface.soil->regional();
         if(fine) activity(surface,fleet);
+        // The lowest possible point of any airframe, through the next
+        // physics step, including arbitrary rotation and 32 m of reserve.
+        // Ground users, extended gear and loose parts need full collision.
+        float floor=std::numeric_limits<float>::infinity();
+        for(size_t i=0;i<fleet.size();++i) {
+            const auto& v=fleet.at(i);
+            if(fine || !v.spec().wing || v.flight.retraction<1 || !v.loose.empty() ||
+               v.tow>=0 || v.service.line.point>=0) {
+                floor=-std::numeric_limits<float>::infinity();
+                break;
+            }
+            auto* body=rigs[i]->chassis;
+            const auto box=body->GetShape()->GetLocalBounds();
+            float radius=box.GetCenter().Length()+box.GetExtent().Length();
+            float travel=body->GetMotionProperties()->GetMaxLinearVelocity()*tickSeconds;
+            floor=std::min(floor,body->GetCenterOfMassPosition().GetY()-radius-travel-32);
+        }
         auto& required=nearCells.beginUse();
         for(size_t i=0;i<fleet.size();++i) {
             Vec p=fleet.at(i).body.pose.o;
@@ -288,14 +308,16 @@ struct RigidWorld {
         required.erase(std::unique(required.begin(),required.end()),required.end());
         for(auto it=groundCells.begin();it!=groundCells.end();) {
             if(std::binary_search(required.begin(),required.end(),it->first)) { ++it; continue; }
-            if(!it->second.IsInvalid()) {
-                api.RemoveBody(it->second);
-                api.DestroyBody(it->second);
+            if(!it->second.id.IsInvalid()) {
+                api.RemoveBody(it->second.id);
+                api.DestroyBody(it->second.id);
             }
             it=groundCells.erase(it);
         }
         for(auto cell:required) {
-            if(groundCells.contains(cell)) continue;
+            auto [it,fresh]=groundCells.try_emplace(cell);
+            auto& slot=it->second;
+            if(!fresh && (!std::isfinite(slot.top) || floor>slot.top)) continue;
             Vec base{float(cell.first*64),0,float(cell.second*64)};
             bool pinned=!sector.IsInvalid() && cell.first>=-8 && cell.first<8 && cell.second>=-8 && cell.second<8;
             Vec3 nodes[33][33];
@@ -360,10 +382,18 @@ struct RigidWorld {
                 });
             });
             // Empty immutable cells are already resolved until they leave range.
-            if(mesh.empty()) { groundCells.emplace(cell,BodyID{}); continue; }
+            if(mesh.empty()) continue;
+            if(fresh && std::isfinite(floor)) {
+                // Use the actual vertices, including cliffs, buildings
+                // and trees. Recheck the bound every tick on descent.
+                for(const auto& face:mesh)
+                    for(const auto& point:face.mV) slot.top=std::max(slot.top,point.y);
+                if(floor>slot.top) continue;
+            }
+            slot.top=-std::numeric_limits<float>::infinity();
             auto shape=MeshShapeSettings(mesh).Create();
             if(shape.HasError()) throw std::runtime_error("Invalid terrain collision");
-            groundCells.emplace(cell,add(shape.Get(),base,EMotionType::Static)->GetID());
+            slot.id=add(shape.Get(),base,EMotionType::Static)->GetID();
         }
     }
     void terrain(const World& w) {
@@ -548,7 +578,7 @@ struct RigidWorld {
                 if(id==world.sector) return true;
                 // Streamed cells also contain buildings. Reject their roofs.
                 auto cell=world.groundCells.find(regionAt(p.x,p.z));
-                return cell!=world.groundCells.end() && cell->second==id &&
+                return cell!=world.groundCells.end() && cell->second.id==id &&
                        std::abs(world.terrainSource->ground(p.x,p.z)-p.y)<.08f;
             }
             if(!soil->area.contains(p.x,p.z)) return false;

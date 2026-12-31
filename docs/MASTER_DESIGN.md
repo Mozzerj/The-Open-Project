@@ -362,6 +362,17 @@ stable climb. Show the actual run before extending it to the low-level circuit.
 Keep the pilot in the ordinary command path. Data owns the flight surfaces,
 actuator limits, wheel hinges, aircraft tuning and mission criteria.
 
+**[FW03 · Mountain circuit](results/fw03.md).** Following the accepted
+departure, keep the same pilot and vehicle. Follow the east valley, cross
+a saddle and return along a second valley. Mission data owns the route,
+speed, gates, pilot gains, cameras and pass conditions. Aim for 100–200 m
+above the valleys at 150–220 m/s. Allow early climbs over ridges. Check
+clearance across the whole flight path including the wings, trees and
+terrain. The pilot must climb out or abort a blocked run and report why.
+Use ordinary controls in the shared simulation. Show the chase view and
+a fixed pass before extending the sortie to a touch-and-go. Later compare
+other aircraft using the same mission and public vehicle definitions.
+
 **SAR01 · Agreed flight behaviour.** Target Arma 3 Advanced Flight Model
 handling for a fictional medium twin-engine rescue helicopter. Use the
 public vehicle assembly, mission and control paths for stock and mods.

@@ -13,9 +13,10 @@ The [master](MASTER_DESIGN.md) defines the intended game. This document sets the
 ## Flight Test
 
 The [fixed-wing series](architecture/FW01.md) sits under M08. The
-[brake test](results/fw01.md) was accepted. [FW02](results/fw02.md) adds
-runway entry, rotation, retraction and climb. Review before starting the
-valley circuit, touch and go or staged surface loss. No change to milestone order or closure.
+[brake test](results/fw01.md) and [departure](results/fw02.md) were accepted.
+[FW03](results/fw03.md) extends that flight through the valleys. Review the
+run before a touch-and-go. Compare other airframes through the same tools
+and keep staged surface loss for a later test. No change to M08 closure.
 
 ## What constitutes the finished game
 

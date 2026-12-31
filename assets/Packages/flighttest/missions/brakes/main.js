@@ -1,6 +1,8 @@
-// Fjell runs one continuous departure. Taxi uses ground
+// Fjell runs a continuous departure and mountain circuit. Taxi uses ground
 // routes. The seated pilot uses normalized controls and measured motion
 // for takeoff. Replay and observer cameras have no physics authority.
+import { route } from "route";
+import { startCircuit } from "circuit";
 const pilot = 1, placement = 0, nose = 2;
 const target = 8, mark = 100, deadline = 21;
 let start, fx, fz, braking = false, finished = false;
@@ -39,6 +41,7 @@ mission.onStart(() => {
 mission.every(.01,({seconds}) => {
     if (finished) return;
     const v=mission.vehicleMotion(placement,nose);
+    if (circuit) return circuit(v,seconds);
     if (phase) {
         depart(v,seconds);
         if (!finished && phase>=ROLL && seconds>=nextReading) {
@@ -163,6 +166,9 @@ function depart(v,t) {
         Math.abs(v.pitchRate)<.025 && Math.abs(v.pitch-climbPitch)<.06 &&
         Math.abs(v.bank)<.045 && Math.abs(h)<.025 && v.gear===1;
     stable=steady?stable+1:0;
-    if(stable>=300) review("PASS   /   STABLE CLIMB\n"+Math.round(height)+" m climb   /   "+
-        Math.round(v.airspeed)+" m/s\nGear stowed");
+    if(stable>=300) {
+        circuit=startCircuit(route,pilot,t,review,follow);
+        mission.objective("PASS   /   STABLE CLIMB");
+    }
 }
+let circuit;

@@ -1,8 +1,9 @@
 // Run a public spectator mission without graphics. Use the actual seated driver,
-// mission clock and loaded survey to check braking, lineup, liftoff, gear and climb.
+// mission clock and loaded survey through the brake, departure and circuit checks.
 // Pass the staged core manifest, optional mods folder and qualified mission ID.
 #include "../src/range/content.hpp"
 #include "../src/range/session.hpp"
+#include "../src/range/map_height.hpp"
 #include <iostream>
 using namespace top::range;
 using top::content::check;
@@ -44,6 +45,88 @@ static void observerAccess() {
     check(!ordinary.view() && ordinary.objective=="denied","Ordinary mission received observer access");
 }
 
+// Check the route independently of the pilot's lookahead and cached clearance.
+// Fjell has no live road wear. Both height probes use its original survey.
+static void circuit(Simulation& sim,const World& world,int departure) {
+    const auto& v=*sim.vehicle();
+    const int pilot=v.driving.owner;
+    const float radius=std::hypot(v.spec().halfWidth,v.spec().halfLength)+2;
+    auto fuel=v.fuel;
+    auto camera=sim.observerView().feet;
+    Vec passStart{};
+    int gate=0,fixed=0,longest=0,inBand=0;
+    float passDistance=0,minHeight=1e6f,maxHeight=0,margin=1e6f;
+    float slow=1e6f,fast=0,left=0,right=0;
+    double length=0;
+    for(int t=departure+1;t<=departure+17000;++t) {
+        Input neutral;
+        auto last=v.body.pose.o;
+        check(sim.pump(std::chrono::milliseconds(10),neutral),"Circuit tick rejected");
+        const auto& f=v.body.pose;
+        const auto& text=sim.objective();
+        check(v.driving.owner==pilot && v.running && v.fuel>0 && v.fuel<=fuel,"Lost pilot, power or fuel continuity");
+        fuel=v.fuel;
+        check(v.flight.retraction==1 && !v.wheels[0].contact && !v.wheels[1].contact && !v.wheels[2].contact,
+              "Gear movement or wheel contact on circuit");
+        float step=infantry::length(f.o-last);
+        check(step>1 && step<3,"Unexpected aircraft displacement");
+        length+=step;
+        float bank=std::atan2(f.x.y,f.y.y);
+        check(std::abs(bank)<1.2f && v.flight.airspeed>=126 && v.flight.airspeed<=224,
+              "Outside route bank or speed limits");
+        left=std::min(left,bank);
+        right=std::max(right,bank);
+        slow=std::min(slow,v.flight.airspeed);
+        fast=std::max(fast,v.flight.airspeed);
+        float agl=f.o.y-mapHeight(world,nullptr,f.o.x,f.o.z,0);
+        inBand+=agl>=100 && agl<=200;
+        minHeight=std::min(minHeight,agl);
+        maxHeight=std::max(maxHeight,agl);
+        // The midpoint square includes the full footprint at both ends.
+        auto mid=(last+f.o)*.5f;
+        float high=mapHeight(world,nullptr,mid.x,mid.z,radius+step*.5f);
+        float gap=std::min(last.y,f.o.y)-radius-high;
+        check(gap>=55,"Aircraft crossed the clearance floor");
+        margin=std::min(margin,gap);
+
+        // The camera observes the pose before this tick's physics solve.
+        // It should pan with the jet from one stationary mountainside point.
+        auto eye=sim.observerView();
+        if(eye.feet==camera) {
+            if(!fixed) passStart=last;
+            ++fixed;
+            check((gate==9 || gate==10) && infantry::dot(eye.look(),infantry::unit(last-camera))>.999f,
+                  "Fixed camera outside saddle pass or off target");
+            if(fixed>longest) {
+                longest=fixed;
+                passDistance=infantry::length(last-passStart);
+            }
+        } else fixed=0;
+        camera=eye.feet;
+
+        if(text.starts_with("PASS   /   MOUNTAIN CIRCUIT")) {
+            check(gate==16 && f.o.z>3450 && f.o.x<0 && f.z.z>.9f,"Missed return valley");
+            check(longest>=350 && passDistance>550 && fixed==0,"Missing fixed pass or chase return");
+            check(left<-.7f && right>.1f && length>19000,"Missing circuit manoeuvres");
+            std::cout<<"Circuit tick "<<t<<" gates "<<gate<<" path_m "<<length
+                     <<" air_mps "<<slow<<".."<<fast<<" bank_deg "<<left*180/infantry::pi
+                     <<".."<<right*180/infantry::pi<<" agl_m "<<minHeight<<".."<<maxHeight
+                     <<" ticks_100_200m "<<inBand<<"/"<<(t-departure)<<" percent "<<100.*inBand/(t-departure)
+                     <<" sweep_margin_m "<<margin<<" fixed_s "<<longest*.01<<" pass_m "<<passDistance
+                     <<"\n"<<text<<'\n';
+            return;
+        }
+        check(text.starts_with("GATE "),"Unexpected circuit status: "+text);
+        int next=std::stoi(text.substr(5));
+        check((gate && next==gate) || (next==gate+1 && next<=16),"Skipped or reordered route gate");
+        if(next!=gate) {
+            gate=next;
+            std::cout<<t<<" "<<text.substr(0,text.find('\n'))<<'\n';
+        }
+    }
+    throw std::runtime_error("Circuit did not finish");
+}
+
 int main(int argc,char** argv) try {
     check(argc==4,"Expected core manifest, mods directory and mission");
     data::Library index(argv[1],argv[2],false,{}, {},true);
@@ -59,6 +142,7 @@ int main(int argc,char** argv) try {
     observerAccess();
     auto& v=*sim.vehicle();
     auto start=v.body.pose;
+    auto initialFuel=v.fuel;
     Player gate{};
     bool atGate=false;
     std::string previous;
@@ -98,6 +182,7 @@ int main(int argc,char** argv) try {
     int pilot=v.driving.owner;
     auto fuel=v.fuel;
     float maxOffset=0;
+    int departure=0;
     for(int t=2201;t<=13000;++t) {
         Input neutral;
         auto last=v.body.pose.o;
@@ -127,13 +212,15 @@ int main(int argc,char** argv) try {
         if(stow && v.body.velocity.y>20 && f.o.y>start.o.y+120 && std::abs(f.x.y)<.05f &&
            std::abs(v.flight.airspeed-140)<3 && std::abs(infantry::dot(f.x,v.body.spin))<.026f) ++stable;
         else stable=0;
-        if(sim.objective().starts_with("PASS   /   STABLE")) break;
+        if(sim.objective().starts_with("PASS   /   STABLE")) {departure=t;break;}
     }
     std::cout<<"line "<<line<<" power "<<power<<" rotation "<<rotate<<" lift "<<lift<<" unlock "<<unlock
              <<" stow "<<stow<<" stable "<<stable<<" max cross-track "<<maxOffset<<" "<<sim.objective()<<'\n';
     check(line && line<power && power<rotate && rotate<lift && lift+100<unlock &&
           stow-unlock>=300 && stable>=300 && maxOffset<2 && sim.objective().starts_with("PASS   /   STABLE"),
           "Invalid departure sequence");
+    circuit(sim,scene.world,departure);
+    fuel=v.fuel;
     auto end=v.body.pose;
     Input idle;
     for(int i=0;i<20;++i) check(sim.pump(std::chrono::milliseconds(50),idle),"Review rejected");
@@ -142,7 +229,8 @@ int main(int argc,char** argv) try {
     restart.keys=top::range::reset;
     check(sim.pump(std::chrono::milliseconds(10),restart),"Reset rejected");
     Input neutral;
-    check(sim.pump(std::chrono::milliseconds(10),neutral) && sim.vehicle() && sim.vehicle()->driving.owner &&
+    check(sim.pump(std::chrono::milliseconds(10),neutral) && sim.vehicle() && sim.vehicle()->driving.owner==pilot &&
+          sim.vehicle()->flight.retraction==0 && std::abs(sim.vehicle()->fuel-initialFuel)<.02 &&
           infantry::length(sim.vehicle()->body.pose.o-start.o)<.5f && sim.objective().find("TAXI")!=std::string::npos,
           "Reset failed to restore the aircraft and pilot");
 } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}

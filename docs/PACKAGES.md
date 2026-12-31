@@ -67,6 +67,40 @@ order cannot substitute for missing lift. Ground routes use taxi power.
   `mission.finishObservation()` holds a completed local observer mission
   for review until reset or exit. Ordinary missions cannot do this.
 
+## Fixed-wing circuit
+
+Use [flighttest](../assets/Packages/flighttest) as a public mission example.
+The [record](../assets/Packages/flighttest/missions/brakes/definition.json)
+registers two JS resources with `module.route` and `module.circuit`.
+Copy the package, rename its ID and references, then edit the
+[route](../assets/Packages/flighttest/missions/brakes/route.js).
+Compile with the same collection or mod tools as any other mission.
+
+- Gates contain local east, south, altitude, target airspeed and label.
+  Altitude is Y in mission coordinates. To follow a valley, add the desired
+  clearance to the local surface elevation. The first gate anchors the
+  incoming leg. A crossing of each following plane must be within the
+  horizontal and vertical half sizes (`gateWidth`, `gateHeight`).
+- Author the climbs before the ridges. Set speed, bank, climb, descent,
+  gate tolerances, look-ahead seconds and control gains in the route.
+  Tune these for the aircraft. Physical characteristics still come from
+  the vehicle package. The [pilot](../assets/Packages/flighttest/missions/brakes/circuit.js)
+  sends ordinary flight controls. Its route points never set the aircraft pose.
+- `mission.mapHeight(x,z)` returns the terrain or water height, whichever is
+  higher. A positive third argument requests a square half size in metres
+  (up to 24). This also checks the surrounding 2 m grid, raised midpoints,
+  solid landmarks including trees, static boxes, rock bounds and cliff rims.
+  Treat this square as a conservative estimate for static surveys. Hidden
+  units, loose objects and decorative foliage are excluded. It cannot
+  replace collision detection. Each dispatch allows eight calls. Invalid
+  numbers, missing map context, excessive counts and out-of-map requests
+  raise errors. Call inside a mission callback after module loading.
+- The observer's `vehicleMotion` includes the aircraft's `halfWidth` and
+  `halfLength`. The example encloses the airframe using their diagonal
+  plus `envelopeMargin`. Keep that radius plus one tick of movement within
+  24 m. Larger aircraft will need a tiled sweep. Keep camera offsets
+  independent of guidance. For a chase-only replay remove `lookout`.
+
 ## Simulation providers
 
 Choose a mission in Creator to set simulation defaults. The [API 1 guide](CONTENT_STANDARD.md#replace-simulation-calculations)

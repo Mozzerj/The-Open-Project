@@ -1,10 +1,16 @@
 # Development handover · 31 December 2026
 
+**[FW03 · Fjell mountain circuit](results/fw03.md)** · Play → Flight Test →
+Fjell. Ship flighttest 3 with flightstudy 3 and Fjell 11. It continues
+through 16 gates and holds for review. Keep the previous profile at
+`1bb8ff7` for older locks. The next checkpoint is a touch-and-go after
+review. Aircraft variants and target hardware qualification remain open.
+
 **[FW02 · AI departure](results/fw02.md)** · Build the collection, then choose
 Play → Flight Test → Fjell. [flightstudy 3](../assets/studies/f16) and
 [flighttest 2](../assets/Packages/flighttest) extend the [FW01 brake check](results/fw01.md)
-on the unchanged Fjell 11 strip. The observation ends in a stable climb.
-F9 repeats it by default. Hold the mountain circuit for review. Windows Vulkan
+on the unchanged Fjell 11 strip. The departure checkpoint was accepted.
+FW03 now continues from the stable climb. F9 repeats it by default. Windows Vulkan
 and minimum PC timing remain open. Keep the preceding profile for locked sessions.
 
 **[Four landscape studies](results/landscapes.md)** · Run Build.bat and choose Play → Free Roam.

@@ -1,6 +1,7 @@
 // MissionScript embeds QuickJS-NG for the game and headless tests. No shell or OS modules.
 // Only the package compiler can resolve files. The VM sees an in-memory module table.
 #include "mission_script.hpp"
+#include "map_height.hpp"
 #include "vehicle.hpp"
 #include "optical_path.hpp"
 #include <quickjs.h>
@@ -14,7 +15,7 @@ namespace {
 // Keep scheduling on the simulation clock. Startup handlers can register more
 // timers without mutating the set being dispatched during the current tick.
 constexpr char bootstrap[]=R"JS(
-((saved,initialTick,campaign,inspect,air,present,driveVehicle,sense) => {
+((saved,initialTick,campaign,inspect,air,present,driveVehicle,sense,height) => {
   "use strict";
   for (const key of ["Date","performance","SharedArrayBuffer","Atomics","WeakRef","FinalizationRegistry"])
     delete globalThis[key];
@@ -151,6 +152,7 @@ constexpr char bootstrap[]=R"JS(
       return sense(id,6,action,fn(sense(id,3)));
     },
     selectPerception(id,profile) { return sense(id,2,profile); },
+    mapHeight(x,z,halfSize=0) {return height(x,z,halfSize);},
     vehicleMotion(placement, wheel=0) {
       if(!Number.isSafeInteger(placement) || placement<0 || placement>63 ||
          !Number.isSafeInteger(wheel) || wheel<0 || wheel>255)
@@ -271,6 +273,22 @@ struct MissionScript::Engine {
     bool stopped=false;
     const VehiclePhysics* fleet{};
     OpticalScene optics{};
+    const MissionInput* input{};
+    int mapQueries{};
+    static JSValue height(JSContext* ctx,JSValueConst,int argc,JSValueConst* argv) {
+        auto& vm=*static_cast<Engine*>(JS_GetContextOpaque(ctx));
+        if(!vm.input || !vm.input->map) return JS_ThrowTypeError(ctx,"No mission map");
+        if(++vm.mapQueries>8) return JS_ThrowRangeError(ctx,"At most 8 map queries per tick");
+        double p[3]{};
+        for(int i=0;i<3;++i)
+            if(i>=argc || !JS_IsNumber(argv[i]) || JS_ToFloat64(ctx,&p[i],argv[i])<0 ||
+               !std::isfinite(p[i])) return JS_ThrowTypeError(ctx,"Expected finite map coordinates and half size");
+        auto& scene=*vm.input->map;
+        const auto& map=scene.terrain;
+        if(p[2]<0 || p[2]>24 || std::max(std::abs(p[0]+map.originX),std::abs(p[1]+map.originZ))+p[2]>map.limit)
+            return JS_ThrowRangeError(ctx,"Map query outside terrain or half size outside 0..24 m");
+        return JS_NewFloat64(ctx,mapHeight(scene,vm.input->ground,float(p[0]),float(p[1]),float(p[2])));
+    }
     ai::Knowledge* knowledge{};
     const nav::Topology* topology{};
     // Arrays contain copies. Sound events omit identity, object handles and
@@ -535,6 +553,7 @@ struct MissionScript::Engine {
             number("speed",infantry::dot(frame.z,v.body.velocity));
             number("leg",v.wheels[leg].travel);
             if(v.spec().wing) {
+                number("halfWidth",v.spec().halfWidth); number("halfLength",v.spec().halfLength);
                 number("airspeed",v.flight.airspeed); number("alpha",v.flight.alpha);
                 number("climb",v.body.velocity.y);
                 number("bank",std::atan2(frame.x.y,frame.y.y));
@@ -617,13 +636,14 @@ struct MissionScript::Engine {
         Value data{ctx,JS_NewStringLen(ctx,saved.data(),saved.size())};
         if(JS_IsException(data.v)) fail(program);
         JS_SetContextOpaque(ctx,this);
+        Value heightFn{ctx,JS_NewCFunction(ctx,height,"mapHeight",3)};
         Value sensesFn{ctx,JS_NewCFunction(ctx,sense,"sense",3)};
         Value inspectFn{ctx,JS_NewCFunction(ctx,inspect,"vehiclePart",2)};
         Value airFn{ctx,JS_NewCFunction(ctx,air,"atmosphere",4)};
         Value presentFn{ctx,JS_NewCFunction(ctx,present,"presentation",5)};
         Value driveFn{ctx,JS_NewCFunction(ctx,driveVehicle,"drive",4)};
-        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v,airFn.v,presentFn.v,driveFn.v,sensesFn.v};
-        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,8,args);
+        JSValue args[]={data.v,JS_NewFloat64(ctx,tick),JS_NewBool(ctx,program.campaign),inspectFn.v,airFn.v,presentFn.v,driveFn.v,sensesFn.v,heightFn.v};
+        dispatch=JS_Call(ctx,factory.v,JS_UNDEFINED,9,args);
         if(JS_IsException(dispatch)) fail(program);
         Value module{ctx,JS_Eval(ctx,program.source.c_str(),program.source.size(),"main.js",JS_EVAL_TYPE_MODULE)};
         if(JS_IsException(module.v)) fail(program);
@@ -662,7 +682,9 @@ void MissionScript::advance(const MissionProgram& program,MissionInput in) {
     vm.presentation=program.observer ? &vm.observer : in.presentation;
     pendingAir.clear();
     vm.optics={assets().emitters.air.enabled?in.air:nullptr,in.weather,in.environmentTick}; vm.pending=&pendingAir;
+    vm.input=&in; vm.mapQueries=0;
     Value result{ctx,JS_Call(ctx,vm.dispatch,JS_UNDEFINED,8,args)};
+    vm.input=nullptr;
     vm.knowledge=nullptr;vm.topology=nullptr;vm.orders=nullptr; vm.fleet=nullptr;
     vm.presentation=nullptr;
     vm.optics={}; vm.pending=nullptr;

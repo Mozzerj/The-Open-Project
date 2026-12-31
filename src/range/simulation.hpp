@@ -330,12 +330,12 @@ struct RangeState {
     MissionScript script;
     bool scriptReady=false;
     std::optional<PresentationInput> cameraHost;
-    MissionInput scriptInput() {
+    MissionInput scriptInput(const World* map=nullptr) {
         if((assets().perception.script || assets().perception.decisions.script || assets().perception.navigation.script) && senses.data.minds.empty() && actors.active)
             senses.begin(assets().perception,contacts.tick,actors.size());
         auto p=player.feet;
         return {double(contacts.tick),p.x,p.y,p.z,score.total,player.aboard()?player.vehicleHost:0,&vehicles,&contacts.air,cameraHost?&*cameraHost:nullptr,&senses.data,navigation.topology.get(),
-                double(match.score[0]),double(match.score[1]),&soil.weather,contacts.tick+soil.environmentTicks};
+                double(match.score[0]),double(match.score[1]),&soil.weather,contacts.tick+soil.environmentTicks,map,&soil};
     }
     // Local preview stages a complete replacement VM before publishing a new generation.
     void reloadPreview(World& scene,std::shared_ptr<const MissionProgram> replacement) {
@@ -344,7 +344,7 @@ struct RangeState {
             throw std::runtime_error("Preview requires a compatible local mission");
         MissionScript candidate;
         candidate.snapshot=script.snapshot;
-        auto input=scriptInput();
+        auto input=scriptInput(&scene);
         auto staged=senses.data;
         input.senses=&staged;
         candidate.advance(*replacement,input);
@@ -545,7 +545,7 @@ struct RangeState {
         if(scene.script && scene.script->observer && script.observationEnded() && !(in.keys&reset)) return true;
         if(in.keys&reset) { startProviders();nextOrder=0; script={}; scriptReady=false; }
         else if(scene.script) {
-            if(!scriptReady) script.advance(*scene.script,scriptInput());
+            if(!scriptReady) script.advance(*scene.script,scriptInput(&scene));
             scriptReady=false;
             for(auto& c:script.pendingAir) {
                 Vec point{c.x,c.y,c.z};

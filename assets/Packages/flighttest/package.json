@@ -1,6 +1,6 @@
 {
   "id": "flighttest",
-  "version": "2",
+  "version": "3",
   "requires": {
     "core": "1",
     "fjell": "11",
@@ -67,7 +67,7 @@
     },
     "brakes": {
       "preset": "core.island",
-      "name": "F-16C / Taxi, takeoff and climb",
+      "name": "F-16C / Mountain circuit",
       "world": "flighttest.apron",
       "mode_name": "Flight Test",
       "mode_description": "Observe aircraft handling tests",
@@ -84,12 +84,18 @@
       "hour": 10,
       "hours_per_second": 0,
       "environment": "flighttest.calm",
-      "script": "flighttest.trial"
+      "script": "flighttest.trial",
+      "module.route": "flighttest.route",
+      "module.circuit": "flighttest.circuit"
     },
     "calm": {
       "preset": "fjell.summer",
       "wind_x": 0,
       "wind_z": 0
+    },
+    "circuit": {
+      "kind": "resource",
+      "path": "missions/brakes/circuit.js"
     },
     "crew": {
       "kind": "roster",
@@ -100,6 +106,10 @@
       "member.00.z": 5211,
       "member.00.yaw": -0.2618,
       "member.00.issue": 3
+    },
+    "route": {
+      "kind": "resource",
+      "path": "missions/brakes/route.js"
     },
     "trial": {
       "kind": "resource",

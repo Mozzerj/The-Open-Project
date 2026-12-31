@@ -1,7 +1,7 @@
 {
   "id": "brakes",
   "preset": "core.island",
-  "name": "F-16C / Taxi, takeoff and climb",
+  "name": "F-16C / Mountain circuit",
   "world": "flighttest.apron",
   "mode_name": "Flight Test",
   "mode_description": "Observe aircraft handling tests",
@@ -18,5 +18,7 @@
   "hour": 10,
   "hours_per_second": 0,
   "environment": "flighttest.calm",
-  "script": "flighttest.trial"
+  "script": "flighttest.trial",
+  "module.route": "flighttest.route",
+  "module.circuit": "flighttest.circuit"
 }

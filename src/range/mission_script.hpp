@@ -32,6 +32,8 @@ struct AirState;
 struct Weather;
 namespace ai {struct Knowledge;}
 namespace nav {struct Topology;}
+struct World;
+struct Soil;
 struct MissionInput {
     double tick,x,y,z;
     int score,vehicle;
@@ -43,6 +45,8 @@ struct MissionInput {
     double friendlyScore{},hostileScore{};
     const Weather* weather{};
     std::int64_t environmentTick{};
+    const World* map{};
+    Soil* ground{};
 };
 struct MissionScript {
     struct Route {
