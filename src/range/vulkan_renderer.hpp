@@ -43,6 +43,8 @@ class Renderer : public FrameCommands, private SurfaceData {
     Image meterImage,foliage,shadow,terrain,stone,blank,noise,curl,inventoryImage,cardImage,promptImage;
     Image mediumStore,weatherLight,weatherHalf,previousSky;
     Image* medium=&curl;
+    Image lakeStore;
+    Image* lake=&blank;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
     Vec lastSun{},shadowEye{};
@@ -124,7 +126,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,joints ? joints : &opaque,&noise,medium,&curl,&terrain,
                            mode==18 ? &colour : mode==21 ? &weatherHalf :
                            mode==20 && u.volumeData[3][3]>1 ? &previousSky : pass==Pass::resolve ? &scene : &blank,
-                           forest ? &foliage : &terrain,stone.view ? &stone : &terrain});
+                           forest ? &foliage : &terrain,stone.view ? &stone : &terrain,lake});
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
@@ -532,7 +534,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(!batch.count) continue;
             if(bindTrees) {
                 u.mode=mode;
-                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,medium,&curl,&terrain,&blank,&foliage,stone.view ? &stone : &terrain});
+                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,medium,&curl,&terrain,&blank,&foliage,stone.view ? &stone : &terrain,lake});
                 bindTrees=false;
             }
             std::array buffers={*trees.handle,*batch.poses.handle};
@@ -628,6 +630,14 @@ class Renderer : public FrameCommands, private SurfaceData {
         }
         uint32_t white=~0u;
         paint(blank,1,1,&white);
+        if(propOwner) {
+            lake=propOwner->lake;
+            lakeCoords=propOwner->lakeCoords;
+            lakeHeights=propOwner->lakeHeights;
+        } else if(auto field=reflectionPixels();!field.empty()) {
+            paint(lakeStore,reliefSide,reliefSide,field.data());
+            lake=&lakeStore;
+        }
         auto randomField=[&](Image& image,uint32_t seed,int side,int z,int channels) {
             std::vector<Byte> field(side*side*z*channels);
             for(auto& b:field) { seed=seed*1664525u+1013904223u; b=Byte(seed>>24); }
@@ -764,6 +774,8 @@ public:
         const auto& p=f.player;
         auto& gun=f.gun;
         u=Params{};
+        u.lakeCoords=lakeCoords;
+        u.lakeHeights=lakeHeights;
         u.gridRange=grid;
         u.woodland=forest!=nullptr;
         u.overcast=assets().overcast;

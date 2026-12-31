@@ -34,16 +34,16 @@ struct Pipelines {
         fragment=shader("build/ridge.frag.spv");
         cutout=shader("build/branches.frag.spv");
         using T=vk::DescriptorType;
-        std::array<vk::DescriptorSetLayoutBinding,13> defs;
+        std::array<vk::DescriptorSetLayoutBinding,14> defs;
         defs[0]={0,T::eUniformBuffer,1,vk::ShaderStageFlagBits::eAllGraphics};
         for(uint32_t i=1;i<=9;++i) defs[i]={i,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
-        defs[12]={12,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
+        for(uint32_t i:{12u,13u}) defs[i]={i,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
         defs[3].stageFlags=vk::ShaderStageFlagBits::eAllGraphics;
         for(uint32_t i:{10u,11u}) defs[i]={i,T::eUniformBuffer,1,vk::ShaderStageFlagBits::eAllGraphics};
         bindings=d.createDescriptorSetLayoutUnique({{},defs});
         vk::PushConstantRange grid(vk::ShaderStageFlagBits::eVertex,0,sizeof(Four));
         layout=d.createPipelineLayoutUnique({{},*bindings,grid});
-        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,3*draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,10*draws)};
+        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,3*draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,11*draws)};
         pool=d.createDescriptorPoolUnique({{},draws,sizes});
         auto alignment=h.physical.getProperties().limits.minUniformBufferOffsetAlignment;
         for(unsigned i=0;i<3;++i) {
@@ -142,13 +142,13 @@ struct Pipelines {
     // contents change independently of the texture bindings.
     struct Slot {
         vk::DescriptorSet set;
-        std::array<uint64_t,10> images{};
+        std::array<uint64_t,11> images{};
         std::array<uint32_t,3> offsets{};
         bool linearResolve{};
     };
     std::array<Slot,draws> slots{};
     void reset() { index=0; }
-    void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,10>& maps) {
+    void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,11>& maps) {
         if(index>=draws) throw std::runtime_error("Range Vulkan draw capacity exceeded");
         auto& slot=slots[index];
         uint32_t src=0;
@@ -165,7 +165,7 @@ struct Pipelines {
             src+=bytes;
         }
         ++index;
-        std::array<uint64_t,10> images;
+        std::array<uint64_t,11> images;
         for(size_t i=0;i<images.size();++i) images[i]=maps[i]->generation;
         bool linearResolve=values.mode==18 || values.mode==21;
         if(!slot.set || slot.offsets!=current || images!=slot.images || slot.linearResolve!=linearResolve) {
@@ -175,17 +175,17 @@ struct Pipelines {
             auto set=slot.set;
             slot.offsets=current;
             std::array<vk::DescriptorBufferInfo,3> blocks;
-            std::array<vk::WriteDescriptorSet,13> writes;
+            std::array<vk::WriteDescriptorSet,14> writes;
             for(unsigned i=0;i<3;++i) {
                 unsigned binding=i ? i+9 : 0;
                 blocks[i]=vk::DescriptorBufferInfo(*params.handle,current[i],paramBytes[i]);
                 writes[binding]={set,binding,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&blocks[i]};
             }
-            std::array<vk::DescriptorImageInfo,10> textures;
-            vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*linear,*linear,*linear,linearResolve ? *clamp : *nearest,*linear,*linear};
+            std::array<vk::DescriptorImageInfo,11> textures;
+            vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*linear,*linear,*linear,linearResolve ? *clamp : *nearest,*linear,*linear,*clamp};
             for(uint32_t i=0;i<textures.size();++i) {
                 textures[i]={samplers[i],*maps[i]->view,read};
-                unsigned binding=i==9 ? 12 : i+1;
+                unsigned binding=i>=9 ? i+3 : i+1;
                 writes[binding]={set,binding,0,1,vk::DescriptorType::eCombinedImageSampler,&textures[i]};
             }
             d.updateDescriptorSets(writes,nullptr);

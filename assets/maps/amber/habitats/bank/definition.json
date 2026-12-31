@@ -1,0 +1,11 @@
+{
+  "id": "bank",
+  "preset": "amber.forest",
+  "size": 0.72,
+  "stocking": 0.83,
+  "grass": 1.2,
+  "rocks": 2.4,
+  "shrubs": 0.72,
+  "reeds": 0.46,
+  "relief_m": 0.08
+}

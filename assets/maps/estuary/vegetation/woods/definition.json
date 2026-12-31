@@ -1,0 +1,15 @@
+{
+  "id": "woods",
+  "preset": "core.spruce",
+  "density": 0.95,
+  "broadleaf": "summer",
+  "clearance_m": 1.5,
+  "ground_cover_m": 116,
+  "clutter_m": 26,
+  "rocks_m": 220,
+  "habitat.a": "estuary.forest",
+  "habitat.b": "estuary.open",
+  "habitat.c": "estuary.scree",
+  "habitat.d": "estuary.bank",
+  "habitat.e": "estuary.clear"
+}

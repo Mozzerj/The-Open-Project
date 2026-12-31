@@ -335,17 +335,22 @@ struct Ground {
     bool street{},strip{},deck{};
     bool submerged() const {return land.biome==Biome::ocean || waterDistance<0;}
 };
+// Terrain and reflection surveys share the baked road grades. Sample the
+// spatial grid directly so distant water never scans every settlement link.
+inline float gridHeight(const Plan& plan,float x,float z) {
+    int n=plan.gridSide;
+    auto index=[&](float a){return std::clamp((a+plan.half)*(n-1)/(2.f*plan.half),0.f,float(n-1));};
+    float u=index(x),v=index(z);
+    int i=std::min(int(u),n-2),j=std::min(int(v),n-2);
+    auto row=[&](int k){return std::lerp(plan.grid[k*n+i],plan.grid[k*n+i+1],u-i);};
+    float h=std::lerp(row(j),row(j+1),v-j);
+    auto route=plan.ground.routes.at(x,z);
+    return std::lerp(h,route.height,route.weight);
+}
 inline Ground survey(const Plan& plan,float x,float z) {
     Ground g{};
     if(plan.gridSide) {
-        int n=plan.gridSide;
-        auto index=[&](float a){return std::clamp((a+plan.half)*(n-1)/(2.f*plan.half),0.f,float(n-1));};
-        float u=index(x),v=index(z);
-        int i=std::min(int(u),n-2),j=std::min(int(v),n-2);
-        auto row=[&](int k){return std::lerp(plan.grid[k*n+i],plan.grid[k*n+i+1],u-i);};
-        float h=std::lerp(row(j),row(j+1),v-j);
-        auto route=plan.ground.routes.at(x,z);
-        h=std::lerp(h,route.height,route.weight);
+        float h=gridHeight(plan,x,z);
         g.land={h,h<=0 ? Biome::ocean : Biome::boreal};
     } else g.land=sample(plan,x,z);
     if(g.land.biome==Biome::ocean) return g;

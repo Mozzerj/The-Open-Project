@@ -1,0 +1,17 @@
+{
+  "id": "season",
+  "preset": "core.climate",
+  "daylight_swing_h": 0,
+  "azimuth_rad": 2.63,
+  "exposure": 0.99,
+  "calendar_year": 2028,
+  "calendar_month": 7,
+  "calendar_day": 6,
+  "wind_x": 1.9,
+  "wind_z": -0.6,
+  "volumetrics": "estuary.weather",
+  "mean_c": 24,
+  "annual_c": 4,
+  "initial_snow_mm": 0,
+  "thaw_surface": "grass"
+}

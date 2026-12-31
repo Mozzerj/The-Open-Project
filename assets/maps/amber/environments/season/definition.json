@@ -1,0 +1,17 @@
+{
+  "id": "season",
+  "preset": "core.climate",
+  "daylight_swing_h": 0,
+  "azimuth_rad": 1.83,
+  "exposure": 1.18,
+  "calendar_year": 2028,
+  "calendar_month": 10,
+  "calendar_day": 6,
+  "wind_x": 1.9,
+  "wind_z": -0.6,
+  "volumetrics": "amber.weather",
+  "mean_c": 10,
+  "annual_c": 11,
+  "initial_snow_mm": 0,
+  "thaw_surface": "grass"
+}

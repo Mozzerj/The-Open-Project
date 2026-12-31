@@ -1,0 +1,17 @@
+{
+  "id": "weather",
+  "preset": "core.layered_weather",
+  "seed": 45058,
+  "base_m": 990,
+  "coverage": 0.41,
+  "range_m": 4500,
+  "repeat_m": 3000,
+  "thickness_m": 340,
+  "mist_level_m": 0,
+  "mist_height_m": 100,
+  "mist_extinction_per_m": 2.6e-05,
+  "shadow": 0.45,
+  "extinction_per_m": 0.009,
+  "detail": 0.84,
+  "samples": 20
+}

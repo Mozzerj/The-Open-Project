@@ -1,0 +1,12 @@
+{
+  "id": "open",
+  "kind": "habitat",
+  "stocking": 0,
+  "grass": 1.8,
+  "rocks": 0.18,
+  "wood": 0.05,
+  "relief_m": 0.065,
+  "shrubs": 0.45,
+  "clumps": 3.5,
+  "tuft_scale": 1.15
+}

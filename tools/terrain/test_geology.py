@@ -50,6 +50,30 @@ class MountainTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 layers.read(self.source,self.d)
 
+    def test_channel(self):
+        c = dict(points=[[.4,1.024,64],[1.65,1.024,192]],bank_m=64,depth_m=6,level_m=620)
+        self.d['geology']['channels']=[c]
+        geology.validate(self.d)
+        bed=np.full((129,129),628,dtype='f')
+        protect=np.zeros_like(bed,bool)
+        protect[68,103]=True
+        geology.carve_channels(bed,self.d,protect)
+        self.assertEqual(bed[64,64],614)
+        self.assertEqual(bed[68,103],628)
+        self.assertEqual(bed[0,0],628)
+        water=geology.drainage(bed,self.d,author.fill)[0]
+        self.assertTrue(np.all(water[64,25:104]==620))
+        self.assertGreater(np.sum(water[:,100]>0),2*np.sum(water[:,25]>0))
+        # Authoring a tributary at the same level must reuse the flood.
+        self.d['geology']['channels'].append(dict(c,points=[[1.024,1.024,64],[1.024,.4,64]]))
+        geology.carve_channels(bed,self.d,protect)
+        self.assertEqual(geology.drainage(bed,self.d,author.fill)[0][32,64],620)
+        for bad in (dict(depth_m=620),dict(bank_m=1),dict(points=[[1,1,16],[1,1,16]]),
+                    dict(level_m=float('nan')),dict(points=[[1,1,64]])):
+            self.d['geology']['channels']=[dict(c,**bad)]
+            with self.assertRaises(ValueError):
+                geology.validate(self.d)
+
     def test_drainage(self):
         self.d['geology']['lakes']=[dict(centre=[1.024,1.024],level_m=620)]
         bed=np.full((129,129),720,dtype='f')

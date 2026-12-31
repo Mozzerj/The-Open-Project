@@ -1,0 +1,9 @@
+{
+  "id": "clear",
+  "kind": "habitat",
+  "stocking": 0,
+  "grass": 0,
+  "rocks": 0,
+  "wood": 0,
+  "relief_m": 0
+}

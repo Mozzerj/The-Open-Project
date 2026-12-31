@@ -1231,6 +1231,7 @@ The vegetation preset also accepts the following optional fields. Use the same p
 
 | Field | Range | Default | Purpose |
 | --- | --- | --- | --- |
+| broadleaf | `bare`, `summer`, `autumn` | `bare` | Birch appearance in the selected vegetation preset. A fixed leaf phase independent of the weather clock. |
 | clutter_m | 0–48 | 22 | Close instance radius in metres. Zero disables it. |
 | recovery_hours | 0–720 | 24 | Time for crushed tufts to rise on the weather clock. Zero disables flattening. |
 | gravel_depth_m | 0–0.06 | 0.018 | Dry relief scale in metres |
@@ -1372,7 +1373,8 @@ The environment owns the physical rule. The other settings affect presentation o
 | Environment | rut_fill | 0–1, default 0 | Fraction of depression depth available locally. Zero keeps the previous wet-soil response. Positive values require actual surface liquid or ice. |
 | Environment | rain_softening | 0–1, default 0 | Maximum extra weakening from traffic churn in wet deformable ground. Drying or ground frost suppresses the extra loss. |
 | World | wet_darkening | 0–1, default 0.22 | Maximum moisture darkening |
-| World | water_roughness | 0.04–1, default 0.16 | Roughness at full liquid coverage |
+| World | water_roughness | 0.04–1, default 0.16 | Roughness at full liquid coverage. Controls ripple distortion when open-water reflection is enabled. |
+| World | water_reflection | 0–1, default 0 | Strength of terrain and tree reflections in open water, including lakes and river reaches |
 | World | canopy_reflection | 0–1, default 0 | Strength of static terrain, structure and forest occlusion in reflected sky |
 | World | rut_detail_m | 0–16, default 0 | Inner road refinement radius around a position snapped to 4 m |
 | World | grain_strength | 0–2, default 0 | Short-range photographed grain on tracks |
@@ -1455,6 +1457,21 @@ active. The same particle list supplies the main view and optic. The graphics
 weather field quantises snow to centimetres up to 90 mm and five centimetres
 above it, saturating at 390 mm. Saved simulation data keeps its own precision.
 
+
+### Open water
+
+Use [Citadel Lake](../assets/maps/citadel/worlds/world/definition.json) as a
+starting point. Set `water_reflection` to 1 for a calm mountain lake and
+reduce it for a windy river. Use `water_roughness` for distortion and
+`ripple_rate` for movement. Keep the map's bed below the lake level.
+
+On an enabled map the renderer samples the survey height and habitat grids
+once into a 512 × 512 texture (1 MiB). Visible water traces a bounded ray
+through it in world space. Misses, disabled worlds and worlds without
+survey grids use sky reflection. Narrow peaks and banks may disappear in
+this approximation. The reflection includes broad tree cover, not individual
+branches, dynamic objects, altered terrain or the full cloud volume. Neither
+the texture nor the reflection enters simulation, AI, saves or multiplayer.
 
 ### Winter surface example
 
@@ -2719,3 +2736,40 @@ python tools/build_package.py assets/maps/skarv build/export/skarv --cache build
 For a separate mod, change the package ID, all its qualified references
 and the survey filename together. Use its own cache and output folder.
 The ordinary game build compiles the bundled source automatically.
+
+## Inland channels and lake basins
+
+Open a geological map in **Creator → World editor**. Select **River channel**
+and click along the centreline. Choose a point to edit the full width in metres.
+Set a water elevation, a centre depth and the blend distance into the banks.
+Use **Lake seed** for an existing depression. Drag the seed to change which basin
+floods. Apply, export design.json, rebuild with the ordinary package tool and
+open the new survey in Creator. Undo and redo apply to both kinds of guide.
+
+The optional `geology.channels` array uses the following record format.
+
+```json
+{
+  "points": [[0.4, 1.024, 64], [1.0, 0.8, 92], [1.65, 1.024, 192]],
+  "level_m": 620,
+  "depth_m": 6,
+  "bank_m": 64
+}
+```
+
+- Points use kilometres east and south from the northwest survey corner,
+  followed by width in metres. Place 2–512 points. Width must span at least
+  three grid intervals. The bank blend must span at least one interval.
+- The cyan preview rounds bends twice and interpolates width. Use several
+  points through tight turns. The compiler carves a parabolic section after
+  erosion. Banks ease back into the original terrain. It leaves protected
+  areas and existing deeper ground intact. The resulting waterline depends
+  on terrain, including any low ground connected to the channel.
+- Each channel seeds a flood from its first point. Join reaches at the
+  same level. Keep water inside the survey. A dry seed, overlapping levels
+  or a spill off the map fails the bake. A protected causeway can split a
+  channel. Add a lake seed on the far side if both pools should flood.
+- These are level reaches suited to estuaries and slow rivers. There is
+  no current or downhill hydraulic solver. Bed and water go through the
+  usual ground, navigation and rendering records. No spline evaluation
+  runs during play. Existing surveys omit channels.

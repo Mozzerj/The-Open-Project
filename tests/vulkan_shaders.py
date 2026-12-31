@@ -37,6 +37,8 @@ uniform = re.compile(r'^uniform (\w+) ([^;]+);', re.M)
 def extract(match):
     typ, names = match.groups()
     if typ.startswith("sampler"):
+        if names=="lakeMap":
+            return "layout(binding=13) "+match[0]
         if names=="stoneMaps":
             return "layout(binding=12) "+match[0]
         return f"layout(binding={textures.index(names)+1}) " + match[0]

@@ -2,6 +2,7 @@
 // It uses shapes.hpp to emit consistently wound primitives for meshes and collision.
 #pragma once
 #include "shapes.hpp"
+#include "broadleaf.hpp"
 #include <memory>
 
 namespace top::range {
@@ -133,6 +134,31 @@ struct TreeBuilder {
             }
         }
     }
+    // Leaf sprays sample just the filled crown within an atlas sector. A
+    // second, slanted face keeps the crown full from above. The lowest mesh
+    // uses the same silhouette as the facing card it will transition to.
+    void leafy(int lod,int variant,float material) {
+        if(lod==3) {
+            wood({0,-.38f,0},{0,5,0},.19f,.12f,4);
+            for(int i=0;i<3;++i) {
+                Vec w=radial(i*1.0472f)*4,high{0,13.5f,0},low{0,2.f,0};
+                quad(low-w,low+w,high+w,high-w,2.5f/20.48f,14.f/20.48f,1,material);
+            }
+            return;
+        }
+        bare(lod+1,false);
+        leafClusters(variant,[&](int i,Vec p,float r){
+            Vec axis=radial(i*2.4f),w=radial(i*2.4f+1.571f)*(r*1.11f);
+            Vec up{0,r*1.20f,0};
+            float shade=.81f+p.y*.026f;
+            auto spray=[&](Vec u,Vec v){
+                quad(p-u-v,p+u-v,p+u+v,p-u+v,.12f,.664f,shade,material);
+            };
+            spray(w,up-axis*(.35f*r));
+            if(lod<2 || !(i%2)) spray(w,axis*r+up*.24f);
+            if(!lod) spray(axis*r,up);
+        });
+    }
     void bare(int lod,bool snag) {
         wood({0,-.38f,0},{0,snag ? 8.f : 12.f,0},.19f,snag ? .075f : .017f,lod==0 ? 9 : lod==1 ? 6 : 4);
         if(!snag) for(auto& v:mesh) v.colour.z=2.65f;
@@ -166,13 +192,17 @@ inline constexpr int groupSpecies(int i) {
     int variant=i%variants;
     return variant==13 ? 3 : variant/5;
 }
-inline Mesh treeModel(int species,int lod,int variant=0) {
+inline Mesh treeModel(int species,int lod,int variant=0,Broadleaf phase=Broadleaf::bare) {
     TreeBuilder b;
     b.seed+=variant*691;
+    // Fractional material selects the seasonal tint without changing the
+    // tree texture index or the shared instance layout.
+    float material=43.f+species+(species==2 ? .25f*int(phase) : 0.f);
     if(lod==cardLevel) {
-        b.quad({-4,-.5f,0},{4,-.5f,0},{4,19.98f,0},{-4,19.98f,0},0,1,1,43.f+species);
+        b.quad({-4,-.5f,0},{4,-.5f,0},{4,19.98f,0},{-4,19.98f,0},0,1,1,material);
     } else if(species==0) b.spruce(lod);
     else if(species==1) b.pine(lod);
+    else if(species==2 && phase!=Broadleaf::bare) b.leafy(lod,variant,material);
     else b.bare(lod,species==3);
     return std::move(b.mesh);
 }

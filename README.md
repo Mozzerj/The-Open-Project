@@ -33,6 +33,7 @@ chooses what ships. Keep the generated compatibility manifests with their source
 |---|---|
 | Play | Run [Build.bat](Build.bat) on a configured Windows development machine. Open **build/Game/TheOpenProject.exe → Play → Free Roam → Meridia**. |
 | Create a mission | Start with the [Outpost template](assets/templates/Outpost) and [package guide](docs/PACKAGES.md). |
+| Explore the landscape studies | Choose Play → Free Roam → [Emerald Estuary, Citadel Lake, Amber Narrows or High Meadow](docs/results/landscapes.md). Press F2 to fly. |
 | Explore a flat range | Choose Play → Sandbox → Proving Ground → Free Practice. The [Windows test guide](docs/WINDOWS.md) covers the separate Meridia diagnostics. |
 | Test multiplayer | Follow the [trusted LAN setup](docs/PACKAGES.md#trusted-lan-test). |
 | Work on the engine | Read the [project rules](AGENTS.md), [architecture](docs/architecture/README.md), [audit](docs/architecture/AUDIT.md) and [handover](docs/HANDOVER.md). |

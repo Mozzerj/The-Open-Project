@@ -1,0 +1,15 @@
+{
+  "id": "woods",
+  "preset": "core.spruce",
+  "density": 0.79,
+  "broadleaf": "summer",
+  "clearance_m": 1.5,
+  "ground_cover_m": 116,
+  "clutter_m": 26,
+  "rocks_m": 220,
+  "habitat.a": "meadow.forest",
+  "habitat.b": "meadow.open",
+  "habitat.c": "meadow.scree",
+  "habitat.d": "meadow.bank",
+  "habitat.e": "meadow.clear"
+}

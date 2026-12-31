@@ -1,0 +1,21 @@
+{
+  "id": "world",
+  "preset": "core.island_world",
+  "survey": "citadel.survey",
+  "seed": 45058,
+  "forest": "citadel.woods",
+  "vehicle_x": 0,
+  "vehicle_z": 24,
+  "visibility_m": 34100,
+  "upper_haze": 0.13,
+  "fog_height_m": 80,
+  "grain_strength": 0.65,
+  "grass_sway": 1,
+  "leaf_width": 1.12,
+  "water_absorption": 0.68,
+  "water_roughness": 0.09,
+  "water_reflection": 1,
+  "ripple_rate": 0.28,
+  "map_name": "Citadel Lake",
+  "terrain_error_px": 4.25
+}

@@ -610,6 +610,8 @@ Geological worlds · 28 December 2026. Preserve Meridia. A second fictional nort
 
 [G11](results/g11.md) develops one Skarv valley before wider use. Prioritise complete terrain coverage, connected glacial shapes, exposed bedrock, seasonal snow, believable forest stands, atmospheric depth and close relief. Author them through public map sources with the same tools for mods. A finer view or optic may change presentation work only. Retain the eight landform comparisons and qualify the minimum PC separately from visual review.
 
+The [landscape studies](results/landscapes.md) extend the public editor with variable-width river guides and lake seeds. Bake level water and the bed together. Author summer and autumn crowns and calm-water reflections through package settings. Keep the same collision and visibility rules across visual settings. Verify the cost on Standard before wider adoption.
+
 [G10.4](results/g104.md) cuts intersecting fracture planes into exposed bedrock offline. Share bedding, joints, erosion masks and drainage limits with the geological compiler. Bound fine cuts by local relief and keep runtime survey sampling unchanged.
 
 [G10.3](results/g103.md) uses local cross-slope profiles and rock erodibility to lower flanks and deepen gullies while retaining ridge crests. Share the drainage lattice, protected areas and final interpolation with network shaping. Keep this optional and offline.

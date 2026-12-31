@@ -1,0 +1,110 @@
+{
+  "survey_lod": true,
+  "columns": {
+    "A": [
+      "grass",
+      0.18,
+      "dirt",
+      0.8,
+      0.23
+    ],
+    "C": [
+      "rock",
+      0,
+      "rock",
+      0,
+      0.06
+    ],
+    "R": [
+      "rock",
+      0,
+      "rock",
+      0,
+      0.01
+    ],
+    "S": [
+      "gravel",
+      0.08,
+      "rock",
+      0,
+      0.14
+    ],
+    "G": [
+      "gravel",
+      0.15,
+      "rock",
+      0,
+      0.24
+    ],
+    "W": [
+      "wet",
+      0.16,
+      "gravel",
+      0.5,
+      0.76
+    ],
+    "B": [
+      "grass",
+      0.08,
+      "gravel",
+      0.18,
+      0.05
+    ],
+    "E": [
+      "wet",
+      0.12,
+      "dirt",
+      0.85,
+      0.6
+    ],
+    "J": [
+      "asphalt",
+      0.12,
+      "gravel",
+      0.43,
+      0
+    ],
+    "K": [
+      "gravel",
+      0.15,
+      "rock",
+      0,
+      0.04
+    ],
+    "L": [
+      "dirt",
+      0.1,
+      "gravel",
+      0.15,
+      0.14
+    ],
+    "M": [
+      "dirt",
+      0.06,
+      "grass",
+      0.25,
+      0.2
+    ]
+  },
+  "default": "A",
+  "outcrop_grade": 1.06,
+  "rules": [
+    {
+      "use": "B",
+      "min_height": 340
+    },
+    {
+      "use": "G",
+      "min_grade": 1.03
+    },
+    {
+      "use": "E",
+      "max_bank_m": 8,
+      "max_grade": 0.42
+    },
+    {
+      "use": "W",
+      "submerged": true
+    }
+  ]
+}

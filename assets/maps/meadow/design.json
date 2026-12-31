@@ -1,0 +1,184 @@
+{
+  "half_extent": 2048,
+  "step": 4,
+  "seed": 91726,
+  "focus": [
+    0,
+    1280
+  ],
+  "geology": {
+    "version": 1,
+    "default": "gneiss",
+    "base_m": 560,
+    "warp_km": 0.112,
+    "branches": 0,
+    "relief_m": 175,
+    "fracture_km": 0.42,
+    "fracture_m": 0,
+    "drainage_step_m": 16,
+    "guide_step_m": 8,
+    "rocks": {
+      "gneiss": {
+        "soil": "C",
+        "hardness": 0.77,
+        "erodibility": 0.29,
+        "strike_deg": 32
+      },
+      "granite": {
+        "soil": "R",
+        "hardness": 0.96,
+        "erodibility": 0.11,
+        "strike_deg": -12
+      },
+      "shale": {
+        "soil": "S",
+        "hardness": 0.42,
+        "erodibility": 0.71,
+        "strike_deg": 76
+      }
+    },
+    "uplift": [
+      {
+        "centre": [
+          1.815,
+          3.438
+        ],
+        "axes_km": [
+          1.03,
+          0.461
+        ],
+        "height_m": 86,
+        "angle_deg": 4,
+        "rock": "gneiss"
+      },
+      {
+        "centre": [
+          1.313,
+          2.59
+        ],
+        "axes_km": [
+          0.657,
+          0.433
+        ],
+        "height_m": 71,
+        "angle_deg": 16,
+        "rock": "gneiss"
+      },
+      {
+        "centre": [
+          2.956,
+          2.75
+        ],
+        "axes_km": [
+          0.531,
+          0.454
+        ],
+        "height_m": 92,
+        "angle_deg": -39,
+        "rock": "gneiss"
+      },
+      {
+        "centre": [
+          1.266,
+          1.924
+        ],
+        "axes_km": [
+          0.681,
+          0.241
+        ],
+        "height_m": 108,
+        "angle_deg": -7,
+        "rock": "gneiss"
+      },
+      {
+        "centre": [
+          2.623,
+          1.862
+        ],
+        "axes_km": [
+          0.863,
+          0.351
+        ],
+        "height_m": 102,
+        "angle_deg": 9,
+        "rock": "gneiss"
+      },
+      {
+        "centre": [
+          0.331,
+          0.587
+        ],
+        "axes_km": [
+          1.155,
+          0.651
+        ],
+        "height_m": 375,
+        "angle_deg": 11,
+        "rock": "gneiss"
+      },
+      {
+        "centre": [
+          3.85,
+          0.336
+        ],
+        "axes_km": [
+          1.17,
+          0.741
+        ],
+        "height_m": 413,
+        "angle_deg": -22,
+        "rock": "gneiss"
+      },
+      {
+        "centre": [
+          2.455,
+          0.324
+        ],
+        "axes_km": [
+          1.328,
+          0.65
+        ],
+        "height_m": 184,
+        "angle_deg": 9,
+        "rock": "gneiss"
+      },
+      {
+        "centre": [
+          2.18,
+          3.32
+        ],
+        "axes_km": [
+          0.54,
+          0.227
+        ],
+        "height_m": 14,
+        "angle_deg": -5,
+        "rock": "gneiss"
+      }
+    ],
+    "ranges": [],
+    "peaks": [],
+    "passes": [],
+    "valleys": [],
+    "lakes": [],
+    "bands": [
+      [
+        0.31,
+        7
+      ],
+      [
+        0.123,
+        2.3
+      ],
+      [
+        0.067,
+        1
+      ],
+      [
+        0.027,
+        0.32
+      ]
+    ],
+    "detail": []
+  }
+}

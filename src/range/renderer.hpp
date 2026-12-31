@@ -284,7 +284,7 @@ class Renderer : private SurfaceData {
         CopyTexSubImage2D(texture,0,x,y,x,y,width-2*x,height-2*y);
         ActiveTexture(0x84C0);
     }
-    UInt treeMaps{},terrainMaps{},stoneMaps{};
+    UInt treeMaps{},terrainMaps{},stoneMaps{},lakeMap{};
     void loadTrees() {
         auto pixels=treePixels();
         constexpr UInt target=0x8C1A;
@@ -303,6 +303,17 @@ class Renderer : private SurfaceData {
     void loadTerrain() {
         constexpr UInt arrayTarget=0x8C1A;
         auto bytes=terrainPixels();
+        Uniform1i(GetUniformLocation(program,"lakeMap"),10);
+        if(auto field=reflectionPixels();!field.empty()) {
+            Uniform4fv(GetUniformLocation(program,"lakeCoords"),1,lakeCoords.data());
+            Uniform4fv(GetUniformLocation(program,"lakeHeights"),1,lakeHeights.data());
+            ActiveTexture(0x84CA);
+            GenTextures(1,&lakeMap);
+            BindTexture(texture,lakeMap);
+            TexImage2D(texture,0,0x8058,reliefSide,reliefSide,0,0x1908,0x1401,field.data());
+            for(UInt key:{0x2800,0x2801}) TexParameteri(texture,key,0x2601);
+            for(UInt key:{0x2802,0x2803}) TexParameteri(texture,key,0x812F);
+        }
         Uniform1i(GetUniformLocation(program,"terrainMaps"),6);
         ActiveTexture(0x84C6);
         GenTextures(1,&terrainMaps);
@@ -634,6 +645,7 @@ public:
         DeleteTextures(1,&radiance);
         DeleteTextures(1,&sceneDepth);
         DeleteTextures(1,&medium);
+        DeleteTextures(1,&lakeMap);
         for(auto* out:{&weatherLight,&weatherHalf,&previousSky}) {
             DeleteFramebuffers(1,&out->buffer);
             DeleteTextures(1,&out->image);
@@ -719,6 +731,10 @@ public:
         Disable(0x8DB9); // The resolve performs sRGB encoding.
         ActiveTexture(0x84C6);
         BindTexture(0x8C1A,terrainMaps);
+        if(lakeMap) {
+            ActiveTexture(0x84CA);
+            BindTexture(texture,lakeMap);
+        }
         if(stoneMaps) {
             ActiveTexture(0x84C9);
             BindTexture(0x8C1A,stoneMaps);

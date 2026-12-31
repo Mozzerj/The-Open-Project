@@ -1,0 +1,12 @@
+{
+  "id": "bank",
+  "preset": "estuary.forest",
+  "size": 0.72,
+  "stocking": 0.94,
+  "grass": 2,
+  "rocks": 0.65,
+  "shrubs": 0.61,
+  "reeds": 0.46,
+  "relief_m": 0.08,
+  "spacing_m": 4.5
+}

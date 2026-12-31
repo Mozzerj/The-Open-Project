@@ -48,6 +48,7 @@ class PackageBuild(unittest.TestCase):
     def test_official_exports(self):
         packages = {"medicine": 1, "ground": 1, "tactics": 2, "core": 11, "bothnia": 33, "fjell": 4, "sandbox": 56,
                     "skarv": 13, "body_study": 5, "head_study": 11,
+                    "estuary": 11, "citadel": 11, "amber": 12, "meadow": 11,
                     "outpost": 6, "signals": 7}
         packages.update({
             "climate": 4,

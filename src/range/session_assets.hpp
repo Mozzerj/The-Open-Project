@@ -2,6 +2,7 @@
 // It uses physical_objects.hpp to represent movable boxes, hinges and their collision tests.
 #pragma once
 #include "bindings.hpp"
+#include "broadleaf.hpp"
 #include "volume_profile.hpp"
 #include "../game/ai/senses.hpp"
 #include "emission.hpp"
@@ -40,10 +41,11 @@ struct SessionAssets {
     bool regional=false,layered=false;
     Vec wetLook{.22f,.16f,0};
     float rutDetail=0,stoneSize=1,leafWidth=1,grassSway=1,grainStrength=0;
-    float waterAbsorption=1,foam=0,ripple=1;
+    float waterAbsorption=1,waterReflection=0,foam=0,ripple=1;
     float clearing=2,coverRange=115,rockRange=300;
     float detailRange=22,recoveryHours=24;
     Vec reliefDepth{.018f,.033f,.012f}; // loose mineral, mud, snow
+    Broadleaf broadleaf=Broadleaf::bare;
     float canopyRange=400,canopyGroup=16;
     float density=.72f,scale=1,channel=68;
     int snowflakes=0;

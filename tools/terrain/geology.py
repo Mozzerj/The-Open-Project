@@ -49,8 +49,18 @@ def validate(d):
             point(p)
     for feature in g['passes']+g['peaks']+g['lakes']:
         point(feature['centre'])
+    for channel in g.get('channels',[]):
+        nodes = channel.get('points',[])
+        if (not 2<=len(nodes)<=512 or not step<=channel.get('bank_m',0)<=half
+                or not .02<=channel.get('depth_m',0)<channel.get('level_m',0)-.01
+                or not math.isfinite(channel['level_m'])):
+            raise ValueError('Check channel point count, bank width, depth and level')
+        for i,p in enumerate(nodes):
+            point(p[:2])
+            if len(p)!=3 or not 3*step<=p[2]<=half*2 or (i and p[:2]==nodes[i-1][:2]):
+                raise ValueError('Distinct channel points need a full width of at least three grid steps')
     for lake in g['lakes']:
-        if not lake['level_m']>0:
+        if not math.isfinite(lake['level_m']) or not lake['level_m']>0:
             raise ValueError('Inland lakes require a positive level')
     if not 0<=g['branches']<=128 or len(g['ranges'])>128 or not 0<=g['warp_km']<=half/1000:
         raise ValueError('Invalid branch count, range count or warp')
@@ -198,14 +208,54 @@ def terrain(folder,d):
     return np.round(bed,2),lithology,protected
 
 
+def carve_channels(bed,d,protected):
+    """Cut level reaches after erosion. Limit work to each segment's bounds.
+    Use the deepest section at bends so repeated segments cannot dig twice.
+    Coordinates are km from the NW corner and width is bank to bank in m.
+    """
+    step = d['step']
+    for channel in d['geology'].get('channels',[]):
+        bank,depth,level = (channel[k] for k in ('bank_m','depth_m','level_m'))
+        # Two corner cuts round a guide while retaining both endpoints.
+        path = np.array(channel['points'],dtype=float)*[1000,1000,.5]
+        for _ in range(2):
+            a,b = path[:-1],path[1:]
+            path = np.vstack((path[0],np.stack((.75*a+.25*b,.25*a+.75*b),axis=1).reshape(-1,3),path[-1]))
+        result = bed.copy()
+        for (x,z,r),(ex,ez,er) in zip(path,path[1:]):
+            radius = max(r,er)+bank
+            x0,z0 = (max(0,math.floor((v-radius)/step)) for v in (min(x,ex),min(z,ez)))
+            x1,z1 = (min(len(bed),math.ceil((v+radius)/step)+1) for v in (max(x,ex),max(z,ez)))
+            rows,cols = np.ogrid[z0:z1,x0:x1]
+            u,v = cols*step-x,rows*step-z
+            dx,dz = ex-x,ez-z
+            t = np.clip((u*dx+v*dz)/max(dx*dx+dz*dz,1e-12),0,1)
+            dist = np.hypot(u-t*dx,v-t*dz)
+            width = r+(er-r)*t
+            # Parabolic bed and a smooth join into the unmodified hillside.
+            fade = np.clip((dist-width)/bank,0,1)
+            original = bed[z0:z1,x0:x1]
+            target = level-depth*np.maximum(0,1-(dist/width)**2)
+            target += (original-target)*fade**2*(3-2*fade)
+            patch = result[z0:z1,x0:x1]
+            np.minimum(patch,target,out=patch,where=(fade<1)&~protected[z0:z1,x0:x1])
+        np.round(result,2,out=bed)
+
+
 def drainage(bed,d,fill,edges=None):
     """Flood connected lake beds at survey resolution. Route initial catchments
     at the configured coarser spacing on a copy, retaining closed basins."""
     g = d['geology']
     water = np.full_like(bed,-200)
-    for lake in g['lakes']:
+    seeds = list(g['lakes'])
+    if edges is None:
+        seeds.extend(dict(centre=c['points'][0][:2],level_m=c['level_m'])
+                     for c in g.get('channels',[]))
+    for i,lake in enumerate(seeds):
         level = round(lake['level_m'],2)
         seed = tuple(round(p*1000/d['step']) for p in lake['centre'][::-1])
+        if i>=len(g['lakes']) and water[seed]==np.float32(level):
+            continue  # Joined reaches share a single flood.
         if bed[seed]>=level:
             raise ValueError('Move lake seed below water or adjust lake level')
         wet = bed<level
@@ -250,6 +300,7 @@ def bake(folder,out,d,fill):
         bed,loose = erosion.evolve(folder,d,bed,rock,protected,cfg,fill)
         out.mkdir(parents=True, exist_ok=True)
         np.save(out/'Loose.npy',loose,allow_pickle=False)
+    carve_channels(bed,d,protected)
     water,basins,flow,sinks = drainage(bed,d,fill)
     out.mkdir(parents=True,exist_ok=True)
     grid.write(out/'survey.map',bed,d['half_extent'],d['focus'])

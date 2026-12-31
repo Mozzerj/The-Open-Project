@@ -1579,6 +1579,7 @@ struct Mission {
         if(key=="island") {
             paths.survey=resource(c,w,"survey");
             setting(w,"water_absorption",paths.waterAbsorption,.05,10);
+            setting(w,"water_reflection",paths.waterReflection,0,1);
             setting(w,"wet_darkening",paths.wetLook.x,0,1);
             setting(w,"water_roughness",paths.wetLook.y,.04,1);
             setting(w,"canopy_reflection",paths.wetLook.z,0,1);
@@ -1625,6 +1626,9 @@ struct Mission {
             check(paths.minScale<=paths.maxScale,forest.id+" inverted size range");
             setting(forest,"young_scale",paths.youngScale,.1,1);
             if(forest.values.contains("young_every")) paths.youngEvery=forest.integer("young_every",1,10000);
+            auto phase=forest.get("broadleaf","bare");
+            check(phase=="bare" || phase=="summer" || phase=="autumn",forest.id+" broadleaf must be bare, summer or autumn");
+            paths.broadleaf=phase=="summer" ? Broadleaf::summer : phase=="autumn" ? Broadleaf::autumn : Broadleaf::bare;
             setting(forest,"canopy_m",paths.canopyRange,400,100000);
             setting(forest,"cluster_m",paths.canopyGroup,4,64);
             paths.density=float(forest.number("density",0,1));

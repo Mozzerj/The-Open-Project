@@ -1,0 +1,27 @@
+{
+  "soil": {
+    "A": "A",
+    "C": "C",
+    "R": "C",
+    "S": "C",
+    "G": "C",
+    "W": "E",
+    "B": "B",
+    "E": "D"
+  },
+  "plots": [],
+  "runway": "E",
+  "strip_km": 0.16,
+  "overrun_km": 0.24,
+  "environment": {
+    "drain_grade": 0.28,
+    "rise_m": 4.5,
+    "reach_m": 91,
+    "lake_fetch": true,
+    "fetch_m": [
+      64,
+      256
+    ],
+    "runoff_gain": 0.19
+  }
+}

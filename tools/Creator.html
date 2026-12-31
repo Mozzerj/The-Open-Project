@@ -37,7 +37,7 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 #mapwork button,#mapwork input,#mapwork select{margin:3px 0;padding:6px 8px;min-width:0;font-size:14px}
 #mapwork button{width:auto;text-align:center}
 #mapwork button:disabled{opacity:.44;cursor:auto}
-#mapwork .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#mapwork .row:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #mapwork .row>*{flex:auto}
 #mapwork .row label{flex-basis:35%}
 #mapwork input[type=checkbox]{width:auto;accent-color:#c3d69d}
@@ -74,11 +74,11 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 </div>
 <article><section>
 <h2>Survey layers</h2>
-<select aria-label="Features and ridges" id="mapList" size="12"></select>
+<select aria-label="Features, ridges and water" id="mapList" size="12"></select>
 <div class="row"><button id="mapClear">New</button><button id="mapCopy" disabled>Duplicate</button><button id="mapRemove" disabled>Delete</button></div>
 <label>Inspect compiled .map<input id="bedFile" type="file" accept=".map" disabled></label>
 <label><input id="bedVisible" type="checkbox" disabled> Show survey bed</label>
-<p>Ridges and geology live in design.json. Brush strokes, roads and polygons live in layers.json.</p>
+<p>Ridges, channels, lakes and geology live in design.json. Brush strokes, roads and polygons live in layers.json.</p>
 <details id="mapRecipe" hidden><summary>Terrain processes</summary>
 <label>Source file<select id="mapProcess"></select></label>
 <p>Apply changes, then export this source file. Rebuild the survey to see the result.</p>
@@ -109,12 +109,15 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 <label>Tool<select id="mapKind"><option value="road">Road</option><option value="erosion">Erosion</option><option value="level">Elevation offset</option><option value="habitat">Vegetation</option><option value="material">Ground material</option><option value="exclude">Clear vegetation</option></select></label>
 <div id="mapIdentity"><label>Name<input id="mapName"></label><label><input id="mapEnabled" type="checkbox" checked> Include in build</label></div>
 <div id="ridgeFields" hidden>
-<div class="row"><label>Flank grade<input id="ridgeGrade" type="number" step="any"></label>
+<label id="levelField">Water level (m)<input id="waterLevel" type="number" step="any"></label>
+<div id="channelFields" class="row"><label>Depth (m)<input id="waterDepth" type="number" step="any"></label>
+<label>Bank blend (m)<input id="waterBank" type="number" step="any"></label></div>
+<div id="gradeFields" class="row"><label>Flank grade<input id="ridgeGrade" type="number" step="any"></label>
 <label>Half width (m)<input id="ridgeWidth" type="number" min="0" step="any"></label></div>
 <label>Control point<select id="ridgeNode"></select></label>
 <div class="row"><label>East (km)<input type="number" id="ridgeEast" step="any"></label>
 <label>South (km)<input type="number" id="ridgeSouth" step="any"></label></div>
-<label>Uplift (m)<input id="ridgeHeight" type="number" min="0" step="any"></label>
+<label id="heightField"><span id="pointLabel">Uplift (m)</span><input id="ridgeHeight" type="number" min="0" step="any"></label>
 <div class="row"><button id="ridgeInsert">Insert midpoint</button><button id="ridgeRemove">Remove point</button></div>
 <p id="ridgeInfo"></p>
 </div>
@@ -188,11 +191,14 @@ let recipes={},design,layers,points=[],active="",past=[],future=[],node=-1;
 const brushes={sculpt:"Sculpt (+ raise / − lower)",rock:"Paint geology",resistance:"Bed resistance (−1 to +1)",protect:"Protect from erosion",cliff:"Guide cliff",no_cliff:"Exclude formations"};
 const brush=t=>Object.hasOwn(brushes,t);
 kind.disabled=true;
-const palette={sculpt:"#ffca7a",rock:"#b9ada5",resistance:"#d58557",protect:"#adbfec",cliff:"#fad598",no_cliff:"#f18a84",road:"#e0bc76",habitat:"#9abe7a",material:"#dc8863",erosion:"#74cbd1",exclude:"#ddd",level:"#c99cdf",ridge:"#ffc05c"};
+const palette={sculpt:"#ffca7a",rock:"#b9ada5",resistance:"#d58557",protect:"#adbfec",cliff:"#fad598",no_cliff:"#f18a84",road:"#e0bc76",habitat:"#9abe7a",material:"#dc8863",erosion:"#74cbd1",exclude:"#ddd",level:"#c99cdf",channel:"#49cfff",lake:"#4fe4cd",ridge:"#ffc05c"};
 const ridges=()=>design.geology?.ridges?.lines||[];
+const guides={r:"ridge",c:"channel",l:"lake"};
+const paths=k=>k==="r"?ridges():k==="c"?design.geology?.channels||[]:k==="l"?design.geology?.lakes||[]:layers.features;
+const guide=t=>Object.values(guides).includes(t);
 function selected(){
  if(!active)return undefined;
- return (active[0]==="r"?ridges():layers.features)[+active.slice(1)];
+ return paths(active[0])[+active.slice(1)];
 }
 const tone=(t,v)=>t==="sculpt"&&v<0?"#79cbea":palette[t]||"#bbb";
 function draw(){
@@ -219,7 +225,27 @@ function draw(){
     ctx.fillStyle=node===i?"#ffe38a":"white";ctx.fillRect(x-a,z-a,a*2,a*2);
   });
  }
+ // Match the compiler's two rounds of corner cutting. The cyan ribbon
+ // shows approximate wet width, the survey shows the final flooded bed.
+ function ribbon(path){
+  if(path.length<2)return;
+  for(let n=0;n<2;n++){
+   const smooth=[path[0]];
+   for(let i=1;i<path.length;i++)for(const t of [.25,.75])
+    smooth.push(path[i-1].map((v,j)=>v+(path[i][j]-v)*t));
+   path=[...smooth,path.at(-1)];
+  }
+  ctx.save();ctx.lineCap="round";ctx.strokeStyle="#37bcff66";
+  for(let i=1;i<path.length;i++){
+   const [x,z,w]=path[i-1],[u,v,q]=path[i];
+   ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(u,v);
+   ctx.lineWidth=(q+w)/2000;ctx.stroke();
+  }
+  ctx.restore();
+ }
  if(el("mapOverlay").checked){
+  paths("c").forEach((c,i)=>{if("c"+i!==active)ribbon(c.points)});
+  paths("l").forEach((l,i)=>{if("l"+i!==active)line([l.centre],palette.lake,false,true)});
   for(const ridge of design.geology?.ranges||[])line(ridge.points,"#bcad96");
   for(const valley of design.geology?.valleys||[])line(valley.points,"#77bbee");
   for(const key of Object.keys(routes))for(const path of design[key]||[])line(path,"#ae9870");
@@ -228,7 +254,8 @@ function draw(){
  }
  const t=kind.value;
  profile(t);
- line(points,tone(t,+el("mapValue").value),t!=="road"&&t!=="ridge",true,brush(t)?+el("brushRadius").value:0);
+ if(t==="channel")ribbon(points);
+ line(points,tone(t,+el("mapValue").value),t!=="road"&&!guide(t),true,brush(t)?+el("brushRadius").value:0);
 }
 function fields(values={}){
  const box=el("routeInputs");box.replaceChildren();
@@ -242,7 +269,7 @@ function fields(values={}){
 }
 function control(i){
  node=i;
- if(kind.value==="ridge"){
+ if(guide(kind.value)){
   const pick=el("ridgeNode"),p=points[node];
   if(pick.length!==points.length)pick.replaceChildren(...points.map((_,j)=>new Option("Point "+(j+1),j)));
   pick.selectedIndex=i;
@@ -250,7 +277,7 @@ function control(i){
   el("ridgeHeight").value=p?.[2]??el("ridgeHeight").value;
   el("ridgeEast").disabled=el("ridgeSouth").disabled=el("ridgeRemove").disabled=!p;
   el("ridgeInsert").disabled=!p||!points[i+1];
-  el("ridgeInfo").textContent=p?"Uplift is measured above the base terrain.":"Place a point on the survey to start a ridge.";
+  el("ridgeInfo").textContent=kind.value==="channel"?"Place points along a level reach. Width is bank to bank. Keep both ends enclosed.":kind.value==="lake"?"Place one seed inside a closed depression below the water level.":p?"Uplift is measured above the base terrain.":"Place a point on the survey to start a ridge.";
  }
  draw();
 }
@@ -263,19 +290,24 @@ for(const [i,id] of ["ridgeEast","ridgeSouth","ridgeHeight"].entries()){
  el(id).onchange=e=>{
   const value=e.target.valueAsNumber;
   if(node<0)return;
-  if(!Number.isFinite(value)||value<0||(i<2&&value>span)){notice.textContent="Check the point coordinates and uplift.";control(node);return}
+  if(!Number.isFinite(value)||value<0||(i<2&&value>span)){notice.textContent="Check the point coordinates and value.";control(node);return}
   points[node][i]=value;draw();
  };
 }
 function choices(f={}){
- const t=kind.value,r=t==="ridge",numeric=["resistance","level","erosion","sculpt"].includes(t);
+ const t=kind.value,r=guide(t),numeric=["resistance","level","erosion","sculpt"].includes(t);
  el("mapIdentity").hidden=r;el("ridgeFields").hidden=!r;
  el("mapEnabled").checked=f.enabled!==false;el("mapName").value=f.id||"";
  el("ridgeGrade").value=f.grade??1.2;el("ridgeWidth").value=f.half_width_m??0;
- el("ridgeHeight").value=200;
+ el("gradeFields").hidden=t!=="ridge";el("heightField").hidden=t==="lake";
+ el("levelField").hidden=t==="ridge";el("channelFields").hidden=t!=="channel";
+ el("waterLevel").value=f.level_m??design?.geology?.base_m??10;
+ el("waterDepth").value=f.depth_m??6;el("waterBank").value=f.bank_m??Math.max(60,design?.step||1);
+ el("pointLabel").textContent=t==="channel"?"Full width (m)":"Uplift (m)";
+ el("ridgeHeight").value=t==="channel"?Math.max(96,3*design.step):200;
  el("brushLabel").hidden=!brush(t);el("brushRadius").value=f.radius_m??200;
  el("brushRadius").min=design?.step||1;el("brushRadius").max=design?.half_extent||1;
- el("roadFields").hidden=t!=="road";el("choiceLabel").hidden=numeric||["exclude","protect","cliff","no_cliff","ridge"].includes(t);
+ el("roadFields").hidden=t!=="road";el("choiceLabel").hidden=numeric||["exclude","protect","cliff","no_cliff","ridge","lake","channel"].includes(t);
  el("strengthLabel").hidden=!numeric;el("fadeLabel").hidden=!numeric||brush(t);
  el("mapValue").value=f.value??1;el("mapFade").value=f.feather_m??64;
  el("routing").selectedIndex=f.manual?1:0;
@@ -293,8 +325,10 @@ function select(id=""){
  list.replaceChildren(new Option("New feature",""));
  layers.features.forEach((v,j)=>list.add(new Option((v.enabled===false?"○ ":"")+v.id+" · "+v.kind,"f"+j)));
  ridges().forEach((v,j)=>list.add(new Option("Ridge "+(j+1)+" · "+v.points.length+" pts","r"+j)));
- list.value=active;points=structuredClone(f?.points||[]);
- if(f)kind.value=active[0]==="r"?"ridge":f.kind;
+ paths("c").forEach((v,j)=>list.add(new Option("Channel "+(j+1)+" · "+v.level_m+" m","c"+j)));
+ paths("l").forEach((v,j)=>list.add(new Option("Lake "+(j+1)+" · "+v.level_m+" m","l"+j)));
+ list.value=active;points=structuredClone(f?.points||(f?.centre?[f.centre]:[]));
+ if(f)kind.value=guides[active[0]]||f.kind;
  kind.disabled=!!f;
  const unknown=f&&!kind.value;
  el("mapRemove").disabled=!f||(active[0]==="r"&&ridges().length===1);
@@ -318,11 +352,12 @@ function history(from,to,action){
  to.push(state());({design,layers,recipes,active}=from.pop());select(active);settings();processFields();notice.textContent=action;
 }
 function replace(id,value,message){
- const ridge=id[0]==="r",index=+id.slice(1);
- const items=(ridge?ridges():layers.features).slice();
+ const key=id[0],index=+id.slice(1);
+ const items=paths(key).slice();
  if(value)items[index]=value;else items.splice(index,1);
- const next=ridge?{design:{...design,geology:{...design.geology,ridges:{...design.geology.ridges,lines:items}}}}:{layers:{...layers,features:items}};
- commit(next,value?id:"",message+" · Export "+(ridge?"design.json":"layers.json"));
+ const change=key==="r"?{ridges:{...design.geology.ridges,lines:items}}:{[guides[key]+"s"]:items};
+ const next=guides[key]?{design:{...design,geology:{...design.geology,...change}}}:{layers:{...layers,features:items}};
+ commit(next,value?id:"",message+" · Export "+(guides[key]?"design.json":"layers.json"));
 }
 function unique(t){let n=1;while(layers.features.some(f=>f.id===t+n))n++;return t+n}
 el("mapUndo").onclick=()=>history(past,future,"Undid last change");
@@ -330,7 +365,7 @@ el("mapRedo").onclick=()=>history(future,past,"Restored change");
 el("mapRemove").onclick=()=>replace(active,null,"Deleted");
 el("mapCopy").onclick=()=>{
  const f=selected();
- if(active[0]==="r")replace("r"+ridges().length,f,"Duplicated ridge");
+ if(guides[active[0]])replace(active[0]+paths(active[0]).length,f,"Duplicated "+guides[active[0]]);
  else replace("f"+layers.features.length,{...f,id:unique(f.kind)},"Duplicated layer");
 };
 el("mapClear").onclick=()=>{if(shore)select()};
@@ -527,7 +562,7 @@ const sectionHeights=new Float64Array(2049);
 function profile(type){
  const panel=el("bedSection");
  panel.hidden=true;
- if(!survey||!el("bedVisible").checked||points.length<2||(type!=="ridge"&&type!=="road"))return;
+ if(!survey||!el("bedVisible").checked||points.length<2||(type!=="ridge"&&type!=="road"&&type!=="channel"))return;
  const length=i=>Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]);
  let distance=0;
  for(let i=1;i<points.length;i++)distance+=length(i);
@@ -585,6 +620,8 @@ el("surveyFolder").onchange=async e=>{
   if(l.version!==1||!Array.isArray(l.features)||l.features.some(f=>!f.id||!f.kind||!validPath(f.points)))throw Error("Invalid layer source");
   const g=d.geology;
   if(g?.ridges&&(!Array.isArray(g.ridges.lines)||g.ridges.lines.some(r=>!validPath(r.points)||r.points.length<2||r.points.some(p=>p.length!==3))))throw Error("Invalid ridge source");
+  for(const channel of g?.channels||[])if(!validPath(channel.points)||channel.points.length<2||channel.points.some(p=>p.length!==3))throw Error("Invalid channel guide");
+  for(const lake of g?.lakes||[])if(!validPath([lake.centre])||!(lake.level_m>0))throw Error("Invalid lake seed");
   if(g?.networks&&!Array.isArray(g.networks.joint_spacing_m))throw Error("Invalid joint spacing");
   for(const group of [g?.ranges||[],g?.valleys||[]])if(!Array.isArray(group)||group.some(r=>!validPath(r.points)))throw Error("Invalid terrain guides");
   for(const key of Object.keys(rt))if(d[key]&&(!Array.isArray(d[key])||!d[key].every(validPath)))throw Error("Invalid route guides");
@@ -607,8 +644,9 @@ el("surveyFolder").onchange=async e=>{
   el("mapRecipe").hidden=!processFile.options.length;
   design=d;layers=l;processFields();span=d.half_extent/500;shore=preview;
   clearance=hab.runway;routes=rt;columns=ground.columns;habitats=habitat;
-  for(const option of [...kind.options])if(brush(option.value)||option.value==="ridge")option.remove();
+  for(const option of [...kind.options])if(brush(option.value)||guide(option.value))option.remove();
   if(g)for(const [key,label] of Object.entries(brushes))if(key==="resistance"?file("strata.json"):!key.endsWith("cliff")||file("formations.json"))kind.add(new Option(label,key));
+  if(g){kind.add(new Option("River channel","channel"));kind.add(new Option("Lake seed","lake"))}
   if(g?.ridges)kind.add(new Option("Ridge guide","ridge"));
   for(const option of kind.options)option.disabled=option.value==="road"?!file("routes.json"):["habitat","exclude"].includes(option.value)&&!clearance;
   kind.value=g?"sculpt":file("routes.json")?"road":"level";
@@ -645,11 +683,12 @@ canvas.onpointerdown=e=>{
  canvas.setPointerCapture(e.pointerId);
  if(e.shiftKey){pan={x:e.clientX,y:e.clientY,ox,oz};return}
  if(!kind.value||kind.selectedOptions[0]?.disabled)return;
- const p=point(e,true),r=kind.value==="ridge";
+ const p=point(e,true),r=guide(kind.value);
  const [px,pz]=point(e);
  drag=points.findIndex(([x,z])=>Math.hypot(px-x,pz-z)<span*9/scale/canvas.clientWidth);
  if(drag<0){
   if(brush(kind.value)){points=[p];drag=-2;draw();return}
+  if(kind.value==="lake"){points=[p];drag=0;control(0);return}
   if(r)p.push(+el("ridgeHeight").value);
   points.push(p);drag=points.length-1;
  }
@@ -673,15 +712,28 @@ canvas.onpointermove=e=>{
  }else if(drag>=0){points[drag].splice(0,2,...p);control(node)}
 };
 canvas.onpointercancel=canvas.onpointerup=()=>{drag=-1;pan=null};
-canvas.oncontextmenu=e=>{e.preventDefault();points.pop();control(kind.value==="ridge"?points.length-1:-1)};
+canvas.oncontextmenu=e=>{e.preventDefault();points.pop();control(guide(kind.value)?points.length-1:-1)};
 el("mapApply").onclick=()=>{
  const t=kind.value;
- const minimum=brush(t)?1:["road","ridge"].includes(t)?2:3;
+ const minimum=brush(t)||t==="lake"?1:["road","ridge","channel"].includes(t)?2:3;
  if(!shore||kind.selectedOptions[0]?.disabled||new Set(points.map(p=>p.slice(0,2).join(","))).size<minimum){notice.textContent="Add more distinct points first.";return}
  for(const input of el("mapEdit").querySelectorAll("input[type=number]")){
   if(!input.disabled&&input.offsetParent!==null&&!Number.isFinite(input.valueAsNumber)){notice.textContent="Check the numeric fields.";return}
  }
  const f={...selected(),points:structuredClone(points)};
+ if(t==="lake"||t==="channel"){
+  f.level_m=+el("waterLevel").value;
+  if(!(f.level_m>0)){notice.textContent="Use a positive inland water level.";return}
+  if(t==="lake"){f.centre=f.points[0];delete f.points}
+  else {
+   f.depth_m=+el("waterDepth").value;f.bank_m=+el("waterBank").value;
+   if(!(f.depth_m>=.02&&f.depth_m<f.level_m-.01&&f.bank_m>=design.step&&f.bank_m<=design.half_extent)||
+      points.length>512||points.some(([x,z,w],i)=>!(w>=3*design.step&&w<=design.half_extent*2)||i&&x===points[i-1][0]&&z===points[i-1][1])){
+    notice.textContent="Check depth, bank blend and distinct points. Minimum width is "+3*design.step+" m.";return
+   }
+  }
+  replace(active||t[0]+paths(t[0]).length,f,"Applied "+t);return
+ }
  if(t==="ridge"){
   f.grade=+el("ridgeGrade").value;
   const width=+el("ridgeWidth").value;

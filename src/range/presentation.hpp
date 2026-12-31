@@ -123,6 +123,16 @@ private:
     }
 
 public:
+    // Offline captures can settle the identical visible pages before the first
+    // draw. Play calls this only once per frame and never waits for workers.
+    const island::Pages* prepareScenery(const Player& p,int width,int height,bool pip,const Soil* soil) {
+        if(!landscape || width<=0 || height<=0) return nullptr;
+        float zoom=p.observing ? Player::zoom : p.viewScale();
+        return &landscape->update(p.camera(),p.gaze(),p.earAxis(),float(width)/height,
+                                  height/1.24f,assets().landscapeRange,assets().landscapePixels,zoom,soil,
+                                  p.observing && pip ? p.viewScale() : 0.f);
+    }
+    bool waitingForScenery() const {return landscape && landscape->waiting();}
     void draw(const Player& p,int width,int height,bool pip=true,WeaponView gun={},
               const Score& score={},bool review=false,infantry::BodyView view={},
               bool showBody=true,ContactView contacts={},
@@ -333,13 +343,7 @@ public:
         Vec flow=lighting.environment(soil?&soil->weather:nullptr,eye,assets().wind,
                                       contacts.tick+(soil?soil->environmentTicks:0),assets().overcast);
         lighting.waves={float(std::fmod(contacts.tick*.01*assets().ripple,2*std::numbers::pi)),assets().waterAbsorption,assets().foam};
-        const island::Pages* scenery=nullptr;
-        if(landscape) {
-            float zoom=p.observing ? Player::zoom : p.viewScale();
-            scenery=&landscape->update(eye,p.gaze(),p.earAxis(),float(width)/height,
-                                      height/1.24f,assets().landscapeRange,assets().landscapePixels,zoom,soil,
-                                      p.observing && pip ? p.viewScale() : 0.f);
-        }
+        const auto* scenery=prepareScenery(p,width,height,pip,soil);
         auto& particles=contacts.stream ? effects.update(contacts,&world.terrain,flow,objects,vehicle,extras) : empty;
         auto streak=[&](const Streak& t) {
             particles.luminous(t.tip,t.segment,assets().emitters.round(t.profile),t.fade);

@@ -2,6 +2,7 @@
 // Landscape evaluates actual hierarchy demand while Terrain stays authoritative.
 #include "../src/range/landscape.hpp"
 #include "../src/range/frame.hpp"
+#include "../src/range/forest.hpp"
 #include <iostream>
 #include "../src/peak_memory.hpp"
 #ifdef TOP_VULKAN
@@ -10,6 +11,43 @@
 #endif
 using namespace top::range;
 using namespace top::range::island;
+static void checkBirch() {
+    for(int lod=0;lod<=cardLevel;++lod) for(int v=0;v<3;++v) {
+        auto bare=treeModel(2,lod,v);
+        auto green=treeModel(2,lod,v,Broadleaf::summer);
+        auto gold=treeModel(2,lod,v,Broadleaf::autumn);
+        if(green.empty() || green.size()>bare.size() || gold.size()!=green.size())
+            throw std::runtime_error("Birch triangle budget");
+        for(size_t i=0;i<gold.size();++i) if(green[i].pos!=gold[i].pos)
+            throw std::runtime_error("Tree moved between leaf phases");
+    }
+    // Check all colour mips sampled by the renderer against a blank trunk.
+    // Neither season may change the silhouette, neighbour layers or UV limits.
+    std::vector<unsigned char> a(14*349524);
+    dressBirch(a.data(),14,Broadleaf::bare);
+    if(std::any_of(a.begin(),a.end(),[](auto c){return c!=0;}))
+        throw std::runtime_error("Bare crown changed");
+    auto b=a;
+    dressBirch(a.data(),14,Broadleaf::summer);
+    dressBirch(b.data(),14,Broadleaf::autumn);
+    int base=0;
+    for(int n=256;n>0;n/=2) {
+        int bytes=4*n*n,filled=0;
+        for(int i=0;i<14*bytes;++i) {
+            if((i<10*bytes || i>=12*bytes) && (a[base+i] || b[base+i]))
+                throw std::runtime_error("Leaf escaped its atlas layer");
+            if(i/bytes!=10 || i%4!=3) continue;
+            if(a[base+i]!=b[base+i]) throw std::runtime_error("Crown mask changed");
+            if(a[base+i]<128) continue;
+            if(a[base+i-3]>=a[base+i-2] || b[base+i-3]<=b[base+i-2])
+                throw std::runtime_error("Birch season colour");
+            ++filled;
+        }
+        if(n>=32 && (filled<n*n*.31 || filled>n*n*.42))
+            throw std::runtime_error("Birch mip coverage");
+        base+=14*bytes;
+    }
+}
 static void checkGroundCover() {
     for(int shape=0;shape<groundForms;++shape) {
         auto mesh=clumpModel(shape);
@@ -46,6 +84,7 @@ static void checkGroundCover() {
     if(motion(wind,0)!=Vec{}) throw std::runtime_error("Disabled grass moved");
 }
 int main() {
+    checkBirch();
     checkGroundCover();
     // The last half-metre stratum can round to exactly 8 m before or
     // after adding the tile origin. All four corners must stay in h[5][5].

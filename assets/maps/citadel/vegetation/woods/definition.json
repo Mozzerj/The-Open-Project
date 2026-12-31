@@ -1,0 +1,15 @@
+{
+  "id": "woods",
+  "preset": "core.spruce",
+  "density": 0.77,
+  "broadleaf": "bare",
+  "clearance_m": 1.5,
+  "ground_cover_m": 116,
+  "clutter_m": 26,
+  "rocks_m": 220,
+  "habitat.a": "citadel.forest",
+  "habitat.b": "citadel.open",
+  "habitat.c": "citadel.scree",
+  "habitat.d": "citadel.bank",
+  "habitat.e": "citadel.clear"
+}

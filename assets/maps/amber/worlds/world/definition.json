@@ -1,0 +1,20 @@
+{
+  "id": "world",
+  "preset": "core.island_world",
+  "survey": "amber.survey",
+  "seed": 7627,
+  "forest": "amber.woods",
+  "vehicle_x": 0,
+  "vehicle_z": 24,
+  "visibility_m": 14100,
+  "upper_haze": 0.24,
+  "fog_height_m": 80,
+  "grain_strength": 0.65,
+  "grass_sway": 1,
+  "leaf_width": 1.12,
+  "water_absorption": 0.68,
+  "water_roughness": 0.09,
+  "water_reflection": 0.87,
+  "ripple_rate": 0.83,
+  "map_name": "Amber Narrows"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "explore",
+  "preset": "core.island",
+  "world": "amber.world",
+  "name": "Amber Narrows / Survey",
+  "noclip": true,
+  "noclip_max_multiplier": 5000,
+  "environment": "amber.season",
+  "spawn_x": 0,
+  "spawn_z": 0,
+  "heading_rad": 0,
+  "hour": 10,
+  "hours_per_second": 0.0005,
+  "mode_name": "Free Roam",
+  "mode_description": "Explore the landscape on foot or by vehicle"
+}

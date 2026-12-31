@@ -43,6 +43,33 @@ void surfaceAttributes() {
     }
 }
 
+// The reflection texture uses the same world transform and height datum as
+// the terrain shader. Isolate the height encoding by turning off canopy cover.
+void checkReflection() {
+    auto test=std::make_shared<Bindings>();
+    test->survey=installed->survey;
+    auto settings=std::make_shared<SessionAssets>();
+    test->assets=settings;
+    BindingScope scope(test);
+    auto data=std::make_unique<SurfaceData>();
+    check(data->reflectionPixels().empty(),"Disabled water allocated a survey");
+    settings->density=0;
+    settings->waterReflection=1;
+    auto pixels=data->reflectionPixels();
+    auto& map=activeMap();
+    int n=data->reliefSide;
+    auto& heights=data->lakeHeights;
+    check(pixels.size()==4u*n*n && pixels==data->reflectionPixels(),"Unstable reflection texture");
+    for(int j=0;j<n;j+=27) for(int i=0;i<n;i+=27) {
+        auto p=pixels.data()+4*(j*n+i);
+        float y=heights[0]+heights[1]*(256.f*p[0]+p[1])/65535;
+        float x=(i+.5f)*heights[2]-data->lakeCoords[0]+map.plan.origin.x;
+        float z=(j+.5f)*heights[2]-data->lakeCoords[1]+map.plan.origin.z;
+        auto expected=island::survey(map.plan,x,z).land.metres-map.roadLevel;
+        check(!p[2] && std::abs(y-expected)<.001f+heights[1]/131070,"Water reflection coordinates");
+    }
+}
+
 void survey(const SoilMap& map) {
     check(assets().regional && map.side && map.habitats.size()==map.cells.size() &&
           map.environment.size()==map.cells.size(),"Missing habitat or environment grid");
@@ -161,6 +188,7 @@ int main(int argc,char** argv) {
           std::abs(air.z*authored.number("fog_height_m",1,10000)-1)<.0001,
           "Atmosphere inputs differ from the package");
     surfaceAttributes();
+    checkReflection();
     survey(activeMap().plan.ground);
     Soil soil;
     soil.start(scene.world.soilArea);

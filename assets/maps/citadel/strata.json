@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "regional_bed": false,
+  "centre_km": [
+    2.05,
+    1.77
+  ],
+  "radius_m": 654,
+  "fade_m": 127,
+  "strike_deg": 32,
+  "dip_deg": 8,
+  "period_m": 73,
+  "fold_m": 5.2,
+  "slip_m": 9,
+  "fractures": {
+    "seed": 493,
+    "variation": 0.86,
+    "collapse": 0.32,
+    "outcrop_density": 0,
+    "fine_fraction": 0,
+    "fine_m": 0
+  },
+  "outcrops": {
+    "soil_m": 1.7,
+    "slab_m": 1.35,
+    "grade": [
+      0.39,
+      1.12
+    ],
+    "shelter_m": 25,
+    "erosion_bias": 0.34,
+    "connection_m": 6,
+    "reach_m": 84,
+    "fade_m": 44
+  },
+  "bands": [
+    [
+      0.27,
+      0.95
+    ],
+    [
+      0.49,
+      0.12
+    ],
+    [
+      0.62,
+      0.66
+    ],
+    [
+      0.74,
+      0.14
+    ],
+    [
+      0.81,
+      0.72
+    ],
+    [
+      1,
+      0.22
+    ]
+  ],
+  "joint_spacing_m": [
+    108,
+    34
+  ],
+  "joint_width_m": 10,
+  "fracture_loss": 0.46,
+  "ice_bearing_deg": 308,
+  "steps": 8,
+  "cut_m": 19,
+  "slope_deg": 23,
+  "debris_fraction": 0.21,
+  "talus_deg": 36,
+  "transport_steps": 6,
+  "retention": {
+    "grade": [
+      0.39,
+      1.58
+    ],
+    "prevailing_deg": 74,
+    "drift": 0.33,
+    "hollow": 0.56,
+    "shelter": 0.36,
+    "snow_breakup": 0.55,
+    "solar_deg": 180,
+    "sun_loss": 0.12,
+    "rise_m": [
+      0.055,
+      0.25
+    ],
+    "lift": 0.35
+  },
+  "stone": {
+    "depth_m": 0.038,
+    "ranges_m": [
+      8,
+      20,
+      40
+    ],
+    "height_blend": 0.78,
+    "broad_repeat_m": 98
+  },
+  "photo": "rock.jpg",
+  "photo_relief": 3.4,
+  "texture": 7,
+  "repeat_m": 6.5,
+  "tint": "ad9481",
+  "shade": 0.66,
+  "bed_column": "C",
+  "debris_column": "S"
+}

@@ -188,6 +188,7 @@ struct SurfaceData {
             if(!f.read(reinterpret_cast<char*>(result.data()+start),bytes))
                 throw std::runtime_error("Incomplete tree mip chain");
         }
+        dressBirch(result.data(),treeLayers,assets().broadleaf);
         return result;
     }
     // Three full precision vectors. Keep crown tilt and atlas sector exact.
@@ -254,7 +255,7 @@ struct SurfaceData {
         for(int i=0;i<treeGroups;++i) {
             int variant=i%variants;
             int species=groupSpecies(i);
-            auto part=treeModel(species,i/variants,variant%5);
+            auto part=treeModel(species,i/variants,variant%5,assets().broadleaf);
             // Measure the actual prototype once. Rotation leaves its vertical
             // extent and distance from the trunk unchanged.
             auto& g=groups[i];
@@ -1316,6 +1317,49 @@ struct SurfaceData {
             maps[i]={snap(sx),snap(sy),radius,256*std::round(infantry::dot(at,sun)/256)};
         }
         return maps;
+    }
+    // One immutable survey per scene for open-water reflections. Both renderers
+    // share this encoding. Never walk live entities or request terrain pages.
+    static constexpr int reliefSide=512;
+    std::array<float,4> lakeCoords{},lakeHeights{};
+    std::vector<Byte> reflectionPixels() {
+        if(!installed || !installed->survey || !assets().waterReflection) return {};
+        auto& map=*installed->survey;
+        auto& plan=map.plan;
+        auto& bed=plan.ground;
+        if(!plan.gridSide || !bed.side) return {};
+        auto [low,high]=std::minmax_element(plan.grid.begin(),plan.grid.end());
+        auto& profile=assets();
+        float canopy=*std::max_element(profile.heights.begin(),profile.heights.end());
+        float range=(*high-*low)+std::max(1.f,2.f*profile.scale*canopy);
+        float step=2.f*plan.half/reliefSide;
+        lakeCoords={float(plan.origin.x+plan.half),float(plan.origin.z+plan.half),
+                    1.f/(2.f*plan.half),assets().waterReflection};
+        lakeHeights={*low-map.roadLevel,range,step,1.f/reliefSide};
+        std::vector<Byte> result(reliefSide*reliefSide*4);
+        for(int j=0;j<reliefSide;++j) for(int i=0;i<reliefSide;++i) {
+            float x=(i+.5f)*step-plan.half,z=(j+.5f)*step-plan.half;
+            float h=island::gridHeight(plan,x,z);
+            float cover=0,leaf=0;
+            if(!bed.habitats.empty() && h>bed.level(x,z)) {
+                auto& habitat=profile.habitats[bed.habitat(x,z)];
+                cover=saturate(habitat.trees*profile.density);
+                auto& mix=habitat.mix[3]>0 ? habitat.mix : profile.threshold;
+                float birch=mix[2]-mix[1];
+                leaf=profile.broadleaf==Broadleaf::autumn ? birch :
+                     profile.broadleaf==Broadleaf::summer ? -birch : 0;
+                float shape=.58f+.4f*(island::scatter(j*reliefSide+i)>>8)/16777216.f;
+                float height=std::lerp(profile.heights[0],profile.heights[2],birch);
+                h+=shape*habitat.scale*profile.scale*height*std::sqrt(cover);
+            }
+            // A linear combination of two UNORM channels remains bilinear
+            // after filtering. B and A carry forest cover and broadleaf mix.
+            int code=int(saturate((h-*low)/range)*65535+.5f);
+            auto out=result.data()+4*(j*reliefSide+i);
+            out[0]=Byte(code>>8); out[1]=Byte(code);
+            out[2]=Byte(cover*255); out[3]=Byte(saturate(.5f+.5f*leaf)*255+.5f);
+        }
+        return result;
     }
     static const SoilMap* photoBed() {
         if(!installed || !installed->survey) return nullptr;

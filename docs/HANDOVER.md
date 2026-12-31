@@ -1,4 +1,9 @@
-# Development handover · 30 December 2026
+# Development handover · 31 December 2026
+
+**[Four landscape studies](results/landscapes.md)** · Run Build.bat and choose Play → Free Roam.
+F2 enables the existing free camera. Creator edits channels, lake seeds and ridges.
+The public collection includes all four new packages. Rebuild clients and servers together.
+Keep the old build for older locked sessions. Windows and minimum PC qualification remain open.
 
 **[P03 · Replaceable calculations](results/p03.md)** · See [API 1](CONTENT_STANDARD.md#replace-simulation-calculations).
 Use the Simulation template to exercise the public path. The standard build prepares

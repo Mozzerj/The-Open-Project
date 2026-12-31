@@ -1,0 +1,16 @@
+{
+  "id": "woods",
+  "preset": "core.spruce",
+  "density": 0.88,
+  "broadleaf": "autumn",
+  "clearance_m": 1.5,
+  "ground_cover_m": 116,
+  "clutter_m": 26,
+  "rocks_m": 220,
+  "habitat.a": "amber.forest",
+  "habitat.b": "amber.open",
+  "habitat.c": "amber.scree",
+  "habitat.d": "amber.bank",
+  "habitat.e": "amber.clear",
+  "habitat.f": "amber.fir"
+}

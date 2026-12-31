@@ -456,8 +456,18 @@ void main(){
             // above does not resolve into horizontal rows. Single trees
             // still face the camera. The horizontal half extent is unchanged.
             float turn=width>1. ? (particleInfo.y-.5)*1.32 : 0.;
-            placed.xz=vec2(sqrt(1.-turn*turn),turn)*(placed.x*width);
+            if(velocity.y>0.) placed.xz=vec2(sqrt(1.-turn*turn),turn)*(placed.x*width);
             placed.z-=placed.y*velocity.z;
+            if(kind==45 && material>45.){
+                // Patch colour is anchored to the trunk in all colour,
+                // shadow and magnified views. Keep the trunk foot fixed.
+                float grove=sin(dot(centre.xz,vec2(.053,.086)))+
+                            sin(dot(centre.xz,vec2(-.132,.053)));
+                float warmth=.5+.17*grove+.30*(particleInfo.y-.5);
+                colour*=material>45.375 ? mix(vec3(.58,.95,1.),vec3(1.22,.76,.62),warmth)
+                                       : mix(vec3(.65,.78,.98),vec3(1.26,1.17,.81),warmth);
+                placed.z-=placed.y*velocity.z*.70;
+            }
         }
         placed.xz=rotation*placed.xz;
         placed=centre+variation.x*placed;
@@ -531,6 +541,8 @@ uniform float overcast;
 uniform vec4 lunar;
 uniform vec4 phaseSun;
 uniform vec3 waves;
+uniform sampler2D lakeMap;
+uniform vec4 lakeCoords,lakeHeights;
 uniform vec4 seasonData[24];
 vec4 seasonSample(ivec2 cell) {
     int i=cell.y*12+cell.x;
@@ -814,6 +826,51 @@ vec3 stoneOffset(vec3 pos,vec3 a,vec3 b,vec3 n,vec3 v,float dist,float scale,vec
 vec3 linearColour(vec3 x){
     x=max(x,vec3(0.));
     return mix(x/12.92,pow((x+.055)/1.055,vec3(2.4)),step(.04045,x));
+}
+// The compact height survey follows the actual reflection ray from the
+// surface. Increasing strides bound far-water work. A hit gets a short
+// refinement and a normal from the same survey. No extra world pass.
+float bankHeight(vec4 field) {
+    return lakeHeights.x+lakeHeights.y*dot(field.rg,vec2(256.,1.)/257.);
+}
+vec3 reflectedBank(vec3 world,vec3 ray,vec3 air) {
+    vec2 base=(world.xz+lakeCoords.xy)*lakeCoords.z;
+    // Distances are horizontal metres. Limit the step to 11 survey taps
+    // to retain distant summits. Steep rays leave through the height bound.
+    ray/=max(.001,length(ray.xz));
+    vec2 dir=ray.xz*lakeCoords.z;
+    float stride=lakeHeights.z;
+    float lo=0.,hi=stride;
+    for(int i=0;i<32;i++){
+        vec2 q=base+dir*hi;
+        float y=world.y+hi*ray.y;
+        if(any(lessThan(q,vec2(0.))) || any(greaterThan(q,vec2(1.))) || y>lakeHeights.x+lakeHeights.y) break;
+        vec4 field=textureLod(lakeMap,q,0.);
+        if(bankHeight(field)>y){
+            for(int j=0;j<4;j++){
+                float t=.5*(lo+hi);
+                vec4 next=textureLod(lakeMap,base+dir*t,0.);
+                if(bankHeight(next)>world.y+ray.y*t){hi=t; field=next;}
+                else lo=t;
+            }
+            q=base+dir*hi;
+            float h=bankHeight(field);
+            vec2 tap=vec2(lakeHeights.w,0.);
+            vec3 n=normalize(vec3(h-bankHeight(textureLod(lakeMap,q+tap,0.)),lakeHeights.z,
+                                  h-bankHeight(textureLod(lakeMap,q+tap.yx,0.))));
+            float cover=smoothstep(.04,.6,field.b);
+            vec3 crown=field.a>.5 ? vec3(.64,.45,.12) : vec3(.24,.41,.15);
+            vec3 leaf=mix(vec3(.10,.20,.14),crown,abs(2.*field.a-1.));
+            vec3 rock=mix(vec3(.43,.39,.34),vec3(.54,.48,.42),1.-smoothstep(.51,.96,n.y));
+            vec3 albedo=mix(rock,leaf,cover);
+            vec3 lit=linearColour(albedo)*(indirect(n)+keyLight()*max(0.,dot(n,keyDirection())));
+            return mix(horizon(),lit,exp(-airProfile.x*hi*.54));
+        }
+        lo=hi;
+        stride=min(stride+2.*lakeHeights.z,11.*lakeHeights.z);
+        hi+=stride;
+    }
+    return air;
 }
 // All offsets are in fixed world metres. Limit displacement at grazing
 // angles and keep the footprint of the unshifted surface throughout the search.
@@ -1222,6 +1279,13 @@ void main(){
         if(!pool && fetch>0. && grainStrength>0.){
             vec2 swell=groundMap((p+flow*3.)*vec2(1.,3.),dx*vec2(1.,3.),dy*vec2(1.,3.),.002,9.).rg-.5;
             slope+=swell*fetch*grainStrength*.32*(1.-wet.w);
+        }
+        if(!pool && lakeCoords.w>0.){
+            // Gentle crosswind ripples filtered in world metres remain after
+            // the short waves become subpixel. Use the existing slope atlas.
+            vec2 wave=vec2(.31,1.);
+            vec2 broad=groundMap((p+flow)*wave,dx*wave,dy*wave,.025,9.).rg-.5;
+            slope=mix(slope,(slope+.15*broad)*(.09+.48*wetLook.y),lakeCoords.w);
         }
         n=normalize(n+vec3(slope.x,0.,slope.y));
         vec3 bed=groundMap(p,dx,dy,.39,fetch>.55 ? 6. : 5.)*.62;
@@ -1824,7 +1888,14 @@ void main(){
         float fresnel=.045+.78*grazing*grazing*grazing*grazing*grazing;
         vec3 ray=reflect(-v,water);
         vec3 reflected;
-        if(!terrain) reflected=sky(ray);
+        if(!terrain) {
+            reflected=sky(ray);
+            if(kind==39 && lakeCoords.w>0. && surfaceDetail.z>=0. && ray.y>0. && grazing>.25){
+                float amount=lakeCoords.w*smoothstep(.25,.5,grazing);
+                reflected=mix(reflected,reflectedBank(world,ray,reflected),amount);
+                fresnel=mix(fresnel,.035+.90*pow(grazing,3.),amount);
+            }
+        }
         else {
             // Two adjacent directions cover the sky and the local skyline.
             // No sun disc here: direct GGX already receives shadowed light.

@@ -105,6 +105,24 @@ function select(value){el("mapList").value=value;el("mapList").onchange()}
  const withRidge=await read("mapDesign");
  assert.equal(withRidge.geology.ridges.lines.length,design.geology.ridges.lines.length+1);
  click("mapUndo");assert.deepEqual(await read("mapDesign"),edited);
+ click("mapClear");el("mapKind").value="channel";el("mapKind").onchange();
+ for(const x of [110,220]){
+  canvas.onpointerdown({isPrimary:true,clientX:x,clientY:330});canvas.onpointerup();
+ }
+ el("ridgeHeight").value=128;el("ridgeHeight").onchange({target:el("ridgeHeight")});
+ el("waterLevel").value=620;el("waterDepth").value=7;
+ click("mapApply");
+ const channel=(await read("mapDesign")).geology.channels[0];
+ assert.equal(channel.points[1][2],128);assert.equal(channel.depth_m,7);
+ click("mapUndo");assert.deepEqual(await read("mapDesign"),edited);
+ click("mapRedo");select("c0");click("mapRemove");
+ assert.deepEqual((await read("mapDesign")).geology.channels,[]);
+ const count=edited.geology.lakes.length;
+ click("mapClear");el("mapKind").value="lake";el("mapKind").onchange();
+ canvas.onpointerdown({isPrimary:true,clientX:550,clientY:550});canvas.onpointerup();
+ el("waterLevel").value=620;click("mapApply");
+ assert.deepEqual((await read("mapDesign")).geology.lakes[count],{centre:[4.096,4.096],level_m:620});
+ console.log("PASS river widths, lake seed, history and export");
  if(process.argv[2]){
   source["design.json"]=edited;
   for(const [name,data] of Object.entries(source)){
