@@ -6,6 +6,7 @@
 #include "volume_profile.hpp"
 #include "../game/ai/senses.hpp"
 #include "emission.hpp"
+#include <filesystem>
 #include <string>
 #include <cstdint>
 #include "structure.hpp"
@@ -20,7 +21,9 @@ struct SessionAssets {
     ai::Plan perception;
     std::shared_ptr<const Track> track;
     std::vector<SessionAssets> fleet;
-    std::string terrain="assets/terrain.rgb",trees="assets/trees/",survey="assets/maps/meridia.map";
+    std::string terrain="assets/terrain.rgb",trees="assets/trees/";
+    // Keep native paths through both survey reads, including Unicode project folders.
+    std::filesystem::path survey="assets/maps/meridia.map";
     std::string vehicle="assets/vehicles/btr80.mesh";
     VolumeProfile volume;
     float overcast=0;

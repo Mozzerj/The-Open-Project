@@ -20,7 +20,7 @@
 
 namespace top::range::data {
 using namespace top::content;
-inline std::string resource(const Catalog& c,const Record& r,const std::string& key,bool directory=false) {
+inline fs::path resourcePath(const Catalog& c,const Record& r,const std::string& key,bool directory=false) {
     auto& asset=c.link(r,key,"resource");
     fs::path path=asset.require("path");
     check(!path.has_root_path() && path.string().find(':')==std::string::npos,asset.id+" invalid path");
@@ -30,7 +30,10 @@ inline std::string resource(const Catalog& c,const Record& r,const std::string& 
     auto relative=target.lexically_relative(root);
     check(!relative.empty() && *relative.begin()!=".." &&
           (directory ? fs::is_directory(target) : fs::is_regular_file(target)),asset.id+" invalid resource");
-    return target.string()+(directory?"/":"");
+    return target;
+}
+inline std::string resource(const Catalog& c,const Record& r,const std::string& key,bool directory=false) {
+    return resourcePath(c,r,key,directory).string()+(directory?"/":"");
 }
 #include "../engine/public/simulation_content.inc"
 // Resolve paths at the defining package, including inherited model fields.
@@ -1682,7 +1685,7 @@ struct Mission {
                 n("hx",.02,100)*2,n("hy",.02,100)*2,n("hz",.02,100)*2,unsigned(w.integer(k+"colour",0,0xffffff))});
         }
         if(key=="island") {
-            paths.survey=resource(c,w,"survey");
+            paths.survey=resourcePath(c,w,"survey");
             setting(w,"water_absorption",paths.waterAbsorption,.05,10);
             setting(w,"water_reflection",paths.waterReflection,0,1);
             setting(w,"wet_darkening",paths.wetLook.x,0,1);

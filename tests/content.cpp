@@ -1,6 +1,7 @@
 // The regression runner checks package isolation and mod behaviour here.
 // Temporary manifests exercise the real registry, inventory and fallback geometry.
 #include "../src/range/content.hpp"
+#include "../src/creator/world_preview.hpp"
 #include "../src/range/surface_data.hpp"
 #include "../src/range/player_pose.hpp"
 #include "../src/range/loose_view.hpp"
@@ -26,6 +27,43 @@ struct Workspace {
 int main() try {
     data::Library official;
     check(official.missions.size()==2 && official.diagnostic("")=="core.grid" && official.diagnostic("island")=="core.island","Stock mission count");
+    {
+        // Exercise a renamed project in a path outside the user's Mods folder.
+        Workspace local;
+        auto root=local.path/u8"L\u00e4hde \u5c71"/"Built";
+        fs::create_directories(root/"Map");
+        fs::create_directories(root/"View");
+        fs::copy_file("assets/maps/meridia.map",root/"Map/test.map");
+        std::ofstream(root/"Map/package.json")<<R"({"id":"hill","version":"1","requires":{"core":"1"},"definitions":{
+            "survey":{"kind":"resource","path":"test.map"},
+            "world":{"preset":"core.island_world","survey":"hill.survey"}}})";
+        auto view=[&](const char* world,const char* slots) {
+            std::ofstream(root/"View/package.json")<<R"({"id":"visit","version":"1","requires":{"core":"1","hill":"1"},
+                "definitions":{"explore":{"preset":"core.island","network_slots":")"<<slots<<R"(","campaign_slots":false,
+                "spawn_x":-36,"spawn_z":85,"heading_rad":1.1,"world":")"<<world<<R"("}}})";
+        };
+        top::creator::WorldPreview request{root,"visit.explore"};
+        view("hill.world","");
+        auto index=request.open();
+        data::Library preview(index->catalog,request.mission,true,false);
+        auto& mission=preview.missions.at(request.mission);
+        BindingScope selected(mission.resolve());
+        Scene scene(mission.layout);
+        mission.prepare(scene);
+        FreeCamera camera;
+        request.position(camera,scene.world);
+        Input input;
+        const auto& pose=camera.advance(Player{},input,0);
+        check(camera.active && pose.camera()==scene.world.start+Vec{0,80,0} && pose.yaw==1.1f &&
+              pose.feet.x==-36 && pose.feet.z==85 && pose.gaze().y<-.8f,"Creator view lost selected spawn");
+        view("core.island_world","");
+        rejects([&]{request.open();});
+        view("hill.world","1 2");
+        rejects([&]{request.open();});
+        view("hill.world","");
+        std::ofstream(root/"other.json")<<"{}";
+        rejects([&]{request.open();});
+    }
     // Load the shipped manifest as an ordinary external mod, without baking a survey.
     {
         data::Library lib("assets/package.json","assets/maps/sandbox/package.json");

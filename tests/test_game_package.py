@@ -2,6 +2,7 @@
 # archive contents and rebuild behaviour from compilation and terrain baking.
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -26,13 +27,25 @@ class Distribution(unittest.TestCase):
             release = json.loads(profile.read_text())
             release["packages"] = [p for p in release["packages"] if p.startswith("Packages/")] + ["maps/sandbox", "maps/bothnia"]
             profile.write_text(json.dumps(release))
-            (root / "assets/maps/bothnia/design.json").unlink()
+            # Keep the original survey inputs for Creator. Only the terrain bake is stubbed.
+            compile_package = package_game.build_package.build
+
+            def stage_fixture(source, out, cache, env):
+                if (source / "design.json").is_file():
+                    return package_game.build_package.stage_files(source, out)
+                return compile_package(source, out, cache, env)
+
+            for stub in (patch.object(package_game.build_package, "build", stage_fixture),
+                         patch.object(package_game, "terrain_python", return_value={})):
+                stub.start()
+                self.addCleanup(stub.stop)
             # Neither a personal source nor an unlisted package belongs in the archive.
             personal = root / "assets/local/unlisted"
             personal.mkdir(parents=True)
             (personal / "source.json").write_text('{"id":"personal","version":"1"}')
             (personal / "draft.txt").write_text("work in progress")
-            for path in ("tools/build_package.py", "tools/categories.json", "tools/terrain/build_world.py",
+            for path in ("Creator.bat", "tools/world_project.py", "tools/world_creator.py",
+                         "tools/build_package.py", "tools/categories.json", "tools/terrain/build_world.py",
                          "tools/Creator.html", "docs/PACKAGES.md", "docs/CONTENT_STANDARD.md",
                          "third_party/recast-1.6.0.zip", "third_party/cgltf/LICENSE.txt", "third_party/meshoptimizer/LICENSE.md", "third_party/quickjs-LICENSE.txt"):
                 (root / path).parent.mkdir(parents=True,exist_ok=True)
@@ -76,9 +89,20 @@ class Distribution(unittest.TestCase):
                     package_game.diagnostic(root, mode)
                     run.assert_called_once()
                     self.assertFalse((root / run.call_args.args[0][2]).exists())
-            private = ("Mods/custom", "Missions/custom", "profile.ini", "Saves/slot")
+            # Load from the portable layout alone, with no imports or sources from the checkout.
+            subprocess.run([sys.executable, "-I", "-c", """
+import sys
+sys.path.insert(0, "tools")
+import world_creator
+host = world_creator.Projects(world_creator.ROOT)
+host.run(dict(action="new", id="personal", title="Created offline"))
+host.run(dict(action="copy", template=True, source="bothnia", id="workshop", title="Test fork"))
+"""], cwd=game, check=True)
+            self.assertTrue((game / "Projects/Worlds/workshop/shore.png").is_file())
+            private = ("Mods/custom", "Missions/custom", "profile.ini", "Saves/slot",
+                       "Projects/Worlds/personal/notes", "Cache/Creator/draft")
             for path in private:
-                (game / path).parent.mkdir(exist_ok=True)
+                (game / path).parent.mkdir(parents=True, exist_ok=True)
                 (game / path).write_text("keep")
             with patch.object(package_game.subprocess, "run") as prepare:
                 package_game.package(root)
@@ -88,8 +112,14 @@ class Distribution(unittest.TestCase):
                 self.assertFalse(any("unlisted" in key or "draft.txt" in key or "body_study" in key
                                      for key in archive.namelist()))
                 self.assertFalse(any(Path(name).name in {"source.json", "definition.json", "collection.json"}
-                                     for name in archive.namelist()))
+                                     for name in archive.namelist()
+                                     if not name.startswith(("Templates/WorldStart/", "Templates/Worlds/"))))
+                self.assertFalse(any(name.startswith(("Projects/", "Cache/Creator/")) for name in archive.namelist()))
+                self.assertNotIn("Templates/Worlds/bothnia/bothnia.map", archive.namelist())
                 for name in ("CONTENT_STANDARD.md", "Templates/Outpost/scripts/mission.d.ts",
+                             "Creator.bat", "tools/world_creator.py", "tools/world_project.py",
+                             "Templates/WorldStart/ground.json", "Templates/WorldStart/worlds/world/definition.json",
+                             "Templates/Worlds/bothnia/source.json", "Templates/Worlds/bothnia/creator.json",
                              "tools/build_package.py", "tools/terrain/build_world.py", "tools/categories.json"):
                     self.assertIn(name, archive.namelist())
                 for path in private:

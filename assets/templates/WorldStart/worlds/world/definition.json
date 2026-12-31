@@ -1,0 +1,6 @@
+{
+  "id": "world",
+  "preset": "core.island_world",
+  "survey": "world_start.survey",
+  "map_name": "New World"
+}

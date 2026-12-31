@@ -2,11 +2,13 @@
 // It uses Win32 for menu input and the content library for validated mission choices.
 #pragma once
 #include "content.hpp"
+#include "../creator/world_preview.hpp"
 #include "control_editor.hpp"
 #include "../game/ui/menu_layout.hpp"
 #include "../game/ui/mission_browser.hpp"
 #include <shellapi.h>
 #include <memory>
+#include <optional>
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
 #include "menu_windows.hpp"
 #endif
@@ -43,6 +45,7 @@ struct Options {
     }
 };
 inline bool player=false,preview=false;
+inline std::optional<creator::WorldPreview> worldPreview;
 inline std::string endpoint;
 inline int campaignSlot{};
 inline bool duplicateSlot{};
@@ -217,7 +220,7 @@ struct Menu {
         if(page==home) {
             if(selected==0) {browser.reset(); show(play);}
             else if(selected==2) show(contentPage);
-            else if(selected==1) open(L"Creator.html");
+            else if(selected==1) open(std::filesystem::exists(L"Creator.bat") ? L"Creator.bat" : L"Creator.html");
             else if(selected==3) show(settings);
             else DestroyWindow(window);
         } else if(selected+1==int(rows.size())) back();
@@ -447,8 +450,10 @@ struct Menu {
     int run(WNDPROC handler,void (*resize)(HWND,bool),Launch launch) {
         sessionEvents=handler;
         layout=resize;
-        std::filesystem::create_directories("Mods");
-        std::filesystem::create_directories("Missions");
+        if(!worldPreview) {
+            std::filesystem::create_directories("Mods");
+            std::filesystem::create_directories("Missions");
+        }
         options.read();
         if(!std::filesystem::is_regular_file("assets/package.json")) options.mods=true;
         WNDCLASSW wc{}; wc.lpfnWndProc=events; wc.hInstance=GetModuleHandleW(nullptr);
@@ -460,6 +465,16 @@ struct Menu {
         if(!window) throw std::runtime_error("Cannot open menu");
         layout(window,options.full);
         show(loading); ShowWindow(window,SW_SHOW); UpdateWindow(window);
+        if(worldPreview) {
+            // A one-shot player uses this window and Vulkan device, but never
+            // discovers installed mods, starts the backdrop or enters the lobby.
+            preview=true;
+            endpoint.clear();
+            library=worldPreview->open();
+            if(continueLoading()) launch(*this);
+            DestroyWindow(window);
+            return 0;
+        }
         try {refresh();} catch(const std::exception& e) {
             if(!options.mods || !std::filesystem::is_regular_file("assets/package.json")) throw;
             options.mods=false; refresh(); options.save();

@@ -1,0 +1,28 @@
+{
+  "id": "world_start",
+  "version": "1",
+  "requires": {
+    "core": "1"
+  },
+  "definitions": {
+    "explore": {
+      "preset": "core.island",
+      "world": "world_start.world",
+      "name": "New World / Free Roam",
+      "mode_name": "Free Roam",
+      "spawn_x": 0,
+      "spawn_z": 0,
+      "noclip": true,
+      "noclip_max_multiplier": 5000
+    },
+    "survey": {
+      "kind": "resource",
+      "path": "world_start.map"
+    },
+    "world": {
+      "preset": "core.island_world",
+      "survey": "world_start.survey",
+      "map_name": "New World"
+    }
+  }
+}

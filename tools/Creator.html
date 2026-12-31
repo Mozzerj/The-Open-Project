@@ -27,6 +27,12 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 <!-- Offline World workspace. This edits public source data for build_world.py.
      Backdrops are supplied by the package. Guides show pending authoring changes. -->
 <style>
+select:not([multiple]){
+ appearance:none;-webkit-appearance:none;background-color:#202b30;color:#eee;
+ background-image:linear-gradient(45deg,transparent 50%,#c3d69d 50%),linear-gradient(135deg,#c3d69d 50%,transparent 50%);
+ background-position:calc(100% - 14px) 50%,calc(100% - 9px) 50%;background-size:5px 5px;background-repeat:no-repeat}
+option{color:#eee;background:#202b30}
+body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 #mapwork{padding:0 2%;max-width:1700px;margin:auto}
 #mapwork summary{padding:12px;background:#263433;color:#c3d69d}
 #mapwork article{display:grid;grid-template-columns:minmax(215px,1fr) minmax(400px,2.8fr) minmax(230px,1fr);gap:12px;align-items:start}
@@ -35,6 +41,10 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 #mapwork #profilePlot{cursor:default;touch-action:auto}
 #mapwork output{display:block;padding:8px 0;color:#f3cb84;overflow-wrap:anywhere}
 #mapwork button,#mapwork input,#mapwork select{margin:3px 0;padding:6px 8px;min-width:0;font-size:14px}
+#mapwork select:not([multiple]){padding-right:26px}
+#mapwork #mapCanvas{width:min(100%,max(470px,calc(100vh - 540px)));margin:4px auto}
+#mapwork .row label{margin-top:4px}
+#mapwork .bar label{margin:0}
 #mapwork button{width:auto;text-align:center}
 #mapwork button:disabled{opacity:.44;cursor:auto}
 #mapwork .row:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -47,7 +57,16 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 #mapwork .toolbar label{margin:0}
 #mapwork .toolbar input,#mapwork #bedFile{width:116px;padding:0;border:none;color:transparent;background:none}
 #mapwork input[type=file]::file-selector-button{padding:7px;background:#263433;border:1px solid #536360;color:#e1e7e4;cursor:pointer;width:110px}
+#mapList option.issue:checked{color:#fff;background:#993f33}
 #mapList option:checked{background:#c3d69d;color:#182118}
+#mapwork #projects input{color:inherit;border:1px solid #465358;padding:6px 8px;width:148px}
+#mapwork #projectTitle{width:202px}
+#projects .toolbar{align-items:end;margin-bottom:0}
+#projectStop{margin-left:auto}
+#mapwork #projectActions{margin:0;background:#202b30}
+#buildState{margin-right:auto}
+#projectStatus{padding:8px 14px;background:#1d302c;color:#c3d69d;white-space:pre-wrap;overflow-wrap:anywhere}
+#projectStatus.error{background:#402c26;color:#ffd4c2}
 #mapSource{flex:1;overflow-wrap:anywhere}
 #mapwork .readout{font:13px/1.6 monospace;color:#b2d6ca}
 #mapwork p{font-size:14px;margin:8px 0}
@@ -65,6 +84,27 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 @media(max-width:670px){#mapwork article{display:block}#mapwork #mapList{height:98px}}
 </style>
 <details id="mapwork"><summary>World editor &nbsp; / &nbsp; Terrain, roads and vegetation</summary>
+<div id="projects" hidden>
+<div class="toolbar">
+<label>Source<select id="projectSource" aria-label="Map template or project"></select></label>
+<label>New ID<input id="projectId" maxlength="48" placeholder="my_map"></label>
+<label>New title<input id="projectTitle" maxlength="80" placeholder="Map name"></label>
+<button id="projectCreate" class="primary">Create copy</button>
+<button id="projectOpen">Open</button>
+<button id="projectSave" disabled>Save project</button>
+<button id="projectRecover" hidden>Recover draft</button>
+<button id="projectStop">Stop Creator</button>
+</div>
+<div class="toolbar" id="projectActions">
+<span id="buildState" class="readout">No project</span>
+<button id="projectBuild" class="primary" disabled>Save &amp; build</button>
+<button id="projectBed" disabled>Load survey</button>
+<label>Yaw ° <input type="number" min="-180" max="180" value="0" id="projectHeading" style="width:75px"></label>
+<button id="projectView" disabled>3D at pin</button>
+</div>
+<div id="projectStatus" role="status" aria-live="polite"></div>
+</div>
+<p id="projectHint">Launch Creator.bat for full projects, recovery, builds and in-game previews. This offline page can also open a folder and export individual files.</p>
 <div class="toolbar">
 <label>Open map source <input type="file" webkitdirectory id="surveyFolder"></label>
 <small id="mapSource">Choose a folder with design.json, ground.json and either source.json or package.json.</small>
@@ -74,7 +114,13 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 </div>
 <article><section>
 <h2>Survey layers</h2>
-<select aria-label="Features, ridges and water" id="mapList" size="12"></select>
+<select aria-label="Features, ridges and water" id="mapList" size="10" multiple></select>
+<small>Ctrl or Shift to select several. </small>
+<small id="mapSelection">No selection</small>
+<div class="row"><label>Group<input id="mapGroup" maxlength="64" placeholder="Ungrouped"></label>
+<button id="mapAssign" disabled>Assign</button></div>
+<div class="row"><button id="mapLock" disabled>Lock</button><button id="mapHide" disabled>Hide</button></div>
+<small>Visibility only affects the editor. Use Include in build to change the terrain.</small>
 <div class="row"><button id="mapClear">New</button><button id="mapCopy" disabled>Duplicate</button><button id="mapRemove" disabled>Delete</button></div>
 <label>Inspect compiled .map<input id="bedFile" type="file" accept=".map" disabled></label>
 <label><input id="bedVisible" type="checkbox" disabled> Show survey bed</label>
@@ -95,15 +141,24 @@ canvas{width:100%;background:#11171a;margin-top:8px}button.current{border-left:3
 <label><input type="checkbox" id="mapSnap"> Snap to grid</label>
 <span class="readout" id="mapZoom">1×</span>
 <button id="mapFit">Fit</button></div>
+<div class="row">
+<label>Canvas<select id="mapMode"><option value="edit">Edit guide</option><option value="pick">Select guide</option>
+<option value="pin">Place preview pin</option><option value="measure">Measure distance</option></select></label>
+<label>Jump to<select id="mapJump" disabled></select></label>
+<button id="mapGo" disabled>Go</button>
+</div>
 <canvas id="mapCanvas" width="1100" height="1100" aria-label="Survey guide editor"></canvas>
 <div class="readout" id="mapCoord">East / South · Origin at the north-west corner</div>
+<div class="readout" id="pinInfo"></div>
+<div class="readout" id="rulerInfo"></div>
+<div class="row"><label>Pin name<input id="pinName" maxlength="80"></label><button id="pinSave" disabled>Bookmark pin</button></div>
 <div id="bedSection" hidden>
 <div class="readout" id="profileInfo"></div>
 <canvas id="profilePlot" width="1100" height="132" aria-label="Survey bed along the selected guide from first point to last"></canvas>
 </div>
 <p id="bedInfo" hidden>Static survey bed before roads and fine layers. Readings use the nearest grid node.</p>
 <p>Scroll to zoom. Shift-drag to pan. Drag a brush stroke or click to add points. Drag a handle to move it. Right-click to remove the last point.</p>
-<p>The backdrop stays fixed while you edit. Save exported copies in the source folder and rebuild to update the terrain.</p>
+<p>Apply commits the selected edit. Rebuild to update the compiled terrain. Lock and hide affect editing only.</p>
 </section>
 <section id="mapEdit"><h2>Inspector</h2>
 <label>Tool<select id="mapKind"><option value="road">Road</option><option value="erosion">Erosion</option><option value="level">Elevation offset</option><option value="habitat">Vegetation</option><option value="material">Ground material</option><option value="exclude">Clear vegetation</option></select></label>
@@ -187,7 +242,9 @@ function packageFiles(input){
 const el=id=>document.getElementById(id), canvas=el("mapCanvas"), ctx=canvas.getContext("2d");
 const list=el("mapList"),kind=el("mapKind"),style=el("mapStyle"),notice=el("mapNotice");
 let shore,routes,columns,habitats,clearance,span,scale=1,ox=0,oz=0,drag=-1,pan;
-let recipes={},design,layers,points=[],active="",past=[],future=[],node=-1;
+let recipes={},design,layers,points=[],active="",selection=[],past=[],future=[],node=-1;
+let workspace={},pin,nextId=1;
+let places=[],ruler=[];
 const brushes={sculpt:"Sculpt (+ raise / − lower)",rock:"Paint geology",resistance:"Bed resistance (−1 to +1)",protect:"Protect from erosion",cliff:"Guide cliff",no_cliff:"Exclude formations"};
 const brush=t=>Object.hasOwn(brushes,t);
 kind.disabled=true;
@@ -196,6 +253,57 @@ const ridges=()=>design.geology?.ridges?.lines||[];
 const guides={r:"ridge",c:"channel",l:"lake"};
 const paths=k=>k==="r"?ridges():k==="c"?design.geology?.channels||[]:k==="l"?design.geology?.lakes||[]:layers.features;
 const guide=t=>Object.values(guides).includes(t);
+// Keep presentation metadata out of compiler inputs. Grouping changes the
+// display order only. The compiler still paints features in source order.
+const entry=id=>id?workspace.entries[id[0]][+id.slice(1)]:null;
+const blocked=()=>selection.some(id=>entry(id).locked||entry(id).hidden);
+const editing=()=>selection.length<=1&&!blocked();
+function editorProject(meta,d,l){
+ const source={f:l.features,r:d.geology?.ridges?.lines||[],c:d.geology?.channels||[],l:d.geology?.lakes||[]};
+ const entries={...meta.entries},used=new Set();
+ let serial=meta.nextId??1;
+ if(meta.bookmarks!==undefined&&(!Array.isArray(meta.bookmarks)||meta.bookmarks.some(p=>!p||typeof p.name!=="string"||!p.name||
+  !Array.isArray(p.km)||p.km.length!==2||!p.km.every(v=>Number.isFinite(v)&&v>=0&&v<=d.half_extent/500))))
+  throw Error("Bookmarks in creator.json need a name and two coordinates inside this map");
+ if(!Number.isSafeInteger(serial)||serial<1||serial>1e12)throw Error("Invalid next ID in creator.json");
+ for(const [k,items] of Object.entries(source)){
+  const saved=entries[k]??[];
+  if(!Array.isArray(saved)||saved.some(e=>!e||typeof e!=="object"||Array.isArray(e)||typeof (e.group??"")!=="string"||
+    typeof (e.hidden??false)!=="boolean"||typeof (e.locked??false)!=="boolean"))
+   throw Error("Check layer metadata in creator.json");
+  // Reconcile externally reordered layers by their author-supplied names.
+  // Guides have no native IDs and stay in source order.
+  const named=k==="f"?new Map(saved.map(e=>[e.source,e])):null;
+  entries[k]=items.map((v,i)=>{
+   const e=named?{...named.get(v.id),source:v.id}:{...saved[i]};
+   if(e.id!==undefined){
+    if(typeof e.id!=="string"||!e.id||used.has(e.id))throw Error("Invalid or duplicate layer ID in creator.json");
+    used.add(e.id);
+    if(/^item-\d{1,12}$/.test(e.id))serial=Math.max(serial,+e.id.slice(5)+1);
+   }
+   return e;
+  });
+ }
+ for(const k of Object.keys(source))for(const e of entries[k]){
+  if(!e.id){while(used.has("item-"+serial))serial++;e.id="item-"+serial++}
+ }
+ while(used.has("item-"+serial))serial++;
+ return {...meta,entries,nextId:serial};
+}
+function updateEntries(change,message){
+ if(!active)return;
+ const entries={...workspace.entries};
+ for(const id of selection){
+  const k=id[0],i=+id.slice(1);
+  if(entries[k]===workspace.entries[k])entries[k]=entries[k].slice();
+  entries[k][i]={...entry(id),...change};
+ }
+ commit({workspace:{...workspace,entries}},selection,message);
+}
+el("mapAssign").onclick=()=>{if(!blocked())updateEntries({group:el("mapGroup").value.trim()},"Updated group")};
+const all=field=>selection.length&&selection.every(id=>entry(id)[field]);
+el("mapLock").onclick=()=>updateEntries({locked:!all("locked")},"Updated lock");
+el("mapHide").onclick=()=>updateEntries({hidden:!all("hidden")},"Updated visibility");
 function selected(){
  if(!active)return undefined;
  return paths(active[0])[+active.slice(1)];
@@ -244,14 +352,53 @@ function draw(){
   ctx.restore();
  }
  if(el("mapOverlay").checked){
-  paths("c").forEach((c,i)=>{if("c"+i!==active)ribbon(c.points)});
-  paths("l").forEach((l,i)=>{if("l"+i!==active)line([l.centre],palette.lake,false,true)});
+  const visible=id=>id!==active&&!entry(id).hidden;
+  paths("c").forEach((c,i)=>{if(visible("c"+i))ribbon(c.points)});
+  paths("l").forEach((l,i)=>{if(visible("l"+i))line([l.centre],palette.lake,false,true)});
   for(const ridge of design.geology?.ranges||[])line(ridge.points,"#bcad96");
   for(const valley of design.geology?.valleys||[])line(valley.points,"#77bbee");
   for(const key of Object.keys(routes))for(const path of design[key]||[])line(path,"#ae9870");
-  ridges().forEach((r,i)=>{if("r"+i!==active)line(r.points,palette.ridge)});
-  layers.features.forEach((f,i)=>{if("f"+i!==active&&f.enabled!==false)line(f.points,tone(f.kind,f.value),f.kind!=="road",false,f.radius_m)});
+  ridges().forEach((r,i)=>{if(visible("r"+i))line(r.points,palette.ridge)});
+  // Cartographic sites and straight runway extents are guides only. Read
+  // coordinates from the same authoring records as jump and measurement.
+  if(scale>=3){
+   for(const [name,x,z,length,degrees] of design.airports||[]){
+    const a=degrees*Math.PI/180,dx=length*.5*Math.cos(a),dz=length*.5*Math.sin(a);
+    line([[x-dx,z-dz],[x+dx,z+dz]],"#c3e6fc",false);
+   }
+  }
+  layers.features.forEach((f,i)=>{if(visible("f"+i)&&f.enabled!==false)line(f.points,tone(f.kind,f.value),f.kind!=="road",false,f.radius_m)});
  }
+ if(ruler.length)line(ruler,"#ffe381",false,true);
+ if(pin){
+  const [x,z]=pin,s=13/k;
+  ctx.beginPath();ctx.moveTo(x-s,z);ctx.lineTo(x+s,z);ctx.moveTo(x,z-s);ctx.lineTo(x,z+s);
+  ctx.lineWidth=6/k;ctx.strokeStyle="#122127";ctx.stroke();
+  ctx.lineWidth=3/k;ctx.strokeStyle="#ffbc54";ctx.stroke();
+ }
+ if(scale>=3&&el("mapOverlay").checked){
+  // Text is measured in pixels even when the world is zoomed to metres.
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.font="600 24px sans-serif";
+  ctx.lineWidth=5;ctx.lineJoin="round";ctx.strokeStyle="#112527";ctx.fillStyle="#ecf5e6";
+  for(let i=1;i<places.length;i++){
+   const {name,km}=places[i],x=(km[0]-ox)*k,y=(km[1]-oz)*k;
+   if(x<0||y<0||x>canvas.width||y>canvas.height)continue;
+   const toLeft=x+(ctx.measureText(name)?.width||0)+18>canvas.width;
+   ctx.textAlign=toLeft?"right":"left";
+   const labelX=x+(toLeft?-12:12),labelY=y<42?y+35:y-15;
+   ctx.strokeText(name,labelX,labelY);ctx.fillText(name,labelX,labelY);
+  }
+  ctx.restore();
+ }
+ if(selection.length>1){
+  el("bedSection").hidden=true;
+  for(const id of selection)if(!entry(id).hidden){
+   const v=paths(id[0])[+id.slice(1)];
+   line(v.points||[v.centre],"#ffdc68",false,true);
+  }
+  return;
+ }
+ if(entry(active)?.hidden){el("bedSection").hidden=true;return}
  const t=kind.value;
  profile(t);
  if(t==="channel")ribbon(points);
@@ -283,13 +430,14 @@ function control(i){
 }
 el("ridgeNode").onchange=e=>control(e.target.selectedIndex);
 el("ridgeInsert").onclick=()=>{
+ if(!editing())return;
  points.splice(node+1,0,points[node].map((v,j)=>(v+points[node+1][j])/2));control(node+1);
 };
-el("ridgeRemove").onclick=()=>{points.splice(node,1);control(Math.min(node,points.length-1))};
+el("ridgeRemove").onclick=()=>{if(editing()){points.splice(node,1);control(Math.min(node,points.length-1))}};
 for(const [i,id] of ["ridgeEast","ridgeSouth","ridgeHeight"].entries()){
  el(id).onchange=e=>{
   const value=e.target.valueAsNumber;
-  if(node<0)return;
+  if(node<0||!editing())return;
   if(!Number.isFinite(value)||value<0||(i<2&&value>span)){notice.textContent="Check the point coordinates and value.";control(node);return}
   points[node][i]=value;draw();
  };
@@ -321,56 +469,110 @@ function choices(f={}){
  fields(f.parameters);control(r&&points.length?0:-1);
 }
 function select(id=""){
- active=id;const f=selected();
+ selection=Array.isArray(id)?id:id?[id]:[];
+ active=selection[0]||"";const f=selected();
+ drag=-1;
  list.replaceChildren(new Option("New feature",""));
- layers.features.forEach((v,j)=>list.add(new Option((v.enabled===false?"○ ":"")+v.id+" · "+v.kind,"f"+j)));
- ridges().forEach((v,j)=>list.add(new Option("Ridge "+(j+1)+" · "+v.points.length+" pts","r"+j)));
- paths("c").forEach((v,j)=>list.add(new Option("Channel "+(j+1)+" · "+v.level_m+" m","c"+j)));
- paths("l").forEach((v,j)=>list.add(new Option("Lake "+(j+1)+" · "+v.level_m+" m","l"+j)));
- list.value=active;points=structuredClone(f?.points||(f?.centre?[f.centre]:[]));
+ const rows=[];
+ for(const k of ["f","r","c","l"])paths(k).forEach((v,j)=>{
+  const key=k+j,info=entry(key);
+  const label=k==="f"?(v.enabled===false?"○ ":"")+v.id+" · "+v.kind:
+   guides[k]+" "+(j+1)+" · "+(k==="r"?v.points.length+" pts":v.level_m+" m");
+  rows.push({key,group:info.group||"",label:(info.locked?"🔒 ":"")+(info.hidden?"Hidden · ":"")+label});
+ });
+ rows.sort((a,b)=>a.group.localeCompare(b.group));
+ for(const row of rows)list.add(new Option((row.group?row.group+" / ":"")+row.label,row.key));
+ el("mapGroup").value=entry(active)?.group||"";
+ el("mapLock").disabled=el("mapHide").disabled=!f;
+ el("mapLock").textContent=all("locked")?"Unlock":"Lock";
+ el("mapHide").textContent=all("hidden")?"Show":"Hide";
+ el("mapAssign").disabled=el("mapGroup").disabled=!f||blocked();
+ el("mapSelection").textContent=selection.length>1?selection.length+" selected":f?entry(active).id:"No selection";
+ list.value=active;
+ if(selection.length>1){
+  const keys=new Set(selection);
+  for(const option of list.options)option.selected=keys.has(option.value);
+ }
+ points=structuredClone(f?.points||(f?.centre?[f.centre]:[]));
  if(f)kind.value=guides[active[0]]||f.kind;
  kind.disabled=!!f;
  const unknown=f&&!kind.value;
- el("mapRemove").disabled=!f||(active[0]==="r"&&ridges().length===1);
- el("mapCopy").disabled=!f||unknown;
- el("mapApply").disabled=!!unknown;
+ el("mapRemove").disabled=!f||blocked()||!!ridges().length&&selection.filter(id=>id[0]==="r").length===ridges().length;
+ el("mapCopy").disabled=!f||unknown||blocked();
+ el("mapApply").disabled=!!unknown||!editing();
+ el("mapEdit").inert=!editing();
  el("mapUndo").disabled=!past.length;el("mapRedo").disabled=!future.length;
  choices(f);
  if(unknown)notice.textContent="Unsupported feature. Its settings are preserved on export.";
 }
 // Committed files are immutable. Share untouched features and paths across history.
-function state(){return {design,layers,recipes,active}}
+function state(){return {design,layers,recipes,workspace,selection}}
 function commit(next,id,message,refresh=true){
  past.push(state());if(past.length>100)past.shift();future=[];
  design=next.design??design;layers=next.layers??layers;recipes=next.recipes??recipes;
+ workspace=next.workspace??workspace;
  if(refresh)select(id);
  else {el("mapUndo").disabled=false;el("mapRedo").disabled=true}
- notice.textContent=message;
+ notice.textContent=message;changed();
 }
 function history(from,to,action){
  if(!from.length)return;
- to.push(state());({design,layers,recipes,active}=from.pop());select(active);settings();processFields();notice.textContent=action;
+ to.push(state());({design,layers,recipes,workspace,selection}=from.pop());
+ select(selection);settings();processFields();locations();notice.textContent=action;changed();
+}
+function setItems(next,key,items){
+ if(key==="f"){next.layers={...layers,features:items};return}
+ const geology=next.design?.geology||design.geology;
+ const change=key==="r"?{ridges:{...geology.ridges,lines:items}}:{[guides[key]+"s"]:items};
+ next.design={...design,geology:{...geology,...change}};
 }
 function replace(id,value,message){
  const key=id[0],index=+id.slice(1);
- const items=paths(key).slice();
- if(value)items[index]=value;else items.splice(index,1);
- const change=key==="r"?{ridges:{...design.geology.ridges,lines:items}}:{[guides[key]+"s"]:items};
- const next=guides[key]?{design:{...design,geology:{...design.geology,...change}}}:{layers:{...layers,features:items}};
- commit(next,value?id:"",message+" · Export "+(guides[key]?"design.json":"layers.json"));
+ const items=paths(key).slice(),next={};
+ items[index]=value;setItems(next,key,items);
+ const info=workspace.entries[key].slice();
+ if(index===info.length)info.push({id:"item-"+nextId++});
+ if(key==="f")info[index]={...info[index],source:value.id};
+ next.workspace={...workspace,entries:{...workspace.entries,[key]:info},nextId};
+ commit(next,id,message+(project?" · Save project to keep changes":" · Export "+(guides[key]?"design.json":"layers.json")));
 }
 function unique(t){let n=1;while(layers.features.some(f=>f.id===t+n))n++;return t+n}
 el("mapUndo").onclick=()=>history(past,future,"Undid last change");
 el("mapRedo").onclick=()=>history(future,past,"Restored change");
-el("mapRemove").onclick=()=>replace(active,null,"Deleted");
-el("mapCopy").onclick=()=>{
- const f=selected();
- if(guides[active[0]])replace(active[0]+paths(active[0]).length,f,"Duplicated "+guides[active[0]]);
- else replace("f"+layers.features.length,{...f,id:unique(f.kind)},"Duplicated layer");
-};
+// A cross-file selection is one transaction. Visit each source array once
+// so removing an earlier feature cannot shift a later operation's target.
+function batch(copy){
+ if(el(copy?"mapCopy":"mapRemove").disabled)return;
+ const next={},entries={...workspace.entries},keys=new Set(selection),created=[];
+ const names=new Set(layers.features.map(v=>v.id));
+ for(const k of new Set(selection.map(id=>id[0]))){
+  const items=copy?paths(k).slice():[],meta=copy?entries[k].slice():[];
+  paths(k).forEach((v,i)=>{
+   if(!keys.has(k+i)){
+    if(!copy){items.push(v);meta.push(entry(k+i))}
+   }else if(copy){
+    const data={...entry(k+i),id:"item-"+nextId++};
+    if(k==="f"){
+     let name=v.id+" copy",n=2;
+     while(names.has(name))name=v.id+" copy "+n++;
+     names.add(name);v={...v,id:name};data.source=name;
+    }
+    created.push(k+items.length);items.push(v);meta.push(data);
+   }
+  });
+  setItems(next,k,items);entries[k]=meta;
+ }
+ next.workspace={...workspace,entries,nextId};
+ commit(next,created,(copy?"Duplicated ":"Deleted ")+keys.size);
+}
+el("mapRemove").onclick=()=>batch(false);
+el("mapCopy").onclick=()=>batch(true);
 el("mapClear").onclick=()=>{if(shore)select()};
 el("mapCancel").onclick=()=>{if(shore)select(active)};
-list.onchange=()=>select(list.value);
+list.onchange=()=>{
+ const ids=Array.from(list.selectedOptions,o=>o.value).filter(Boolean);
+ select(ids.length?ids:list.value);
+};
 el("brushRadius").oninput=el("mapValue").oninput=draw;
 kind.onchange=()=>{points=[];choices()};style.onchange=()=>fields();
 // Keep each process in its original public file. Only expose known groups,
@@ -496,7 +698,8 @@ el("mapConfigApply").onclick=()=>{
  }
  commit({design:{...design,geology}},active,"Applied geology · Export design.json",false);
 };
-// Read only the public World 2 elevation prefix written by terrain/grid.py.
+// World 2 and 2B share the text elevation prefix written by terrain/grid.py.
+// Never decode the trailing binary records as survey rows.
 // Bound each chunk, line and sample count independently of later map records.
 async function surveyBed(file,d){
  const n=1+2*d.half_extent/d.step,focus=d.focus||[0,0];
@@ -504,7 +707,7 @@ async function surveyBed(file,d){
     !Number.isInteger(d.half_extent)||d.half_extent<1024||d.half_extent>131072||
     (d.half_extent&(d.half_extent-1))||focus.length!==2||focus.some(v=>!Number.isInteger(v)||v%256||Math.abs(v)>d.half_extent-512))
   throw Error("Check survey dimensions and focus in design.json.");
- const header=["World 2","half_extent "+d.half_extent,null,"focus "+focus.join(" "),"height_grid "+n];
+ const header=[/^World 2B?$/,"half_extent "+d.half_extent,/^sector (plain|forestry)$/,"focus "+focus.join(" "),"height_grid "+n];
  const bed=new Float32Array(n*n),block=1024*1024;
  let row=0,tail="",low=Infinity,high=-Infinity;
  for(let at=0;at<file.size&&row<5+n;at+=block){
@@ -514,7 +717,7 @@ async function surveyBed(file,d){
    if(line.length>n*26+128)throw Error("Excessive survey row length.");
    const clean=line.trim();
    if(row<5){
-    if(row===2?!/^sector (plain|forestry)$/.test(clean):clean!==header[row])
+    if(typeof header[row]==="string"?clean!==header[row]:!header[row].test(clean))
      throw Error("Survey header mismatch at line "+(row+1)+". Check source, focus and spacing.");
    }else{
     const values=clean.split(/\s+/,n+1);
@@ -603,6 +806,8 @@ el("bedFile").onchange=async e=>{
   const next=await surveyBed(file,design);
   if(ticket!==request)return;
   survey=next;el("bedVisible").disabled=false;el("bedVisible").checked=true;
+  el("bedInfo").textContent="External survey · Source match unverified · Before roads and fine layers";
+  if(project)report("External survey · Source match unverified");
   showSurvey();notice.textContent="Loaded "+file.name+" · "+survey.preview.width+"² nodes";
  }catch(err){if(ticket===request)notice.textContent=err.message}
 };
@@ -615,6 +820,8 @@ el("surveyFolder").onchange=async e=>{
   for(const name of Object.keys(processGroups))if(file(name))processes[name]=await read(name);
   const [d,l,ground,pkg,rt,hab]=await Promise.all([read("design.json"),read("layers.json",{version:1,features:[]}),
    read("ground.json"),manifest(),read("routes.json",{}),read("habitats.json",{})]);
+  const meta=await read("creator.json",{});
+  if(!meta||typeof meta!=="object"||Array.isArray(meta))throw Error("Invalid creator.json");
   if(!Number.isFinite(d.half_extent)||d.half_extent<=0||!Number.isFinite(d.step)||d.step<=0||!ground.columns||!pkg.definitions)throw Error("Invalid map source");
   const validPath=path=>Array.isArray(path)&&path.every(p=>Array.isArray(p)&&p.length>=2&&p.every(Number.isFinite));
   if(l.version!==1||!Array.isArray(l.features)||l.features.some(f=>!f.id||!f.kind||!validPath(f.points)))throw Error("Invalid layer source");
@@ -625,6 +832,7 @@ el("surveyFolder").onchange=async e=>{
   if(g?.networks&&!Array.isArray(g.networks.joint_spacing_m))throw Error("Invalid joint spacing");
   for(const group of [g?.ranges||[],g?.valleys||[]])if(!Array.isArray(group)||group.some(r=>!validPath(r.points)))throw Error("Invalid terrain guides");
   for(const key of Object.keys(rt))if(d[key]&&(!Array.isArray(d[key])||!d[key].every(validPath)))throw Error("Invalid route guides");
+  const prepared=editorProject(meta,d,l);
   const habitat={};
   for(const def of Object.values(pkg.definitions))for(const [key,id] of Object.entries(def))
    if(key.startsWith("habitat."))habitat[key.slice(8).toUpperCase()]=id;
@@ -642,6 +850,7 @@ el("surveyFolder").onchange=async e=>{
   recipes=processes;processFile.replaceChildren();
   for(const name of Object.keys(recipes))processFile.add(new Option(name,name));
   el("mapRecipe").hidden=!processFile.options.length;
+  workspace=prepared;nextId=workspace.nextId;
   design=d;layers=l;processFields();span=d.half_extent/500;shore=preview;
   clearance=hab.runway;routes=rt;columns=ground.columns;habitats=habitat;
   for(const option of [...kind.options])if(brush(option.value)||guide(option.value))option.remove();
@@ -659,7 +868,11 @@ el("surveyFolder").onchange=async e=>{
   el("mapSource").title="Requires "+JSON.stringify(pkg.requires||{});
   el("mapWrite").disabled=el("mapDesign").disabled=false;
   el("mapCoord").textContent="East / South · Origin at the north-west corner";
+  ruler=[];el("mapMode").value="edit";el("rulerInfo").textContent=el("pinName").value="";
+  active="";selection=[];points=[];pin=undefined;
+  locations();movePin(places[0].km,1);
   settings();select();notice.textContent=l.features.length+" layers · "+ridges().length+" ridges";
+  return true;
  }catch(err){if(generation===opening)notice.textContent=err.message}
 };
 function point(e,snap=false){
@@ -670,6 +883,81 @@ function point(e,snap=false){
  });
 }
 const clamp=v=>Math.min(span-span/scale,Math.max(0,v));
+// Authoring kilometres start at the north-west corner. The simulation
+// measures metres from the map's focus, including off-centre sectors.
+function coordinates(p){
+ const [x,z]=p.map((v,i)=>Math.round((v*1000-design.half_extent-(design.focus?.[i]||0))*100)/100);
+ return "E "+p[0]+" km · S "+p[1]+" km · X "+x+" m · Z "+z+" m";
+}
+function movePin(km,zoom){
+ if(!shore||!Array.isArray(km)||km.length!==2||km.some(v=>!Number.isFinite(v)||v<0||v>span))return;
+ pin=km.slice();
+ if(Number.isFinite(zoom)){
+  scale=Math.min(256,Math.max(1,zoom));
+  ox=clamp(pin[0]-span/scale/2);oz=clamp(pin[1]-span/scale/2);
+ }
+ el("pinInfo").textContent="Pin · "+coordinates(pin);
+ el("pinSave").disabled=false;draw();
+}
+function locations(){
+ places=[{name:"Map focus",km:(design.focus||[0,0]).map(m=>(m+design.half_extent)/1000)}];
+ for(const [key,label] of [["sites","Site"],["airports","Airfield"]])
+  if(Array.isArray(design[key]))for(const p of design[key])if(Array.isArray(p)&&p.length>=3&&p.slice(1,3).every(Number.isFinite))
+   places.push({name:label+" · "+p[0],km:p.slice(1,3)});
+ for(const p of workspace.bookmarks||[])places.push({name:"Pin · "+p.name,km:p.km});
+ const jump=el("mapJump");
+ jump.replaceChildren(...places.map((p,i)=>new Option(p.name,String(i))));
+ jump.value="0";jump.disabled=el("mapGo").disabled=false;
+}
+el("mapGo").onclick=()=>movePin(places[+el("mapJump").value]?.km,12);
+el("pinSave").onclick=()=>{
+ const name=el("pinName").value.trim(),bookmarks=workspace.bookmarks||[];
+ if(!pin||!name||bookmarks.some(p=>p.name===name)){notice.textContent="Choose a unique bookmark name.";return}
+ commit({workspace:{...workspace,bookmarks:[...bookmarks,{name,km:pin}]}},selection,"Saved bookmark",false);
+ locations();el("mapJump").value=String(places.length-1);el("pinName").value="";
+};
+el("mapMode").onchange=()=>{
+ ruler=[];el("rulerInfo").textContent={
+  measure:"Choose two points. A third click starts a new measurement.",
+  pin:"Click a preview position on the map.",
+  pick:"Click a guide line or stroke. Ctrl or Shift-click to add or remove."
+ }[el("mapMode").value]||"";
+ draw();
+};
+function measure(p){
+ ruler=ruler.length===1?[ruler[0],p]:[p];
+ let text="From "+coordinates(ruler[0]);
+ if(ruler.length===2){
+  const dx=p[0]-ruler[0][0],dz=p[1]-ruler[0][1],length=1000*Math.hypot(dx,dz);
+  text="Horizontal "+length.toFixed(2)+" m";
+  if(length)text+=" · Bearing "+((Math.atan2(dx,-dz)*180/Math.PI+360)%360).toFixed(1)+"°";
+  if(length&&survey&&el("bedVisible").checked){
+   const rise=survey.sample(...p)-survey.sample(...ruler[0]);
+   text+=" · Bed change "+rise.toFixed(2)+" m · Grade "+(100*rise/length).toFixed(1)+"%";
+  }
+ }
+ el("rulerInfo").textContent=text;draw();
+}
+// Hit-test visible guide segments on demand, never on pointer movement.
+function pick([x,z],extend){
+ const margin=span*9/scale/canvas.clientWidth;
+ let hit="",best=Infinity;
+ if(!el("mapOverlay").checked){notice.textContent="Show guides to select on the map.";return}
+ for(const k of ["f","r","c","l"])paths(k).forEach((v,i)=>{
+  const id=k+i;
+  if(entry(id).hidden||v.enabled===false)return;
+  const points=v.points||[v.centre],closed=k==="f"&&!brush(v.kind)&&v.kind!=="road";
+  for(let j=0;j<points.length;j++){
+   const [a,b]=points[j],[c,d]=points[j+1]||(closed?points[0]:points[j]);
+   const u=c-a,w=d-b;
+   const t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*w)/(u*u+w*w||1)));
+   const distance=Math.hypot(x-a-u*t,z-b-w*t);
+   if(distance<=margin+(v.radius_m||0)/1000&&distance<best){best=distance;hit=id}
+  }
+ });
+ if(!extend)select(hit);
+ else if(hit)select(selection.includes(hit)?selection.filter(id=>id!==hit):[...selection,hit]);
+}
 canvas.onwheel=e=>{
  if(!shore)return;e.preventDefault();const [x,z]=point(e),old=scale;
  scale=Math.min(256,Math.max(1,old*(e.deltaY<0?1.5:1/1.5)));
@@ -681,8 +969,12 @@ canvas.ondblclick=e=>{if(e.shiftKey)el("mapFit").click()};
 canvas.onpointerdown=e=>{
  if(!shore||e.button||!e.isPrimary)return;
  canvas.setPointerCapture(e.pointerId);
+ const mode=el("mapMode").value;
+ if(mode==="pick"){pick(point(e),e.ctrlKey||e.shiftKey||e.metaKey);return}
  if(e.shiftKey){pan={x:e.clientX,y:e.clientY,ox,oz};return}
- if(!kind.value||kind.selectedOptions[0]?.disabled)return;
+ if(mode==="pin"){movePin(point(e,true));return}
+ if(mode==="measure"){measure(point(e,true));return}
+ if(!editing()||!kind.value||kind.selectedOptions[0]?.disabled)return;
  const p=point(e,true),r=guide(kind.value);
  const [px,pz]=point(e);
  drag=points.findIndex(([x,z])=>Math.hypot(px-x,pz-z)<span*9/scale/canvas.clientWidth);
@@ -701,7 +993,7 @@ canvas.onpointermove=e=>{
   ox=clamp(pan.ox+(pan.x-e.clientX)*k);oz=clamp(pan.oz+(pan.y-e.clientY)*k);draw();return
  }
  const p=point(e,true);
- el("mapCoord").textContent="E "+p[0]+" km · S "+p[1]+" km · "+points.length+" points";
+ el("mapCoord").textContent=coordinates(p)+" · "+points.length+" points";
  if(survey&&el("bedVisible").checked){
   const {height,dx,dz}=survey.inspect(...p.map(v=>Math.round(v*1000/design.step)));
   el("mapCoord").textContent+=" · Bed "+height.toFixed(2)+" m · Slope "+(Math.atan(Math.hypot(dx,dz))*180/Math.PI).toFixed(1)+"°";
@@ -712,8 +1004,9 @@ canvas.onpointermove=e=>{
  }else if(drag>=0){points[drag].splice(0,2,...p);control(node)}
 };
 canvas.onpointercancel=canvas.onpointerup=()=>{drag=-1;pan=null};
-canvas.oncontextmenu=e=>{e.preventDefault();points.pop();control(guide(kind.value)?points.length-1:-1)};
+canvas.oncontextmenu=e=>{e.preventDefault();if(editing()&&el("mapMode").value==="edit"){points.pop();control(guide(kind.value)?points.length-1:-1)}};
 el("mapApply").onclick=()=>{
+ if(el("mapApply").disabled)return;
  const t=kind.value;
  const minimum=brush(t)||t==="lake"?1:["road","ridge","channel"].includes(t)?2:3;
  if(!shore||kind.selectedOptions[0]?.disabled||new Set(points.map(p=>p.slice(0,2).join(","))).size<minimum){notice.textContent="Add more distinct points first.";return}
@@ -771,6 +1064,174 @@ el("mapApply").onclick=()=>{
  }
  replace(active||"f"+layers.features.length,f,"Applied "+f.id);
 };
+// Linked mode keeps authority over paths and the compiler in the local host.
+// The standalone page retains folder import and individual file exports.
+const session=/*PROJECT_SESSION*/null;
+let project,dirty=false,timer,busy=false,savedInputs;
+function projectFiles(){return {"design.json":design,"layers.json":layers,"creator.json":workspace,...recipes}}
+function report(text,error=false){
+ const status=el("projectStatus");status.textContent=text;status.classList.toggle("error",error);
+}
+async function send(action,args={}){
+ const reply=await fetch("/project",{method:"POST",headers:{"X-Creator":session,"Content-Type":"application/json"},
+  body:JSON.stringify({action,...args})});
+ if(!reply.ok)throw Error((await reply.json()).error||"Creator request failed");
+ return action==="bed"?reply.blob():reply.json();
+}
+async function task(fn){
+ if(busy)return;
+ busy=true;el("mapwork").inert=true;
+ try{await fn()}catch(err){report(err.message,true)}
+ finally{busy=false;el("mapwork").inert=false}
+}
+// Cheap checks use the visible source. The terrain compiler remains authoritative.
+function highlight(key,message){
+ select(key);notice.textContent=message;
+ const row=[...list.options].find(opt=>opt.value===key);
+ if(row){row.className="issue";row.scrollIntoView?.({block:"nearest"})}
+}
+function checkLayers(){
+ const named=new Set();
+ for(const [i,f] of layers.features.entries()){
+  const needed=brush(f.kind)?1:f.kind==="road"?2:3;
+  let issue;
+  if(named.has(f.id))issue="Duplicate name";
+  else if(f.points.some(p=>p.length!==2||p.some(v=>!Number.isFinite(v)||v<0||v>span)))issue="Point outside the survey";
+  else if(new Set(f.points.map(p=>p.join(","))).size<needed)issue="Expected "+needed+" distinct points";
+  else if(f.kind==="road"&&!Object.hasOwn(routes,f.preset))issue="Unknown road preset";
+  if(issue){
+   const message="layers.json · "+f.id+" · "+issue;
+   highlight("f"+i,message);throw Error(message);
+  }
+  named.add(f.id);
+ }
+}
+function buildLabel(){
+ if(!project)return;
+ const exists=project.status!=="unbuilt";
+ const stale=project.status==="stale"||!savedInputs||savedInputs[0]!==design||savedInputs[1]!==layers||savedInputs[2]!==recipes;
+ el("projectBuild").disabled=false;
+ el("projectBed").disabled=el("projectView").disabled=!exists;
+ el("buildState").textContent=!exists?"No build":stale?"Out of date · Last good build available":"Current build";
+ el("projectView").textContent=exists&&stale?"Preview last build":"3D at pin";
+}
+async function readBed(){
+ const ticket=++request;
+ const bed=await surveyBed(await send("bed",{id:project.id}),design);
+ if(ticket!==request)return;
+ survey=bed;survey.linked=true;el("bedVisible").disabled=false;el("bedVisible").checked=true;
+ el("bedInfo").textContent="Last compiled survey bed · Before roads and fine layers · Nearest node";
+ showSurvey();
+}
+async function buildProject(){
+ checkLayers();
+ if(dirty)await saveProject();
+ report("Compiling "+project.id+" · The first terrain build can take several minutes…");
+ const t=performance.now();
+ let result;
+ try{result=await send("build",{id:project.id,version:project.version})}
+ catch(err){
+  const i=layers.features.findIndex(f=>err.message.endsWith(" "+f.id));
+  if(i>=0)highlight("f"+i,err.message);
+  throw err;
+ }
+ project.status=result.status;buildLabel();
+ const seconds=((performance.now()-t)/1000).toFixed(2);
+ if(!survey?.linked||!result.unchanged)await readBed();
+ report(result.log+" · "+seconds+" s · Cache/Creator/"+project.id+"/Built/Map");
+}
+
+function changed(){
+ if(!project)return;
+ dirty=true;clearTimeout(timer);buildLabel();
+ report(project.id+" · Applied changes · Save project to publish to source");
+ const owner=project;
+ timer=setTimeout(async()=>{
+  if(project!==owner||!dirty)return;
+  if(busy){changed();return}
+  try{
+   await send("draft",{id:owner.id,version:owner.version,files:projectFiles()});
+   if(owner===project&&dirty&&!busy)report(owner.id+" · Recovery draft stored · Source unsaved");
+  }catch(err){if(owner===project)report("Draft failed · "+err.message,true)}
+ },1200);
+}
+async function saveProject(){
+ clearTimeout(timer);
+ const result=await send("save",{id:project.id,version:project.version,files:projectFiles()});
+ project.version=result.version;project.status=result.status;dirty=false;savedInputs=[design,layers,recipes];buildLabel();project.draft=null;el("projectRecover").hidden=true;
+ report("Saved · Projects/Worlds/"+project.id);
+}
+async function loadProject(data,recover=false){
+ const files=[];
+ function add(name,blob){Object.defineProperty(blob,"webkitRelativePath",{value:data.id+"/"+name});files.push(blob)}
+ for(const [key,value] of Object.entries({...data.files,...(recover?data.draft:{})}))
+  add(key,new Blob([JSON.stringify(value)]));
+ for(const [key,value] of Object.entries(data.images))
+  add(key,new Blob([Uint8Array.from(atob(value),ch=>ch.charCodeAt(0))]));
+ if(!await el("surveyFolder").onchange({target:{files},linked:true}))throw Error(notice.textContent);
+ clearTimeout(timer);dirty=false;project=data;savedInputs=recover?null:[design,layers,recipes];buildLabel();
+ el("projectSave").disabled=false;
+ el("projectRecover").hidden=!data.draft||recover;
+ const start=workspace.start,site=start&&design[start.kind]?.find?.(v=>v[0]===start.name);
+ if(site){
+  movePin(site.slice(1,3),start.zoom);
+  el("mapJump").value=String(places.findIndex(p=>p.km[0]===site[1]&&p.km[1]===site[2]));
+ }
+ el("projectHeading").value=start?.heading_deg??0;
+ if(recover){changed();report("Recovered applied changes · Review and save to keep them")}
+ else report(data.id+(data.draft?" · Recovery draft available":data.conflict?" · Older draft preserved in Projects/Recovery. Source changed on disk.":" · Saved source"));
+}
+function leaveProject(){return !dirty||confirm("Leave this project with unsaved changes?")}
+async function browse(selected){
+ const choices=await send("list"),source=el("projectSource");
+ source.replaceChildren();
+ for(const item of choices.templates)source.add(new Option("Template · "+item.title,"template/"+item.id));
+ source.add(new Option("New · Blank terrain","new"));
+ for(const id of choices.projects)source.add(new Option("Project · "+id,"project/"+id));
+ const suggested=choices.templates.find(o=>o.suggestedId);
+ if(selected)source.value="project/"+selected;
+ else if(suggested)source.value=(choices.projects.includes(suggested.suggestedId)?"project/"+suggested.suggestedId:"template/"+suggested.id);
+ source.onchange=()=>{
+  const [type,id]=source.value.split("/"),t=type==="template"&&choices.templates.find(a=>a.id===id);
+  el("projectId").value=t?.suggestedId||"";el("projectTitle").value=t?.suggestedTitle||"";
+  el("projectOpen").disabled=type!=="project";
+  el("projectCreate").textContent=type==="new"?"Create":"Create copy";
+ };
+ source.onchange();
+}
+if(session){
+ el("projects").hidden=false;
+ el("projectHint").hidden=el("surveyFolder").parentElement.hidden=true;
+ el("mapwork").open=true;
+ el("projectCreate").onclick=()=>task(async()=>{
+  if(!leaveProject())return;
+  const [type,source]=el("projectSource").value.split("/");
+  const fresh=await send(type==="new"?"new":"copy",{source,template:type==="template",
+   id:el("projectId").value.trim(),title:el("projectTitle").value.trim()});
+  await loadProject(fresh);await browse(fresh.id);
+ });
+ el("projectOpen").onclick=()=>task(async()=>{
+  if(leaveProject())await loadProject(await send("open",{id:el("projectSource").value.split("/")[1]}));
+ });
+ el("projectRecover").onclick=()=>task(async()=>{if(leaveProject())await loadProject(project,true)});
+ el("projectSave").onclick=()=>task(saveProject);
+ el("projectBuild").onclick=()=>task(buildProject);
+ el("projectBed").onclick=()=>task(async()=>{
+  await readBed();report("Loaded last compiled survey · "+project.id);
+ });
+ el("projectView").onclick=()=>task(async()=>{
+  const result=await send("preview",{id:project.id,status:project.status,pin,heading:el("projectHeading").valueAsNumber});
+  report("Launched "+result.mission+" at "+coordinates(pin)+" · Close the preview to rebuild");
+ });
+ el("projectStop").onclick=()=>task(async()=>{
+  if(!leaveProject())return;
+  await send("close");dirty=false;project=null;for(const bar of el("projects").querySelectorAll(".toolbar"))bar.hidden=true;
+  report("Creator stopped. You can close this tab.");
+ });
+ window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+ task(async()=>{await browse();report("Create a working copy or open a project in Projects/Worlds.")});
+}
+
 function download(name,data){
  const link=document.createElement("a");link.download=name;
  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));

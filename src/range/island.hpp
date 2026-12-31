@@ -96,10 +96,10 @@ struct Plan {
     std::vector<Point> outliers;
     bool forestry=true;
     std::vector<float> grid;
-    explicit Plan(const std::string& file=assets().survey) {
+    explicit Plan(const std::filesystem::path& file=assets().survey) {
         std::ifstream in(file,std::ios::binary);
-        if(!in) in.open("../"+file,std::ios::binary);
-        if(!in) throw std::runtime_error("Missing survey "+file);
+        if(!in && file.is_relative()) in.open(".."/file,std::ios::binary);
+        if(!in) throw std::runtime_error("Missing survey "+file.filename().string());
         std::string line;
         std::getline(in,line);
         if(!line.empty() && line.back()=='\r') line.pop_back();

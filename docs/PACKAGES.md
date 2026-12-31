@@ -218,7 +218,7 @@ and **Freight Yard**. **SAR** runs a helicopter rescue shift on **Meridia**
 and a flat **Training Airfield** with two incidents. Each pair uses one
 [mission preset](CONTENT_STANDARD.md#reusable-game-modes) and two authored worlds.
 
-The ZIP includes the browser-based `Creator.html`, mission
+The ZIP includes `Creator.bat`, the browser-based `Creator.html`, editable map and mission
 templates and two guides, `README.md` (this file) and
 [CONTENT_STANDARD.md](CONTENT_STANDARD.md). Other links to source files,
 build tools and design documents refer to the source repository.
@@ -1310,6 +1310,69 @@ Omit it or use zero for pneumatic tyres. Character fields `body_kg`,
 
 ## World editor and shared map build
 
+### Creator projects
+
+Run **Creator.bat** or choose **Creator** in the player. Python 3.10+
+runs the local project service. The command window shows the loopback address
+if the browser does not open. Keep it running while editing. Choose **Stop
+Creator** when finished or press Ctrl+C in the command window. Anyone can
+still open Creator.html directly for the offline file tools below. Playing
+the game needs neither Python nor a running editor.
+
+1. Choose a template, a private project or **New · Blank terrain**. Give
+   the copy a new package ID and title. The suggested first project on
+   Meridia is **kuusela**. **Create copy** forks the saved package. It
+   preserves the map's editable data and rewrites local package references.
+   **Open** resumes a saved project. To bring an editable mod into the
+   list, put a working copy under `Projects/Worlds/<package-id>` and
+   reload Creator. Use regular files and folders without links.
+2. Choose **Jump to → Site · Kuusela** or **Airfield · Kuusela** and
+   press **Go**. Site labels and runway guides mark authoring coordinates.
+   They do not place buildings or pave runways. **Select guide** picks
+   visible geometry. Use Ctrl or Shift in the list for multiple selections.
+   Grouping changes list order and leaves paint order intact. Lock protects
+   the selection. Hide only affects the editor. Use **Include in build**
+   for a layer's compiled effect.
+3. Select **Measure distance** to click two points. A loaded survey adds
+   elevation and grade. **Place preview pin** sets a game location.
+   Bookmarks, stable editor IDs, groups and locks live in `creator.json`.
+   Keep unnamed ridge, lake and channel arrays in order when hand editing.
+   Coordinates use kilometres east and south from the north-west corner.
+   Game X and Z in metres subtract both the half extent and the focus
+   offset. The two Kuusela positions are 1,459.93 m apart horizontally.
+4. **Apply** first. Undo and redo cover the last 100 applied operations
+   in this session. **Save project** saves the applied source set and
+   leaves unrelated definitions, images and extensions in place. A short
+   pause after a change writes a draft in `Projects/Recovery`. Choose
+   **Recover draft** after reopening and save to accept. If the source
+   changed externally, reopen first. Incompatible drafts are kept apart.
+   The prior saved folder is kept in `Projects/Previous`. Use version
+   control for longer history. Keep a single Creator host open per workspace.
+5. **Save & build** runs the same `tools/build_package.py` compiler as
+   a mod. It reuses the build's matching Python dependencies when available.
+   For a portable installation, install NumPy, SciPy and Pillow for the
+   Python used by Creator. A clean terrain bake can take minutes. The host
+   is busy until the build finishes. **Load survey** reads just the height
+   prefix of a World 2 or World 2B export. Changes to recipes or resources
+   mark the saved build stale. Unapplied inspector text never changes it.
+   Restart Creator after updating tools. The last successful build remains
+   available after a failed compile.
+6. Choose **3D at pin** to open a separate local player above the selected
+   point. It uses the built map, the bundled catalogue and a temporary
+   Free Roam mission. Use the existing camera bindings and Escape to close
+   the preview before rebuilding. Preview does not mount installed personal
+   mods or connect to a session. A map requiring other unbundled packages
+   needs those dependencies in a separate normal mod test. An outdated
+   preview uses the last build's coordinate system and terrain.
+
+The editable project is an ordinary public package. Keep a separate source
+copy if preparing a release. Only `Cache/Creator/<id>/Built/Map` contains
+the compiled map to distribute. Leave the sibling `View`, build stamp,
+bake cache and recovery files out. The player loads core maps and installed
+mods through the existing catalogue. No player reads the workspace.
+
+### Offline folder tools
+
 Open Creator.html → World editor. Choose the folder with `design.json`,
 `ground.json` and either `source.json` or the single-file `package.json`.
 If both manifests exist, the editor reads the split source. The [Bothnia](../assets/maps/bothnia) coast uses
@@ -1328,7 +1391,7 @@ and an optional relief.jpg. Bundled maps and mods use the same editor.
   for ridges and geology and layers.json for strokes, roads and areas. Keep the
   originals under version control. Put the exported files in the source folder
   with their original names. Rebuild before relying on the result.
-- Inspect compiled .map opens the package's World 2 file. Show survey bed
+- Inspect compiled .map opens the package's World 2 or World 2B file. Show survey bed
   toggles the last compiled surface. Hover to read nearest-node elevation
   and local slope. A selected road or ridge draws a section from first to last
   point along its guide, with bilinear samples up to 2,049 per section.

@@ -1,5 +1,13 @@
 # Development handover · 31 December 2026
 
+**[ME01 · Creator projects](results/me01.md)** · Run Creator → Meridia →
+Create copy → Save & build → 3D at pin. Kuusela is the first authoring
+area, with site and airfield markers. Stock Meridia remains unchanged in play.
+Check the [workflow](PACKAGES.md#creator-projects) and the Windows preview
+before treating this as hardware-qualified. Keep personal work in Projects,
+outside the release assets. The next map pass can author the settlement
+and airfield. Existing markers and roads are the starting point.
+
 **[FW06 · Flight comparison](results/fw06.md)** · Play → Flight Test →
 Fjell. Select A-10 or C-130H / Touch and go. The three F-16C choices
 remain available. Build flighttest 6 with flightstudy 4, a10study 1,
@@ -99,7 +107,7 @@ and benchmarks. Check manual Vulkan scope timing and the ZIP on the next
 Windows run. [Skarv rendering research](results/skarv-render-review.md)
 reproduced cache pressure with no outstanding jobs. G11 now supplies the optional regional environment grid.
 
-**World editor and G10.5** · [Skarv / Alpine Survey](../assets/maps/skarv) is a separate winter exploration mission. [Creator](../tools/Creator.html) edits source layers, ridges and geological controls, with optional compiled elevation, slope and guide profiles. See [authoring](PACKAGES.md#world-editor-and-shared-map-build) and [eight cases, cost and real terrain](results/g105.md). The old Fjell source stays unchanged. Check the F spire, A and E chutes, D and H hollows and steep northern Skarv faces before further rollout. Verify spawn, ice margins, routes and visibility in the next Windows play session. A survey with an unchanged header can be out of date. Rebuild and reload it after edits.
+**World editor and G10.5** · [Skarv / Alpine Survey](../assets/maps/skarv) is a separate winter exploration mission. [Creator](../tools/Creator.html) edits source layers, ridges and geological controls, with optional compiled elevation, slope and guide profiles. See [authoring](PACKAGES.md#world-editor-and-shared-map-build) and [eight cases, cost and real terrain](results/g105.md). The old Fjell source stays unchanged. Check the F spire, A and E chutes, D and H hollows and steep northern Skarv faces before further rollout. Verify spawn, ice margins, routes and visibility in the next Windows play session. Manually imported surveys are unverified. Linked projects compare source and compiler fingerprints.
 
 **G10.4** · [Rock fracture and angularity](results/g104.md) reviewed across eight cases and five seeds. Keep Fjell unchanged. Preserve broad crowns on D, address excessive face detail on G and review thin spires on F before rollout.
 

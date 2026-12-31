@@ -1,0 +1,28 @@
+{
+  "half_extent": 1024,
+  "step": 8,
+  "focus": [0, 0],
+  "seed": 417,
+  "geology": {
+    "version": 1,
+    "default": "gneiss",
+    "base_m": 100,
+    "warp_km": 0,
+    "branches": 0,
+    "relief_m": 100,
+    "fracture_km": 0.42,
+    "fracture_m": 0,
+    "drainage_step_m": 16,
+    "guide_step_m": 16,
+    "rocks": {
+      "gneiss": {"soil": "C", "hardness": 0.77, "erodibility": 0.29, "strike_deg": 32}
+    },
+    "uplift": [],
+    "ranges": [],
+    "peaks": [],
+    "passes": [],
+    "valleys": [],
+    "lakes": [],
+    "bands": []
+  }
+}

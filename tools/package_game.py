@@ -12,9 +12,10 @@ import zipfile
 from pathlib import Path
 
 if __package__:
-    from . import build_package
+    from . import build_package, world_project
 else:
     import build_package
+    import world_project
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -120,9 +121,13 @@ def package(root):
                                              .replace("/*PRESETS*/{}", presets), encoding="utf-8")
         shutil.copyfile(root / "docs/PACKAGES.md", folder / "README.md")
         shutil.copyfile(root / "docs/CONTENT_STANDARD.md", folder / "CONTENT_STANDARD.md")
+        # Editable sources stay outside the runtime catalogue and player workspaces.
+        world_project.stage_template(root / "assets/templates/WorldStart", folder / "Templates/WorldStart")
+        world_project.stage_templates(root, folder / "Templates/Worlds")
+        shutil.copyfile(root / "Creator.bat", folder / "Creator.bat")
         # Authors get the exact compiler used above. Playing requires no Python.
         (folder / "tools/terrain").mkdir(parents=True)
-        for name in ("build_package.py", "categories.json"):
+        for name in ("build_package.py", "categories.json", "world_creator.py", "world_project.py"):
             shutil.copyfile(root / "tools" / name, folder / "tools" / name)
         for script in (root / "tools/terrain").glob("*.py"):
             if not script.name.startswith("test_"):

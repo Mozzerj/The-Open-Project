@@ -1,0 +1,11 @@
+{
+  "id": "explore",
+  "preset": "core.island",
+  "world": "world_start.world",
+  "name": "New World / Free Roam",
+  "mode_name": "Free Roam",
+  "spawn_x": 0,
+  "spawn_z": 0,
+  "noclip": true,
+  "noclip_max_multiplier": 5000
+}

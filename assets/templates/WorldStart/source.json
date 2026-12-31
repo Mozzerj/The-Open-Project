@@ -1,0 +1,5 @@
+{
+  "id": "world_start",
+  "version": "1",
+  "requires": {"core": "1"}
+}

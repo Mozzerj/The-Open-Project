@@ -1,0 +1,9 @@
+{
+  "columns": {
+    "A": ["grass", 0.18, "dirt", 0.8, 0.23],
+    "C": ["rock", 0, "rock", 0, 0.06]
+  },
+  "default": "A",
+  "outcrop_grade": 0.53,
+  "rules": []
+}

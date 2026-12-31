@@ -15,6 +15,7 @@
 #include "../game/ai/inspector.hpp"
 #include "mission_progress.hpp"
 #include <stdexcept>
+#include <string_view>
 #include <thread>
 
 namespace {
@@ -244,7 +245,9 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
     if(msg==WM_KEYDOWN && key==VK_ESCAPE && !(data&(1L<<30))) {
         if(inventoryMenu.open){closeInventory();return 0;}
         capture(window,false);
-        int choice=shell::player?MessageBoxW(window,L"Yes   Return to menu\nNo    Controls\nCancel   Resume",L"Paused",MB_YESNOCANCEL|MB_DEFBUTTON3):IDYES;
+        auto prompt=shell::worldPreview ? L"Yes   Close preview\nNo    Controls\nCancel   Resume" :
+                                         L"Yes   Return to menu\nNo    Controls\nCancel   Resume";
+        int choice=shell::player?MessageBoxW(window,prompt,L"Paused",MB_YESNOCANCEL|MB_DEFBUTTON3):IDYES;
         if(choice==IDYES)running=false;
         else {if(choice==IDNO)bind::editor(window);capture(window,true);restart=true;}
         return 0;
@@ -491,6 +494,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     scene.world.preview=shell::preview;
     allowFlight=FreeCamera::allowed(shell::player,shell::preview,!shell::endpoint.empty(),mission.noclip);
     flight.maximum=FreeCamera::limitUnit*mission.flightMultiplier;
+    if(shell::worldPreview) shell::worldPreview->position(flight,scene.world);
     scriptPreview=shell::preview && bool(mission.script);
     const bool host=shell::endpoint=="host";
     const bool canSave=shell::player && !shell::preview && (shell::endpoint.empty() || host);
@@ -690,7 +694,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
 #ifdef TOP_PLAYER
 void launch(shell::Menu& menu) {
     const auto& options=menu.options;
-    const auto& id=menu.selectedMission()->id;
+    const auto& id=shell::worldPreview ? shell::worldPreview->mission : menu.selectedMission()->id;
     data::Library library(menu.library->catalog,id,true,!shell::endpoint.empty());
     auto& mission=library.missions.at(id);
     BindingScope selected(mission.resolve(options.landscape ? float(shell::Options::distances[options.landscape]) : 0));
@@ -745,8 +749,15 @@ int main(int argc,char** argv) try {
     std::cout<<"Compiler MSVC "<<_MSC_FULL_VER<<" architecture=x64"<<std::endl;
 #endif
 #ifdef TOP_PLAYER
-    (void)argc; (void)argv;
     shell::player=true;
+    if(argc>1 && std::string_view(argv[1])=="--world-preview") {
+        // The CRT's narrow argv can lose characters in a Windows project path.
+        int count=0;
+        std::unique_ptr<wchar_t*,decltype(&LocalFree)> args(CommandLineToArgvW(GetCommandLineW(),&count),LocalFree);
+        if(!args || count!=4 || argc!=4)
+            throw std::runtime_error("Expected --world-preview <absolute build folder> <id>.explore");
+        shell::worldPreview=top::creator::WorldPreview{args.get()[2],argv[3]};
+    }
     std::filesystem::current_path(std::filesystem::path(shell::executable()).parent_path());
     return shell::Menu{}.run(events,[](HWND window,bool full) {
         fullscreen=full;

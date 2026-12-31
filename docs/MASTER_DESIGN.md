@@ -161,7 +161,7 @@ Expose autonomous, directed, strict, scripted and passive AI control. Tasks repo
 
 #### 4.7.1 Map editor
 
-[ME01](architecture/ME01.md) is the World workspace. Expose editable geological features and material presets through non-destructive layers. Support manual and automatic cliff selection, linked 2D and engine views, seasonal previews, diagnostic overlays and dependency-aware local compilation. Use the public compiler and retain the last valid build. Implementation follows the Fjell stage 110 review.
+[ME01](architecture/ME01.md) is the World workspace. Expose editable geological features and material presets through non-destructive layers. Support manual and automatic cliff selection, linked 2D and engine views, seasonal previews, diagnostic overlays and dependency-aware local compilation. Use the public compiler and retain the last valid build. The accepted first twenty steps extend Creator. Keep a map project as a normal public source package, store editor-only organisation separately, recover drafts and open an isolated local mission at the selected point. Use the Kuusela area on Meridia as the first workflow check. See the [measured scope](results/me01.md) for outstanding work.
 
 ### 4.8 Dependencies, distribution and compatibility
 
