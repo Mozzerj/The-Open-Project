@@ -1,5 +1,11 @@
 # Development handover · 1 January 2027
 
+**[GR02 · Material review](architecture/GR02.md)** · Research only, on
+`29d35e1`. Discuss the proposed sequence before coding. North keeps its
+base textures across the compiled LODs. Test motion stability before
+changing terrain filtering. Keep player settings and package compatibility.
+No new Windows run requested.
+
 **[GR01 · Rendering corrections](results/gr01.md)** · Rebuild the executable
 and all four shader stages together. The current [Meridia runs](WINDOWS.md#automatic-benchmark)
 start the driving-v2 and rescue-v2 series. Keep the older series separate.
@@ -7,7 +13,7 @@ Gameplay defaults to 120 FPS with Auto VSync. New backgrounds default to
 native scale at 60 FPS. Existing preferences carry over. Check presentation
 and cold forest generation on hardware at the next Windows batch.
 The [original audit](architecture/GR01.md) preserves the prior baseline.
-[GR02](ROADMAP.md#graphics) still needs a separate materials review.
+The [graphics sequence](ROADMAP.md#graphics) continues with materials.
 
 **[ME03 · Kuusela village](results/me03.md)** · Use bothnia 17 with
 the matching NightSignals example, client and server. In Creator copy
