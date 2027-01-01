@@ -1,5 +1,12 @@
 # Development handover · 1 January 2027
 
+**[GR04 · Shadows and indirect light](architecture/GR04.md)** · Review
+only. In Kuusela, advancing the clock redrew both shadow layers. An
+identical paused frame used 257 fewer draw calls. A height-based tint
+darkens all 19 stock buildings. The review records native 1080p wall,
+contact and night tests, the split terrain count discrepancy and three
+decisions for the owner. Keep GR03 as the control until agreement.
+
 **[GR03 · Lighting and exposure](results/gr03.md)** · Rebuild the
 player and all four shader stages together. The uniform byte count
 is unchanged but the old overcast slot now carries sunlight and cover.
