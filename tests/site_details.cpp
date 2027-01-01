@@ -50,7 +50,7 @@ static void village() {
         require(trace({0,1,0},{0,-1,0},2)<0,"Unexpected slab on terrain");
         for(auto& item:site.boxes) {
             MeshBuilder out;
-            island::drawLandmark(out,item,256);
+            island::drawLandmark(out,item,256,site);
             require(out.mesh.size()==36,"Unexpected static geometry");
             for(auto v:out.mesh) {
                 auto d=v.pos-item.bounds.lo,e=v.pos-item.bounds.hi;
@@ -59,6 +59,44 @@ static void village() {
             }
         }
         require(site.boxes.size()==(windows ? 28u : 16u),"Home box count");
+        // Bind wall and roof only on a renamed copy. Exercise full RGB24
+        // precision, negative UVs and shifted survey origins at every turn.
+        island::SiteDetails copy;
+        std::istringstream wall("7 8 2 16777215 1"),roof("0 0 4 16777213 0");
+        copy.read("site_finish",wall,1024);
+        copy.read("site_finish",roof,1024);
+        std::istringstream shell("other"+record.str().substr(4)+" 1 0 2");
+        copy.read("site_home",shell,1024);
+        Landmarks solids;
+        copy.place(origin,solids,[](int,int){return 20.f;},14);
+        require(copy.boxes.size()==site.boxes.size(),"Finish changed cover");
+        unsigned textured=0;
+        for(std::size_t i=0;i<site.boxes.size();++i) {
+            auto& a=site.boxes[i];auto& b=copy.boxes[i];
+            require(a.bounds.lo==b.bounds.lo && a.bounds.hi==b.bounds.hi && a.form==b.form &&
+                    a.colour==b.colour && a.solid()==b.solid(),"Finish changed the solid");
+            MeshBuilder out;
+            island::drawLandmark(out,b,256,copy);
+            require(out.mesh.size()==36,"Material added geometry");
+            bool top=b.colour==h.roof;
+            if(!top && b.colour!=h.colour) {
+                require(!b.finish && out.mesh[0].material==2,"Trim fallback");
+                continue;
+            }
+            ++textured;
+            for(unsigned j=0;j<36;++j) {
+                auto& vertex=out.mesh[j];
+                require(vertex.material==(top?2.5f:2.5f+32711.f/65536.f) &&
+                        vertex.colour.x==(top?16777213.f:16777215.f),"Lost site material bits");
+                auto d=vertex.pos-centre;
+                auto x=d.x*side.x+d.z*side.z,z=-d.x*front.x-d.z*front.z;
+                auto uv=vertex.colour*(top?4.f:2.f);
+                bool sideWall=j<24 && int(j/6%2)!=turn%2;
+                require(std::abs(uv.y-(sideWall?z:x))<.001f && std::abs(uv.z-(j>=24?z:-d.y))<.001f,
+                        "Panel lost its shell UVs");
+            }
+        }
+        require(textured==(windows?22u:13u),"Unexpected textured panel count");
     }
     island::SiteDetails fence;
     for(auto text:{"326 -308 314 -308 1 10","330 -308 334 -308 1 10"}) {
@@ -140,6 +178,10 @@ int main() try {
                    "site_home x 0 0 0 5 5 3 2 2.1 .2 4 1 1 1",
                    "site_home x 0 0 0 5 5 3 2 2.1 .2 1 2 1 1",
                    "site_home x 0 0 0 5 5 3 2 2.1 .2 1 0 1 -1",
+                   "site_home x 0 0 0 5 5 3 2 2.1 .2 1 0 1 1 1 0 0",
+                   "site_home x 0 0 0 5 5 3 2 2.1 .2 1 0 1 1 0 0",
+                   "site_finish 8 0 1 0 1","site_finish 1 9 1 0 0","site_finish 0 0 0 1 1",
+                   "site_finish 1 2 1 0 1.1","site_finish 1 2 1 16777216 .8",
                    "site_fence 0 0 1 .1 1 1","site_fence 0 0 0 0 1 1","site_fence 0 0 0 41 1 1",
                    "site_fence 0 0 0 1 1 16777216","site_yard 0 0 120 121","site_yard 1023 -2 4 4",
                    "site_yard 0 0 20 20 extra"}) {

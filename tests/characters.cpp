@@ -31,6 +31,7 @@ int main() try {
             actor.gait={0,0,1};
             actor.velocity={0,0,3.6f};
             auto& body=people.emplace_back();
+            body.host=Store::player;
             body.kit=infantry::Kit::read(kit,Store::player);
             body.kit.rifle=-1;
             if(i%3==0) body.kit.vest=-1;

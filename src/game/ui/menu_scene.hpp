@@ -104,6 +104,7 @@ struct Scene {
     std::unique_ptr<People> people;
     std::vector<UtilityModel> models;
     std::vector<RigidDraw> parts;
+    std::vector<ActorSurface> actorSurfaces;
     DynamicMesh actors;
     uint64_t revision{};
     explicit Scene(Definition input,std::stop_token stop={}):spec(std::move(input)),sequence(spec.tracks,spec.duration) {
@@ -176,11 +177,12 @@ struct Scene {
         auto eye=view.camera();
         actors.clear();
         parts.clear();
+        actorSurfaces.clear();
         Headlamps lamps;
         float power=sequence.lamps.value(t,1);
         for(size_t i=0;i<fleet.size();++i) {
             auto& v=fleet.at(i);
-            models[i].append(actors,v,false,&parts);
+            models[i].append(actors,v,false,&parts,&actorSurfaces);
             if(spec.headlights && power>0) lamps.add(v);
         }
         for(int i=0;i<int(lamps.count);++i) lamps.vectors[3*i][3]*=power;
@@ -230,7 +232,8 @@ struct Scene {
         soil.update(&s.soil,eye);
         return {view,{},s.score,false,false,0,0,actors,{},revision,0,fx,sky,lamps,parts,soil.sections,0,
                 landscape?stream(w,h):nullptr,landscape?landscape->waiting():0,
-                landscape?&landscape->understory():nullptr,&s.soil,landscape?landscape->coverRevision():0,revision,s.contacts.tick};
+                landscape?&landscape->understory():nullptr,&s.soil,landscape?landscape->coverRevision():0,revision,s.contacts.tick,
+                {},actorSurfaces};
     }
 };
 }

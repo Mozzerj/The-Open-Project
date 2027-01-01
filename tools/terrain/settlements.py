@@ -13,6 +13,12 @@ import airfields
 
 from airfields import _keys, _number, _check, _polygon, _sample, _distance, _sites, _box
 
+# Public slots in the world's terrain atlas. Only the first eight layers
+# contain photographs. Masks and relief channels have different semantics.
+_PHOTOS = ('terrain.plaster','terrain.grit','terrain.pebbles','terrain.meadow',
+           'terrain.dirt','terrain.mud','terrain.silt','terrain.wet_rock')
+_ROLES = ('wall_finish','trim_finish','roof_finish')
+
 
 def _unique(pairs):
     obj = {}
@@ -62,25 +68,40 @@ def read(folder):
     if not path.exists():
         return None
     data = json.loads(path.read_text(encoding='utf8'), object_pairs_hook=_unique)
-    _keys(data,{'version','buildings','properties','settlements'},'settlements.json')
+    _keys(data,{'version','finishes','buildings','properties','settlements'},'settlements.json')
     if type(data.get('version')) is not int or data['version']!=1:
         raise ValueError('Expected settlements.json version 1')
+    finishes=data.get('finishes',{})
+    if not isinstance(finishes,dict):
+        raise ValueError('Expected a finishes preset table')
+    for name,f in finishes.items():
+        _id(name,'finishes')
+        _keys(f,{'texture','detail','repeat_m','roughness','tint'},name)
+        if f.get('texture') not in _PHOTOS or ('detail' in f and f['detail'] not in _PHOTOS):
+            raise ValueError(f'{name} needs an RGB texture from the terrain atlas')
+        _number(f.get('repeat_m'),.05,64,f'{name} repeat_m')
+        _number(f.get('roughness',.8),0,1,f'{name} roughness')
+        if type(f.get('tint',0xffffff)) is not int or not 0<=f.get('tint',0xffffff)<=0xffffff:
+            raise ValueError(f'{name} tint must be unsigned RGB24')
     for table in ('buildings','properties'):
         if not isinstance(data.get(table),dict):
             raise ValueError(f'Expected a {table} preset table')
         for name,record in data[table].items():
             _id(name,table)
             if table=='buildings':
-                _building(name,record)
+                _building(name,record,finishes)
             else:
                 _property(name,record,data['buildings'])
     list(_rows(data.get('settlements'),'settlements'))
     return data
 
 
-def _building(name,b):
+def _building(name,b,finishes):
     _keys(b,{'width_m','depth_m','height_m','door_m','door_height_m','wall_m',
-             'windows','colour','roof_colour'},name)
+             'windows','colour','roof_colour',*_ROLES},name)
+    for key in _ROLES:
+        if key in b and _id(b[key],key) not in finishes:
+            raise ValueError(f'{name} needs a known {key}')
     for k,lo,hi in [('width_m',5,30),('depth_m',5,30),('height_m',2.6,6)]:
         _number(b.get(k),lo,hi,f'{name} {k}')
     _number(b.get('door_m',2),2,min(5,b['width_m']-2+1e-9),f'{name} door_m')
@@ -493,6 +514,20 @@ def write(target,folder,design,bed,water,profiles,sites,sections,spans,columns,c
         vals=' '.join(f'{v:.5f}' if isinstance(v,(float,np.floating)) else str(v) for v in values)
         target.write(f'{kind} {vals}\n'.encode('ascii'))
 
+    # Emit each referenced finish once. Unused presets and colour-only
+    # projects produce byte-identical surveys, including campaign revisions.
+    used={}
+    def finish(name):
+        if not name:
+            return 0
+        if name not in used:
+            f=data['finishes'][name]
+            detail=1+_PHOTOS.index(f['detail']) if 'detail' in f else 0
+            emit('site_finish',_PHOTOS.index(f['texture']),detail,f['repeat_m'],
+                 f.get('tint',0xffffff),f.get('roughness',.8))
+            used[name]=len(used)+1
+        return used[name]
+
     for report in reports:
         for plot in report['plots']:
             prop=data['properties'][plot['preset']]
@@ -522,10 +557,12 @@ def write(target,folder,design,bed,water,profiles,sites,sections,spans,columns,c
             for b in plot['buildings']:
                 spec=data['buildings'][b['preset']]
                 name=f"{report['id']}.{plot['id']}.{b['id']}"
+                bindings=[finish(spec.get(role)) for role in _ROLES]
                 emit('site_home',name,*(np.array(b['point'])*1000-origin),b['level_m'],
                      spec['width_m'],spec['depth_m'],spec['height_m'],spec.get('door_m',2),
                      spec.get('door_height_m',2.2),spec.get('wall_m',.22),b['turn'],
-                     int(spec.get('windows',True)),spec.get('colour',9713221),spec.get('roof_colour',3553852))
+                     int(spec.get('windows',True)),spec.get('colour',9713221),spec.get('roof_colour',3553852),
+                     *(bindings if any(bindings) else []))
             if prop.get('fence_m',0):
                 for a,b in _fences(centre,plot['turn'],prop):
                     emit('site_fence',*a,*b,prop['fence_m'],prop.get('fence_colour',8217940))

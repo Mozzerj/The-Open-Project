@@ -6,6 +6,7 @@
 #include "animation.hpp"
 #include <span>
 #include "mesh.hpp"
+#include "rigid_surface.hpp"
 #include "landscape.hpp"
 #include "score.hpp"
 #include "soil_view.hpp"
@@ -243,7 +244,16 @@ struct Lighting {
     }
 };
 // Borrowed from one presentation instance through the synchronous draw.
-struct RigidDraw { const Mesh* mesh; infantry::Frame pose; };
+struct RigidDraw {
+    const Mesh* mesh;
+    infantry::Frame pose;
+    const RigidSurface* surface{};
+    Vec pattern(size_t index) const {
+        if(surface) return surface->pattern[index];
+        auto& v=(*mesh)[index];
+        return v.material==5.25f ? Vec{} : v.pos;
+    }
+};
 // A borrowed pose describes both colour and shadow passes. Only the
 // observer's own head and gripping hands are replaced in first person.
 struct Dressed {
@@ -280,6 +290,7 @@ struct RenderFrame {
     uint64_t coverRevision{},rigidRevision{};
     std::int64_t animationTick{};
     std::span<const Dressed> characters{};
+    std::span<const ActorSurface> actorSurfaces{};
     // Both projections share the eye's extinction. Sample the moving
     // front at the eye instead of snapping between weather cell centres.
     Atmosphere atmosphereView() const {

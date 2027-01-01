@@ -1,5 +1,22 @@
 # Open Project follow-ups
 
+## GR02 · Material follow-up
+
+- Collect the next scheduled native 1080p Meridia pair on Windows.
+  Measure frame percentiles, maximum contiguous misses, uploads, memory,
+  driver stalls and the first-load cost of image levels. Keep the
+  1.8× terrain footprint unless matched hardware captures justify a change.
+- Investigate the native material 26 boundary probe before GR05. Both
+  shader revisions flagged 891 pixels across Z = 16 m, above the
+  area-scaled threshold of 540. Keep the 640×360 regression intact.
+- Check the brighter close snow and softer exposed rock on the atlas
+  fallback against the scanned material. Keep the shared distant fade.
+- Review North's collapsed boot, carrier and helmet UVs with the artist.
+  Check the workshop finishes again as part of GR07 building art.
+- Check the opaque model import contract before adding transparent
+  materials. WIC and Cairo can decode non-opaque pixels differently.
+  Keep scalar textures separate from sRGB colour throughout that work.
+
 ## Flight Test
 
 - [x] [FW01 ground check](results/fw01.md) · Load the F-16C on Fjell, taxi, brake, settle and present measured results.

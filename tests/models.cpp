@@ -5,6 +5,7 @@
 #include "../src/range/rigid_asset.hpp"
 #include <chrono>
 #include <iostream>
+#include <iterator>
 #include <fstream>
 #include <cassert>
 using namespace top::model;
@@ -16,10 +17,82 @@ template<class F> void reject(F f) {
 }
 template<class T> void append(std::string& s,T v){s.append(reinterpret_cast<const char*>(&v),sizeof(v));}
 void save(const fs::path& file,const std::string& bytes) {std::ofstream(file,std::ios::binary)<<bytes;}
+void checkSamplers(const fs::path& dir) {
+    // Make a mod from the public cube. Its base material supplies the image to
+    // a colour-only manual level. The separate opaque shadow needs no UVs.
+    auto mod=dir/"Mods"/"renamed";
+    fs::create_directories(mod);
+    fs::copy_file("assets/maps/bothnia/shore.png",mod/"tile.png");
+    std::ifstream in("assets/maps/sandbox/scale.gltf");
+    std::string level{std::istreambuf_iterator<char>{in},{}};
+    level.replace(level.find("Ochre"),5,"tiled");
+    save(mod/"far.gltf",level);
+    auto plain=level;
+    plain.replace(plain.find("TEXCOORD_0"),10,"TEXCOORD_1");
+    save(mod/"depth.gltf",plain);
+    Recipe r{};
+    r.files[0]=mod/"sample.gltf";r.files[4]=mod/"far.gltf";r.files[5]=mod/"depth.gltf";
+    auto source=level;
+    source.insert(source.find("\"metallicFactor\""),R"("baseColorTexture":{"index":0},)");
+    auto bake=[&](std::string sampler,std::string index="0") {
+        std::string json=source;
+        json.insert(json.find("\"materials\""),R"("images":[{"uri":"tile.png"}],"textures":[{"source":0,"sampler":)"+
+                    index+R"(}],"samplers":[{)"+sampler+"}],");
+        save(r.files[0],json);
+        return compile(r,dir);
+    };
+    auto version=[](const fs::path& path) {
+        std::ifstream stream(path,std::ios::binary);
+        Key v{};
+        stream.seekg(4).read(reinterpret_cast<char*>(&v),sizeof(v));
+        return v;
+    };
+    auto defaults=bake("");
+    assert(version(defaults.path)==1 && load(defaults.path).materials.at(1).sampler==Sampler{});
+    const int filters[]={9987,9728,9729,9984,9985,9986};
+    for(unsigned i=0;i<6;++i) {
+        auto result=bake(R"("wrapS":33071,"wrapT":33648,"magFilter":9728,"minFilter":)"+std::to_string(filters[i]));
+        Sampler expected{Wrap::clamp,Wrap::mirror,Filter(i),true};
+        assert(!result.reused && version(result.path)==2 && result.path!=defaults.path);
+        assert(compile(r,dir).reused);
+        auto asset=load(result.path);
+        for(int lod:{0,4,5}) {
+            auto& m=asset.materials.at(asset.levels[lod].at(0).material);
+            assert(m.images[0]==0 && m.sampler==expected);
+        }
+        assert(expected.key()==(128+16*i+9));
+        if(!i) {
+            // A v2 material stores its byte after RGBA, two factors and three IDs.
+            std::ifstream data(result.path,std::ios::binary);
+            std::string payload{std::istreambuf_iterator<char>{data},{}};
+            auto offset=payload.find("tiled")+5+6*sizeof(float)+3*sizeof(Key);
+            assert(static_cast<unsigned char>(payload.at(offset))==expected.key());
+            payload[offset]=3; // Reserved S axis. Reject it before the checksum step.
+            save(dir/"bad.top2",payload);
+            try {load(dir/"bad.top2");throw std::runtime_error("Accepted invalid sampler");}
+            catch(const std::runtime_error& e){assert(std::string_view(e.what())=="Invalid TOP2 base sampler");}
+        }
+    }
+    unsigned valid=0;
+    for(unsigned i=0;i<256;i++) {
+        auto s=Sampler::fromKey(i);
+        assert(s.key()==i);
+        valid+=s.valid();
+    }
+    assert(valid==3*3*6*2);
+    reject([&]{bake("", "1");});
+    reject([&]{bake(R"("magFilter":9987)");});
+    reject([&]{bake(R"("minFilter":1234)");});
+    reject([&]{bake(R"("wrapT":10496)");});
+    r.files[4]=r.files[5];
+    reject([&]{bake("");});
+    std::cout<<"PASS TOP2 v1 defaults, v2 sampler round trip, invalid inputs and inherited UV0\n";
+}
 int main(){
     auto dir=fs::temp_directory_path()/("top-model-"+std::to_string(Clock::now().time_since_epoch().count()));
     fs::create_directory(dir);
     struct Cleanup {fs::path p;~Cleanup(){fs::remove_all(p);}} cleanup{dir};
+    checkSamplers(dir);
     Recipe r{};
     r.files[0]="assets/maps/sandbox/scale.gltf";
     auto first=compile(r,dir);

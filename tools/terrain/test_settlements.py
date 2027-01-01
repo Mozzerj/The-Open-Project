@@ -40,6 +40,31 @@ class SettlementTests(unittest.TestCase):
         self.rows=out.getvalue().decode().splitlines()
         return result[0]
 
+    def test_optional_finishes(self):
+        baseline=self.compile()
+        raw=self.rows
+        finish=dict(texture='terrain.plaster',repeat_m=1.5,tint=15724221,
+                    detail='terrain.wet_rock',roughness=.9)
+        self.data['finishes']={'lime':finish}
+        self.compile()
+        self.assertEqual(self.rows,raw)
+        self.home.update(wall_finish='lime',roof_finish='lime')
+        self.assertEqual(self.compile(),baseline)
+        self.assertEqual([r for r in self.rows if r.startswith('site_finish')],
+                         ['site_finish 0 8 1.50000 15724221 0.90000'])
+        self.assertEqual([r.removesuffix(' 1 0 1') if r.startswith('site_home') else r
+                          for r in self.rows if not r.startswith('site_finish')],raw)
+        self.data['finishes']={'new':finish}
+        with self.assertRaisesRegex(ValueError,'wall_finish'):
+            self.compile()
+        self.home.update(wall_finish='new',roof_finish='new')
+        self.compile()
+        for key,value in [('texture','terrain.mask'),('detail','plaster'),('repeat_m',0),
+                          ('tint',True),('tint',0x1000000),('roughness',1.01)]:
+            self.data['finishes']['new']={**finish,key:value}
+            with self.assertRaises(ValueError):
+                self.compile()
+
     def test_profile_drive_and_determinism(self):
         a=self.compile()
         self.assertEqual([p['id'] for p in a['plots']],['lane_0','lane_1','lane_2'])

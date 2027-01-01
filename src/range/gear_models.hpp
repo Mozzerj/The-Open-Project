@@ -4,6 +4,7 @@
 #include "inventory.hpp"
 #include "session_assets.hpp"
 #include "rigid_asset.hpp"
+#include "model_colour.hpp"
 #include "infantry.hpp"
 
 namespace top::range {
@@ -145,7 +146,17 @@ inline const Mesh& gearModel(Item item,const Inventory& kit,int id=-1) {
         auto current=installed ? installed->revision : 0;
         if(current!=revision) {models.clear(); revision=current;}
         auto it=models.find(def->model);
-        if(it==models.end()) it=models.emplace(def->model,RigidAsset(def->model).parts.at("body")).first;
+        if(it==models.end()) {
+            RigidAsset gear(def->model);
+            auto& body=gear.parts.at("body").vertices;
+            // Loose gear and inventory icons consume a colour-only mesh.
+            // Resolve the linear factor before dropping the UV binding.
+            if(gear.source) for(auto& v:body) {
+                v.colour={modelSrgb(v.colour.x),modelSrgb(v.colour.y),modelSrgb(v.colour.z)};
+                v.material=0;
+            }
+            it=models.emplace(def->model,std::move(body)).first;
+        }
         return it->second;
     }
     if(auto part=fittedPart(kit,id)) {

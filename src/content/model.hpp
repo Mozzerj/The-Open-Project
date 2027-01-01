@@ -20,11 +20,31 @@ struct Node {
     Matrix local{},world{};
     bool visible{};
 };
+// TOP2 and renderer bindings use the same explicit byte. Keep zero as
+// repeat and trilinear minification with linear magnification for v1 art.
+enum class Wrap : std::uint8_t { repeat,clamp,mirror };
+enum class Filter : std::uint8_t { trilinear,nearest,linear,nearestMipNearest,linearMipNearest,nearestMipLinear };
+struct Sampler {
+    Wrap s{},t{};
+    Filter min{};
+    bool mag{}; // true selects nearest magnification
+    constexpr std::uint8_t key() const {
+        return std::uint8_t(unsigned(s)|(unsigned(t)<<2)|(unsigned(min)<<4)|(unsigned(mag)<<7));
+    }
+    static constexpr Sampler fromKey(unsigned k) {
+        return {Wrap(k&3),Wrap((k>>2)&3),Filter((k>>4)&7),bool(k&128)};
+    }
+    constexpr bool valid() const {
+        return s<=Wrap::mirror && t<=Wrap::mirror && min<=Filter::nearestMipLinear;
+    }
+    constexpr bool operator==(const Sampler&) const = default;
+};
 struct Material {
     std::string name;
     std::array<float,4> colour{1,1,1,1};
     float metallic{},roughness=1;
     std::array<Key,3> images{none,none,none};
+    Sampler sampler{};
 };
 struct Vertex {
     Vec position{},normal{};

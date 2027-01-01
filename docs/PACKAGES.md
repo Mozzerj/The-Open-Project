@@ -682,7 +682,7 @@ Angles are in radians. For vehicle measurements use the
 in the repository root. Ordinary play leaves diagnostic recording off.
 Temperature currently has no damage effect.
 
-Open Creator and choose a GLB or a glTF with its adjacent binary buffers.
+Open Creator and choose a GLB or a glTF with its binary buffers and PNGs.
 Drag to orbit and scroll to zoom. Select a named mesh to inspect material
 factors and the proposed dimensions in metres. Select a seat, door or box
 and apply the fit only if wanted. Check dimensions and hinge pivots before
@@ -690,6 +690,24 @@ saving. The standalone preview uses transformed vertices and flat shading.
 Use **Export visual test in Sandbox** for in-engine lighting. Put the downloaded
 package.json and source files together in a new Mods directory and restart.
 Keep the main package separate from this test package.
+
+Expand **Base colour and UV0** in Model preview. Each textured part shows
+its material, wrapping, filters, approximate texels per metre and the
+fraction of surface area mapped to a line or point. A deliberate colour
+swatch is fine. Check unexpected warnings in your UV editor. The preview
+uses the bind pose and applies node transforms. Density in texels per metre
+is `sqrt(width × height × summed UV area / summed surface area in m²)`.
+It skips zero-area geometry and counts repeated UVs.
+Inspect each manual visual level with
+the second file picker after loading the base model. Its report uses
+the base images and samplers matched by material name.
+
+Image costs count each referenced base image index once per level.
+The full RGBA8 chain includes all levels down to 1 × 1. Each dimension
+halves independently, rounding down with a minimum of one. Missing
+or unsupported PNG headers are flagged and excluded. These sizes
+exclude driver alignment, staging and other models. The report checks
+source files. Use the package compiler for validation of the full model.
 
 An explicit .mesh reference must exist beside the subfolder manifest.
 Both entry styles accept a packed body. Optional distant, cabin, turret,
@@ -1524,6 +1542,50 @@ floor materials and operable doors remain future work. Airfield solid
 shelters follow the separate airfield layout. See the
 [Kuusela measurements](results/me03.md) for tested limits and cameras.
 
+#### Building finishes
+
+Copy Meridia in Creator. Under **Settlements → Building preset**, select
+`workshop`. Set wall, trim and roof finishes to `lime_render`,
+`pale_trim` and `slate`, respectively. Apply and regenerate. The workshop
+at `kuusela.corner.service` is the only use of that building preset on
+the supplied map. **Building finish** edits a shared preset. Copy it to
+change one binding independently. Choosing **Colour only** restores the
+original colour for that role.
+
+The optional `finishes` table lives beside `buildings` in
+`settlements.json`. This example defines a finish for the
+`"wall_finish":"lime_render"` field of a building. The other optional
+fields are `trim_finish` (jambs, lintel and sills) and `roof_finish`.
+
+```json
+{
+  "finishes": {
+    "lime_render": {
+      "texture": "terrain.silt",
+      "repeat_m": 4.8,
+      "tint": 16774890,
+      "roughness": 0.87,
+      "detail": "terrain.plaster"
+    }
+  }
+}
+```
+
+- `texture` selects a photograph from the world's existing `terrain`
+  resource. The public names are `terrain.plaster`, `terrain.grit`,
+  `terrain.pebbles`, `terrain.meadow`, `terrain.dirt`, `terrain.mud`,
+  `terrain.silt` and `terrain.wet_rock`. Mods can supply the same
+  [atlas layout](../assets/README.md). The optional `detail` layer
+  modulates brightness by up to 10% at four repeats per tile.
+- `repeat_m` is a tile width in metres from 0.05 to 64. Panel UVs share
+  one local origin per shell and rotate with it. The optional `tint`
+  is packed sRGB24, default white. `roughness` runs from 0 to 1 and
+  defaults to 0.8. The renderer stores it as an unsigned byte.
+- Each referenced finish uses one survey record. Unassigned presets
+  leave the compiled map unchanged. Applying a finish changes the map
+  revision, so retain a matching map for existing campaigns. Materials
+  leave collision, openings, cover and ground heights unchanged.
+
 ### Offline folder tools
 
 Open Creator.html → World editor. Choose the folder with `design.json`,
@@ -2133,11 +2195,32 @@ inherits Sandbox and places two instances of one resource.
   and metallic/roughness image slots, joints, bind transforms and animation
   tracks for later use. These additional maps do not yet drive shading.
   Character previews can play clips. Creator previews base factors and supports 200,000 triangles.
+- Base colours and light are combined in linear space. Use linear glTF
+  colour factors with sRGB PNGs. The default repeats on S and T with
+  trilinear minification and linear magnification. A texture can reference
+  a glTF sampler with independent repeat (10497), clamp to edge (33071)
+  or mirrored repeat (33648) on each axis. Use 9728 or 9729 for nearest
+  or linear without mips. Minification also accepts the four glTF mip
+  filters 9984 through 9987. Keep tiled UV coordinates continuous.
+  For example, to clamp horizontally and mirror vertically, include
+  the following fields in the glTF document. Point the material's
+  `baseColorTexture.index` at texture 0.
+
+  ```json
+  {
+    "images": [{"uri":"tile.png"}],
+    "samplers": [{"wrapS":33071,"wrapT":33648,"minFilter":9987,"magFilter":9729}],
+    "textures": [{"source":0,"sampler":0}]
+  }
+  ```
+
 - Set `lod.1` through `lod.4` or `shadow` to alternative source filenames
   for individual overrides. Match node names, transforms, material names and
   skeleton. Automatic generation respects seams and a relative error from
   zero to one. Use `"lod":"manual"` to disable generation. Gaps reuse the
-  previous available level. Level selection only affects presentation.
+  previous available level. A visual level inheriting a texture by material
+  name still needs UV0. An opaque shadow can omit both the image and UV0.
+  Level selection only affects presentation.
 - Play indexes metadata at discovery and prepares models for the selected mission. Full validation also checks unused models. Source edits,
   dependencies, compiler revision and settings determine the disposable
   Cache/Models entry. Source imports still read dependencies to check for
@@ -2146,9 +2229,16 @@ inherits Sandbox and places two instances of one resource.
   separate level files. Keep original editable art elsewhere. A bad source
   reports an error and leaves the previous cache entry intact. Restore the
   source to roll back. Cache files are never gameplay authority.
+- TOP2 v1 models use the default sampler. Recompile from the glTF source
+  to recover authored wrapping or filters discarded by older compilers.
+  The compiler writes TOP2 v2 only when a material needs a non-default
+  base sampler. V2 adds one byte per material and requires an updated reader.
 - An item or vehicle can refer to a model ID via `model`. Its rigid adapter
-  expects a mesh node named `body` and uses material colours. Existing
-  TOP1 resources and data-only definitions remain valid. Visual props do
+  expects a mesh node named `body`. Vehicle meshes use the same opaque
+  base-colour image, UV0, sampler and linear tint as static props. UVs
+  follow hinges, rolling wheels, dents and detached parts. Colour-only
+  vehicles require no UVs. Loose item meshes use the material colour.
+  Existing TOP1 resources and data-only definitions remain valid. Visual props do
   not create gameplay collision. For a separate solid, use the existing
   structure box syntax with `collider` in place of `box` and the solid flag
   set to 1. See sandbox.fixtures and sandbox.floor for an example.

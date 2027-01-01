@@ -39,7 +39,31 @@ void drawFixtures(const SiteDetails& site,Height ground,Batch batch) {
     }
 }
 
-inline void drawLandmark(MeshBuilder& out,const Landmark& item,int width) {
+// Shapes::box emits six quads. Project the face in metres from the
+// whole shell's local origin, so adjacent panels keep the same UV phase.
+// The existing static vertex carries exact RGB24 plus two unwrapped UVs.
+inline void finishBox(Mesh& mesh,const SiteDetails& site,unsigned key) {
+    using Home=SiteDetails::Home;
+    auto& home=site.homes[key/Home::Roles];
+    auto& material=site.finishes[home.finishes[key%Home::Roles]-1];
+    Vec centre=home.centre-site.datum;
+    Vec right=home.rotate({1,0,0}),back=home.rotate({0,0,1});
+    float scale=1/material.repeat;
+    for(int face=0;face<6;++face) {
+        bool horizontal=face>=4;
+        bool side=(face%2) != (home.turn%2);
+        auto u=(!horizontal && side ? back : right)*scale;
+        auto v=(horizontal ? back : Vec{0,-1,0})*scale;
+        for(int j=0;j<6;++j) {
+            auto& vertex=mesh[mesh.size()-36+6*face+j];
+            auto p=vertex.pos-centre;
+            vertex.colour={material.tint,p.x*u.x+p.z*u.z,p.x*v.x+p.y*v.y+p.z*v.z};
+            vertex.material=material.material;
+        }
+    }
+}
+
+inline void drawLandmark(MeshBuilder& out,const Landmark& item,int width,const SiteDetails& site) {
     auto p=item.centre(),a=item.bounds.lo,b=item.bounds.hi,span=b-a;
     auto kind=item.form;
     auto tint=rgb(item.colour);
@@ -77,6 +101,7 @@ inline void drawLandmark(MeshBuilder& out,const Landmark& item,int width) {
         return;
     }
     out.box(p.x,a.y,p.z,span.x,span.y,span.z,item.colour);
+    if(item.finish) finishBox(out.mesh,site,item.finish-1);
     if(!close || kind==Form::hedge || kind==Form::container) return;
     if(kind==Form::house || kind==Form::barracks) {
         Vec u{b.x,b.y,a.z},v{a.x,b.y,b.z},w{a.x,b.y,a.z};

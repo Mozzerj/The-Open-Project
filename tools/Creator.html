@@ -235,6 +235,7 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 <option value="review">Review plots</option>
 <option value="lots">Manual plot</option>
 <option value="buildings">Building preset</option><option value="properties">Property preset</option>
+<option value="finishes">Building finish</option>
 <option value="settlements">Settlement boundary</option><option value="frontages">Road frontage</option>
 </select></label>
 <label id="townParent" hidden>Settlement<select id="townSite"></select></label>
@@ -1443,7 +1444,11 @@ let townPoints=[],townControl=-1,townDrag=-1,chosen=[];
 const emptyTowns=()=>({version:1,buildings:{},properties:{},settlements:[]});
 const localId=id=>typeof id==="string"&&/^[a-z0-9][a-z0-9_-]{0,31}$/.test(id);
 const turns={"0":"0°","1":"90°","2":"180°","3":"270°"};
+const finishSlots=["plaster","grit","pebbles","meadow","dirt","mud","silt","wet_rock"];
+const atlasPhotos=Object.fromEntries(finishSlots.map(name=>["terrain."+name,name.replaceAll("_"," ")]));
+const finishRoles=["wall_finish","trim_finish","roof_finish"];
 const townDefaults={
+ finishes:{texture:"terrain.plaster",repeat_m:2,tint:0xffffff,roughness:.8,detail:""},
  buildings:{width_m:12,depth_m:8,height_m:3.1,door_m:2,door_height_m:2.2,wall_m:.22,windows:true,colour:9713221,roof_colour:3553852},
  properties:{width_m:32,depth_m:32,setback_m:3,drive_m:3.5,surface:"",grade:.14,max_relief_m:1,fence_m:0,fence_colour:8217940}
 };
@@ -1451,8 +1456,11 @@ function checkTowns(data){
  const table=v=>v&&typeof v==="object"&&!Array.isArray(v);
  if(data?.version!==1||!table(data.buildings)||!table(data.properties)||!Array.isArray(data.settlements))
   throw Error("Expected settlements.json version 1 with buildings, properties and settlements.");
- for(const group of ["buildings","properties"])for(const [id,row] of Object.entries(data[group])){
+ if(data.finishes!==undefined&&!table(data.finishes))throw Error("Expected a building finish table.");
+ for(const group of ["finishes","buildings","properties"])for(const [id,row] of Object.entries(data[group]||{})){
   if(!localId(id)||!table(row))throw Error("Invalid "+group+" preset "+id);
+  if(group==="finishes")checkFinish(id,row);
+  if(group==="buildings")checkBindings(id,row,data.finishes);
   if(group==="properties"&&(!Array.isArray(row.buildings)||row.buildings.some(b=>!localId(b?.id)||!Array.isArray(b.offset))))
    throw Error("Check building offsets in "+id);
  }
@@ -1463,6 +1471,18 @@ function checkTowns(data){
     s.lots!==undefined&&(!Array.isArray(s.lots)||s.lots.some(l=>!localId(l?.id)||!pair(l.point)))||
     s.omit!==undefined&&(!Array.isArray(s.omit)||!s.omit.every(localId)))throw Error("Invalid settlement "+(s?.id||"ID"));
  }
+}
+function checkFinish(name,row){
+ const tint=row.tint??0xffffff,roughness=row.roughness??.8;
+ if(!Object.hasOwn(atlasPhotos,row.texture)||row.detail!==undefined&&!Object.hasOwn(atlasPhotos,row.detail))
+  throw Error(name+" needs an RGB layer in the terrain atlas.");
+ if(!Number.isInteger(tint)||tint<0||tint>0xffffff||!Number.isFinite(roughness)||roughness<0||roughness>1||
+   !Number.isFinite(row.repeat_m)||row.repeat_m<.05||row.repeat_m>64)
+  throw Error(name+" needs an RGB tint, 0–1 roughness and a 0.05–64 m repeat.");
+}
+function checkBindings(name,row,finishes){
+ for(const role of finishRoles)if(row[role]!==undefined&&!Object.hasOwn(finishes||{},row[role]))
+  throw Error(name+" needs finish "+row[role]+". Change this binding first.");
 }
 function townUses(f){
  if(f.kind!=="road")return false;
@@ -1482,7 +1502,7 @@ function townFields(box,values,menus={}){
    for(const [id,name] of Object.entries(menu))input.add(new Option(name,id));
    input.value=String(v);
   }else if(typeof v==="boolean"){input.type="checkbox";input.checked=v}
-  else if(key.endsWith("colour")){input.type="color";input.value="#"+v.toString(16).padStart(6,"0")}
+  else if(key.endsWith("colour")||key==="tint"){input.type="color";input.value="#"+v.toString(16).padStart(6,"0")}
   else{
    if(typeof v==="number"){input.type="number";input.step="any"}
    input.value=v;
@@ -1543,12 +1563,19 @@ function loadTown(){
  el("townAdd").hidden=el("townDrop").hidden=group==="lots";
  el("townFront").hidden=group!=="frontages";
  if(!townDefaults[group]){loadLayout(group,townRows().find(s=>s.id===id));return}
- const record=villages?.[group][id];
+ const record=villages?.[group]?.[id];
  const defaults=townDefaults[group],values={};
  for(const [key,v] of Object.entries(defaults))values[key]=record?.[key]??v;
  const surface={"":"Match road",...Object.fromEntries(Object.keys(columns).map(k=>[k,k+" · "+columns[k][0]]))};
- townFields(townInputs,values,{surface});
- el("townHint").textContent=property?"Set dimensions and add one or more buildings.":"Set dimensions, openings and colours. Apply to update every use.";
+ const menus={surface,texture:atlasPhotos,detail:{"":"None",...atlasPhotos}};
+ if(group==="buildings"){
+  const names={"":"Colour only",...Object.fromEntries(Object.keys(villages?.finishes||{}).map(id=>[id,id]))};
+  for(const key of finishRoles){values[key]=record?.[key]??"";menus[key]=names}
+ }
+ townFields(townInputs,values,menus);
+ el("townHint").textContent=property?"Set dimensions and add one or more buildings.":group==="finishes"?
+  "Use the world’s terrain photos. Detail repeats four times per base tile. Assign this finish in Building preset.":
+  "Set dimensions, openings, colours and optional finishes. Apply to update every use.";
  if(property){
   if(!Object.keys(villages?.buildings||{}).length)townNotice.textContent="Create a building preset first.";
   for(const b of record?.buildings||[{id:"main",offset:[0,0]}])addHouse(b);
@@ -1784,6 +1811,10 @@ function updateTownPreset(group,id,remove,data){
    if(group==="buildings"){
     range("width_m",5,30);range("depth_m",5,30);range("height_m",2.6,6);
     range("wall_m",.15,.5);range("door_m",2,Math.min(5,row.width_m-2+1e-9));range("door_height_m",2.1,row.height_m-.3+1e-9);
+    for(const role of finishRoles)if(!row[role])delete row[role];
+   }else if(group==="finishes"){
+    if(!row.detail)delete row.detail;
+    checkFinish(id,row);
    }else{
     range("width_m",10,120);range("depth_m",10,120);range("setback_m",0,60);range("drive_m",1,8);
     range("grade",.01,.35);range("max_relief_m",.05,5);if(row.fence_m)range("fence_m",.5,2.5);
@@ -1794,6 +1825,7 @@ function updateTownPreset(group,id,remove,data){
     });
    }
   }
+  for(const [name,b] of Object.entries(next.buildings))checkBindings(name,b,next.finishes);
   for(const [name,p] of Object.entries(next.properties))checkProperty(name,p,next.buildings);
   return next;
 }
@@ -2272,10 +2304,17 @@ el("mapDesign").onclick=()=>download("design.json",design);
 <small>Top view · metres · forward ↑</small>
 <canvas id="plot" width="760" height="400"></canvas>
 </section><section><h2>Model preview</h2>
-<label>Choose a GLB or glTF with buffers<input type="file" id="file" multiple accept=".gltf,.glb,.bin"></label>
+<label>Choose a GLB or glTF with buffers and PNGs<input type="file" id="file" multiple accept=".gltf,.glb,.bin,.png"></label>
 <canvas id="orbit" width="760" height="340" style="width:100%"></canvas>
 <small>Drag to orbit · scroll to zoom · base colours</small><p id="slotInfo"></p>
 <label>Named mesh<select id="mesh"></select></label>
+<details id="materialPanel" hidden><summary id="textureSummary"></summary>
+<small>Bind pose at source scale. Density uses unwrapped UV0. Collapsed UVs can be intentional colour swatches.
+RGBA8 estimates count each referenced base image once and exclude staging and driver overhead.</small>
+<p id="materialReport" style="white-space:pre-line;max-height:20em;overflow:auto;overflow-wrap:anywhere"></p>
+<label>Check a manual visual LOD against these materials<input type="file" id="manualLevel" multiple accept=".gltf,.glb,.bin"></label>
+<p id="levelReport" style="white-space:pre-line;max-height:20em;overflow:auto;overflow-wrap:anywhere"></p>
+</details>
 <details id="rigPanel" hidden><summary>Character rig and Sandbox playback</summary>
 <p id="jointSummary"></p>
 <label><input type="checkbox" id="showBones"> Show skeleton</label>
@@ -2656,18 +2695,65 @@ function rigControls(doc){
   }
 }
 $("showBones").onchange=guard(()=>orbit());
-function inspectModel(doc,buffers){
+// Read only PNG headers so a large model never needs a second set of decoded images.
+function imageCosts(doc,buffers,external){
+  const costs=new Map();
+  for(const mat of doc.materials||[]){
+    const ref=mat.pbrMetallicRoughness?.baseColorTexture;
+    if(!ref)continue;
+    const id=doc.textures?.[ref.index]?.source,image=doc.images?.[id];
+    assert(image&&!ref.texCoord&&!ref.extensions?.KHR_texture_transform,"Use ordinary UV0 base textures");
+    if(costs.has(id))continue;
+    const item={id};
+    costs.set(id,item);
+    const v=doc.bufferViews?.[image.bufferView],data=v?buffers[v.buffer]:external.get(image.uri);
+    if(!data)continue;
+    const p=new DataView(data,v?.byteOffset||0,v?.byteLength);
+    if(p.byteLength<24||p.getUint32(0)!==0x89504e47||p.getUint32(4)!==0x0d0a1a0a||p.getUint32(12)!==0x49484452)continue;
+    const w=p.getUint32(16),h=p.getUint32(20);
+    if(!w||!h||w>4096||h>4096)continue;
+    item.width=w;item.height=h;item.base=w*h*4;item.chain=item.base;
+    for(let x=w,y=h;x>1||y>1;){
+      x=Math.max(1,Math.floor(x/2));y=Math.max(1,Math.floor(y/2));item.chain+=x*y*4;
+    }
+  }
+  return costs;
+}
+function samplerSummary(doc,texture){
+  const id=texture.sampler,s=id===undefined?{}:doc.samplers?.[id];
+  assert(s,"Invalid texture sampler index");
+  const wrap={10497:"repeat",33071:"clamp",33648:"mirror"};
+  const filters={9728:"nearest",9729:"linear",9984:"nearest mip nearest",9985:"linear mip nearest",9986:"nearest mip linear",9987:"trilinear"};
+  const u=wrap[s.wrapS??10497],v=wrap[s.wrapT??10497],min=filters[s.minFilter??9987],mag=s.magFilter??9729;
+  assert(u&&v&&min&&(mag===9728||mag===9729),"Invalid texture sampler setting");
+  return "S/T "+u+"/"+v+" · min/mag "+min+"/"+filters[mag];
+}
+function materialReport(report){
+  const mib=n=>(n/1048576).toFixed(2);
+  const lines=[report.images.size+" base images · "+mib(report.base)+" MiB base · "+mib(report.chain)+" MiB with mips"];
+  if(report.unknown)lines.push(report.unknown+" missing or unsupported PNGs excluded from totals");
+  for(const row of report.rows){
+    const {mesh,name,image,area,collapsed,triangles}=row;
+    const count=collapsed+"/"+triangles+" collapsed";
+    const density=image.width&&area?Math.round(Math.sqrt(row.uvArea*image.width*image.height/area))+" texels/m":"density unknown";
+    const areaText=area?count+" ("+(100*row.collapsedArea/area).toFixed(2)+"% of surface)":"no surface area";
+    lines.push(mesh+" / "+name+" · "+(row.missing?"Missing TEXCOORD_0":density+" · "+areaText)+" · "+row.sampler);
+  }
+  return lines.join("\n");
+}
+function inspectModel(doc,buffers,external=new Map(),base=null){
   assert(doc.asset.version==="2.0","Expected glTF 2.0");
   function reader(index,size){
     const a=doc.accessors[index],v=doc.bufferViews[a.bufferView],b=buffers[v.buffer];
     const type={5121:[1,"getUint8"],5123:[2,"getUint16"],5125:[4,"getUint32"],5126:[4,"getFloat32"]}[a.componentType];
-    assert(type&&!a.sparse&&a.type===(size===3?"VEC3":"SCALAR"),"Use ordinary position and index buffers");
+    assert(type&&!a.sparse&&a.type===["","SCALAR","VEC2","VEC3"][size],"Use ordinary position, UV and index buffers");
+    const divisor=size===2&&a.normalized?2**(8*type[0])-1:1;
     const [bytes,fn]=type,view=new DataView(b,v.byteOffset||0,v.byteLength),step=v.byteStride||size*bytes;
     return (i,k=0)=>{
       assert(i>=0&&i<a.count,"Invalid vertex index");
       const value=view[fn]((a.byteOffset||0)+i*step+k*bytes,true);
       assert(Number.isFinite(value),"Invalid mesh value");
-      return value;
+      return value/divisor;
     };
   }
   function local(n,p){
@@ -2679,6 +2765,20 @@ function inspectModel(doc,buffers){
   }
   const parts=[],seen=new Set(),joints=new Set(doc.skins?.[0]?.joints);
   parts.bones=[];
+  // A manual visual level inherits base images by material name, just like TOP2.
+  const costs=base?null:imageCosts(doc,buffers,external);
+  const report=parts.report={byName:new Map([["default",{name:"default"}]]),images:new Set(),rows:[],base:0,chain:0,unknown:0};
+  const slots=(doc.materials||[]).map((m,i)=>{
+    const name=m.name??"material"+i,tex=m.pbrMetallicRoughness?.baseColorTexture;
+    if(base)return base.byName.get(name);
+    const slot={name};
+    if(tex){
+      const texture=doc.textures[tex.index];
+      slot.image=costs.get(texture.source);slot.sampler=samplerSummary(doc,texture);
+    }
+    if(!report.byName.has(name))report.byName.set(name,slot);
+    return slot;
+  });
   let total=0;
   function visit(index,parents){
     assert(!seen.has(index)&&parents.length<256,"Invalid hierarchy");
@@ -2697,12 +2797,28 @@ function inspectModel(doc,buffers){
         assert((p.mode??4)===4&&count%3===0&&total<=600000,"Preview supports up to 200,000 triangles");
         const mat=doc.materials?.[p.material],rgb=mat?.pbrMetallicRoughness?.baseColorFactor||[1,1,1,1];
         materials.add((mat?.name||"Default")+" · "+rgb.slice(0,3).map(x=>x.toFixed(2)).join(" "));
-        const vertex=i=>{
-          const id=idx(i),point=chain.reduce((v,node)=>local(node,v),[0,1,2].map(k=>read(id,k)));
+        const slot=slots[p.material];
+        assert(p.material===undefined||slot,"Unknown material in "+mesh);
+        const uv=slot?.image&&p.attributes.TEXCOORD_0!==undefined?reader(p.attributes.TEXCOORD_0,2):null;
+        const row={mesh,...slot,missing:!uv,area:0,uvArea:0,collapsedArea:0,collapsed:0,triangles:0};
+        if(slot?.image){report.images.add(slot.image);report.rows.push(row)}
+        const vertex=id=>{
+          const point=chain.reduce((v,node)=>local(node,v),[0,1,2].map(k=>read(id,k)));
           point.forEach((x,k)=>{lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x)});
           return point;
         };
-        for(let i=0;i<count;i+=3)faces.push({points:[vertex(i),vertex(i+1),vertex(i+2)],rgb});
+        for(let i=0;i<count;i+=3){
+          const a=idx(i),b=idx(i+1),c=idx(i+2),points=[vertex(a),vertex(b),vertex(c)];
+          faces.push({points,rgb});
+          if(!uv)continue;
+          const u=points[1].map((x,k)=>x-points[0][k]),v=points[2].map((x,k)=>x-points[0][k]);
+          const area=Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])/2;
+          if(!area)continue;
+          const du=uv(a),dv=uv(a,1);
+          const uvArea=Math.abs((uv(b)-du)*(uv(c,1)-dv)-(uv(c)-du)*(uv(b,1)-dv))/2;
+          row.area+=area;row.uvArea+=uvArea;row.triangles++;
+          if(!uvArea){row.collapsed++;row.collapsedArea+=area}
+        }
       }
       const box={mesh};
       [..."xyz"].forEach((a,k)=>{box[a]=(hi[k]+lo[k])/2;box["h"+a]=Math.max(.02,(hi[k]-lo[k])/2)});
@@ -2713,8 +2829,13 @@ function inspectModel(doc,buffers){
   const roots=doc.scenes?.[doc.scene??0]?.nodes||doc.nodes.map((_,i)=>i).filter(i=>!doc.nodes.some(n=>n.children?.includes(i)));
   for(const i of roots)visit(i,[]);
   assert(total,"No triangles in scene");
+  for(const img of report.images){
+    if(!img.width)report.unknown++;
+    else{report.base+=img.base;report.chain+=img.chain}
+  }
   return parts;
 }
+function modelSrgb(v){return Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055))}
 function orbit(){
   if(!preview.length)return;
   const ctx=$("orbit").getContext("2d"),pick=$("mesh").selectedIndex,part=preview[pick];
@@ -2734,7 +2855,7 @@ function orbit(){
     const x=b.map((v,i)=>v-a[i]),y=c.map((v,i)=>v-a[i]);
     const normal=x.map((_,i)=>x[(i+1)%3]*y[(i+2)%3]-x[(i+2)%3]*y[(i+1)%3]);
     const light=(.4+.55*Math.abs((normal[2]*.8-normal[1]*.6)/(Math.hypot(...normal)||1)))*(k===pick?1:.58);
-    ctx.fillStyle="rgb("+rgb.slice(0,3).map(v=>Math.round(255*Math.sqrt(v)*light)).join(",")+")";
+    ctx.fillStyle="rgb("+rgb.slice(0,3).map(v=>modelSrgb(v*light)).join(",")+")";
     ctx.beginPath();ctx.moveTo(...a.slice(0,2));ctx.lineTo(...b.slice(0,2));ctx.lineTo(...c.slice(0,2));ctx.closePath();ctx.fill();
   }
   if($("showBones").checked){
@@ -2748,8 +2869,8 @@ function orbit(){
 $("orbit").onpointermove=e=>{if(e.buttons===1){az+=e.movementX*.01;el+=e.movementY*.01;orbit()}};
 $("orbit").onwheel=e=>{e.preventDefault();zoom=Math.max(.1,Math.min(10,zoom*Math.exp(-e.deltaY*.001)));orbit()};
 $("mesh").onchange=orbit;
-$("file").onchange=guard(async()=>{
-  const files=Array.from($("file").files),file=files.find(f=>/\.(glb|gltf)$/.test(f.name));
+async function readModelFiles(input){
+  const files=Array.from(input.files),file=files.find(f=>/\.(glb|gltf)$/i.test(f.name));
   assert(file&&files.reduce((n,f)=>n+f.size,0)<=256*1024*1024,"Select a glTF or GLB with its buffers, up to 256 MiB");
   const bytes=await file.arrayBuffer(),v=new DataView(bytes);
   let doc,bin;
@@ -2758,12 +2879,36 @@ $("file").onchange=guard(async()=>{
     doc=JSON.parse(new TextDecoder().decode(bytes.slice(20,end)));
     bin=bytes.slice(end+8);
   }else doc=JSON.parse(new TextDecoder().decode(bytes));
+  // Browser file pickers expose names only. Never guess between duplicate sidecars.
+  const sidecar=uri=>{
+    const name=uri.split("/").pop(),matches=files.filter(f=>f.name===name);
+    assert(matches.length<=1,"Ambiguous sidecar "+name);
+    return matches[0];
+  };
   const buffers=await Promise.all(doc.buffers.map(b=>{
     if(!b.uri)return bin;
     if(b.uri.startsWith("data:"))return Uint8Array.from(atob(b.uri.split(",")[1]),c=>c.charCodeAt(0)).buffer;
-    const f=files.find(f=>f.name===b.uri);assert(f,"Select the .bin alongside the model");return f.arrayBuffer();
+    const f=sidecar(b.uri);assert(f,"Select the .bin alongside the model");return f.arrayBuffer();
   }));
-  preview=inspectModel(doc,buffers);rigControls(doc);bounds=preview.map(p=>p.box);zoom=1;
+  const images=new Map();
+  for(const {uri} of doc.images||[])if(uri&&!images.has(uri)){
+    const file=sidecar(uri);
+    if(file)images.set(uri,await file.slice(0,24).arrayBuffer());
+  }
+  return {file,doc,buffers,images};
+}
+$("manualLevel").onchange=guard(async()=>{
+  $("levelReport").textContent="";
+  const {file,doc,buffers,images}=await readModelFiles($("manualLevel"));
+  $("levelReport").textContent=file.name+"\n"+materialReport(inspectModel(doc,buffers,images,preview.report).report);
+});
+$("file").onchange=guard(async()=>{
+  const {file,doc,buffers,images}=await readModelFiles($("file"));
+  preview=inspectModel(doc,buffers,images);rigControls(doc);bounds=preview.map(p=>p.box);zoom=1;
+  $("manualLevel").value="";$("levelReport").textContent="";$("materialPanel").hidden=false;
+  const warnings=preview.report.rows.filter(row=>row.missing||row.collapsed).length;
+  $("textureSummary").textContent="Base colour and UV0 · "+warnings+" UV warnings";
+  $("materialReport").textContent=file.name+"\n"+materialReport(preview.report);
   $("mesh").replaceChildren();bounds.forEach((b,i)=>option($("mesh"),i,b.mesh));
   $("model").value=file.name;$("plain").checked=false;orbit();update();
 });

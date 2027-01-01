@@ -749,7 +749,8 @@ struct SurfaceData {
     // Bake node transforms once per unique resource. Instances only select
     // an index range and supply a pose, including in the optic and shadow views.
     struct Span { unsigned first{},count{}; };
-    struct Subset {unsigned first,count,image,material;};
+    struct Subset {unsigned first,count,image,material; uint8_t sampler{};};
+    std::array<bool,256> modelSamplers{};
     std::vector<Subset> subsets;
     std::vector<const std::vector<unsigned char>*> propImages;
     struct Prop {
@@ -889,10 +890,47 @@ struct SurfaceData {
             auto sub=subsets[span.first+k];
             if(!subject.layers.empty() && !(subject.layers[sub.material]&show)) continue;
             if(!subject.sections.empty() && !subject.sections[sub.material].visible(look ? *look : subject.defaults)) continue;
-            if(run.count && run.image==sub.image && run.first+run.count==sub.first) run.count+=sub.count;
+            if(run.count && run.image==sub.image && run.sampler==sub.sampler && run.first+run.count==sub.first) run.count+=sub.count;
             else {if(run.count) draw(run);run=sub;}
         }
         if(run.count) draw(run);
+    }
+    // Store each image once regardless of how many pieces or wrap modes use it.
+    unsigned imageIndex(const model::Asset& asset,model::Key material) {
+        auto id=asset.materials[material].images[0];
+        if(id==model::none) return id;
+        modelSamplers[asset.materials[material].sampler.key()]=true;
+        auto* data=&asset.images[id];
+        auto it=std::find_if(propImages.begin(),propImages.end(),[&](auto* other){
+            return other==data || *other==*data;
+        });
+        unsigned index=unsigned(it-propImages.begin());
+        if(it==propImages.end()) propImages.push_back(data);
+        return index;
+    }
+    std::map<const model::Asset*,std::vector<unsigned>> vehicleImages;
+    void registerVehicles() {
+        auto add=[&](const SessionAssets& files){
+            auto* a=files.vehicleAsset.get();
+            if(!a || vehicleImages.contains(a)) return;
+            auto& ids=vehicleImages[a];
+            ids.resize(a->materials.size(),model::none);
+            // RigidAsset builds its moving sections from the named base meshes.
+            for(auto& p:a->levels[0]) ids[p.material]=imageIndex(*a,p.material);
+        };
+        add(assets());
+        for(auto& other:assets().fleet) add(other);
+    }
+    // Opaque shadows ignore paint. For colour, keep all the untextured
+    // geometry between successive painted panels in a single draw.
+    template<class Draw> void actorLayers(std::span<const ActorSurface> surfaces,unsigned count,Draw draw) const {
+        unsigned first=0;
+        for(auto& span:surfaces) {
+            if(first<span.first) draw(first,span.first-first,model::none,0);
+            draw(span.first,span.count,vehicleImages.at(span.asset)[span.material],span.asset->materials[span.material].sampler.key());
+            first=span.first+span.count;
+        }
+        if(first<count) draw(first,count-first,model::none,0);
     }
     void packProps(std::vector<LitVertex>& verts,std::vector<unsigned>& indices) {
         std::map<const model::Asset*,Prop> seen;
@@ -912,16 +950,10 @@ struct SurfaceData {
                     Vec u=infantry::cross(y,z),v=infantry::cross(z,x),w=infantry::cross(x,y);
                     bool flip=infantry::dot(x,u)<0;
                     auto& c=a.materials[p.material].colour;
-                    Vec colour{std::sqrt(c[0]),std::sqrt(c[1]),std::sqrt(c[2])};
-                    unsigned id=a.materials[p.material].images[0],first=unsigned(indices.size());
-                    if(id!=model::none) {
-                        auto* data=&a.images[id];
-                        auto found=std::find(propImages.begin(),propImages.end(),data);
-                        id=unsigned(found-propImages.begin());
-                        if(found==propImages.end()) propImages.push_back(data);
-                    }
+                    Vec colour{c[0],c[1],c[2]};
+                    unsigned id=imageIndex(a,p.material),first=unsigned(indices.size());
                     if(subsets.size()>span.first && subsets.back().image==id && subsets.back().material==p.material) subsets.back().count+=unsigned(p.indices.size());
-                    else subsets.push_back({first,unsigned(p.indices.size()),id,p.material});
+                    else subsets.push_back({first,unsigned(p.indices.size()),id,p.material,a.materials[p.material].sampler.key()});
                     unsigned base=unsigned(verts.size());
                     for(auto& vertex:p.vertices) {
                         auto n=vertex.normal;
@@ -934,7 +966,7 @@ struct SurfaceData {
                             unsigned offset=0;
                             for(unsigned j=0;j<a.nodes[p.node].skin;j++) offset+=unsigned(a.skins[j].joints.size());
                             auto pack=[&](unsigned k,float channel) {
-                                return float((unsigned(channel*255+.5f)<<16) |
+                                return float((unsigned(std::sqrt(channel)*255+.5f)<<16) |
                                     (((unsigned(inf.weight[k])+128)/257)<<8) | (offset+inf.joint[k]));
                             };
                             Vec packed{pack(0,colour.x),pack(1,colour.y),pack(2,colour.z)};

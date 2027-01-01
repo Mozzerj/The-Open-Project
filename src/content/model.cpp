@@ -147,7 +147,7 @@ Vec vector(const cgltf_accessor* a,size_t i) {
 Vec cross(Vec a,Vec b) {return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 float length2(Vec a) {return a.x*a.x+a.y*a.y+a.z*a.z;}
 Vec unit(Vec a) {float v=length2(a);return v>0 ? a*(1/std::sqrt(v)) : Vec{0,1,0};}
-void importPrimitive(Asset& out,const cgltf_data& d,Key n,const cgltf_primitive& src,size_t& room) {
+void importPrimitive(Asset& out,const cgltf_data& d,Key n,const cgltf_primitive& src,size_t& room,const Asset* base) {
     const auto& node=out.nodes[n];
     require(src.type==cgltf_primitive_type_triangles && !src.targets_count && !src.has_draco_mesh_compression,
             node.name+" needs uncompressed triangles without morph targets");
@@ -163,8 +163,15 @@ void importPrimitive(Asset& out,const cgltf_data& d,Key n,const cgltf_primitive&
     require(count && count%3==0 && count*4+(sizeof(Vertex)+sizeof(Influence))*pos->count<=room,
             node.name+" invalid triangle count or asset memory budget exceeded");
     room-=count*4+(sizeof(Vertex)+sizeof(Influence))*pos->count;
-    for(auto id:out.materials[p.material].images)
-        require(uv || id==none,node.name+" needs TEXCOORD_0 for material "+out.materials[p.material].name);
+    if(!uv) {
+        auto& material=out.materials[p.material];
+        auto check=[&](const Material& m) {
+            for(auto id:m.images) require(id==none,node.name+" needs TEXCOORD_0 for material "+m.name);
+        };
+        check(material);
+        // Visual LODs can inherit a texture even when their own source has no images.
+        if(base) for(auto& m:base->materials) if(m.name==material.name) {check(m);break;}
+    }
     require(!cgltf_find_accessor(&src,cgltf_attribute_type_joints,1) &&
             !cgltf_find_accessor(&src,cgltf_attribute_type_weights,1),node.name+" supports four joint influences");
     require((joints!=nullptr)==(node.skin!=none) && bool(joints)==bool(weights),node.name+" incomplete skin attributes");
@@ -238,7 +245,32 @@ void importPrimitive(Asset& out,const cgltf_data& d,Key n,const cgltf_primitive&
     }
     out.levels[0].push_back(std::move(p));
 }
-Asset import(Source& source,size_t& room) {
+Sampler baseSampler(const cgltf_sampler& src) {
+    auto wrap=[](cgltf_wrap_mode mode) {
+        switch(mode) {
+            case cgltf_wrap_mode_repeat:return Wrap::repeat;
+            case cgltf_wrap_mode_clamp_to_edge:return Wrap::clamp;
+            case cgltf_wrap_mode_mirrored_repeat:return Wrap::mirror;
+            default:throw std::runtime_error("Unsupported glTF sampler wrap");
+        }
+    };
+    Sampler sampler{wrap(src.wrap_s),wrap(src.wrap_t)};
+    switch(src.min_filter) {
+        case cgltf_filter_type_undefined:
+        case cgltf_filter_type_linear_mipmap_linear:break;
+        case cgltf_filter_type_nearest:sampler.min=Filter::nearest;break;
+        case cgltf_filter_type_linear:sampler.min=Filter::linear;break;
+        case cgltf_filter_type_nearest_mipmap_nearest:sampler.min=Filter::nearestMipNearest;break;
+        case cgltf_filter_type_linear_mipmap_nearest:sampler.min=Filter::linearMipNearest;break;
+        case cgltf_filter_type_nearest_mipmap_linear:sampler.min=Filter::nearestMipLinear;break;
+        default:throw std::runtime_error("Unsupported glTF sampler minFilter");
+    }
+    require(!src.mag_filter || src.mag_filter==cgltf_filter_type_linear || src.mag_filter==cgltf_filter_type_nearest,
+            "Unsupported glTF sampler magFilter");
+    sampler.mag=src.mag_filter==cgltf_filter_type_nearest;
+    return sampler;
+}
+Asset import(Source& source,size_t& room,const Asset* base=nullptr) {
     auto& d=*source.doc;
     Asset a;
     a.images=std::move(source.images);
@@ -258,6 +290,7 @@ Asset import(Source& source,size_t& room) {
             if(view.texture) {
                 require(view.texture->image && !view.texcoord && !view.has_transform,mat.name+" needs ordinary UV0 textures");
                 mat.images[slot]=Key(view.texture->image-d.images);
+                if(slot==0 && view.texture->sampler) mat.sampler=baseSampler(*view.texture->sampler);
             }
             slot++;
         }
@@ -282,7 +315,7 @@ Asset import(Source& source,size_t& room) {
         cgltf_node_transform_local(&src,n.local.data());
         cgltf_node_transform_world(&src,n.world.data());
         if(n.visible && src.mesh)
-            for(size_t j=0;j<src.mesh->primitives_count;j++) importPrimitive(a,d,Key(i),src.mesh->primitives[j],room);
+            for(size_t j=0;j<src.mesh->primitives_count;j++) importPrimitive(a,d,Key(i),src.mesh->primitives[j],room,base);
     }
     require(!a.levels[0].empty(),"No visible mesh in the default scene");
     for(size_t i=0;i<d.skins_count;i++) {
@@ -350,7 +383,7 @@ void levels(Asset& a,std::array<Source,6>& sources,const Recipe& recipe,size_t& 
     for(int level=1;level<6;level++) {
         auto& dest=a.levels[level];
         if(sources[level].doc) {
-            auto manual=import(sources[level],room);
+            auto manual=import(sources[level],room,level<5?&a:nullptr);
             for(auto& p:manual.levels[0]) {
                 auto& src=manual.nodes[p.node];
                 auto node=std::find_if(a.nodes.begin(),a.nodes.end(),[&](auto& n){return n.name==src.name;});
@@ -400,7 +433,7 @@ void levels(Asset& a,std::array<Source,6>& sources,const Recipe& recipe,size_t& 
         }
     }
 }
-// TOP2 v1 is little endian. The same schema writes and reads every section.
+// TOP2 is little endian. V2 adds one packed base sampler byte per material.
 // Counts are checked against both the input and an aggregate allocation budget.
 struct Archive {
     Bytes& bytes;
@@ -437,8 +470,10 @@ struct Archive {
     void transfer(Asset& a) {
         static_assert(std::endian::native==std::endian::little && sizeof(Vertex)==48);
         Key magic=0x32504f54,version=1;
+        if(!reading && std::any_of(a.materials.begin(),a.materials.end(),
+            [](auto& m){return m.sampler.key()!=0;})) version=2;
         scalar(magic);scalar(version);
-        require(magic==0x32504f54 && version==1,"Expected TOP2 version 1");
+        require(magic==0x32504f54 && (version==1 || version==2),"Expected TOP2 version 1 or 2");
         count(a.nodes);
         for(auto& n:a.nodes) {
             array(n.name);scalar(n.parent);scalar(n.skin);scalar(n.local);scalar(n.world);
@@ -447,6 +482,12 @@ struct Archive {
         count(a.materials);
         for(auto& m:a.materials) {
             array(m.name);scalar(m.colour);scalar(m.metallic);scalar(m.roughness);scalar(m.images);
+            if(version==2) {
+                auto key=m.sampler.key();
+                scalar(key);
+                m.sampler=Sampler::fromKey(key);
+                require(m.sampler.valid() && (!key || m.images[0]!=none),"Invalid TOP2 base sampler");
+            }
         }
         count(a.images);
         for(auto& b:a.images) array(b);
@@ -565,6 +606,20 @@ Result compile(const Recipe& recipe,const std::filesystem::path& cache) {
         sources[i].open(f,key,room);
     }
     require(sources[0].doc!=nullptr,"Missing source");
+    // Preserve cache names for unaffected v1 art. An older compiler discarded
+    // sampler intent and could accept a visual override without inherited UVs.
+    bool revised=sources[0].doc->samplers_count!=0;
+    if(sources[0].doc->images_count) for(int i=1;i<=4 && !revised;i++) if(auto& doc=sources[i].doc) {
+        for(size_t j=0;j<doc->meshes_count && !revised;j++) {
+            auto& mesh=doc->meshes[j];
+            for(size_t p=0;p<mesh.primitives_count;p++)
+                if(!cgltf_find_accessor(&mesh.primitives[p],cgltf_attribute_type_texcoord,0)) {revised=true;break;}
+        }
+    }
+    if(revised) {
+        constexpr Key materialRevision=1;
+        key.mix(&materialRevision,sizeof(materialRevision));
+    }
     fs::create_directories(cache);
     auto target=fs::absolute(cache)/(std::to_string(key.value)+".top2");
     if(fs::is_regular_file(target)) {

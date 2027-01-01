@@ -365,6 +365,15 @@ void main(){
         }
         compressed.w=packedDepth-2.*filmDetail.x;
     }
+    // Site faces reuse the existing full-precision mesh channels. The
+    // builder supplies local UVs, so raising or rotating a shell keeps its grain.
+    if(kind==2 && material>=2.5){
+        int data=int((material-2.5)*65536.);
+        int rgb=int(tint.x);
+        colour=vec3(rgb>>16,(rgb>>8)&255,rgb&255)/255.;
+        surfaceDetail=vec4(tint.yz,float(data&7),float(1+((data>>3)&15)));
+        compressed.x=float(data>>7)/255.;
+    }
     if(kind==39) surfaceDetail.xyz=tint;
     // Packed terrain carries snow/water/soil, no contact occlusion channel.
     if(material==13.5) surfaceDetail=vec4(tint,0.);
@@ -383,10 +392,12 @@ void main(){
         surfaceNormal=sign(determinant(basis))*(basis*faceNormal);
     }
 #endif
-    if(kind==5 && (mode==0 || mode==1)){
+    // Rigid panels (5.25) already have a world pose. All three paths share UV0.
+    if(kind==5 && material!=5.25 && (mode==0 || mode==1)){
         if(material>=5.5){
             uvec4 packedSkin=uvec4(tint,pattern.z);
             colour=vec3(packedSkin.xyz>>16u)/255.;
+            colour*=colour; // invert the 8-bit factor packing, retaining precision in dark tints
             surfaceDetail.z=material>5.6 ? 1. : 0.;
             vec4 weights=vec4((packedSkin>>8u)&255u);
             weights/=max(dot(weights,vec4(1.)),1.);
@@ -790,7 +801,7 @@ vec3 rockTap(vec2 p,vec2 dx,vec2 dy,float scale,float layer,inout vec2 tilt,floa
 // Full-resolution height shares a BC3 sample with the normal. Keep the
 // existing packed photograph for legacy surveys and devices without BC.
 float depthToRock(vec2 uv,vec2 a,vec2 b){
-    if(scanRange.z>0.) return 1.-textureGrad(stoneMaps,vec3(uv,1.),a,b).a;
+    if(scanRange.x>0.) return 1.-textureGrad(stoneMaps,vec3(uv,1.),a,b).a;
     return 1.-textureGrad(terrainMaps,vec3(uv,12.),a,b).r;
 }
 vec3 stoneOffset(vec3 pos,vec3 a,vec3 b,vec3 n,vec3 v,float dist,float scale,vec3 weights){
@@ -804,10 +815,10 @@ vec3 stoneOffset(vec3 pos,vec3 a,vec3 b,vec3 n,vec3 v,float dist,float scale,vec
     vec2 uv=turn*(x?pos.zy:y?pos.xz:pos.xy);
     vec2 da=turn*(x?a.zy:y?a.xz:a.xy),db=turn*(x?b.zy:y?b.xz:b.xy);
     vec3 ray=(v-n*dot(n,v))*(strength/max(.28,angle));
-    if(scanRange.z>0.) ray*=1.-smoothstep(.88,.998,angle);
+    if(scanRange.x>0.) ray*=1.-smoothstep(.88,.998,angle);
     vec2 travel=turn*(x?ray.zy:y?ray.xz:ray.xy);
     float fade=smoothstep(stoneRanges.x,stoneRanges.y,dist);
-    if(scanRange.z>0.){
+    if(scanRange.x>0.){
         float footprint=max(length(da),length(db))*float(textureSize(stoneMaps,0).x);
         fade=max(fade,max(smoothstep(4.,14.,footprint),smoothstep(scanRange.x,stoneRanges.y,dist)));
         if(dot(ray,ray)<1e-10) return pos;
@@ -815,7 +826,7 @@ vec3 stoneOffset(vec3 pos,vec3 a,vec3 b,vec3 n,vec3 v,float dist,float scale,vec
     float first=depthToRock(uv,da,db);
     if(fade>=1.) return pos-ray*first;
     int steps=int(mix(10.,4.,max(angle,fade)));
-    if(scanRange.z>0.) steps=int(mix(scanSteps.y,scanSteps.x,max(angle,fade))+.5);
+    if(scanRange.x>0.) steps=int(mix(scanSteps.y,scanSteps.x,max(angle,fade))+.5);
     float prev=first;
     for(int i=1;i<=steps;++i){
         float t=float(i)/float(steps);
@@ -906,7 +917,7 @@ float bedBlend(float weight,float height){
 }
 float materialRoughness=.8;
 float roughness(){
-    if(kind>=40) return materialRoughness;
+    if(kind>=40 || (kind==2 && surfaceDetail.w>0.)) return materialRoughness;
     if(kind==39) return .12;
     if(kind==13 || kind==38 || (kind>=20 && kind<32)) return materialRoughness;
     if(kind==35) return mix(.55,.22,surfaceDetail.y);
@@ -1247,7 +1258,7 @@ void main(){
     float dist=length(view);
     if(kind==15 || kind==92){outputColour=vec4(colour,1.);return;}
     vec3 albedo=family==0 ? surfaceColour() : colour;
-    if(kind==5 && surfaceDetail.z>.5) albedo*=texture(sheet,fract(surfaceDetail.xy)).rgb;
+    if(kind==5 && surfaceDetail.z>.5) albedo*=texture(sheet,surfaceDetail.xy).rgb;
     vec3 worldDx=dFdx(world),worldDy=dFdy(world);
     vec2 p=world.xz,dx=worldDx.xz,dy=worldDy.xz;
     float puddle=0.;
@@ -1610,13 +1621,14 @@ void main(){
             vec3 a=worldDx,b=worldDy;
             vec3 sampleAt=world;
             bool resolved=stoneRanges.x>0. && layer>12.5;
-            float detail=resolved && scanRange.z>0. ? 1.-smoothstep(scanRange.y,scanRange.z,dist) : 0.;
+            float detail=resolved && scanRange.x>0. ? 1.-smoothstep(scanRange.y,scanRange.z,dist) : 0.;
             vec2 surface=vec2(0.);
             if(resolved && dist<stoneRanges.z && filmDetail.z>.08 && (loose<1.2 || n.y<.64))
                 sampleAt=stoneOffset(world,a,b,n,normalize(view),dist,scale,weights);
             vec3 rock=vec3(0.);
             vec2 tx=vec2(0.),ty=vec2(0.),tz=vec2(0.);
-            float farWeight=resolved && scanSnow.z>0. ? smoothstep(scanRange.y,scanRange.z*2.,dist) : 0.;
+            float farWeight=resolved && scanSnow.z>0. && scanRange.z>scanRange.y ?
+                smoothstep(scanRange.y,scanRange.z*2.,dist) : 0.;
             // Past the scan, individual texels cover the entire fine tile.
             // Fade out all three face fetches together and reuse the filtered
             // broad relief. The two views still choose their own texture mip.
@@ -1691,7 +1703,18 @@ void main(){
         asphalt=mix(asphalt,vec3(.96,.78,.44),max(edge,stripe)*.82);
         albedo=mix(albedo,asphalt,1.-smoothstep(3.52,3.66,x));
     }
-    if(kind==2){
+    bool site=kind==2 && surfaceDetail.w>0.;
+    if(site){
+        // The mixed terrain array also holds scalar masks. Convert only RGB
+        // colour samples, leaving roughness and optional fine grain untouched.
+        vec2 uv=surfaceDetail.xy;
+        albedo=linearColour(colour)*linearColour(texture(terrainMaps,vec3(uv,surfaceDetail.z)).rgb);
+        if(surfaceDetail.w>1.5){
+            vec3 grain=texture(terrainMaps,vec3(uv*4.,surfaceDetail.w-2.)).rgb;
+            albedo*=.9+.2*dot(grain,vec3(.2126,.7152,.0722));
+        }
+        materialRoughness=compressed.x;
+    } else if(kind==2){
         albedo*=.9+.12*noise(vec2(world.x+world.z,world.y)*vec2(8,1.1));
         albedo*=.77+.23*smoothstep(0.,.5,world.y);
     }
@@ -1738,7 +1761,9 @@ void main(){
             // orientation for shelf coverage. Fine grains only break edges.
             float shelfCover=smoothstep(.06,.94,exposed)*smoothstep(.12,.64,groundNormal.y);
             snow=mix(snow,shelfCover,.85);
-            if(scanRange.z>0.){
+            // Both BC and atlas paths supply mineralHeight. Snow follows
+            // the survey's retention profile regardless of device features.
+            if(scanRange.z>scanRange.y){
                 // Fill crevices before covering projecting grains. Keep the
                 // snow line anchored to the same material as the shifted rock.
                 float facing=smoothstep(.04,.66,groundNormal.y);
@@ -1851,7 +1876,8 @@ void main(){
     if(lit>0. && volumeData[0].w>0.) lit*=cloudShadow(world);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);
-    vec3 base=linearColour(albedo);
+    // glTF factors are linear and colour textures have sRGB image views.
+    vec3 base=(kind==5 || site) ? albedo : linearColour(albedo);
     vec3 viewDir=normalize(view);
     vec3 c=base*(ambient+transmission*keyLight()*lit)+reflectance(base,n,viewDir,keyDirection())*keyLight()*lit;
     for(int i=0;i<lampCount;++i){

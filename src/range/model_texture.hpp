@@ -1,6 +1,9 @@
 // Both renderers decode opaque UV0 base colour once during model upload.
 // Platform codecs are already shipped for UI artwork. Never load a URI here.
 #pragma once
+#include "model_colour.hpp"
+#include <algorithm>
+#include <array>
 #include <vector>
 #include <cstring>
 #include <stdexcept>
@@ -77,6 +80,42 @@ struct ModelPixels {
             }
         }
 #endif
+    }
+    // Fallback for devices without sRGB linear blits. Average in linear
+    // light, covering the full previous image even on an odd last row.
+    void buildLevels() {
+        static const auto decode=[] {
+            std::array<float,256> lut;
+            for(unsigned i=0;i<lut.size();++i) lut[i]=modelLinear(i/255.f);
+            return lut;
+        }();
+        size_t bytes=0;
+        for(unsigned w=width,h=height;;w=std::max(1u,w/2),h=std::max(1u,h/2)) {
+            bytes+=4*w*h;
+            if(w==1 && h==1) break;
+        }
+        rgba.resize(bytes);
+        unsigned w=width,h=height;
+        auto* src=rgba.data();
+        while(w>1 || h>1) {
+            unsigned nx=std::max(1u,w/2),ny=std::max(1u,h/2);
+            auto* dst=src+4*w*h;
+            for(unsigned y=0;y<ny;++y) for(unsigned x=0;x<nx;++x) {
+                // Compute overlaps in integer units of 1/nx and 1/ny.
+                float sum[3]{};
+                for(unsigned j=y*h/ny;j*ny<(y+1)*h;++j) {
+                    auto dy=std::min((j+1)*ny,(y+1)*h)-std::max(j*ny,y*h);
+                    for(unsigned i=x*w/nx;i*nx<(x+1)*w;++i) {
+                        auto dx=std::min((i+1)*nx,(x+1)*w)-std::max(i*nx,x*w);
+                        for(unsigned k=0;k<3;++k) sum[k]+=dx*dy*decode[src[4*(j*w+i)+k]];
+                    }
+                }
+                for(unsigned k=0;k<3;++k)
+                    dst[4*(y*nx+x)+k]=static_cast<unsigned char>(modelSrgb(sum[k]/(w*h))*255+.5f);
+                dst[4*(y*nx+x)+3]=255;
+            }
+            src=dst; w=nx; h=ny;
+        }
     }
 };
 }

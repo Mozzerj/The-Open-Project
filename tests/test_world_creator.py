@@ -131,7 +131,10 @@ class Workspace(unittest.TestCase):
         self.assertNotIn(name, project["files"])
         files = {k: v for k, v in project["files"].items() if k in EDITABLE}
         files["creator.json"] = {}
-        files[name] = dict(version=1, buildings={}, properties={}, settlements=[])
+        files[name] = dict(version=1,
+                           finishes={"lime": dict(texture="terrain.plaster", repeat_m=2.5)},
+                           buildings={"shed": dict(width_m=6, depth_m=6, height_m=3, wall_finish="lime")},
+                           properties={}, settlements=[])
         request = dict(id=path.name, version=project["version"], files=files)
         self.host.run(dict(action="draft", **request))
         self.assertEqual(self.host.open(path)["draft"][name], files[name])

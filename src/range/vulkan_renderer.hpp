@@ -79,7 +79,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         prepare(data);
         b.upload(host,staging.data(),staging.size()*sizeof(LitVertex));
     }
-    void immutable(Buffer& target,const Mesh& data,bool rigid=false) {
+    void immutable(Buffer& target,const Mesh& data,const RigidDraw* rigid=nullptr) {
         if(data.empty()) return;
         prepare(std::span<const Vertex>(data));
         if(&target==&trees) {
@@ -99,7 +99,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             }
             staging.resize(write);
         }
-        if(rigid) for(auto& v:staging) v.source.pattern=v.source.pos;
+        if(rigid) for(size_t i=0;i<staging.size();++i) staging[i].source.pattern=rigid->pattern(i);
         using B=vk::BufferUsageFlagBits;
         auto bytes=staging.size()*sizeof(LitVertex);
         target.allocate(host,bytes,B::eVertexBuffer|B::eTransferDst,true);
@@ -115,18 +115,48 @@ class Renderer : public FrameCommands, private SurfaceData {
         if(image.extent.width!=w || image.extent.height!=h) image.create(host,rgba,w,h);
         upload(image,data,std::size_t(w)*h*4);
     }
-    Renderer* propOwner{};
+    // Presentation constructs the primary first and releases it last. Its
+    // uploads precede both slots on the same queue. Targets, pose buffers,
+    // mutable weather history and descriptor sets remain per frame.
+    Renderer& source;
     std::vector<Image> propTextures,jointImages,liveImages;
     Buffer propMesh,propIndex,propTransforms;
+    std::array<vk::UniqueSampler,256> materialSamplers;
+    void prepareSamplers() {
+        using F=model::Filter;
+        using A=vk::SamplerAddressMode;
+        constexpr A wrap[]={A::eRepeat,A::eClampToEdge,A::eMirroredRepeat};
+        for(unsigned key=1;key<modelSamplers.size();++key) if(modelSamplers[key]) {
+            auto s=model::Sampler::fromKey(key);
+            vk::SamplerCreateInfo info;
+            info.addressModeU=wrap[unsigned(s.s)];
+            info.addressModeV=wrap[unsigned(s.t)];
+            info.magFilter=s.mag ? vk::Filter::eNearest : vk::Filter::eLinear;
+            info.minFilter=(s.min==F::nearest || s.min==F::nearestMipNearest || s.min==F::nearestMipLinear)
+                ? vk::Filter::eNearest : vk::Filter::eLinear;
+            info.mipmapMode=(s.min==F::trilinear || s.min==F::nearestMipLinear)
+                ? vk::SamplerMipmapMode::eLinear : vk::SamplerMipmapMode::eNearest;
+            // Nearest mip with a positive sub-half clamp keeps level zero
+            // while still allowing a distinct minification filter.
+            info.maxLod=(s.min==F::nearest || s.min==F::linear) ? .25f : VK_LOD_CLAMP_NONE;
+            materialSamplers[key]=d.createSamplerUnique(info);
+        }
+    }
+    vk::Sampler sampling(unsigned id,uint8_t key) const {
+        if(id==model::none) return {};
+        return key ? *materialSamplers[key] : *pipes.linear;
+    }
     void drawBatch(Pass pass,int mode,Buffer* mesh=nullptr,uint32_t count=3,uint32_t first=0,
-                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true,bool indexed=false,Buffer* index=nullptr,Image* joints=nullptr) {
+                   Image* sheet=nullptr,uint32_t instances=1,Buffer* transforms=nullptr,uint32_t instanceStart=0,bool bind=true,bool indexed=false,Buffer* index=nullptr,Image* joints=nullptr,vk::Sampler sampler={}) {
         if(!count || !instances) return;
         u.mode=mode;
         // Never sample an active colour attachment, even in an unused shader branch.
-        if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &blank,joints ? joints : &opaque,&noise,medium,&curl,&terrain,
+        if(bind) pipes.bind(cmd,pass,u,{&shadow,sheet ? sheet : &source.blank,joints ? joints : &opaque,
+                           &source.noise,source.medium,&source.curl,&source.terrain,
                            mode==18 ? &colour : mode==21 ? &weatherHalf :
-                           mode==20 && u.volumeData[3][3]>1 ? &previousSky : pass==Pass::resolve ? &scene : &blank,
-                           forest ? &foliage : &terrain,stone.view ? &stone : &terrain,lake});
+                           mode==20 && u.volumeData[3][3]>1 ? &previousSky : pass==Pass::resolve ? &scene : &source.blank,
+                           forest ? &source.foliage : &source.terrain,
+                           source.stone.view ? &source.stone : &source.terrain,source.lake},sampler);
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
@@ -160,10 +190,12 @@ class Renderer : public FrameCommands, private SurfaceData {
         weatherHalf.change(cmd,read);
     }
     struct Part { Buffer mesh; uint32_t count{}; };
+    struct VehiclePart : Part { std::vector<Subset> paint; };
+    std::vector<ActorSurface> actorSurfaces;
     struct Tile : Part { uint64_t generation{}; Vec centre{}; };
-    struct GroupDraw { Part* part; uint32_t first,count; };
+    struct GroupDraw { VehiclePart* part; uint32_t first,count; };
     std::vector<Tile> tiles;
-    std::map<const Mesh*,Part> parts;
+    std::map<const Mesh*,VehiclePart> parts;
     std::vector<GroupDraw> batches;
     std::vector<ParticleSprite> poses,lastPoses;
     std::vector<const Mesh*> meshOrder;
@@ -195,7 +227,13 @@ class Renderer : public FrameCommands, private SurfaceData {
             for(auto& draw:f.rigid) {
                 auto& part=parts[draw.mesh];
                 if(!part.count) {
-                    immutable(part.mesh,*draw.mesh,true);
+                    immutable(part.mesh,*draw.mesh,&draw);
+                    if(auto* surface=draw.surface) {
+                        auto& images=source.vehicleImages.at(surface->asset);
+                        for(auto span:surface->spans)
+                            part.paint.push_back({span.first,span.count,images[span.material],span.material,
+                                                  surface->asset->materials[span.material].sampler.key()});
+                    }
                     part.count=uint32_t(draw.mesh->size());
                 }
                 if(batches.empty() || batches.back().part!=&part)
@@ -423,10 +461,10 @@ class Renderer : public FrameCommands, private SurfaceData {
         float ratio=lens ? 1.f : u.aspect;
         if(pass==Pass::solid) worldBegin();
         drawBatch(pass,mode,&fixed,vertices);
-        auto& source=propOwner ? *propOwner : *this;
         // Uniforms are constant through this pass. Only a texture or
         // joint page change needs another descriptor binding.
         Image *lastImage=nullptr,*lastJoints=nullptr;
+        vk::Sampler lastSampler{};
         bool firstProp=true;
         auto fixedCount=unsigned(palettes.size());
         for(unsigned i=0;i<fixedCount+subjects.size();++i) {
@@ -455,9 +493,11 @@ class Renderer : public FrameCommands, private SurfaceData {
             source.drawLayers(span,instance,layers,[&](auto sub){
                 auto* image=mode && sub.image!=model::none ? &source.propTextures[sub.image] : nullptr;
                 auto* joints=live ? &liveImages[id/pageSize] : palettes[i].rows.empty() ? nullptr : &jointImages[i];
-                bool bind=firstProp || lastImage!=image || lastJoints!=joints;
+                auto sampler=source.sampling(image ? sub.image : model::none,sub.sampler);
+                bool bind=firstProp || lastImage!=image || lastJoints!=joints || lastSampler!=sampler;
                 drawBatch(pass,mode,&source.propMesh,sub.count,sub.first,image,copies,&source.propTransforms,
-                          live ? fixedCount+id%pageSize : i,bind,false,&source.propIndex,joints);
+                          live ? fixedCount+id%pageSize : i,bind,false,&source.propIndex,joints,sampler);
+                lastSampler=sampler;
                 firstProp=false;
                 lastImage=image;
                 lastJoints=joints;
@@ -534,7 +574,9 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(!batch.count) continue;
             if(bindTrees) {
                 u.mode=mode;
-                pipes.bind(cmd,Pass::plants,u,{&shadow,&blank,&opaque,&noise,medium,&curl,&terrain,&blank,&foliage,stone.view ? &stone : &terrain,lake});
+                pipes.bind(cmd,Pass::plants,u,{&shadow,&source.blank,&opaque,&source.noise,source.medium,
+                           &source.curl,&source.terrain,&source.blank,&source.foliage,
+                           source.stone.view ? &source.stone : &source.terrain,source.lake});
                 bindTrees=false;
             }
             std::array buffers={*trees.handle,*batch.poses.handle};
@@ -546,9 +588,19 @@ class Renderer : public FrameCommands, private SurfaceData {
             ++counters.calls;
         }
         if(pass==Pass::solid) worldEnd();
-        drawBatch(pass,mode,&actors,actorCount);
-        for(auto& b:batches)
-            drawBatch(pass,mode,&b.part->mesh,b.part->count,0,nullptr,b.count,&transforms,b.first);
+        if(!mode || actorSurfaces.empty()) drawBatch(pass,mode,&actors,actorCount);
+        else source.actorLayers(actorSurfaces,actorCount,[&](unsigned first,unsigned count,unsigned id,uint8_t key){
+            drawBatch(pass,mode,&actors,count,first,id==model::none ? nullptr : &source.propTextures[id],
+                      1,nullptr,0,true,false,nullptr,nullptr,source.sampling(id,key));
+        });
+        for(auto& b:batches) {
+            if(!mode || b.part->paint.empty())
+                drawBatch(pass,mode,&b.part->mesh,b.part->count,0,nullptr,b.count,&transforms,b.first);
+            else for(auto& span:b.part->paint)
+                drawBatch(pass,mode,&b.part->mesh,span.count,span.first,
+                          span.image==model::none ? nullptr : &source.propTextures[span.image],b.count,&transforms,b.first,
+                          true,false,nullptr,nullptr,source.sampling(span.image,span.sampler));
+        }
         bool firstTile=true;
         for(auto& tile:tiles) {
             // 8 m squares with the full soil displacement envelope.
@@ -568,6 +620,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         if(changed) {
             actorCount=uint32_t(f.actors.size());
             revision=f.actorRevision;
+            actorSurfaces.assign(f.actorSurfaces.begin(),f.actorSurfaces.end());
             geometry(actors,f.actors);
         }
         changed|=rigidMoved || skinChanged;
@@ -630,11 +683,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         }
         uint32_t white=~0u;
         paint(blank,1,1,&white);
-        if(propOwner) {
-            lake=propOwner->lake;
-            lakeCoords=propOwner->lakeCoords;
-            lakeHeights=propOwner->lakeHeights;
-        } else if(auto field=reflectionPixels();!field.empty()) {
+        if(auto field=reflectionPixels();!field.empty()) {
             paint(lakeStore,reliefSide,reliefSide,field.data());
             lake=&lakeStore;
         }
@@ -648,8 +697,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         randomField(curl,13591,32,32,4);
         // In-flight renderers share the immutable profile field. Only
         // the small, view-dependent lighting and integration targets vary.
-        if(propOwner) medium=propOwner->medium;
-        else if(auto& field=assets().volume.field;field && !field->empty()) {
+        if(auto& field=assets().volume.field;field && !field->empty()) {
             mediumStore.create(host,rgba,VolumeProfile::side,VolumeProfile::side,{},1,1,VolumeProfile::levels);
             upload(mediumStore,field->data(),field->size());
             medium=&mediumStore;
@@ -657,26 +705,35 @@ class Renderer : public FrameCommands, private SurfaceData {
     }
 public:
     Renderer(Device* h,const Mesh& mesh,Forest plants={},Renderer* shared=nullptr):FrameCommands(*h),
-        fixed(shared ? shared->fixed : fixedStore),trees(shared ? shared->trees : treesStore) {
+        fixed(shared ? shared->fixed : fixedStore),trees(shared ? shared->trees : treesStore),source(shared ? shared->source : *this) {
         start();
-        propOwner=shared;
         prepareSkins();
         jointImages.resize(palettes.size());
         for(unsigned i=0;i<palettes.size();i++) if(!palettes[i].rows.empty())
             jointImages[i].create(host,Format::eR32G32B32A32Sfloat,3,uint32_t(palettes[i].rows.size()));
-        if(!shared && (!assets().models.empty() || assets().wearer.asset)) {
+        if(!shared) registerVehicles();
+        if(!shared && (!assets().models.empty() || assets().wearer.asset || !propImages.empty())) {
             std::vector<LitVertex> v;
             std::vector<unsigned> ix;
             packProps(v,ix);
+            prepareSamplers();
             propTextures.resize(propImages.size());
+            using Feature=vk::FormatFeatureFlagBits;
+            constexpr auto srgb=Format::eR8G8B8A8Srgb;
+            constexpr auto required=Feature::eBlitSrc|Feature::eBlitDst|Feature::eSampledImageFilterLinear;
+            bool blit=(host.physical.getFormatProperties(srgb).optimalTilingFeatures&required)==required;
             for(unsigned i=0;i<propImages.size();i++) {
                 ModelPixels pixels(*propImages[i]);
-                paint(propTextures[i],pixels.width,pixels.height,pixels.rgba.data());
+                if(!blit) pixels.buildLevels();
+                propTextures[i].create(host,srgb,pixels.width,pixels.height,
+                                       blit ? vk::ImageUsageFlags(Usage::eTransferSrc) : vk::ImageUsageFlags{},
+                                       1,std::bit_width(std::max(pixels.width,pixels.height)));
+                upload(propTextures[i],pixels.rgba.data(),pixels.rgba.size(),!blit);
             }
             propImages.clear();
-            propMesh.upload(host,v.data(),v.size()*sizeof(LitVertex));
-            propIndex.upload(host,ix.data(),ix.size()*sizeof(unsigned),vk::BufferUsageFlagBits::eIndexBuffer);
-            propTransforms.upload(host,propPoses.data(),propPoses.size()*sizeof(ParticleSprite));
+            if(!v.empty()) propMesh.upload(host,v.data(),v.size()*sizeof(LitVertex));
+            if(!ix.empty()) propIndex.upload(host,ix.data(),ix.size()*sizeof(unsigned),vk::BufferUsageFlagBits::eIndexBuffer);
+            if(!propPoses.empty()) propTransforms.upload(host,propPoses.data(),propPoses.size()*sizeof(ParticleSprite));
         }
         vertices=uint32_t(mesh.size());
         grid=std::any_of(mesh.begin(),mesh.end(),[](const Vertex& v){return v.material==16 || v.material==19;});
@@ -707,7 +764,10 @@ public:
         shadow.create(host,depth,resolution,resolution,Usage::eDepthStencilAttachment,2);
         for(uint32_t i=0;i<2;++i)
             layers[i]=d.createImageViewUnique({{},*shadow.handle,vk::ImageViewType::e2D,depth,{},{Aspect::eDepth,0,1,i,1}});
-        textures();
+        if(shared) {
+            lakeCoords=source.lakeCoords;
+            lakeHeights=source.lakeHeights;
+        } else textures();
         submit();
         for(auto pass:{Pass::shadow,Pass::sky,Pass::solid,Pass::fragments,Pass::sprites,Pass::resolve,Pass::overlay})
             pipes.pipeline(pass);
@@ -818,7 +878,8 @@ public:
         u.foliageSnow=f.lighting.foliageSnow();
         u.snowLift=f.marks && f.marks->area.map ? f.marks->area.map->winter : Vec{};
         if(auto bed=photoBed()) {
-            u.scanRange=stone.view ? bed->scanRange : Vec{};
+            u.scanRange=bed->scanRange;
+            if(!source.stone.view) u.scanRange.x=0; // Packed atlas still uses the authored fade.
             u.scanSteps=bed->scanSteps;
             u.scanSnow=bed->scanSnow;
             u.stoneProfile=bed->stone;

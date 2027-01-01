@@ -15,6 +15,7 @@ using UInt = unsigned;
 #define RANGE_CALL
 #endif
 #define RANGE_FUNCTIONS(F) \
+ F(void,GenSamplers,int,UInt*) F(void,DeleteSamplers,int,const UInt*) F(void,BindSampler,UInt,UInt) F(void,SamplerParameteri,UInt,UInt,int) \
  F(const Byte*,GetStringi,UInt,UInt) F(void,GetIntegerv,UInt,int*) \
  F(void,CompressedTexImage3D,UInt,int,UInt,int,int,int,int,int,const void*) \
  F(const Byte*,GetString,UInt) F(UInt,GetError) \
@@ -167,6 +168,20 @@ class Renderer : private SurfaceData {
         if(quadIndex) counters.landscapeBytes+=quadLimit*12;
         BindVertexArray(vao);
     }
+    std::array<UInt,256> materialSamplers{};
+    void prepareSamplers() {
+        constexpr int wrap[]={0x2901,0x812F,0x8370}; // repeat, clamp to edge, mirror
+        constexpr int minify[]={0x2703,0x2600,0x2601,0x2700,0x2701,0x2702};
+        for(unsigned key=0;key<modelSamplers.size();++key) if(modelSamplers[key]) {
+            auto s=model::Sampler::fromKey(key);
+            auto& handle=materialSamplers[key];
+            GenSamplers(1,&handle);
+            SamplerParameteri(handle,0x2802,wrap[unsigned(s.s)]);
+            SamplerParameteri(handle,0x2803,wrap[unsigned(s.t)]);
+            SamplerParameteri(handle,0x2800,s.mag ? 0x2600 : 0x2601);
+            SamplerParameteri(handle,0x2801,minify[unsigned(s.min)]);
+        }
+    }
     std::vector<UInt> propTextures,jointImages,liveImages,liveHeights;
     UInt propVao{},propBuffer{},propIndex{};
     void drawProps(Vec origin,float slope,bool depth) {
@@ -197,6 +212,7 @@ class Renderer : private SurfaceData {
                 if(!depth && sub.image!=model::none) {
                     ActiveTexture(0x84C1);
                     BindTexture(texture,propTextures[sub.image]);
+                    BindSampler(1,materialSamplers[sub.sampler]);
                 }
                 DrawElements(triangles,sub.count,0x1405,reinterpret_cast<void*>(uintptr_t(sub.first)*4));
                 counters.batch(sub.count);
@@ -204,6 +220,7 @@ class Renderer : private SurfaceData {
         }
         ActiveTexture(0x84C2);BindTexture(texture,depthCopy);ActiveTexture(0x84C0);
         if(!depth && !propTextures.empty()) {
+            BindSampler(1,0);
             ActiveTexture(0x84C1);BindTexture(texture,sheet);ActiveTexture(0x84C0);
         }
         BindVertexArray(vao);
@@ -559,7 +576,8 @@ public:
         vertices=int(mesh.size());
         uploadSurface(std::span<const Vertex>(mesh),0x88E4);
         layout();
-        if(!assets().models.empty() || assets().wearer.asset) {
+        registerVehicles();
+        if(!assets().models.empty() || assets().wearer.asset || !propImages.empty()) {
             std::vector<LitVertex> v;
             std::vector<unsigned> ix;
             prepareSkins();
@@ -571,11 +589,12 @@ public:
                 for(auto param:{0x2800,0x2801}) TexParameteri(texture,param,0x2600);
             }
             packProps(v,ix);
+            prepareSamplers();
             for(auto* data:propImages) {
                 ModelPixels pixels(*data);
                 GenTextures(1,&propTextures.emplace_back());
                 BindTexture(texture,propTextures.back());
-                TexImage2D(texture,0,0x8058,pixels.width,pixels.height,0,0x1908,0x1401,pixels.rgba.data());
+                TexImage2D(texture,0,0x8C43,pixels.width,pixels.height,0,0x1908,0x1401,pixels.rgba.data());
                 GenerateMipmap(texture);
             }
             propImages.clear();
@@ -686,6 +705,7 @@ public:
             for(auto id:liveImages) DeleteTextures(1,&id);
             for(auto id:jointImages) DeleteTextures(1,&id);
             for(auto id:propTextures) DeleteTextures(1,&id);
+            for(auto id:materialSamplers) if(id) DeleteSamplers(1,&id);
             DeleteBuffers(1,&propBuffer);
             DeleteBuffers(1,&propIndex);
             DeleteVertexArrays(1,&propVao);
@@ -786,7 +806,8 @@ public:
         Vec stone=bed ? bed->stone : Vec{},ranges=bed ? bed->ranges : Vec{};
         Uniform3f(GetUniformLocation(program,"stoneProfile"),stone.x,stone.y,stone.z);
         Uniform3f(GetUniformLocation(program,"stoneRanges"),ranges.x,ranges.y,ranges.z);
-        Vec scan=bed && stoneMaps ? bed->scanRange : Vec{};
+        Vec scan=bed ? bed->scanRange : Vec{};
+        if(!stoneMaps) scan.x=0; // No BC scan. Keep the packed atlas fade distances.
         Uniform3f(GetUniformLocation(program,"scanRange"),scan.x,scan.y,scan.z);
         if(bed && bed->scanSize) {
             Uniform3f(GetUniformLocation(program,"scanSteps"),bed->scanSteps.x,bed->scanSteps.y,bed->scanSteps.z);
@@ -937,7 +958,19 @@ public:
             if (present) {
                 BindVertexArray(actorVao);
                 Uniform1i(mode,1);
-                batch(triangles,0,int(animated.size()));
+                actorLayers(frame.actorSurfaces,unsigned(animated.size()),[&](unsigned first,unsigned count,unsigned image,uint8_t key) {
+                    if(image!=model::none) {
+                        ActiveTexture(0x84C1);
+                        BindTexture(texture,propTextures[image]);
+                        BindSampler(1,materialSamplers[key]);
+                    }
+                    batch(triangles,first,count);
+                });
+                if(!frame.actorSurfaces.empty()) {
+                    BindSampler(1,0);
+                    BindTexture(texture,sheet);
+                    ActiveTexture(0x84C0);
+                }
                 BindVertexArray(vao);
             }
             if(countImpacts) {

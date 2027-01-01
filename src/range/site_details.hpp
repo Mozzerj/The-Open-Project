@@ -3,6 +3,7 @@
 // foundations and vegetation can read them before local solids are built.
 #pragma once
 #include "landmarks.hpp"
+#include <array>
 #include <istream>
 #include <stdexcept>
 #include <string>
@@ -12,6 +13,7 @@ struct SiteDetails {
     struct Marking { Vec a,b; float width; unsigned colour; };
     struct Beacon { Vec base; float height; unsigned colour; };
     struct Parking { Vec centre; float heading,radius; };
+    struct Finish { float repeat,tint,material; };
     struct Home {
         std::string id;
         Vec centre; // Y is the surveyed floor level, before subtracting the map datum.
@@ -19,6 +21,8 @@ struct SiteDetails {
         int turn; // Clockwise quarter-turns from a north-facing entrance.
         bool windows;
         unsigned colour,roof;
+        enum Role { Wall, Trim, Roof, Roles };
+        std::array<std::uint16_t,Roles> finishes{};
         Vec extent() const {
             return turn%2 ? Vec{depth,height,width} : Vec{width,height,depth};
         }
@@ -32,40 +36,43 @@ struct SiteDetails {
 
         // Use one set of bounds for drawing, sight, movement and Jolt. The
         // levelled ground is the floor, with no duplicate slab at the entrance.
-        void build(Vec datum,std::vector<Landmark>& out) const {
+        void build(Vec datum,std::vector<Landmark>& out,std::size_t index) const {
             Vec at=centre-datum;
             float x=width*.5f,z=depth*.5f;
-            auto solid=[&](Vec lo,Vec hi,unsigned paint){
+            unsigned paint[]{colour,0xbfbfbf+((colour&0xfcfcfc)>>2),roof};
+            auto solid=[&](Vec lo,Vec hi,Role role){
                 auto a=at+rotate(lo),b=at+rotate(hi);
                 Box box{{std::min(a.x,b.x),a.y,std::min(a.z,b.z)},
                         {std::max(a.x,b.x),b.y,std::max(a.z,b.z)}};
-                out.push_back({box,Form::container,paint});
+                // The survey caps all fixtures at 16,384. A 1-based key
+                // locates the shell on either landscape path without pointers.
+                auto key=finishes[role] ? index*Roles+role+1 : 0;
+                out.emplace_back(box,Form::container,paint[role],std::uint16_t(key));
             };
             // Split the panel itself for pale jambs and sills. Nothing is
             // overlaid on a wall or placed across a window opening.
-            unsigned trim=0xbfbfbf+((colour&0xfcfcfc)>>2);
             auto face=[&](bool side,float edge,float half,bool front) {
-                auto panel=[&](float l,float r,float bottom,float top,unsigned paint){
-                    if(side) solid({edge,bottom,l},{edge+wall,top,r},paint);
-                    else solid({l,bottom,edge},{r,top,edge+wall},paint);
+                auto panel=[&](float l,float r,float bottom,float top,Role role=Wall){
+                    if(side) solid({edge,bottom,l},{edge+wall,top,r},role);
+                    else solid({l,bottom,edge},{r,top,edge+wall},role);
                 };
                 if(!front && !windows) {
-                    panel(-half,half,-.15f,height,colour);
+                    panel(-half,half,-.15f,height);
                     return;
                 }
                 float gap=front ? door*.5f : std::min(1.1f,half*.4f);
                 float jamb=front ? .12f : 0;
-                panel(-half,-gap-jamb,-.15f,height,colour);
-                panel(gap+jamb,half,-.15f,height,colour);
+                panel(-half,-gap-jamb,-.15f,height);
+                panel(gap+jamb,half,-.15f,height);
                 if(front) {
-                    panel(-gap-jamb,-gap,-.15f,height,trim);
-                    panel(gap,gap+jamb,-.15f,height,trim);
-                    panel(-gap,gap,doorHeight,doorHeight+.12f,trim);
-                    panel(-gap,gap,doorHeight+.12f,height,colour);
+                    panel(-gap-jamb,-gap,-.15f,height,Trim);
+                    panel(gap,gap+jamb,-.15f,height,Trim);
+                    panel(-gap,gap,doorHeight,doorHeight+.12f,Trim);
+                    panel(-gap,gap,doorHeight+.12f,height);
                 } else {
-                    panel(-gap,gap,-.15f,.9f,colour);
-                    panel(-gap,gap,.9f,1.f,trim);
-                    panel(-gap,gap,2.1f,height,colour);
+                    panel(-gap,gap,-.15f,.9f);
+                    panel(-gap,gap,.9f,1.f,Trim);
+                    panel(-gap,gap,2.1f,height);
                 }
             };
             face(false,-z,x,true);
@@ -79,7 +86,7 @@ struct SiteDetails {
             for(int i=0;i<courses;++i) {
                 float scale=1-float(i)/courses;
                 float u=x<z ? x*scale : x,v=x<z ? z : z*scale;
-                solid({-u,height+rise*i/courses,-v},{u,height+rise*(i+1)/courses,v},roof);
+                solid({-u,height+rise*i/courses,-v},{u,height+rise*(i+1)/courses,v},Roof);
             }
         }
     };
@@ -90,6 +97,8 @@ struct SiteDetails {
     std::map<std::string,Parking> parking;
     std::vector<Landmark> boxes;
     std::vector<Home> homes;
+    std::vector<Finish> finishes;
+    Vec datum{};
     std::map<std::string,std::size_t> homeById;
     std::vector<Fence> fences;
     std::vector<Yard> yards;
@@ -99,7 +108,7 @@ struct SiteDetails {
             if(!valid) throw std::runtime_error("Invalid world "+type);
         };
         if(markings.size()+beacons.size()+parking.size()+boxes.size()+
-           homes.size()+fences.size()+yards.size()>=16384)
+           homes.size()+finishes.size()+fences.size()+yards.size()>=16384)
             throw std::runtime_error("Too many site fixtures");
         auto inside=[&](Vec p,float w=0,float d=0){
             return std::abs(p.x)+w<=half && std::abs(p.z)+d<=half;
@@ -131,11 +140,29 @@ struct SiteDetails {
                     std::abs(p.heading)<=360 && p.radius>=.5f && p.radius<=100 &&
                     inside(p.centre,p.radius,p.radius) && !(row>>extra));
             require(parking.emplace(id,p).second);
+        } else if(type=="site_finish") {
+            int layer{},detail{};
+            float repeat{},roughness{};
+            unsigned tint{};
+            require((row>>layer>>detail>>repeat) && rgb24(tint) && (row>>roughness) && !(row>>extra)
+                && layer>=0 && layer<8 && detail>=0 && detail<=8 && repeat>=.05f && repeat<=64
+                && roughness>=0 && roughness<=1);
+            // Exact 15-bit payload for the static material path in shaders.hpp.
+            int code=layer | (detail<<3) | (int(roughness*255+.5f)<<7);
+            finishes.push_back({repeat,float(tint),2.5f+float(code)/65536.f});
         } else if(type=="site_home") {
             Home h{};
             require((row>>h.id>>h.centre.x>>h.centre.z>>h.centre.y>>h.width>>h.depth>>h.height
                         >>h.door>>h.doorHeight>>h.wall>>h.turn>>h.windows) &&
-                    rgb24(h.colour) && rgb24(h.roof) && !(row>>extra));
+                    rgb24(h.colour) && rgb24(h.roof));
+            if(!(row>>std::ws).eof()) {
+                for(auto& f:h.finishes) {
+                    int ref{};
+                    require((row>>ref) && ref>=0 && std::size_t(ref)<=finishes.size());
+                    f=std::uint16_t(ref);
+                }
+                require(!(row>>extra));
+            }
             auto size=h.extent();
             require(h.id.size()<=128 && h.id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.-")==std::string::npos &&
                     inside(h.centre,size.x/2,size.z/2) && std::abs(h.centre.y)<=10000 &&
@@ -208,8 +235,8 @@ struct SiteDetails {
             a.y=low-.15f;
             b.y+=high;
         }
-        Vec datum{origin.x,roadLevel,origin.z};
-        for(auto& home:homes) home.build(datum,boxes);
+        datum={origin.x,roadLevel,origin.z};
+        for(std::size_t i=0;i<homes.size();++i) homes[i].build(datum,boxes,i);
         for(auto& box:boxes) index.add(box);
     }
 };

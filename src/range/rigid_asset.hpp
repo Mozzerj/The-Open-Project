@@ -2,7 +2,7 @@
 // legacy TOP1 or use model.hpp for compiled glTF and its optional wheel pivots.
 #pragma once
 #include "shapes.hpp"
-#include "../content/model.hpp"
+#include "rigid_surface.hpp"
 #include <fstream>
 #include <map>
 #include <span>
@@ -12,28 +12,73 @@
 namespace top::range {
 // Blender glTF is packed offline. No parser or modelling dependency in the client.
 struct RigidAsset {
-    std::map<std::string,Mesh> parts;
+    struct Part {
+        Mesh vertices;
+        std::unique_ptr<RigidSurface> surface;
+        model::Key firstMaterial{};
+        size_t size() const { return vertices.size(); }
+        bool empty() const { return vertices.empty(); }
+        void append(const model::Asset& a,const model::Primitive& p,Vec pivot) {
+            const auto& material=a.materials[p.material];
+            const auto& c=material.colour;
+            const auto& transform=a.nodes[p.node].world;
+            const bool textured=material.images[0]!=model::none;
+            const auto first=unsigned(size()),count=unsigned(p.indices.size());
+            // A colour-only rig keeps a plain mesh and a single transform.
+            // A mixed mesh may start with an arbitrarily long untextured run.
+            if(!first) firstMaterial=p.material;
+            if(textured && !surface) {
+                surface=std::make_unique<RigidSurface>();
+                surface->asset=&a;
+                if(first) {
+                    surface->spans.push_back({0,first,firstMaterial});
+                    surface->pattern.resize(first);
+                }
+            }
+            if(surface) {
+                auto& spans=surface->spans;
+                // The factor travels with each vertex. Adjacent materials
+                // sharing an image and sampler can use one binding.
+                auto sameBinding=[&](model::Key key) {
+                    auto& previous=a.materials[key];
+                    return previous.images[0]==material.images[0] && (!textured || previous.sampler==material.sampler);
+                };
+                if(!spans.empty() && sameBinding(spans.back().material)) spans.back().count+=count;
+                else spans.push_back({first,count,p.material});
+                for(auto i:p.indices) {
+                    auto uv=p.vertices[i].uv;
+                    surface->pattern.push_back(textured ? Vec{uv[0],uv[1],1} : Vec{});
+                }
+            }
+            for(auto i:p.indices)
+                vertices.push_back({model::point(transform,p.vertices[i].position)-pivot,{c[0],c[1],c[2]},5.25f});
+        }
+    };
+    std::shared_ptr<const model::Asset> source;
+    std::map<std::string,Part> parts;
     // A wheeled rig is authored in a single rest pose. Resolve names and
     // subtract the bind pivots once, keeping local +X as the wheel axle.
     struct Suspension {
         Vec hub{},mount{};
         float inverseDrop{};
-        Mesh wheel,strut;
+        Part wheel,strut;
     };
     std::vector<Suspension> suspension;
-    struct Hinge { Vec pivot{}; Mesh mesh; };
+    struct Hinge { Vec pivot{}; Part mesh; };
     std::vector<Hinge> hinges;
     explicit RigidAsset(const std::string& path,std::span<const std::string> wheels={},
-                        std::span<const std::string_view> articulated={}) {
+                        std::span<const std::string_view> articulated={},
+                        std::shared_ptr<const model::Asset> compiled={}) {
         if(path.ends_with(".top2")) {
-            auto a=model::load(path);
-            struct Binding { Mesh* mesh{}; Vec pivot{}; };
+            source=compiled ? std::move(compiled) : std::make_shared<model::Asset>(model::load(path));
+            const auto& a=*source;
+            struct Binding { Part* mesh{}; Vec pivot{}; };
             std::vector<Binding> bindings;
             if(!wheels.empty()) {
                 auto& hull=parts["body"];
                 bindings.resize(a.nodes.size(),Binding{&hull,{}});
                 suspension.resize(wheels.size());
-                auto bind=[&](model::Key key,Mesh& mesh) {
+                auto bind=[&](model::Key key,Part& mesh) {
                     auto& node=a.nodes.at(key);
                     auto& target=bindings.at(key);
                     if(target.mesh!=&hull || node.name=="body")
@@ -67,9 +112,7 @@ struct RigidAsset {
             for(auto& p:a.levels[0]) {
                 auto& node=a.nodes[p.node];
                 auto binding=bindings.empty()?Binding{&parts[node.name],{}}:bindings[p.node];
-                auto& c=a.materials[p.material].colour;
-                for(auto i:p.indices) binding.mesh->push_back({model::point(node.world,p.vertices[i].position)-binding.pivot,
-                    {std::sqrt(c[0]),std::sqrt(c[1]),std::sqrt(c[2])},0});
+                binding.mesh->append(a,p,binding.pivot);
             }
             for(size_t i=0;i<articulated.size();++i)
                 if(!articulated[i].empty() && hinges[i].mesh.empty())
@@ -102,7 +145,7 @@ struct RigidAsset {
                 read(p); read(c);
                 v={{p[0]*.001f,p[1]*.001f,p[2]*.001f},rgb((c[0]<<16)|(c[1]<<8)|c[2]),float(c[3])};
             }
-            auto& mesh=parts[name];
+            auto& mesh=parts[name].vertices;
             mesh.reserve(size);
             for(uint32_t i=0;i<size;++i) {
                 uint16_t index;

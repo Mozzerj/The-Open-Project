@@ -25,6 +25,8 @@ struct SessionAssets {
     // Keep native paths through both survey reads, including Unicode project folders.
     std::filesystem::path survey="assets/maps/meridia.map";
     std::string vehicle="assets/vehicles/btr80.mesh";
+    // Keep the catalogue's compiled model alive for the rig and image table.
+    std::shared_ptr<const model::Asset> vehicleAsset;
     VolumeProfile volume;
     float overcast=0;
     float landscapeRange=10000,landscapePixels=3,visibilityMetres=10000,stormVisibility=0;

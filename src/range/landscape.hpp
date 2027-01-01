@@ -374,7 +374,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
                     building=true;
                 }
             }
-            drawLandmark(out,item,key.width);
+            drawLandmark(out,item,key.width,map.plan.fixtures);
             page->high=std::max(page->high,item.bounds.hi.y+2);
           });
         out.mesh.swap(page->mesh);
@@ -765,7 +765,7 @@ public:
         // Legacy populated cells already draw their entire landmark index.
         if(!plan.populated || assets().regional) for(auto& box:plan.fixtures.boxes) {
             auto p=box.centre();
-            drawLandmark(batch(p.x,p.z),box,edge);
+            drawLandmark(batch(p.x,p.z),box,edge,plan.fixtures);
         }
         for(auto& [key,group]:groups) {
             auto p=std::make_shared<Patch>();

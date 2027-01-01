@@ -37,14 +37,19 @@ inline std::string resource(const Catalog& c,const Record& r,const std::string& 
 }
 #include "../engine/public/simulation_content.inc"
 // Resolve paths at the defining package, including inherited model fields.
-inline std::string modelPath(const Catalog& c,const Record& r) {
+inline std::string modelPath(const Catalog& c,const Record& r,std::shared_ptr<const model::Asset>* visual=nullptr) {
     auto id=r.require("model");
-    if(!c.records.contains(id) || c.records.at(id).get("kind")!="model") return resource(c,r,"model");
+    if(!c.records.contains(id) || c.records.at(id).get("kind")!="model") {
+        auto path=resource(c,r,"model");
+        if(visual && path.ends_with(".top2")) *visual=std::make_shared<model::Asset>(model::load(path));
+        return path;
+    }
     c.link(r,"model","model");
     auto& result=c.modelFor(id);
     auto& a=*result.asset;
     check(std::any_of(a.levels[0].begin(),a.levels[0].end(),[&](auto& p){return a.nodes[p.node].name=="body";}),
           r.id+" needs a named body mesh in "+id);
+    if(visual) *visual=result.asset;
     return result.path.string();
 }
 inline Vec vector3(const std::array<float,3>& a) {return {a[0],a[1],a[2]};}
@@ -1825,7 +1830,7 @@ struct Mission {
             setting(v,"turret_y",art.turret.y,-10,10);
             setting(v,"turret_z",art.turret.z,-20,20);
             art.walkable=spec->walkable;
-            art.vehicle=!visuals || v.get("model").empty()?"":modelPath(c,v);
+            art.vehicle=!visuals || v.get("model").empty()?"":modelPath(c,v,&art.vehicleAsset);
             float angle=0;
             setting(w,prefix+"yaw",angle,-6.29f,6.29f);
             if(!towing) {spec->hitch.reset();spec->drawbar.reset();spec->service.points.clear();}

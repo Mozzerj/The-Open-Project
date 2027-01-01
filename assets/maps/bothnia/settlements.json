@@ -1,5 +1,10 @@
 {
   "version":1,
+  "finishes":{
+    "lime_render":{"texture":"terrain.silt","detail":"terrain.plaster","repeat_m":4.8,"tint":16774890,"roughness":0.87},
+    "pale_trim":{"texture":"terrain.silt","repeat_m":1.25,"tint":16777215,"roughness":0.72},
+    "slate":{"texture":"terrain.wet_rock","repeat_m":2,"tint":8425890,"roughness":0.64}
+  },
   "buildings":{
     "red_house":{"width_m":12,"depth_m":8,"height_m":3.15,"door_m":2.1,"windows":true,"colour":9580605,"roof_colour":3028020},
     "cream_house":{"width_m":10,"depth_m":9,"height_m":3.3,"door_m":2.1,"windows":true,"colour":14664597,"roof_colour":5197112},

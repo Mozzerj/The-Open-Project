@@ -661,9 +661,18 @@ See the [network review](architecture/NETWORK_REVIEW.md) for current trusted-LAN
 ### 11.1 Art direction and lighting
 
 See the [GR01 pipeline audit](architecture/GR01.md) for the implementation
-baseline and the [GR01 results](results/gr01.md) for current behaviour.
+baseline and the [GR01 results](results/gr01.md) for presentation behaviour.
 The graphics sequence is in the
 [roadmap](ROADMAP.md#graphics).
+
+**Shared materials.** Stock and mod authors use the same colour,
+sampler and surface definitions. Treat glTF colour factors as linear.
+Decode colour textures once, keep masks and data channels separate
+and preserve UVs on moving and damaged parts. Author tile size in metres
+on settlement surfaces. Keep colour-only art valid. Reuse immutable
+images across in-flight frames and keep mutable targets local to each
+frame. See the [material results](results/gr02.md) and
+[authoring examples](PACKAGES.md).
 
 **Display controls.** Give gameplay its own frame cap (120 FPS by default,
 including an Unlimited option) and VSync (Auto, On or Off). Auto prefers

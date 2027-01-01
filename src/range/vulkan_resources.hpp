@@ -107,9 +107,9 @@ struct Image {
         if(mipChain) {
             vk::DeviceSize offset=0;
             for(uint32_t i=0;i<range.levelCount;++i) {
-                vk::Extent3D size(extent.width>>i,extent.height>>i,1);
+                vk::Extent3D size(std::max(1u,extent.width>>i),std::max(1u,extent.height>>i),1);
                 cmd.copyBufferToImage(data,*handle,dst,vk::BufferImageCopy(offset,0,0,{Aspect::eColor,i,0,n},{},size));
-                offset+=format==Format::eBc3UnormBlock ? std::max(16u,size.width*size.height)*n :
+                offset+=format==Format::eBc3UnormBlock ? ((size.width+3)/4)*((size.height+3)/4)*16*n :
                         size.width*size.height*n*4;
             }
             change(cmd,read);
@@ -120,9 +120,9 @@ struct Image {
         for(uint32_t i=1;i<range.levelCount;++i) {
             vk::ImageSubresourceRange previous(Aspect::eColor,i-1,1,0,n);
             transition(cmd,*handle,previous,dst,src);
-            vk::Offset3D end(int(extent.width>>(i-1)),int(extent.height>>(i-1)),1);
+            vk::Offset3D end(std::max(1,int(extent.width>>(i-1))),std::max(1,int(extent.height>>(i-1))),1);
             vk::ImageBlit blit({Aspect::eColor,i-1,0,n},{vk::Offset3D{},end},
-                {Aspect::eColor,i,0,n},{vk::Offset3D{},vk::Offset3D(end.x/2,end.y/2,1)});
+                {Aspect::eColor,i,0,n},{vk::Offset3D{},vk::Offset3D(std::max(1,end.x/2),std::max(1,end.y/2),1)});
             cmd.blitImage(*handle,src,*handle,dst,blit,vk::Filter::eLinear);
             transition(cmd,*handle,previous,src,read);
         }

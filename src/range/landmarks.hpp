@@ -3,18 +3,22 @@
 // math.hpp supplies the shared metric bounds and ray tests.
 #pragma once
 #include "math.hpp"
+#include <cstdint>
 #include <map>
 #include <vector>
 
 namespace top::range {
-enum class Form { pine, broad, shrub, rock, house, shed, hangar, tower, container, barracks, hedge, timber };
+enum class Form : std::uint16_t { pine, broad, shrub, rock, house, shed, hangar, tower, container, barracks, hedge, timber };
 struct Landmark {
     Box bounds;
     Form form;
+    std::uint16_t finish; // Optional home and face role, zero keeps ordinary colour.
     unsigned colour;
+    Landmark(Box b,Form f,unsigned rgb,std::uint16_t style=0):bounds(b),form(f),finish(style),colour(rgb) {}
     Vec centre() const { return (bounds.lo+bounds.hi)*.5f; }
     bool solid() const { return form!=Form::shrub && form!=Form::hedge; }
 };
+static_assert(sizeof(Landmark)==32); // Includes every streamed tree.
 struct Landmarks {
     using Cell=std::pair<int,int>;
     std::map<Cell,std::vector<Landmark>> cells;

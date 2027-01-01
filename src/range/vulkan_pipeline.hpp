@@ -2,6 +2,7 @@
 // It uses vulkan_resources.hpp to allocate and upload Vulkan buffers, textures and descriptors.
 #pragma once
 #include "vulkan_resources.hpp"
+#include <deque>
 #include <map>
 
 namespace top::range::gpu {
@@ -15,8 +16,6 @@ struct Pipelines {
     std::map<Pass,vk::UniquePipeline> states;
     vk::UniqueSampler linear,clamp,nearest,compare;
     static constexpr uint32_t draws=320;
-    vk::UniqueDescriptorPool pool;
-    Buffer params;
     uint32_t stride{},index{};
     std::array<uint32_t,3> start{},current{};
     Params previous{};
@@ -43,18 +42,16 @@ struct Pipelines {
         bindings=d.createDescriptorSetLayoutUnique({{},defs});
         vk::PushConstantRange grid(vk::ShaderStageFlagBits::eVertex,0,sizeof(Four));
         layout=d.createPipelineLayoutUnique({{},*bindings,grid});
-        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,3*draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,11*draws)};
-        pool=d.createDescriptorPoolUnique({{},draws,sizes});
         auto alignment=h.physical.getProperties().limits.minUniformBufferOffsetAlignment;
         for(unsigned i=0;i<3;++i) {
             start[i]=stride;
             stride+=uint32_t((paramBytes[i]+alignment-1)/alignment*alignment);
         }
-        params.allocate(h,stride*draws,vk::BufferUsageFlagBits::eUniformBuffer);
+        addPage();
         vk::SamplerCreateInfo info;
         info.magFilter=info.minFilter=vk::Filter::eLinear;
         info.mipmapMode=vk::SamplerMipmapMode::eLinear;
-        info.maxLod=11; // Up to a 2048-square material.
+        info.maxLod=VK_LOD_CLAMP_NONE; // Each image view bounds its own mip chain.
         linear=d.createSamplerUnique(info);
         info.addressModeU=info.addressModeV=info.addressModeW=vk::SamplerAddressMode::eClampToEdge;
         info.maxLod=0;
@@ -145,19 +142,37 @@ struct Pipelines {
         std::array<uint64_t,11> images{};
         std::array<uint32_t,3> offsets{};
         bool linearResolve{};
+        vk::Sampler sheet{};
     };
-    std::array<Slot,draws> slots{};
+    // A mod can need more bindings than a stock frame. Keep the original
+    // first page and reuse overflow pages after the frame fence. Previously
+    // recorded draws keep their original uniform buffer and descriptors.
+    struct Page {
+        vk::UniqueDescriptorPool pool;
+        Buffer params;
+        std::array<Slot,draws> slots{};
+    };
+    std::deque<Page> pages;
+    void addPage() {
+        using T=vk::DescriptorType;
+        auto& page=pages.emplace_back();
+        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,3*draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,11*draws)};
+        page.pool=d.createDescriptorPoolUnique({{},draws,sizes});
+        page.params.allocate(host,stride*draws,vk::BufferUsageFlagBits::eUniformBuffer);
+    }
     void reset() { index=0; }
-    void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,11>& maps) {
-        if(index>=draws) throw std::runtime_error("Range Vulkan draw capacity exceeded");
-        auto& slot=slots[index];
+    void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,11>& maps,vk::Sampler sheet={}) {
+        auto page=index/draws,local=index%draws;
+        if(page==pages.size()) addPage();
+        auto& [pool,params,slots]=pages[page];
+        auto& slot=slots[local];
         uint32_t src=0;
         for(unsigned i=0;i<3;++i) {
             auto data=reinterpret_cast<const Byte*>(&values)+src;
             auto old=reinterpret_cast<Byte*>(&previous)+src;
             auto bytes=paramBytes[i];
-            if(!index || std::memcmp(old,data,bytes)!=0) {
-                current[i]=index*stride+start[i];
+            if(!local || std::memcmp(old,data,bytes)!=0) {
+                current[i]=local*stride+start[i];
                 std::memcpy(old,data,bytes);
                 std::memcpy(static_cast<Byte*>(params.mapped)+current[i],data,bytes);
                 workStats.uniformWrites+=bytes;
@@ -168,10 +183,11 @@ struct Pipelines {
         std::array<uint64_t,11> images;
         for(size_t i=0;i<images.size();++i) images[i]=maps[i]->generation;
         bool linearResolve=values.mode==18 || values.mode==21;
-        if(!slot.set || slot.offsets!=current || images!=slot.images || slot.linearResolve!=linearResolve) {
+        if(!slot.set || slot.offsets!=current || images!=slot.images || slot.linearResolve!=linearResolve || slot.sheet!=sheet) {
             if(!slot.set) slot.set=d.allocateDescriptorSets({*pool,*bindings}).front();
             slot.images=images;
             slot.linearResolve=linearResolve;
+            slot.sheet=sheet;
             auto set=slot.set;
             slot.offsets=current;
             std::array<vk::DescriptorBufferInfo,3> blocks;
@@ -182,7 +198,7 @@ struct Pipelines {
                 writes[binding]={set,binding,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&blocks[i]};
             }
             std::array<vk::DescriptorImageInfo,11> textures;
-            vk::Sampler samplers[]={*compare,*clamp,*nearest,*linear,*linear,*linear,*linear,linearResolve ? *clamp : *nearest,*linear,*linear,*clamp};
+            vk::Sampler samplers[]={*compare,sheet ? sheet : *clamp,*nearest,*linear,*linear,*linear,*linear,linearResolve ? *clamp : *nearest,*linear,*linear,*clamp};
             for(uint32_t i=0;i<textures.size();++i) {
                 textures[i]={samplers[i],*maps[i]->view,read};
                 unsigned binding=i>=9 ? i+3 : i+1;

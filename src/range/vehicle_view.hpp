@@ -12,6 +12,7 @@ namespace top::range {
 struct VehicleVisual {
     std::vector<RigidDraw> parts;
     std::vector<infantry::BodyVertex> deformed;
+    std::vector<ActorSurface> surfaces;
     struct Body {
         const VehicleSpec* spec{};
         VehicleType type{};
@@ -120,11 +121,11 @@ struct UtilityModel {
                 for(auto& leg:wing->legs) hinges.push_back(leg.doorMesh);
                 for(auto& surface:wing->surfaces) hinges.push_back(surface.mesh);
             }
-            model.emplace(resources.vehicle,resources.wheels,hinges);
+            model.emplace(resources.vehicle,resources.wheels,hinges,resources.vehicleAsset);
             return;
         }
         if(!resources.vehicle.empty() && (type==VehicleType::walk || resources.walkable==0))
-            model.emplace(resources.vehicle);
+            model.emplace(resources.vehicle,std::span<const std::string>{},std::span<const std::string_view>{},resources.vehicleAsset);
         constexpr unsigned green=0x585e46,trim=0x303530,rubber=0x202223,steel=0x858779;
         infantry::Model m;
         if(utility.wing && !model) {
@@ -272,22 +273,43 @@ struct UtilityModel {
         m.box({0,.024f,0},{.004f,.055f,.003f},0xdba36a);
         needle.swap(m.part.mesh);
     }
+    static RigidDraw draw(const Mesh& mesh,infantry::Frame pose) { return {&mesh,pose}; }
+    static RigidDraw draw(const RigidAsset::Part& part,infantry::Frame pose) {
+        return {&part.vertices,pose,part.surface.get()};
+    }
     void append(std::vector<infantry::BodyVertex>& out,const Truck& v,bool distant=false,
-                std::vector<RigidDraw>* draws=nullptr) const {
-        auto emit=[&](const Mesh& mesh,infantry::Frame pose) {
-            // Deform the affected shell locally. Shared model vertices stay immutable.
-            if(!distant && pose==v.body.pose && !v.sections.empty() &&
-               std::any_of(v.sections.begin(),v.sections.end(),[](auto& s){return s.dent>0;})) {
-                for(auto& vertex:mesh) {
-                    auto p=vertex.pos;
-                    for(auto& section:v.sections) if(section.dent>0) {
+                std::vector<RigidDraw>* draws=nullptr,std::vector<ActorSurface>* surfaces=nullptr) const {
+        const bool dented=!distant && std::any_of(v.sections.begin(),v.sections.end(),[](auto& s){return s.dent>0;});
+        auto emit=[&](const auto& part,infantry::Frame pose) {
+            auto d=draw(part,pose);
+            const bool deform=dented && pose==v.body.pose;
+            if(!deform && draws) {
+                draws->push_back(d);
+                return;
+            }
+            // OpenGL and dented Vulkan hulls use the same actor stream. Keep
+            // UVs tied to the original vertices as the shell moves or bends.
+            const auto& mesh=*d.mesh;
+            if(d.surface && surfaces) {
+                for(auto run:d.surface->spans)
+                    if(d.surface->asset->materials[run.material].images[0]!=model::none)
+                        surfaces->push_back({unsigned(out.size())+run.first,run.count,d.surface->asset,run.material});
+            }
+            if(!deform && (mesh.empty() || mesh.front().material!=5.25f)) {
+                infantry::appendSection(out,mesh,pose);
+                return;
+            }
+            for(size_t i=0;i<mesh.size();++i) {
+                const auto& vertex=mesh[i];
+                auto p=vertex.pos;
+                if(deform) {
+                    for(const auto& section:v.sections) if(section.dent>0) {
                         float weight=saturate(1-infantry::length(p-section.mark)/.45f);
                         if(weight>0) p=p-infantry::unit(section.mark)*(weight*section.dent);
                     }
-                    out.push_back({pose.point(p),vertex.colour,vertex.material,vertex.pos});
                 }
-            } else if(draws) draws->push_back({&mesh,pose});
-            else infantry::appendSection(out,mesh,pose);
+                out.push_back({pose.point(p),vertex.colour,vertex.material,d.pattern(i)});
+            }
         };
         auto f=v.body.pose;
         if(model && !model->suspension.empty()) {

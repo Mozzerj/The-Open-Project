@@ -116,6 +116,7 @@ int main() {
     plain.vehicle.clear();
     config->radii={.355f,.355f,.232f};
     config->shell={{{0,0,0},{1,1,2},0}};
+    config->modules=int(config->shell.size());
     UtilityModel boxes(car.type,plain,config.get());
     for(float travel:{0.f,.5f,1.f}) {
         car.flight.retraction=travel;

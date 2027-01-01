@@ -62,6 +62,9 @@ int main() try {
     )",{}});
     auto definition=scene.spec;
     definition.mission=mission;
+    // The uncrewed scene has no actor assignments. Use the replacement
+    // mission's compiled perception plan when its drivers start ticking.
+    definition.art.perception=mission->paths.perception;
     backdrop::Scene crew(std::move(definition));
     BindingScope crewScope(crew.pin);
     auto& live=*crew.state;

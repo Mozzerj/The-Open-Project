@@ -1,6 +1,7 @@
 // The client and lighting tests prepare visible meshes, lighting and overlays here.
 // The chosen OpenGL or Vulkan backend draws the same frame description.
 #pragma once
+#include "model_colour.hpp"
 #ifdef TOP_VULKAN
 #include "vulkan_renderer.hpp"
 #else
@@ -36,6 +37,7 @@ class Presentation {
     Objects lastObjects;
     SoilView soilView;
     std::vector<RigidDraw> rigid;
+    std::vector<ActorSurface> actorSurfaces;
     unsigned modelVersion{};
     uint64_t rigidRevision{};
     std::optional<VehicleVisual> lastVehicle;
@@ -68,10 +70,17 @@ class Presentation {
                     auto point=v.position;
                     Vec pos{},colour{m.colour[0],m.colour[1],m.colour[2]};
                     if(image) {
-                        auto texel=[](float u,unsigned size){return std::min(unsigned((u-std::floor(u))*size),size-1);};
-                        auto offset=4*(texel(v.uv[1],image->height)*image->width+texel(v.uv[0],image->width));
+                        auto texel=[](float u,unsigned size,model::Wrap mode){
+                            if(mode==model::Wrap::clamp) u=std::clamp(u,0.f,1.f);
+                            else if(mode==model::Wrap::mirror) u=1-std::abs(std::abs(std::fmod(u,2.f))-1);
+                            else u-=std::floor(u);
+                            return std::min(unsigned(u*size),size-1);
+                        };
+                        auto offset=4*(texel(v.uv[1],image->height,m.sampler.t)*image->width+
+                                       texel(v.uv[0],image->width,m.sampler.s));
                         auto* c=image->rgba.data()+offset;
-                        colour={colour.x*c[0]/255,colour.y*c[1]/255,colour.z*c[2]/255};
+                        colour={colour.x*modelLinear(c[0]/255.f),colour.y*modelLinear(c[1]/255.f),
+                                colour.z*modelLinear(c[2]/255.f)};
                     }
                     if(p.influences.empty()) pos=model::point(asset.nodes[p.node].world,point);
                     else for(unsigned j=0;j<4;++j) {
@@ -81,7 +90,7 @@ class Presentation {
                         auto dot=[&](const model::Q& r){return r[0]*point.x+r[1]*point.y+r[2]*point.z+r[3];};
                         pos=pos+Vec{dot(mat[0]),dot(mat[1]),dot(mat[2])}*(influence.weight[j]/65535.f);
                     }
-                    portrait.push_back({pos,colour,0,point});
+                    portrait.push_back({pos,{modelSrgb(colour.x),modelSrgb(colour.y),modelSrgb(colour.z)},0,point});
                 }
                 for(auto index:p.indices) portrait.push_back(portrait[start+index]);
                 portrait.erase(portrait.begin()+start,portrait.begin()+start+p.vertices.size());
@@ -187,7 +196,8 @@ public:
             moved|=cable || cache.body.anchor>=0 || !cache.deformed.empty();
             cache.parts.clear();
             cache.deformed.clear();
-            model.append(cache.deformed,car,useDistantModel,&cache.parts);
+            cache.surfaces.clear();
+            model.append(cache.deformed,car,useDistantModel,&cache.parts,&cache.surfaces);
             moved|=!cache.deformed.empty();
 #else
             (void)cable;
@@ -230,13 +240,21 @@ public:
                 for(auto& o:objects) models.push_back(objectModel(o));
             }
             for(std::size_t i=0;i<objects.size();++i) infantry::appendSection(actors,models[i],objects[i].frame());
+            actorSurfaces.clear();
 #ifdef TOP_VULKAN
-            auto append=[&](const VehicleVisual& v){actors.insert(actors.end(),v.deformed.begin(),v.deformed.end());};
+            auto append=[&](const VehicleVisual& v){
+                for(auto span:v.surfaces) {
+                    span.first+=unsigned(actors.size());
+                    actorSurfaces.push_back(span);
+                }
+                actors.insert(actors.end(),v.deformed.begin(),v.deformed.end());
+            };
             if(lastVehicle) append(*lastVehicle);
             for(auto& v:previousExtras) append(v);
 #else
-            if(vehicle) vehicleModel->append(actors,*vehicle,distant);
-            for(size_t i=0;i<extras.size();++i) extraModels.at(i).append(actors,extras[i],previousExtras[i].body.distant);
+            if(vehicle) vehicleModel->append(actors,*vehicle,distant,nullptr,&actorSurfaces);
+            for(size_t i=0;i<extras.size();++i)
+                extraModels.at(i).append(actors,extras[i],previousExtras[i].body.distant,nullptr,&actorSurfaces);
 #endif
             // Draw a light ribbon for slack. The solver only needs the two ends.
             auto cable=[&](const Truck& car) {
@@ -360,7 +378,7 @@ public:
                        Vertices(actors),local,revision,lower,
                        particles,lighting,lamps,rigid,soilView.sections,modelVersion,scenery,landscape ? landscape->waiting() : 0,
                        landscape ? &landscape->understory() : nullptr,soil,
-                       landscape ? landscape->coverRevision() : 0,rigidRevision,contacts.tick,characters},width,height);
+                       landscape ? landscape->coverRevision() : 0,rigidRevision,contacts.tick,characters,actorSurfaces},width,height);
     }
     void prompt(const Player& player,infantry::BodyView actors,const Inventory& kit,
                 const InteractionFocus& focus,const Selector& selector,const Care& care) {
