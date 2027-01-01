@@ -46,6 +46,19 @@ No separate menu implementations of simulation, terrain, scripting or
 lighting. Keep the menu host limited to presentation, live local mission lifetime and
 presentation controls. Target 60 FPS without recording or replay caches. Never connect a background to a session, save or network endpoint.
 
+## Permanent graphics rules
+
+1. Follow [Master Design §§2 and 11](docs/MASTER_DESIGN.md). Aim for the readability and economy of 2010–2012 games. Battlefield V is the upper visual reference. Use original or suitably licensed assets.
+2. Spend effort on lighting, stable shadows and materials before extra geometry. Preserve proportions, silhouettes, openings and physical contacts.
+3. Use real material textures at consistent physical scales. Support tileable surfaces, shared presets and optional detail maps.
+4. Render gameplay at native resolution. Benchmark at native 1920 × 1080 and disclose any scaling.
+5. Keep exposure and quality under explicit control. Never adapt resolution or quality to frame time. Fixed, view-dependent LOD still applies.
+6. The baseline must work without ray tracing or expensive real-time global illumination.
+7. Bake and cache stable work wherever safe. Invalidate affected data when inputs change and measure the total cost.
+8. Preserve gameplay visibility, concealment, sensor limits and simulation accuracy across presets, views, hardware and distances.
+9. Expose graphical features through the same public data and tools for stock and mod content. Use the shared renderer for gameplay and live menus.
+10. Verify changes in matched views and in motion. Report frame times, spikes, memory, workloads and hardware. Keep targets separate from verified results.
+
 ## GPU residency
 
 Keep reusable resources resident within measured budgets. Upload only new or changed information where practical. Reconstruct predictable data when it reduces measured total cost. Distinguish CPU writes, device copies, GPU reads and waits. Preserve identical content paths for stock and mod packages and keep authoritative simulation independent of rendering hardware.

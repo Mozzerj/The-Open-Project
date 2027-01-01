@@ -1,4 +1,11 @@
-# Development handover · 31 December 2026
+# Development handover · 1 January 2027
+
+**[GR01 · Rendering audit](architecture/GR01.md)** · The [graphics rules](../AGENTS.md#permanent-graphics-rules),
+[design targets](MASTER_DESIGN.md#2-performance-and-scale) and [sequence](ROADMAP.md#graphics)
+are recorded. Engine, shaders, tests and packages remain at the ME03 baseline.
+Discuss the scope before implementation. Prioritise equivalent benchmark inputs
+and accurate draw timings. Check imported texture coordinates and lighting
+before retuning Kuusela. Keep Windows qualification open.
 
 **[ME03 · Kuusela village](results/me03.md)** · Use bothnia 17 with
 the matching NightSignals example, client and server. In Creator copy

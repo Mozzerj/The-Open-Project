@@ -1,5 +1,9 @@
 # Performance history
 
+**1 January 2027** · [GR01](architecture/GR01.md) traces the live renderer,
+benchmark differences and outstanding checks. See [§2](MASTER_DESIGN.md#2-performance-and-scale)
+for the 60, 100 and 120 FPS targets. No new hardware qualification.
+
 **30 December review** · The [benchmark audit](architecture/REVIEW_2026_12_30.md#4-performance-evidence)
 found missing live contact inputs in benchmark renders and overlapping GPU pass labels.
 Keep historical timings as measurements of their recorded routes. Repeat matched gameplay

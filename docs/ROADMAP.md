@@ -10,6 +10,28 @@ Phase 15 · 26 December 2026 · Planning complete. M01–M04 closed by the owner
 
 The [master](MASTER_DESIGN.md) defines the intended game. This document sets the order of delivery and the evidence required to move on. The owner accepted the Phase 14 recommendations. The audited implementation is the starting point. No milestone earns a pass from an empty file, a design decision or a historical benchmark.
 
+## Graphics
+
+Work towards M10 under [§§2 and 11](MASTER_DESIGN.md). Retain Meridia
+as the Windows comparison and Kuusela as the first close-range art check.
+Use additional scenes to expose particular defects. The audit records
+the baseline. Each change still needs discussion before implementation.
+
+| Order | Focus |
+| --- | --- |
+| [GR01](architecture/GR01.md) | Audit the full rendering path and establish trustworthy measurements. Review complete, changes pending discussion. |
+| GR02 | Shared material and texture handling |
+| GR03 | Lighting, exposure and colour |
+| GR04 | Stable shadows, contact shading and indirect light |
+| GR05 | Terrain materials and transitions |
+| GR06 | Vegetation and foliage lighting |
+| GR07 | Buildings and settlement surfaces |
+| GR08 | Water, wet ground and reflections |
+| GR09 | Atmosphere, clouds and weather |
+| GR10 | Characters, vehicles and equipment |
+| GR11 | Edge smoothing and final image processing |
+| GR12 | Visual and performance qualification on target hardware |
+
 ## Flight Test
 
 The [fixed-wing series](architecture/FW01.md) sits under M08. The

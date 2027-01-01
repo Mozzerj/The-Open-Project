@@ -22,6 +22,7 @@ The latest owner decisions and the master specification govern the product. Appl
 | How can aircraft, a moving passenger and a distant collapse share one space? | [World, streaming and physics](WORLD.md) |
 | Who owns a hit, a casualty, a seat, a vehicle and an AI decision? | [Simulation domains](SIMULATION.md) |
 | What belongs to gameplay, animation, effects, rendering and sound? | [Presentation and effects](PRESENTATION.md) |
+| What actually renders today and how reliable are the timings? | [GR01 pipeline audit](GR01.md) |
 | How does a client join, recover a character or resume a campaign? | [Sessions, networking and saves](SESSION.md) |
 | How do base content, edited missions and mods use the same API? | [Content, tools and permissions](AUTHORING.md) |
 | Which existing code can stay, what should move and how do we prove it? | [Migration and validation](VALIDATION.md) |

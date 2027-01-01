@@ -78,6 +78,20 @@ These scenarios set no hard population or map limits. Aim for infantry views of 
 
 Profile CPU, GPU, memory, storage and scripts under equivalent loads on clients, hosts and headless servers. Record frame and tick times at p50, p95 and p99, worst consecutive misses, simulation backlog, RAM, VRAM, I/O and completed work. Check cold and warm runs, heavy mods and long sessions. The current 100 Hz simulation is an implementation choice. Final pass thresholds beyond the targets above remain open.
 
+### Graphics targets · 1 January 2027
+
+The additional targets below use native 1920 × 1080. Keep the minimum
+and recommended workload targets above. Record graphics preset and
+simulation workload separately. The new targets still need matched
+hardware tests. A preset name alone establishes no AI or player count.
+
+| Hardware | Graphics setting | Target FPS | Time per frame |
+| --- | --- | ---: | ---: |
+| Ryzen AI 7 350, Radeon 860M | Low | 60 | 16.67 ms |
+| Ryzen 7 2700X, RTX 3060 Ti | Standard | 120 | 8.33 ms |
+| Ryzen 7 2700X, RTX 3060 Ti | High | 100 | 10.00 ms |
+| Ryzen 7 2700X, RTX 3060 Ti | Maximum | 60 or more | 16.67 ms or less |
+
 ### M02 memory and recovery decisions
 
 Aim provisionally for 4 GiB resident memory across the player and local authority on the minimum Standard workload. Track GPU memory separately. Measure on the 8 GiB machine before enforcing subsystem budgets. Keep this a development target without hard limits on populations, assets or mission size.
@@ -640,6 +654,27 @@ See the [network review](architecture/NETWORK_REVIEW.md) for current trusted-LAN
 ## 11. Graphics, animation and audio
 
 ### 11.1 Art direction and lighting
+
+See the [GR01 pipeline audit](architecture/GR01.md) for the implementation
+baseline and proposed checks. The graphics sequence is in the
+[roadmap](ROADMAP.md#graphics).
+
+**Graphics direction · 1 January 2027.** Use the simple forms and clear
+materials of games from around 2010–2012. Battlefield V is the ceiling
+for visual ambition. Use Arma 3 as a reference for character and vehicle
+detail, Half-Life 2 for economical buildings, Battlefield 3 for terrain,
+Far Cry 3 for vegetation, Battlefield V for lighting and weather, and
+Bad Company 2 for readable destruction. These are visual references only.
+Use original or licensed work and preserve the functional placeholder rule.
+
+Choose lighting and material quality before polygon count. Author real
+textures at consistent physical scale and make every feature available
+through the public package tools. Keep native output, fixed quality and
+stable exposure. Never adapt resolution or settings to frame time.
+Distance and projected size may select detail under a fixed policy.
+Keep costly real-time global illumination and ray tracing optional.
+Precompute and reuse stable work wherever safe. A cheaper image must
+preserve visibility, cover, sensor restrictions and simulation outcomes.
 
 Aim between stylised low-poly and full realistic modelling. Use natural proportions, recognisable silhouettes, convincing materials and restrained textures. Keep models feasible for small teams and individual modders. Provide reusable material presets, shared components and optional detail maps. Preserve model-free authoring under §4.2.
 
