@@ -17,6 +17,7 @@
 namespace top::range {
 // A world and its streaming jobs pin the same immutable resource selection.
 struct Track;
+struct Climate;
 struct SessionAssets {
     ai::Plan perception;
     std::shared_ptr<const Track> track;
@@ -105,6 +106,8 @@ struct SessionAssets {
         std::vector<Finger> fingers;
         float palm{};
     } skeleton;
+    // Shared only by calendar missions that opt out of simulated weather.
+    std::shared_ptr<const Climate> skyOnly;
 };
 inline const SessionAssets& assets() {
     static const SessionAssets fixture{};

@@ -1,16 +1,16 @@
 # Open Project follow-ups
 
-## GR03 · Findings for discussion
+## GR03 · Lighting follow-up
 
-- [ ] Resolve the [weather-disabled load failure](architecture/GR03.md#cross-system-findings)
-  on calendar-based maps. Agree on clock and moon behaviour while weather
-  is disabled. Keep malformed lunar data checks and verify Creator
-  provider overrides against play.
+- [x] Preserve the calendar with simulated weather disabled and copy
+  explicit weather and volume choices into Creator previews. See the
+  [lighting results](results/gr03.md).
 - [ ] Review seasonal daylight and local cover for AI visibility separately
   from player exposure. Decide whether rescue site weights intentionally
   use fixed hours. Keep gameplay changes out of the visual comparison.
-- [ ] Verify legacy shed light ownership and flare shadow takeover using
-  the same map, clock and lights across gameplay, optics and backgrounds.
+- [ ] Check a dense night scene with overlapping lamps and debris on
+  Windows at the next scheduled hardware run. Review the temporary lack
+  of lunar shadows during flare takeover in GR04.
 
 ## GR02 · Material follow-up
 

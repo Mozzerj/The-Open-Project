@@ -665,6 +665,16 @@ baseline and the [GR01 results](results/gr01.md) for presentation behaviour.
 The graphics sequence is in the
 [roadmap](ROADMAP.md#graphics).
 
+**Lighting and colour · GR03.** Use neutral daylight, cooler open shade
+and the natural warmth of a low sun. Keep a fixed authored exposure
+across weather boundaries. An explicit camera sequence can animate it.
+Use the same continuous observer sample for the visible weather front,
+atmospheric extinction and moonlight. Cloud cover softens direct light
+and shifts the balance towards diffuse skylight. Count each cloud shadow
+once. Local lamps keep their own intensity. Disabling weather keeps the
+mission calendar, day length, sun and moon. Test changes to AI vision
+separately from display changes. See [lighting results](results/gr03.md).
+
 **Shared materials.** Stock and mod authors use the same colour,
 sampler and surface definitions. Treat glTF colour factors as linear.
 Decode colour textures once, keep masks and data channels separate

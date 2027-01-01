@@ -884,7 +884,26 @@ Use a separate stream per purpose and persistent subject, for example `mission.r
 
 ### Session weather selection
 
-Without an override the mission uses its environment as before. Set `provider.weather` to `disabled` for static conditions with zero wind and no wetness adjustment. To select a different environment use its qualified ID. The selected environment supplies its light settings too. It must include the usual wind, exposure and sun azimuth fields. A seasonal environment also needs a valid calendar date.
+Without an override the mission uses its environment. To select another
+environment use its qualified ID. The selected environment supplies the
+wind, exposure and sun azimuth. A seasonal environment needs a valid
+calendar date.
+
+With `provider.weather` set to `disabled`, the mission keeps its clock,
+date, seasonal daylight, moon and authored overcast. Wind, front simulation,
+snowfall and the weather water grid are off. There is no wetness adjustment
+or inherited volume. An explicit `provider.volumetrics` remains independent.
+Weather extensions require an active seasonal provider. A mission that
+requires offline weather progression still needs simulated weather.
+
+Use `exposure` for fixed camera gain. Set `overcast` from 0 to 1 for the
+simple cloud deck. During the day a moving front can increase the cover
+above this value. The deck softens the sun and fills open shade. A volumetric
+cloud field projects its own shadow instead. Set `storm_visibility_m` for
+changes in atmospheric extinction. Lamps and the HUD keep their own levels.
+Creator copies direct weather and volume selections, weather extensions
+and their declared package versions from the map's Free Roam definition
+into the local preview. Install referenced packages before launching.
 
 These entries belong in a package's definitions object. The example uses package ID `trial` with a dependency on `core` version `1`.
 

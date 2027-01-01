@@ -40,7 +40,7 @@ smooth out vec3 terrainNormal;
 // Skin draws bind the current frame's three affine rows per joint in
 // the unused opaque-depth slot. The regular surface stride stays unchanged.
 uniform sampler2D opaqueDepth;
-uniform bool gridRange;
+uniform bool shedLamps;
 uniform bool woodland;
 uniform vec3 airProfile;
 uniform vec3 eye;
@@ -230,6 +230,7 @@ void main(){
                     colour=velocity*(.21+.85*smoothstep(-.14,.26,sun.y));
                     kind=14;
                 }
+                surfaceDetail.xyz=p;
                 vec3 d=p-eye;
                 local=vec3(dot(d,rightDir),dot(d,up),dot(d,forwardDir));
             } else
@@ -538,7 +539,7 @@ uniform sampler2DArray treeMaps;
 out vec4 outputColour;
 uniform vec3 sun;
 uniform vec4 maps[2];
-uniform bool gridRange;
+uniform bool shedLamps;
 uniform bool woodland;
 uniform vec3 airProfile;
 uniform float sceneExposure;
@@ -552,7 +553,7 @@ uniform float rutFill;
 uniform float grainStrength;
 uniform vec4 canopySky[32];
 uniform vec4 volumeData[4];
-uniform float overcast;
+uniform vec4 daylight;
 uniform vec4 lunar;
 uniform vec4 phaseSun;
 uniform vec3 waves;
@@ -586,12 +587,8 @@ float noise(vec2 p){
     return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),
                mix(hash(a+vec2(0,1)),hash(a+vec2(1,1)),f.x),f.y);
 }
-// Single-scattering approximation. Longer optical paths at low solar
-// elevation attenuate blue more strongly than red.
-vec3 sunlight(){
-    return vec3(1.22,1.20,1.18)*exp(-vec3(.066,.12,.20)/max(.033,sun.y))
-           *smoothstep(0.,.055,sun.y);
-}
+// Shared linear irradiance and simple cloud cover from Lighting.
+vec3 sunlight(){return daylight.rgb;}
 vec3 keyDirection(){return lunar.w>0. ? lunar.xyz : sun;}
 vec3 keyLight(){return lunar.w>0. ? vec3(.052,.061,.081)*lunar.w : sunlight();}
 float skyGain(){return smoothstep(-.24,-.08,sun.y);}
@@ -620,22 +617,28 @@ vec3 sky(vec3 r){
         clearSky+=vec3(.86,.9,1.)*phaseSun.w*(1.-smoothstep(.8,1.2,rr))
                   *smoothstep(-.05,.05,dot(normal,phaseSun.xyz));
     }
-    if(volumeData[3].w>0. || overcast<=0. || sun.y<=-.03) return clearSky;
+    if(daylight.w<=0. || sun.y<=-.03) return clearSky;
     // World-direction cloud deck. Fade octaves near the horizon to avoid shimmer.
     vec2 q=3.5*r.xz/max(.065,r.y+.12);
     float cloud=.54*noise(q)+.27*noise(q*2.03)+.13*noise(q*4.1)+.06*noise(q*8.2);
     float low=exp(-abs(r.y)*7.);
     vec3 layer=mix(vec3(.17,.21,.285)*(.12+2.2*cloud*cloud),horizon(),low);
     layer+=vec3(.48,.25,.11)*pow(max(0.,mu),16.)*low*(1.4-cloud);
-    return mix(clearSky,layer,overcast*smoothstep(-.05,.04,r.y)*smoothstep(-.03,.11,sun.y));
+    return mix(clearSky,layer,daylight.w*smoothstep(-.05,.04,r.y)*smoothstep(-.03,.11,sun.y));
 }
 // Broad hemispherical irradiance, including approximate diffuse ground return.
 vec3 indirect(vec3 n){
     // Open sky illuminates the top hemisphere. Vertical faces also
     // see bright sky near the horizon, even on the shaded side.
-    vec3 upper=.52*horizon()+.48*zenith();
+    vec3 rim=horizon();
+    vec3 upper=.52*rim+.48*zenith();
+    // A cloud deck scatters light from the whole sky into open shade.
+    // Keep the clear sky and the lunar response intact.
+    float diffuse=daylight.w*smoothstep(-.03,.11,sun.y);
+    upper=mix(upper,rim*vec3(.88,.86,.83),diffuse);
+    rim=mix(rim,upper,diffuse*.45);
     vec3 lower=(upper+keyLight()*max(0.,keyDirection().y))*vec3(.28,.25,.22);
-    vec3 side=.5*lower+.5*horizon();
+    vec3 side=.5*lower+.5*rim;
     return mix(side,n.y>0. ? upper : lower,abs(n.y));
 }
 uniform vec3 nightCaster;
@@ -685,11 +688,11 @@ vec3 aerial(vec3 world,vec3 colourIn,float dist){
     fog*=dy<.001 ? 1.-.5*dy : (1.-exp(-dy))/dy;
     float density=mix(fog,1.,airProfile.y);
     float airDensity=airProfile.x;
-    density*=mix(1.,mix(.13,1.13,smoothstep(0.,79.,dist)),overcast);
+    density*=mix(1.,mix(.13,1.13,smoothstep(0.,79.,dist)),daylight.w);
     float transmission=exp(-(airDensity>0. ? airDensity : (woodland ? .010 : .0026))*dist*density);
-    float scatter=.026*(1.-.93*overcast)*phase(clamp(dot(ray,sun),-1.,1.));
+    float scatter=.026*(1.-.93*daylight.w)*phase(clamp(dot(ray,sun),-1.,1.));
     vec3 air=horizon()+sunlight()*scatter;
-    if(overcast<.98 && sun.y>0. && sun.y<.35 && dist>1.){
+    if(daylight.w<.98 && sun.y>0. && sun.y<.35 && dist>1.){
         float stepLength=min(96.,dist)/8.;
         float shade=0.;
         for(int i=0;i<8;i++){
@@ -1114,14 +1117,31 @@ void main(){
     if(mode==6){
         if(lens.z>0. && length(gl_FragCoord.xy-lens.xy)>lens.z) discard;
         vec2 uv=passCoord.xy;
-        if(kind==15){ outputColour=vec4(colour,1.); return; }
+        // Flashes, sparks and tracers emit light. Other particles need an incident source.
+        float gain=kind==5 || kind==6 || kind==11 ? 1. : skyGain()+.22*lunar.w;
+        if(gain<1.){
+            vec3 world=surfaceDetail.xyz;
+            for(int i=0;i<lightCount;++i){
+                vec3 d=ignition[i].xyz-world;
+                float d2=dot(d,d);
+                float edge=max(0.,1.-d2*lightTint[i].w);
+                gain+=ignition[i].w*edge*edge/(1.+.115*d2);
+            }
+            for(int i=0;i<lampCount;++i){
+                vec4 left=lampData[3*i],right=lampData[3*i+1],axis=lampData[3*i+2];
+                vec3 d=world-.5*(left.xyz+right.xyz);
+                gain+=left.w*smoothstep(right.w,axis.w,dot(d,axis.xyz)*inversesqrt(.001+dot(d,d)))/(9.+dot(d,d));
+            }
+        }
+        gain=min(1.,gain);
+        if(kind==15){ outputColour=vec4(colour*gain,1.); return; }
         if(kind==13 || kind==14){
             float r=length(uv);
             if(kind==13){
                 r+=.085*sin(uv.x*13.+uv.y*7.)*sin(uv.y*17.);
-                outputColour=vec4(mix(vec3(.013),colour*.46,smoothstep(.36,.68,r)),
+                outputColour=vec4(gain*mix(vec3(.013),colour*.46,smoothstep(.36,.68,r)),
                                   passCoord.z*(1.-smoothstep(.58,1.,r)));
-            } else outputColour=vec4(colour,passCoord.z*(1.-smoothstep(.04,1.,r)));
+            } else outputColour=vec4(colour*gain,passCoord.z*(1.-smoothstep(.04,1.,r)));
             return;
         }
         if(kind==11 || kind==12){
@@ -1130,7 +1150,7 @@ void main(){
             float d=length(vec2(uv.x,max(0.,abs(uv.y)-particleInfo.x)));
             if(d>=particleInfo.y) discard;
             if(kind==12){
-                outputColour=vec4(mix(vec3(.17),colour,.18),passCoord.z*(1.-smoothstep(.04,1.,d)));
+                outputColour=vec4(gain*mix(vec3(.17),colour,.18),passCoord.z*(1.-smoothstep(.04,1.,d)));
                 return;
             }
             float core=1.-smoothstep(.12,1.,d);
@@ -1143,26 +1163,13 @@ void main(){
         if(r>1.) discard;
         if(kind==9 || kind==10){
             float a=(1.-smoothstep(.16,1.,r))*passCoord.z;
-            vec3 world=surfaceDetail.xyz;
-            float gain=skyGain()+.22*lunar.w;
-            if(gain<1.){
-                for(int i=0;i<lightCount;++i){
-                    vec3 d=ignition[i].xyz-world;
-                    gain+=ignition[i].w/(1.+.115*dot(d,d));
-                }
-                for(int i=0;i<lampCount;++i){
-                    vec4 left=lampData[3*i],right=lampData[3*i+1],axis=lampData[3*i+2];
-                    vec3 d=world-.5*(left.xyz+right.xyz);
-                    gain+=left.w*smoothstep(right.w,axis.w,dot(d,axis.xyz)*inversesqrt(.001+dot(d,d)))/(9.+dot(d,d));
-                }
-            }
-            outputColour=vec4((kind==9 ? vec3(.91,.95,1.) : vec3(.24,.275,.30))*min(1.,gain),a);
+            outputColour=vec4((kind==9 ? vec3(.91,.95,1.) : vec3(.24,.275,.30))*gain,a);
             return;
         }
         float age=particleInfo.x;
         if(kind==4 || kind==6 || kind==7){
             vec3 tint=kind==6 ? mix(vec3(1.,.85,.54),vec3(.79,.32,.075),age*4.) : vec3(.19,.155,.114);
-            outputColour=vec4(tint,passCoord.z*(1.-smoothstep(.49,1.,r)));
+            outputColour=vec4(tint*gain,passCoord.z*(1.-smoothstep(.49,1.,r)));
             return;
         }
         if(particleInfo.y>.5){
@@ -1185,7 +1192,7 @@ void main(){
                 tint=mix(vec3(.28,.18,.10),vec3(1.,.67,.27),smoothstep(.12,.51,hot));
                 tint=mix(tint,vec3(1.,.99,.91),smoothstep(.52,.91,hot));
             } else {
-                tint=mix(vec3(.105,.082,.062),vec3(.54,.45,.345),light);
+                tint=gain*mix(vec3(.105,.082,.062),vec3(.54,.45,.345),light);
                 tint+=vec3(.84,.49,.21)*exp(-age*25.);
             }
             outputColour=vec4(tint,passCoord.z*density*fade);
@@ -1197,7 +1204,7 @@ void main(){
         float density=smoothstep(.025,.78,1.-r+(n-.53)*1.38)*(1.-smoothstep(.76,1.,r));
         float lit=clamp(.42+.36*uv.y-.19*uv.x+.84*(n-.5)+.18*colour.z,0.,1.);
         vec3 tint=mix(vec3(.33,.27,.20),vec3(.87,.80,.66),lit);
-        outputColour=vec4(tint,passCoord.z*density);
+        outputColour=vec4(tint*gain,passCoord.z*density);
         return;
     }
     if(mode==7){
@@ -1872,7 +1879,9 @@ void main(){
     // A transmitting leaf receives light on its back. Use that face for
     // the shadow slope and incidence, retaining a single visibility test.
     bool backlit=transmission>0.;
-    float lit=nightCaster.y>0. ? 0. : visibility(world,backlit ? -n : n,backlit ? -nd : nd);
+    // A flare owns the shadow maps temporarily. Keep the moon shining
+    // outside its footprint, as in the atmospheric lighting pass.
+    float lit=nightCaster.y>0. ? 1. : visibility(world,backlit ? -n : n,backlit ? -nd : nd);
     if(lit>0. && volumeData[0].w>0.) lit*=cloudShadow(world);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);
@@ -1896,7 +1905,7 @@ void main(){
 
     // Approximate spill from the six overhead fixtures in each shed.
     vec3 local=world-(world.x<0. ? vec3(-14.,0.,-12.) : vec3(19.,0.,-9.));
-    if(!gridRange && !woodland && abs(local.x)<6.4 && abs(local.z)<6. && world.y<5.){
+    if(shedLamps && abs(local.x)<6.4 && abs(local.z)<6. && world.y<5.){
         vec3 lamp=vec3(sign(local.x)*3.1,4.78,round(local.z/4.)*4.)-local;
         float falloff=max(0.,dot(n,lamp))*inversesqrt(.01+dot(lamp,lamp));
         if(abs(local.z+4.)<1.8 && world.y<2.5) falloff*=.15;
@@ -1953,7 +1962,7 @@ void main(){
             vec3 rim=horizon();
             vec3 deck=mix(vec3(.17,.21,.285)*(.12+2.2*cloud*cloud),rim,low);
             deck+=vec3(.48,.25,.11)*glow*low*(1.4-cloud);
-            float cloudCover=overcast*smoothstep(-.03,.11,sun.y);
+            float cloudCover=daylight.w*smoothstep(-.03,.11,sun.y);
             reflected=deck;
             if(cloudCover<1.){
                 vec3 air=mix(zenith()*(.75+.75*mu*mu),rim,haze);

@@ -23,7 +23,7 @@ The latest owner decisions and the master specification govern the product. Appl
 | Who owns a hit, a casualty, a seat, a vehicle and an AI decision? | [Simulation domains](SIMULATION.md) |
 | What belongs to gameplay, animation, effects, rendering and sound? | [Presentation and effects](PRESENTATION.md) |
 | How should material filtering and texture costs be handled? | [GR02 review](GR02.md) and [results](../results/gr02.md) |
-| Why can weather change the brightness of a whole frame? | [GR03 lighting review and Kuusela measurements](GR03.md) |
+| How do clouds, exposure and local lights interact? | [GR03 lighting review](GR03.md) and [Kuusela results](../results/gr03.md) |
 | What actually renders today and how reliable are the timings? | [GR01 pipeline audit](GR01.md) and [corrections](../results/gr01.md) |
 | How does a client join, recover a character or resume a campaign? | [Sessions, networking and saves](SESSION.md) |
 | How do base content, edited missions and mods use the same API? | [Content, tools and permissions](AUTHORING.md) |

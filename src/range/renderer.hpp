@@ -521,8 +521,7 @@ public:
             throw std::runtime_error(std::string("Shader link: ")+log);
         }
         UseProgram(program);
-        Uniform1i(GetUniformLocation(program,"gridRange"),std::any_of(mesh.begin(),mesh.end(),
-            [](const Vertex& v){ return v.material==16 || v.material==19; }));
+        Uniform1i(GetUniformLocation(program,"shedLamps"),hasShedLamps(mesh));
         Uniform1i(GetUniformLocation(program,"woodland"),plants!=nullptr);
         lowReady=GetUniformLocation(program,"lowReady");
         muzzleDepth=GetUniformLocation(program,"muzzleDepth");
@@ -790,7 +789,6 @@ public:
             BufferData(0x8892,bytes,data,0x88E0);
         });
         Vec sun=frame.lighting.caster();
-        Uniform1f(GetUniformLocation(program,"overcast"),assets().overcast);
         Uniform1f(GetUniformLocation(program,"sceneExposure"),frame.lighting.exposure);
         auto waves=frame.lighting.waves;
         Uniform3f(GetUniformLocation(program,"waves"),waves.x,waves.y,waves.z);
@@ -872,6 +870,8 @@ public:
         auto flare=frame.lighting.nightCaster;
         Uniform3f(GetUniformLocation(program,"nightCaster"),flare.x,flare.y,flare.z);
         sun=frame.lighting.sunlight();
+        auto daylight=frame.lighting.daylight(sun.y);
+        Uniform4fv(GetUniformLocation(program,"daylight"),1,daylight.data());
         Uniform3f(GetUniformLocation(program,"sun"),sun.x,sun.y,sun.z);
         BindTexture(layers,shadow);
         beginScene(width,height);

@@ -47,6 +47,11 @@ struct RenderStats {
     void batch(int count,int instances=1) { ++calls; triangles+=uint64_t(count/3)*instances; }
 };
 struct SurfaceData {
+    // Only the legacy shed mesh carries the ceiling fixture material.
+    // A floor or a mod map without those fixtures must stay unlit.
+    static bool hasShedLamps(const Mesh& mesh) {
+        return std::any_of(mesh.begin(),mesh.end(),[](const Vertex& v){return v.material==7;});
+    }
     // Only static, unoccluded sky rays can reuse alternate half-resolution
     // samples. Each renderer owns its own history, never a previous optic.
     struct SkyHistory {

@@ -197,6 +197,40 @@ class Workspace(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.host.prepare_view(self.project, pin, 0)
 
+    def test_preview_weather_selection_and_dependencies(self):
+        out = self.host.output(self.project)
+        (out / "Map").mkdir(parents=True)
+        (out / "stamp").write_text('{"focus":[0,-10240],"half":16384}')
+        package = json.loads((self.project / "package.json").read_bytes())
+        package["requires"].update(climate="^2", old="1", unrelated="1")
+        package["optional"] = {"mist": ">=3", "fronts": "2", "spare": "1"}
+        scene = package["definitions"]["explore"]
+        scene.update({"environment": "old.coast", "provider.weather": "disabled",
+                      "provider.volumetrics": "disabled", "provider.medical": "unrelated.kit"})
+
+        def preview():
+            (out / "Map/package.json").write_text(json.dumps(package))
+            self.host.prepare_view(self.project, [8, 7], 0)
+            return json.loads((out / "View/package.json").read_bytes())
+
+        view = preview()
+        mission = view["definitions"]["explore"]
+        self.assertEqual(mission["environment"], "old.coast")
+        self.assertEqual(mission["provider.weather"], "disabled")
+        self.assertEqual(mission["provider.volumetrics"], "disabled")
+        self.assertEqual(view["requires"], {"core": "1", "kuusela": package["version"], "old": "1"})
+        self.assertNotIn("optional", view)
+        self.assertNotIn("provider.medical", mission)
+
+        providers = {"provider.weather": "climate.maritime", "provider.volumetrics": "mist.clouds",
+                     "extend.weather.01": "fronts.drizzle", "extend.weather.02": "fronts.shower"}
+        scene.update(providers)
+        view = preview()
+        for key, value in providers.items():
+            self.assertEqual(view["definitions"]["explore"][key], value)
+        self.assertEqual(view["requires"], {"core": "1", "kuusela": package["version"], "climate": "^2"})
+        self.assertEqual(view["optional"], {"mist": ">=3", "fronts": "2"})
+
     def test_conflicting_recovery_is_retained(self):
         self.host.run(dict(action="draft", **self.request))
         (self.project / "map-notes").write_text("external edit")

@@ -72,22 +72,25 @@ struct Atmosphere {
         return std::exp(-response*(length*depth+cloudDepth(a,d*(1/length),length)));
     }
 };
-inline Atmosphere atmosphere(const Weather* weather,std::int64_t ticks,Vec eye) {
+inline float airExtinction(float front) {
+    const auto& s=assets();
+    float clear=3.912f/s.visibilityMetres;
+    return front>0 && s.stormVisibility>0 ? std::lerp(clear,3.912f/s.stormVisibility,front) : clear;
+}
+inline Atmosphere atmosphere(float front,std::int64_t ticks) {
     const auto& s=assets();
     auto& v=s.volume;
     if(!v.enabled) return {};
-    float extinction=3.912f/s.visibilityMetres;
-    if(weather && weather->layout && s.stormVisibility>0) {
-        auto& m=*weather->layout;
-        double t=m.clock.elapsed(ticks);
-        WeatherLayout::Region point{eye.x+m.originX,eye.z+m.originZ,eye.y,0,0,0,0};
-        float cover=m.sample(point,t,0,0).cloud;
-        extinction=std::lerp(extinction,3.912f/s.stormVisibility,cover);
-    }
     // The base wind moves the whole periodic field coherently. Local gusts
     // affect individual aerosol parcels. Use doubles before wrapping long saves.
     double t=double(ticks)*.01*v.drift/v.period;
     auto phase=[&](float wind){return float(std::fmod(wind*t,1.));};
-    return {&v,{extinction,s.upperHaze,1/s.fogHeight},{phase(s.wind.x),0,phase(s.wind.z)}};
+    return {&v,{airExtinction(front),s.upperHaze,1/s.fogHeight},{phase(s.wind.x),0,phase(s.wind.z)}};
+}
+inline Atmosphere atmosphere(const Weather* weather,std::int64_t ticks,Vec eye) {
+    if(!assets().volume.enabled) return {};
+    float front=weather && weather->layout && assets().stormVisibility>0 ?
+        weather->layout->observer(eye,ticks).cloud : 0;
+    return atmosphere(front,ticks);
 }
 }

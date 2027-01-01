@@ -325,14 +325,29 @@ class Projects:
         # Inherit the map's own free-roam presentation without importing a
         # mission's actors, game mode, scripts or session settings.
         scene = next((rec for rec in defs.values() if rec.get("world") == world and rec.get("noclip")), {})
-        for key in ("environment", "hour", "hours_per_second"):
-            if key in scene:
-                mission[key] = scene[key]
         mission.update(world=world, name="Creator / Local preview", spawn_x=x, spawn_z=z,
                        heading_rad=math.radians(heading), campaign_slots=False, network_slots="", network_roster="")
         view_id = "view_" + name
         view = dict(id=view_id, version="1", requires={"core": "1", name: package["version"]},
                     definitions={"explore": mission})
+        # A replacement supplies its own sky. Disabled weather still needs the
+        # map's environment for the calendar, moon and authored exposure.
+        for key, value in scene.items():
+            if key in ("hour", "hours_per_second"):
+                mission[key] = value
+                continue
+            if key == "environment" and scene.get("provider.weather", "disabled") != "disabled":
+                continue
+            if key not in ("environment", "provider.weather", "provider.volumetrics") and not key.startswith("extend.weather."):
+                continue
+            mission[key] = value
+            # The View is a separate package. Copy only the direct declarations
+            # needed by the copied links, leaving validation to the catalogue.
+            if isinstance(value, str) and "." in value:
+                owner = value.split(".", 1)[0]
+                for group in ("requires", "optional"):
+                    if owner in package.get(group, {}) and owner not in view["requires"]:
+                        view.setdefault(group, {})[owner] = package[group][owner]
         with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
             src = Path(tmp) / "Source"
             src.mkdir()

@@ -36,7 +36,7 @@ class Renderer : public FrameCommands, private SurfaceData {
     std::vector<ParticleSprite> lastBursts,lastFragments,lastVapour;
     uint32_t vertices{},actorCount{};
     uint64_t revision{},skipped{};
-    bool grid{};
+    bool shedLamps{};
     unsigned meterVersion{};
     Image composite,menuDepth,menuText,frozen;
     bool baked{};
@@ -736,7 +736,7 @@ public:
             if(!propPoses.empty()) propTransforms.upload(host,propPoses.data(),propPoses.size()*sizeof(ParticleSprite));
         }
         vertices=uint32_t(mesh.size());
-        grid=std::any_of(mesh.begin(),mesh.end(),[](const Vertex& v){return v.material==16 || v.material==19;});
+        shedLamps=hasShedLamps(mesh);
         if(shared) {
             vertices=shared->vertices;
             regionsToDraw=shared->regionsToDraw;
@@ -836,9 +836,8 @@ public:
         u=Params{};
         u.lakeCoords=lakeCoords;
         u.lakeHeights=lakeHeights;
-        u.gridRange=grid;
+        u.shedLamps=shedLamps;
         u.woodland=forest!=nullptr;
-        u.overcast=assets().overcast;
         u.airProfile=f.airProfile();
         auto weather=f.volumeUniforms();
         weather[3][3]=skyHistory.update(f,width,height,u.airProfile);
@@ -935,6 +934,7 @@ public:
         if(project) crowns->prepare(host,cmd,*this);
         sunlight(f,rigidMoved);
         if(u.nightCaster.y>0 || moon.light>0) u.sun=f.lighting.sunlight();
+        u.daylight=f.lighting.daylight(u.sun.y);
         // Only an explicitly immutable preview may retain the opaque HDR
         // pass and depth test between frames. Moving tracks take the full path.
         if(!fixedPreview) baked=false;

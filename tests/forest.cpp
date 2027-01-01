@@ -95,11 +95,7 @@ int main(int argc,char** argv) try {
         island::Landscape land;
         Soil soil;
         soil.start(scene.world.soilArea);
-        if(matched || published) {
-            frame.lighting.conditions(soil.weather);
-            if(matched) frame.lighting.hour=sky.hour;
-            if(published) frame.lighting.exposure*=1-.2f*soil.weather.air(0,0).cloud;
-        }
+        if(matched) frame.lighting.conditions(soil.weather);
         std::vector<std::string> views{"flight","ground","scope","prone","vehicle","travel","verge","pip","return"};
         if(mode=="survey") views={"ahead","right","back","left","start","bend","rise"};
         // Revisit the same bank after crossing pages and rotating the eye.
@@ -114,8 +110,6 @@ int main(int argc,char** argv) try {
                     cell.pond=label=="wet" ? 4.f : label=="mixed" ? 2.f : 0.f;
                     cell.ice=label=="frozen" ? 4.f : label=="mixed" ? 2.f : 0.f;
                 }
-                frame.lighting=sky;
-                frame.lighting.conditions(soil.weather);
             }
             if(edges) {
                 float x=0,z=label=="step" ? -5.f : 0;
@@ -166,6 +160,9 @@ int main(int argc,char** argv) try {
                 p.pitch=0; p.eye=1.68f;
             }
             if(published) {
+                frame.lighting=sky;
+                frame.lighting.environment(&soil.weather,p.camera(),assets().wind,
+                                           soil.environmentTicks,assets().overcast);
                 fx.particles.clear();
                 fx.snowfall(soil.weather,p.camera(),0,assets().snowflakes);
             }

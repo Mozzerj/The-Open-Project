@@ -82,8 +82,10 @@ inline Record weatherProvider(const Catalog& c,const Record& mission) {
         }
     }
     if(disabled) {
-        result.values.erase("calendar_year");
+        // The mission clock still drives the sun and moon. Suppress the
+        // weather effects here and skip the water grid in the loader.
         result.values.erase("volumetrics");
+        result.values.erase("snowflakes");
         result.values["wind_x"]=result.values["wind_z"]=result.values["wetness"]="0";
     }
     return result;

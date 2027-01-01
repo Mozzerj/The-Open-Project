@@ -21,13 +21,27 @@ int main() try {
         "stock":{"preset":"core.winter","volumetrics":"core.layered_weather"},
         "same":{"preset":"core.grid","environment":"public.stock"},
         "probe":{"preset":"core.grid","environment":"public.local"},
-        "off":{"preset":"public.probe","provider.weather":"disabled"}
+        "off":{"preset":"public.probe","provider.weather":"disabled"},
+        "winter":{"preset":"public.local","calendar_year":2028,"calendar_month":1,
+                  "calendar_day":11,"latitude_deg":60.2,"longitude_deg":20.4,
+                  "snowflakes":100,"daylight_swing_h":8,"overcast":0},
+        "fixed":{"preset":"public.off","environment":"public.winter","hour":21,"hours_per_second":1}
       }})";
     data::Library library("assets/package.json",path,false);
     auto& config=library.missions.at("public.probe");
     check(!config.paths.volume.field,"Discovery allocated the field");
     library.missions.at("public.off").install();
     check(!atmosphere(nullptr,0,{}).enabled() && !assets().volume.field,"Provider disable");
+    auto& fixed=library.missions.at("public.fixed");
+    fixed.install();
+    check(assets().skyOnly && !fixed.climate.clock.year && !assets().snowflakes &&
+          !assets().volume.enabled && assets().wind==Vec{},"Disabled weather started simulation");
+    Lighting night{21},laterNight{22},afternoon{16};
+    night.environment(nullptr,{},assets().wind);
+    laterNight.environment(nullptr,{},assets().wind,100);
+    afternoon.environment(nullptr,{},assets().wind,1900);
+    check(night.moon.light>.7f && night.moon.direction!=laterNight.moon.direction &&
+          afternoon.sunlight().y<0 && !night.weatherMap.z,"Lost moving moon or short winter day");
     library.missions.at("public.same").install();
     auto stock=assets().volume.field;
     auto start=Clock::now();
@@ -35,6 +49,10 @@ int main() try {
     double bake=std::chrono::duration<double,std::milli>(Clock::now()-start).count();
     auto& v=assets().volume;
     check(v.field && stock && *stock==*v.field && v.field->size()==2*1024*1024,"Provider parity");
+    Lighting open,front;
+    front.front=1;
+    check(!assets().skyOnly && open.daylight(.6f)==front.daylight(.6f),
+          "Leaked calendar or second attenuation on volumetric clouds");
     for(auto [name,value]:{std::pair{"samples","49"},{"mist_height_m","0"},{"coverage","-1"},
                            {"thickness_m","10001"},{"seed","3.14"}}) {
         auto bad=library.catalog.records.at("public.field");

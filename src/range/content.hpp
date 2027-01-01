@@ -1523,17 +1523,24 @@ struct Mission {
             m.clock={sky.integer("calendar_year",1900,9900),sky.integer("calendar_month",1,12),
                      sky.integer("calendar_day",1,31),hour,rate};
             check(m.clock.start().ok(),id+" invalid calendar date");
+            if(sky.values.contains("warmest_day")) m.peakDay=sky.integer("warmest_day",1,366);
+            setting(sky,"daylight_swing_h",m.daySwing,-10,10);
+            if(mission.get("provider.weather")=="disabled") {
+                paths.skyOnly=std::make_shared<const Climate>(m);
+                m={};
+            }
+        }
+        if(climate.clock.year) {
+            auto& m=climate;
             m.breezeX=paths.wind.x;
             m.breezeZ=paths.wind.z;
             if(sky.values.contains("weather_side")) m.side=sky.integer("weather_side",4,32);
-            if(sky.values.contains("warmest_day")) m.peakDay=sky.integer("warmest_day",1,366);
             if(sky.values.contains("thaw_surface")) m.thaw=surfaceNamed(sky.require("thaw_surface"));
             setting(sky,"mean_c",m.mean,-80,80);
             setting(sky,"annual_c",m.annual,0,60);
             setting(sky,"diurnal_c",m.daily,0,40);
             setting(sky,"lapse_c_m",m.lapse,0,.05);
             setting(sky,"south_c",m.gradient,-40,40);
-            setting(sky,"daylight_swing_h",m.daySwing,-10,10);
             setting(sky,"canopy_mm",m.interception,0,50);
             setting(sky,"storage_mm",m.capacity,1,2000);
             setting(sky,"intake_mm_h",m.infiltration,0,500);

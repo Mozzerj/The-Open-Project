@@ -83,14 +83,15 @@ struct WeatherLayout : Climate {
             r.spill+=std::clamp((low-r.height)*1000,0.f,200.f);
         }
     }
-    Air sample(const Region& r,double hours,float annualPhase,float diurnal) const {
-        Air air{mean+annual*annualPhase+daily*diurnal-lapse*r.height+gradient*r.z/half,
-                0,0,breezeX,breezeZ};
+    // Optics and lighting need the wind and cloud at a point between cells.
+    // Physical cells add their own baseline temperature below.
+    Air frontAt(float x,float z,double hours,float temperature=0) const {
+        Air air{temperature,0,0,breezeX,breezeZ};
         for(auto& f:fronts) {
             if(hours<f.start) continue;
             double t=hours-f.start;
             if(f.period>0) t=std::fmod(t,f.period);
-            float dx=float(r.x-f.x-f.dx*t*3600),dz=float(r.z-f.z-f.dz*t*3600);
+            float dx=float(x-f.x-f.dx*t*3600),dz=float(z-f.z-f.dz*t*3600);
             float w=std::max(0.f,1-(dx*dx+dz*dz)/(f.radius*f.radius));
             w*=w;
             air.cloud=std::max(air.cloud,w);
@@ -100,6 +101,12 @@ struct WeatherLayout : Climate {
             air.windZ+=f.dz*w;
         }
         return air;
+    }
+    Air sample(const Region& r,double hours,float annualPhase,float diurnal) const {
+        return frontAt(r.x,r.z,hours,mean+annual*annualPhase+daily*diurnal-lapse*r.height+gradient*r.z/half);
+    }
+    Air observer(Vec eye,std::int64_t ticks) const {
+        return frontAt(eye.x+originX,eye.z+originZ,clock.elapsed(ticks));
     }
     float diurnal(double hours) const {
         return float(std::cos((std::fmod(clock.hour+hours,24.)-15)*std::numbers::pi/12));

@@ -1,11 +1,13 @@
 # Development handover · 1 January 2027
 
-**[GR03 · Lighting review](architecture/GR03.md)** · Measurements only
-on the GR02 renderer. The boundary at X = −8192 near the workshop
-changes camera exposure by 5.33%. Compare light and shade under full
-cloud before changing the tone curve. Discuss the proposed order first.
-Keep the weather provider and AI daylight decisions separate. No new
-Windows benchmark requested.
+**[GR03 · Lighting and exposure](results/gr03.md)** · Rebuild the
+player and all four shader stages together. The uniform byte count
+is unchanged but the old overcast slot now carries sunlight and cover.
+Keep the existing tone curve. At the workshop boundary the change in
+Vulkan pixels fell from 90.377% to 2.571%, matching nearby steps.
+Weather can be disabled without losing the calendar. Review AI perception
+separately. Keep Windows qualification on the usual Meridia schedule.
+GR04 covers stable shadows, contact shading and indirect light.
 
 **[GR02 · Shared materials](results/gr02.md)** · Rebuild the player,
 model compiler, native adapters and four shaders together. Use Creator's

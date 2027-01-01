@@ -143,10 +143,10 @@ int main(int argc,char** argv) try {
         b.body.pose.o={4,.7f,22};
         a.body.pose=a.body.pose.turn(infantry::pi);
         b.body.pose=b.body.pose.turn(infantry::pi);
-        auto sample=[&](bool one,bool two,Moon moon={}) {
+        auto sample=[&](bool one,bool two,Moon moon={},Lighting sky={0}) {
             a.running=one;
             b.running=two;
-            RenderFrame view{observer,{},score,false,false,0,-1,{},{},1,0,fx,{0}};
+            RenderFrame view{observer,{},score,false,false,0,-1,{},{},1,0,fx,sky};
             view.lighting.moon=moon;
             view.lamps.add(a);
             view.lamps.add(b);
@@ -184,6 +184,65 @@ int main(int argc,char** argv) try {
             if(both[i]>first[i]+10 && second[i]>off[i]+10) ++rightGain;
         }
         CHECK(leftGain>100 && rightGain>100);
+        // Move only the weather query across a cell boundary. No moon, haze
+        // or camera motion can hide a gain change on the same two lamps.
+        auto layout=std::make_shared<WeatherLayout>();
+        layout->side=2;
+        layout->clock={2028,1,26,0,1};
+        layout->moonGain=0;
+        layout->fronts.push_back({-50,50,1,0,100,0,0,0,0});
+        layout->build(100,0,0,[](float,float){return 0.f;},
+                      [](float,float){return std::pair{0.f,1.f};});
+        Weather weather;
+        weather.begin(layout);
+        auto across=[&](float x) {
+            Lighting sky{0};
+            sky.environment(&weather,{x,0,50},{});
+            sky.finish(fx,{},1,false);
+            return sky;
+        };
+        auto west=across(-.002f),east=across(.002f);
+        auto dark=sample(false,false,{},west),lit=sample(true,true,{},west);
+        auto other=sample(true,true,{},east);
+        std::cout<<"Weather boundary gains "<<west.exposure<<" / "<<east.exposure
+                 <<" lamp match="<<(lit==other)<<" dark match="<<(dark==off)<<std::endl;
+        CHECK(dark==off && lit==both && other==both);
+        CHECK(west.exposure==1 && east.exposure==1);
+        CHECK(std::abs(west.front-east.front)<.0001f && std::abs(west.front-.5625f)<.0001f);
+        // Advance the front by 36 metres, then repeat the same paused tick.
+        Lighting moving{12},paused{12};
+        auto flow=moving.environment(&weather,{0,0,50},{},1);
+        CHECK(flow==paused.environment(&weather,{0,0,50},{},1));
+        CHECK(moving.front==paused.front && moving.front>.95f && moving.exposure==1);
+        auto open=Lighting{}.daylight(.6f);
+        auto covered=moving.daylight(.6f);
+        CHECK(open[3]==0 && covered[3]==moving.front && covered[0]<open[0]*.2f);
+        CHECK(moving.daylight(-.1f)[0]==0);
+
+        // A distant flare can own the cascades without reaching this floor.
+        // Check actual receiver pixels during takeover and on release.
+        Lighting takeover{0};
+        fx.brightestFlare={{100,80,-100},2,{1,1,1},1};
+        fx.lights.push_back(fx.brightestFlare);
+        takeover.finish(fx,observer.camera(),1,true);
+        CHECK(takeover.nightCaster.y>0);
+        auto borrowed=sample(false,false,full,takeover);
+        fx.lights.clear();
+        fx.brightestFlare={};
+        takeover.finish(fx,observer.camera(),1,true);
+        CHECK(takeover.nightCaster.y==0 && sample(false,false,full,takeover)==moonlit);
+        for(int y=140;y<220;++y) for(int x=200;x<280;++x) {
+            auto i=4*(y*640+x);
+            CHECK(std::abs(int(borrowed[i])-moonlit[i])<=1);
+        }
+        // A clod in an unlit yard needs a light source. A spark emits its own.
+        auto at=observer.camera()+observer.gaze()*2.f;
+        fx.particles.push_back({at,{},{},{.1f,.1f,1},{4,0,0}});
+        CHECK(sample(false,false)==off);
+        fx.particles[0].style.x=6;
+        CHECK(sample(false,false)!=off);
+        fx.particles.clear();
+        std::cout<<"PASS fixed exposure, moving front, lamp isolation, debris and flare handover"<<std::endl;
 #ifdef TOP_VULKAN
         // Hold terrain and casters fixed to isolate each cache. The camera
         // moves far enough to change only the near sun projection.

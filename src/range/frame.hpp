@@ -163,15 +163,18 @@ struct Lighting {
         }
         return value/9.f;
     }
-    void conditions(const Weather& weather) {
-        if(!weather.layout) return;
-        auto& m=*weather.layout;
-        double t=double(weather.step)/Weather::perHour;
+    // Use the mission clock for celestial motion. Only the ground samples
+    // below need the slower water simulation.
+    void seasonalHour(const Climate& m,double t) {
         float span=12+m.daySwing*float(m.clock.season(t,m.peakDay));
         float offset=hour-12;
         float duration=std::abs(offset)<=span*.5f ? 12*std::abs(offset)/span :
             6+12*(std::abs(offset)-span*.5f)/(24-span);
         hour=12+std::copysign(duration,offset);
+    }
+    void conditions(const Weather& weather) {
+        if(!weather.layout) return;
+        auto& m=*weather.layout;
         weatherMap={m.originX,m.originZ,6/m.half};
         auto code=[&](int i,int& ice) {
             int x=(2*(i%12)+1)*m.side/24,z=(2*(i/12)+1)*m.side/24;
@@ -200,8 +203,10 @@ struct Lighting {
     // At night a distant light may borrow the idle directional shadow maps.
     Vec nightCaster{};
     Moon moon{};
+    float front{};
     Vec environment(const Weather* weather,Vec eye,Vec wind,std::int64_t ticks=0,float cover=0) {
         moon={};
+        front=0;
         // Drive both views from the same fixed clock. One phase per frame
         // keeps the instance buffer static through gusts and on pause.
         auto motion=[&](Vec flow) {
@@ -210,18 +215,25 @@ struct Lighting {
             grassMotion={flow.x*gain,flow.z*gain,float(ticks%400)*.01570796327f};
             return flow;
         };
-        if(!weather || !weather->layout) return motion(wind);
-        conditions(*weather);
-        auto air=weather->air(eye.x,eye.z);
-        exposure*=1-.2f*air.cloud;
-        const auto& m=*weather->layout;
+        const Climate* clock=assets().skyOnly.get();
+        if(weather && weather->layout) {
+            conditions(*weather);
+            clock=weather->layout.get();
+            auto air=weather->layout->observer(eye,ticks);
+            front=air.cloud;
+            wind={air.windX,0,air.windZ};
+        }
+        if(!clock) return motion(wind);
+        const auto& m=*clock;
+        double elapsed=m.clock.elapsed(ticks);
+        seasonalHour(m,elapsed);
         float dusk=saturate(-sunlight().y*12);
         if(dusk>0 && m.moonGain>0) {
-            moon=Moon::sample(m,m.clock.elapsed(ticks),azimuth,std::max(cover,air.cloud));
+            moon=Moon::sample(m,elapsed,azimuth,std::max(cover,front));
             moon.light*=dusk;
             moon.disc*=dusk;
         }
-        return motion({air.windX,0,air.windZ});
+        return motion(wind);
     }
     // Slot zero owns the directional shadow map on nights with a dominant flare.
     void finish(const EffectFrame& fx,Vec eye,float gain,bool shadows) {
@@ -236,6 +248,21 @@ struct Lighting {
     }
     bool lunarShadows() const { return nightCaster.y<=0 && moon.light>0; }
     Vec caster() const { return lunarShadows() ? moon.direction : nightCaster.y>0 ? nightCaster : sunlight(); }
+    // RGB is incident sunlight in linear space. W is the simple sky's
+    // cover. A volumetric cloud field already projects its own shadow.
+    std::array<float,4> daylight(float height) const {
+        const auto& s=assets();
+        float rise=saturate(height/.055f);
+        rise*=rise*(3-2*rise);
+        float cover=s.volume.clouds() ? 0.f : std::max(s.overcast,front*rise);
+        if(height<=0) return {0,0,0,cover};
+        // Evaluate the low-sun optical path once for both projections.
+        // Broken cover admits shafts of sun. Full cover leaves a weak key.
+        float path=-1.f/std::max(.033f,height);
+        float key=rise*(1-.90f*cover*cover);
+        return {1.22f*std::exp(.066f*path)*key,1.20f*std::exp(.12f*path)*key,
+                1.18f*std::exp(.20f*path)*key,cover};
+    }
     Vec sunlight() const {
         float a=(hour-12)*infantry::pi/12;
         Vec s=infantry::unit(Vec{-.74f,.68f,.38f}*std::cos(a)+Vec{-.38f,0,-.74f}*std::sin(a));
@@ -294,7 +321,7 @@ struct RenderFrame {
     // Both projections share the eye's extinction. Sample the moving
     // front at the eye instead of snapping between weather cell centres.
     Atmosphere atmosphereView() const {
-        return atmosphere(marks ? &marks->weather : nullptr,animationTick+(marks?marks->environmentTicks:0),player.renderEye());
+        return atmosphere(lighting.front,animationTick+(marks?marks->environmentTicks:0));
     }
     // The same packed values feed the GL and Vulkan uniform paths. The
     // range is a mission property, independent of view distance or zoom.
@@ -308,20 +335,9 @@ struct RenderFrame {
                  {v.scattering,v.detail,assets().emitters.air.visible,1}}};
     }
     Vec airProfile() const {
-        if(assets().volume.enabled) return atmosphereView().air;
-        return {airDensity(),assets().upperHaze,1.f/assets().fogHeight};
-    }
-    float airDensity() const {
-        if(!scenery && assets().overcast<=0) return 0;
-        float clear=3.912f/assets().visibilityMetres;
-        if(!marks || !marks->weather.layout || !assets().stormVisibility) return clear;
-        auto& w=marks->weather;
-        auto& m=*w.layout;
-        auto eye=player.camera();
-        double t=double(w.step)/Weather::perHour;
-        WeatherLayout::Region r{eye.x+m.originX,eye.z+m.originZ,eye.y,0,0,0,0};
-        float cloud=m.sample(r,t,float(m.clock.season(t,m.peakDay)),m.diurnal(t)).cloud;
-        return std::lerp(clear,3.912f/assets().stormVisibility,cloud);
+        const auto& s=assets();
+        bool enabled=s.volume.enabled || scenery || s.overcast>0;
+        return {enabled ? airExtinction(lighting.front) : 0,s.upperHaze,1.f/s.fogHeight};
     }
 };
 } // namespace top::range
