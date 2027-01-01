@@ -1,11 +1,13 @@
 # Development handover · 1 January 2027
 
-**[GR01 · Rendering audit](architecture/GR01.md)** · The [graphics rules](../AGENTS.md#permanent-graphics-rules),
-[design targets](MASTER_DESIGN.md#2-performance-and-scale) and [sequence](ROADMAP.md#graphics)
-are recorded. Engine, shaders, tests and packages remain at the ME03 baseline.
-Discuss the scope before implementation. Prioritise equivalent benchmark inputs
-and accurate draw timings. Check imported texture coordinates and lighting
-before retuning Kuusela. Keep Windows qualification open.
+**[GR01 · Rendering corrections](results/gr01.md)** · Rebuild the executable
+and all four shader stages together. The current [Meridia runs](WINDOWS.md#automatic-benchmark)
+start the driving-v2 and rescue-v2 series. Keep the older series separate.
+Gameplay defaults to 120 FPS with Auto VSync. New backgrounds default to
+native scale at 60 FPS. Existing preferences carry over. Check presentation
+and cold forest generation on hardware at the next Windows batch.
+The [original audit](architecture/GR01.md) preserves the prior baseline.
+[GR02](ROADMAP.md#graphics) still needs a separate materials review.
 
 **[ME03 · Kuusela village](results/me03.md)** · Use bothnia 17 with
 the matching NightSignals example, client and server. In Creator copy

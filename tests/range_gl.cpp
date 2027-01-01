@@ -6,6 +6,7 @@
 #include <fstream>
 #include <string_view>
 #include "../src/range/scene.hpp"
+#include "acceptance/material_probe.hpp"
 #ifndef TOP_VULKAN
 extern "C" {
 void* eglGetDisplay(void*);
@@ -100,6 +101,7 @@ int main(int argc,char** argv) try {
     auto backend=eglGetProcAddress;
 #endif
     CHECK(lightingProbe(backend));
+    materialProbe(backend);
     {
         // A sharp fold at x=4 must shade continuously in both index modes.
         Mesh m;

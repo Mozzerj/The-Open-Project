@@ -1,4 +1,5 @@
-// Exercise the same desktop layout used by GDI drawing and pointer selection.
+// Check desktop layout, pointer selection and saved display settings independently
+// of Win32. Use the same page bounds and profile streams as the game shell.
 #include "../../src/game/ui/menu_layout.hpp"
 #include "../../src/game/ui/menu_preferences.hpp"
 #include <sstream>
@@ -23,11 +24,40 @@ int main() {
         return p;
     };
     auto old=read("random 83 30 12 1 1");
-    if(read("").scene!="demo.convoy" || old.scene!="demo.convoy" || old.fps!=30 || old.volume!=12 ||
+    auto fresh=read("");
+    if(fresh.scene!="demo.convoy" || fresh.scale!=100 || fresh.fps!=60 ||
+       old.scene!="demo.convoy" || old.scale!=83 || old.fps!=30 || old.volume!=12 ||
        read("random 83 60 30 1 1 v2").scene!="random" ||
        read("mod.forest 83 60 30 1 1").scene!="mod.forest" ||
        read("random 83 60 30 0 1").live || read("random 83 60 30 1 0").motion)
         throw std::runtime_error("Background preference migration");
+    using top::range::shell::Options;
+    auto profile=[](const std::string& text) {
+        Options value;
+        std::istringstream file(text);
+        value.read(file);
+        return value;
+    };
+    for(const auto& text:{"0 1 0 1 0","0 1 0 1 0 0","0 1 0 1 0 9 999 9"}) {
+        auto saved=profile(std::string(text)+"\n60\nMissions/Example\n");
+        if(saved.mods || !saved.full || saved.scope || !saved.mute || saved.stats || saved.landscape ||
+           saved.fps!=120 || saved.sync!=Options::VSync::automatic ||
+           !saved.disabled.contains("60") || !saved.disabled.contains("Missions/Example"))
+            throw std::runtime_error("Legacy or invalid display options changed the profile");
+    }
+    auto settings=profile("1 0 1 0 1 4\nMy package\n");
+    for(auto fps:Options::rates) for(auto sync:Options::syncModes) {
+        settings.fps=fps;
+        settings.sync=sync;
+        std::ostringstream file;
+        settings.write(file);
+        auto restored=profile(file.str());
+        auto ns=restored.framePeriod().count();
+        if(restored.fps!=fps || restored.sync!=sync || restored.landscape!=4 ||
+           !restored.disabled.contains("My package") ||
+           (fps ? ns*fps>1'000'000'000 || (ns+1)*fps<=1'000'000'000 : ns!=0))
+            throw std::runtime_error("Gameplay limit, VSync or disabled package changed on reload");
+    }
     for(auto [w,h]:{std::pair{800,600},{1280,720},{1920,1080},{2560,1440},{3440,1440},{3840,2160}}) {
         for(int style=0;style<3;++style) {
             bool home=style==0,split=style==1;
@@ -50,7 +80,7 @@ int main() {
                 if(!p.move(-1) || p.page!=3 || p.first(capacity,capacity)!=0 || p.move(-1))
                     throw std::runtime_error("Stale detail page after reflow");
             }
-            for(int count:{0,1,5,7,12,100}) {
+            for(int count:{0,1,5,7,12,15,100}) {
                 for(int scroll=0;scroll<=std::max(0,count-m.visible);++scroll) {
                     auto hit=[&](int x,int y){return m.hit(x,y,scroll,count);};
                     if(hit(m.x-1,m.y)!=-1 || hit(m.x+m.width,m.y)!=-1 || hit(m.x,m.y-1)!=-1)

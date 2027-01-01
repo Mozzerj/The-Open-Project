@@ -48,7 +48,7 @@ struct Device {
     }
     // Feedback can arrive in bursts. Preserve source IDs in the existing log.
     void feedback() {
-        if(!past || !chain) return;
+        if(!measureWorld || !past || !chain) return;
         VkPastPresentationTimingGOOGLE samples[16]{};
         uint32_t count=16;
         auto result=past(device,*chain,&count,samples);

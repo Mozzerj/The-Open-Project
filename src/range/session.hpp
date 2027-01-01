@@ -89,10 +89,7 @@ public:
 #ifdef TOP_NETWORK
         if(network && network->slot()) return network->streaks();
 #endif
-        visible.clear();
-        for(auto& [id,p]:state_.participants)
-            p.flight.streaks([&](Streak s){visible.push_back(s);});
-        return visible;
+        return state_.participantStreaks(visible);
     }
     InteractionFocus interactionFocus(bool browsing) const {
         BindingScope scope(world_.definitions());
@@ -207,11 +204,10 @@ public:
     const Reinforcements* replacements() const {return world_.replacements.get();}
     const Score& score() const { return state_.score; }
     float solarHour() const {
-        if(state_.soil.weather.layout) return world_.daylight.sample(state_.contacts.tick+state_.soil.environmentTicks);
 #ifdef TOP_NETWORK
-        if(network) return world_.daylight.sample(state_.contacts.tick);
+        if(network) return state_.solarHour(world_,state_.contacts.tick);
 #endif
-        return world_.daylight.sample(ticks());
+        return state_.solarHour(world_,ticks());
     }
     double backlogMs() const { return std::chrono::duration<double,std::milli>(clock_.pending()).count(); }
     std::int64_t ticks() const { return restored_+clock_.completed(); }

@@ -9,6 +9,42 @@ import sys
 from zipfile import ZipFile
 
 
+# Consecutive GPU intervals. Detailed geometry and weather queries are
+# nested under world_ms and would double count work if added to this list.
+GPU_INTERVALS = ("gpu_setup_ms", "near_ms", "far_ms", "world_ms", "local_ms", "finish_ms")
+GEOMETRY = ("scene_geometry_gpu_ms", "vegetation_rocks_gpu_ms",
+            "lens_scene_geometry_gpu_ms", "lens_vegetation_rocks_gpu_ms")
+
+
+def percentiles(values):
+    values = sorted(values)
+    return tuple(values[math.ceil(q * len(values)) - 1] for q in (.50, .95, .99))
+
+
+def budget_misses(values):
+    """Count missed work budgets and longest consecutive runs at each target."""
+    result = {}
+    for hz in (60, 100, 120):
+        count = longest = run = 0
+        for value in values:
+            run = run + 1 if value > 1000 / hz else 0
+            count += run > 0
+            longest = max(longest, run)
+        result[hz] = count, longest
+    return result
+
+
+def phase_samples(rows, phases):
+    """Keep samples crossing a phase boundary attached to their original frame."""
+    gpu = {int(r["gpuFrame"]): float(r["gpu_ms"]) for r in rows if float(r["gpu_ms"]) >= 0}
+    for phase in phases:
+        start, count = int(phase["first_frame"]), int(phase["frames"])
+        samples = [gpu[i] for i in range(start, start + count) if i in gpu]
+        work = [float(r["frame_ms"]) for r in rows[start - 1:start - 1 + count]]
+        yield (phase["phase"], budget_misses(work), count - len(samples),
+               sum(samples) / len(samples) if samples else None)
+
+
 def require(valid, message):
     if not valid:
         raise ValueError(message)
@@ -30,7 +66,10 @@ def validate(log, phases, frames):
     names = [row["phase"] for row in rows]
     require([line.split(" mode=")[0][10:] for line in lines if line.startswith("Benchmark ") and " mode=" in line] == names,
             "Log and phase names differ")
-    rescue = meta[0].startswith("Workload release rescue-v1 ")
+    # Preserve historical ZIPs. The full versioned workload remains in the
+    # comparison key so an older, lighter renderer input cannot pass as v2.
+    v2 = meta[0].startswith(("Workload release driving-v2 ", "Workload release rescue-v2 "))
+    rescue = meta[0].startswith(("Workload release rescue-v1 ", "Workload release rescue-v2 "))
     if rescue:
         require(names == ["startup", "outbound", "collection", "return_flight", "hospital"],
                 "Missing rescue workload")
@@ -43,7 +82,7 @@ def validate(log, phases, frames):
         expected_names = ["ground_first", "ground_repeat", "crossing_first", "crossing_repeat", "live"]
         counts = [360, 360, 960, 960, 360]
         # Keep pre-driving archives readable, but never accept them as a new run.
-        driving = meta[0].startswith("Workload release driving-v1 ")
+        driving = meta[0].startswith(("Workload release driving-v1 ", "Workload release driving-v2 "))
         if driving:
             expected_names += ["optics", "stock_board", "stock_drive", "assisted_board", "assisted_drive"]
             counts += [120, 176, 600, 176, 600]
@@ -61,6 +100,9 @@ def validate(log, phases, frames):
                     "departure", "track", "ruts", "stock_boarding", "stock_departure", "stock_track"}
         require(required.issubset(names), "Missing reference workload")
     raw = csv.DictReader(frames)
+    if v2:
+        require(set((*GPU_INTERVALS, "previous_interval_ms", *GEOMETRY)).issubset(raw.fieldnames or []),
+                "Missing v2 renderer timings")
     frame = 0
     work = []
     intervals, steps = [], []
@@ -86,9 +128,10 @@ def validate(log, phases, frames):
         for _ in range(count):
             frame += 1
             sample = next(raw, None)
-            require(sample and int(sample["frame"]) == frame and int(sample["ticks"]) == expected
+            require(sample and None not in sample and None not in sample.values(), "Malformed frame row")
+            require(int(sample["frame"]) == frame and int(sample["ticks"]) == expected
                     and sample["mode"] == row["mode"], "Frame mismatch at " + str(frame))
-            require(None not in sample and math.isfinite(float(sample["frame_ms"])) and float(sample["frame_ms"]) > 0,
+            require(math.isfinite(float(sample["frame_ms"])) and float(sample["frame_ms"]) > 0,
                     "Invalid frame duration")
             require(sample["submitted"] == "1" and
                     sample["present_queued"] == ("0" if row["mode"] == "offscreen" else "1"),
@@ -98,6 +141,24 @@ def validate(log, phases, frames):
             worst = max(worst, streak)
             gpu = float(sample["gpu_ms"])
             require(math.isfinite(gpu) and (gpu == -1 or gpu >= 0), "Invalid GPU time")
+            if v2:
+                spacing = float(sample["previous_interval_ms"])
+                require(math.isfinite(spacing) and (spacing == -1 if frame == 1 else spacing > 0),
+                        "Invalid frame spacing")
+                parts = [float(sample[k]) for k in GPU_INTERVALS]
+                details = [float(sample[k]) for k in GEOMETRY]
+                if gpu >= 0:
+                    # Windowed v2 reuses two command slots in strict alternation.
+                    if row["mode"] != "offscreen":
+                        require(int(sample["gpuFrame"]) == frame - 2, "Shifted GPU sample")
+                    require(all(math.isfinite(x) and (x == -1 or x >= 0) for x in details),
+                            "Invalid geometry timing")
+                    require(all(math.isfinite(x) and x >= 0 for x in parts) and
+                            math.isclose(sum(parts), gpu, rel_tol=2e-5, abs_tol=1e-5),
+                            "GPU intervals disagree with total at " + str(frame))
+                else:
+                    require(int(sample["gpuFrame"]) == 0 and all(x == -1 for x in parts + details),
+                            "Stale timings without GPU sample")
             if gpu >= 0:
                 origin = int(sample["gpuFrame"])
                 require(0 < origin <= frame and origin not in gpu_frames, "Invalid GPU frame")
@@ -113,10 +174,6 @@ def validate(log, phases, frames):
     require(next(raw, None) is None, "Unmatched frame rows")
 
     # Pool actual samples across all phases, including warm-ups. Never average percentiles.
-    def percentiles(values):
-        values.sort()
-        return tuple(values[math.ceil(q * len(values)) - 1] for q in (.50, .95, .99))
-
     return (meta, work), rows, (percentiles(intervals), percentiles(steps), worst, len(gpu_frames), frame)
 
 
@@ -145,10 +202,16 @@ def spikes(stream, limit=3):
             fields = ("frame_ms", "simulation_ms", "backlog_ms", "prepare", "record", "wait",
                       "acquire_ms", "present_ms", "allocations", "bytes", "landscape_upload_bytes",
                       "pending_tiles", "tree_prepare_ms", "cover_prepare_ms")
-            passes = ("gpu_ms","near_ms","far_ms","ground_gpu_ms","plant_gpu_ms",
+            passes = ("gpu_ms", *GPU_INTERVALS, *GEOMETRY, "ground_gpu_ms","plant_gpu_ms",
                       "lens_ground_gpu_ms","lens_plant_gpu_ms")
+            gpu_detail = {k:timing[k] for k in passes if k in timing}
+            if "gpu_setup_ms" in timing and all(key in timing for key in GEOMETRY):
+                # Only subtract disjoint, measured geometry ranges. Any missing
+                # range stays in the remainder alongside weather and effects.
+                measured = sum(max(0, float(timing[key])) for key in GEOMETRY)
+                gpu_detail["world_unattributed_ms"] = round(float(timing["world_ms"]) - measured, 6)
             yield ("spike" if j == i else "nearby", r["frame"],
-                   {k:r[k] for k in fields if k in r}, {k:timing[k] for k in passes if k in timing})
+                   {k:r[k] for k in fields if k in r}, gpu_detail)
 
 
 def compare(before, after):
@@ -158,7 +221,21 @@ def compare(before, after):
     for label, (frames, ticks, worst, samples, count) in (("Before", first), ("After", second)):
         print(label, "all phases p50/p95/p99 ms", "frames", frames, "steps", ticks,
               "longest streak over 60 Hz budget", worst, "GPU samples", f"{samples}/{count}")
-    for path in (before, after):
+    for path, phases in ((before, a), (after, b)):
+        with ZipFile(path) as z, z.open("Frames.csv") as data:
+            rows = list(csv.DictReader(io.TextIOWrapper(data, encoding="utf-8")))
+            for name, misses, missing, mean in phase_samples(rows, phases):
+                print(path.name, name, "work misses (count, longest) by Hz", misses,
+                      "mean GPU ms", round(mean, 3) if mean is not None else "unknown", "unresolved", missing)
+            if "previous_interval_ms" in rows[0]:
+                spacing = [float(r["previous_interval_ms"]) for r in rows[1:]]
+                print(path.name, "start-to-start misses including phase transitions", budget_misses(spacing))
+            display = [int(part.split("=")[1]) / 1e6
+                       for line in z.read("Windows-Test.log").decode(errors="replace").splitlines()
+                       if line.startswith("Display frame=") for part in line.split()
+                       if part.startswith("interval_ns=") and part != "interval_ns=0"]
+            print(path.name, "display intervals", len(display), "p50/p95/p99 ms",
+                  percentiles(display) if display else "unknown")
         with ZipFile(path) as z, z.open("Frames.csv") as data:
             for record in spikes(io.TextIOWrapper(data,encoding="utf-8")):
                 print(path.name, *record)

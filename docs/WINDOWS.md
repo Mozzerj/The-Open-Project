@@ -33,6 +33,14 @@ and `build/Game/Missions`. Distribute `build/TheOpenProject.zip` from the
 clean staging folder. The archive includes `README.md` and
 `CONTENT_STANDARD.md`, the public package builder and the offline terrain scripts.
 
+In **Settings**, choose **Game FPS** and **VSync** before launching a
+mission. The defaults are 120 and Auto. Unlimited removes the software
+cap. Auto prefers Mailbox and On uses FIFO. Off requests Immediate and
+can cause tearing. The menu indicates when the device must use FIFO.
+Display refresh and the driver can still limit the result. The live menu
+has separate background scale and FPS controls. New profiles use 100%
+and 60 FPS. Existing profiles retain their scale and rate.
+
 The source tree keeps shared definitions in `assets/`, maps in `assets/maps`,
 character previews in `assets/studies` and mission examples in
 `assets/templates`. In a split source, edit `source.json` and the individual
@@ -142,7 +150,7 @@ skips the unrelated regression suite for this targeted run. Send the
 new `Windows-Test-*.zip` from the repository root. If the flight fails,
 keep the log and partial CSV files.
 
-The rescue-v1 workload uses the shipped Meridia mission at 1920 × 1080,
+The rescue-v2 workload uses the shipped Meridia mission at 1920 × 1080,
 two 10 ms simulation ticks per frame. The five fixed sampling windows are
 startup (696 frames), outbound (3,300), collection (1,400), return flight
 (3,100) and hospital (1,700). This gives 10,196 frames and 20,392 ticks.
@@ -159,11 +167,11 @@ Use Vulkan. Leave the window in front
 until the launcher finishes. Allow several minutes including builds.
 Esc cancels the run.
 
-The driving-v1 workload uses Meridia / Free Roam. The first 3,000 frames cover two 360-frame ground turns, two 960-frame crossings and 360 live frames.
+The driving-v2 workload uses Meridia / Free Roam. The first 3,000 frames cover two 360-frame ground turns, two 960-frame crossings and 360 live frames.
 
 The launcher then runs a 120-frame picture-in-picture sweep and two fresh driving trials. Each trial uses 176 boarding frames and 600 driving frames with two simulation ticks per frame. The first uses stock settings. The second enables low range, differential lock and reduced tyre pressure on the same straight stretch with fresh soil. Each vehicle must advance at least 35 m from its boarding endpoint. The camera follows behind. No manual inputs are needed.
 
-The full run has 4,672 frames and 4,064 simulation ticks. Compare totals only against another driving-v1 run with matching assets. For older results, examine the original phases separately.
+The full run has 4,672 frames and 4,064 simulation ticks. Compare totals only against another driving-v2 run with matching assets. The v2 routes include the same live contacts, body lists, mission clock and participant streaks used by the game. The scripted cameras and fixed tick counts remain. Keep v1 as a historical series. Benchmark modes control their own presentation and bypass the gameplay cap.
 
 Keep the window focused. Send one timestamped ZIP from the project root. Each benchmark includes Windows-Test.log, Performance.csv, Frames.csv, Traction.csv and Benchmark.csv. Regular diagnostics omit Benchmark.csv. Originals remain until the next run. If the benchmark is cancelled, misses an endpoint or fails validation, retain the raw files before trying again.
 
@@ -187,7 +195,14 @@ Compare two runs of the **same** workload with `python tests/benchmark_results.p
   buffer/image allocations and GPU pass timings. Scopes overlap. Match
   GPU samples to gpuFrame, usually two submissions earlier. A negative
   GPU time means unavailable. Interactive diagnostics report the preceding frame
-  interval including the limiter. The benchmark reports current frame time.
+  interval including the limiter. In a benchmark, frame_ms measures current
+  work and previous_interval_ms measures start-to-start spacing, including
+  phase changes. The first interval is unavailable. gpu_setup_ms, near_ms,
+  far_ms, world_ms, local_ms and finish_ms partition the GPU total. The
+  scene_geometry_gpu_ms and vegetation_rocks_gpu_ms scopes and their lens
+  equivalents sit inside the world interval. Adding them again double counts
+  work. The offline comparison lists 60, 100 and 120 FPS work budget misses,
+  their longest runs and the number of missing GPU samples by phase.
   Compare wait, acquire_ms, submit_ms and queue_present_ms separately.
   present_queued indicates a successful request, not a confirmed display.
 - **Traction.csv** samples the last simulated step every fifth frame when
@@ -828,19 +843,3 @@ On clear ground, hold W briefly, add Shift, release Shift and then release
 W. Watch for sideways movement as you start and stop. Reset and walk down
 the road, looking across the surface and then down at your feet. If you
 see bands, capture a screenshot and note whether they move as you walk.
-
-## Meridia V1 flight benchmark
-
-Run `.\tests\Windows-Test.bat benchmark` from PowerShell at the repository root.
-The existing grid, forest and drive checks run first. After the stock drive,
-the camera automatically flies the eight routes in the selected World 2
-survey. The flight phases hold simulation fixed. Leave the window in front
-until the launcher finishes. Send the single timestamped Windows-Test ZIP.
-
-Compare matching phases in Benchmark.csv. Use Frames.csv for streaming,
-uploads and frame stalls. The end_z column still refers to the vehicle.
-The island crossing intentionally moves faster than a normal flight.
-Use `.\tests\Windows-Test.bat island` and F2 for interactive investigation.
-
-The V1 population changes the workload. Compare repeated V1 runs at the
-same settings before drawing performance conclusions.

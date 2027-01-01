@@ -33,8 +33,11 @@ vec4 fogCell(){
     vec3 p=eye+normalize(airRay(uv*lens.xy*2.))*radius;
     float sunVis=1.;
     if(shadowDirection().y>0. && (nightCaster.y>0. || keyDirection().y<.35)){
-        vec3 coord=projectSun(p,1);
-        sunVis=mix(texture(shadowMap,vec4(coord.xy,1.,coord.z-.00004)),1.,border(coord));
+        // Moonlight renders only the near cascade. Fade at its edge so fog
+        // cannot sample far shadows left behind by the sun or a flare.
+        int cascade=lunarShadows() ? 0 : 1;
+        vec3 coord=projectSun(p,cascade);
+        sunVis=mix(texture(shadowMap,vec4(coord.xy,float(cascade),coord.z-.00004)),1.,border(coord));
     }
     vec3 local=vec3(0.);
     for(int i=0;i<lightCount;++i){

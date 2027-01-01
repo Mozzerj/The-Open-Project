@@ -410,6 +410,17 @@ struct RangeState {
     Score score;
     Match match;
     Contacts contacts;
+    // The client and scripted benchmarks read the same local presentation data.
+    // The caller owns scratch buffers so drawing never changes saved state.
+    std::span<const Streak> participantStreaks(std::vector<Streak>& out) const {
+        out.clear();
+        for(const auto& [id,p]:participants)
+            p.flight.streaks([&](Streak s){out.push_back(s);});
+        return out;
+    }
+    float solarHour(const World& world,std::int64_t elapsed) const {
+        return world.daylight.sample(soil.weather.layout ? contacts.tick+soil.environmentTicks : elapsed);
+    }
     ai::Perception senses;
     nav::Cache navigation;
     void startRoutes(const World& world){

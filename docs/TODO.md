@@ -23,7 +23,7 @@
 - Keep pinned versions available for rollback. Check M08.4 save messages and restoring a slot after installing an unrelated mod on Windows.
 - Test resting smoke exposure and recovery, motion-based exertion, and grounded online placement for every controller.
 - Verify fog and cloud disclosure for projectiles, expired slot fallback and hosted play while the owner opens menus.
-- Restore representative contact inputs in benchmark views. Isolate or label terrain GPU timings. Check wide canopy bounds in both renderers and verify binding capacity and scope memory on hardware.
+- [GR01](results/gr01.md) · Qualify v2 on Windows. Check cold and repeat forest turns, menu scale at 60 FPS, VSync and limiter behaviour, binding capacity, scope memory and actual display feedback. Confirm test ZIP creation and collect comparable hardware baselines.
 - Verify the new Windows archive on the next scheduled run. Check [Play navigation](WINDOWS.md) with mouse and keyboard and confirm long package lists remain readable.
 
 ## Meridia performance · 27 December 2026

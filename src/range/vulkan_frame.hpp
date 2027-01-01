@@ -57,7 +57,7 @@ protected:
     uint32_t timerBits{};
     double lastGpu=-1,period{};
     uint64_t submittedFrame{};
-    std::array<double,5> passTimes{};
+    std::array<double,6> passTimes{};
     uint32_t marks{};
     void mark() {
         if(marks && marks<7) cmd.writeTimestamp(Stage::eBottomOfPipe,*timer,marks++);
@@ -152,7 +152,7 @@ protected:
                     auto ticks=(stamp[6]-stamp[0]) & (UINT64_MAX>>(64-timerBits));
                     lastGpu=double(ticks)*period;
                     workStats.gpuFrame=submittedFrame;
-                    for(int i=0;i<5;++i) passTimes[i]=double((stamp[i+2]-stamp[i+1]) &
+                    for(size_t i=0;i<passTimes.size();++i) passTimes[i]=double((stamp[i+1]-stamp[i]) &
                         (UINT64_MAX>>(64-timerBits)))*period;
                 }
             }
@@ -348,7 +348,7 @@ public:
         vk::PresentInfoKHR presentInfo(1,&*host.ready[i],1,&*host.chain,&i);
         VkPresentTimeGOOGLE time{uint32_t(workStats.frame),0};
         VkPresentTimesInfoGOOGLE info{VK_STRUCTURE_TYPE_PRESENT_TIMES_INFO_GOOGLE,nullptr,1,&time};
-        if(host.past) presentInfo.pNext=&info;
+        if(host.measureWorld && host.past) presentInfo.pNext=&info;
         before=profileStart();
         auto result=host.queue.presentKHR(&presentInfo);
         workStats.present=millisecondsSince(before);

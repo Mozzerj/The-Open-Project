@@ -5,6 +5,7 @@
 #include "../creator/world_preview.hpp"
 #include "control_editor.hpp"
 #include "../game/ui/menu_layout.hpp"
+#include "../game/ui/menu_preferences.hpp"
 #include "../game/ui/mission_browser.hpp"
 #include <shellapi.h>
 #include <memory>
@@ -20,30 +21,6 @@ inline std::wstring wide(const std::string& text) {
     if(n) MultiByteToWideChar(CP_UTF8,0,text.data(),int(text.size()),out.data(),n);
     return out;
 }
-struct Options {
-    bool mods=true,full=true,scope=true,mute=false,stats=false;
-    static constexpr std::array<int,6> distances{-1,5000,10000,15000,25000,0};
-    unsigned landscape{};
-    std::set<std::string> disabled;
-    void read() {
-        Options value;
-        std::ifstream file("profile.ini");
-        if(!(file>>value.mods>>value.full>>value.scope>>value.mute>>value.stats)) return;
-        // Older profiles ended the first line immediately after the stats flag.
-        std::string tail;
-        std::getline(file,tail);
-        std::istringstream extra(tail);
-        if(!(extra>>value.landscape) || value.landscape>=distances.size()) value.landscape=0;
-        for(std::string line;std::getline(file,line);) if(!line.empty()) value.disabled.insert(line);
-        *this=value;
-    }
-    void save() const {
-        std::ofstream file("profile.ini");
-        file<<mods<<' '<<full<<' '<<scope<<' '<<mute<<' '<<stats<<' '<<landscape<<'\n';
-        for(auto& path:disabled) file<<path<<'\n';
-        if(!file.flush()) throw std::runtime_error("Cannot write profile.ini. Extract to a writable folder.");
-    }
-};
 inline bool player=false,preview=false;
 inline std::optional<creator::WorldPreview> worldPreview;
 inline std::string endpoint;
@@ -76,6 +53,12 @@ struct Menu {
     gpu::Device& graphics() {
         if(!device) device=std::make_unique<gpu::Device>(window);
         return *device;
+    }
+    gpu::Device::Mode playMode() const {
+        using Mode=gpu::Device::Mode;
+        if(options.sync==Options::VSync::off) return Mode::eImmediate;
+        if(options.sync==Options::VSync::on) return Mode::eFifo;
+        return Mode::eMailbox;
     }
 #endif
     WNDPROC sessionEvents{};
@@ -130,11 +113,17 @@ struct Menu {
                     std::to_wstring(Options::distances[options.landscape]/1000)+L" km")};
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
             {
+                auto rate=[](unsigned fps){return fps?std::to_wstring(fps):std::wstring(L"Unlimited");};
+                rows.push_back(L"Game FPS    /    "+rate(options.fps));
+                const wchar_t* sync=options.sync==Options::VSync::automatic?L"Auto":state(options.sync==Options::VSync::on);
+                if(device && !device->supports(playMode()))
+                    sync=options.sync==Options::VSync::off?L"On (Off unavailable)":L"Auto (FIFO)";
+                rows.push_back(std::wstring(L"VSync    /    ")+sync);
                 auto& b=background.prefs;
                 rows.push_back(std::wstring(L"Live scene    /    ")+state(b.live));
                 rows.push_back(L"Scene    /    "+(b.scene=="random"?std::wstring(L"Random"):wide(background.title())));
                 rows.push_back(L"Background    /    "+std::to_wstring(b.scale)+L"%");
-                rows.push_back(L"Frame limit    /    "+(b.fps?std::to_wstring(b.fps):std::wstring(L"Unlimited")));
+                rows.push_back(L"Menu FPS    /    "+rate(b.fps));
                 rows.push_back(L"Ambience    /    "+std::to_wstring(b.volume)+L"%");
                 rows.push_back(std::wstring(L"Motion    /    ")+state(b.motion));
             }
@@ -232,23 +221,28 @@ struct Menu {
             if(selected+2==int(rows.size())){bind::editor(window);repaint();return;}
             if(!selected) return toggleDisplay();
 #if defined(TOP_VULKAN) && defined(TOP_PLAYER)
-            if(selected>=5) {
+            auto cycle=[](auto& value,const auto& set){
+                auto i=std::find(set.begin(),set.end(),value);
+                value=(i==set.end() || ++i==set.end())?set.front():*i;
+            };
+            if(selected==5 || selected==6) {
+                if(selected==5) cycle(options.fps,Options::rates);
+                else cycle(options.sync,Options::syncModes);
+                options.save(); show(page,selected); return;
+            }
+            if(selected>=7) {
                 auto& b=background.prefs;
-                auto cycle=[](auto& value,const auto& set){
-                    auto i=std::find(set.begin(),set.end(),value);
-                    value=(i==set.end() || ++i==set.end())?set.front():*i;
-                };
                 switch(selected) {
-                case 5: b.live=!b.live; background.disabled=false; background.retire(device.get()); break;
-                case 6: {
+                case 7: b.live=!b.live; background.disabled=false; background.retire(device.get()); break;
+                case 8: {
                     size_t next=b.scene=="random" || !background.selectionError.empty()?0:background.selected+1;
                     b.scene=next<background.choices.size()?background.choices[next].id:"random";
                     background.select(device.get(),*library); break;
                 }
-                case 7: cycle(b.scale,b.scales); break;
-                case 8: cycle(b.fps,b.rates); break;
-                case 9: b.volume=b.volume>=100?0:b.volume+10; break;
-                case 10: b.motion=!b.motion; break;
+                case 9: cycle(b.scale,b.scales); break;
+                case 10: cycle(b.fps,b.rates); break;
+                case 11: b.volume=b.volume>=100?0:b.volume+10; break;
+                case 12: b.motion=!b.motion; break;
                 }
                 b.save(); show(page,selected); return;
             }
@@ -304,6 +298,14 @@ struct Menu {
             else s.footer+=L"       Esc    Back";
             if(rows.size()>visible)
                 s.footer+=L"       "+std::to_wstring(selected+1)+L" / "+std::to_wstring(rows.size());
+#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+            if(page==settings && selected==6) {
+                if(options.sync==Options::VSync::automatic) s.footer+=L"       Auto prefers Mailbox and falls back to FIFO.";
+                else if(options.sync==Options::VSync::off)
+                    s.footer+=L"       Off can cause tearing. Unsupported displays use VSync.";
+                else s.footer+=L"       Synchronise gameplay to the display.";
+            }
+#endif
         }
         if(page==contentPage) {
             lines={options.mods?L"With mods":L"Base game",

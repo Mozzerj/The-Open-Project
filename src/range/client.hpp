@@ -107,17 +107,8 @@ public:
         auto truck=simulation.currentVehicle();
         if(truck) stationView(camera,listener,truck,Store::player,input.observing,geometry);
         if(flight && flight->active) camera=flight->advance(camera,input,std::chrono::duration<float>(elapsed).count());
-        auto visible=actors.view();
         auto& match=simulation.match();
-        if(!match.fallen.empty()){
-            display.assign(visible.bodies.begin(),visible.bodies.end());
-            for(auto& f:match.fallen){
-                display.push_back(f.body);
-                display.back().host=f.owner;
-            }
-            visible.bodies=display;
-            visible.revision+=match.revision;
-        }
+        auto visible=match.bodies(actors.view(),display);
         presentation.draw(camera,width,height,pip,weaponView(simulation.weapon(),simulation.inventory()),simulation.score(),
                           review,visible,!detached && !listener.riding && !listener.seated,contacts,&simulation.inventory(),&simulation.flight(),simulation.objects(),simulation.vehicle(),&simulation.soil(),
                           Lighting{simulation.solarHour()},simulation.otherVehicles(),simulation.otherStreaks());

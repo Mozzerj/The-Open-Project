@@ -331,7 +331,6 @@ void main(){
         return;
     }
     surfaceNormal=faceNormal;
-    surfaceDetail=vec4(0.);
 #ifdef VULKAN
     if(pageLayout!=0u){
         vec2 e=faceNormal.xy;
@@ -343,6 +342,11 @@ void main(){
 #endif
     colour=tint;
     kind=int(material);
+    // Props carry UV0 and a texture flag, cloth and paint carry local XYZ.
+    // Other families unpack their own channels below. Skinning replaces the
+    // third value (packed joint data) with the material's texture flag.
+    bool localPattern=kind==5 || kind==10 || kind==11 || kind==32 || kind==33 || kind==36 || kind==37;
+    surfaceDetail=localPattern ? vec4(attributes,0.) : vec4(0.);
     compressed=vec4(fract(material)/.09,attributes);
     filmDetail=vec4(0.);
     if(kind>=20 && kind<32 && attributes.z<0. && tint.r>1.05 && tint.r<1.99){
@@ -625,6 +629,7 @@ vec3 indirect(vec3 n){
 }
 uniform vec3 nightCaster;
 vec3 shadowDirection(){return nightCaster.y>0. ? nightCaster : keyDirection();}
+bool lunarShadows(){return lunar.w>0. && nightCaster.y<=0.;}
 vec3 projectSun(vec3 point,int k){
     vec3 sx=normalize(cross(vec3(0,1,0),shadowDirection())),sy=cross(shadowDirection(),sx);
     vec2 uv=vec2(dot(point,sx),dot(point,sy));
@@ -652,7 +657,7 @@ float visibility(vec3 world,vec3 n,float nd){
     float nearLight=fade<1. ? filtered(a,0,n,nd) : 1.;
     if(fade==0.) return nearLight;
     // Lunar contrast is low. Fade out the near map instead of drawing a far cascade.
-    if(lunar.w>0. && nightCaster.y<=0.) return mix(nearLight,1.,fade);
+    if(lunarShadows()) return mix(nearLight,1.,fade);
     vec3 b=projectSun(world,1);
     float edge=border(b);
     float farLight=edge<1. ? mix(filtered(b,1,n,nd),1.,edge) : 1.;
@@ -1833,12 +1838,16 @@ void main(){
             float snow=smoothstep(.40,.76,grain.a)*(kind>=43 ? .36 : smoothstep(.16,.8,n.y));
             if(seasonal) snow*=foliageSnow>=0. ? foliageSnow : min(1.,surfaceWeather(world.xz).y);
             albedo=mix(albedo,vec3(.80,.87,.91)*surfaceDetail.w,snow);
-            transmission=.27*(1.-snow)*max(0.,-dot(n,keyDirection()));
+            transmission=.27*(1.-snow);
             albedo*=vec3(.96,1.04,1.02);
         }
     }
-    float nd=max(0.,dot(n,keyDirection()));
-    float lit=nightCaster.y>0. ? 0. : visibility(world,n,nd);
+    float nd=dot(n,keyDirection());
+    transmission*=max(0.,-nd);
+    // A transmitting leaf receives light on its back. Use that face for
+    // the shadow slope and incidence, retaining a single visibility test.
+    bool backlit=transmission>0.;
+    float lit=nightCaster.y>0. ? 0. : visibility(world,backlit ? -n : n,backlit ? -nd : nd);
     if(lit>0. && volumeData[0].w>0.) lit*=cloudShadow(world);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);

@@ -61,9 +61,8 @@ struct CrownPass {
                 host.device.updateDescriptorSets(write,nullptr);
             }
             auto vector=[](Vec a,float w)->Four{return {a.x,a.y,a.z,w};};
-            float lens=.62f/view.zoom*std::min(1.f,view.aspect)*(view.pip ? .81f : 1.f);
-            Projection p{vector(view.eye,view.aspect),vector(view.forward,!view.pip && view.zoom>1 ? 1.f:0.f),
-                         vector(view.right,lens),{uint32_t(list.size()),uint32_t(g.count),uint32_t(g.first),
+            Projection p{vector(view.eye,view.mainAspect()),vector(view.forward,view.mainSlope()),
+                         vector(view.right,view.lensSlope()),{uint32_t(list.size()),uint32_t(g.count),uint32_t(g.first),
                                                  std::bit_cast<uint32_t>(scene.lensTreeRange2)}};
             cmd.bindDescriptorSets(vk::PipelineBindPoint::eCompute,*layout,0,b.set,nullptr);
             cmd.pushConstants(*layout,compute,0,sizeof(p),&p);

@@ -92,6 +92,11 @@ hardware tests. A preset name alone establishes no AI or player count.
 | Ryzen 7 2700X, RTX 3060 Ti | High | 100 | 10.00 ms |
 | Ryzen 7 2700X, RTX 3060 Ti | Maximum | 60 or more | 16.67 ms or less |
 
+Use the same scene inputs in benchmark and gameplay views. Keep scripted
+camera routes reproducible and version changes to the workload. Separate
+frame work, start intervals and observed display timings. Attach delayed
+GPU measurements to their submission and report gaps without extra waits.
+
 ### M02 memory and recovery decisions
 
 Aim provisionally for 4 GiB resident memory across the player and local authority on the minimum Standard workload. Track GPU memory separately. Measure on the 8 GiB machine before enforcing subsystem budgets. Keep this a development target without hard limits on populations, assets or mission size.
@@ -656,8 +661,16 @@ See the [network review](architecture/NETWORK_REVIEW.md) for current trusted-LAN
 ### 11.1 Art direction and lighting
 
 See the [GR01 pipeline audit](architecture/GR01.md) for the implementation
-baseline and proposed checks. The graphics sequence is in the
+baseline and the [GR01 results](results/gr01.md) for current behaviour.
+The graphics sequence is in the
 [roadmap](ROADMAP.md#graphics).
+
+**Display controls.** Give gameplay its own frame cap (120 FPS by default,
+including an Unlimited option) and VSync (Auto, On or Off). Auto prefers
+Mailbox. Use FIFO for On and as a visible fallback if the requested mode
+is unavailable. The live background has its own fixed scale and rate,
+defaulting to 100% and 60 FPS for new profiles. Preserve saved choices.
+Diagnostics comparing presentation modes bypass player limits.
 
 **Graphics direction · 1 January 2027.** Use the simple forms and clear
 materials of games from around 2010–2012. Battlefield V is the ceiling

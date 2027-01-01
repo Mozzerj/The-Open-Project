@@ -41,7 +41,8 @@ struct RenderStats {
     // Zero denotes skipped work. Missing views and unavailable timings use -1.
     std::array<double,6> volumeMs{-1,-1,-1,-1,-1,-1};
     std::array<uint64_t,8> invocations{};
-    std::array<double,5> passes{};
+    // Submission to first shadow, near, far, world (both views), local, finish.
+    std::array<double,6> passes{};
     double gpuMs=-1,heapMiB=-1;
     void batch(int count,int instances=1) { ++calls; triangles+=uint64_t(count/3)*instances; }
 };
@@ -334,34 +335,67 @@ struct SurfaceData {
         };
         return depth>=-radius && inside(right,tangent*aspect) && inside(infantry::cross(right,forward),tangent);
     }
+    // A card spans x = ±4 widths and y = −.5 to 19.98. About y = 9
+    // the vertical and leafy tilt offsets are both under 11. At most
+    // .66 of the half-width follows that tilt, so 4w + 14 encloses
+    // sqrt((4w)^2 + 2*11^2 + 2*.66*4w*11) for w >= 1. See crowns.comp.
+    static float crownRadius(float width) {return 4*std::max(1.f,width)+14;}
+    struct View {
+        Vec eye,forward,right,sun;
+        float aspect,zoom;
+        bool pip;
+        float surround=1;
+        // Weapon and focus zoom keep a rectangular viewport. Only the
+        // rangefinder has a circular mask, with a separate PiP surround.
+        bool fullLens() const {return !pip && zoom>1;}
+        float lensSlope() const {return .62f/zoom*std::min(1.f,aspect)*(pip ? .81f : 1.f);}
+        float mainZoom() const {return fullLens() ? zoom : surround;}
+        float mainSlope() const {return fullLens() ? lensSlope() : .62f/surround;}
+        float mainAspect() const {return fullLens() ? 1.f : aspect;}
+        // A cold stand has no height bounds yet. Intersect the possible
+        // heights of its footprint with all four frustum planes. Dry roots
+        // can lie anywhere above sea level, including on high plateaux.
+        bool column(float x,float z,float half,float bottom,float slope,float ratio) const {
+            Vec up=infantry::cross(right,forward),u=forward*(slope*ratio),v=forward*slope;
+            float lo=bottom-eye.y,hi=std::numeric_limits<float>::max();
+            for(Vec n:{u+right,u-right,v+up,v-up}) {
+                float d=n.x*x+n.z*z+(std::abs(n.x)+std::abs(n.z))*half;
+                if(n.y>0) lo=std::max(lo,-d/n.y);
+                else if(n.y<0) hi=std::min(hi,-d/n.y);
+                else if(d<0) return false;
+                if(lo>hi) return false;
+            }
+            return true;
+        }
+        bool operator==(const View&) const=default;
+    };
     float lensTreeRange2{}; // The Vulkan crown pass shares the CPU lens cutover.
-    void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun,float zoom=1,bool pip=false) {
+    void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun,float zoom=1,bool pip=false,float surround=1) {
         diagnosticCrowns=diagnosticLens=0;
         for(auto& roots:farRoots) roots.clear();
         auto maps=regions(eye,sun);
         Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
         for(auto& g:groups) { g.placements.clear(); g.lens.clear(); }
-        float tangent=.62f/(pip ? 1.f : zoom);
-        // Both optics mask a circle based on the smaller screen dimension.
-        // Only the PiP secondary and the full-screen optic use this square.
-        float lensSlope=.62f/zoom*std::min(1.f,aspect)*(pip ? .81f : 1.f);
+        const View view{eye,forward,right,sun,aspect,zoom,pip,surround};
+        float tangent=view.mainSlope(),ratio=view.mainAspect(),lensSlope=view.lensSlope();
         auto insideLens=[&](Vec centre,float radius){
             return pip && inView(centre,forward,right,lensSlope,1,radius);
         };
         const auto& config=assets();
         // PiP extends individual trees inside the optic only. The main
         // projection retains exactly the same trees as an unscoped view.
-        float individual=std::min(config.canopyRange,island::nearStands*zoom);
-        float mainRange=pip ? std::min(config.canopyRange,island::nearStands) : individual;
+        float individual=std::min(config.canopyRange,island::nearStands*std::max(zoom,view.mainZoom()));
+        float mainRange=std::min(config.canopyRange,island::nearStands*view.mainZoom());
         auto farTree=[&](const Tree& tree,Vec d,float width,float r) {
             Vec centre=d+Vec{0,9*tree.scale,0};
-            float radius=tree.scale*std::max(11.f,4*width+11);
-            if(!inView(centre,forward,right,.62f,aspect,11*tree.scale)) return;
-            if(!pip && zoom>1 && !inView(centre,forward,right,lensSlope,1,radius)) return;
+            float radius=tree.scale*crownRadius(width);
+            bool main=inView(centre,forward,right,tangent,ratio,radius);
+            bool lens=r>lensTreeRange2 && insideLens(centre,radius);
+            if(!main && !lens) return;
             auto& g=groups[cardStart+tree.species];
             auto pose=crown(tree,d,width);
-            g.placements.push_back(pose);
-            if(r>lensTreeRange2 && insideLens(centre,radius)) g.lens.push_back(pose);
+            if(main) g.placements.push_back(pose);
+            if(lens) g.lens.push_back(pose);
         };
         for(auto& list:shadowTrees) list.clear();
         // Shadows follow light-space coverage, never viewing direction or
@@ -380,8 +414,10 @@ struct SurfaceData {
             float range2=infantry::dot(delta,delta);
             auto model=[&](){return Plant{t.root,{t.scale,std::cos(t.angle),std::sin(t.angle)},{}};};
             Vec bound=d+Vec{0,9*t.scale,0};
-            if(colour && inView(bound,forward,right,.62f,aspect,11*t.scale) &&
-               (pip || zoom<=1 || inView(bound,forward,right,lensSlope,1,15*t.scale))) {
+            float radius=crownRadius(1)*t.scale;
+            bool main=colour && r<=mainRange*mainRange && inView(bound,forward,right,tangent,ratio,radius);
+            bool lens=colour && insideLens(bound,radius);
+            if(main || lens) {
                 float jitter=config.regional ? .88f+.24f*std::abs(std::sin(t.angle*3)) : 1.f;
                 auto append=[&](float magnification,bool secondary){
                     int level=treeDetail(range2,height*jitter,magnification,config.regional);
@@ -390,13 +426,12 @@ struct SurfaceData {
                         // Cards tilt towards the observer and keep their broader test.
                         PageBounds box{t.root+Vec{0,(g.high+g.low)*t.scale*.5f,0},
                                        Vec{g.radius,(g.high-g.low)*.5f,g.radius}*t.scale};
-                        bool optic=secondary || (!pip && zoom>1);
-                        if(!box.visible(eye,forward,right,optic ? lensSlope : tangent,optic ? 1.f : aspect)) return;
+                        if(!box.visible(eye,forward,right,secondary ? lensSlope : tangent,secondary ? 1.f : ratio)) return;
                     }
                     (secondary ? g.lens : g.placements).push_back(level==cardLevel ? crown(t,d) : model());
                 };
-                if(r<=mainRange*mainRange) append(pip ? 1.f : zoom,false);
-                if(insideLens(bound,15*t.scale)) append(zoom,true);
+                if(main) append(view.mainZoom(),false);
+                if(lens) append(zoom,true);
             }
             if(!shadows || r>island::nearStands*island::nearStands) return; // Zoom must not extend the sun maps.
             float x=infantry::dot(center,sx),y=infantry::dot(center,sy);
@@ -416,35 +451,26 @@ struct SurfaceData {
             if(x*x+z*z>(individual+46)*(individual+46)) continue;
             for(auto index:indices) placeTree((*forest)[index]);
         }
+        float scale=0;
         if(config.regional) {
             individual=std::min(individual,768.f);
             mainRange=std::min(mainRange,768.f);
-            // Bound the square optic by its diagonal projected onto XZ.
-            // This rejects whole distant stands before growing them, even
-            // on a mountainside of unknown height. Looking straight down
-            // (or up) can cover any heading, so keep the full circle then.
-            float heading=std::hypot(forward.x,forward.z),diagonal=std::sqrt(2.f)*lensSlope;
-            float sine=0,cosine=0,pad=0;
-            if(pip && heading>diagonal) {
-                sine=diagonal/heading;
-                cosine=std::sqrt(1-sine*sine);
-                float scale=0;
-                for(auto& h:config.habitats)
-                    scale=std::max(scale,h.scale*std::max(.42f,config.maxScale*std::max({1.f,h.secondaryScale,config.youngScale})));
-                // Half a cell diagonal plus three lens-test radii covers
-                // both side planes and the allowed distance behind the eye.
-                pad=heading*(46+45*scale*config.scale);
-            }
+            for(auto& h:config.habitats)
+                scale=std::max(scale,h.scale*std::max(.42f,config.maxScale*std::max({1.f,h.secondaryScale,config.youngScale})));
+            scale*=config.scale;
+            float pad=crownRadius(1)*scale,bottom=-island::activeMap().roadLevel-pad;
             island::nearbyStands(eye,individual,[&](int i,int j,float x,float z) {
                 constexpr float nearLimit=island::nearStands+46;
                 bool nearby=x*x+z*z<=nearLimit*nearLimit;
-                if(!nearby && std::abs(x*forward.z-z*forward.x)*cosine>
-                            (x*forward.x+z*forward.z)*sine+pad) return;
+                // Always retain possible shadow casters. Only stands past
+                // the exterior's actual range are exclusive to the lens.
+                bool lensOnly=pip && x*x+z*z>(mainRange+46)*(mainRange+46);
+                if(!nearby && !view.column(x,z,32+pad,bottom,lensOnly ? lensSlope : tangent,lensOnly ? 1.f : ratio)) return;
                 auto& cell=island::stand(i,j);
                 if(cell.trees.empty()) return;
                 Vec centre{i*64.f+32,(cell.low+cell.high)*.5f,j*64.f+32};
                 float radius=std::hypot(46+cell.pad,(cell.high-cell.low)*.5f);
-                bool colour=inView(centre-eye,forward,right,tangent,aspect,radius+cell.pad);
+                bool colour=inView(centre-eye,forward,right,tangent,ratio,radius+cell.pad);
                 unsigned shadows=0;
                 if(nearby) for(int k=0;k<2;++k) {
                     auto& m=maps[k];
@@ -459,21 +485,30 @@ struct SurfaceData {
             float limit=std::min(assets().canopyRange,assets().landscapeRange>0 ? assets().landscapeRange : 100000.f);
             int cx=int(std::floor(eye.x/512)),cz=int(std::floor(eye.z/512));
             int n=int(std::ceil(limit/512))+1;
-            auto& plan=island::activeMap().plan;
+            auto& map=island::activeMap();
+            const auto& ground=map.plan.ground;
+            float pad=crownRadius(64/6.f)*scale;
             for(int j=cz-n;j<=cz+n;++j) for(int i=cx-n;i<=cx+n;++i) {
                 float x=i*512+256,z=j*512+256;
-                if(!plan.ground.contains(x,z)) continue;
+                if(std::max(std::abs(x+ground.originX),std::abs(z+ground.originZ))>ground.half+256) continue;
                 float range=std::hypot(x-eye.x,z-eye.z);
-                if(range>limit+363 || !inView({x-eye.x,-eye.y,z-eye.z},forward,right,tangent,aspect,600)) continue;
+                if(range>limit+363 || range+363<=mainRange ||
+                   !view.column(x-eye.x,z-eye.z,256+pad,-map.roadLevel-pad,tangent,ratio)) continue;
                 // Split only blocks that straddle a distance band.
                 for(int stride:{16,32,64}) {
                   float low=stride==16 ? 0.f : stride==32 ? 1550.f : 3700.f;
                   float high=stride==16 ? 1850.f : stride==32 ? 4300.f : limit;
                   if(range+363<low || range-363>high) continue;
-                  for(auto& t:island::crowns(i,j,stride)) {
+                  auto& block=island::crowns(i,j,stride);
+                  if(block.trees.empty()) continue;
+                  float spread=crownRadius(stride/6.f)*block.scale;
+                  PageBounds box{{x,(block.low+block.high)*.5f,z},
+                                 {256+spread,(block.high-block.low)*.5f+spread,256+spread}};
+                  if(!box.visible(eye,forward,right,tangent,ratio)) continue;
+                  for(auto& t:block) {
                     Vec d=t.root-eye;
                     float r=length2(d.x,d.z);
-                    if(r<=mainRange*mainRange || r>limit*limit || !inView(d,forward,right,.62f,aspect,52)) continue;
+                    if(r<=mainRange*mainRange || r>limit*limit) continue;
                     // Most crowns are outside both overlap bands.
                     int spacing=r<1550.f*1550 ? 16 : r<3700.f*3700 ? 32 : 64;
                     if((r>=1550.f*1550 && r<1850.f*1850) || (r>=3700.f*3700 && r<4300.f*4300)) {
@@ -484,16 +519,15 @@ struct SurfaceData {
                     if(stride!=spacing) continue;
                     if(!indirectCrowns) farTree(t,d,stride/6.f,r);
                     else {
+                        Vec centre=d+Vec{0,9*t.scale,0};
+                        float radius=t.scale*crownRadius(stride/6.f);
+                        if(!inView(centre,forward,right,.62f,aspect,radius)) continue;
                         farRoots[t.species].push_back({t.root,t.scale,t.angle,stride/6.f});
                         // Profiling mirrors the final GPU tests for HUD counts.
                         // No query, readback or authority depends on these.
                         if(profiling) {
-                            Vec centre=d+Vec{0,9*t.scale,0};
-                            float radius=t.scale*(4*(stride/6.f)+11);
-                            if(inView(centre,forward,right,.62f,aspect,11*t.scale)) {
-                                diagnosticCrowns+=pip || zoom<=1 || inView(centre,forward,right,lensSlope,1,radius);
-                                diagnosticLens+=r>lensTreeRange2 && insideLens(centre,radius);
-                            }
+                            diagnosticCrowns+=inView(centre,forward,right,tangent,ratio,radius);
+                            diagnosticLens+=r>lensTreeRange2 && insideLens(centre,radius);
                         }
                     }
                   }
@@ -527,12 +561,6 @@ struct SurfaceData {
             g.placements.push_back(caster.pose);
         }
     }
-    struct View {
-        Vec eye,forward,right,sun;
-        float aspect,zoom;
-        bool pip;
-        bool operator==(const View&) const=default;
-    };
     struct CoverState {
         const island::Understory* cells;
         uint64_t version;
@@ -550,7 +578,8 @@ struct SurfaceData {
     template<class Upload> void vegetation(const RenderFrame& frame,float aspect,Upload upload) {
         if(!forest) return;
         auto& p=frame.player;
-        View current{p.camera(),p.gaze(),p.earAxis(),frame.lighting.caster(),aspect,p.observing ? Player::zoom : 1.f,p.observing && frame.pip};
+        View current{p.camera(),p.gaze(),p.earAxis(),frame.lighting.caster(),aspect,p.observing ? Player::zoom : 1.f,
+                     p.observing && frame.pip,p.observing && !frame.pip ? 1.f : p.viewScale()};
         auto soil=frame.marks;
         CoverState close{frame.understory,frame.coverRevision,soil,
                          soil?soil->revision:0,soil?soil->restoreEpoch:0,soil?soil->weather.step:0};
@@ -576,7 +605,7 @@ struct SurfaceData {
         ScopeTime timer{workStats.visibility};
         if(trees) {
             auto started=profileStart();
-            place(current.eye,current.forward,current.right,aspect,current.sun,current.zoom,current.pip);
+            place(current.eye,current.forward,current.right,aspect,current.sun,current.zoom,current.pip,current.surround);
             counters.treesMs=millisecondsSince(started);
             lastView=current;
         }

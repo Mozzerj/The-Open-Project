@@ -28,10 +28,11 @@ void main(){
         scale=roots[k+3];yaw=roots[k+4];width=roots[k+5];
         d=root-eye.xyz;
         vec3 centre=d+vec3(0.,9.*scale,0.);
-        show=inside(centre,.62,eye.w,11.*scale);
+        // Match SurfaceData::crownRadius. This includes the card's tilt and turn.
+        float radius=scale*(4.*max(1.,width)+14.);
         // The scope already has individual trees out to this squared range.
-        if(lens) show=show && dot(d.xz,d.xz)>uintBitsToFloat(draw.w);
-        if(lens || forwardDir.w>0.) show=show && inside(centre,rightDir.w,1.,scale*(4.*width+11.));
+        show=lens ? dot(d.xz,d.xz)>uintBitsToFloat(draw.w) && inside(centre,rightDir.w,1.,radius)
+                  : inside(centre,forwardDir.w,eye.w,radius);
     }
     prefix[l]=show ? 1u : 0u;
     barrier();

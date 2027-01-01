@@ -28,6 +28,17 @@ struct Match {
     std::shared_ptr<const Inventory> initial;
     uint64_t revision{},checked{};
     int64_t nextCleanup{};
+    infantry::BodyView bodies(infantry::BodyView view,std::vector<infantry::Body>& scratch) const {
+        if(fallen.empty()) return view;
+        scratch.assign(view.bodies.begin(),view.bodies.end());
+        for(const auto& f:fallen) {
+            scratch.push_back(f.body);
+            scratch.back().host=f.owner;
+        }
+        view.bodies=scratch;
+        view.revision+=revision;
+        return view;
+    }
     bool operator==(const Match& b)const{
         return slots==b.slots && fallen==b.fallen && score==b.score && expiry==b.expiry && revision==b.revision;
     }

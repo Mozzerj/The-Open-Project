@@ -1,7 +1,9 @@
 # Performance history
 
-**1 January 2027** · [GR01](architecture/GR01.md) traces the live renderer,
-benchmark differences and outstanding checks. See [§2](MASTER_DESIGN.md#2-performance-and-scale)
+**1 January 2027** · The [GR01 corrections](results/gr01.md) start new
+driving-v2 and rescue-v2 baselines. Timing now includes the first GPU
+interval. Compare matched workloads within each series. The [audit](architecture/GR01.md)
+describes the earlier measurements. See [§2](MASTER_DESIGN.md#2-performance-and-scale)
 for the 60, 100 and 120 FPS targets. No new hardware qualification.
 
 **30 December review** · The [benchmark audit](architecture/REVIEW_2026_12_30.md#4-performance-evidence)

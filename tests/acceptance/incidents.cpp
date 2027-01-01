@@ -69,6 +69,38 @@ int main() {
         }
         log.str("");
     }
+    // Results 1 and 2 arrive in the next phase. Keep both in the raw log,
+    // but only the result for frame 3 belongs to the completed window.
+    {
+        Performance phases(Capture::benchmark);
+        for(int i=1;i<=5;++i) {
+            if(i==3) phases.startPhase();
+            resetWorkStats();
+            workStats.frame=i;
+            workStats.gpuFrame=i>2 ? i-2 : 0;
+            display.result.gpuMs=i<=2 ? -1 : i==5 ? 6 : 60;
+            display.result.passes.fill(i==5 ? 1 : 10);
+            phases.record(display,nullptr,0,0,0,1920,1080,i,334,333,1,{},nullptr,i==1 ? -1 : 335);
+        }
+        phases.finish();
+        auto field=[](const char* name,size_t row,const std::string& key){
+            std::ifstream in(name);
+            std::string header,data,label,value;
+            std::getline(in,header);
+            for(size_t i=0;i<=row;++i) std::getline(in,data);
+            std::istringstream keys(header),values(data);
+            while(std::getline(keys,label,',') && std::getline(values,value,','))
+                if(label==key) return std::stod(value);
+            throw std::runtime_error("Missing field "+key);
+        };
+        assert(rows("Frames.csv").size()==5 && rows("Performance.csv").size()==1);
+        assert(field("Frames.csv",0,"previous_interval_ms")==-1);
+        assert(field("Frames.csv",2,"previous_interval_ms")==335);
+        assert(field("Frames.csv",2,"gpuFrame")==1 && field("Frames.csv",2,"gpu_setup_ms")==10);
+        assert(field("Performance.csv",0,"gpu_samples")==1 && field("Performance.csv",0,"gpu_ms")==6);
+        display.result={};
+        log.str("");
+    }
     {
         Performance idle(Capture::diagnostic);
         for(int i=1;i<=1000;++i) {

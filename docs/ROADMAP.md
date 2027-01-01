@@ -19,7 +19,7 @@ the baseline. Each change still needs discussion before implementation.
 
 | Order | Focus |
 | --- | --- |
-| [GR01](architecture/GR01.md) | Audit the full rendering path and establish trustworthy measurements. Review complete, changes pending discussion. |
+| [GR01](architecture/GR01.md) | Audit the full rendering path and establish trustworthy measurements. [Corrections implemented](results/gr01.md). Windows pacing and hardware qualification remain open. |
 | GR02 | Shared material and texture handling |
 | GR03 | Lighting, exposure and colour |
 | GR04 | Stable shadows, contact shading and indirect light |

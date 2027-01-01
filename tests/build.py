@@ -26,7 +26,7 @@ def build(name, source, *libraries):
     target = out / (name + (".exe" if windows else ""))
     libraries += (out / "recast-1.6.0" / ("navigation.lib" if windows else "libnavigation.a"),)
     libraries += (out / ("model.obj" if windows else "model.o"),)
-    if name in ("content","weather","track","ground","regions","participants","providers", "rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "village", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
+    if name in ("mission_browser","content","weather","track","ground","regions","participants","providers", "rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "village", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -161,6 +161,7 @@ if __name__ == "__main__":
     run(build("road_network", "tests/road_network.cpp"))
     run(build("site_details", "tests/site_details.cpp"))
     run(build("site_ground", "tests/site_ground.cpp"))
+    run(build("forest_projection", "tests/acceptance/forest_projection.cpp"))
     if args.island:
         run(build("island_stream", "tests/island_stream.cpp"))
         run(build("landscape", "tests/landscape.cpp"))

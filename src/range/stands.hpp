@@ -109,9 +109,16 @@ inline bool treeFits(const Tree& tree) {
 }
 // Far crowns are deterministic subsamples of the very same candidate grid.
 // Cache a bounded number of 512 m blocks rather than millions of instances.
-inline const std::vector<Tree>& crowns(int i,int j,int stride) {
+// Measure the root range once, including relief and local terrain edits.
+struct CrownBlock {
+    std::vector<Tree> trees;
+    float low{},high{},scale{};
+    auto begin() const {return trees.begin();}
+    auto end() const {return trees.end();}
+};
+inline const CrownBlock& crowns(int i,int j,int stride) {
     using Key=std::pair<std::uint64_t,std::array<int,3>>;
-    thread_local std::map<Key,std::vector<Tree>> cache;
+    thread_local std::map<Key,CrownBlock> cache;
     thread_local std::deque<Key> fifo;
     const auto current=installed ? installed->revision : 0;
     Key key{current,{i,j,stride}};
@@ -123,7 +130,12 @@ inline const std::vector<Tree>& crowns(int i,int j,int stride) {
         Scatter r(x,z,319);
         Tree t;
         int a=int(r.next()*(stride/8))*8,b=int(r.next()*(stride/8))*8;
-        if(stem(x+a,z+b,t) && treeFits(t)) result.push_back(t);
+        if(!stem(x+a,z+b,t) || !treeFits(t)) continue;
+        if(result.trees.empty()) result.low=result.high=t.root.y;
+        result.low=std::min(result.low,t.root.y);
+        result.high=std::max(result.high,t.root.y);
+        result.scale=std::max(result.scale,t.scale);
+        result.trees.push_back(t);
     }
     return result;
 }

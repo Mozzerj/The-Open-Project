@@ -39,7 +39,7 @@ class Performance {
         return 0;
 #endif
     }
-    uint64_t start{};
+    uint64_t start{},firstFrame{};
     void reset(uint64_t now) {
         elapsed=cpu=sim=physics=present=gpu=0;
         samples.clear();
@@ -47,6 +47,7 @@ class Performance {
         allocations=uploadBytes=0;
         worst=0;
         stamps=0;
+        firstFrame=0;
         start=now;
     }
     static std::string number(double value) {
@@ -56,7 +57,7 @@ class Performance {
         return out.str();
     }
     void writeFrame(const FrameCounters& s,const RenderStats& stats,double backlog,double interval,
-                    double simulationMs,double vehicleMs,double work,double swap) {
+                    double simulationMs,double vehicleMs,double work,double swap,double spacing=-1) {
         frames<<s.frame<<','<<s.ticks<<','<<s.prepare<<','<<s.record<<','<<s.wait<<','<<s.soil
               <<','<<s.terrain<<','<<s.rigid<<','<<s.visibility<<','<<s.collision<<','<<s.solve
               <<','<<s.uploads<<','<<s.allocations<<','<<s.bytes<<','<<s.soilBytes<<','<<s.sections
@@ -73,10 +74,11 @@ class Performance {
         }
         frames<<','<<stats.treesMs<<','<<stats.coverMs<<','<<stats.instanceBytes;
         for(double ms:stats.worldMs) frames<<','<<(stats.gpuMs<0 ? -1 : ms);
-        for(auto n:stats.invocations) frames<<','<<n;
+        for(auto n:stats.invocations) frames<<','<<(stats.gpuMs<0 ? 0 : n);
         frames<<','<<s.terrainReuses<<','<<s.pipelineBuilds
               <<','<<s.mappedLocal<<','<<s.mappedHost<<','<<s.deviceCopies<<','<<s.uniformWrites<<','<<s.pageHits<<','<<s.pageSaved<<','<<s.partialSaved<<','<<s.plantSaved<<','<<s.gridSaved<<','<<s.fenceReady<<','<<s.shadowLayers<<','<<s.rigidBytes;
         for(double ms:stats.volumeMs) frames<<','<<(stats.gpuMs<0 ? -1 : ms);
+        if(benchmarking) frames<<','<<spacing;
         frames<<'\n';
     }
     void writeWheel(const FrameCounters& s,const WheelTrace& v) {
@@ -130,16 +132,19 @@ public:
         if(!benchmarking) window=std::make_shared<std::string>();
         file.open("Performance.csv");
         frames.open("Frames.csv");
+        // Preserve small differences at the frame budget boundary for offline analysis.
+        frames<<std::setprecision(9);
         traction.open("Traction.csv");
         traction<<"frame,wheel,x,z,speed_mps,rpm,gear,low,locked,soft,throttle,rolling,belly,contact,load_n,slip,side_slip,grip,drag,material,depth_mm,packing,churn,contact_x,contact_z,pressure_kpa,patch_m,sliding_mps,travel_m,fuel_l,engine_c,charge_ah\n";
         frames<<"frame,ticks,prepare,record,wait,soil,terrain,rigid,visibility,collision,solve,uploads,"
                 "allocations,bytes,soilBytes,sections,patches,gpuFrame,backlog_ms,"
               <<(benchmarking ? "frame_ms" : "previous_interval_ms")
-              <<",simulation_ms,vehicle_physics_ms,client_ms,present_ms,gpu_ms,near_ms,far_ms,"
+              <<",simulation_ms,vehicle_physics_ms,client_ms,present_ms,gpu_ms,gpu_setup_ms,near_ms,far_ms,"
                 "world_ms,local_ms,finish_ms,over_33ms,mode,acquire_ms,submit_ms,queue_present_ms,submitted,present_queued,landscape_tiles,pending_tiles,landscape_buffer_bytes,landscape_upload_bytes,height_sampling_ms,height_upload_ms,shape_notify_ms,height_samples,tick1_ms,tick2_ms,tick3_ms,tick4_ms,tick5_ms,tick6_ms,tick7_ms,tick8_ms,"
-                "tree_prepare_ms,cover_prepare_ms,plant_upload_bytes,ground_gpu_ms,plant_gpu_ms,lens_ground_gpu_ms,lens_plant_gpu_ms,"
-                "ground_vs,ground_fs,plant_vs,plant_fs,lens_ground_vs,lens_ground_fs,lens_plant_vs,lens_plant_fs,terrain_reuses,pipeline_builds,mapped_local_bytes,mapped_other_bytes,device_copy_bytes,uniform_write_bytes,page_cache_hits,page_cache_saved_bytes,page_partial_saved_bytes,plant_saved_bytes,grid_saved_bytes,fence_ready,shadow_layers,rigid_upload_bytes,"
-                "depth_copy_gpu_ms,weather_gpu_ms,smoke_gpu_ms,lens_depth_copy_gpu_ms,lens_weather_gpu_ms,lens_smoke_gpu_ms\n";
+                "tree_prepare_ms,cover_prepare_ms,plant_upload_bytes,scene_geometry_gpu_ms,vegetation_rocks_gpu_ms,lens_scene_geometry_gpu_ms,lens_vegetation_rocks_gpu_ms,"
+                "scene_geometry_vs,scene_geometry_fs,vegetation_rocks_vs,vegetation_rocks_fs,lens_scene_geometry_vs,lens_scene_geometry_fs,lens_vegetation_rocks_vs,lens_vegetation_rocks_fs,terrain_reuses,pipeline_builds,mapped_local_bytes,mapped_other_bytes,device_copy_bytes,uniform_write_bytes,page_cache_hits,page_cache_saved_bytes,page_partial_saved_bytes,plant_saved_bytes,grid_saved_bytes,fence_ready,shadow_layers,rigid_upload_bytes,"
+                "depth_copy_gpu_ms,weather_gpu_ms,smoke_gpu_ms,lens_depth_copy_gpu_ms,lens_weather_gpu_ms,lens_smoke_gpu_ms"
+              <<(benchmarking ? ",previous_interval_ms" : "")<<'\n';
         if(!file || !frames || !traction) {
             throw std::runtime_error("Cannot open performance logs");
         }
@@ -154,7 +159,7 @@ public:
     template<class View>
     void record(View& view,const Truck* truck,double backlog,size_t objects,double simulationMs,
                 int w,int h,uint64_t frame,double interval,double work,double swap,
-                const BufferUsage& impacts={},const Soil* ground=nullptr) {
+                const BufferUsage& impacts={},const Soil* ground=nullptr,double spacing=-1) {
         if(!sampling) return;
         if(interval<=0) {
             startPhase();
@@ -163,6 +168,7 @@ public:
                 incidents->push(view.stats(false),-1,work,swap,simulationMs,backlog,truck,window,-1,false);
             return;
         }
+        if(samples.empty()) firstFrame=workStats.frame;
         samples.push_back(interval);
         elapsed+=interval;
         cpu+=work;
@@ -178,14 +184,19 @@ public:
         allocations+=s.allocations;
         uploadBytes+=s.bytes;
         if(benchmarking) {
-            writeFrame(s,stats,backlog,interval,simulationMs,vehicleStepMs,work,swap);
+            writeFrame(s,stats,backlog,interval,simulationMs,vehicleStepMs,work,swap,spacing);
             if(frame%5==0 && WheelTrace::available(truck)) for(int i=0;i<s.wheelCount;++i)
                 writeWheel(s,WheelTrace(*truck,i));
         }
         auto observe=[&](double ram,bool measured){
             if(incidents) incidents->push(stats,interval,work,swap,simulationMs,backlog,truck,window,ram,measured);
         };
-        if(stats.gpuMs>=0) { gpu+=stats.gpuMs; ++stamps; }
+        // A result can arrive after its sampling window has closed. Raw benchmark
+        // rows preserve the ID for offline joins. Do not charge it to a new phase.
+        if(stats.gpuMs>=0 && s.gpuFrame && s.gpuFrame>=firstFrame && s.gpuFrame<=s.frame) {
+            gpu+=stats.gpuMs;
+            ++stamps;
+        }
         if(elapsed<1000 && samples.size()<4096) { observe(-1,false); return; }
         std::sort(samples.begin(),samples.end());
         std::sort(tickSamples.begin(),tickSamples.end());

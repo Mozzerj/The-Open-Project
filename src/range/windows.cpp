@@ -332,6 +332,9 @@ void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
         std::cout<<"Scene ready mission="<<mission.id<<" survey="<<assets().surveyRevision
                  <<" setup_ms="<<millisecondsSince(loadStart)<<" render=1920x1080"<<std::endl;
         bool flying=false;
+        std::vector<infantry::Body> bodies;
+        std::vector<Streak> streaks;
+        Clock::time_point previousStart{};
         auto phase=[&](Benchmark& run,const char* name,int count,auto advance,auto camera) {
             auto& state=run.state;
             auto& v=state.vehicles.truck;
@@ -358,12 +361,16 @@ void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
                 workStats.frame=++frame;
                 vehicleStepMs=0;
                 auto now=Clock::now();
+                double spacing=previousStart==Clock::time_point{} ? -1. :
+                    std::chrono::duration<double,std::milli>(now-previousStart).count();
+                previousStart=now;
                 advance(i);
                 double sim=millisecondsSince(now);
                 auto p=camera(i);
                 view.draw(p,1920,1080,true,weaponView(state.weapon,state.inventory),state.score,false,
-                          state.actors.view(),!flying && !p.seated,{},&state.inventory,&state.flight,state.objects,state.vehicles.enabled ? &v : nullptr,
-                          &state.soil,{scene.world.daylight.sample(run.ticks)},state.vehicles.others);
+                          state.match.bodies(state.actors.view(),bodies),!flying && !p.riding && !p.seated,
+                          state.contacts.view(),&state.inventory,&state.flight,state.objects,state.vehicles.enabled ? &v : nullptr,
+                          &state.soil,{state.solarHour(scene.world,run.ticks)},state.vehicles.others,state.participantStreaks(streaks));
                 double client=millisecondsSince(now);
                 auto swap=Clock::now();
                 view.present(rect.right,rect.bottom,port.x,port.y);
@@ -374,7 +381,7 @@ void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
                 worst=std::max(worst,consecutive);
                 ticks.insert(ticks.end(),workStats.tickMs,workStats.tickMs+workStats.timed);
                 metricsLog.record(view,&v,0,state.objects.size(),sim,1920,1080,frame,
-                                  times.back(),client,present,state.contacts.memory,&state.soil);
+                                  times.back(),client,present,state.contacts.memory,&state.soil,spacing);
             }
             if(times.empty()) return;
             count=int(times.size());
@@ -483,8 +490,12 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     gpu::Device device(window);
 #endif
     if(test) return benchmark(window,device,mission);
+#ifdef TOP_PLAYER
+    device.select(menu->playMode());
+#endif
     auto resolve=&device;
 #endif
+    const auto framePeriod=menu?menu->options.framePeriod():shell::Options{}.framePeriod();
     bool stable=shell::player || lightingProbe(resolve);
     std::cout<<"Lighting comparison "<<(stable ? "PASS" : "REVIEW")<<std::endl;
     if(menu && !menu->continueLoading()) return;
@@ -664,12 +675,9 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         if(profiling) performance.frame(local,view.w,view.h,frames,interval,
             std::chrono::duration<double,std::milli>(beforePresent-now).count(),
             std::chrono::duration<double,std::milli>(Clock::now()-beforePresent).count());
-        // FIFO already paces the queue. Limit free-running work without
-        // imposing a second sleep on a synchronised display.
-#ifdef TOP_VULKAN
-        if(device.mode!=gpu::Device::Mode::eFifo)
-#endif
-            std::this_thread::sleep_until(now+std::chrono::microseconds(8333));
+        // Charge any presentation wait against the cap. An expired deadline
+        // never adds a second frame delay. Unlimited skips the software wait.
+        if(framePeriod.count()) std::this_thread::sleep_until(now+framePeriod);
     }
     performance.finish();
     capture(window,false);
@@ -710,7 +718,10 @@ void launch(shell::Menu& menu) {
             RAWINPUTDEVICE mouse{1,2,RIDEV_REMOVE,nullptr};
             RegisterRawInputDevices(&mouse,1,sizeof(mouse));
 #ifdef TOP_VULKAN
-            if(menu.device) menu.device->releaseImages();
+            if(menu.device) {
+                menu.device->releaseImages();
+                menu.device->select(gpu::Device::Mode::eMailbox);
+            }
 #endif
             menu.inGame=false;
             if(fullscreen!=menu.options.full) {
