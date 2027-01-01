@@ -1,5 +1,12 @@
 # Development handover · 1 January 2027
 
+**[GR03 · Lighting review](architecture/GR03.md)** · Measurements only
+on the GR02 renderer. The boundary at X = −8192 near the workshop
+changes camera exposure by 5.33%. Compare light and shade under full
+cloud before changing the tone curve. Discuss the proposed order first.
+Keep the weather provider and AI daylight decisions separate. No new
+Windows benchmark requested.
+
 **[GR02 · Shared materials](results/gr02.md)** · Rebuild the player,
 model compiler, native adapters and four shaders together. Use Creator's
 model reports for UVs and sampler overrides. TOP2 v1 remains readable.
@@ -7,8 +14,7 @@ Recompile original art to recover authored sampler choices. New explicit
 policies need a v2 reader. To try the workshop finishes on a copy of
 Meridia, follow [the package instructions](PACKAGES.md). Installed v17
 and the 1.8× terrain footprint stay unchanged. Check hardware costs in
-the next batched Windows runs. Next discussion is GR03 lighting, exposure
-and colour.
+the next batched Windows runs.
 
 **[GR01 · Rendering corrections](results/gr01.md)** · Rebuild the executable
 and all four shader stages together. The current [Meridia runs](WINDOWS.md#automatic-benchmark)
