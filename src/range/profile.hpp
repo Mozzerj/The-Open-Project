@@ -42,7 +42,13 @@ struct FrameCounters {
         if(profiling && timed<8) tickMs[timed++]=millisecondsSince(start);
     }
 };
-struct FrameWork : FrameCounters { std::vector<WheelSample> wheels; };
+struct FrameWork : FrameCounters {
+    std::vector<WheelSample> wheels;
+    // Per-frame diagnostic only. Leave the recorded frame and network formats alone.
+    struct Work { unsigned calls{}; uint64_t triangles{}; };
+    struct Shadows { Work structures,models,pages,plants,moving,soil; };
+    Shadows shadows[2]{};
+};
 inline thread_local FrameWork workStats;
 inline void resetWorkStats() {
     auto samples=std::move(workStats.wheels);

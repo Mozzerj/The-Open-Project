@@ -23,6 +23,10 @@ float airDepth(float altitude,float metres){
               (2.-exp(-abs(h.x))-exp(-abs(h.y)))/d;
     return metres*(clear+mist.z*avg);
 }
+float cellShadow(vec3 point,int layer){
+    vec3 coord=projectSun(point,layer);
+    return mix(texture(shadowMap,vec4(coord.xy,float(layer),coord.z-.00004)),1.,border(coord));
+}
 // A small camera-aligned 3D grid, packed in twelve vertical strips for
 // GL 3.3. Local lights and near shadow tests are paid once per cell.
 vec4 fogCell(){
@@ -32,20 +36,15 @@ vec4 fogCell(){
     float radius=96.*pow((layer+.5)/12.,2.);
     vec3 p=eye+normalize(airRay(uv*lens.xy*2.))*radius;
     float sunVis=1.;
-    if(shadowDirection().y>0. && (nightCaster.y>0. || keyDirection().y<.35)){
-        // Moonlight renders only the near cascade. Fade at its edge so fog
-        // cannot sample far shadows left behind by the sun or a flare.
-        int cascade=lunarShadows() ? 0 : 1;
-        vec3 coord=projectSun(p,cascade);
-        sunVis=mix(texture(shadowMap,vec4(coord.xy,float(cascade),coord.z-.00004)),1.,border(coord));
-    }
+    if(keyDirection().y>0. && (nightCaster.y>0. || keyDirection().y<.35))
+        sunVis=cellShadow(p,lunar.w>0. ? 0 : 1);
     vec3 local=vec3(0.);
     for(int i=0;i<lightCount;++i){
         vec3 delta=ignition[i].xyz-p;
         float d2=dot(delta,delta);
         float edge=max(0.,1.-d2*lightTint[i].w);
         local+=lightTint[i].rgb*(ignition[i].w*edge*edge/(1.+d2))*
-               (i==0 && nightCaster.y>0. ? sunVis : 1.);
+               (i==0 && nightCaster.y>0. && edge>0. ? cellShadow(p,1) : 1.);
     }
     for(int j=0;j<lampCount;++j){
         vec4 left=lampData[3*j],right=lampData[3*j+1],axis=lampData[3*j+2];
@@ -55,7 +54,7 @@ vec4 fogCell(){
         float mu=dot(delta,axis.xyz)*inversesqrt(.001+d2);
         local+=vec3(1.,.91,.75)*(left.w*smoothstep(right.w,axis.w,mu)/(9.+d2));
     }
-    return vec4(local,nightCaster.y>0. ? 1. : sunVis);
+    return vec4(local,sunVis);
 }
 vec3 fogLight(vec3 d,float dist,vec2 pixel){
     float mu=clamp(dot(d,keyDirection()),-1.,1.);

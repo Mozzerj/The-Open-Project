@@ -47,6 +47,20 @@ struct RenderStats {
     void batch(int count,int instances=1) { ++calls; triangles+=uint64_t(count/3)*instances; }
 };
 struct SurfaceData {
+    // Mark category boundaries in a diagnostic pass without counting individual
+    // draws twice or requesting any extra device queries.
+    struct ShadowTally {
+        const RenderStats& stats;
+        int calls=stats.calls;
+        uint64_t triangles=stats.triangles;
+        void mark(FrameWork::Work& out) {
+            if(!profiling) return;
+            out.calls+=stats.calls-calls;
+            out.triangles+=stats.triangles-triangles;
+            calls=stats.calls;
+            triangles=stats.triangles;
+        }
+    };
     // Only the legacy shed mesh carries the ceiling fixture material.
     // A floor or a mod map without those fixtures must stay unlit.
     static bool hasShedLamps(const Mesh& mesh) {
@@ -350,6 +364,7 @@ struct SurfaceData {
         float aspect,zoom;
         bool pip;
         float surround=1;
+        Vec flare{}; // During overlap each light has its own near projection.
         // Weapon and focus zoom keep a rectangular viewport. Only the
         // rangefinder has a circular mask, with a separate PiP surround.
         bool fullLens() const {return !pip && zoom>1;}
@@ -376,12 +391,21 @@ struct SurfaceData {
     };
     float lensTreeRange2{}; // The Vulkan crown pass shares the CPU lens cutover.
     void place(Vec eye,Vec forward,Vec right,float aspect,Vec sun,float zoom=1,bool pip=false,float surround=1) {
-        diagnosticCrowns=diagnosticLens=0;
-        for(auto& roots:farRoots) roots.clear();
-        auto maps=regions(eye,sun);
-        Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
-        for(auto& g:groups) { g.placements.clear(); g.lens.clear(); }
-        const View view{eye,forward,right,sun,aspect,zoom,pip,surround};
+        place(View{eye,forward,right,sun,aspect,zoom,pip,surround},false);
+    }
+    void place(const View& view,bool shadowsOnly) {
+        const auto& [eye,forward,right,sun,aspect,zoom,pip,surround,flare]=view;
+        // Each group stores visible poses, near and far casters, then the
+        // optic copy. Only the casters face the sun. Keep both colour lists
+        // and distant crown projections in place when the camera is fixed.
+        if(shadowsOnly) {
+            for(int i=0;i<treeGroups;++i) groups[i].placements.resize(groups[i].visible);
+        } else {
+            diagnosticCrowns=diagnosticLens=0;
+            for(auto& roots:farRoots) roots.clear();
+            for(int i=0;i<treeGroups;++i) { groups[i].placements.clear(); groups[i].lens.clear(); }
+        }
+        auto maps=shadowRegions(eye,sun,flare);
         float tangent=view.mainSlope(),ratio=view.mainAspect(),lensSlope=view.lensSlope();
         auto insideLens=[&](Vec centre,float radius){
             return pip && inView(centre,forward,right,lensSlope,1,radius);
@@ -390,6 +414,7 @@ struct SurfaceData {
         // PiP extends individual trees inside the optic only. The main
         // projection retains exactly the same trees as an unscoped view.
         float individual=std::min(config.canopyRange,island::nearStands*std::max(zoom,view.mainZoom()));
+        if(shadowsOnly) individual=std::min(individual,island::nearStands);
         float mainRange=std::min(config.canopyRange,island::nearStands*view.mainZoom());
         auto farTree=[&](const Tree& tree,Vec d,float width,float r) {
             Vec centre=d+Vec{0,9*tree.scale,0};
@@ -439,22 +464,22 @@ struct SurfaceData {
                 if(lens) append(zoom,true);
             }
             if(!shadows || r>island::nearStands*island::nearStands) return; // Zoom must not extend the sun maps.
-            float x=infantry::dot(center,sx),y=infantry::dot(center,sy);
             for(int i=0;i<2;++i) {
                 if(!(shadows & (1u<<i))) continue;
                 auto& m=maps[i];
-                if(std::abs(x-m[0])>m[2]+4.5f*t.scale || std::abs(y-m[1])>m[2]+11.f*t.scale) continue;
-                int level=i ? 3 : (range2<height*height ? 1 : 2);
+                if(!m.covers(center,4.5f*t.scale,11.f*t.scale)) continue;
+                bool distant=i && flare.y<=0;
+                int level=distant ? 3 : (range2<height*height ? 1 : 2);
                 if(config.regional && range2>height*height*3.f) level=3;
-                if(range2>height*height*(config.regional ? (i ? 4.f : 9.f) : 36.f))
-                    shadowTrees[i].push_back({cardStart+t.species,crown(t,sun*-1.f)});
+                if(range2>height*height*(config.regional ? (distant ? 4.f : 9.f) : 36.f))
+                    shadowTrees[i].push_back({cardStart+t.species,crown(t,m.light*-1.f)});
                 else shadowTrees[i].push_back({level*variants+variant,model()});
             }
         };
         for(auto& [cell,indices]:*clusters) {
             float x=cell.first*64+32-eye.x,z=cell.second*64+32-eye.z;
             if(x*x+z*z>(individual+46)*(individual+46)) continue;
-            for(auto index:indices) placeTree((*forest)[index]);
+            for(auto index:indices) placeTree((*forest)[index],!shadowsOnly);
         }
         float scale=0;
         if(config.regional) {
@@ -475,18 +500,16 @@ struct SurfaceData {
                 if(cell.trees.empty()) return;
                 Vec centre{i*64.f+32,(cell.low+cell.high)*.5f,j*64.f+32};
                 float radius=std::hypot(46+cell.pad,(cell.high-cell.low)*.5f);
-                bool colour=inView(centre-eye,forward,right,tangent,ratio,radius+cell.pad);
+                bool colour=!shadowsOnly && inView(centre-eye,forward,right,tangent,ratio,radius+cell.pad);
                 unsigned shadows=0;
                 if(nearby) for(int k=0;k<2;++k) {
-                    auto& m=maps[k];
-                    if(std::abs(infantry::dot(centre,sx)-m[0])<=m[2]+radius &&
-                       std::abs(infantry::dot(centre,sy)-m[1])<=m[2]+radius) shadows|=1u<<k;
+                    if(maps[k].covers(centre,radius,radius)) shadows|=1u<<k;
                 }
                 if(colour || shadows) for(auto& tree:cell.trees) placeTree(tree,colour,shadows);
             });
         }
-        lensTreeRange2=individual*individual;
-        if(assets().regional) {
+        if(!shadowsOnly) lensTreeRange2=individual*individual;
+        if(!shadowsOnly && config.regional) {
             float limit=std::min(assets().canopyRange,assets().landscapeRange>0 ? assets().landscapeRange : 100000.f);
             int cx=int(std::floor(eye.x/512)),cz=int(std::floor(eye.z/512));
             int n=int(std::ceil(limit/512))+1;
@@ -539,7 +562,7 @@ struct SurfaceData {
                 }
             }
         }
-        for(auto& t:*canopy) {
+        if(!shadowsOnly) for(auto& t:*canopy) {
             Vec d=t.root-eye;
             float r=length2(d.x,d.z);
             if(r<=mainRange*mainRange || r>assets().canopyRange*assets().canopyRange) continue;
@@ -547,7 +570,7 @@ struct SurfaceData {
         }
         // Keep small near batches front to back. Do not sort thousands
         // of remote crowns or change either shadow list.
-        if(config.regional) for(int i=0;i<cardStart;++i) {
+        if(!shadowsOnly && config.regional) for(int i=0;i<cardStart;++i) {
             auto order=[&](std::vector<Plant>& list){
                 auto depth=[&](const Plant& p){return infantry::dot(p.point-eye,forward);};
                 if(list.size()>1) std::sort(list.begin(),list.end(),[&](auto& a,auto& b){return depth(a)<depth(b);});
@@ -556,7 +579,8 @@ struct SurfaceData {
             order(groups[i].lens);
         }
         // The two backends upload each group only once, in draw order.
-        for(auto& g:groups) {
+        for(int i=0;i<treeGroups;++i) {
+            auto& g=groups[i];
             g.visible=int(g.placements.size());
             g.casters={};
         }
@@ -576,7 +600,7 @@ struct SurfaceData {
     };
     std::optional<View> lastView;
     std::optional<CoverState> lastCover;
-    bool coverChanged{};
+    bool coverChanged{},projectionChanged{};
     std::vector<Caster> coverCasters;
     // A renderer pins a single immutable forest and package. The 8 m
     // close cells can still finish streaming while the player stands still.
@@ -584,15 +608,24 @@ struct SurfaceData {
         if(!forest) return;
         auto& p=frame.player;
         View current{p.camera(),p.gaze(),p.earAxis(),frame.lighting.caster(),aspect,p.observing ? Player::zoom : 1.f,
-                     p.observing && frame.pip,p.observing && !frame.pip ? 1.f : p.viewScale()};
+                     p.observing && frame.pip,p.observing && !frame.pip ? 1.f : p.viewScale(),
+                     frame.lighting.sharedShadows() ? frame.lighting.nightCaster : Vec{}};
         auto soil=frame.marks;
         CoverState close{frame.understory,frame.coverRevision,soil,
                          soil?soil->revision:0,soil?soil->restoreEpoch:0,soil?soil->weather.step:0};
         bool trees=lastView!=current;
+        bool overlapChanged=lastView && (lastView->flare.y>0)!=(current.flare.y>0);
+        projectionChanged=trees;
+        if(trees && lastView) {
+            auto previous=*lastView;
+            previous.sun=current.sun;
+            previous.flare=current.flare;
+            projectionChanged=previous!=current;
+        }
         coverChanged=lastCover!=close;
         // A remote tyre track can advance the world revision every tick.
         // Check only resident cell versions before touching individual plants.
-        if(!trees && coverChanged && lastCover && soil && close.cells &&
+        if(!projectionChanged && coverChanged && lastCover && soil && close.cells &&
            close.cells==lastCover->cells && close.version==lastCover->version &&
            soil==lastCover->soil && close.epoch==lastCover->epoch &&
            close.revision>=lastCover->revision) {
@@ -610,21 +643,27 @@ struct SurfaceData {
         ScopeTime timer{workStats.visibility};
         if(trees) {
             auto started=profileStart();
-            place(current.eye,current.forward,current.right,aspect,current.sun,current.zoom,current.pip,current.surround);
+            place(current,!projectionChanged);
             counters.treesMs=millisecondsSince(started);
             lastView=current;
         }
-        auto started=profileStart();
-        for(int i=treeGroups;i<instanceGroups;++i) {
-            auto& g=groups[i];
-            g.visible=0; g.casters={}; g.placements.clear(); g.lens.clear();
+        // Ground clumps use a fixed caster radius. Rock bounds also depend
+        // on light direction, so keep refreshing them on those maps.
+        bool refreshCover=projectionChanged || coverChanged || overlapChanged || rocks;
+        if(refreshCover) {
+            auto started=profileStart();
+            for(int i=treeGroups;i<instanceGroups;++i) {
+                auto& g=groups[i];
+                g.visible=0; g.casters={}; g.placements.clear(); g.lens.clear();
+            }
+            coverCasters.clear();
+            placeCover(frame,aspect);
+            if(rocks) placeRocks(current);
+            counters.coverMs=millisecondsSince(started);
+            lastCover=close;
         }
-        coverCasters.clear();
-        placeCover(frame,aspect);
-        if(rocks) placeRocks(current);
-        counters.coverMs=millisecondsSince(started);
-        lastCover=close;
-        for(int i=trees ? 0 : treeGroups;i<instanceGroups;++i) {
+        int end=refreshCover ? instanceGroups : treeGroups;
+        for(int i=trees ? 0 : treeGroups;i<end;++i) {
             auto& list=groups[i].placements;
             auto& lens=groups[i].lens;
             if(!lens.empty()) list.insert(list.end(),lens.begin(),lens.end());
@@ -638,8 +677,7 @@ struct SurfaceData {
     // layers at a common anchor collapse to one distant silhouette per view.
     void placeRocks(const View& v) {
         const auto& field=*rocks;
-        const auto maps=regions(v.eye,v.sun);
-        Vec sx=infantry::unit(infantry::cross({0,1,0},v.sun)),sy=infantry::cross(v.sun,sx);
+        const auto maps=shadowRegions(v.eye,v.sun,v.flare);
         for(auto& s:shadowTrees) s.clear();
         float range=assets().landscapeRange>0 ? assets().landscapeRange : 100000.f;
         float scope=.62f/v.zoom*std::min(1.f,v.aspect)*(v.pip ? .81f : 1.f);
@@ -687,9 +725,7 @@ struct SurfaceData {
                 }
                 if(!shadow || dd>(field.shadow+r)*(field.shadow+r)) continue;
                 for(int j=0;j<2;++j) {
-                    auto& m=maps[j];
-                    if(std::abs(infantry::dot(mid,sx)-m[0])>m[2]+r ||
-                       std::abs(infantry::dot(mid,sy)-m[1])>m[2]+r) continue;
+                    if(!maps[j].covers(mid,r,r)) continue;
                     for(size_t k=first;k<i;++k) shadowTrees[j].push_back({group+int(!field.shapes[b.shape].skin[1].empty()),pose(cell.blocks[k])});
                 }
             }
@@ -744,9 +780,10 @@ struct SurfaceData {
                 if(shadow) coverCasters.push_back({treeGroups+form,item});
             }
         }
-        for(auto& c:coverCasters) {
+        int layers=frame.lighting.sharedShadows() ? 2 : 1;
+        for(int i=0;i<layers;++i) for(auto& c:coverCasters) {
             auto& g=groups[c.group];
-            ++g.casters[0];
+            ++g.casters[i];
             g.placements.push_back(c.pose);
         }
     }
@@ -1013,6 +1050,71 @@ struct SurfaceData {
         }
         if constexpr(std::is_same_v<V,Vertex>) smoothTrack();
     }
+    static bool wallMaterial(float m) {return m==0 || (m>=2 && m<3);}
+
+    // Estimate how much sky a rectangular overhang hides from a wall.
+    // Query the immutable index across page edges, never streamed trees.
+    // A roof must cover the entire panel on its outward side. This keeps
+    // shelter off the opposite face and stops narrow trim darkening a wall.
+    void shelter(const Landmarks& solids,const island::SiteGround* pads=nullptr,Vec datum={}) {
+        for(size_t i=0;i+6<=staging.size();i+=3) {
+            auto* face=staging.data()+i;
+            if(!wallMaterial(face->source.material)) continue;
+            auto a=face[0].source.pos,c=face[2].source.pos;
+            if(a.y==c.y || (a.x!=c.x && a.z!=c.z) || face->normal.y!=0 ||
+               a!=face[3].source.pos || c!=face[4].source.pos) continue;
+            i+=3;
+            // Shapes::box starts its two negative faces at the bottom and
+            // its two positive faces at the top, with two-sided normals.
+            float sign=a.y<c.y ? -1.f : 1.f;
+            Vec n=a.x==c.x ? Vec{sign,0,0} : Vec{0,0,sign};
+            auto p=(a+c)*.5f+n*.02f;
+            float top=std::max(a.y,c.y),bottom=std::min(a.y,c.y);
+            float upper=0,lower=0;
+            solids.visit(p.x-24,p.z-24,p.x+24,p.z+24,[&](const Landmark& roof) {
+                if(roof.form!=Form::container) return;
+                auto l=roof.bounds.lo,h=roof.bounds.hi;
+                if(l.y<top-.01f || l.y>top+5 ||
+                   p.x<=l.x || p.z<=l.z || p.x>=h.x || p.z>=h.z ||
+                   std::min(a.x,c.x)<l.x-.01f || std::max(a.x,c.x)>h.x+.01f ||
+                   std::min(a.z,c.z)<l.z-.01f || std::max(a.z,c.z)>h.z+.01f) return;
+                float reach=infantry::dot(n,(sign>0 ? h : l)-p);
+                if(reach<.1f) return;
+                auto covered=[&](float height) {
+                    float gap=std::max(0.f,l.y-height);
+                    return .46f*(1-gap/std::sqrt(gap*gap+reach*reach));
+                };
+                upper=std::max(upper,covered(top));
+                lower=std::max(lower,covered(bottom));
+            },false);
+            float x=p.x+datum.x,z=p.z+datum.z;
+            float floor=pads && pads->bare(x,z) ?
+                pads->grade(int(std::round(x)),int(std::round(z)),0)-datum.y : bottom-1;
+            if(!upper && bottom>=floor+.45f) continue;
+            // Interpolate signed floor distance, not a dark gradient across
+            // the entire panel. Leave packed tint, UVs and material intact.
+            for(int j=0;j<6;j++) {
+                auto& v=face[j].source;
+                v.pattern={v.pos.y==top ? upper : lower,floor+.45f-v.pos.y,-2048.f};
+            }
+        }
+    }
+    // Fixed scenes have no survey. Index their horizontal quads only at
+    // upload. Replacing the mesh starts fresh with prepare's empty patterns.
+    void staticShelter() {
+        Landmarks roofs;
+        for(size_t i=0;i+6<=staging.size();i+=3) {
+            auto* f=staging.data()+i;
+            if(!wallMaterial(f->source.material) || f->normal.y>-.9999f) continue;
+            auto a=f[0].source.pos,c=f[2].source.pos;
+            if(a!=f[3].source.pos || c!=f[4].source.pos || a.y!=c.y ||
+               f[1].source.pos.z!=a.z || f[5].source.pos.x!=a.x ||
+               c.x-a.x<.1f || c.z-a.z<.1f || c.x-a.x>48 || c.z-a.z>48) continue;
+            roofs.add({{a,c},Form::container,0});
+            i+=3;
+        }
+        if(!roofs.cells.empty()) shelter(roofs);
+    }
     // Graded track grids share the same smooth shading as regional pages.
     // Accumulate once per grid corner during upload, never on a redraw.
     void smoothTrack() {
@@ -1251,6 +1353,14 @@ struct SurfaceData {
             staging.resize(mesh.size()/6*4);
             return true;
         }
+        // Regional fixtures have their own batches. Legacy populated pages
+        // append the same panels to the terrain. Both use the same survey.
+        if(!key.layer && !page.gridOnly && installed && installed->survey) {
+            auto& map=*installed->survey;
+            if(!map.plan.fixtures.boxes.empty() &&
+               (!key.width || (!assets().regional && map.plan.populated && key.width<=2048)))
+                shelter(map.landmarks,&map.sites,map.plan.fixtures.datum);
+        }
         if(key.layer || !key.width) return false;
         if(!assets().regional && !page.gridOnly) {
             if(page.boundary && mesh.size()%6==0) smoothGround(key,*page.boundary,soil,6);
@@ -1357,12 +1467,14 @@ struct SurfaceData {
             Vec up=infantry::cross(right,forward),x=forward*(slope*aspect),y=forward*slope;
             return inside(x+right) && inside(x-right) && inside(y+up) && inside(y-up);
         }
-        template<class Map> bool inSun(Vec sx,Vec sy,const Map& m) const {
-            auto extent=[&](Vec axis){
-                return std::abs(axis.x)*half.x+std::abs(axis.y)*half.y+std::abs(axis.z)*half.z+.02f;
+        template<class Map> bool inSun(Vec sx,Vec sy,const Map& m,float lift=0) const {
+            // Bound the entire vertical displacement even between snow updates.
+            auto extent=[&](Vec axis) {
+                return std::abs(axis.x)*half.x+std::abs(axis.y)*(half.y+lift*.5f)+std::abs(axis.z)*half.z+.02f;
             };
-            return std::abs(infantry::dot(centre,sx)-m[0])<=m[2]+extent(sx) &&
-                   std::abs(infantry::dot(centre,sy)-m[1])<=m[2]+extent(sy);
+            Vec c=centre+Vec{0,lift*.5f,0};
+            return std::abs(infantry::dot(c,sx)-m[0])<=m[2]+extent(sx) &&
+                   std::abs(infantry::dot(c,sy)-m[1])<=m[2]+extent(sy);
         }
     };
     static bool casts(island::PatchKey key,Vec at,int layer) {
@@ -1372,17 +1484,31 @@ struct SurfaceData {
     }
     static constexpr int resolution=1536;
     using Regions=std::array<std::array<float,4>,2>;
-    static Regions regions(Vec at,Vec sun) {
-        Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
+    struct ShadowRegion {
+        Vec light,sx,sy;
+        std::array<float,4> map{};
+        explicit ShadowRegion(Vec d):light(d),sx(infantry::unit(infantry::cross({0,1,0},d))),sy(infantry::cross(d,sx)) {}
+        bool covers(Vec point,float width,float height) const {
+            return std::abs(infantry::dot(point,sx)-map[0])<=map[2]+width &&
+                   std::abs(infantry::dot(point,sy)-map[1])<=map[2]+height;
+        }
+    };
+    static std::array<ShadowRegion,2> shadowRegions(Vec at,Vec sun,Vec flare) {
+        ShadowRegion primary(sun);
+        std::array<ShadowRegion,2> layers{primary,flare.y>0 ? ShadowRegion(flare) : primary};
         // Quantise the depth origin as well for distant regions. Camera motion shifts each map by
         // integral light-space texels only, independent of yaw and FOV.
-        Regions maps{};
         for(int i=0;i<2;++i) {
-            float radius=i ? 160.f : 24.f, step=2*radius/resolution;
+            auto& r=layers[i];
+            float radius=i && flare.y<=0 ? Lighting::farShadow : Lighting::nearShadow, step=2*radius/resolution;
             auto snap=[&](Vec axis){return step*std::round(infantry::dot(at,axis)/step);};
-            maps[i]={snap(sx),snap(sy),radius,256*std::round(infantry::dot(at,sun)/256)};
+            r.map={snap(r.sx),snap(r.sy),radius,256*std::round(infantry::dot(at,r.light)/256)};
         }
-        return maps;
+        return layers;
+    }
+    static Regions regions(Vec at,Vec sun,Vec flare={}) {
+        auto layers=shadowRegions(at,sun,flare);
+        return {layers[0].map,layers[1].map};
     }
     // One immutable survey per scene for open-water reflections. Both renderers
     // share this encoding. Never walk live entities or request terrain pages.

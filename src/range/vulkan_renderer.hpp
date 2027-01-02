@@ -47,7 +47,8 @@ class Renderer : public FrameCommands, private SurfaceData {
     Image* lake=&blank;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
-    Vec lastSun{},shadowEye{};
+    std::array<Vec,2> lastSun{};
+    Vec shadowEye{};
     std::array<bool,2> casterChanges{};
     std::array<std::array<int,2>,instanceGroups> casterCounts{};
     std::array<int,instanceGroups> casterStarts{};
@@ -82,6 +83,7 @@ class Renderer : public FrameCommands, private SurfaceData {
     void immutable(Buffer& target,const Mesh& data,const RigidDraw* rigid=nullptr) {
         if(data.empty()) return;
         prepare(std::span<const Vertex>(data));
+        if(&target==&fixed) staticShelter();
         if(&target==&trees) {
             // TreeBuilder emits ABC ACD. Keep the two flat normals on B
             // and D, the provoking vertices. Clumps can be arbitrary triangles.
@@ -190,7 +192,7 @@ class Renderer : public FrameCommands, private SurfaceData {
         weatherHalf.change(cmd,read);
     }
     struct Part { Buffer mesh; uint32_t count{}; };
-    struct VehiclePart : Part { std::vector<Subset> paint; };
+    struct VehiclePart : Part { std::vector<Subset> paint; float radius{}; };
     std::vector<ActorSurface> actorSurfaces;
     struct Tile : Part { uint64_t generation{}; Vec centre{}; };
     struct GroupDraw { VehiclePart* part; uint32_t first,count; };
@@ -235,6 +237,9 @@ class Renderer : public FrameCommands, private SurfaceData {
                                                   surface->asset->materials[span.material].sampler.key()});
                     }
                     part.count=uint32_t(draw.mesh->size());
+                    for(const auto& v:*draw.mesh)
+                        part.radius=std::max(part.radius,infantry::dot(v.pos,v.pos));
+                    part.radius=std::sqrt(part.radius);
                 }
                 if(batches.empty() || batches.back().part!=&part)
                     batches.push_back({&part,uint32_t(meshOrder.size()),0});
@@ -302,7 +307,11 @@ class Renderer : public FrameCommands, private SurfaceData {
     bool sceneryChanged{};
     std::array<std::vector<PageBuffer*>,8> groundBands;
     void stream(const RenderFrame& f) {
-        if(!f.scenery) return;
+        if(!f.scenery) {
+            sceneryChanged=!scenery.empty();
+            scenery.clear();
+            return;
+        }
         counters.pendingTiles=f.pending;
         sceneryChanged=scenery.size()!=f.scenery->size();
         auto budget=vk::DeviceSize(assets().landscapeBudget)*65536;
@@ -460,7 +469,22 @@ class Renderer : public FrameCommands, private SurfaceData {
         float slope=lens ? u.halfFovTan*(u.lens.z+2)/u.lens.y : u.halfFovTan;
         float ratio=lens ? 1.f : u.aspect;
         if(pass==Pass::solid) worldBegin();
+        Vec sx{},sy{};
+        if(!mode) {
+            sx=infantry::unit(infantry::cross({0,1,0},u.sun));
+            sy=infantry::cross(u.sun,sx);
+        }
+        // Reject only outside the light projection. Objects behind the
+        // observer can still shade the visible scene.
+        auto outside=[&](Vec p,float radius) {
+            const auto& m=u.maps[u.layer];
+            float reach=m[2]+radius+.02f;
+            return std::abs(infantry::dot(p,sx)-m[0])>reach || std::abs(infantry::dot(p,sy)-m[1])>reach;
+        };
+        ShadowTally tally{counters};
+        auto& shadowCost=workStats.shadows[mode ? 0 : u.layer];
         drawBatch(pass,mode,&fixed,vertices);
+        if(!mode) tally.mark(shadowCost.structures);
         // Uniforms are constant through this pass. Only a texture or
         // joint page change needs another descriptor binding.
         Image *lastImage=nullptr,*lastJoints=nullptr;
@@ -479,6 +503,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                 layers=wearer.layers & ~(mode ? wearer.hidden : 0u);
             }
             if(mode && !inView(p.at-u.eye,u.forwardDir,u.rightDir,slope,ratio,p.radius)) continue;
+            if(!mode && !live && palettes[i].rows.empty() && outside(p.at,p.radius)) continue;
             auto span=p.select(u.eye,slope,!mode);
             unsigned copies=1;
             if(live) while(id+copies<subjects.size() && (id+copies)%pageSize) {
@@ -504,8 +529,10 @@ class Renderer : public FrameCommands, private SurfaceData {
             },live ? &subjects[id].look : nullptr);
             i+=copies-1;
         }
+        if(!mode) tally.mark(shadowCost.models);
         bool bindGround=!vertices || !source.props.empty();
         for(auto& region:regionsToDraw) {
+            if(!mode && outside(region.centre,region.radius)) continue;
             Vec d=region.centre-u.eye;
             if(pass!=Pass::shadow && !inView(d,u.forwardDir,u.rightDir,slope,ratio,region.radius)) continue;
             float threshold=region.radius+175;
@@ -514,13 +541,13 @@ class Renderer : public FrameCommands, private SurfaceData {
                       coarse ? region.coarse : region.start,nullptr,1,nullptr,0,bindGround);
             bindGround=false;
         }
-        Vec sx=infantry::unit(infantry::cross({0,1,0},u.sun)),sy=infantry::cross(u.sun,sx);
+        if(!mode) tally.mark(shadowCost.structures);
         // Coarse distance bands retain the page order inside each band.
         // Compact terrain pages share the same material palette.
         for(auto& band:groundBands) band.clear();
         for(auto& [key,buffer]:scenery) {
             if(pass==Pass::shadow) {
-                if(buffer.use==island::ViewUse::surround || !casts(key,u.eye,u.layer) || !buffer.bounds.inSun(sx,sy,u.maps[u.layer])) continue;
+                if(buffer.use==island::ViewUse::surround || !casts(key,u.eye,u.maps[u.layer][2]==Lighting::farShadow) || !buffer.bounds.inSun(sx,sy,u.maps[u.layer],u.snowLift.y*u.snowLift.z)) continue;
             } else {
                 if(buffer.use==(lens ? island::ViewUse::surround : island::ViewUse::lens)) continue;
                 if(!buffer.bounds.visible(u.eye,u.forwardDir,u.rightDir,slope,ratio)) continue;
@@ -550,11 +577,13 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(!bindTerrain && next!=current)
                 cmd.bindPipeline(vk::PipelineBindPoint::eGraphics,pipes.pipeline(next));
             if(regular) cmd.pushConstants(*pipes.layout,vk::ShaderStageFlagBits::eVertex,0,sizeof(Four),tile->origin.data());
-            drawBatch(next,mode,&tile->mesh,lens ? tile->count : tile->wide,0,nullptr,1,nullptr,0,bindTerrain,tile->indexed);
+            // Shadows skip the surround parent, so their skirts must use the fine neighbours too.
+            drawBatch(next,mode,&tile->mesh,mode && !lens ? tile->wide : tile->count,0,nullptr,1,nullptr,0,bindTerrain,tile->indexed);
             current=next;
             bindTerrain=false;
         }
         if(pass==Pass::solid) {worldEnd();worldBegin();}
+        if(!mode) tally.mark(shadowCost.pages);
         bool bindTrees=true;
         if(forest) for(int i=0;i<instanceGroups;++i) {
             auto& g=groups[i];
@@ -587,6 +616,7 @@ class Renderer : public FrameCommands, private SurfaceData {
             cmd.drawIndexedIndirect(*batch.commands.handle,lens ? batch.count*stride : 0,batch.count,stride);
             ++counters.calls;
         }
+        if(!mode) tally.mark(shadowCost.plants);
         if(pass==Pass::solid) worldEnd();
         if(!mode || actorSurfaces.empty()) drawBatch(pass,mode,&actors,actorCount);
         else source.actorLayers(actorSurfaces,actorCount,[&](unsigned first,unsigned count,unsigned id,uint8_t key){
@@ -594,6 +624,18 @@ class Renderer : public FrameCommands, private SurfaceData {
                       1,nullptr,0,true,false,nullptr,nullptr,source.sampling(id,key));
         });
         for(auto& b:batches) {
+            if(!mode) {
+                // Use the whole instanced batch if any pose could reach this
+                // layer. The basis norm sum bounds even nonuniform scale.
+                bool needed=false;
+                for(unsigned j=b.first;j<b.first+b.count;++j) {
+                    auto& q=poses[j];
+                    float scale2=infantry::dot(q.variation,q.variation)+infantry::dot(q.velocity,q.velocity)+
+                                 infantry::dot(q.extent,q.extent);
+                    if(!outside(q.point,b.part->radius*std::sqrt(scale2))) {needed=true; break;}
+                }
+                if(!needed) continue;
+            }
             if(!mode || b.part->paint.empty())
                 drawBatch(pass,mode,&b.part->mesh,b.part->count,0,nullptr,b.count,&transforms,b.first);
             else for(auto& span:b.part->paint)
@@ -601,6 +643,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                           span.image==model::none ? nullptr : &source.propTextures[span.image],b.count,&transforms,b.first,
                           true,false,nullptr,nullptr,source.sampling(span.image,span.sampler));
         }
+        if(!mode) tally.mark(shadowCost.moving);
         bool firstTile=true;
         for(auto& tile:tiles) {
             // 8 m squares with the full soil displacement envelope.
@@ -613,10 +656,14 @@ class Renderer : public FrameCommands, private SurfaceData {
             drawBatch(pass,mode,&tile.mesh,tile.count,0,nullptr,1,nullptr,0,firstTile);
             firstTile=false;
         }
+        if(!mode) tally.mark(shadowCost.soil);
     }
     void sunlight(const RenderFrame& f,bool rigidMoved) {
-        auto maps=regions(u.eye,u.sun);
-        bool changed=actorCount!=f.actors.size() || revision!=f.actorRevision;
+        bool shared=f.lighting.sharedShadows();
+        auto maps=regions(u.eye,u.sun,shared ? u.nightCaster : Vec{});
+        std::array<Vec,2> lights{u.sun,shared ? u.nightCaster : u.sun};
+        if(f.lighting.lunarShadows() && !shared) lights[1]={};
+        bool changed=actorCount!=f.actors.size() || (actorCount && revision!=f.actorRevision);
         if(changed) {
             actorCount=uint32_t(f.actors.size());
             revision=f.actorRevision;
@@ -637,22 +684,24 @@ class Renderer : public FrameCommands, private SurfaceData {
         }
         std::array<bool,2> dirty{};
         for(int i=0;i<2;++i) {
-            dirty[i]=changed || casterChanges[i] || sceneryChanged || lastSun!=u.sun || maps[i]!=lastMaps[i];
+            if(lights[i].y<=0) continue;
+            int band=shared ? 0 : i;
+            dirty[i]=changed || casterChanges[i] || sceneryChanged || lastSun[i]!=lights[i] || maps[i]!=lastMaps[i];
             // Terrain caster cutoffs use the unsnapped eye.
             if(!dirty[i] && shadowEye!=u.eye)
                 for(auto& [key,page]:scenery) if(page.use!=island::ViewUse::surround &&
-                    casts(key,shadowEye,i)!=casts(key,u.eye,i)) {dirty[i]=true;break;}
+                    casts(key,shadowEye,band)!=casts(key,u.eye,band)) {dirty[i]=true;break;}
         }
         shadowEye=u.eye;
-        if(f.lighting.lunarShadows()) dirty[1]=false;
+        lastSun=lights;
         if(!dirty[0] && !dirty[1]) { mark(); mark(); return; }
         lastMaps=maps;
-        lastSun=u.sun;
         shadow.change(cmd,depthTarget);
         for(int i=0;i<2;++i) {
             if(!dirty[i]) {mark();continue;}
             ++workStats.shadowLayers;
             u.layer=i;
+            u.sun=lights[i];
             beginPass({resolution,resolution},*layers[i]);
             world(Pass::shadow);
             endPass();
@@ -853,7 +902,7 @@ public:
             counters.instanceBytes-=saved;
             workStats.plantSaved+=saved;
         }
-        bool project=crowns && lastView!=oldView;
+        bool project=crowns && projectionChanged;
         if(project) for(unsigned i=0;i<farRoots.size();++i) {
             auto& b=crowns->batches[i];
             std::span<const Root> roots(farRoots[i]);

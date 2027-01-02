@@ -675,6 +675,14 @@ once. Local lamps keep their own intensity. Disabling weather keeps the
 mission calendar, day length, sun and moon. Test changes to AI vision
 separately from display changes. See [lighting results](results/gr03.md).
 
+**Shadows and shelter · GR04.** Keep continuous sun movement. A stable
+camera can reuse visibility and optical projections when only light
+moves. Preserve off-camera casters, shared terrain edges and moving
+silhouettes. Derive shadow bias from the receiving plane. Use local
+geometry for shelter, independent of absolute altitude. Apply it to
+diffuse skylight alone. Never let a contact cue reveal an obscured
+actor. See the [GR04 results](results/gr04.md).
+
 **Shared materials.** Stock and mod authors use the same colour,
 sampler and surface definitions. Treat glTF colour factors as linear.
 Decode colour textures once, keep masks and data channels separate
@@ -772,7 +780,7 @@ Interpolate terrain lighting across shared height samples, including wheel cuts.
 
 Exclude automatic eye adaptation. Keep ordinary camera exposure stable when moving between rooms and outdoors or looking towards a bright sky. Looking away from a light must not trigger a delayed change in brightness. Preserve real changes from weather, time of day, lamps and equipment. Keep night dark and interiors readable through deliberate lighting.
 
-After twilight, remove the ambient brightness floor. Derive lunar phase, direction and rise and set from the mission calendar, geographic coordinates and local solar time. Attenuate moonlight through cloud. A new moon or one below the horizon leaves unlit ground black. Keep artificial lights independent. Use the same sky, directional shadows and fixed exposure in missions, live backgrounds and optics. A dominant flare can take over the existing shadow maps.
+After twilight, remove the ambient brightness floor. Derive lunar phase, direction and rise and set from the mission calendar, geographic coordinates and local solar time. Attenuate moonlight through cloud. A new moon or one below the horizon leaves unlit ground black. Keep artificial lights independent. Use the same sky, directional shadows and fixed exposure in missions, live backgrounds and optics. A local dominant flare shares the two existing maps with the moon. During overlap give each one near projection. A flare alone retains both ranges. An out-of-range flare must leave the moon shadow intact.
 
 ### 11.2 Volumetrics, weathering and fairness
 

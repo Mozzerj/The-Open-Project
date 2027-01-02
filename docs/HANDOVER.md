@@ -1,11 +1,13 @@
 # Development handover · 1 January 2027
 
-**[GR04 · Shadows and indirect light](architecture/GR04.md)** · Review
-only. In Kuusela, advancing the clock redrew both shadow layers. An
-identical paused frame used 257 fewer draw calls. A height-based tint
-darkens all 19 stock buildings. The review records native 1080p wall,
-contact and night tests, the split terrain count discrepancy and three
-decisions for the owner. Keep GR03 as the control until agreement.
+**[GR04 · Shadows and indirect light](results/gr04.md)** · Rebuild the
+player and shaders together. Fixed and streamed walls use local shelter.
+The sun continues to move every tick. Static views reuse tree placement
+when light alone moves. Vulkan submits 409 draws instead of 431 on the
+first workshop frame. The moon keeps its near map when a flare appears.
+Do not ship the experimental ground footprints. They showed hidden
+actors through walls. Keep OpenGL for reference pending a separate
+decision and replacement coverage. Hardware timing remains open.
 
 **[GR03 · Lighting and exposure](results/gr03.md)** · Rebuild the
 player and all four shader stages together. The uniform byte count

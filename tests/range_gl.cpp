@@ -8,6 +8,8 @@
 #include "../src/range/scene.hpp"
 #include "acceptance/material_probe.hpp"
 #include "acceptance/rigid_panel.hpp"
+#include "acceptance/shadow_probe.hpp"
+#include "acceptance/shelter.hpp"
 #ifndef TOP_VULKAN
 extern "C" {
 void* eglGetDisplay(void*);
@@ -104,6 +106,8 @@ int main(int argc,char** argv) try {
     CHECK(lightingProbe(backend));
     materialProbe(backend);
     rigidPanelProbe(backend);
+    checkShelter();
+    shadowProbe(backend);
     {
         // A sharp fold at x=4 must shade continuously in both index modes.
         Mesh m;
@@ -219,22 +223,6 @@ int main(int argc,char** argv) try {
         CHECK(open[3]==0 && covered[3]==moving.front && covered[0]<open[0]*.2f);
         CHECK(moving.daylight(-.1f)[0]==0);
 
-        // A distant flare can own the cascades without reaching this floor.
-        // Check actual receiver pixels during takeover and on release.
-        Lighting takeover{0};
-        fx.brightestFlare={{100,80,-100},2,{1,1,1},1};
-        fx.lights.push_back(fx.brightestFlare);
-        takeover.finish(fx,observer.camera(),1,true);
-        CHECK(takeover.nightCaster.y>0);
-        auto borrowed=sample(false,false,full,takeover);
-        fx.lights.clear();
-        fx.brightestFlare={};
-        takeover.finish(fx,observer.camera(),1,true);
-        CHECK(takeover.nightCaster.y==0 && sample(false,false,full,takeover)==moonlit);
-        for(int y=140;y<220;++y) for(int x=200;x<280;++x) {
-            auto i=4*(y*640+x);
-            CHECK(std::abs(int(borrowed[i])-moonlit[i])<=1);
-        }
         // A clod in an unlit yard needs a light source. A spark emits its own.
         auto at=observer.camera()+observer.gaze()*2.f;
         fx.particles.push_back({at,{},{},{.1f,.1f,1},{4,0,0}});
@@ -242,7 +230,7 @@ int main(int argc,char** argv) try {
         fx.particles[0].style.x=6;
         CHECK(sample(false,false)!=off);
         fx.particles.clear();
-        std::cout<<"PASS fixed exposure, moving front, lamp isolation, debris and flare handover"<<std::endl;
+        std::cout<<"PASS fixed exposure, moving front, lamp isolation and debris"<<std::endl;
 #ifdef TOP_VULKAN
         // Hold terrain and casters fixed to isolate each cache. The camera
         // moves far enough to change only the near sun projection.
@@ -259,17 +247,28 @@ int main(int argc,char** argv) try {
         CHECK(workStats.shadowLayers==1);
         render();
         CHECK(!workStats.shadowLayers);
-        // At midnight neither cascade is sampled without a light. Exercise light arrival,
-        // reuse, departure and the return to normal daylight independently.
+        // A flare can reuse the moon's layer while refreshing its own.
+        // Exercise arrival, reuse, departure and the return to daylight.
         test.lighting.nightCaster=infantry::unit(Vec{1,2,-3});
         render();
-        CHECK(workStats.shadowLayers==2);
+        CHECK(workStats.shadowLayers==1);
         render();
         CHECK(!workStats.shadowLayers);
         test.lighting.nightCaster={};
         render();
+        CHECK(!workStats.shadowLayers);
+        // Re-borrow the released layer, change direction and then let
+        // the flare become the only source. Both ranges must be valid.
+        test.lighting.nightCaster=infantry::unit(Vec{1,2,-3});
+        render();
+        CHECK(workStats.shadowLayers==1);
+        test.lighting.nightCaster=infantry::unit(Vec{-1,2,-3});
+        render();
         CHECK(workStats.shadowLayers==1);
         test.lighting.moon={};
+        render();
+        CHECK(workStats.shadowLayers==2);
+        test.lighting.nightCaster={};
         ++test.actorRevision;
         render();
         CHECK(!workStats.shadowLayers);

@@ -22,7 +22,7 @@ the baseline. Each change still needs discussion before implementation.
 | [GR01](architecture/GR01.md) | Audit the full rendering path and establish trustworthy measurements. [Corrections implemented](results/gr01.md). Windows pacing and hardware qualification remain open. |
 | [GR02](architecture/GR02.md) | Shared materials and texture filtering. [Implementation and checks](results/gr02.md). Hardware qualification remains open. |
 | [GR03](architecture/GR03.md) | Lighting, exposure and colour. [Implementation and Kuusela checks](results/gr03.md). Hardware qualification and the separate AI visibility review remain open. |
-| [GR04](architecture/GR04.md) | Stable shadows, contact shading and indirect light. Baseline measured, proposal awaiting review. |
+| [GR04](architecture/GR04.md) | Stable shadows, contact shading and indirect light. [Implementation and checks](results/gr04.md). Moving contact trial rejected. Hardware qualification remains open. |
 | GR05 | Terrain materials and transitions |
 | GR06 | Vegetation and foliage lighting |
 | GR07 | Buildings and settlement surfaces |

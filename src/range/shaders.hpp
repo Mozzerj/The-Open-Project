@@ -350,6 +350,8 @@ void main(){
     surfaceDetail=localPattern ? vec4(attributes,0.) : vec4(0.);
     compressed=vec4(fract(material)/.09,attributes);
     filmDetail=vec4(0.);
+    // Fixed walls carry sky obstruction and signed height above a local pad.
+    if((kind==0 || kind==2) && attributes.z==-2048.) filmDetail.xy=attributes.xy;
     if(kind>=20 && kind<32 && attributes.z<0. && tint.r>1.05 && tint.r<1.99){
         filmDetail.zw=vec2(floor(attributes.y/16384.),mod(floor(attributes.y/128.),128.))/89.;
         surfaceDetail.z=mod(attributes.y,128.)/89.;
@@ -642,21 +644,31 @@ vec3 indirect(vec3 n){
     return mix(side,n.y>0. ? upper : lower,abs(n.y));
 }
 uniform vec3 nightCaster;
-vec3 shadowDirection(){return nightCaster.y>0. ? nightCaster : keyDirection();}
-bool lunarShadows(){return lunar.w>0. && nightCaster.y<=0.;}
+// With moon and flare each source has one near map. A lone flare uses both.
+vec3 shadowDirection(int k){
+    return nightCaster.y>0. && (k==1 || lunar.w<=0.) ? nightCaster : keyDirection();
+}
 vec3 projectSun(vec3 point,int k){
-    vec3 sx=normalize(cross(vec3(0,1,0),shadowDirection())),sy=cross(shadowDirection(),sx);
+    vec3 sx=normalize(cross(vec3(0,1,0),shadowDirection(k))),sy=cross(shadowDirection(k),sx);
     vec2 uv=vec2(dot(point,sx),dot(point,sy));
-    return .5+.5*vec3((uv-maps[k].xy)/maps[k].z,(maps[k].w-dot(point,shadowDirection()))/600.);
+    return .5+.5*vec3((uv-maps[k].xy)/maps[k].z,(maps[k].w-dot(point,shadowDirection(k)))/600.);
 }
 float border(vec3 uv){
     return smoothstep(.41,.496,max(abs(uv.x-.5),abs(uv.y-.5)));
 }
-float filtered(vec3 uv,int k,vec3 normal,float incidence){
-    vec3 sx=normalize(cross(vec3(0,1,0),shadowDirection())),sy=cross(shadowDirection(),sx);
-    vec2 slope=vec2(dot(normal,sx),dot(normal,sy))*(maps[k].z/600.)/max(incidence,.025);
+float filtered(vec3 uv,int k,vec3 normal,float contact){
+    vec3 sx=normalize(cross(vec3(0,1,0),shadowDirection(k))),sy=cross(shadowDirection(k),sx);
+    float facing=dot(normal,shadowDirection(k));
+    float incidence=facing<0. ? min(facing,-.025) : max(facing,.025);
+    vec2 slope=vec2(dot(normal,sx),dot(normal,sy))*(maps[k].z/600.)/incidence;
     vec2 texel=1./vec2(textureSize(shadowMap,0).xy);
-    float bias=dot(abs(slope),texel)+.000003;
+    // Compare at the shallowest corner of the actual bilinear footprint.
+    // Integer tap offsets leave the sub-texel phase unchanged.
+    vec2 phase=fract(uv.xy/texel-.5);
+    vec2 reach=mix(1.-phase,phase,step(vec2(0.),slope));
+    // At distance a phase-dependent bias makes low sun shimmer on snow.
+    // Use the full texel margin beyond the close contact band.
+    float bias=dot(abs(slope)*texel,mix(vec2(1.),reach,contact))+.000003;
     float v=0.;
     for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
         vec2 offset=vec2(i,j)*texel;
@@ -664,17 +676,18 @@ float filtered(vec3 uv,int k,vec3 normal,float incidence){
     }
     return v/9.;
 }
-float visibility(vec3 world,vec3 n,float nd){
-    if(nd<=0. || shadowDirection().y<=0.) return 0.;
-    vec3 a=projectSun(world,0);
+float visibility(vec3 world,vec3 n,float nd,bool flare){
+    int k=flare && lunar.w>0. ? 1 : 0;
+    if(nd<=0. || shadowDirection(k).y<=0.) return 0.;
+    vec3 a=projectSun(world,k);
     float fade=border(a);
-    float nearLight=fade<1. ? filtered(a,0,n,nd) : 1.;
+    float contact=1.-smoothstep(2.25,4.5,distance(eye,world));
+    float nearLight=fade<1. ? filtered(a,k,n,contact) : 1.;
     if(fade==0.) return nearLight;
-    // Lunar contrast is low. Fade out the near map instead of drawing a far cascade.
-    if(lunarShadows()) return mix(nearLight,1.,fade);
+    if(lunar.w>0.) return mix(nearLight,1.,fade);
     vec3 b=projectSun(world,1);
     float edge=border(b);
-    float farLight=edge<1. ? mix(filtered(b,1,n,nd),1.,edge) : 1.;
+    float farLight=edge<1. ? mix(filtered(b,1,n,0.),1.,edge) : 1.;
     return mix(nearLight,farLight,fade);
 }
 // Exponential height density integrated over the view segment. Sample the
@@ -1255,7 +1268,8 @@ void main(){
     // the pixel centre, using the active projection for either lens.
     vec2 plane=(gl_FragCoord.xy-lens.xy)*(halfFovTan/lens.y);
     vec3 ray=forwardDir+rightDir*plane.x+cross(rightDir,forwardDir)*plane.y;
-    vec3 world=eye+ray/gl_FragCoord.w;
+    vec3 relative=ray/gl_FragCoord.w;
+    vec3 world=eye+relative;
     // Track grids (13.5) encode their fractional material in compressed.x.
     bool terrainFace=((kind>=20 && kind<32) || (kind==13 && compressed.x>5.)) && (surfaceNormal.y>0. || (colour.r>1.875 && stoneRanges.x>0.));
     vec3 groundNormal=normalize((terrainFace || kind==5) ? terrainNormal : surfaceNormal);
@@ -1266,6 +1280,9 @@ void main(){
     if(kind==15 || kind==92){outputColour=vec4(colour,1.);return;}
     vec3 albedo=family==0 ? surfaceColour() : colour;
     if(kind==5 && surfaceDetail.z>.5) albedo*=texture(sheet,surfaceDetail.xy).rgb;
+    // Bias uses the receiver plane before any normal mapping. Derive it
+    // in eye-relative coordinates to keep precision on large maps.
+    vec3 receiver=normalize(cross(dFdx(relative),dFdy(relative)));
     vec3 worldDx=dFdx(world),worldDy=dFdy(world);
     vec2 p=world.xz,dx=worldDx.xz,dy=worldDy.xz;
     float puddle=0.;
@@ -1723,7 +1740,6 @@ void main(){
         materialRoughness=compressed.x;
     } else if(kind==2){
         albedo*=.9+.12*noise(vec2(world.x+world.z,world.y)*vec2(8,1.1));
-        albedo*=.77+.23*smoothstep(0.,.5,world.y);
     }
     if(family!=2 && !blanket && seasonal && (kind==13 || terrain || kind==34 || kind==35 || kind==38)){
         vec4 w=weatherHere;
@@ -1879,12 +1895,13 @@ void main(){
     // A transmitting leaf receives light on its back. Use that face for
     // the shadow slope and incidence, retaining a single visibility test.
     bool backlit=transmission>0.;
-    // A flare owns the shadow maps temporarily. Keep the moon shining
-    // outside its footprint, as in the atmospheric lighting pass.
-    float lit=nightCaster.y>0. ? 1. : visibility(world,backlit ? -n : n,backlit ? -nd : nd);
+    float lit=nightCaster.y>0. && lunar.w<=0. ? 1. :
+        visibility(world,receiver,backlit ? -nd : nd,false);
     if(lit>0. && volumeData[0].w>0.) lit*=cloudShadow(world);
     // Decode display-referred colours once. Bounce and sunlight add in linear light.
     vec3 ambient=indirect(n);
+    if(kind==0 || kind==2)
+        ambient*=1.-filmDetail.x-.16*smoothstep(0.,.45,filmDetail.y);
     // glTF factors are linear and colour textures have sRGB image views.
     vec3 base=(kind==5 || site) ? albedo : linearColour(albedo);
     vec3 viewDir=normalize(view);
@@ -1990,7 +2007,7 @@ void main(){
         vec3 response=falloff>0.?reflectance(base,n,normalize(view),direction):vec3(max(0.,dot(n,direction)));
         if(i==0 && nightCaster.y>0.) {
             // Approximate diffuse return from the snow under a high flare.
-            float direct=visibility(world,n,max(0.,dot(n,nightCaster)));
+            float direct=visibility(world,receiver,dot(n,nightCaster),true);
             response=response*mix(.22,1.,direct)+base*(.11*(1.-max(n.y,0.)));
         }
         c+=lightTint[i].rgb*ignition[i].w*attenuation*response;

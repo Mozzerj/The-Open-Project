@@ -200,7 +200,8 @@ struct Lighting {
             seasons[i][3]=float(ice);
         }
     }
-    // At night a distant light may borrow the idle directional shadow maps.
+    // Only a local flare can use the second projection alongside moonlight.
+    static constexpr float nearShadow=24,farShadow=160;
     Vec nightCaster{};
     Moon moon{};
     float front{};
@@ -235,7 +236,7 @@ struct Lighting {
         }
         return motion(wind);
     }
-    // Slot zero owns the directional shadow map on nights with a dominant flare.
+    // LightBatch keeps the strongest local light in slot zero.
     void finish(const EffectFrame& fx,Vec eye,float gain,bool shadows) {
         exposure*=gain;
         nightCaster={};
@@ -243,10 +244,15 @@ struct Lighting {
         auto& first=*std::max_element(fx.lights.begin(),fx.lights.end(),
             [](auto& a,auto& b){return a.intensity<b.intensity;});
         Vec d=first.point-eye;
+        if(first.inverseRange2>0) {
+            float reach=(moon.light>0 ? nearShadow : farShadow)+1/std::sqrt(first.inverseRange2);
+            if(infantry::dot(d,d)>reach*reach) return;
+        }
         if(first.point==fx.brightestFlare.point && d.y>0 && d.x*d.x+d.z*d.z>.01f)
             nightCaster=infantry::unit(d);
     }
-    bool lunarShadows() const { return nightCaster.y<=0 && moon.light>0; }
+    bool lunarShadows() const { return moon.light>0; }
+    bool sharedShadows() const { return lunarShadows() && nightCaster.y>0; }
     Vec caster() const { return lunarShadows() ? moon.direction : nightCaster.y>0 ? nightCaster : sunlight(); }
     // RGB is incident sunlight in linear space. W is the simple sky's
     // cover. A volumetric cloud field already projects its own shadow.

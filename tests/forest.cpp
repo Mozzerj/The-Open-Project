@@ -26,6 +26,81 @@ static void measure(SurfaceData& data,std::string_view name,const Player& p,Vec 
     }
     std::cout<<"TOTAL "<<name<<" "<<trees<<" "<<totals[0]<<" "<<totals[1]<<" "<<totals[2]<<" "<<ms<<std::endl;
 }
+// A moving sun changes the caster suffix. The surrounding view, the optic
+// copy and the GPU's root list must still match a full rebuild.
+static void checkSunMotion(SurfaceData& data,Player eye) {
+    Score score;
+    EffectFrame fx;
+    eye.observing=true;
+    RenderFrame frame{eye,{},score,true,false,0,0,{},{},0,0,fx};
+    auto place=[&] {data.vegetation(frame,16.f/9,[](int,const auto*,size_t){});};
+    for(bool indirect:{true,false}) {
+        data.indirectCrowns=indirect;
+        data.lastView.reset();
+        frame.lighting.hour=12;
+        place();
+        frame.lighting.hour=16;
+        place();
+        if(data.projectionChanged) throw std::runtime_error("Sun invalidated colour projection");
+        auto cached=data.groups;
+        auto roots=data.farRoots;
+        data.lastView.reset();
+        place();
+        for(size_t i=0;i<cached.size();++i) {
+            auto& a=cached[i]; auto& b=data.groups[i];
+            if(a.visible!=b.visible || a.casters!=b.casters || a.lens!=b.lens || a.placements!=b.placements)
+                throw std::runtime_error("Sun-only instance list differs from full placement");
+        }
+        for(size_t i=0;i<roots.size();++i)
+            if(!std::ranges::equal(std::as_bytes(std::span(roots[i])),std::as_bytes(std::span(data.farRoots[i]))))
+                throw std::runtime_error("Distant crown projection changed");
+        eye.yaw+=.2f;
+        place();
+        if(!data.projectionChanged) throw std::runtime_error("Stale projection after turn");
+    }
+    // Compare both shared lists with each light rendered alone. Changing
+    // only the flare must update its casters while leaving the optic alone.
+    island::Understory cover;
+    auto at=eye.camera()-Vec{0,1,0};
+    cover[{int(std::floor(at.x/8))*8,int(std::floor(at.z/8))*8}].push_back({at,{1,1,0},island::tuft});
+    frame.understory=&cover;
+    auto shadow=[&](int layer) {
+        std::vector<std::vector<SurfaceData::Plant>> poses;
+        for(auto& g:data.groups) {
+            auto first=g.placements.begin()+g.offset(layer);
+            poses.emplace_back(first,first+g.instances(layer));
+        }
+        return poses;
+    };
+    Vec moon{.6f,.8f,0},east{0,.8f,.6f},west{0,.8f,-.6f};
+    frame.lighting=Lighting{0};
+    frame.lighting.moon.light=1;
+    auto single=[&](Vec light) {
+        frame.lighting.moon.direction=light;
+        place();
+        return shadow(0);
+    };
+    auto first=single(east),second=single(west),primary=single(moon);
+    if(assets().detailRange>1 && primary[treeGroups+island::tuft].empty())
+        throw std::runtime_error("Missing grass shadow fixture");
+    for(auto flare:{east,west}) {
+        frame.lighting.nightCaster=flare;
+        place();
+        auto maps=SurfaceData::regions(at,moon,flare);
+        if(data.projectionChanged || shadow(0)!=primary || shadow(1)!=(flare==east ? first : second) ||
+           maps[0]!=SurfaceData::regions(at,moon)[0] || maps[1]!=SurfaceData::regions(at,flare)[0])
+            throw std::runtime_error("Shared foliage shadows differ from single-light near maps");
+    }
+    frame.lighting.moon.direction=east;
+    place();
+    if(data.projectionChanged || shadow(0)!=first || shadow(1)!=second)
+        throw std::runtime_error("Moon moved during a flare");
+    frame.lighting.nightCaster={};
+    place();
+    if(data.groups[treeGroups+island::tuft].casters[1])
+        throw std::runtime_error("Stale grass casters after flare release");
+    data.lastCover.reset();
+}
 int main(int argc,char** argv) try {
     if(argc<2) throw std::runtime_error("Expected package manifest and optional capture prefix");
     if(argc==5 || argc>6) throw std::runtime_error("Provide both a Mods directory and a mission ID");
@@ -69,6 +144,7 @@ int main(int argc,char** argv) try {
     measure(data,"turn",p,sky.sunlight());
     p.observing=true;
     measure(data,"scope",p,sky.sunlight());
+    checkSunMotion(data,p);
     p.observing=false;
     p.feet.y+=350;
     p.pitch=-1.17f;

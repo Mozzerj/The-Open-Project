@@ -1,5 +1,22 @@
 # Open Project follow-ups
 
+## GR04 · Shadow follow-up
+
+- [ ] During the next Windows Meridia driving and rescue batch compare
+  matched native 1080p captures, shadow CPU and GPU percentiles, uploads,
+  memory peaks and consecutive frame misses. Check a slow turn, a
+  low sun, a scoped view, fog and flare overlap in motion. Check the
+  shorter reach for flare shadows during moonlight.
+- [ ] Profile terrain draws first. Verify that reducing the unused
+  distant tree work on moon-only frames repays the extra state.
+- [ ] Keep artificial contacts disabled unless a bounded method can
+  identify the visible receiver and pass the thin wall test. Review
+  partial roofs and angled mesh shelter separately.
+- [ ] Before retiring OpenGL, agree the reference change in §11,
+  move any remaining scene and failure checks to Vulkan, then verify
+  Windows diagnostics and Linux offscreen testing. The shipping Windows
+  game and Creator preview already use Vulkan.
+
 ## GR03 · Lighting follow-up
 
 - [x] Preserve the calendar with simulated weather disabled and copy
@@ -9,8 +26,8 @@
   from player exposure. Decide whether rescue site weights intentionally
   use fixed hours. Keep gameplay changes out of the visual comparison.
 - [ ] Check a dense night scene with overlapping lamps and debris on
-  Windows at the next scheduled hardware run. Review the temporary lack
-  of lunar shadows during flare takeover in GR04.
+  Windows at the next scheduled hardware run. See the [GR04 overlap
+  checks](results/gr04.md).
 
 ## GR02 · Material follow-up
 

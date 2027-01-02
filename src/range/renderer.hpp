@@ -94,8 +94,9 @@ class Renderer : private SurfaceData {
     // The simulation mesh stays unchanged. Expand flat normals once per
     // upload, including after a section has been posed or soil has moved.
     template<class V>
-    void uploadSurface(std::span<const V> mesh,UInt usage) {
+    void uploadSurface(std::span<const V> mesh,UInt usage,bool fixed=false) {
         prepare(mesh);
+        if(fixed) staticShelter();
         BufferData(0x8892,staging.size()*sizeof(LitVertex),staging.data(),usage);
     }
     void layout(bool lit=true) {
@@ -127,14 +128,14 @@ class Renderer : private SurfaceData {
             counters.batch(count);
         } else batch(triangles,0,count);
     }
-    void stream(const island::Pages* pages,const Soil* soil=nullptr) {
-        std::erase_if(scenery,[&](auto& item){
+    bool stream(const island::Pages* pages,const Soil* soil=nullptr) {
+        bool changed=std::erase_if(scenery,[&](auto& item){
             if(pages && pages->contains(item.first) && item.second.source.lock()==pages->at(item.first)) return false;
             DeleteVertexArrays(1,&item.second.array);
             DeleteBuffers(1,&item.second.data);
             return true;
         });
-        if(!pages) return;
+        if(!pages) return changed;
         for(auto& [key,page]:*pages) {
             auto [it,added]=scenery.try_emplace(key);
             if(added) {
@@ -159,6 +160,7 @@ class Renderer : private SurfaceData {
                 layout();
                 counters.landscapeUpload+=staging.size()*sizeof(LitVertex);
             }
+            changed|=added || it->second.use!=pages->use(key);
             it->second.use=pages->use(key);
             it->second.count=int(island::drawSize(*pages,key,*page));
             it->second.wide=pages->split.empty() ? it->second.count : int(island::drawSize(*pages,key,*page,true));
@@ -167,6 +169,7 @@ class Renderer : private SurfaceData {
         }
         if(quadIndex) counters.landscapeBytes+=quadLimit*12;
         BindVertexArray(vao);
+        return changed;
     }
     std::array<UInt,256> materialSamplers{};
     void prepareSamplers() {
@@ -475,7 +478,7 @@ class Renderer : private SurfaceData {
     }
     static constexpr UInt layers=0x8C1A;
     Regions cachedMaps{};
-    Vec cachedSun{};
+    Vec cachedSun{},cachedFlare{},shadowEye{};
     bool movingShadow{};
     void bake() {
         GenTextures(1,&shadow);
@@ -573,7 +576,7 @@ public:
         GenBuffers(1,&buffer);
         BindBuffer(0x8892,buffer);
         vertices=int(mesh.size());
-        uploadSurface(std::span<const Vertex>(mesh),0x88E4);
+        uploadSurface(std::span<const Vertex>(mesh),0x88E4,true);
         layout();
         registerVehicles();
         if(!assets().models.empty() || assets().wearer.asset || !propImages.empty()) {
@@ -772,7 +775,7 @@ public:
             uploadSurface(animated,0x88E0);
             uploadedRevision=frame.actorRevision;
         }
-        stream(frame.scenery,frame.marks);
+        bool pageChange=stream(frame.scenery,frame.marks);
         counters.pendingTiles=frame.pending;
         auto air=frame.airProfile();
         Uniform3f(GetUniformLocation(program,"airProfile"),air.x,air.y,air.z);
@@ -784,6 +787,7 @@ public:
         BindTexture(0x806F,medium);
         ActiveTexture(0x84C0);
         auto at=p.renderEye();
+        auto oldView=lastView;
         vegetation(frame,float(width)/height,[&](int i,const Plant* data,size_t bytes) {
             BindBuffer(0x8892,treeLocations[i]);
             BufferData(0x8892,bytes,data,0x88E0);
@@ -819,18 +823,29 @@ public:
         auto region=frame.lighting.weatherMap;
         Uniform3f(GetUniformLocation(program,"weatherMap"),region.x,region.y,region.z);
         if(region.z>0) Uniform4fv(GetUniformLocation(program,"seasonData[0]"),24,frame.lighting.seasons[0].data());
-        Uniform3f(GetUniformLocation(program,"sun"),sun.x,sun.y,sun.z);
         Uniform1i(GetUniformLocation(program,"lampCount"),frame.lamps.count);
         if(frame.lamps.count) Uniform4fv(GetUniformLocation(program,"lampData[0]"),
                                        frame.lamps.count*3,frame.lamps.vectors.front().data());
-        Regions maps=regions(at,sun);
-        Vec sx=infantry::unit(infantry::cross({0,1,0},sun)),sy=infantry::cross(sun,sx);
-        bool refresh=skinChanged || counters.landscapeUpload || upload || present!=movingShadow || cachedSun!=sun || coverChanged;
+        bool shared=frame.lighting.sharedShadows();
+        Vec second=shared ? frame.lighting.nightCaster : Vec{};
+        Regions maps=regions(at,sun,second);
+        // The reference path has no upload mirror to compare caster lists.
+        // A page can vanish or switch between projections with no byte upload.
+        bool refresh=skinChanged || pageChange || upload || present!=movingShadow ||
+                     cachedSun!=sun || cachedFlare!=second || coverChanged || oldView!=lastView;
+        if(!refresh && !scenery.empty() && shadowEye!=at)
+            for(auto& [key,tile]:scenery) if(tile.use!=island::ViewUse::surround &&
+                (casts(key,at,0)!=casts(key,shadowEye,0) || casts(key,at,1)!=casts(key,shadowEye,1))) {
+                refresh=true;
+                break;
+            }
+        shadowEye=at;
         if(sun.y<=0) cachedSun={};
         else if(refresh || cachedMaps!=maps) {
             auto previous=cachedMaps;
             movingShadow=present;
             cachedSun=sun;
+            cachedFlare=second;
             cachedMaps=maps;
             Uniform4fv(GetUniformLocation(program,"maps[0]"),2,maps[0].data());
             BindTexture(layers,0);
@@ -838,26 +853,36 @@ public:
             Viewport(0,0,resolution,resolution);
             Enable(depth_test);
             Uniform1i(mode,0);
-            for(int i=0;i<(frame.lighting.lunarShadows()?1:2);++i) {
+            for(int i=0;i<(frame.lighting.lunarShadows() && !shared ? 1 : 2);++i) {
                 // The reference path does not retain plant or terrain caster lists.
                 if(!refresh && !forest && scenery.empty() && previous[i]==maps[i]) continue;
                 ++workStats.shadowLayers;
+                Vec light=i && shared ? second : sun;
+                Vec sx=infantry::unit(infantry::cross({0,1,0},light)),sy=infantry::cross(light,sx);
+                Uniform3f(GetUniformLocation(program,"sun"),light.x,light.y,light.z);
                 FramebufferTextureLayer(framebuffer,0x8D00,shadow,0,i);
                 Uniform1i(GetUniformLocation(program,"layer"),i);
                 Clear(depth_bit);
+                ShadowTally tally{counters};
+                auto& shadowCost=workStats.shadows[i];
                 batch(triangles,0,vertices);
+                tally.mark(shadowCost.structures);
                 drawProps(at,1,true);
-                for(auto& [key,tile]:scenery) if(tile.use!=island::ViewUse::surround && casts(key,at,i) && tile.bounds.inSun(sx,sy,maps[i])) {
+                tally.mark(shadowCost.models);
+                for(auto& [key,tile]:scenery) if(tile.use!=island::ViewUse::surround && casts(key,at,shared ? 0 : i) && tile.bounds.inSun(sx,sy,maps[i],lift.y*lift.z)) {
                     BindVertexArray(tile.array);
                     drawPage(tile);
                 }
                 BindVertexArray(vao);
+                tally.mark(shadowCost.pages);
                 drawTrees(i);
+                tally.mark(shadowCost.plants);
                 if(present) {
                     BindVertexArray(actorVao);
                     batch(triangles,0,int(animated.size()));
                     BindVertexArray(vao);
                 }
+                tally.mark(shadowCost.moving);
             }
         }
         const auto& moon=frame.lighting.moon;
