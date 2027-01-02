@@ -1,5 +1,14 @@
 # Open Project follow-ups
 
+## GR06 · Vegetation review
+
+- [ ] Agree the [GR06 scope](architecture/GR06.md#choices-before-implementation).
+  Check tree silhouettes at mesh switches and atlas angle boundaries.
+- [ ] Track the separate streamed-forest AI visibility defect. Trunks
+  block sight but all 683 clear offset rays in the Kuusela control lost
+  the explicit-tree attenuation. Check authoritative stand queries and
+  host cost before approving changes to gameplay or denser seasonal cover.
+
 ## GR05 · Ground follow-up
 
 - [ ] In the next Windows Meridia driving and rescue batch check 1080p

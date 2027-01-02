@@ -1,5 +1,12 @@
 # Development handover · 2 January 2027
 
+**[GR06 · Vegetation and foliage lighting](architecture/GR06.md)** ·
+Research only. Start from the three road captures and separate tree
+fixtures before changing density or shading. The owner decisions cover
+distance transitions, leaf selection and a separate streamed AI sight
+defect. The latter reproduces in Meridia and a renamed mod copy.
+No renderer, package, perception or saved-world changes in this review.
+
 **[GR05 · Terrain materials and transitions](results/gr05.md)** ·
 Rebuild the client and both terrain shaders together with the regular
 build. Use bothnia 18 and the matching NightSignals example. Keep old
@@ -9,7 +16,6 @@ croft barn in Kuusela, including the inside of the bend. The other ten
 yards keep the gate approach. Windows timings and the small 4× tracking
 regression need review in the next Meridia batch. A separate LAN test
 loses the last traffic time during soil replication. See [TODO](TODO.md).
-GR06 is vegetation and foliage lighting, pending review.
 
 **[Vulkan consolidation](results/vulkan-only.md)** · Use the normal
 `Build.bat` for the player and Creator. Launcher 39 and the Linux

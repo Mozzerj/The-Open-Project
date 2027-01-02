@@ -32,6 +32,7 @@ The latest owner decisions and the master specification govern the product. Appl
 | How do clouds, exposure and local lights interact? | [GR03 lighting review](GR03.md) and [Kuusela results](../results/gr03.md) |
 | Why do shadows redraw and what grounds an object in shade? | [GR04 shadow and contact review](GR04.md) · [results](../results/gr04.md) |
 | Why does gravel extend beyond an access road and how should wear and snow blend? | [GR05 terrain review](GR05.md) and [results](../results/gr05.md) |
+| Why do trees change shape and stay bare in June? | [GR06 foliage measurements and options](GR06.md) |
 | What did the first graphics audit measure? | [GR01 pipeline audit](GR01.md) and [corrections](../results/gr01.md) |
 | How does a client join, recover a character or resume a campaign? | [Sessions, networking and saves](SESSION.md) |
 | How do base content, edited missions and mods use the same API? | [Content, tools and permissions](AUTHORING.md) |
