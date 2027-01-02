@@ -5,6 +5,7 @@
 #include "../content/model.hpp"
 #include "animation.hpp"
 #include <span>
+#include <numbers>
 #include "mesh.hpp"
 #include "rigid_surface.hpp"
 #include "landscape.hpp"
@@ -144,6 +145,43 @@ struct Lighting {
     // Two 12-bit samples per exact integer float keep the shared fragment
     // uniform block small. These are presentation samples, never contacts.
     Vec weatherMap{},waves{0,1,0};
+    // Downwind octant, bounded phase, surface strength and crest limit.
+    // A negative strength retains the original preset and pond behaviour.
+    std::array<float,4> lakeMotion{0,0,-1,0};
+    void water(const SessionAssets& art,const Weather* weather,std::int64_t tick,std::int64_t offset) {
+        constexpr double tau=2*std::numbers::pi;
+        double t=tick*.01*art.ripple;
+        waves={float(std::fmod(t,tau)),art.waterAbsorption,art.foam};
+        lakeMotion={0,0,-1,0};
+        if(art.waterMotion==WaterMotion::legacy) return;
+        Vec wind=art.wind;
+        float strength=0;
+        switch(art.waterMotion) {
+        case WaterMotion::weather:
+            // Sample the shared mission focus, never the camera. A short
+            // trailing window softens fronts without history or frame lag.
+            if(weather && weather->layout && weather->layout->fronts.empty()) {
+                wind={weather->layout->breezeX,0,weather->layout->breezeZ};
+            } else if(weather && weather->layout) {
+                wind={};
+                for(int dt:{0,100,200,300}) {
+                    auto air=weather->layout->observer({},std::max<std::int64_t>(0,tick+offset-dt));
+                    wind.x+=air.windX*.25f;
+                    wind.z+=air.windZ*.25f;
+                }
+            }
+            strength=saturate(std::hypot(wind.x,wind.z)/11.f);
+            break;
+        case WaterMotion::calm: strength=.045f; break;
+        case WaterMotion::breeze: strength=.22f; break;
+        case WaterMotion::moderate: strength=.56f; break;
+        case WaterMotion::chop: strength=1.f; break;
+        default: break;
+        }
+        float direction=std::atan2(wind.z,wind.x)*float(8/tau);
+        lakeMotion={direction<0 ? direction+8 : direction,float(std::fmod(.1*t,tau)),
+                    strength*art.waveScale,art.waveHeight};
+    }
     Vec grassMotion{}; // Maximum X/Z bend in prototype metres and phase.
     static constexpr float maxGrassBend=.075f;
     // The fourth component holds six independent 4-bit ice samples.

@@ -30,7 +30,7 @@ struct Patch {
     std::array<std::shared_ptr<const Patch>,3> faces{};
     bool face{};
     Mesh mesh;
-    bool measured{},gridOnly{};
+    bool measured{},gridOnly{},lake{};
     float error{},low=1e9f,high=-1e9f;
 };
 // One upload per unique page. Only split terrain needs a view tag.
@@ -303,6 +303,7 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
                     }
                 };
                 bank(u,a.y); bank(v,b.y); bank(w,c.y); bank(t,d.y);
+                page->lake=true;
                 page->high=std::max(page->high,lake);
                 page->mesh.insert(page->mesh.end(),{u,w,v,u,t,w});
             } else if(step<=4 && m.site(a.x+m.originX,a.z+m.originZ).wet>.22f) {
@@ -448,6 +449,7 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
     if(!any) return base;
     auto page=std::make_shared<Patch>();
     page->boundary=base->boundary;
+    page->lake=base->lake;
     page->mesh.reserve(base->mesh.size()+2400);
     page->error=base->error; page->low=base->low-1; page->high=base->high+.12f;
     for(size_t pos=0;pos<base->mesh.size();pos+=6) {

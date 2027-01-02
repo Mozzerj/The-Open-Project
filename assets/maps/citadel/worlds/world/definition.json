@@ -15,7 +15,11 @@
   "water_absorption": 0.68,
   "water_roughness": 0.09,
   "water_reflection": 1,
-  "ripple_rate": 0.28,
+  "water_motion": "weather",
+  "wave_scale": 1,
+  "wave_height_m": 0.06,
+  "ripple_rate": 1,
+  "foam": 0.35,
   "map_name": "Citadel Lake",
   "terrain_error_px": 4.25
 }

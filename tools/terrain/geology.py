@@ -62,6 +62,12 @@ def validate(d):
     for lake in g['lakes']:
         if not math.isfinite(lake['level_m']) or not lake['level_m']>0:
             raise ValueError('Inland lakes require a positive level')
+        width, relief, shelf = (lake.get(k,0) for k in ('shore_width_m','shore_relief_m','shore_shelf'))
+        if (any(type(v) not in (float,int) for v in (width,relief,shelf))
+                or not (width==0 and relief==shelf==0 or
+                        step<=width<=half and 0<=relief<=width/2 and 0<=shelf<=1)):
+            raise ValueError('Lake shore width must span one grid step to half the map, '
+                             'relief at most half that width and shelf strength 0 to 1')
     if not 0<=g['branches']<=128 or len(g['ranges'])>128 or not 0<=g['warp_km']<=half/1000:
         raise ValueError('Invalid branch count, range count or warp')
 
@@ -242,6 +248,67 @@ def carve_channels(bed,d,protected):
         np.round(result,2,out=bed)
 
 
+def flood_lake(bed,seed,level):
+    """Use identical connectivity for the shoreline preview and final water."""
+    if bed[seed]>=level:
+        raise ValueError('Move lake seed below water or adjust lake level')
+    flooded = np.zeros(bed.shape,dtype=bool)
+    flooded[seed] = True
+    nd.binary_propagation(flooded,mask=bed<level,output=flooded)
+    return flooded
+
+
+def shape_shores(bed,d,rock,protected):
+    """Alter the actual bed before the final flood. Work in the connected
+    margin, with ledges following local rock strike and shelves in gentle bays.
+    A fixed lattice keeps detail stable when moving the seed within a lake.
+    """
+    step = d['step']
+    for lake in d['geology']['lakes']:
+        width = lake.get('shore_width_m',0)
+        relief,shelf = lake.get('shore_relief_m',0),lake.get('shore_shelf',0)
+        if not width or not (relief or shelf):
+            continue
+        level = round(lake['level_m'],2)
+        seed = tuple(round(p*1000/step) for p in lake['centre'][::-1])
+        wet = flood_lake(bed,seed,level)
+        pad = math.ceil(width/step)+1
+        area = tuple(slice(max(0,i.start-pad),min(len(bed),i.stop+pad))
+                     for i in nd.find_objects(wet.view('uint8'),max_label=1)[0])
+        patch = wet[area]
+        edge = nd.binary_dilation(patch)^nd.binary_erosion(patch)
+        distance = nd.distance_transform_edt(~edge)*step
+        z,x = np.nonzero((distance<width)&~protected[area])
+        t = 1-distance[z,x]/width
+        weight = t*t*(3-2*t)
+        z,x = z+area[0].start,x+area[1].start
+        # Keep the boundary, seed and protected survey points unchanged.
+        mask = ((x>0)&(z>0)&(x<len(bed)-1)&(z<len(bed)-1)&
+                ((z!=seed[0])|(x!=seed[1])))
+        x,z,weight = x[mask],z[mask],weight[mask]
+        delta = bed[z,x]-level
+        grade = np.hypot(bed[z,x+1]-bed[z,x-1],bed[z+1,x]-bed[z-1,x])/(2*step)
+        geology = list(d['geology']['rocks'].values())
+        index = rock[z,x]
+        strike = np.radians([r['strike_deg'] for r in geology])[index]
+        hardness = np.array([r['hardness'] for r in geology])[index]
+        # Two coherent scales. Orient the shorter variation along bedding.
+        rng = np.random.default_rng(d['seed'])
+        span = max(2,width/step)
+        size = math.ceil(len(bed)/span)+4
+        def variation(u,v):
+            lattice = rng.standard_normal((size,size),dtype='f')
+            return nd.map_coordinates(lattice,[u/span,v/span],mode='reflect',order=1)
+        form = variation(x,z)
+        ledge = variation(x*np.cos(strike)+z*np.sin(strike),
+                          2*(z*np.cos(strike)-x*np.sin(strike)))
+        steep = np.clip(grade*2,0,1)
+        shift = np.tanh(.8*form+.55*ledge)*relief*steep*(.5+.5*hardness)
+        bench = shelf*(1-steep)*np.clip(.65+.5*form,0,1)
+        height = level+delta+weight*(shift-bench*delta)
+        bed[z,x] = np.round(np.maximum(.01,height),2)
+
+
 def drainage(bed,d,fill,edges=None):
     """Flood connected lake beds at survey resolution. Route initial catchments
     at the configured coarser spacing on a copy, retaining closed basins."""
@@ -256,12 +323,7 @@ def drainage(bed,d,fill,edges=None):
         seed = tuple(round(p*1000/d['step']) for p in lake['centre'][::-1])
         if i>=len(g['lakes']) and water[seed]==np.float32(level):
             continue  # Joined reaches share a single flood.
-        if bed[seed]>=level:
-            raise ValueError('Move lake seed below water or adjust lake level')
-        wet = bed<level
-        flooded = np.zeros_like(wet)
-        flooded[seed] = True
-        nd.binary_propagation(flooded,mask=wet,output=flooded)
+        flooded = flood_lake(bed,seed,level)
         if (flooded[[0,-1]].any() or flooded[:,[0,-1]].any() or (water[flooded]>0).any()):
             raise ValueError('Lake overlaps another lake or spills outside the survey')
         water[flooded] = level
@@ -300,6 +362,7 @@ def bake(folder,out,d,fill):
         bed,loose = erosion.evolve(folder,d,bed,rock,protected,cfg,fill)
         out.mkdir(parents=True, exist_ok=True)
         np.save(out/'Loose.npy',loose,allow_pickle=False)
+    shape_shores(bed,d,rock,protected)
     carve_channels(bed,d,protected)
     if d.get('airports'):
         from author import grade_runways, check_runways

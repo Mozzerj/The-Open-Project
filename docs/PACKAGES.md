@@ -1707,8 +1707,15 @@ airports after the plots. These clearings control vegetation only.
 In World 2, follow soil_grid with `habitat_grid N` and N rows of N
 uppercase letters on the same lattice. Optional `water_span x z count cm`
 records give a row run at an inland water level above sea level, with
-zero-based grid indices. Sea level is zero. Without habitat_grid the
-previous survey behaviour stays available.
+zero-based grid indices. Sea level is zero. With [directional exposure](#inland-banks-in-creator)
+the compiler appends a space and `fetch:` followed by four printable
+bytes per wet node. Subtract 33 from each byte and read the low then high
+three bits as exposure (0–7), starting east and continuing clockwise.
+The encoded value is `round(7 × sqrt(min(distance_m / 676, 1)))`, giving
+short distances finer resolution than open water.
+Keep spans ordered within each row. The loader rejects mixed plain and
+directional records. Without habitat_grid the previous survey behaviour
+stays available.
 
 On the world's vegetation preset bind A with `"habitat.a":"my.forest"`
 and so on. A habitat definition supports these numeric settings.
@@ -1776,6 +1783,41 @@ To pin a local variant, derive a vegetation preset from the woods, set
 calendar, start from a preset without a fixed phase, such as `core.spruce`.
 
 ## Shore and wetland settings
+
+### Inland banks in Creator
+
+Copy [Citadel Lake](../assets/maps/citadel) in **World**. Select a
+**Lake seed** or place one in a closed basin. Keep the seed below its
+positive water level and away from the edge of the survey. **Apply** changes
+the selected entry in `design.json` under `geology.lakes`. For example,
+
+```json
+{
+  "centre": [2.045, 2.858], "level_m": 421,
+  "shore_width_m": 20, "shore_relief_m": 2.8, "shore_shelf": 0.75
+}
+```
+
+The centre is in kilometres east and south from the north-west corner.
+Bank reach (`shore_width_m`) runs from one survey step to half the map
+width. Bank relief (`shore_relief_m`) runs from zero to half that reach.
+Shelf strength (`shore_shelf`, 0–1) flattens gentle pockets. A reach
+of zero disables shaping and requires zero or absent relief and shelf.
+All three default to zero. The compiler shapes the connected margin
+before the final flood, respecting protected terrain. This changes the
+physical bed. Rebuild and check access at ground level. The build rejects
+overlapping lakes and water spilling out of the survey.
+
+In **Terrain processes → habitats.json → environment**, `lake_fetch`
+includes inland water when calculating general exposure for habitat and
+soil rules. Separately, `directional_fetch` bakes shelter for [moving
+water](#open-water) from the distance across connected inland water in
+eight directions. Both are optional booleans, default false. Enable both
+for a new Citadel-style lake. **Save & build** after applying. Directional
+water spans require a matching reader on every client and server. Version
+your package and retain older builds for existing campaigns.
+
+### Coastal relief and habitats
 
 The [island example](../assets/maps/bothnia/design.json) uses optional headlands
 with width_m, height_m and bias to control rock relief along the coast.
@@ -1908,7 +1950,7 @@ The environment owns the physical rule. The other settings affect presentation o
 | Environment | rut_fill | 0–1, default 0 | Fraction of depression depth available locally. Zero keeps the previous wet-soil response. Positive values require actual surface liquid or ice. |
 | Environment | rain_softening | 0–1, default 0 | Maximum extra weakening from traffic churn in wet deformable ground. Drying or ground frost suppresses the extra loss. |
 | World | wet_darkening | 0–1, default 0.22 | Maximum moisture darkening |
-| World | water_roughness | 0.04–1, default 0.16 | Roughness at full liquid coverage. Controls ripple distortion when open-water reflection is enabled. |
+| World | water_roughness | 0.04–1, default 0.16 | Roughness at full liquid coverage. Use wave_scale for wave amplitude. |
 | World | water_reflection | 0–1, default 0 | Strength of terrain and tree reflections in open water, including lakes and river reaches |
 | World | canopy_reflection | 0–1, default 0 | Strength of static terrain, structure and forest occlusion in reflected sky |
 | World | rut_detail_m | 0–16, default 0 | Inner road refinement radius around a position snapped to 4 m |
@@ -1995,18 +2037,41 @@ above it, saturating at 390 mm. Saved simulation data keeps its own precision.
 
 ### Open water
 
-Use [Citadel Lake](../assets/maps/citadel/worlds/world/definition.json) as a
-starting point. Set `water_reflection` to 1 for a calm mountain lake and
-reduce it for a windy river. Use `water_roughness` for distortion and
-`ripple_rate` for movement. Keep the map's bed below the lake level.
+In **World → Lake surface**, choose the split world definition that
+references the local survey. Apply the changes, then save the project.
+Offline, export `definition.json` to the selected path. Leave a number
+blank to inherit it. The standalone Creator also exposes these controls
+on island world presets. See the [Citadel world](../assets/maps/citadel/worlds/world/definition.json)
+and [bank controls](#inland-banks-in-creator).
+
+| Field | Values | Effect |
+| --- | --- | --- |
+| `water_motion` | `legacy` (default), `weather`, `glass`, `calm`, `breeze`, `moderate`, `chop` | Keep the existing profile, follow the wind, select still water or use a fixed wave strength. |
+| `wave_scale` | 0–2, default 1 | Scale the wave amplitude. |
+| `wave_height_m` | 0–0.15 m, default 0.06 | Limit cosmetic displacement from the mean level. Zero keeps shading only. |
+| `ripple_rate` | 0–5, default 1 | Scale animation speed. Zero freezes the phase. Use `glass` for a flat mirror. |
+
+For example, a mission that requires Citadel 2 can inherit
+`{"preset":"citadel.explore","water_motion":"chop"}` to override that
+mission alone. Omit the override to follow the selected world. The loader
+rejects unknown modes and out-of-range numbers. These choices leave
+physical water level, buoyancy and contacts unchanged.
+
+For weather, set the environment's wind in metres per second. The
+renderer samples wind at the mission focus. Moving fronts ease in over
+three seconds. A fixed strength uses the authored wind direction. Shared
+environment grids supply depth and general shelter. Enable directional
+fetch for eight-way shelter from the surrounding bank. Maps without the
+environment grid retain flat geometry. Fine water motion fades to zero
+at tile edges, in the shallows and by 48 m. Only the visible surface moves.
+The underlying bed and the mean water altitude are the gameplay values.
 
 On an enabled map the renderer samples the survey height and habitat grids
-once into a 512 × 512 texture (1 MiB). Visible water traces a bounded ray
+once at 512 × 512 (1 MiB of raw texels). Visible water traces a bounded ray
 through it in world space. Misses, disabled worlds and worlds without
 survey grids use sky reflection. Narrow peaks and banks may disappear in
-this approximation. The reflection includes broad tree cover, not individual
-branches, dynamic objects, altered terrain or the full cloud volume. Neither
-the texture nor the reflection enters simulation, AI, saves or multiplayer.
+this approximation. The reflection includes broad tree cover. It omits individual
+branches, dynamic objects, altered terrain and the full cloud volume.
 
 ### Winter surface example
 

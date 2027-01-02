@@ -114,7 +114,10 @@
           2.045,
           2.858
         ],
-        "level_m": 421
+        "level_m": 421,
+        "shore_width_m": 20,
+        "shore_relief_m": 2.8,
+        "shore_shelf": 0.75
       }
     ],
     "bands": [

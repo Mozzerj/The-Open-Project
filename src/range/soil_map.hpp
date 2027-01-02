@@ -308,6 +308,17 @@ struct SoilMap {
     std::vector<short> water;
     // Only promote maps with high lakes. Keep legacy surveys at two bytes per node.
     std::vector<float> highWater;
+    // Only opted-in lake surveys allocate these rows. Trim dry margins
+    // and zero-fill gaps so page builders can sample in constant time.
+    struct FetchRow {int first{}; std::vector<std::uint32_t> values;};
+    std::vector<FetchRow> fetchRows;
+    std::uint32_t lakeFetch(float x,float z) const {
+        if(fetchRows.empty()) return 0;
+        int k=slot(x,z);
+        auto& row=fetchRows[k/side];
+        auto i=std::size_t(k%side-row.first);
+        return i<row.values.size() ? row.values[i] : 0;
+    }
     // The same four survey weights feed relief, habitat sampling and wetness.
     struct Blend {
         int a,b,c,d;
@@ -437,10 +448,32 @@ struct SoilMap {
     void lake(std::istream& row) {
         int x,z,length;
         double cm;
-        std::string extra;
-        if(!(row>>x>>z>>length>>cm) || row>>extra || x<0 || z<0 || z>=side ||
+        if(!(row>>x>>z>>length>>cm) || x<0 || z<0 || z>=side ||
            length<1 || x>=side || length>side-x || !std::isfinite(cm) || cm<1 || cm!=std::floor(cm) || cm>std::sqrt(std::numeric_limits<float>::max())*25.0)
             throw std::runtime_error("Invalid inland water span");
+        std::string payload,extra;
+        bool directional=bool(row>>payload);
+        if((!water.empty() || !highWater.empty()) && directional!=!fetchRows.empty())
+            throw std::runtime_error("Mixed directional and plain water spans");
+        if(directional) {
+            // Each printable byte stores two compass sectors, east first
+            // then clockwise. Keep all 24 bits exact in a float mesh channel.
+            if(!payload.starts_with("fetch:") || payload.size()!=6+4*std::size_t(length) || row>>extra)
+                throw std::runtime_error("Invalid directional lake fetch");
+            if(fetchRows.empty()) fetchRows.resize(side);
+            auto& r=fetchRows[z];
+            if(r.values.empty()) r.first=x;
+            if(x<r.first+int(r.values.size())) throw std::runtime_error("Unordered lake fetch spans");
+            r.values.resize(x-r.first+length);
+            for(int i=0;i<length;++i) {
+                auto& bits=r.values[x-r.first+i];
+                for(int j=0;j<4;++j) {
+                    int value=payload[6+4*i+j]-33;
+                    if(value<0 || value>63) throw std::runtime_error("Invalid lake fetch sample");
+                    bits|=std::uint32_t(value)<<(6*j);
+                }
+            }
+        }
         if(cm>32767 && highWater.empty()) {
             highWater.resize(side*side);
             std::copy(water.begin(),water.end(),highWater.begin());

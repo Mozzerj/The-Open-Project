@@ -1366,6 +1366,19 @@ inline Broadleaf broadleafAtStart(const Record& forest,int month) {
     }
     return forest.values.contains("broadleaf")?parse(forest.get("broadleaf")):phase;
 }
+// Resolve names once for every view, including Creator and menu missions.
+// A mission may change the sea state without replacing its map or survey.
+inline WaterMotion waterMotion(const Record& record) {
+    auto mode=record.get("water_motion","legacy");
+    if(mode=="legacy") return WaterMotion::legacy;
+    if(mode=="weather") return WaterMotion::weather;
+    if(mode=="glass") return WaterMotion::glass;
+    if(mode=="calm") return WaterMotion::calm;
+    if(mode=="breeze") return WaterMotion::breeze;
+    if(mode=="moderate") return WaterMotion::moderate;
+    if(mode=="chop") return WaterMotion::chop;
+    throw std::runtime_error(record.id+".water_motion expected legacy, weather, glass, calm, breeze, moderate or chop, got "+mode);
+}
 struct Mission {
     std::shared_ptr<const sim::Plan> simulation;
     std::shared_ptr<const PackageLock> lock;
@@ -1733,6 +1746,10 @@ struct Mission {
             setting(w,"grain_strength",paths.grainStrength,0,2);
             setting(w,"foam",paths.foam,0,1);
             setting(w,"ripple_rate",paths.ripple,0,5);
+            paths.waterMotion=waterMotion(w);
+            if(mission.values.contains("water_motion")) paths.waterMotion=waterMotion(mission);
+            setting(w,"wave_scale",paths.waveScale,0,2);
+            setting(w,"wave_height_m",paths.waveHeight,0,.15);
             setting(w,"view_m",paths.landscapeRange,0,1000000);
             setting(w,"terrain_error_px",paths.landscapePixels,.5,32);
             setting(w,"visibility_m",paths.visibilityMetres,10,1000000);

@@ -33,10 +33,10 @@ struct Pipelines {
         fragment=shader("build/ridge.frag.spv");
         cutout=shader("build/branches.frag.spv");
         using T=vk::DescriptorType;
-        std::array<vk::DescriptorSetLayoutBinding,14> defs;
+        std::array<vk::DescriptorSetLayoutBinding,15> defs;
         defs[0]={0,T::eUniformBuffer,1,vk::ShaderStageFlagBits::eAllGraphics};
         for(uint32_t i=1;i<=9;++i) defs[i]={i,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
-        for(uint32_t i:{12u,13u}) defs[i]={i,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
+        for(uint32_t i:{12u,13u,14u}) defs[i]={i,T::eCombinedImageSampler,1,vk::ShaderStageFlagBits::eFragment};
         defs[3].stageFlags=vk::ShaderStageFlagBits::eAllGraphics;
         for(uint32_t i:{10u,11u}) defs[i]={i,T::eUniformBuffer,1,vk::ShaderStageFlagBits::eAllGraphics};
         bindings=d.createDescriptorSetLayoutUnique({{},defs});
@@ -139,7 +139,7 @@ struct Pipelines {
     // contents change independently of the texture bindings.
     struct Slot {
         vk::DescriptorSet set;
-        std::array<uint64_t,11> images{};
+        std::array<uint64_t,12> images{};
         std::array<uint32_t,3> offsets{};
         bool linearResolve{};
         vk::Sampler sheet{};
@@ -156,12 +156,12 @@ struct Pipelines {
     void addPage() {
         using T=vk::DescriptorType;
         auto& page=pages.emplace_back();
-        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,3*draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,11*draws)};
+        std::array sizes={vk::DescriptorPoolSize(T::eUniformBuffer,3*draws),vk::DescriptorPoolSize(T::eCombinedImageSampler,12*draws)};
         page.pool=d.createDescriptorPoolUnique({{},draws,sizes});
         page.params.allocate(host,stride*draws,vk::BufferUsageFlagBits::eUniformBuffer);
     }
     void reset() { index=0; }
-    void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,11>& maps,vk::Sampler sheet={}) {
+    void bind(vk::CommandBuffer cmd,Pass pass,const Params& values,const std::array<Image*,12>& maps,vk::Sampler sheet={}) {
         auto page=index/draws,local=index%draws;
         if(page==pages.size()) addPage();
         auto& [pool,params,slots]=pages[page];
@@ -180,7 +180,7 @@ struct Pipelines {
             src+=bytes;
         }
         ++index;
-        std::array<uint64_t,11> images;
+        std::array<uint64_t,12> images;
         for(size_t i=0;i<images.size();++i) images[i]=maps[i]->generation;
         bool linearResolve=values.mode==18 || values.mode==21;
         if(!slot.set || slot.offsets!=current || images!=slot.images || slot.linearResolve!=linearResolve || slot.sheet!=sheet) {
@@ -191,14 +191,14 @@ struct Pipelines {
             auto set=slot.set;
             slot.offsets=current;
             std::array<vk::DescriptorBufferInfo,3> blocks;
-            std::array<vk::WriteDescriptorSet,14> writes;
+            std::array<vk::WriteDescriptorSet,15> writes;
             for(unsigned i=0;i<3;++i) {
                 unsigned binding=i ? i+9 : 0;
                 blocks[i]=vk::DescriptorBufferInfo(*params.handle,current[i],paramBytes[i]);
                 writes[binding]={set,binding,0,1,vk::DescriptorType::eUniformBuffer,nullptr,&blocks[i]};
             }
-            std::array<vk::DescriptorImageInfo,11> textures;
-            vk::Sampler samplers[]={*compare,sheet ? sheet : *clamp,*nearest,*linear,*linear,*linear,*linear,linearResolve ? *clamp : *nearest,*linear,*linear,*clamp};
+            std::array<vk::DescriptorImageInfo,12> textures;
+            vk::Sampler samplers[]={*compare,sheet ? sheet : *clamp,*nearest,*linear,*linear,*linear,*linear,linearResolve ? *clamp : *nearest,*linear,*linear,*clamp,*clamp};
             for(uint32_t i=0;i<textures.size();++i) {
                 textures[i]={samplers[i],*maps[i]->view,read};
                 unsigned binding=i>=9 ? i+3 : i+1;

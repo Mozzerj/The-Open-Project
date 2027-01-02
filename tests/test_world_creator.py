@@ -46,6 +46,29 @@ class Workspace(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed on disk"):
             self.host.run(dict(action="draft", **self.request) | {"version": saved["version"]})
 
+    def test_world_water_draft_save_and_export(self):
+        key = "worlds/world/definition.json"
+        original = self.data["files"][key]
+        old = (self.project / "package.json").read_bytes()
+        self.request["files"][key] = dict(original, terrain="unrelated")
+        with self.assertRaisesRegex(ValueError, "Only water settings"):
+            self.host.run(dict(action="save", **self.request))
+        for field, value in (("wave_height_m", .16), ("wave_scale", -1), ("water_motion", "invalid"),
+                             ("ripple_rate", True), ("water_reflection", 1.1)):
+            self.request["files"][key] = dict(original, **{field: value})
+            with self.assertRaisesRegex(ValueError, field):
+                self.host.run(dict(action="save", **self.request))
+        edited = dict(original, water_motion="weather", wave_height_m=.04, wave_scale=.84)
+        self.request["files"][key] = edited
+        self.host.run(dict(action="draft", **self.request))
+        self.assertEqual(self.host.open(self.project)["draft"][key], edited)
+        self.assertEqual((self.project / "package.json").read_bytes(), old)
+        self.host.run(dict(action="save", **self.request))
+        self.assertEqual(self.host.open(self.project)["files"][key], edited)
+        manifest = json.loads((self.project / "package.json").read_text())
+        self.assertEqual(manifest["definitions"]["world"], {k: v for k, v in edited.items() if k != "id"})
+        self.assertEqual((self.host.previous(self.project) / "package.json").read_bytes(), old)
+
     def test_recovery_and_preservation(self):
         (self.project / "private.bin").write_bytes(b"\0\1")
         self.request["version"] = version(self.project)
@@ -92,7 +115,17 @@ class Workspace(unittest.TestCase):
             return self.host.run(dict(action="build", id="tiny", version=version(path)))
 
         self.assertEqual(project["status"], "unbuilt")
+        # The installed host sees an assembled manifest plus editable split
+        # water sources. Save and build an actual override on a fresh mod.
+        key = "worlds/world/definition.json"
+        files = {k: v for k, v in project["files"].items() if k in EDITABLE}
+        files["creator.json"] = {}
+        files[key] = dict(project["files"][key], water_motion="calm", wave_height_m=0)
+        self.host.run(dict(action="save", id="tiny", version=project["version"], files=files))
         self.assertEqual(launch_build()["status"], "current")
+        world = json.loads((out / "Map/package.json").read_bytes())["definitions"]["world"]
+        self.assertEqual(world["water_motion"], "calm")
+        self.assertEqual(world["wave_height_m"], 0)
         self.assertEqual(len(self.host.bed(path).splitlines()), 262)
         with patch("world_creator.subprocess.run", side_effect=AssertionError("unnecessary compile")):
             self.assertIn("Already current", launch_build()["log"])

@@ -43,8 +43,9 @@ class Renderer : public FrameCommands, private SurfaceData {
     Image meterImage,foliage,shadow,terrain,stone,blank,noise,curl,inventoryImage,cardImage,promptImage;
     Image mediumStore,weatherLight,weatherHalf,previousSky;
     Image* medium=&curl;
-    Image lakeStore;
+    Image lakeStore,lakeTrees;
     Image* lake=&blank;
+    Image* lakeFoliage=&blank;
     std::array<vk::UniqueImageView,2> layers;
     Regions lastMaps{};
     std::array<Vec,2> lastSun{};
@@ -158,7 +159,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                            mode==18 ? &colour : mode==21 ? &weatherHalf :
                            mode==20 && u.volumeData[3][3]>1 ? &previousSky : pass==Pass::resolve ? &scene : &source.blank,
                            forest ? &source.foliage : &source.terrain,
-                           source.stone.view ? &source.stone : &source.terrain,source.lake},sampler);
+                           source.stone.view ? &source.stone : &source.terrain,source.lake,source.lakeFoliage},sampler);
         std::array buffers={mesh ? *mesh->handle : *zero.handle,transforms ? *transforms->handle : pass==Pass::sprites ? *sprites.handle : *zero.handle};
         std::array<vk::DeviceSize,2> offsets{};
         cmd.bindVertexBuffers(0,buffers,offsets);
@@ -346,7 +347,8 @@ class Renderer : public FrameCommands, private SurfaceData {
             if(it->second.source.lock()!=page) {
                 it->second.source=page;
                 sceneryChanged=true;
-                it->second.bounds.measure(page->mesh);
+                bool crests=page->lake && key.width==32 && assets().waterMotion!=WaterMotion::legacy;
+                it->second.bounds.measure(page->mesh,crests ? assets().waveHeight : 0.f);
                 it->second.indexed=preparePage(key,*page,f.marks);
                 if(it->second.indexed && !quadIndex.capacity) {
                     auto indices=quadOrder(true);
@@ -605,7 +607,7 @@ class Renderer : public FrameCommands, private SurfaceData {
                 u.mode=mode;
                 pipes.bind(cmd,Pass::plants,u,{&shadow,&source.blank,&opaque,&source.noise,source.medium,
                            &source.curl,&source.terrain,&source.blank,&source.foliage,
-                           source.stone.view ? &source.stone : &source.terrain,source.lake});
+                           source.stone.view ? &source.stone : &source.terrain,source.lake,source.lakeFoliage});
                 bindTrees=false;
             }
             std::array buffers={*trees.handle,*batch.poses.handle};
@@ -731,7 +733,20 @@ class Renderer : public FrameCommands, private SurfaceData {
         uint32_t white=~0u;
         paint(blank,1,1,&white);
         if(auto field=reflectionPixels();!field.empty()) {
-            paint(lakeStore,reliefSide,reliefSide,field.data());
+            constexpr auto flags=vk::FormatFeatureFlagBits::eSampledImageFilterLinear |
+                                 vk::FormatFeatureFlagBits::eTransferDst;
+            auto fmt=Format::eR16Unorm;
+            if((host.physical.getFormatProperties(fmt).optimalTilingFeatures&flags)!=flags) {
+                // Use the same bytes with explicit interpolation on devices
+                // lacking filtered R16. A negative texel size selects it.
+                fmt=Format::eR8G8Unorm;
+                lakeHeights[3]=-lakeHeights[3];
+            }
+            lakeStore.create(host,fmt,reliefSide,reliefSide);
+            lakeTrees.create(host,Format::eR8G8Unorm,reliefSide,reliefSide);
+            upload(lakeStore,field.data(),field.size()/2);
+            upload(lakeTrees,field.data()+field.size()/2,field.size()/2);
+            lakeFoliage=&lakeTrees;
             lake=&lakeStore;
         }
         auto randomField=[&](Image& image,uint32_t seed,int side,int z,int channels) {
@@ -920,6 +935,7 @@ public:
         u.nightCaster=f.lighting.nightCaster;
         u.sceneExposure=f.lighting.exposure;
         u.waves=f.lighting.waves;
+        u.lakeMotion=f.lighting.lakeMotion;
         u.weatherMap=f.lighting.weatherMap;
         u.grassMotion=f.lighting.grassMotion;
         u.foliageSnow=f.lighting.foliageSnow();

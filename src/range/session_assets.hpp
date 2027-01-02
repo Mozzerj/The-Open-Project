@@ -18,6 +18,8 @@ namespace top::range {
 // A world and its streaming jobs pin the same immutable resource selection.
 struct Track;
 struct Climate;
+// Cosmetic only. Physics continues to sample the surveyed water level.
+enum class WaterMotion { legacy, weather, glass, calm, breeze, moderate, chop };
 struct SessionAssets {
     ai::Plan perception;
     std::shared_ptr<const Track> track;
@@ -48,6 +50,8 @@ struct SessionAssets {
     Vec wetLook{.22f,.16f,0};
     float rutDetail=0,stoneSize=1,leafWidth=1,grassSway=1,grainStrength=0;
     float waterAbsorption=1,waterReflection=0,foam=0,ripple=1;
+    WaterMotion waterMotion=WaterMotion::legacy;
+    float waveScale=1,waveHeight=.06f; // amplitude multiplier, vertical limit in metres
     float clearing=2,coverRange=115,rockRange=300;
     float detailRange=22,recoveryHours=24;
     Vec reliefDepth{.018f,.033f,.012f}; // loose mineral, mud, snow

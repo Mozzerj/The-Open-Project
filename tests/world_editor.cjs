@@ -122,6 +122,23 @@ function select(value){el("mapList").value=value;el("mapList").onchange()}
  canvas.onpointerdown({isPrimary:true,clientX:550,clientY:550});canvas.onpointerup();
  el("waterLevel").value=620;click("mapApply");
  assert.deepEqual((await read("mapDesign")).geology.lakes[count],{centre:[4.096,4.096],level_m:620});
+ el("shoreWidth").value=20;el("shoreRelief").value=12;el("shoreShelf").value=.65;
+ click("mapApply");assert.match(el("mapNotice").textContent,/bank reach/);
+ el("shoreRelief").value=3;click("mapApply");
+ assert.deepEqual((await read("mapDesign")).geology.lakes[count],
+  {centre:[4.096,4.096],level_m:620,shore_width_m:20,shore_relief_m:3,shore_shelf:.65});
+ el("shoreWidth").value=0;click("mapApply");
+ assert.deepEqual((await read("mapDesign")).geology.lakes[count],{centre:[4.096,4.096],level_m:620});
+ const lake=source["worlds/world/definition.json"];
+ assert.equal(el("waterPanel").hidden,false);
+ assert.deepEqual(await read("exportWater"),lake);
+ el("waterMotion").value="chop";
+ const height=el("waterInputs").querySelectorAll("input").find(input=>input.dataset.key==="wave_height_m");
+ height.value=.21;click("applyWater");assert.match(el("mapNotice").textContent,/wave height/);
+ height.value=.04;click("applyWater");
+ assert.deepEqual(await read("exportWater"),{...lake,water_motion:"chop",wave_height_m:.04});
+ click("mapUndo");assert.deepEqual(await read("exportWater"),lake);
+ console.log("PASS lake shaping, wave settings, bounds, undo and split definition export");
  console.log("PASS river widths, lake seed, history and export");
  if(process.argv[2]){
   source["design.json"]=edited;

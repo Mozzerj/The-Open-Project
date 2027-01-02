@@ -693,6 +693,17 @@ a fixed leaf phase or provide a calendar evaluated at mission start.
 An explicit phase wins. Preserve existing defaults and leave live changes
 for a separate decision. Prepare casters only for active shadow layers.
 
+**Natural shores and lakes · GR07.** Shape a connected lake's real
+bank in the public terrain tools. Build its final water mask, material,
+contact depth and directional shelter from that edited bed. Keep one
+authoritative mean water level. On maps that opt in, weather drives
+ripples and small waves. A world or mission can select a fixed state,
+including perfectly still water. Use the same world coordinates and
+mission clock across camera views. Fade any visual displacement at dry
+land and mesh boundaries. Keep reflection precision independent of the
+terrain detail setting. Budget with the main view and optics together.
+See the [Citadel checks](results/gr07.md).
+
 **Terrain transitions.** Use the surveyed road width, shoulder and
 finite ends for the visible surface and physical queries. A property may
 connect its drive to a named entrance through the public settlement tools.

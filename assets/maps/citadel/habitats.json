@@ -22,6 +22,16 @@
       64,
       256
     ],
-    "runoff_gain": 0.19
+    "runoff_gain": 0.19,
+    "directional_fetch": true,
+    "shores": [
+      {
+        "width_m": 10,
+        "height_m": 422.8,
+        "max_open": 0.78,
+        "max_grade": 0.17,
+        "soil": "E"
+      }
+    ]
   }
 }

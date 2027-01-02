@@ -27,6 +27,18 @@ struct Workspace {
 int main() try {
     data::Library official;
     check(official.missions.size()==2 && official.diagnostic("")=="core.grid" && official.diagnostic("island")=="core.island","Stock mission count");
+    check(official.missions.at("core.island").paths.waterMotion==WaterMotion::legacy,"Old water defaults changed");
+    {
+        Record lake{"mod.water",{},{}};
+        for(auto [name,mode]:{std::pair{"legacy",WaterMotion::legacy},{"glass",WaterMotion::glass},
+                {"calm",WaterMotion::calm},{"breeze",WaterMotion::breeze},{"moderate",WaterMotion::moderate},
+                {"chop",WaterMotion::chop},{"weather",WaterMotion::weather}}) {
+            lake.values["water_motion"]=name;
+            check(data::waterMotion(lake)==mode,"Incorrect water motion");
+        }
+        lake.values["water_motion"]="stormy";
+        rejects([&]{data::waterMotion(lake);});
+    }
     {
         // Exercise a renamed project in a path outside the user's Mods folder.
         Workspace local;
@@ -36,11 +48,12 @@ int main() try {
         fs::copy_file("assets/maps/meridia.map",root/"Map/test.map");
         std::ofstream(root/"Map/package.json")<<R"({"id":"hill","version":"1","requires":{"core":"1"},"definitions":{
             "survey":{"kind":"resource","path":"test.map"},
-            "world":{"preset":"core.island_world","survey":"hill.survey"}}})";
+            "world":{"preset":"core.island_world","survey":"hill.survey","water_motion":"weather",
+                     "wave_scale":1.5,"wave_height_m":0.1,"ripple_rate":0}}})";
         auto view=[&](const char* world,const char* slots) {
             std::ofstream(root/"View/package.json")<<R"({"id":"visit","version":"1","requires":{"core":"1","hill":"1"},
                 "definitions":{"explore":{"preset":"core.island","network_slots":")"<<slots<<R"(","campaign_slots":false,
-                "spawn_x":-36,"spawn_z":85,"heading_rad":1.1,"world":")"<<world<<R"("}}})";
+                "water_motion":"calm","spawn_x":-36,"spawn_z":85,"heading_rad":1.1,"world":")"<<world<<R"("}}})";
         };
         top::creator::WorldPreview request{root,"visit.explore"};
         view("hill.world","");
@@ -48,6 +61,8 @@ int main() try {
         data::Library preview(index->catalog,request.mission,true,false);
         auto& mission=preview.missions.at(request.mission);
         BindingScope selected(mission.resolve());
+        check(assets().waterMotion==WaterMotion::calm && assets().waveScale==1.5f &&
+              assets().waveHeight==.1f && !assets().ripple,"Creator changed the map or lost the mission water override");
         Scene scene(mission.layout);
         mission.prepare(scene);
         FreeCamera camera;

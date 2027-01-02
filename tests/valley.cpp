@@ -61,12 +61,14 @@ void checkReflection() {
     auto& heights=data->lakeHeights;
     check(pixels.size()==4u*n*n && pixels==data->reflectionPixels(),"Unstable reflection texture");
     for(int j=0;j<n;j+=27) for(int i=0;i<n;i+=27) {
-        auto p=pixels.data()+4*(j*n+i);
-        float y=heights[0]+heights[1]*(256.f*p[0]+p[1])/65535;
+        int k=j*n+i;
+        uint16_t code;
+        std::memcpy(&code,pixels.data()+2*k,sizeof code);
+        float y=heights[0]+heights[1]*code/65535;
         float x=(i+.5f)*heights[2]-data->lakeCoords[0]+map.plan.origin.x;
         float z=(j+.5f)*heights[2]-data->lakeCoords[1]+map.plan.origin.z;
         auto expected=island::survey(map.plan,x,z).land.metres-map.roadLevel;
-        check(!p[2] && std::abs(y-expected)<.001f+heights[1]/131070,"Water reflection coordinates");
+        check(!pixels[2*(n*n+k)] && std::abs(y-expected)<.001f+heights[1]/131070,"Water reflection coordinates");
     }
 }
 

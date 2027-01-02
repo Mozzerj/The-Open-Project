@@ -26,8 +26,9 @@ the baseline. Each change still needs discussion before implementation.
 | [Vulkan consolidation](results/vulkan-only.md) | Use the player renderer for diagnostics, capture and regression checks. Native Windows qualification remains open. |
 | [GR05](architecture/GR05.md) | Terrain materials and transitions. [Kuusela results](results/gr05.md). Windows qualification and network recovery checks remain open. |
 | [GR06](architecture/GR06.md) | [Vegetation and foliage results](results/gr06.md). Kuusela transitions, seasonal leaves, streamed sight and shadow work. Windows qualification pending. |
-| GR07 | Buildings and settlement surfaces |
-| GR08 | Water, wet ground and reflections |
+| GR07 | [Citadel Lake](results/gr07.md) · natural banks, water motion and reflections. Target hardware checks pending. |
+| GR08 | Other natural water and wet ground. Discuss scope first. |
+| Deferred | Buildings and settlement surfaces. The current focus is natural terrain. |
 | GR09 | Atmosphere, clouds and weather |
 | GR10 | Characters, vehicles and equipment |
 | GR11 | Edge smoothing and final image processing |

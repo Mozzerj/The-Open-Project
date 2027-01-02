@@ -1,5 +1,14 @@
 # Development handover · 2 January 2027
 
+**[GR07 · Citadel Lake](results/gr07.md)** · Rebuild the player, shaders,
+server and maps together through the normal build. In Play → Free Roam
+choose Citadel Lake. Review the southern cove with the original wind, then
+try wind in both directions. In Creator use World → Lake surface and the
+lake seed. See [public controls](PACKAGES.md#open-water). Keep Citadel 1
+saves with their original package and engine. Version 2 changes ground
+and the optional water span data. Buildings remain deferred. See the
+[remaining checks](TODO.md#gr07--citadel-lake).
+
 **[GR06 · Vegetation and foliage lighting](results/gr06.md)** ·
 Rebuild the shaders, client, server and public assets together. Meridia
 uses bothnia 19 and the matching NightSignals example. Keep 18 saves

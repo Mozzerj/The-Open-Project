@@ -18,6 +18,7 @@ layout(binding=9) uniform sampler2DArray treeMaps;
 layout(location=0) out vec4 outputColour;
 
 layout(binding=13) uniform sampler2D lakeMap;
+layout(binding=14) uniform sampler2D lakeTrees;
 
 vec4 seasonSample(ivec2 cell) {
     int i=cell.y*12+cell.x;
@@ -233,6 +234,26 @@ vec3 groundMap(vec2 p,vec2 dx,vec2 dy,float scale,float layer){
     float stepSize=scale*1.8;
     return textureGrad(terrainMaps,vec3(p*scale,layer),dx*stepSize,dy*stepSize).rgb;
 }
+// Return the long-wave slope and crest, plus filtered capillary
+// detail from the existing normal atlas. A full clock advances by
+// whole texture repeats, even on a diagonal wind.
+vec3 waveSlope(vec2 p,vec2 dx,vec2 dy,float footprint,vec2 d){
+    vec2 across=vec2(-d.y,d.x);
+    vec2 phase=wavePhase(p,d);
+    vec2 c=cos(phase);
+    vec2 slope=-.06*(.72*.43*c.x*d+.28*c.y*(.68*d+.26*across));
+    float small=1.-smoothstep(.35,2.,footprint);
+    if(small>0.){
+        mat2 uv=transpose(mat2(d,across));
+        vec2 scale=vec2(.037,.012);
+        vec2 pos=(uv*p)*scale-vec2(3.,1.)*(lakeMotion.y/6.283185307);
+        vec2 ripple=groundMap(pos,(uv*dx)*scale,(uv*dy)*scale,1.,9.).rg-.5;
+        // Limit outliers from high-contrast source textures. Filtering
+        // removes individual wavelets before they can sparkle in motion.
+        slope+=small*(d*clamp(1.7*ripple.x,-.18,.18)+across*clamp(.72*ripple.y,-.09,.09));
+    }
+    return vec3(slope*(1.-smoothstep(1.,4.,footprint)),dot(sin(phase),vec2(.72,.28)));
+}
 // A local photograph can include two signed relief channels in the
 // same fetch. Turn the sample obliquely to avoid vertical projection stripes.
 vec3 rockTap(vec2 p,vec2 dx,vec2 dy,float scale,float layer,inout vec2 tilt,float weight,float detail,inout vec2 surface){
@@ -306,43 +327,56 @@ vec3 linearColour(vec3 x){
 // The compact height survey follows the actual reflection ray from the
 // surface. Increasing strides bound far-water work. A hit gets a short
 // refinement and a normal from the same survey. No extra world pass.
-float bankHeight(vec4 field) {
-    return lakeHeights.x+lakeHeights.y*dot(field.rg,vec2(256.,1.)/257.);
+float bankHeight(vec2 uv) {
+    float h;
+    if(lakeHeights.w>0.) h=textureLod(lakeMap,uv,0.).r;
+    else {
+        // Fallback RG8 stores a little-endian height. Reconstruct before
+        // blending. Rounding the high byte first creates false shore hits.
+        vec4 field=(textureGather(lakeMap,uv,0)+256.*textureGather(lakeMap,uv,1))/257.;
+        vec2 f=fract(uv*vec2(textureSize(lakeMap,0))-.5);
+        h=mix(mix(field.w,field.z,f.x),mix(field.x,field.y,f.x),f.y);
+    }
+    return lakeHeights.x+lakeHeights.y*h;
 }
 vec3 reflectedBank(vec3 world,vec3 ray,vec3 air) {
     vec2 base=(world.xz+lakeCoords.xy)*lakeCoords.z;
-    // Distances are horizontal metres. Limit the step to 11 survey taps
+    // Distances are horizontal metres. Limit the step to 11 survey cells
     // to retain distant summits. Steep rays leave through the height bound.
     ray/=max(.001,length(ray.xz));
     vec2 dir=ray.xz*lakeCoords.z;
     float stride=lakeHeights.z;
-    float lo=0.,hi=stride;
+    float lo=0.,hi=stride,gap=max(.001,surfaceDetail.x);
     for(int i=0;i<32;i++){
         vec2 q=base+dir*hi;
         float y=world.y+hi*ray.y;
         if(any(lessThan(q,vec2(0.))) || any(greaterThan(q,vec2(1.))) || y>lakeHeights.x+lakeHeights.y) break;
-        vec4 field=textureLod(lakeMap,q,0.);
-        if(bankHeight(field)>y){
+        float h=bankHeight(q);
+        if(h>y){
+            // Estimate the crossing between the last two signed gaps.
+            // Returning the upper endpoint leaves bands across still water.
+            float over=h-y;
             for(int j=0;j<4;j++){
                 float t=.5*(lo+hi);
-                vec4 next=textureLod(lakeMap,base+dir*t,0.);
-                if(bankHeight(next)>world.y+ray.y*t){hi=t; field=next;}
-                else lo=t;
+                float difference=bankHeight(base+dir*t)-(world.y+ray.y*t);
+                if(difference>0.){hi=t; over=difference;}
+                else {lo=t; gap=-difference;}
             }
+            hi=mix(lo,hi,gap/max(.00001,gap+over));
+            h=world.y+ray.y*hi;
             q=base+dir*hi;
-            float h=bankHeight(field);
-            vec2 tap=vec2(lakeHeights.w,0.);
-            vec3 n=normalize(vec3(h-bankHeight(textureLod(lakeMap,q+tap,0.)),lakeHeights.z,
-                                  h-bankHeight(textureLod(lakeMap,q+tap.yx,0.))));
-            float cover=smoothstep(.04,.6,field.b);
-            vec3 crown=field.a>.5 ? vec3(.64,.45,.12) : vec3(.24,.41,.15);
-            vec3 leaf=mix(vec3(.10,.20,.14),crown,abs(2.*field.a-1.));
+            vec2 tap=vec2(abs(lakeHeights.w),0.);
+            vec3 n=normalize(vec3(h-bankHeight(q+tap),lakeHeights.z,h-bankHeight(q+tap.yx)));
+            vec2 field=textureLod(lakeTrees,q,0.).rg;
+            float cover=smoothstep(.04,.6,field.r);
+            vec3 crown=field.g>.5 ? vec3(.64,.45,.12) : vec3(.24,.41,.15);
+            vec3 leaf=mix(vec3(.10,.20,.14),crown,abs(2.*field.g-1.));
             vec3 rock=mix(vec3(.43,.39,.34),vec3(.54,.48,.42),1.-smoothstep(.51,.96,n.y));
             vec3 albedo=mix(rock,leaf,cover);
             vec3 lit=linearColour(albedo)*(indirect(n)+keyLight()*max(0.,dot(n,keyDirection())));
             return mix(horizon(),lit,exp(-airProfile.x*hi*.54));
         }
-        lo=hi;
+        lo=hi; gap=y-h;
         stride=min(stride+2.*lakeHeights.z,11.*lakeHeights.z);
         hi+=stride;
     }
@@ -391,7 +425,7 @@ float bedBlend(float weight,float height){
 float materialRoughness=.8;
 float roughness(){
     if(kind>=40 || (kind==2 && surfaceDetail.w>0.)) return materialRoughness;
-    if(kind==39) return .12;
+    if(kind==39) return materialRoughness;
     if(kind==13 || kind==38 || (kind>=20 && kind<32)) return materialRoughness;
     if(kind==35) return mix(.55,.22,surfaceDetail.y);
     if(kind==36) return .51;
@@ -752,38 +786,72 @@ void main(){
             if(depth<=0. || wet.y>.52) discard;
             fetch=0.;
         }
-        float t=waves.x;
-        // De-correlate wave fronts. Filter small ripples as their pixel footprint grows.
-        vec2 flow=vec2(cos(t),sin(t));
-        float phase=6.*noise(p*.35+flow*.27);
-        float chop=noise(p*2.4+flow*.65);
-        vec2 ripple=vec2(sin(dot(p,vec2(.8,3.1))+phase+t)+chop-.5,
-                         cos(dot(p,vec2(2.6,-.8))-phase-t)+.5-chop);
-        ripple*=1.-smoothstep(.08,.52,max(length(dx),length(dy)));
-        vec2 slope=ripple*(.012+.034*fetch)*(1.-smoothstep(30.,240.,dist));
-        // Filter wind patches over open water after individual ripples
-        // become subpixel. Reuse the existing mipmapped slope atlas.
-        if(!pool && fetch>0. && grainStrength>0.){
-            vec2 swell=groundMap((p+flow*3.)*vec2(1.,3.),dx*vec2(1.,3.),dy*vec2(1.,3.),.002,9.).rg-.5;
-            slope+=swell*fetch*grainStrength*.32*(1.-wet.w);
+        materialRoughness=.12;
+        float foam=0.;
+        if(!pool && lakeMotion.z>=0.){
+            float energy=lakeMotion.z*(.19+.81*surfaceDetail.w);
+            float footprint=max(length(dx),length(dy));
+            vec2 slope=vec2(0.);
+            if(energy>0. && footprint<4.) {
+                float t=smoothstep(0.,1.,fract(lakeMotion.x));
+                int i=int(lakeMotion.x);
+                vec3 a=waveSlope(p,dx,dy,footprint,waveAxis(i));
+                vec3 b=t>0. ? waveSlope(p,dx,dy,footprint,waveAxis(i+1)) : a;
+                vec3 train=mix(a,b,t);
+                slope=train.xy*energy*(.54+.46*smoothstep(0.,.65,depth));
+                float rim=1.-smoothstep(.02,.34,depth);
+                foam=waves.z*rim*smoothstep(.22,.78,energy)*smoothstep(.42,.95,train.z);
+            }
+            materialRoughness=clamp(wetLook.y+energy*(.12+.14*smoothstep(.08,.8,footprint)),.065,.65);
+            n=normalize(n+vec3(slope.x,0.,slope.y));
+            // Attenuate the colour of the surveyed bed. Opaque depth
+            // continues to hide submerged actors in every graphics preset.
+            float transmission=exp(-depth*waves.y);
+            albedo=mix(vec3(.11,.25,.205),vec3(.045,.21,.225),fetch);
+            if(transmission>1./255.) {
+                vec2 weights=filmDetail.xy;
+                vec2 uv=p+slope*min(depth,1.5);
+                vec3 bed=vec3(0.);
+                float soil=max(0.,1.-weights.x-weights.y);
+                if(soil>0.) bed+=groundMap(uv,dx,dy,.39,4.)*(.72*soil);
+                if(weights.x>0.) bed+=groundMap(uv,dx,dy,.39,2.)*(.84*weights.x);
+                if(weights.y>0.) bed+=groundMap(uv,dx,dy,.39,7.)*(.90*weights.y);
+                albedo=mix(albedo,.74*bed,transmission);
+            }
+        } else {
+            float t=waves.x;
+            // De-correlate wave fronts. Filter small ripples as their pixel footprint grows.
+            vec2 flow=vec2(cos(t),sin(t));
+            float phase=6.*noise(p*.35+flow*.27);
+            float chop=noise(p*2.4+flow*.65);
+            vec2 ripple=vec2(sin(dot(p,vec2(.8,3.1))+phase+t)+chop-.5,
+                             cos(dot(p,vec2(2.6,-.8))-phase-t)+.5-chop);
+            ripple*=1.-smoothstep(.08,.52,max(length(dx),length(dy)));
+            vec2 slope=ripple*(.012+.034*fetch)*(1.-smoothstep(30.,240.,dist));
+            // Filter wind patches over open water after individual ripples
+            // become subpixel. Reuse the existing mipmapped slope atlas.
+            if(!pool && fetch>0. && grainStrength>0.){
+                vec2 swell=groundMap((p+flow*3.)*vec2(1.,3.),dx*vec2(1.,3.),dy*vec2(1.,3.),.002,9.).rg-.5;
+                slope+=swell*fetch*grainStrength*.32*(1.-wet.w);
+            }
+            if(!pool && lakeCoords.w>0.){
+                // Gentle crosswind ripples filtered in world metres remain after
+                // the short waves become subpixel. Use the existing slope atlas.
+                vec2 wave=vec2(.31,1.);
+                vec2 broad=groundMap((p+flow)*wave,dx*wave,dy*wave,.025,9.).rg-.5;
+                slope=mix(slope,(slope+.15*broad)*(.09+.48*wetLook.y),lakeCoords.w);
+            }
+            n=normalize(n+vec3(slope.x,0.,slope.y));
+            vec3 bed=groundMap(p,dx,dy,.39,fetch>.55 ? 6. : 5.)*.62;
+            if(!pool) bed=mix(bed,groundMap(p,dx,dy,.39,7.)*.72,1.-smoothstep(0.,.4,abs(surfaceDetail.z-11.)));
+            vec3 lake=mix(vec3(.18,.25,.19),vec3(.11,.24,.29),fetch);
+            float transmission=exp(-depth*waves.y);
+            albedo=mix(lake,bed,transmission);
+            foam=(1.-smoothstep(.01,.34,depth))*smoothstep(.58,.94,fetch)
+                      *smoothstep(.05,1.1,ripple.x+ripple.y)*waves.z;
+            if(pool) albedo=mix(albedo,vec3(.58,.66,.68),wet.w);
         }
-        if(!pool && lakeCoords.w>0.){
-            // Gentle crosswind ripples filtered in world metres remain after
-            // the short waves become subpixel. Use the existing slope atlas.
-            vec2 wave=vec2(.31,1.);
-            vec2 broad=groundMap((p+flow)*wave,dx*wave,dy*wave,.025,9.).rg-.5;
-            slope=mix(slope,(slope+.15*broad)*(.09+.48*wetLook.y),lakeCoords.w);
-        }
-        n=normalize(n+vec3(slope.x,0.,slope.y));
-        vec3 bed=groundMap(p,dx,dy,.39,fetch>.55 ? 6. : 5.)*.62;
-        if(!pool) bed=mix(bed,groundMap(p,dx,dy,.39,7.)*.72,1.-smoothstep(0.,.4,abs(surfaceDetail.z-11.)));
-        vec3 lake=mix(vec3(.18,.25,.19),vec3(.11,.24,.29),fetch);
-        float transmission=exp(-depth*waves.y);
-        albedo=mix(lake,bed,transmission);
-        float foam=(1.-smoothstep(.01,.34,depth))*smoothstep(.58,.94,fetch)
-                  *smoothstep(.05,1.1,ripple.x+ripple.y)*waves.z;
         albedo=mix(albedo,vec3(.79,.83,.78),foam);
-        if(pool) albedo=mix(albedo,vec3(.58,.66,.68),wet.w);
         puddle=1.-foam;
     }
     // Shared bed signal through colour, snow, and liquid coverage.
@@ -1173,6 +1241,11 @@ void main(){
             vec3 slope=weights.x*vec3(0.,tx.yx)+weights.y*vec3(ty.x,0.,ty.y)+weights.z*vec3(tz,0.);
             n=normalize(n+((resolved ? .08+.19*detail : .43)*(normalFace-n)+slope-n*dot(slope,n))*exposure*(1.-smoothstep(44.,240.,dist)));
         }
+        if(lakeMotion.z>=0. && colour.g>=0. && colour.r<=1.05 && filmDetail.z>0.){
+            float wet=smoothstep(0.,.29,filmDetail.z+.09*clods);
+            albedo*=1.-.28*wet;
+            materialRoughness=mix(materialRoughness,.29,wet);
+        }
         // The rut also drives water, so avoid double darkening the bed.
         albedo*=variation*(1.-surfaceDetail.w*(rutFill>0. ? 1.-hollow : 1.));
     }
@@ -1427,11 +1500,22 @@ void main(){
         vec3 ray=reflect(-v,water);
         vec3 reflected;
         if(!terrain) {
+            bool movingLake=kind==39 && lakeMotion.z>=0. && surfaceDetail.z>=0.;
+            // At a low eye a steep ripple can send the ray back into the
+            // lake. Approximate the next surface bounce at the mean plane
+            // so the opposite bank never switches to sky below the horizon.
+            if(movingLake) ray.y=max(.00001,abs(ray.y));
             reflected=sky(ray);
+            if(movingLake){
+                // Let shallow bed colour reach the margin even at a low eye.
+                float depth=smoothstep(0.,.85,surfaceDetail.x);
+                fresnel=(.035+.9*grazing*grazing*grazing)*mix(.50,1.,depth);
+            }
             if(kind==39 && lakeCoords.w>0. && surfaceDetail.z>=0. && ray.y>0. && grazing>.25){
                 float amount=lakeCoords.w*smoothstep(.25,.5,grazing);
-                reflected=mix(reflected,reflectedBank(world,ray,reflected),amount);
-                fresnel=mix(fresnel,.035+.90*pow(grazing,3.),amount);
+                if(movingLake) amount*=1.-smoothstep(.20,.5,materialRoughness);
+                if(amount>0.) reflected=mix(reflected,reflectedBank(world,ray,reflected),amount);
+                if(!movingLake) fresnel=mix(fresnel,.035+.90*pow(grazing,3.),amount);
             }
         }
         else {

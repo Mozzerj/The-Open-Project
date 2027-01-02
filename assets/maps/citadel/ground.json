@@ -98,13 +98,21 @@
       "min_grade": 0.51
     },
     {
-      "use": "E",
-      "max_bank_m": 8,
-      "max_grade": 0.42
-    },
-    {
       "use": "W",
       "submerged": true
+    },
+    {
+      "use": "G",
+      "min_rise_m": -3,
+      "max_bank_m": 8,
+      "max_rise_m": 1.15
+    },
+    {
+      "use": "C",
+      "min_rise_m": -5,
+      "max_bank_m": 10,
+      "max_rise_m": 3.5,
+      "min_grade": 0.42
     }
   ]
 }

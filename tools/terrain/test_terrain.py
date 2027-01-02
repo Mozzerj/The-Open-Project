@@ -35,6 +35,46 @@ class TerrainTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             environment(bed,water,8,dict(settings,lake_fetch='false'))
 
+    def test_directional_fetch_compass(self):
+        from materials import lake_fetch, write_water
+        # A narrow inlet facing north, plus islands and two different levels.
+        water=np.full((183,31),-200.,dtype='f')
+        water[4:175,5:16]=421
+        water[3:22,16:24]=12
+        water[45:93,6:10]=-200
+        water[97:116,15]=-200
+        water[99:118,16:23]=421
+        field=lake_fetch(water,4)
+        def decoded(x,z):
+            return tuple(int(field[z,x,i//2])>>(3*(i%2)) & 7 for i in range(8))
+        self.assertEqual(decoded(10,172)[::2],(1,1,1,7))
+        self.assertFalse(field[water<=0].any())
+        self.assertFalse(lake_fetch(np.zeros((5,5)),4).any())
+        # Independent ray walk through the same grid. Water cannot travel
+        # diagonally through a pair of dry corners, or into a higher lake.
+        for z,x in zip(*np.where(water>0)):
+            level=water[z,x]
+            expected=[]
+            for dx,dz in ((1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)):
+                a,b=x,z
+                while water[b+dz,a+dx]==level and (water[b+dz,a]==level or water[b,a+dx]==level):
+                    a+=dx
+                    b+=dz
+                distance=4*np.hypot(a+dx-x,b+dz-z)
+                expected.append(min(7,round(7*np.sqrt(distance/676))))
+            self.assertEqual(decoded(x,z),tuple(expected))
+        old=io.BytesIO()
+        write_water(old,water[:5],4)
+        self.assertEqual(old.getvalue(),b'water_span 16 3 8 1200\nwater_span 5 4 11 42100\nwater_span 16 4 8 1200\n')
+        new=io.BytesIO()
+        write_water(new,water,4,True)
+        for line in new.getvalue().splitlines():
+            tag,x,z,length,level,payload=line.split()
+            n,j,i=int(length),int(z),int(x)
+            self.assertEqual(payload,b'fetch:'+(field[j,i:i+n]+33).tobytes())
+        with self.assertRaisesRegex(ValueError,'directional_fetch'):
+            write_water(io.BytesIO(),water,4,'false')
+
     def test_habitat_lod_keeps_missed_ridge(self):
         from terrain_error import survey_levels
         h=np.zeros((65,65),dtype='f')

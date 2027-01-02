@@ -64,6 +64,7 @@ layout(std140,binding=10) uniform Region1 {
     layout(offset=704) int lightCount;
     layout(offset=720) int lampCount;
     layout(offset=736) vec3 flow;
+    layout(offset=752) vec4 lakeMotion;
 };
 
 // Per-draw selectors.
@@ -71,3 +72,16 @@ layout(std140,binding=11) uniform Region2 {
     layout(offset=0) int mode;
     layout(offset=16) int layer;
 };
+
+// Fixed wave trains stay anchored in world space through a wind turn.
+// Both stages interpolate the same pair, including across north-east.
+vec2 waveAxis(int i){
+    const float q=.70710678;
+    const vec2 axis[8]=vec2[8](vec2(1,0),vec2(q,q),vec2(0,1),vec2(-q,q),
+                               vec2(-1,0),vec2(-q,-q),vec2(0,-1),vec2(q,-q));
+    return axis[i&7];
+}
+vec2 wavePhase(vec2 p,vec2 d){
+    // 14.6 m and 8.6 m. Integer phase rates wrap exactly with the clock.
+    return vec2(dot(p,d)*.43,dot(p,.68*d+.26*vec2(-d.y,d.x)))-lakeMotion.y*vec2(21.,27.);
+}

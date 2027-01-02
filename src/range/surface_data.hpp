@@ -12,6 +12,7 @@
 #include "smoke.hpp"
 #include <array>
 #include <cstddef>
+#include <cstring>
 #include <iostream>
 #include <optional>
 #include "profile.hpp"
@@ -1465,6 +1466,32 @@ struct SurfaceData {
             }
         }
         prepareBed(key,map,wetStride);
+        if(page.lake && assets().waterMotion!=WaterMotion::legacy) {
+            // Only water patches use the spare pattern channels. The wave
+            // vanishes at every page boundary so coarse neighbours agree.
+            size_t stride=indexed ? 4 : 6;
+            for(size_t i=0;i+stride<=staging.size();i+=stride) {
+                auto& v=staging[i].source;
+                if(v.material!=39 || v.colour.z<0) continue;
+                for(size_t j=i;j<i+stride;++j) {
+                    auto& q=staging[j].source;
+                    if(!map.fetchRows.empty())
+                        q.pattern.x=1.f+float(map.lakeFetch(q.pos.x+map.originX,q.pos.z+map.originZ));
+                    if(key.width==32) {
+                        float x=q.pos.x-key.x,z=q.pos.z-key.z;
+                        q.pattern.y=saturate(.25f*std::min({x,z,32-x,32-z}));
+                    }
+                    // The preceding quad is the shared bed. Only unused
+                    // natural ground channels can carry the signed wet line.
+                    if(i<stride) continue;
+                    auto& bed=staging[j-stride].source;
+                    if(bed.material>=20 && bed.material<32 && bed.colour.y>=0 &&
+                       bed.colour.x<=1.05f && bed.pattern.y==0 && bed.pattern.z==0 &&
+                       bed.pos.x==q.pos.x && bed.pos.z==q.pos.z)
+                        bed.pattern.y=.35f+q.colour.x;
+                }
+            }
+        }
         return indexed;
     }
     // Landscape retains off-camera pages for sun shadows. Each lens and
@@ -1472,7 +1499,7 @@ struct SurfaceData {
     struct PageBounds {
         Vec centre{},half{};
         float radius{};
-        void measure(const Mesh& mesh) {
+        void measure(const Mesh& mesh,float vertical=0) {
             if(mesh.empty()) return;
             Vec lo=mesh.front().pos,hi=lo;
             for(auto& v:mesh) {
@@ -1480,6 +1507,7 @@ struct SurfaceData {
                 lo.y=std::min(lo.y,v.pos.y); hi.y=std::max(hi.y,v.pos.y);
                 lo.z=std::min(lo.z,v.pos.z); hi.z=std::max(hi.z,v.pos.z);
             }
+            lo.y-=vertical; hi.y+=vertical;
             centre=(lo+hi)*.5f;
             half=(hi-lo)*.5f;
             radius=infantry::length(hi-lo)*.5f+.02f;
@@ -1571,12 +1599,13 @@ struct SurfaceData {
                 float height=std::lerp(profile.heights[0],profile.heights[2],birch);
                 h+=shape*habitat.scale*profile.scale*height*std::sqrt(cover);
             }
-            // A linear combination of two UNORM channels remains bilinear
-            // after filtering. B and A carry forest cover and broadleaf mix.
-            int code=int(saturate((h-*low)/range)*65535+.5f);
-            auto out=result.data()+4*(j*reliefSide+i);
-            out[0]=Byte(code>>8); out[1]=Byte(code);
-            out[2]=Byte(cover*255); out[3]=Byte(saturate(.5f+.5f*leaf)*255+.5f);
+            // Two contiguous planes, two bytes per sample each. Filter
+            // a single height, then fetch canopy colour only on a hit.
+            int k=j*reliefSide+i;
+            auto code=uint16_t(saturate((h-*low)/range)*65535+.5f);
+            std::memcpy(result.data()+2*k,&code,sizeof code);
+            auto crown=result.data()+2*(reliefSide*reliefSide+k);
+            crown[0]=Byte(cover*255); crown[1]=Byte(saturate(.5f+.5f*leaf)*255+.5f);
         }
         return result;
     }

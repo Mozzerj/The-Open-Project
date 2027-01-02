@@ -334,7 +334,7 @@ public:
         lighting.azimuth=world.daylight.azimuth;
         Vec flow=lighting.environment(soil?&soil->weather:nullptr,eye,assets().wind,
                                       contacts.tick+(soil?soil->environmentTicks:0),assets().overcast);
-        lighting.waves={float(std::fmod(contacts.tick*.01*assets().ripple,2*std::numbers::pi)),assets().waterAbsorption,assets().foam};
+        lighting.water(assets(),soil?&soil->weather:nullptr,contacts.tick,soil?soil->environmentTicks:0);
         const auto* scenery=prepareScenery(p,width,height,pip,soil);
         auto& particles=contacts.stream ? effects.update(contacts,&world.terrain,flow,objects,vehicle,extras) : empty;
         auto streak=[&](const Streak& t) {

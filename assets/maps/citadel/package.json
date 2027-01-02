@@ -1,6 +1,6 @@
 {
   "id": "citadel",
-  "version": "1",
+  "version": "2",
   "requires": {
     "core": "1"
   },
@@ -8,12 +8,20 @@
     "bank": {
       "preset": "citadel.forest",
       "size": 0.72,
-      "stocking": 0.48,
-      "grass": 2,
-      "rocks": 0.65,
-      "shrubs": 0.61,
-      "reeds": 0.46,
-      "relief_m": 0.08
+      "stocking": 0.06,
+      "grass": 1.7,
+      "rocks": 4.9,
+      "shrubs": 0.67,
+      "reeds": 0.82,
+      "relief_m": 0.44,
+      "stone_scale": 2.35,
+      "clumps": 3.5,
+      "tuft_scale": 1.42,
+      "shade": 0.08,
+      "micro_relief_m": 0.125,
+      "litter": 0.07,
+      "wood": 0.04,
+      "saplings": 0.04
     },
     "clear": {
       "kind": "habitat",
@@ -150,7 +158,11 @@
       "water_absorption": 0.68,
       "water_roughness": 0.09,
       "water_reflection": 1,
-      "ripple_rate": 0.28,
+      "water_motion": "weather",
+      "wave_scale": 1,
+      "wave_height_m": 0.06,
+      "ripple_rate": 1,
+      "foam": 0.35,
       "map_name": "Citadel Lake",
       "terrain_error_px": 4.25
     }

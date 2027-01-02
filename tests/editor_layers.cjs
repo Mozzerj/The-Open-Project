@@ -8,13 +8,15 @@ class Element {
  classList={toggle(){}};
  constructor(){this.value="";this.children=[];this.dataset={};this.width=this.clientWidth=1100}
  get length(){return this.children.length}
+ get childElementCount(){return this.children.length}
  get options(){return this.children}
  get selectedOptions(){return this.children.filter(o=>o.selected)}
  get valueAsNumber(){return parseFloat(this.value)}
  add(o){this.append(o);o.remove=()=>this.children.splice(this.children.indexOf(o),1)}
  append(...items){this.children.push(...items)}
  replaceChildren(...items){this.children=items}
- querySelectorAll(selector){return this.children.flatMap(c=>c.tag===selector?[c]:c.querySelectorAll(selector))}
+ querySelectorAll(selector){return this.children.flatMap(c=>c.tag===selector?[c]:c.querySelectorAll?.(selector)||[])}
+ checkValidity(){return true}
  getContext(){return new Proxy({},{get:(_,k)=>k==="createImageData"?
   (w,h)=>({data:new Uint8ClampedArray(w*h*4)}):()=>{}})}
  setPointerCapture(){}
@@ -78,6 +80,23 @@ const input=(box,key)=>el(box).querySelectorAll("input").find(i=>i.dataset.key==
 function value(id,v){const field=el(id);field.value=v;field.onchange({target:field})}
 function check(id,on){const field=el(id);field.checked=on;field.onchange({target:field})}
 (async()=>{
+ // Linked Creator sends a flat manifest alongside the editable survey world.
+ const world="worlds/world/definition.json",lake=map("citadel");
+ const linked=Object.fromEntries(Object.entries(lake).filter(([k])=>k===world||(!k.includes("/")&&k!=="source.json")));
+ await open(linked);
+ assert.equal(el("waterMotion").value,"weather");
+ input("waterInputs","wave_height_m").value=0;
+ el("waterMotion").value="breeze";click("applyWater");
+ assert.deepEqual(save()[world],{...lake[world],water_motion:"breeze",wave_height_m:0});
+ value("mapProcess","habitats.json");
+ assert.equal(input("processFields","directional_fetch").checked,true);
+ input("processFields","directional_fetch").checked=false;click("processApply");
+ assert.equal(save()["habitats.json"].environment.directional_fetch,false);
+ assert.equal(save()["habitats.json"].environment.lake_fetch,true);
+ click("mapUndo");click("mapUndo");
+ assert.deepEqual(save()[world],lake[world]);
+ assert.deepEqual(save()["habitats.json"],lake["habitats.json"]);
+ console.log("PASS linked water records, directional exposure and independent undo");
  const source=map("skarv");
  source["creator.json"]={bookmarks:[{name:"Crag",km:[1.32,3]}],extension:{sea:2}};
  source["layers.json"].features[0].custom="untouched";

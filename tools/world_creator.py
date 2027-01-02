@@ -25,11 +25,54 @@ ROOT = Path(__file__).resolve().parents[1]
 EDITABLE = {"design.json", "layers.json", "erosion.json", "strata.json", "habitats.json",
             "creator.json", "routes.json", "airfields.json", "settlements.json"}
 READABLE = EDITABLE | {"ground.json"}
+WATER_RANGES = {"wave_scale": (0, 2), "wave_height_m": (0, .15), "ripple_rate": (0, 5),
+                "foam": (0, 1), "water_roughness": (.04, 1), "water_reflection": (0, 1),
+                "water_absorption": (.05, 10)}
 LIMIT = 16 * 1024 * 1024
 
 
 def read_json(path):
     return build_package._read(path) if path.is_file() else {}
+
+
+def water_sources(folder, requested=None):
+    """Only allow water controls on existing local survey definitions."""
+    if not (folder / "source.json").is_file():
+        return {}
+    records = {}
+    for path in world_project._definitions(folder):
+        name = path.relative_to(folder).as_posix()
+        if requested is not None and name not in requested:
+            continue
+        source = read_json(path)
+        if source.get("survey") == folder.name + ".survey":
+            records[name] = source
+    return records
+
+
+def water_edit(name, original, data):
+    """Reject invalid changes before publishing either the record or its export."""
+    result = original.copy()
+    for key in original | data:
+        # Keep source spelling when JavaScript round-trips 1.0 as 1.
+        if (key in original and key in data and original[key] == data[key]
+                and isinstance(original[key], bool) == isinstance(data[key], bool)):
+            continue
+        if key != "water_motion" and key not in WATER_RANGES:
+            raise ValueError(f"Only water settings can change in {name}")
+        if key not in data:
+            del result[key]
+            continue
+        value = data[key]
+        if key == "water_motion":
+            if value not in ("legacy", "weather", "glass", "calm", "breeze", "moderate", "chop"):
+                raise ValueError(f"{name} needs a valid water_motion")
+        else:
+            low, high = WATER_RANGES[key]
+            if type(value) not in (int, float) or not low <= value <= high:
+                raise ValueError(f"{name} needs {key} from {low} to {high}")
+        result[key] = value
+    return result
 
 
 def source_files(folder):
@@ -117,6 +160,7 @@ class Projects:
             if path.is_file():
                 files[name] = read_json(path)
         files["package.json"] = manifest
+        files.update(water_sources(folder))
         for name in ("shore.png", "relief.jpg"):
             path = folder / name
             if path.is_file() and path.stat().st_size <= LIMIT:
@@ -140,12 +184,21 @@ class Projects:
         if stamp != query["version"]:
             raise ValueError("Source changed on disk. Reopen the project before saving.")
         changes = query["files"]
-        if not isinstance(changes, dict) or set(changes) - EDITABLE or not {"design.json", "layers.json", "creator.json"} <= set(changes):
+        if not isinstance(changes, dict) or not {"design.json", "layers.json", "creator.json"} <= set(changes):
+            raise ValueError("Expected the complete set of editable map files")
+        extra = set(changes) - EDITABLE
+        water = water_sources(folder, extra) if extra else {}
+        if extra != water.keys():
             raise ValueError("Expected the complete set of editable map files")
         updates = {}
         for name, data in changes.items():
             if not isinstance(data, dict):
                 raise ValueError(f"Expected an object in {name}")
+            if name in water:
+                data = water_edit(name, water[name], data)
+                if data != water[name]:
+                    updates[name] = build_package._pretty(data)
+                continue
             path = folder / name
             if (not path.exists() or data != read_json(path)) and (path.exists() or name != "layers.json" or data["features"]):
                 updates[name] = build_package._pretty(data)
@@ -183,6 +236,11 @@ class Projects:
                     # Never write through a link into the previous version.
                     (staged / name).unlink(missing_ok=True)
                     (staged / name).write_bytes(data)
+                if updates.keys() & water.keys():
+                    # Source records and their compatibility export go live together.
+                    encoded = build_package._assemble(staged)[1]
+                    (staged / "package.json").unlink(missing_ok=True)
+                    (staged / "package.json").write_bytes(encoded)
                 if stamp != version(folder):
                     raise ValueError("Source changed while saving. Reopen to review your changes.")
                 folder.rename(previous)

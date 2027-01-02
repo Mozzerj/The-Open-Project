@@ -1,5 +1,17 @@
 # Open Project follow-ups
 
+## GR07 · Citadel Lake
+
+- [ ] Include Citadel in the next Windows Meridia batch. Check sustained
+  1080p CPU and GPU P95/P99, pacing, residency, transfers and memory
+  with a moving camera, primary and picture-in-picture views and a
+  switch from shelter into stronger wind. Verify low eye, 4× and pause.
+- [ ] Check manual height filtering on hardware without filtered R16.
+  Inspect thin reflections near grazing angles and the dark apron on
+  the shadowed bank. Test puddles and ice in motion outside Citadel.
+- [ ] Verify a fresh matching Citadel 2 LAN session and rejection of old
+  package locks on a copy. Never rewrite a version 1 campaign in place.
+
 ## GR06 · Vegetation
 
 - [ ] Check the four-view change when orbiting bare branches and the

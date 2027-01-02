@@ -128,6 +128,14 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 <label>Inspect compiled .map<input id="bedFile" type="file" accept=".map" disabled></label>
 <label><input id="bedVisible" type="checkbox" disabled> Show survey bed</label>
 <p>Ridges, channels, lakes and geology live in design.json. Brush strokes, roads and polygons live in layers.json.</p>
+<details id="waterPanel" hidden><summary>Lake surface</summary>
+<label>World definition<select id="waterWorld"></select></label>
+<label>Water motion<select id="waterMotion"></select></label>
+<small>Follow weather uses the mission wind. For shelter by wind direction, bake directional exposure in Terrain processes → habitats.json. Glass has no waves. A ripple rate of zero freezes the surface.</small>
+<div id="waterInputs" class="settings"></div>
+<small>Leave a number blank to inherit the preset. Set wave height to zero for shading only. The physical lake level stays fixed.</small>
+<div class="row"><button id="applyWater">Apply</button><button id="exportWater">Export definition.json</button></div>
+</details>
 <details id="presetPanel" hidden><summary>Road presets</summary>
 <label>Shared preset<select id="routeList"></select></label>
 <small id="routeUse"></small>
@@ -179,6 +187,12 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 <div id="mapIdentity"><label>Name<input id="mapName"></label><label><input id="mapEnabled" type="checkbox" checked> Include in build</label></div>
 <div id="ridgeFields" hidden>
 <label id="levelField">Water level (m)<input id="waterLevel" type="number" step="any"></label>
+<div id="shoreFields" hidden>
+<label>Bank reach (m)<input id="shoreWidth" type="number" min="0" step="any"></label>
+<label>Bank relief (m)<input id="shoreRelief" type="number" min="0" step="any"></label>
+<label>Shelf strength (0–1)<input id="shoreShelf" type="number" min="0" max="1" step="any"></label>
+<small>Zero reach disables shaping. Relief can be up to half the reach. Shaping changes the physical lake bed.</small>
+</div>
 <div id="channelFields" class="row"><label>Depth (m)<input id="waterDepth" type="number" step="any"></label>
 <label>Bank blend (m)<input id="waterBank" type="number" step="any"></label></div>
 <div id="gradeFields" class="row"><label>Flank grade<input id="ridgeGrade" type="number" step="any"></label>
@@ -282,6 +296,19 @@ body:has(#mapwork[open]) header{padding:7px 2%;max-width:1700px}
 <button id="townExport">Export settlements.json</button></details>
 </section></article></details>
 <script id="packageFiles">
+// Both World projects and standalone asset presets edit these public fields.
+const waterModes={legacy:"Legacy",weather:"Follow weather",glass:"Glass",calm:"Calm",
+ breeze:"Light breeze",moderate:"Moderate wind",chop:"Chop"};
+const waterSettings={
+ wave_scale:["Wave scale",0,2,1],wave_height_m:["Maximum wave height (m)",0,.15,.06],
+ ripple_rate:["Ripple rate",0,5,1],foam:["Foam",0,1,0],
+ water_roughness:["Water roughness",.04,1,.16],water_reflection:["Reflection strength",0,1,0],
+ water_absorption:["Absorption per metre",.05,10,1]
+};
+function waterOptions(select,inherit){
+ select.replaceChildren(new Option(inherit,""));
+ for(const [value,label] of Object.entries(waterModes))select.add(new Option(label,value));
+}
 // All folder imports use the editable records when present. A generated
 // package.json may be stale. Ignore definitions inside child packages.
 function packageFiles(input){
@@ -303,31 +330,38 @@ function packageFiles(input){
   });
  }
  const allFiles=files;
- async function manifest(prefix=""){
+ async function manifest(prefix="",worlds=null){
   const files=new Map([...allFiles].filter(([path])=>path.startsWith(prefix)).map(([path,f])=>[path.slice(prefix.length),f]));
   function record(name){
    if(files.get(name)?.size>4194304)throw Error(name+" exceeds 4 MiB");
    return read(prefix+name);
   }
-  if(!files.has("source.json"))return record("package.json");
-  const source=await record("source.json");
+  const split=files.has("source.json");
+  const source=await record(split?"source.json":"package.json");
+  // Linked projects send the assembled manifest plus editable world
+  // records. Offline split folders resolve the same records in this pass.
+  if(!split&&!worlds)return source;
   const key=id=>typeof id==="string"&&/^[a-z0-9_.-]{1,96}$/.test(id)&&!id.startsWith(".")&&!id.endsWith(".")&&!id.includes("..");
-  if(!key(source?.id)||source.id.includes(".")||!key(source.version)||"definitions" in source)throw Error("Invalid source.json");
-  delete source.include; // Extra files are staged by the compiler only.
+  if(split&&(!key(source?.id)||source.id.includes(".")||!key(source.version)||"definitions" in source))throw Error("Invalid source.json");
   const definitions=Object.create(null);
   const paths=[...files.keys()].filter(p=>{
    if(!/^[^/]+\/[^/]+\/definition\.json$/.test(p))return false;
    const dir=p.slice(0,p.lastIndexOf("/")+1);
    return !files.has(dir+"source.json")&&!files.has(dir+"package.json");
   }).sort();
-  if(!paths.length)throw Error("Expected category/name/definition.json in the source folder");
+  if(split&&!paths.length)throw Error("Expected category/name/definition.json in the source folder");
   if(paths.length>4096)throw Error("More than 4096 definitions");
   for(const path of paths){
-   const {id,...fields}=await record(path);
+   const row=await record(path);
+   if(worlds&&row.survey===source.id+".survey"&&(split||Object.hasOwn(source.definitions,row.id)))worlds[path]=row;
+   if(!split)continue;
+   const {id,...fields}=row;
    if(!key(id))throw Error("Missing or invalid definition ID in "+path);
    if(Object.hasOwn(definitions,id))throw Error("Duplicate definition "+id+" in "+path);
    definitions[id]=fields;
   }
+  if(!split)return source;
+  delete source.include; // Extra files are staged by the compiler only.
   return {...source,definitions:Object.fromEntries(Object.keys(definitions).sort().map(id=>[id,definitions[id]]))};
  }
  return {file:name=>files.get(name),read,manifest};
@@ -344,6 +378,7 @@ let places=[],ruler=[];
 let roadNodes=[],roadIndex=new Map(),snapOnRelease=false;
 let airfields,airPoints=[],airControl=-1,airDrag=-1;
 let villages;
+let waters={};
 const brushes={sculpt:"Sculpt (+ raise / − lower)",rock:"Paint geology",resistance:"Bed resistance (−1 to +1)",protect:"Protect from erosion",cliff:"Guide cliff",no_cliff:"Exclude formations"};
 const brush=t=>Object.hasOwn(brushes,t);
 kind.disabled=true;
@@ -757,6 +792,9 @@ function choices(f={}){
  el("ridgeGrade").value=f.grade??1.2;el("ridgeWidth").value=f.half_width_m??0;
  el("gradeFields").hidden=t!=="ridge";el("heightField").hidden=t==="lake"||road;
  el("levelField").hidden=t==="ridge"||road;el("channelFields").hidden=t!=="channel";
+ el("shoreFields").hidden=t!=="lake";
+ el("shoreWidth").value=f.shore_width_m??0;el("shoreRelief").value=f.shore_relief_m??0;
+ el("shoreShelf").value=f.shore_shelf??0;
  el("waterLevel").value=f.level_m??design?.geology?.base_m??10;
  el("waterDepth").value=f.depth_m??6;el("waterBank").value=f.bank_m??Math.max(60,design?.step||1);
  el("pointLabel").textContent=t==="channel"?"Full width (m)":"Uplift (m)";
@@ -814,7 +852,7 @@ function select(id=""){
  if(unknown)notice.textContent="Unsupported feature. Its settings are preserved on export.";
 }
 // Committed files are immutable. Share untouched features and paths across history.
-function state(){return {design,layers,recipes,workspace,selection,routes,airfields,villages}}
+function state(){return {design,layers,recipes,workspace,selection,routes,airfields,villages,waters}}
 function commit(next,id,message,refresh=true){
  past.push(state());if(past.length>100)past.shift();future=[];
  design=next.design??design;layers=next.layers??layers;recipes=next.recipes??recipes;
@@ -822,14 +860,15 @@ function commit(next,id,message,refresh=true){
  if(next.routes){routes=next.routes;presets()}
  if(next.airfields)airfields=next.airfields;
  if(next.villages)villages=next.villages;
+ if(next.waters)waters=next.waters;
  if(refresh)select(id);
  else {el("mapUndo").disabled=false;el("mapRedo").disabled=true}
  notice.textContent=message;changed();
 }
 function history(from,to,action){
  if(!from.length)return;
- to.push(state());({design,layers,recipes,workspace,selection,routes,airfields,villages}=from.pop());presets();
- select(selection);settings();processFields();locations();
+ to.push(state());({design,layers,recipes,workspace,selection,routes,airfields,villages,waters}=from.pop());presets();
+ select(selection);settings();processFields();locations();waterFields();
  if(el("mapMode").value==="field")openAirfields();
  if(el("mapMode").value==="town")openTown();
  notice.textContent=action;changed();
@@ -909,12 +948,14 @@ function processFields(){
   title.textContent=group.replaceAll("_"," ")||"Rock layers";block.append(title);
   const entries={...data};
   if(name==="erosion.json"&&group==="ice"&&entries.quarry_m===undefined)entries.quarry_m=0;
-  if(name==="habitats.json"&&group==="environment"&&entries.lake_fetch===undefined)entries.lake_fetch=false;
+  if(name==="habitats.json"&&group==="environment"){
+   entries.lake_fetch??=false;entries.directional_fetch??=false;
+  }
   for(const [key,value] of Object.entries(entries)){
-   if(key==="lake_fetch"&&typeof value==="boolean"){
+   if((key==="lake_fetch"||key==="directional_fetch")&&typeof value==="boolean"){
     const label=document.createElement("label"),input=document.createElement("input");
     input.type="checkbox";input.checked=value;input.dataset.group=group;input.dataset.key=key;
-    label.append(input," Include inland lakes in wind exposure");block.append(label);continue
+    label.append(input,key==="lake_fetch"?" Include inland lakes in general exposure":" Bake directional wind exposure for inland lakes");block.append(label);continue
    }
    if(typeof value!=="number"||["version","seed","side"].includes(key))continue;
    const label=document.createElement("label"),input=document.createElement("input");
@@ -951,6 +992,42 @@ el("processApply").onclick=()=>{
  commit({recipes:{...recipes,[name]:source}},active,"Applied terrain changes · Export "+name,false);
 };
 el("processSave").onclick=()=>download(processFile.value,recipes[processFile.value]);
+// Keep inherited properties absent until an explicit override. Only the
+// selected split world definition changes, never an inherited base package.
+const waterWorld=el("waterWorld");
+function waterFields(){
+ const surface=waters[waterWorld.value];
+ el("waterPanel").hidden=!surface;
+ if(!surface)return;
+ const motion=el("waterMotion");
+ waterOptions(motion,"Inherit preset");
+ if(surface.water_motion&&!Object.hasOwn(waterModes,surface.water_motion))
+  motion.add(new Option("Unknown · "+surface.water_motion,surface.water_motion));
+ motion.value=surface.water_motion??"";
+ const fields=el("waterInputs");
+ fields.replaceChildren();
+ for(const [key,[title,min,max]] of Object.entries(waterSettings)){
+  const label=document.createElement("label"),input=document.createElement("input");
+  label.textContent=title;input.type="number";input.step="any";input.min=min;input.max=max;
+  input.dataset.key=key;input.value=surface[key]??"";input.placeholder="Inherit";
+  label.append(input);fields.append(label);
+ }
+}
+waterWorld.onchange=waterFields;
+el("applyWater").onclick=()=>{
+ const path=waterWorld.value,surface={...waters[path]},motion=el("waterMotion").value;
+ if(motion&&!Object.hasOwn(waterModes,motion)){notice.textContent="Choose a water motion preset.";return}
+ if(motion)surface.water_motion=motion;else delete surface.water_motion;
+ for(const input of el("waterInputs").querySelectorAll("input")){
+  const key=input.dataset.key,[title,min,max]=waterSettings[key];
+  if(input.value===""&&!input.validity?.badInput){delete surface[key];continue}
+  const v=input.valueAsNumber;
+  if(!(v>=min&&v<=max)){notice.textContent=title+" needs a value from "+min+" to "+max;return}
+  surface[key]=v;
+ }
+ commit({waters:{...waters,[path]:surface}},selection,"Applied water settings · "+path,false);
+};
+el("exportWater").onclick=()=>download("definition.json",waters[waterWorld.value]);
 // Preserve unrecognised provider fields when editing the map settings.
 function settings(){
  const box=el("mapSettings"),g=design.geology;
@@ -1180,10 +1257,10 @@ el("surveyFolder").onchange=async e=>{
  const generation=++opening;
  try{
   const {file,read,manifest}=packageFiles(e.target);
-  const processes={};
+  const processes={},surfaces={};
   for(const name of Object.keys(processGroups))if(file(name))processes[name]=await read(name);
   const [d,l,ground,pkg,rt,hab]=await Promise.all([read("design.json"),read("layers.json",{version:1,features:[]}),
-   read("ground.json"),manifest(),read("routes.json",{}),read("habitats.json",{})]);
+   read("ground.json"),manifest("",surfaces),read("routes.json",{}),read("habitats.json",{})]);
   const [meta,layouts,towns]=await Promise.all([read("creator.json",{}),read("airfields.json",null),read("settlements.json",null)]);
   if(file("settlements.json"))checkTowns(towns);
   if(layouts&&(layouts.version!==1||!Array.isArray(layouts.fields)||layouts.fields.some(f=>!f||typeof f.airport!=="string")))
@@ -1215,6 +1292,9 @@ el("surveyFolder").onchange=async e=>{
   if(generation!==opening)return;
   // Commit the source only after all files and the optional backdrop opened.
   recipes=processes;processFile.replaceChildren();
+  waters=surfaces;
+  waterWorld.replaceChildren(...Object.keys(waters).map(p=>new Option(p,p)));
+  waterWorld.value=Object.keys(waters)[0]||"";waterFields();
   for(const name of Object.keys(recipes))processFile.add(new Option(name,name));
   el("mapRecipe").hidden=!processFile.options.length;
   workspace=prepared;nextId=workspace.nextId;airfields=layouts;villages=towns;
@@ -2026,7 +2106,18 @@ el("mapApply").onclick=()=>{
  if(t==="lake"||t==="channel"){
   f.level_m=+el("waterLevel").value;
   if(!(f.level_m>0)){notice.textContent="Use a positive inland water level.";return}
-  if(t==="lake"){f.centre=f.points[0];delete f.points}
+  if(t==="lake"){
+   f.centre=f.points[0];delete f.points;
+   const width=el("shoreWidth").valueAsNumber,relief=el("shoreRelief").valueAsNumber,shelf=el("shoreShelf").valueAsNumber;
+   if(width===0){
+    delete f.shore_width_m;delete f.shore_relief_m;delete f.shore_shelf;
+   }else{
+    if(!(width>=design.step&&width<=design.half_extent&&relief>=0&&relief<=width/2&&shelf>=0&&shelf<=1)){
+     notice.textContent="Check bank reach ("+design.step+"–"+design.half_extent+" m), relief (up to half the reach) and shelf (0–1).";return
+    }
+    f.shore_width_m=width;f.shore_relief_m=relief;f.shore_shelf=shelf;
+   }
+  }
   else {
    f.depth_m=+el("waterDepth").value;f.bank_m=+el("waterBank").value;
    if(!(f.depth_m>=.02&&f.depth_m<f.level_m-.01&&f.bank_m>=design.step&&f.bank_m<=design.half_extent)||
@@ -2090,7 +2181,7 @@ el("mapApply").onclick=()=>{
 const session=/*PROJECT_SESSION*/null;
 let project,dirty=false,timer,busy=false,savedInputs;
 function projectFiles(){
- const files={"design.json":design,"layers.json":layers,"creator.json":workspace,...recipes};
+ const files={"design.json":design,"layers.json":layers,"creator.json":workspace,...recipes,...waters};
  // Undo after a save must clear the file on disk, not silently retain it.
  if(Object.keys(routes).length||project?.files?.["routes.json"])files["routes.json"]=routes;
  if(airfields||project?.files?.["airfields.json"])files["airfields.json"]=airfields||{version:1,fields:[]};
@@ -2142,7 +2233,7 @@ function checkLayers(){
 }
 function currentBuild(){
  return project?.status==="current"&&savedInputs&&savedInputs.design===design&&savedInputs.layers===layers&&
-  savedInputs.recipes===recipes&&savedInputs.routes===routes&&savedInputs.airfields===airfields&&savedInputs.villages===villages;
+  savedInputs.recipes===recipes&&savedInputs.routes===routes&&savedInputs.airfields===airfields&&savedInputs.villages===villages&&savedInputs.waters===waters;
 }
 function buildLabel(){
  if(!project)return;
@@ -2423,10 +2514,18 @@ function blank(key=$("preset").value){
   // Optional Play fields use the same delta export as any preset setting.
   if(base.kind==="mission") {
     base.mode_name??="";base.mode_description??="";
+    if(base.world?.startsWith(namespace)&&presets[local(base.world)]&&resolve(local(base.world)).layout==="island")
+      base.water_motion??="";
     for(const key of Object.keys(providerKinds))base["provider."+key]??="";
     for(const key of simulationStages)base["simulation."+key]??="";
   }
-  if(base.kind==="world") base.map_name??="";
+  if(base.kind==="world"){
+    base.map_name??="";
+    if(base.layout==="island"){
+      base.water_motion??="legacy";
+      for(const [key,[,,,value]] of Object.entries(waterSettings))base[key]??=value;
+    }
+  }
   if(base.kind==="vegetation"){
     base.broadleaf??="";
     base.broadleaf_calendar??="";
@@ -2462,7 +2561,14 @@ function render(){
     const label=document.createElement("label");
     label.textContent=name.replaceAll("_"," ");
     let input=document.createElement("input");
-    if(edit.kind==="vegetation" && k==="broadleaf"){
+    if(k==="water_motion"&&(world||edit.kind==="mission")){
+      input=document.createElement("select");
+      waterOptions(input,world?"Inherit preset":"Use world setting");
+      label.textContent="Water motion";
+    }else if(world&&Object.hasOwn(waterSettings,k)){
+      const [title,min,max]=waterSettings[k];
+      label.textContent=title;input.type="number";input.step="any";input.min=min;input.max=max;
+    }else if(edit.kind==="vegetation" && k==="broadleaf"){
       input=document.createElement("select");
       option(input,"",base.broadleaf?"Inherit "+base.broadleaf:"Use calendar or bare");
       for(const phase of leafPhases)option(input,phase);
@@ -2563,6 +2669,14 @@ function build(){
   const entry={preset:namespace+key,name};
   for(const [k,v] of Object.entries(edit)){
     if(typeof v==="number") assert(Number.isFinite(v),"Check "+k);
+    if(k==="water_motion"){
+      if(v==="")continue;
+      assert(Object.hasOwn(waterModes,v),"Choose a water motion preset.");
+    }
+    if(edit.kind==="world"&&Object.hasOwn(waterSettings,k)){
+      const [title,min,max]=waterSettings[k];
+      assert(typeof v==="number"&&v>=min&&v<=max,title+" needs a value from "+min+" to "+max);
+    }
     if(edit.kind==="vegetation" && (k==="broadleaf" || k==="broadleaf_calendar")){
       if(!v)continue;
       const months=k==="broadleaf_calendar"?v.trim().split(/\s+/):[v];

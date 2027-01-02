@@ -128,6 +128,43 @@ class MountainTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'spills'):
             geology.drainage(bed,self.d,author.fill)
 
+    def test_lake_shores(self):
+        # A crater across a dry divide sits below the same contour. Only
+        # the connected lake receives ledges. Leave an authored strip alone.
+        z,x=np.ogrid[-64:65,-64:65]
+        bed=np.round(620+2*(np.hypot(z,x)-24),2).astype('f')
+        bed[10,10]=618
+        rock=np.zeros_like(bed,dtype='uint8')
+        protected=np.zeros_like(bed,dtype=bool)
+        protected[60:65]=True
+        lake=dict(centre=[1.024,1.024],level_m=620)
+        self.d['geology']['lakes']=[lake]
+        def shape():
+            geology.validate(self.d)
+            candidate=bed.copy()
+            geology.shape_shores(candidate,self.d,rock,protected)
+            return candidate
+        np.testing.assert_array_equal(shape(),bed)
+        lake.update(shore_width_m=64,shore_relief_m=12,shore_shelf=.7)
+        candidate=shape()
+        changed=candidate!=bed
+        self.assertTrue(changed.any())
+        self.assertFalse(changed[protected].any())
+        self.assertFalse(changed[np.abs(np.hypot(z,x)-24)>5].any())
+        self.assertFalse(changed[10,10])
+        lake['centre']=[1.1,1.1]
+        np.testing.assert_array_equal(candidate,shape())
+        lake['shore_relief_m']=0
+        shelf=shape()
+        self.assertTrue(np.any(shelf!=bed))
+        self.assertTrue(np.all(abs(shelf-620)<=abs(bed-620)))
+        for field,value in [('shore_width_m',0),('shore_width_m',8),
+                            ('shore_relief_m',33),('shore_shelf',-1),
+                            ('shore_shelf',True),('shore_width_m',float('nan'))]:
+            self.d['geology']['lakes']=[dict(lake,**{field:value})]
+            with self.assertRaisesRegex(ValueError,'shore'):
+                shape()
+
     def test_ridge_package(self):
         # Moving a crest invalidates the watershed. Renaming the package
         # and rebuilding it from scratch must leave the survey untouched.

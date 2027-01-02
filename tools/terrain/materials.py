@@ -91,13 +91,56 @@ def habitats(target, folder, cells, fields, water, half, presets, sites=()):
             target.write(row.tobytes()+b'\n')
 
 
-def write_water(target, water):
+def lake_fetch(water, spacing):
+    """One upstream sweep per direction. Encode pairs of 3-bit amplitudes
+    per byte, starting east then clockwise in the X,Z survey.
+    The shader receives all eight directions in one exact float integer.
+    """
+    rows, cols = water.shape
+    field = np.zeros((rows, cols, 4), dtype='uint8')
+    box = ndimage.find_objects(water>0, max_label=1)[0]
+    if box is None:
+        return field
+    # Distance includes the last wet cell up to the first dry sample. Stop
+    # at a change of lake level and never jump diagonally across dry land.
+    for i,(dx,dz) in enumerate(((1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1))):
+        heights, codes = water[box], field[box][:,:,i//2]
+        if not dz:
+            heights, codes = heights.T, codes.T
+            dx, dz = 0, dx
+        if dz>0:
+            heights, codes = heights[::-1], codes[::-1]
+        n = heights.shape[1]
+        prior = np.zeros(n+2,dtype=water.dtype)
+        here = np.zeros_like(prior)
+        steps = np.zeros(n+2,dtype='int32')
+        up = slice(1+dx, n+1+dx)
+        metres = np.arange(len(heights)+1)*spacing*np.hypot(dx,dz)
+        lookup = np.rint(7*np.sqrt(np.minimum(metres/676.,1))).astype('uint8') << (3*(i%2))
+        for row, out in zip(heights,codes):
+            here[1:-1] = row
+            linked = prior[up] == row
+            if dx:
+                linked &= (prior[1:-1] == row) | (here[up] == row)
+            steps[1:-1] = (row>0)*(1 + steps[up]*linked)
+            out |= lookup[steps[1:-1]]
+            prior, here = here, prior
+    return field
+
+
+def write_water(target, water, spacing, directional=False):
+    if type(directional) is not bool:
+        raise ValueError('directional_fetch must be a boolean')
+    fetch = lake_fetch(water, spacing) if directional else None
     for z, heights in enumerate(water):
         row = np.rint(np.maximum(0, heights.astype(float))*100)
         cuts = np.r_[0, np.flatnonzero(np.diff(row))+1, len(row)]
         for start,end in zip(cuts,cuts[1:]):
             if row[start]:
-                target.write(f'water_span {start} {z} {end-start} {int(row[start])}\n'.encode('ascii'))
+                line = f'water_span {start} {z} {end-start} {int(row[start])}'.encode('ascii')
+                if fetch is not None:
+                    line += b' fetch:' + (fetch[z,start:end]+33).tobytes()
+                target.write(line + b'\n')
 
 
 def export(folder, survey, out):
@@ -196,7 +239,7 @@ def export(folder, survey, out):
             target.write(row.tobytes()+b'\n')
         if (folder/'habitats.json').is_file():
             habitats(target, folder, cells, fields, water, half, labels, sites)
-        write_water(target, water)
+        write_water(target, water, spacing, fields is not None and settings.get('directional_fetch',False))
         if (folder/'layers.json').is_file():
             layers.eroded_tiles(target,folder,bed,water)
         corridors = [] if any((folder/name).is_file() for name in ('formations.json','strata.json')) else None

@@ -365,6 +365,12 @@ void project(){
         compressed.x=float(data>>7)/255.;
     }
     if(kind==39) surfaceDetail.xyz=tint;
+    // Spare channels on natural, unpainted ground carry the vertical
+    // distance to the wet line. Roads and mineral atlases own theirs.
+    if(kind>=20 && kind<32 && tint.g>=0. && tint.r<=1.05 && attributes.z==0.){
+        filmDetail.z=attributes.y;
+        compressed.z=0.;
+    }
     // Packed terrain carries snow/water/soil, no contact occlusion channel.
     if(material==13.5) surfaceDetail=vec4(tint,0.);
     if(kind>=20 && kind<32 && tint.g<0.){
@@ -388,6 +394,34 @@ void project(){
 
     vec3 placed=position;
     if(pageLayout==2u) placed=lattice(position.x);
+    if(kind==39 && tint.z>=0. && lakeMotion.z>=0.){
+        // Convert the label to weights before interpolation, so the border
+        // between gravel and rock cannot invent intermediate materials.
+        filmDetail.xy=vec2(tint.z==2.,tint.z==11.);
+        int i=int(lakeMotion.x);
+        float t=smoothstep(0.,1.,fract(lakeMotion.x));
+        float exposure=tint.y;
+        if(attributes.x>0.){
+            uint code=uint(attributes.x-1.);
+            // Fetch looks upwind, opposite the travelling wave.
+            int k=i+4;
+            float a=float((code>>(3*(k&7)))&7u);
+            float b=float((code>>(3*((k+1)&7)))&7u);
+            exposure=mix(a,b,t)/7.;
+        }
+        surfaceDetail.w=exposure;
+        if(attributes.y>0. && lakeMotion.z>0. && lakeMotion.w>0. && tint.x>0.){
+            vec2 delta=placed.xz-eye.xz;
+            float gain=(1.-smoothstep(400.,2304.,dot(delta,delta)))*attributes.y;
+            gain*=smoothstep(.05,1.3,tint.x)*min(1.,lakeMotion.z*exposure);
+            if(gain>0.){
+                vec2 h=mix(sin(wavePhase(placed.xz,waveAxis(i))),sin(wavePhase(placed.xz,waveAxis(i+1))),t);
+                float rise=gain*lakeMotion.w*dot(h,vec2(.72,.28));
+                placed.y+=rise;
+                surfaceDetail.x+=rise;
+            }
+        }
+    }
     if(kind<40 && (mode==0 || mode==1) && style.x<0.){
         mat3 basis=mat3(variation,velocity,extent);
         placed=centre+basis*position;
