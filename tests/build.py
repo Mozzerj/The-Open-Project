@@ -76,6 +76,7 @@ if __name__ == "__main__":
     if args.m02:
         sys.exit(0)
     run(sys.executable, "tests/test_benchmark_results.py")
+    run(sys.executable, "tests/test_crown_coverage.py")
     incident_test = build("incidents", "tests/acceptance/incidents.cpp",
                           *(("User32.lib", "Gdi32.lib") if windows else ("-l:libcairo.so.2",)))
     with tempfile.TemporaryDirectory() as scratch:

@@ -1732,21 +1732,48 @@ follow the forest preset unless the habitat supplies spruce, pine,
 birch and snag fractions totalling one. On the vegetation preset,
 clearance_m controls road setback, ground_cover_m controls grass and
 twig distance and rocks_m controls boulders and timber distance.
-The shipped example uses 2.4, 115 and 300 metres respectively.
+Meridia uses 1.45, 115 and 300 metres respectively.
 Collision and saved ground edits are independent of draw distance.
 
 The vegetation preset also accepts the following optional fields. Use the same preset links for bundled maps and mods. Changing physical relief affects the whole session. Start a fresh mission when changing a map profile.
 
 | Field | Range | Default | Purpose |
 | --- | --- | --- | --- |
-| broadleaf | `bare`, `summer`, `autumn` | `bare` | Birch appearance in the selected vegetation preset. A fixed leaf phase independent of the weather clock. |
+| broadleaf | `bare`, `summer`, `autumn` | Unset | Fix the birch leaf phase. A fixed value, including an inherited one, takes precedence over the calendar. |
+| broadleaf_calendar | 12 space-separated leaf phases | Unset | January through December in order. The loader validates every entry, even with a fixed phase. |
 | clutter_m | 0–48 | 22 | Close instance radius in metres. Zero disables it. |
 | recovery_hours | 0–720 | 24 | Time for crushed tufts to rise on the weather clock. Zero disables flattening. |
 | gravel_depth_m | 0–0.06 | 0.018 | Dry relief scale in metres |
 | mud_depth_m | 0–0.06 | 0.033 | Wet relief scale in metres |
 | snow_depth_m | 0–0.06 | 0.012 | Snow relief scale in metres |
 
-Use small depths. These offsets move texture samples and have no collision thickness. For deeper features use the physical surface. The terrain resource accepts eight square RGB8 layers of equal side length, 128, 256, 512 or 1024 texels, in the [stock layer order](../assets/README.md). Both backends derive relief and mip levels at load. Doubling a side multiplies texture memory by four. The shipped source remains 128.
+Use small depths. These offsets move texture samples and have no collision thickness. For deeper features use the physical surface. The terrain resource accepts eight square RGB8 layers of equal side length, 128, 256, 512 or 1024 texels, in the [stock layer order](../assets/README.md). The renderer derives relief and mip levels at load. Doubling a side multiplies texture memory by four. The shipped source remains 128.
+
+### Seasonal birches
+
+In Creator choose the `spruce` vegetation preset and fill in **Broadleaf
+calendar**. Leave **Fixed broadleaf phase** on **Use calendar or bare**.
+For an existing map, edit the vegetation definition linked by its
+`forest` field.
+This example uses [Meridia's calendar](../assets/maps/bothnia/vegetation/woods/definition.json)
+for green leaves in May through August and autumn colour in September
+and October.
+
+```json
+{
+  "id": "seasonal_woods",
+  "preset": "core.spruce",
+  "broadleaf_calendar": "bare bare bare bare summer summer summer summer autumn autumn bare bare"
+}
+```
+
+The mission environment's starting `calendar_month` selects the phase once
+for all views, even with `provider.weather` disabled. Advancing the clock
+keeps the selected phase until the next mission. Without a fixed phase,
+an absent calendar or missing mission date leaves the birches bare.
+To pin a local variant, derive a vegetation preset from the woods, set
+`"broadleaf": "summer"` and link the world to that variant. To use a
+calendar, start from a preset without a fixed phase, such as `core.spruce`.
 
 ## Shore and wetland settings
 

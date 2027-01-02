@@ -26,7 +26,7 @@ int main(int argc,char** argv){
         top::content::check(fs::create_directory(root),"Temporary response mod directory");
         struct Cleanup {fs::path p;~Cleanup(){std::error_code ec;fs::remove_all(p,ec);}} cleanup{root};
         auto write=[&](int seat){
-            std::ofstream(root/"package.json")<<R"({"id":"shift","version":"1","requires":{"bothnia":"18"},
+            std::ofstream(root/"package.json")<<R"({"id":"shift","version":"1","requires":{"bothnia":"19"},
               "definitions":{"play":{"preset":")"<<mission<<R"(","response.interval_s":6,"response.site.02":"",
               "response.patient_seat":)"<<seat<<"}}}";
         };

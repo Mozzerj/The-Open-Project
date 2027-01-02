@@ -33,7 +33,11 @@ static void checkSunMotion(SurfaceData& data,Player eye) {
     EffectFrame fx;
     eye.observing=true;
     RenderFrame frame{eye,{},score,true,false,0,0,{},{},0,0,fx};
-    auto place=[&] {data.vegetation(frame,16.f/9,[](int,const auto*,size_t){});};
+    auto place=[&] {
+        size_t bytes=0;
+        data.vegetation(frame,16.f/9,[&](int,const auto*,size_t n){bytes+=n;});
+        return bytes;
+    };
     for(bool indirect:{true,false}) {
         data.indirectCrowns=indirect;
         data.lastView.reset();
@@ -81,6 +85,11 @@ static void checkSunMotion(SurfaceData& data,Player eye) {
         return shadow(0);
     };
     auto first=single(east),second=single(west),primary=single(moon);
+    auto main=shadow(-1),optic=shadow(-2);
+    auto inactive=[&](int layer) {
+        return std::ranges::all_of(data.groups,[&](const auto& group){return !group.casters[layer];});
+    };
+    if(!inactive(1)) throw std::runtime_error("Moon prepared a far layer");
     if(assets().detailRange>1 && primary[treeGroups+island::tuft].empty())
         throw std::runtime_error("Missing grass shadow fixture");
     for(auto flare:{east,west}) {
@@ -97,8 +106,34 @@ static void checkSunMotion(SurfaceData& data,Player eye) {
         throw std::runtime_error("Moon moved during a flare");
     frame.lighting.nightCaster={};
     place();
-    if(data.groups[treeGroups+island::tuft].casters[1])
-        throw std::runtime_error("Stale grass casters after flare release");
+    if(!inactive(1) || shadow(0)!=first)
+        throw std::runtime_error("Stale casters after flare release");
+
+    // Identical directions can require different ranges. Compare the
+    // returning light with a fresh placement, including the scope suffix.
+    frame.lighting.moon={};
+    frame.lighting.nightCaster=east;
+    place();
+    if(data.projectionChanged || shadow(0)!=first || data.lastView->layers!=2)
+        throw std::runtime_error("Flare did not restore both ranges");
+    auto far=shadow(1);
+    frame.lighting.nightCaster={};
+    place();
+    if(!inactive(0) || !inactive(1) || !data.coverCasters.empty() || shadow(-1)!=main || shadow(-2)!=optic)
+        throw std::runtime_error("Darkness retained casters or changed colour lists");
+    frame.lighting.hour=1;
+    if(place() || data.projectionChanged) throw std::runtime_error("Dark sky invalidated stationary foliage");
+    frame.lighting.nightCaster=east;
+    place();
+    if(shadow(0)!=first || shadow(1)!=far || shadow(-1)!=main || shadow(-2)!=optic)
+        throw std::runtime_error("Stale foliage on returning flare");
+    frame.lighting=Lighting{12};
+    place();
+    auto dayNear=shadow(0),dayFar=shadow(1);
+    data.lastView.reset();
+    place();
+    if(shadow(0)!=dayNear || shadow(1)!=dayFar || shadow(-1)!=main || shadow(-2)!=optic || place())
+        throw std::runtime_error("Returning sunlight differs from fresh placement");
     data.lastCover.reset();
 }
 int main(int argc,char** argv) try {

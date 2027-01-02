@@ -1,6 +1,7 @@
 {
   "id": "woods",
   "preset": "core.spruce",
+  "broadleaf_calendar": "bare bare bare bare summer summer summer summer autumn autumn bare bare",
   "clearance_m": 1.45,
   "ground_cover_m": 115,
   "clutter_m": 24,

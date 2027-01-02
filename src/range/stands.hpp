@@ -7,6 +7,14 @@
 #include <deque>
 
 namespace top::range::island {
+// Both visibility and rendering must include crowns rooted over the cell
+// edge. Bound all cohorts, including roadside regrowth up to 0.42 scale.
+inline float maximumStandScale(const SessionAssets& config) {
+    float scale=0;
+    for(auto& h:config.habitats)
+        scale=std::max(scale,h.scale*std::max(.42f,config.maxScale*std::max({1.f,h.secondaryScale,config.youngScale})));
+    return scale*config.scale;
+}
 struct StandCell {
     // Enclose every existing colour and sun test, including scaled saplings.
     float low=1e9f,high=-1e9f,pad{};

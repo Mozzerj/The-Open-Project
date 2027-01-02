@@ -14,6 +14,35 @@ int main() try {
     auto bindings=std::make_shared<Bindings>();
     bindings->assets=config;
     BindingScope scope(bindings);
+    // Exercise both branch bands at different scales and magnifications.
+    // The complement may only introduce its cheaper immediate neighbour.
+    for(bool regional:{false,true}) for(float zoom:{1.f,4.f}) for(int level:{2,3}) {
+        float split=level==2 ? (regional ? .37f : .21f) : (regional ? .165f : .075f);
+        for(float height:{5.f,18.f}) {
+            float edge=height*zoom/(1.24f*split);
+            float previous=0;
+            for(int i=0;i<=10;++i){
+                float distance=edge*(.91f+.01f*i),fade=-1;
+                int selected=SurfaceData::treeDetail(distance*distance,height,zoom,regional,&fade);
+                if(i<9) {
+                    check(selected==level && fade>=previous && fade<=1,"Unstable foliage handoff");
+                    if(i==0) check(fade==0,"Extra work outside foliage band");
+                    if(i==5) check(fade>.4f && fade<.6f,"Missing intermediate coverage");
+                }
+                if(i==10) check(selected==level+1 && fade==0,"Foliage range extended");
+                previous=fade;
+            }
+        }
+    }
+    for(int species=0;species<4;++species){
+        auto last=treeModel(species,3);
+        check(last.size()==42 && last.front().pos.y<0,"Crown budget or root contact");
+        for(size_t i=24;i<last.size();++i){
+            auto& v=last[i];
+            check(int(v.material)==43+species && std::abs(v.colour.y*20.48f-.5f-v.pos.y)<.001f,
+                  "Last mesh must sample the card at the same height");
+        }
+    }
     SurfaceData data;
     auto trees=std::make_shared<std::vector<Tree>>();
     // The last card is centred 25.46 m past the right frustum plane.

@@ -866,7 +866,7 @@ void main(){
     if(kind==17 && surfaceDetail.w<0.){
         // Treat thin leaves as one softly lit canopy. Lighting individual
         // back faces makes alternate sides of a tuft look black.
-        n=normalize(vec3(n.x*.32,1.,n.z*.32));
+        n=normalize(vec3(groundNormal.x*.32,1.,groundNormal.z*.32));
         albedo*=.68+.54*surfaceDetail.x;
         albedo=mix(albedo,vec3(.79,.83,.82),surfaceDetail.y*.22*surfaceDetail.x);
     } else if(kind==17 && weatherMap.z>0.){
@@ -1335,18 +1335,32 @@ void main(){
             float keep=min(1.,.03125/max(1.e-6,max(length(s),length(t))));
             s*=keep;t*=keep;
         }
+        if(passCoord.z!=0.){
+            // Complementary, opaque coverage. Shared pixels survive exactly once.
+            vec2 cell=floor(gl_FragCoord.xy-passCoord.xy);
+            float rank=fract(52.982*fract(dot(cell,vec2(.06711056,.00583715))));
+            if((rank<abs(passCoord.z))!=(passCoord.z>0.)) discard;
+        }
         vec4 paint=textureGrad(treeMaps,uv,s,t);
         if(kind>=41 && paint.a<.5) discard;
         vec4 grain=textureGrad(treeMaps,uv+vec3(0,0,1),s,t);
         vec3 a=x*t.y-y*s.y,b=y*s.x-x*t.x;
         float inv=sign(s.x*t.y-s.y*t.x)*inversesqrt(max(1.e-18,max(dot(a,a),dot(b,b))));
         vec2 slope=grain.rg*2.-1.;
-        n=normalize(n+inv*(a*slope.x+b*slope.y)*.8);
+        vec3 detail=inv*(a*slope.x+b*slope.y);
+        // Thin sprays light from their parent crown on both sides. The
+        // sampled slope adds relief without turning the snow with the eye.
+        // Bare birch (45.0) and snags (46) expose wood, as does the trunk.
+        bool leaves=kind>=41 && (kind<45 || (kind==45 && compressed.x>0.));
+        if(leaves) n=normalize(terrainNormal+detail*.48);
+        else n=normalize(n+detail*.8);
         albedo=paint.rgb*colour*(surfaceDetail.w*tone);
         materialRoughness=clamp(grain.b,.52,.95);
         if(kind>=41){
-            // The outward top surface receives snow. Its underside stays dark.
-            float snow=smoothstep(.40,.76,grain.a)*(kind>=43 ? .36 : smoothstep(.16,.8,n.y));
+            // The mask already encodes exposed branch tips. Use local
+            // inclination on sprays, its mean on full rotating crowns.
+            float hold=particleInfo.x>0. ? .36 : .18+.36*normalize(terrainNormal).y;
+            float snow=smoothstep(.40,.76,grain.a)*hold;
             if(seasonal) snow*=foliageSnow>=0. ? foliageSnow : min(1.,surfaceWeather(world.xz).y);
             albedo=mix(albedo,vec3(.80,.87,.91)*surfaceDetail.w,snow);
             transmission=.27*(1.-snow);

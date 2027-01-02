@@ -49,6 +49,11 @@ static void checkBirch() {
     }
 }
 static void checkGroundCover() {
+    Mesh stems;
+    blade(stems,{5,120,4},{6,120,4},{5,120.75f,4},{1,1,1},120.f);
+    if(stems.size()!=3 || stems[0].material!=17.25f || stems[1].material!=17.25f ||
+       (stems[2].material-17.25f)*4!=.75f || stems[2].pos.y!=120.75f)
+        throw std::runtime_error("Sparse root or blade height changed");
     for(int shape=0;shape<groundForms;++shape) {
         auto mesh=clumpModel(shape);
         if(mesh.empty() || mesh.size()%3) throw std::runtime_error("Incomplete ground cover");

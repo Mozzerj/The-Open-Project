@@ -54,11 +54,11 @@ class Renderer : public FrameCommands, private SurfaceData {
     std::array<int,instanceGroups> casterStarts{};
     // Colour visibility can move the caster suffix without changing its
     // contents. Compare against the existing upload mirror before overwriting.
-    void compareCasters() {
+    void compareCasters(int active) {
         for(int i=0;i<instanceGroups;++i) {
             auto& g=groups[i];
             int start=casterStarts[i];
-            for(int layer=0;layer<2;++layer) {
+            for(int layer=0;layer<active;++layer) {
                 int old=casterCounts[i][layer],n=g.casters[layer];
                 if(old!=n || (n && !casterChanges[layer] &&
                    std::memcmp(lastPlants[i].data()+start,g.placements.data()+g.offset(layer),n*sizeof(Plant))))
@@ -658,11 +658,10 @@ class Renderer : public FrameCommands, private SurfaceData {
         }
         if(!mode) tally.mark(shadowCost.soil);
     }
-    void sunlight(const RenderFrame& f,bool rigidMoved) {
+    void sunlight(const RenderFrame& f,bool rigidMoved,int active) {
         bool shared=f.lighting.sharedShadows();
         auto maps=regions(u.eye,u.sun,shared ? u.nightCaster : Vec{});
-        std::array<Vec,2> lights{u.sun,shared ? u.nightCaster : u.sun};
-        if(f.lighting.lunarShadows() && !shared) lights[1]={};
+        std::array<Vec,2> lights{u.sun,active<2 ? Vec{} : shared ? u.nightCaster : u.sun};
         bool changed=actorCount!=f.actors.size() || (actorCount && revision!=f.actorRevision);
         if(changed) {
             actorCount=uint32_t(f.actors.size());
@@ -676,15 +675,14 @@ class Renderer : public FrameCommands, private SurfaceData {
         mark();
         // Night shading samples neither cascade until a light takes over.
         // Invalidate the remembered direction so returning light sees new poses.
-        if(u.sun.y<=0) {
+        if(!active) {
             lastSun={};
             if(shadow.layout!=read) shadow.change(cmd,read);
             mark(); mark();
             return;
         }
         std::array<bool,2> dirty{};
-        for(int i=0;i<2;++i) {
-            if(lights[i].y<=0) continue;
+        for(int i=0;i<active;++i) {
             int band=shared ? 0 : i;
             dirty[i]=changed || casterChanges[i] || sceneryChanged || lastSun[i]!=lights[i] || maps[i]!=lastMaps[i];
             // Terrain caster cutoffs use the unsnapped eye.
@@ -894,8 +892,10 @@ public:
         std::copy(weather.begin(),weather.end(),u.volumeData);
         stream(f);
         u.eye=p.renderEye();
+        u.sun=f.lighting.caster();
+        int active=shadowLayers(f.lighting,u.sun);
         casterChanges={};
-        if(lastView!=oldView || coverChanged) compareCasters();
+        if(lastView!=oldView || coverChanged) compareCasters(active);
         for(int i=0;i<instanceGroups;++i) if(!pendingPlants[i].empty()) {
             auto sent=updateRange(locations[i],lastPlants[i],pendingPlants[i]);
             auto saved=pendingPlants[i].size_bytes()-sent;
@@ -918,7 +918,6 @@ public:
         u.lunar={moon.direction.x,moon.direction.y,moon.direction.z,moon.light};
         u.phaseSun={moon.toSun.x,moon.toSun.y,moon.toSun.z,moon.disc};
         u.nightCaster=f.lighting.nightCaster;
-        u.sun=f.lighting.caster();
         u.sceneExposure=f.lighting.exposure;
         u.waves=f.lighting.waves;
         u.weatherMap=f.lighting.weatherMap;
@@ -981,7 +980,7 @@ public:
         // barrier as terrain and foliage, before any consumer is recorded.
         publishCopies();
         if(project) crowns->prepare(host,cmd,*this);
-        sunlight(f,rigidMoved);
+        sunlight(f,rigidMoved,active);
         if(u.nightCaster.y>0 || moon.light>0) u.sun=f.lighting.sunlight();
         u.daylight=f.lighting.daylight(u.sun.y);
         // Only an explicitly immutable preview may retain the opaque HDR

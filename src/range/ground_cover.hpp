@@ -146,6 +146,14 @@ inline std::vector<Clump> scatterClumps(int x,int z) {
     return result;
 }
 
+// Page vertices already have a float material. Tag living cover with
+// height above its own root so wind and burial need no new vertex stream.
+inline void blade(Mesh& mesh,Vec a,Vec b,Vec c,Vec colour,float rootY) {
+    for(auto point:{a,b,c}) {
+        float rise=std::clamp(point.y-rootY,0.f,2.99f);
+        mesh.push_back({point,colour,17.25f+rise*.25f});
+    }
+}
 inline Mesh floorDetail(int i,int j,bool grass) {
     MeshBuilder out;
     if(!grass) {
@@ -202,8 +210,8 @@ inline Mesh floorDetail(int i,int j,bool grass) {
                         base.y-=.045f;
                         side=side*(k%2 ? 1.7f : 1.12f);
                         auto tip=base+Vec{.08f,height*(.45f+.67f*rng.next())*(k%2 ? .57f:1.f),0}+d*(k%2 ? .42f:.09f);
-                        out.tri(base-side,base+side,tip,rgb(k%2 ? 0x747739:0x938045));
-                        if(k%4==0) out.tri(tip-side,tip+side,tip+Vec{.04f,.17f,0},rgb(0xb79968));
+                        blade(out.mesh,base-side,base+side,tip,rgb(k%2 ? 0x747739:0x938045),base.y);
+                        if(k%4==0) blade(out.mesh,tip-side,tip+side,tip+Vec{.04f,.17f,0},rgb(0xb79968),base.y);
                     }
                     continue;
                 }
@@ -218,8 +226,8 @@ inline Mesh floorDetail(int i,int j,bool grass) {
                     Vec d{std::cos(a),0,std::sin(a)},side{d.z*.12f,0,-d.x*.12f};
                     Vec tip=p+d*(.55f*extent)+Vec{0,extent*(.35f+.55f*rng.next()),0};
                     auto mid=(p+tip)*.5f;
-                    out.tri(p,mid-side,tip,rgb(0x434d26));
-                    out.tri(p,tip,mid+side,rgb(0x59632e));
+                    blade(out.mesh,p,mid-side,tip,rgb(0x434d26),p.y);
+                    blade(out.mesh,p,tip,mid+side,rgb(0x59632e),p.y);
                 }
                 continue;
             }
@@ -248,14 +256,13 @@ inline Mesh floorDetail(int i,int j,bool grass) {
                     float a=angle+k*2.4f;
                     Vec dir{std::sin(a),0,std::cos(a)},side{.018f*dir.z,0,-.018f*dir.x};
                     auto base=p+dir*.055f;
-                    out.tri(base-side,base+side,base+dir*(height*.54f)+Vec{0,height*(.6f+.4f*rng.next()),0},
-                            rgb(k%2 ? 0x86794a : 0x697044));
+                    blade(out.mesh,base-side,base+side,base+dir*(height*.54f)+Vec{0,height*(.6f+.4f*rng.next()),0},
+                          rgb(k%2 ? 0x86794a : 0x697044),base.y);
                 }
             }
         }
     }
-    // Receiving surfaces share the seasonal litter material. This also
-    // gives stones and timber snow caps without a second mesh or draw.
+    // Only debris and litter use the stone and timber snow response.
     for(auto& v:out.mesh) if(v.material==0) v.material=17;
     return std::move(out.mesh);
 }

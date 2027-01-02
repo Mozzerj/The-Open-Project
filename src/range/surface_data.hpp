@@ -320,20 +320,24 @@ struct SurfaceData {
     }
     // Project the tree height relative to the full viewport height. Work in
     // squared units to avoid a square root per tree. Optics change the FOV.
-    static int treeDetail(float distanceSquared,float height,float zoom,bool regional=false) {
+    static int treeDetail(float distanceSquared,float height,float zoom,bool regional=false,float* fade=nullptr) {
         float size=height*zoom/1.24f;
         float area=size*size;
+        if(fade) *fade=0;
         if(area>distanceSquared*.97f*.97f) return 0;
-        // The regional atlas already stores four directions. Switch to
-        // it before broad overlapping branches become subpixel in a stand.
-        if(regional) {
-            if(area>distanceSquared*.65f*.65f) return 1;
-            if(area>distanceSquared*.37f*.37f) return 2;
-            return area>distanceSquared*.165f*.165f ? 3 : cardLevel;
+        float nearSplit=regional ? .65f : .48f;
+        if(area>distanceSquared*nearSplit*nearSplit) return 1;
+        // In the last 8% of each branch range, allow the cheaper neighbour
+        // to take over. Neither the detailed nor the shadow range grows.
+        for(int level:{2,3}) {
+            float split=level==2 ? (regional ? .37f : .21f) : (regional ? .165f : .075f);
+            float limit=distanceSquared*split*split;
+            if(area<=limit) continue;
+            constexpr float start=.92f*.92f;
+            if(fade && limit>area*start) *fade=std::clamp((limit/area-start)/(1-start),0.f,1.f);
+            return level;
         }
-        if(area>distanceSquared*.48f*.48f) return 1;
-        if(area>distanceSquared*.21f*.21f) return 2;
-        return area>distanceSquared*.075f*.075f ? 3 : cardLevel;
+        return cardLevel;
     }
     // Keep card faces perpendicular to the line of sight. The atlas sector
     // preserves the original orientation of the model around its trunk.
@@ -359,12 +363,20 @@ struct SurfaceData {
     // .66 of the half-width follows that tilt, so 4w + 14 encloses
     // sqrt((4w)^2 + 2*11^2 + 2*.66*4w*11) for w >= 1. See crowns.comp.
     static float crownRadius(float width) {return 4*std::max(1.f,width)+14;}
+    // Placement and Vulkan use the same contiguous layers. The moon
+    // only needs the near layer. An overlapping flare borrows the other.
+    static int shadowLayers(const Lighting& sky,Vec primary) {
+        if(primary.y<=0) return 0;
+        return sky.lunarShadows() && !sky.sharedShadows() ? 1 : 2;
+    }
     struct View {
         Vec eye,forward,right,sun;
         float aspect,zoom;
         bool pip;
         float surround=1;
         Vec flare{}; // During overlap each light has its own near projection.
+        int layers=sun.y>0 ? 2 : 0;
+        int contactLayers() const {return flare.y>0 ? 2 : layers ? 1 : 0;}
         // Weapon and focus zoom keep a rectangular viewport. Only the
         // rangefinder has a circular mask, with a separate PiP surround.
         bool fullLens() const {return !pip && zoom>1;}
@@ -394,12 +406,17 @@ struct SurfaceData {
         place(View{eye,forward,right,sun,aspect,zoom,pip,surround},false);
     }
     void place(const View& view,bool shadowsOnly) {
-        const auto& [eye,forward,right,sun,aspect,zoom,pip,surround,flare]=view;
+        const auto& [eye,forward,right,sun,aspect,zoom,pip,surround,flare,layers]=view;
         // Each group stores visible poses, near and far casters, then the
         // optic copy. Only the casters face the sun. Keep both colour lists
         // and distant crown projections in place when the camera is fixed.
+        for(auto& list:shadowTrees) list.clear();
         if(shadowsOnly) {
-            for(int i=0;i<treeGroups;++i) groups[i].placements.resize(groups[i].visible);
+            for(int i=0;i<treeGroups;++i) {
+                groups[i].placements.resize(groups[i].visible);
+                groups[i].casters={};
+            }
+            if(!layers) return;
         } else {
             diagnosticCrowns=diagnosticLens=0;
             for(auto& roots:farRoots) roots.clear();
@@ -427,7 +444,6 @@ struct SurfaceData {
             if(main) g.placements.push_back(pose);
             if(lens) g.lens.push_back(pose);
         };
-        for(auto& list:shadowTrees) list.clear();
         // Shadows follow light-space coverage, never viewing direction or
         // scope magnification. Keep off-camera trees that project into a map.
         auto placeTree=[&](const Tree& t,bool colour=true,unsigned shadows=3){
@@ -449,8 +465,7 @@ struct SurfaceData {
             bool lens=colour && insideLens(bound,radius);
             if(main || lens) {
                 float jitter=config.regional ? .88f+.24f*std::abs(std::sin(t.angle*3)) : 1.f;
-                auto append=[&](float magnification,bool secondary){
-                    int level=treeDetail(range2,height*jitter,magnification,config.regional);
+                auto submit=[&](int level,bool secondary,float fade){
                     auto& g=groups[level==cardLevel ? cardStart+t.species : level*variants+variant];
                     if(config.regional && level!=cardLevel) {
                         // Cards tilt towards the observer and keep their broader test.
@@ -458,13 +473,24 @@ struct SurfaceData {
                                        Vec{g.radius,(g.high-g.low)*.5f,g.radius}*t.scale};
                         if(!box.visible(eye,forward,right,secondary ? lensSlope : tangent,secondary ? 1.f : ratio)) return;
                     }
-                    (secondary ? g.lens : g.placements).push_back(level==cardLevel ? crown(t,d) : model());
+                    Plant pose=level==cardLevel ? crown(t,d) : model();
+                    // Meshes have no tilt. Individual cards are always one
+                    // crown wide, leaving a negative width for the handoff.
+                    if(level!=cardLevel) pose.velocity.z=fade;
+                    else if(fade>0) pose.velocity.y=-fade;
+                    (secondary ? g.lens : g.placements).push_back(pose);
+                };
+                auto append=[&](float magnification,bool secondary){
+                    float fade;
+                    int level=treeDetail(range2,height*jitter,magnification,config.regional,&fade);
+                    submit(level,secondary,-fade);
+                    if(fade>0) submit(level+1,secondary,fade);
                 };
                 if(main) append(view.mainZoom(),false);
                 if(lens) append(zoom,true);
             }
             if(!shadows || r>island::nearStands*island::nearStands) return; // Zoom must not extend the sun maps.
-            for(int i=0;i<2;++i) {
+            for(int i=0;i<layers;++i) {
                 if(!(shadows & (1u<<i))) continue;
                 auto& m=maps[i];
                 if(!m.covers(center,4.5f*t.scale,11.f*t.scale)) continue;
@@ -485,9 +511,7 @@ struct SurfaceData {
         if(config.regional) {
             individual=std::min(individual,768.f);
             mainRange=std::min(mainRange,768.f);
-            for(auto& h:config.habitats)
-                scale=std::max(scale,h.scale*std::max(.42f,config.maxScale*std::max({1.f,h.secondaryScale,config.youngScale})));
-            scale*=config.scale;
+            scale=island::maximumStandScale(config);
             float pad=crownRadius(1)*scale,bottom=-island::activeMap().roadLevel-pad;
             island::nearbyStands(eye,individual,[&](int i,int j,float x,float z) {
                 constexpr float nearLimit=island::nearStands+46;
@@ -502,7 +526,7 @@ struct SurfaceData {
                 float radius=std::hypot(46+cell.pad,(cell.high-cell.low)*.5f);
                 bool colour=!shadowsOnly && inView(centre-eye,forward,right,tangent,ratio,radius+cell.pad);
                 unsigned shadows=0;
-                if(nearby) for(int k=0;k<2;++k) {
+                if(nearby) for(int k=0;k<layers;++k) {
                     if(maps[k].covers(centre,radius,radius)) shadows|=1u<<k;
                 }
                 if(colour || shadows) for(auto& tree:cell.trees) placeTree(tree,colour,shadows);
@@ -584,7 +608,7 @@ struct SurfaceData {
             g.visible=int(g.placements.size());
             g.casters={};
         }
-        for(int i=0;i<2;++i) for(auto& caster:shadowTrees[i]) {
+        for(int i=0;i<layers;++i) for(auto& caster:shadowTrees[i]) {
             auto& g=groups[caster.group];
             ++g.casters[i];
             g.placements.push_back(caster.pose);
@@ -607,19 +631,23 @@ struct SurfaceData {
     template<class Upload> void vegetation(const RenderFrame& frame,float aspect,Upload upload) {
         if(!forest) return;
         auto& p=frame.player;
-        View current{p.camera(),p.gaze(),p.earAxis(),frame.lighting.caster(),aspect,p.observing ? Player::zoom : 1.f,
+        Vec sun=frame.lighting.caster();
+        int layers=shadowLayers(frame.lighting,sun);
+        // A moving sun below the horizon cannot change a caster list.
+        View current{p.camera(),p.gaze(),p.earAxis(),layers ? sun : Vec{},aspect,p.observing ? Player::zoom : 1.f,
                      p.observing && frame.pip,p.observing && !frame.pip ? 1.f : p.viewScale(),
-                     frame.lighting.sharedShadows() ? frame.lighting.nightCaster : Vec{}};
+                     frame.lighting.sharedShadows() ? frame.lighting.nightCaster : Vec{},layers};
         auto soil=frame.marks;
         CoverState close{frame.understory,frame.coverRevision,soil,
                          soil?soil->revision:0,soil?soil->restoreEpoch:0,soil?soil->weather.step:0};
         bool trees=lastView!=current;
-        bool overlapChanged=lastView && (lastView->flare.y>0)!=(current.flare.y>0);
+        bool contactsChanged=lastView && lastView->contactLayers()!=current.contactLayers();
         projectionChanged=trees;
         if(trees && lastView) {
             auto previous=*lastView;
             previous.sun=current.sun;
             previous.flare=current.flare;
+            previous.layers=current.layers;
             projectionChanged=previous!=current;
         }
         coverChanged=lastCover!=close;
@@ -649,7 +677,7 @@ struct SurfaceData {
         }
         // Ground clumps use a fixed caster radius. Rock bounds also depend
         // on light direction, so keep refreshing them on those maps.
-        bool refreshCover=projectionChanged || coverChanged || overlapChanged || rocks;
+        bool refreshCover=projectionChanged || coverChanged || contactsChanged || rocks;
         if(refreshCover) {
             auto started=profileStart();
             for(int i=treeGroups;i<instanceGroups;++i) {
@@ -657,7 +685,7 @@ struct SurfaceData {
                 g.visible=0; g.casters={}; g.placements.clear(); g.lens.clear();
             }
             coverCasters.clear();
-            placeCover(frame,aspect);
+            placeCover(frame,aspect,current.contactLayers());
             if(rocks) placeRocks(current);
             counters.coverMs=millisecondsSince(started);
             lastCover=close;
@@ -687,7 +715,7 @@ struct SurfaceData {
             float dist2=infantry::dot(offset,offset);
             bool visible=dist2<=(range+rad)*(range+rad) &&
                          inView(offset,v.forward,v.right,.62f,v.aspect,rad);
-            bool shadow=field.shadow>0 && dist2<=(field.shadow+rad)*(field.shadow+rad);
+            bool shadow=v.layers && field.shadow>0 && dist2<=(field.shadow+rad)*(field.shadow+rad);
             if(!visible && !shadow) continue;
             for(size_t i=0;i<cell.blocks.size();) {
                 auto& b=cell.blocks[i++];
@@ -724,19 +752,19 @@ struct SurfaceData {
                     if(v.pip && optic) draw(v.zoom,true);
                 }
                 if(!shadow || dd>(field.shadow+r)*(field.shadow+r)) continue;
-                for(int j=0;j<2;++j) {
+                for(int j=0;j<v.layers;++j) {
                     if(!maps[j].covers(mid,r,r)) continue;
                     for(size_t k=first;k<i;++k) shadowTrees[j].push_back({group+int(!field.shapes[b.shape].skin[1].empty()),pose(cell.blocks[k])});
                 }
             }
         }
-        for(int j=0;j<2;++j) for(auto& c:shadowTrees[j]) {
+        for(int j=0;j<v.layers;++j) for(auto& c:shadowTrees[j]) {
             auto& g=groups[c.group];
             ++g.casters[j];
             g.placements.push_back(c.pose);
         }
     }
-    void placeCover(const RenderFrame& frame,float aspect) {
+    void placeCover(const RenderFrame& frame,float aspect,int layers) {
         if(!frame.understory || frame.understory->empty()) return;
         auto& player=frame.player;
         Vec eye=player.camera(),forward=player.gaze(),right=player.earAxis();
@@ -758,7 +786,7 @@ struct SurfaceData {
                 float radius=groups[treeGroups+plant.form].radius*plant.rotation.x;
                 bool scope=player.observing && inView(d,forward,right,.62f/Player::zoom*std::min(1.f,aspect)*(frame.pip ? .81f : 1.f),1,radius);
                 bool visible=inView(d,forward,right,.62f,aspect,radius) && (!player.observing || frame.pip || scope);
-                bool shadow=r2<64 && plant.form!=island::grit;
+                bool shadow=layers && r2<64 && plant.form!=island::grit;
                 if(!visible && !shadow) continue;
                 int form=plant.form;
                 // Switch at a constant apparent size. Keep the six main
@@ -780,7 +808,6 @@ struct SurfaceData {
                 if(shadow) coverCasters.push_back({treeGroups+form,item});
             }
         }
-        int layers=frame.lighting.sharedShadows() ? 2 : 1;
         for(int i=0;i<layers;++i) for(auto& c:coverCasters) {
             auto& g=groups[c.group];
             ++g.casters[i];

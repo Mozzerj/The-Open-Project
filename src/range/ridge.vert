@@ -48,17 +48,32 @@ layout(location=5) flat out int kind;
 
 // Decode the same sparse weather lattice used in the material pass.
 // The bed is static. Only significant loose cover raises the visible surface.
-float coverAt(ivec2 cell){
+vec2 coverAt(ivec2 cell){
     int i=cell.y*12+cell.x;
-    float v=float((int(seasonData[i/6][(i/2)%3])>>(4+12*(i%2)))&15);
-    return .01*(v+4.*max(0.,v-9.));
+    int sampleBits=int(seasonData[i/6][(i/2)%3])>>(12*(i%2));
+    float v=float((sampleBits>>4)&15);
+    return vec2(.01*(v+4.*max(0.,v-9.)),float(sampleBits&15)/15.);
 }
-float coverDepth(vec2 pos){
+vec2 coverState(vec2 pos){
     vec2 uv=clamp((pos+weatherMap.xy)*weatherMap.z+5.5,vec2(0.),vec2(10.9999));
     ivec2 c=ivec2(uv);
     vec2 f=fract(uv);
     return mix(mix(coverAt(c),coverAt(c+ivec2(1,0)),f.x),
                mix(coverAt(c+ivec2(0,1)),coverAt(c+ivec2(1,1)),f.x),f.y);
+}
+// The same root-relative deformation drives page blades and nearby clumps.
+// Contact shadows keep the resting pose. The world buffers stay immutable.
+void blade(inout vec3 point,vec2 root,float rise,float upright,float shade){
+    vec2 state=weatherMap.z>0. ? coverState(root) : vec2(0.);
+    float snow=min(1.,state.x/.09);
+    float h=clamp(rise*3.,0.,1.);
+    if(mode!=0 && h>0.){
+        float gust=.56+.44*sin(dot(root,vec2(.64,.37))-grassMotion.z);
+        point.xz+=grassMotion.xy*(gust*h*h*upright*(1.-.38*snow));
+    }
+    point.y-=rise*(.38*snow);
+    surfaceDetail=vec4(h,snow,0.,-1.);
+    colour=mix(colour*(1.-.24*state.y),vec3(.63,.52,.32)*shade,snow);
 }
 // Hash per quad, so both eyes and every refresh see the same particle.
 float randomUnit(inout uint s){
@@ -415,32 +430,32 @@ void project(){
         surfaceNormal.xz=rotation*surfaceNormal.xz;
         surfaceDetail=vec4(float(kind-51),exp2(4.-12.*fract(material)),0.,1.);
         kind=17;
+    } else if(kind==17 && material>=17.25){
+        blade(placed,position.xz,(material-17.25)*4.,1.,1.);
     } else if(kind==50){
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
         placed.xz=rotation*placed.xz;
         placed.y*=velocity.x;
         surfaceNormal.xz=rotation*surfaceNormal.xz;
         colour=tint*(.93+.13*variation.y);
-        if(material>50.25){
-            // Bend in world space. A quadratic profile pins both position
-            // and tangent at the root. Flattened and buried blades move less.
-            float snow=weatherMap.z<=0. ? 0. : foliageSnow;
-            if(snow<0.) snow=min(1.,coverDepth(centre.xz)/.09);
-            float h=clamp(position.y*3.,0.,1.);
-            float upright=velocity.x*(1.-.38*snow);
-            // The cached contact shadow represents the resting silhouette.
-            if(mode!=0){
-                float gust=.56+.44*sin(dot(centre.xz,vec2(.64,.37))-grassMotion.z);
-                placed.xz+=grassMotion.xy*(gust*h*h*upright);
-            }
-            placed.y*=1.-.38*snow;
-            surfaceDetail=vec4(h,snow,0.,-1.);
-            colour=mix(colour,vec3(.63,.52,.32)*(.95+.16*variation.y),snow);
-        }
+        if(material>50.25) blade(placed,centre.xz,placed.y,velocity.x,.95+.16*variation.y);
         placed=centre+variation.x*placed;
         kind=17;
     } else if(kind>=40){
-        surfaceDetail=vec4(tint.xy,float(kind-40)*2.,tint.z);
+        // Only colour views can be between levels. Both representations
+        // use the same whole-pixel origin, tied to the projected tree.
+        float fade=velocity.y<0. ? -velocity.y : velocity.y==0. ? velocity.z : 0.;
+        passCoord=vec3(0.,0.,fade);
+        if(fade!=0.){
+            // Anchor near the crown centre so approaching along the
+            // sight line does not drag the pattern up from the roots.
+            vec3 base=centre-eye;
+            base.y+=clamp(-base.y,4.*variation.x,9.*variation.x);
+            passCoord.xy=round(lens.xy+vec2(dot(base,rightDir),dot(base,up))*
+                (lens.y/(halfFovTan*max(.1,dot(base,forwardDir)))));
+        }
+        particleInfo=vec2(0.);
+        surfaceDetail=vec4(tint.xy,float(kind-40)*2.,abs(tint.z));
         if(kind>=43) surfaceDetail.x=(.01+.98*tint.x+velocity.x)*.25;
         colour=vec3(variation.x*.09+.91);
         mat2 rotation=mat2(variation.y,variation.z,-variation.z,variation.y);
@@ -451,14 +466,16 @@ void project(){
             float width=max(1.,velocity.y);
             // Reuse the flat pair for card constants. Interpolating a seed
             // by even one ULP can change a lane's hash when moving.
-            particleInfo=vec2(round(width),fract(centre.x*.117+centre.z*.323));
+            particleInfo=vec2(tint.z<0. ? 0. : round(width),fract(centre.x*.117+centre.z*.323));
             filmDetail.xy=vec2(tint.x,velocity.x);
             // Turn the group about its centre so a hillside viewed from
             // above does not resolve into horizontal rows. Single trees
             // still face the camera. The horizontal half extent is unchanged.
             float turn=width>1. ? (particleInfo.y-.5)*1.32 : 0.;
-            if(velocity.y>0.) placed.xz=vec2(sqrt(1.-turn*turn),turn)*(placed.x*width);
-            placed.z-=placed.y*velocity.z;
+            if(velocity.y!=0.){
+                placed.xz=vec2(sqrt(1.-turn*turn),turn)*(placed.x*width);
+                placed.z-=placed.y*velocity.z;
+            }
             if(kind==45 && material>45.){
                 // Patch colour is anchored to the trunk in all colour,
                 // shadow and magnified views. Keep the trunk foot fixed.
@@ -467,7 +484,7 @@ void project(){
                 float warmth=.5+.17*grove+.30*(particleInfo.y-.5);
                 colour*=material>45.375 ? mix(vec3(.58,.95,1.),vec3(1.22,.76,.62),warmth)
                                        : mix(vec3(.65,.78,.98),vec3(1.26,1.17,.81),warmth);
-                placed.z-=placed.y*velocity.z*.70;
+                if(velocity.y!=0.) placed.z-=placed.y*velocity.z*.70;
             }
         }
         placed.xz=rotation*placed.xz;
@@ -475,8 +492,16 @@ void project(){
         surfaceNormal.xz=rotation*surfaceNormal.xz;
     }
     terrainNormal=surfaceNormal;
+    if(kind>=41 && kind<=46){
+        // Anchor diffuse light and snow to the crown, keeping the actual
+        // plane for receiver bias. Sprays can also carry the birch atlas.
+        // A distant group represents many roots, never a single huge dome.
+        vec2 outward=kind>=43 && tint.z>=0. ? vec2(0.) :
+                     mat2(variation.y,variation.z,-variation.z,variation.y)*position.xz;
+        terrainNormal=vec3(outward.x,1.2+.05*position.y,outward.y);
+    }
     if(snowLift.z>0. && weatherMap.z>0. && kind>=20 && kind<32 && attributes.z<0. && tint.r>1.05){
-        float amount=coverDepth(placed.xz)*max(0.,1.+attributes.x);
+        float amount=coverState(placed.xz).x*max(0.,1.+attributes.x);
         placed.y+=min(amount,snowLift.y)*snowLift.z*smoothstep(snowLift.x,snowLift.y,amount);
     }
     vec3 sx=normalize(cross(vec3(0,1,0),sun));

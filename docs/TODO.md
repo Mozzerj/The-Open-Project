@@ -1,13 +1,16 @@
 # Open Project follow-ups
 
-## GR06 · Vegetation review
+## GR06 · Vegetation
 
-- [ ] Agree the [GR06 scope](architecture/GR06.md#choices-before-implementation).
-  Check tree silhouettes at mesh switches and atlas angle boundaries.
-- [ ] Track the separate streamed-forest AI visibility defect. Trunks
-  block sight but all 683 clear offset rays in the Kuusela control lost
-  the explicit-tree attenuation. Check authoritative stand queries and
-  host cost before approving changes to gameplay or denser seasonal cover.
+- [ ] Check the four-view change when orbiting bare branches and the
+  stipple during lateral motion, especially on thin twigs through optics.
+  See the [GR06 results](results/gr06.md).
+- [ ] In the normal Windows batch, check Meridia driving, rescue flight
+  and Winter Convoy at 1080p. Include native GPU cost, motion and memory.
+  Repeat live loopback with AI in streamed stands and verify saves on a
+  copy with the corresponding package versions.
+- [ ] Investigate the occasional unstable page selection at unlimited
+  view range in the headless landscape test. Retain the regression check.
 
 ## GR05 · Ground follow-up
 

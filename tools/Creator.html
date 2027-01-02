@@ -2412,6 +2412,7 @@ const types={battery:{capacity_ah:65,charge_ah:60,start_ah:.15,charge_a:8},wheel
  loaded_lph:17.568,ambient_c:15,operating_c:92,thermal_seconds:180},transmission:{input:"engine",ratio:16},
  rotor:{input:"gearbox"},seat:{x:0,y:1,z:0,role:"passenger"},door:{x:1,y:1,z:0,hx:.05,hy:.6,hz:.4},box:{x:0,y:1,z:0,hx:.5,hy:.5,hz:.5}};
 const sources={engine:"tank",transmission:"engine",rotor:"transmission",axle:"transmission",wheel:"axle"};
+const leafPhases=["bare","summer","autumn"];
 let base={},edit={},active="",bounds=[];
 const prefix=id=>id?"part."+id+".":"";
 const ids=()=>Object.keys(edit).filter(k=>k.startsWith("part.")&&k.endsWith(".type")).map(k=>k.split(".")[1]);
@@ -2426,6 +2427,10 @@ function blank(key=$("preset").value){
     for(const key of simulationStages)base["simulation."+key]??="";
   }
   if(base.kind==="world") base.map_name??="";
+  if(base.kind==="vegetation"){
+    base.broadleaf??="";
+    base.broadleaf_calendar??="";
+  }
   edit={...base}; active="";
   $("model").value=""; $("plain").checked=false;
   $("title").value=base.name||key.replaceAll("_"," ");
@@ -2457,7 +2462,15 @@ function render(){
     const label=document.createElement("label");
     label.textContent=name.replaceAll("_"," ");
     let input=document.createElement("input");
-    if(k.startsWith("simulation.")){
+    if(edit.kind==="vegetation" && k==="broadleaf"){
+      input=document.createElement("select");
+      option(input,"",base.broadleaf?"Inherit "+base.broadleaf:"Use calendar or bare");
+      for(const phase of leafPhases)option(input,phase);
+      label.textContent="Fixed broadleaf phase";
+    }else if(edit.kind==="vegetation" && k==="broadleaf_calendar"){
+      label.textContent="Broadleaf calendar · Jan to Dec";
+      input.placeholder="12 phases, separated by spaces";
+    }else if(k.startsWith("simulation.")){
       input.placeholder="Inherit, native or package.id";
       label.textContent="Simulation / "+name.slice(11);
     }else if(k.startsWith("provider.")){
@@ -2550,6 +2563,12 @@ function build(){
   const entry={preset:namespace+key,name};
   for(const [k,v] of Object.entries(edit)){
     if(typeof v==="number") assert(Number.isFinite(v),"Check "+k);
+    if(edit.kind==="vegetation" && (k==="broadleaf" || k==="broadleaf_calendar")){
+      if(!v)continue;
+      const months=k==="broadleaf_calendar"?v.trim().split(/\s+/):[v];
+      assert(months.length===(k==="broadleaf_calendar"?12:1) && months.every(m=>leafPhases.includes(m)),
+             "Use bare, summer or autumn. The calendar needs 12 phases from January to December.");
+    }
     if(k.startsWith("simulation.")){
       if(!v)continue;
       assert(v==="native"||/^[a-z0-9_-]+\.[a-z0-9_.-]+$/.test(v),"Expected native or package.id for "+k);

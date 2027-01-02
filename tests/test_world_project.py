@@ -56,6 +56,9 @@ class WorldProjects(unittest.TestCase):
         fork = self.work / "test_bothnia"
         defs = build_package.read_package(fork)["definitions"]
         self.assertEqual(defs["world"]["forest"], "test_bothnia.woods")
+        source_woods = build_package.read_package(offered["bothnia"])["definitions"]["woods"]
+        self.assertEqual(defs["woods"]["broadleaf_calendar"], source_woods["broadleaf_calendar"])
+        self.assertNotIn("broadleaf", defs["woods"])
         self.assertEqual(defs["flight"]["name"], "Test world / Rescue Flight")
         self.assertEqual(defs["training_field"]["map_name"], "Training Airfield")
         self.assertEqual((fork / "shore.png").read_bytes(), (offered["bothnia"] / "shore.png").read_bytes())

@@ -1,21 +1,80 @@
 {
-  "id":"signals", "version":"1", "requires":{"core":"1","bothnia":"18"},
-  "definitions":{
-    "signal":{"kind":"flare_launch","emitter":"core.signal","tick":300,
-      "position_x":1,"position_y":2,"position_z":-163,
-      "velocity_x":-2,"velocity_y":31,"velocity_z":6},
-    "lamp":{"kind":"flare_launch","emitter":"core.illumination","tick":900,
-      "position_x":-8,"position_y":38,"position_z":-129,
-      "velocity_x":0,"velocity_y":-1,"velocity_z":0},
-    "hot":{"kind":"flare_launch","emitter":"core.aircraft_flare","tick":1550,
-      "position_x":-30,"position_y":30,"position_z":-141,
-      "velocity_x":32,"velocity_y":-2,"velocity_z":2},
-    "pair":{"preset":"signals.hot","tick":1580,"position_x":-23,"velocity_z":-7},
-    "camp":{"kind":"air_source","medium":"fire","x":-2,"y":0.1,"z":-169,"tick":100,"duration_ticks":1},
-    "screen":{"kind":"air_source","medium":"smoke","x":-3,"y":1.4,"z":-170,"tick":600,"duration_ticks":500},
-    "mission":{"preset":"bothnia.explore","name":"Meridia night signals","hour":21,"hours_per_second":0,
-      "air.01":"signals.camp","air.02":"signals.screen",
-      "campaign_slots":false,"flare.01":"signals.signal","flare.02":"signals.lamp",
-      "flare.03":"signals.hot","flare.04":"signals.pair"}
+  "id": "signals",
+  "version": "1",
+  "requires": {
+    "core": "1",
+    "bothnia": "19"
+  },
+  "definitions": {
+    "camp": {
+      "kind": "air_source",
+      "medium": "fire",
+      "x": -2,
+      "y": 0.1,
+      "z": -169,
+      "tick": 100,
+      "duration_ticks": 1
+    },
+    "hot": {
+      "kind": "flare_launch",
+      "emitter": "core.aircraft_flare",
+      "tick": 1550,
+      "position_x": -30,
+      "position_y": 30,
+      "position_z": -141,
+      "velocity_x": 32,
+      "velocity_y": -2,
+      "velocity_z": 2
+    },
+    "lamp": {
+      "kind": "flare_launch",
+      "emitter": "core.illumination",
+      "tick": 900,
+      "position_x": -8,
+      "position_y": 38,
+      "position_z": -129,
+      "velocity_x": 0,
+      "velocity_y": -1,
+      "velocity_z": 0
+    },
+    "mission": {
+      "preset": "bothnia.explore",
+      "name": "Meridia night signals",
+      "hour": 21,
+      "hours_per_second": 0,
+      "air.01": "signals.camp",
+      "air.02": "signals.screen",
+      "campaign_slots": false,
+      "flare.01": "signals.signal",
+      "flare.02": "signals.lamp",
+      "flare.03": "signals.hot",
+      "flare.04": "signals.pair"
+    },
+    "pair": {
+      "preset": "signals.hot",
+      "tick": 1580,
+      "position_x": -23,
+      "velocity_z": -7
+    },
+    "screen": {
+      "kind": "air_source",
+      "medium": "smoke",
+      "x": -3,
+      "y": 1.4,
+      "z": -170,
+      "tick": 600,
+      "duration_ticks": 500
+    },
+    "signal": {
+      "kind": "flare_launch",
+      "emitter": "core.signal",
+      "tick": 300,
+      "position_x": 1,
+      "position_y": 2,
+      "position_z": -163,
+      "velocity_x": -2,
+      "velocity_y": 31,
+      "velocity_z": 6
+    }
   }
 }

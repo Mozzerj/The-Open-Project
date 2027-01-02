@@ -1,15 +1,18 @@
 # Development handover · 2 January 2027
 
-**[GR06 · Vegetation and foliage lighting](architecture/GR06.md)** ·
-Research only. Start from the three road captures and separate tree
-fixtures before changing density or shading. The owner decisions cover
-distance transitions, leaf selection and a separate streamed AI sight
-defect. The latter reproduces in Meridia and a renamed mod copy.
-No renderer, package, perception or saved-world changes in this review.
+**[GR06 · Vegetation and foliage lighting](results/gr06.md)** ·
+Rebuild the shaders, client, server and public assets together. Meridia
+uses bothnia 19 and the matching NightSignals example. Keep 18 saves
+with their old profile. A fixed `broadleaf` overrides the map calendar.
+Check Kuusela in June and winter. Walk the road towards and away from
+the barn, then circle a leafless birch. Distance transitions and switches
+between four baked directions are different issues. AI now queries
+physical streamed stands even when the observer is outside rendered cells.
+See the [pending hardware and network checks](TODO.md#gr06--vegetation).
 
 **[GR05 · Terrain materials and transitions](results/gr05.md)** ·
 Rebuild the client and both terrain shaders together with the regular
-build. Use bothnia 18 and the matching NightSignals example. Keep old
+build. Use bothnia 18 to reproduce the GR05 baseline. Keep old
 saves and locks with the corresponding package versions. In Creator,
 use **Connect drive** on a property building. Check the workshop and
 croft barn in Kuusela, including the inside of the bend. The other ten

@@ -1343,6 +1343,29 @@ inline void wardrobe(const Catalog& c,const Record& mission,SessionAssets& paths
         }
     }
 }
+// Select once for all views. Validate the whole calendar even when a fixed
+// preset overrides it, so a later mission date cannot reveal a bad month.
+inline Broadleaf broadleafAtStart(const Record& forest,int month) {
+    auto parse=[&](const std::string& name) {
+        if(name=="summer") return Broadleaf::summer;
+        if(name=="autumn") return Broadleaf::autumn;
+        check(name=="bare",forest.id+" broadleaf must be bare, summer or autumn, got "+name);
+        return Broadleaf::bare;
+    };
+    auto phase=Broadleaf::bare;
+    if(forest.values.contains("broadleaf_calendar")) {
+        std::istringstream months(forest.require("broadleaf_calendar"));
+        const auto error=forest.id+" broadleaf_calendar needs 12 phases from January to December";
+        std::string name;
+        for(int i=1;i<=12;++i) {
+            check(bool(months>>name),error);
+            auto value=parse(name);
+            if(i==month) phase=value;
+        }
+        check(!(months>>name),error);
+    }
+    return forest.values.contains("broadleaf")?parse(forest.get("broadleaf")):phase;
+}
 struct Mission {
     std::shared_ptr<const sim::Plan> simulation;
     std::shared_ptr<const PackageLock> lock;
@@ -1746,9 +1769,7 @@ struct Mission {
             check(paths.minScale<=paths.maxScale,forest.id+" inverted size range");
             setting(forest,"young_scale",paths.youngScale,.1,1);
             if(forest.values.contains("young_every")) paths.youngEvery=forest.integer("young_every",1,10000);
-            auto phase=forest.get("broadleaf","bare");
-            check(phase=="bare" || phase=="summer" || phase=="autumn",forest.id+" broadleaf must be bare, summer or autumn");
-            paths.broadleaf=phase=="summer" ? Broadleaf::summer : phase=="autumn" ? Broadleaf::autumn : Broadleaf::bare;
+            paths.broadleaf=broadleafAtStart(forest,paths.skyOnly?paths.skyOnly->clock.month:climate.clock.month);
             setting(forest,"canopy_m",paths.canopyRange,400,100000);
             setting(forest,"cluster_m",paths.canopyGroup,4,64);
             paths.density=float(forest.number("density",0,1));

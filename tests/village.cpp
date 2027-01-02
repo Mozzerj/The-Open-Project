@@ -8,6 +8,63 @@
 using namespace top::range;
 using top::content::check;
 
+// Compare the physical stands around Kuusela with the same roots loaded as
+// an ordinary explicit forest. The outer ring covers neighbouring crowns.
+static void standSight(const World& world,const Sight& solids) {
+    auto roots=std::make_shared<std::vector<Tree>>();
+    for(int x=-131;x<=-126;++x) for(int z=9;z<=14;++z) {
+        auto& cell=island::stand(x,z);
+        roots->insert(roots->end(),cell.trees.begin(),cell.trees.end());
+    }
+    World plain(flatTerrain);
+    plain.forest=roots;
+    ai::Perception live,control;
+    live.index(world);
+    control.index(plain);
+    Queries queries{world,solids};
+    ai::Policy policy;
+    auto compare=[&](Vec a,Vec b) {
+        float factor=control.vegetation(a,b,policy.foliage);
+        check(factor<1 && live.vegetation(a,b,policy.foliage)==factor,"Streamed foliage mismatch");
+        check(live.vegetation(b,a,policy.foliage)==control.vegetation(b,a,policy.foliage),"Reverse sight mismatch");
+    };
+    int clear=0,edge=0;
+    for(int x=-130;x<=-127;++x) for(int z=10;z<=13;++z)
+        for(auto& t:island::stand(x,z).trees) {
+            if(t.species==3 || t.scale<.6f) continue;
+            Vec a=t.root+Vec{-2,5,0}*t.scale,b=a+Vec{4,0,0}*t.scale;
+            check(live.blocked(queries,a,b),"Missing solid trunk");
+            Vec offset=Vec{0,0,.9f}*t.scale;
+            if(!live.blocked(queries,a+offset,b+offset)) {
+                compare(a+offset,b+offset);
+                if(!clear) {
+                    auto score=[&](ai::Perception& sensor) {
+                        ai::Sample observer,target;
+                        observer.eye=a+offset;
+                        observer.axis={1,0,0};
+                        target.eye=target.chest=b+offset;
+                        sensor.subjects={observer};
+                        return sensor.vision(0,target,policy,queries,{nullptr,{},observer.eye},1,1);
+                    };
+                    auto expected=score(control);
+                    check(expected>0 && score(live)==expected,"Streamed vision score mismatch");
+                }
+                ++clear;
+            }
+            check(live.vegetation(a,b,0)==1,"Disabled foliage still affects vision");
+            compare(a-Vec{6,0,8},b+Vec{6,0,8});
+            // Keep both endpoints across the boundary from the trunk.
+            float side=64*z+(a.z<64*z+32 ? -.05f : 64.05f);
+            if(std::abs(side-a.z)<1.49f*t.scale) {
+                a.z=b.z=side;
+                compare(a,b);
+                ++edge;
+            }
+        }
+    check(clear>0 && edge>0,"No clear or overhanging Kuusela sight controls");
+    std::cout<<"PASS "<<clear<<" offset rays, "<<edge<<" across a stand boundary\n";
+}
+
 int main(int argc,char** argv) try {
     auto id=argc>1?argv[1]:"bothnia.explore";
     data::Library index("assets/package.json",argc>2?argv[2]:"",true,{}, {},true);
@@ -23,6 +80,7 @@ int main(int argc,char** argv) try {
     mission.prepare(scene);
     auto& w=scene.world;
     BindingScope scope(w.definitions());
+    standSight(w,scene.collision);
     auto& map=island::activeMap();
     auto& site=map.plan.fixtures;
     check(!site.homes.empty(),"No compiled buildings");

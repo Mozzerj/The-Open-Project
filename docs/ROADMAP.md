@@ -25,7 +25,7 @@ the baseline. Each change still needs discussion before implementation.
 | [GR04](architecture/GR04.md) | Stable shadows, contact shading and indirect light. [Implementation and checks](results/gr04.md). Moving contact trial rejected. Hardware qualification remains open. |
 | [Vulkan consolidation](results/vulkan-only.md) | Use the player renderer for diagnostics, capture and regression checks. Native Windows qualification remains open. |
 | [GR05](architecture/GR05.md) | Terrain materials and transitions. [Kuusela results](results/gr05.md). Windows qualification and network recovery checks remain open. |
-| [GR06](architecture/GR06.md) | Vegetation and foliage lighting. Kuusela switch, leaf preset and AI tests recorded. Awaiting owner decisions. |
+| [GR06](architecture/GR06.md) | [Vegetation and foliage results](results/gr06.md). Kuusela transitions, seasonal leaves, streamed sight and shadow work. Windows qualification pending. |
 | GR07 | Buildings and settlement surfaces |
 | GR08 | Water, wet ground and reflections |
 | GR09 | Atmosphere, clouds and weather |

@@ -68,8 +68,26 @@ Each file in trees/ stores nine consecutive square levels from 256 to 1
 texel per side, unsigned RGBA8 without a header. The .rgba files hold
 colour and coverage. The .nrsm files pack normal X and Y, roughness and
 snow mask. Lower levels use opacity-weighted colour and adjust the
-alpha threshold coverage for cutouts. Both renderers load these levels
-directly. Keep the whole folder when copying the project.
+alpha threshold coverage for cutouts. Vulkan loads these levels directly.
+Keep the whole folder when copying the project.
+
+GR06 adjusted only existing opacity samples in the 64² and 32² levels
+of the birch and dead trunk with the public [crown coverage tool](../tools/crown_coverage.py).
+The CC0 sources and credits above remain the same. For a replacement atlas,
+run this on a copy before packaging, choosing a new output file.
+
+```sh
+python tools/crown_coverage.py source/crown2.rgba prepared/crown2.rgba
+```
+
+The tool estimates the filtered area above a 0.5 cutoff for each view.
+It leaves dense views and already sufficient coverage alone. Check the
+result from several distances before placing it alongside its original
+detail map in your package's tree resource. It never overwrites its input.
+Keep empty space around each sector to avoid neighbouring samples.
+The last solid tree level uses the same image with a real trunk at its
+foot. Keep the original proportions and the 8 m by 20.48 m card framing,
+with the ground line 0.5 m above its lower edge.
 
 ## Rigid vehicles
 

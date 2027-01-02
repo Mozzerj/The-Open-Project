@@ -3,6 +3,7 @@
 #pragma once
 #include "senses.hpp"
 #include "../../range/queries.hpp"
+#include "../../range/meridia.hpp"
 #include "../../range/contacts.hpp"
 #include "../../range/moon.hpp"
 #include "../../range/optical_path.hpp"
@@ -45,6 +46,8 @@ struct Perception {
     Stats cost;
     Grid grid,trees;
     Forest indexed;
+    Snapshot stands;
+    float standRadius{};
     std::vector<Sample> subjects;
     std::vector<int> nearby;
     std::vector<Event> events;
@@ -74,6 +77,16 @@ struct Perception {
     void index(const World& w){
         for(size_t i=0;i<subjects.size();++i)grid.add(subjects[i].chest,int(i));
         std::sort(grid.sorted.begin(),grid.sorted.end());
+        // Regional scenes keep roots in physical stands, independently of
+        // presentation. An explicit forest is always the sole source if set.
+        auto cells=w.terrain.landmarks;
+        if(w.forest && w.forest->empty() && cells && cells->stream==island::regionalSolids){
+            if(stands!=w.definitions()){
+                stands=w.definitions();
+                BindingScope scope(stands);
+                standRadius=1.5f*island::maximumStandScale(assets());
+            }
+        }else stands.reset();
         if(indexed!=w.forest){
             indexed=w.forest;trees.sorted.clear();trees.inverse=1.f/12;
             if(indexed)for(size_t i=0;i<indexed->size();++i)trees.add(indexed->at(i).root,int(i));
@@ -95,14 +108,46 @@ struct Perception {
         float n=length2(d.x,d.z);
         if(n<.01f)return 1;
         float factor=1;
-        trees.around((a+b)*.5f,std::sqrt(n)*.5f+4,[&](int i){
-            if(factor<.03f)return;
-            auto& t=indexed->at(i);
-            auto v=t.root-a;
+        auto attenuate=[&](const Tree& t,Vec v){
             float f=std::clamp((v.x*d.x+v.z*d.z)/n,0.f,1.f);
             Vec local=d*f-v;
             if(local.y>0 && local.y<12*t.scale && length2(local.x,local.z)<2.25f*t.scale*t.scale)factor*=1-reduction;
-        });
+        };
+        if(!stands){
+            trees.around((a+b)*.5f,std::sqrt(n)*.5f+4,[&](int i){
+                if(factor<.03f)return;
+                auto& tree=indexed->at(i);
+                attenuate(tree,tree.root-a);
+            });
+            return factor;
+        }
+        // Clip to successive 64 m strips on the longer axis. Include crown
+        // overhang on both axes without revisiting a cell on a diagonal.
+        BindingScope scope(stands);
+        // Cull by horizontal distance to the infinite line before doing a
+        // division per root. A 10 cm margin keeps borderline hits for the
+        // exact segment test, which alone changes the visibility factor.
+        float halfWidth=std::sqrt(n)*(standRadius+.1f);
+        Vec start=a;
+        bool alongZ=std::abs(d.z)>std::abs(d.x);
+        if(alongZ){std::swap(a.x,a.z);std::swap(b.x,b.z);}
+        if(a.x>b.x)std::swap(a,b);
+        float slope=(b.z-a.z)/(b.x-a.x),pad=standRadius;
+        for(int i=Landmarks::index(a.x-pad);i<=Landmarks::index(b.x+pad);++i){
+            float left=a.z+std::max(0.f,64*i-pad-a.x)*slope;
+            float right=b.z+std::min(0.f,64*(i+1)+pad-b.x)*slope;
+            if(left>right)std::swap(left,right);
+            for(int j=Landmarks::index(left-pad);j<=Landmarks::index(right+pad);++j){
+                auto& cell=alongZ?island::stand(j,i):island::stand(i,j);
+                if(cell.high<std::min(a.y,b.y) || cell.low>std::max(a.y,b.y))continue;
+                for(auto& t:cell.trees){
+                    Vec v=t.root-start;
+                    if(std::abs(v.x*d.z-v.z*d.x)>halfWidth)continue;
+                    attenuate(t,v);
+                    if(factor<.03f)return factor;
+                }
+            }
+        }
         return factor;
     }
     // Expensive queries follow cheap geometric tests. Use a second point

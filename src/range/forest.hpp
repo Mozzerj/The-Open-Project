@@ -36,6 +36,14 @@ struct TreeBuilder {
             quad(a+x*root,a+y*root,b+y*tip,b+x*tip,offset,offset+infantry::length(b-a)*.86f,1,40,l,r);
         }
     }
+    // Sample the corresponding height in the four-view crown. The lower
+    // trunk remains geometry so the root stays fixed on sloping ground.
+    void crown(float low,float high,float material) {
+        for(int i=0;i<3;++i) {
+            Vec w=radial(i*1.0472f)*4,a{0,low,0},b{0,high,0};
+            quad(a-w,a+w,b+w,b-w,(low+.5f)/20.48f,(high+.5f)/20.48f,1,material);
+        }
+    }
     void spruce(int lod) {
         Vec prev{0,-.32f,0};
         float radius=.34f;
@@ -76,9 +84,8 @@ struct TreeBuilder {
                     wood(start,spine(.73f),.015f*length,.004f*length,3);
                 for(int sheet=-1;sheet<=1;++sheet) {
                     if(lod==2 && sheet==1) continue;
-                    if(lod==3 && (sheet==0 || (j+ring)%4)) continue;
                     auto edge=[&](float u,float sign) {
-                        float width=length*((lod==3 ? .53f : lod==2 ? .29f : lod==1 ? .236f : .196f)+.071f*std::sin(u*3.14f));
+                        float width=length*((lod==2 ? .29f : lod==1 ? .236f : .196f)+.071f*std::sin(u*3.14f));
                         Vec sweep=sheet==0 ? side*sign :
                             side*(sheet*(.42f+.63f*sign))+Vec{0,-.74f-.96f*sign,0};
                         float twist=.27f*std::sin(angle*3+u*4+sheet);
@@ -118,10 +125,10 @@ struct TreeBuilder {
             if(lod<=1) wood(root,elbow,.062f,.033f,3);
             for(int j=-2;j<=2;++j) {
                 Vec end=elbow+axis*(r*.53f)+side*(j*r*.23f)+Vec{0,.45f+random()*.68f,0};
-                if((lod==3 && (j || i%2)) || (lod==2 && j%2)) continue;
+                if(lod==2 && j%2) continue;
                 Vec start=lod>=2 ? root : elbow;
                 if(!lod && !(j%2)) wood(elbow,(elbow+end)*.5f,.028f,.011f,3);
-                Vec width=side*(lod==3 ? 1.42f : .52f+.105f*lod);
+                Vec width=side*(.52f+.105f*lod);
                 int planes=!lod ? 3 : lod==2 ? 1 : 2;
                 for(int k=0;k<planes;++k) {
                     Vec w=k==0 ? width : width*.47f+Vec{0,k==1 ? .48f : -.48f,0};
@@ -134,25 +141,36 @@ struct TreeBuilder {
             }
         }
     }
+    // The last solid level uses the same cutout as the rotating view.
+    // Keep the foot three-dimensional, but stop it inside the crown so
+    // a dark pole never runs in front of the textured upper branches.
+    void distant(int species,float material) {
+        struct Profile { float foot,base,tip,top,low,high; };
+        constexpr Profile profiles[]={
+            {-.32f,.34f,.19f,1.8f,1.f,15.5f},  // spruce
+            {-.38f,.23f,.13f,8.4f,7.6f,19.4f}, // pine
+            {-.38f,.19f,.16f,2.2f,1.4f,13.5f}, // birch
+            {-.38f,.19f,.16f,2.2f,1.4f,8.5f},  // snag
+            {-.38f,.19f,.12f,5.f,2.f,13.5f}    // leafy birch
+        };
+        bool leafy=species==2 && material>45;
+        auto p=profiles[leafy ? 4 : species];
+        wood({0,p.foot,0},{0,p.top,0},p.base,p.tip,4);
+        if(species==2 && !leafy) for(auto& v:mesh) v.colour.z=2.65f;
+        crown(p.low,p.high,material);
+    }
     // Leaf sprays sample just the filled crown within an atlas sector. A
     // second, slanted face keeps the crown full from above. The lowest mesh
     // uses the same silhouette as the facing card it will transition to.
     void leafy(int lod,int variant,float material) {
-        if(lod==3) {
-            wood({0,-.38f,0},{0,5,0},.19f,.12f,4);
-            for(int i=0;i<3;++i) {
-                Vec w=radial(i*1.0472f)*4,high{0,13.5f,0},low{0,2.f,0};
-                quad(low-w,low+w,high+w,high-w,2.5f/20.48f,14.f/20.48f,1,material);
-            }
-            return;
-        }
         bare(lod+1,false);
         leafClusters(variant,[&](int i,Vec p,float r){
             Vec axis=radial(i*2.4f),w=radial(i*2.4f+1.571f)*(r*1.11f);
             Vec up{0,r*1.20f,0};
             float shade=.81f+p.y*.026f;
             auto spray=[&](Vec u,Vec v){
-                quad(p-u-v,p+u-v,p+u+v,p-u+v,.12f,.664f,shade,material);
+                // Negative brightness tags a local spray within the full crown atlas.
+                quad(p-u-v,p+u-v,p+u+v,p-u+v,.12f,.664f,-shade,material);
             };
             spray(w,up-axis*(.35f*r));
             if(lod<2 || !(i%2)) spray(w,axis*r+up*.24f);
@@ -200,7 +218,8 @@ inline Mesh treeModel(int species,int lod,int variant=0,Broadleaf phase=Broadlea
     float material=43.f+species+(species==2 ? .25f*int(phase) : 0.f);
     if(lod==cardLevel) {
         b.quad({-4,-.5f,0},{4,-.5f,0},{4,19.98f,0},{-4,19.98f,0},0,1,1,material);
-    } else if(species==0) b.spruce(lod);
+    } else if(lod==3) b.distant(species,material);
+    else if(species==0) b.spruce(lod);
     else if(species==1) b.pine(lod);
     else if(species==2 && phase!=Broadleaf::bare) b.leafy(lod,variant,material);
     else b.bare(lod,species==3);

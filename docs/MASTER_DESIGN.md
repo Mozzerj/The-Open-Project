@@ -683,6 +683,16 @@ geometry for shelter, independent of absolute altitude. Apply it to
 diffuse skylight alone. Never let a contact cue reveal an obscured
 actor. See the [GR04 results](results/gr04.md).
 
+**Vegetation · GR06.** Keep tree roots, trunk contacts and sight policy
+independent of the camera, leaf colour and graphical detail. Authoritative
+observers query explicit and streamed stands using the same rule. Match
+the crown and its lighting through changes of detail. Only keep a short
+overlap if it preserves concealment and is stable and affordable. Keep
+living ground cover distinct from debris. A vegetation preset may select
+a fixed leaf phase or provide a calendar evaluated at mission start.
+An explicit phase wins. Preserve existing defaults and leave live changes
+for a separate decision. Prepare casters only for active shadow layers.
+
 **Terrain transitions.** Use the surveyed road width, shoulder and
 finite ends for the visible surface and physical queries. A property may
 connect its drive to a named entrance through the public settlement tools.

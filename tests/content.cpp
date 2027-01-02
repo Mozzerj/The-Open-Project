@@ -615,9 +615,12 @@ int main() try {
                  "lamp_power":123,"lamp_inner_deg":12,"lamp_outer_deg":30,
                  "part.gearbox.ratio":9,"part.wheel0.z":2.37,"part.drive.brake_nm":9990,"part.gearbox.forward":"4 2 1",
                  "part.wheel0.drive_weight":0,"part.wheel2.steer_rad":0.1,"part.upper.angle_rad":2,"part.seat0.x":0.39},
-        "forest":{"preset":"core.spruce","density":0.32},
+        "forest":{"preset":"core.spruce","density":0.32,
+                  "broadleaf_calendar":"summer summer autumn autumn bare bare bare bare bare summer summer summer"},
+        "sky":{"preset":"core.winter","calendar_year":2028,"calendar_month":3,"calendar_day":4},
         "world":{"preset":"core.island_world","vehicle":"north.truck","forest":"north.forest","seed":15},
-        "demo":{"preset":"core.island","loadout":"north.kit","world":"north.world","hour":7},
+        "demo":{"preset":"core.island","loadout":"north.kit","world":"north.world","hour":7,
+                "environment":"north.sky","provider.weather":"disabled"},
         "yard":{"preset":"core.grid_world","part.wall.type":"box","part.wall.x":10,"part.wall.y":2,
                 "part.wall.z":20,"part.wall.hx":1,"part.wall.hy":2,"part.wall.hz":3,"part.wall.colour":675000},
         "practice":{"preset":"core.grid","world":"north.yard"}
@@ -629,7 +632,7 @@ int main() try {
         fs::create_directories(bundled);
         fs::copy_file(mod,bundled/"package.json");
         data::Library stock(base/"package.json");
-        check(stock.missions.contains("north.demo"),"Bundled mission unavailable without mods");
+        check(stock.missions.at("north.demo").paths.broadleaf==Broadleaf::autumn,"Bundled mission leaf phase");
         std::ofstream(bundled/"package.json")<<R"({"id":"north","version":"2","requires":{"core":"1"},
             "definitions":{"release":{"preset":"core.grid"}}})";
         data::Library upgraded(base/"package.json",mods,false);
@@ -639,6 +642,22 @@ int main() try {
     data::Library loaded("assets/package.json",mods);
     auto& demo=loaded.missions.at("north.demo");
     demo.install();
+    {
+        check(assets().broadleaf==Broadleaf::autumn && !demo.climate.clock.year,
+              "Disabling weather lost the mission date for modded foliage");
+        auto forest=loaded.catalog.records.at("north.forest");
+        check(data::broadleafAtStart(forest,0)==Broadleaf::bare && data::broadleafAtStart(forest,12)==Broadleaf::summer,
+              "Missing date or December leaf phase");
+        forest.values["broadleaf"]="bare";
+        check(data::broadleafAtStart(forest,3)==Broadleaf::bare,"Fixed leaf phase must override calendar");
+        auto& phases=forest.values.at("broadleaf_calendar");
+        phases+=" extra";
+        rejects([&]{data::broadleafAtStart(forest,3);});
+        phases="bare summer";
+        rejects([&]{data::broadleafAtStart(forest,3);});
+        phases="bare bare bare bare bare bare bare bare bare bare bare bad";
+        rejects([&]{data::broadleafAtStart(forest,3);});
+    }
     Truck truck(VehicleType::btr80,{});
     check(truck.fuel==99 && truck.spec().maxRpm==5100 && truck.spec().finalDrive==9 &&
           truck.spec().mounts[0].z==2.37f && truck.spec().brake==9990 && truck.spec().seats[0].x==.39f && truck.spec().hinges[0].angle==2 && assets().vehicle.empty(),"Vehicle");
