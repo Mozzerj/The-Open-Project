@@ -1,4 +1,4 @@
-// Simulation, scopes and the two renderers use the same session field, clock
+// Simulation, scopes and the renderer use the same session field, clock
 // and optical units. Weather supplies the front at the observer. No render
 // resource is needed by the authority or read back from a client.
 #pragma once

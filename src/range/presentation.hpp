@@ -1,12 +1,8 @@
 // The client and lighting tests prepare visible meshes, lighting and overlays here.
-// The chosen OpenGL or Vulkan backend draws the same frame description.
+// Vulkan consumes the same frame description for live views and captures.
 #pragma once
 #include "model_colour.hpp"
-#ifdef TOP_VULKAN
 #include "vulkan_renderer.hpp"
-#else
-#include "renderer.hpp"
-#endif
 #include "queries.hpp"
 #include "optical_path.hpp"
 #include "first_person.hpp"
@@ -108,13 +104,11 @@ class Presentation {
     Renderer* active=&primary;
     bool rotate{};
 public:
-    template<class Resolver>
-    Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh)
-        : Presentation(resolve,level,sight,mesh,BindingScope(level.definitions())) {}
+    Presentation(gpu::Device* device,const World& level,const Sight& sight,const Mesh& mesh)
+        : Presentation(device,level,sight,mesh,BindingScope(level.definitions())) {}
 private:
-    template<class Resolver>
-    Presentation(Resolver resolve,const World& level,const Sight& sight,const Mesh& mesh,BindingScope&&)
-        : world(level),geometry(sight),primary(resolve,mesh,level.forest) {
+    Presentation(gpu::Device* device,const World& level,const Sight& sight,const Mesh& mesh,BindingScope&&)
+        : world(level),geometry(sight),primary(device,mesh,level.forest) {
         if(level.terrain.streamed) {
             landscape=std::make_unique<island::Landscape>();
             // Populate this thread's existing stand cache during loading.
@@ -126,9 +120,7 @@ private:
             if(level.spawns) for(auto& v:*level.spawns)
                 extraModels.emplace_back(v.type,assets().fleet.at(extraModels.size()),&v.spec());
         }
-#ifdef TOP_VULKAN
-        if(resolve->surface) secondary=std::make_unique<Renderer>(resolve,mesh,level.forest,&primary);
-#endif
+        if(device->surface) secondary=std::make_unique<Renderer>(device,mesh,level.forest,&primary);
     }
 
 public:
@@ -189,7 +181,6 @@ public:
         auto update=[&](VehicleVisual& cache,const Truck& car,const UtilityModel& model,bool useDistantModel) {
             bool cable=cache.body.anchor>=0;
             if(!cache.update(car,useDistantModel,model.model.has_value())) return;
-#ifdef TOP_VULKAN
             // Deformed sections and cables still share the CPU actor stream.
             // A rigid-only pose change never republishes soldiers or pickups.
             rebuild=true;
@@ -199,10 +190,6 @@ public:
             cache.surfaces.clear();
             model.append(cache.deformed,car,useDistantModel,&cache.parts,&cache.surfaces);
             moved|=!cache.deformed.empty();
-#else
-            (void)cable;
-            moved=true;
-#endif
         };
         if(vehicle) {
             if(!vehicleModel || modelType!=vehicle->type) {
@@ -226,11 +213,7 @@ public:
         }
         {
             ScopeTime timer{workStats.soil};
-#ifdef TOP_VULKAN
             soilView.update(soil,eye);
-#else
-            moved|=soilView.update(soil,eye);
-#endif
         }
         if(changed || moved || gearChanged) {
             actors.resize(bodyVertices);
@@ -241,7 +224,6 @@ public:
             }
             for(std::size_t i=0;i<objects.size();++i) infantry::appendSection(actors,models[i],objects[i].frame());
             actorSurfaces.clear();
-#ifdef TOP_VULKAN
             auto append=[&](const VehicleVisual& v){
                 for(auto span:v.surfaces) {
                     span.first+=unsigned(actors.size());
@@ -251,11 +233,6 @@ public:
             };
             if(lastVehicle) append(*lastVehicle);
             for(auto& v:previousExtras) append(v);
-#else
-            if(vehicle) vehicleModel->append(actors,*vehicle,distant,nullptr,&actorSurfaces);
-            for(size_t i=0;i<extras.size();++i)
-                extraModels.at(i).append(actors,extras[i],previousExtras[i].body.distant,nullptr,&actorSurfaces);
-#endif
             // Draw a light ribbon for slack. The solver only needs the two ends.
             auto cable=[&](const Truck& car) {
                 auto& c=car.service.line;
@@ -284,9 +261,6 @@ public:
             if(vehicle) cable(*vehicle);
             for(auto& other:extras) cable(other);
             if(moved) lastObjects.assign(objects.begin(),objects.end());
-#ifndef TOP_VULKAN
-            for(auto& s:soilView.sections) actors.insert(actors.end(),s.mesh.begin(),s.mesh.end());
-#endif
             if(gearChanged) lastKit=current;
         }
         if(changed || moved || gearChanged) ++revision;
@@ -440,9 +414,7 @@ public:
         active->prompt(promptFor(view.choice,care,InteractionAnchor::soldier),
                         view.busy ? view.lockedPoint : view.point,view.choice.slide,progress);
     }
-#ifdef TOP_VULKAN
     void present(int w,int h,int x,int y) { active->present(w,h,x,y); rotate=bool(secondary); }
-#endif
     RenderStats stats(bool memory=false) const {
         auto result=active->stats(memory);
         if(landscape) {

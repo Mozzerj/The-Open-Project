@@ -12,7 +12,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
-// Minimal Cairo runtime interface for the Linux EGL presentation test.
+// Minimal Cairo runtime interface for the Linux Vulkan presentation test.
 // Neither the simulation nor the Windows client links Cairo.
 extern "C" {
 struct _cairo_surface;

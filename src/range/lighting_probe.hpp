@@ -1,14 +1,13 @@
-// windows.cpp and range_gl.cpp use this file to compare rendered surfaces under controlled lighting and camera changes.
+// windows.cpp and range_vk.cpp use this file to compare rendered surfaces under controlled lighting and camera changes.
 // It uses scene.hpp to build the selected terrain, collision geometry and initial objects.
 #pragma once
 #include "scene.hpp"
 #include "presentation.hpp"
 
 namespace top::range {
-// Same off-screen experiment on WGL and EGL, before creating the live client.
+// Run the same offscreen Vulkan check before bringing up the live client.
 // Hold geometry fixed and cross the previous 16 m shadow-origin boundary.
-template<class Resolver>
-bool lightingProbe(Resolver resolve) {
+inline bool lightingProbe(gpu::Device* device) {
     constexpr int w=640,h=360;
     bool stable=true;
     Player p;
@@ -28,7 +27,7 @@ bool lightingProbe(Resolver resolve) {
         Vec tint=material==26 ? Vec{1,1,1} : Vec{.45f,.45f,.45f};
         trial.quad({-40,0,-40},{40,0,-40},{40,0,40},{-40,0,40},tint,float(material));
         trial.box(-.9f,0,12.8f,.7f,1.2f,.55f,0x465562,true,17);
-        Presentation draw(resolve,trial.world,trial.collision,trial.mesh);
+        Presentation draw(device,trial.world,trial.collision,trial.mesh);
         p=Player{};
         p.pitch=-.42f;
         auto frame=[&](float z,float yaw) {
@@ -96,7 +95,7 @@ bool lightingProbe(Resolver resolve) {
     // individual points across the stripe in the actual range as well.
     {
         Scene grid(Scene::Layout::grid);
-        Presentation scene(resolve,grid.world,grid.collision,grid.mesh);
+        Presentation scene(device,grid.world,grid.collision,grid.mesh);
         p=Player{};
         p.feet={-50.53f,0,19.8f};
         p.pitch=-.19f;
@@ -167,7 +166,7 @@ bool lightingProbe(Resolver resolve) {
     // the vehicle geometry. The camera looks down the beam towards -Z.
     Scene lane(Scene::Empty{});
     lane.quad({-30,0,-30},{30,0,-30},{30,0,30},{-30,0,30},{.45f,.45f,.45f},16);
-    Presentation range(resolve,lane.world,lane.collision,lane.mesh);
+    Presentation range(device,lane.world,lane.collision,lane.mesh);
     Player eye;
     eye.feet={1,0,14};
     eye.pitch=-.42f;

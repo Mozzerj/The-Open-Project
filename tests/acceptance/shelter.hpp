@@ -1,4 +1,4 @@
-// range_gl.cpp checks static upload inputs before either renderer uses them.
+// range_vk.cpp checks static upload inputs before the renderer uses them.
 // Exercise the public box and home builders, including a split survey cell.
 #pragma once
 #include "../../src/range/surface_data.hpp"

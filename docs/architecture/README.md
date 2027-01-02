@@ -4,6 +4,12 @@
 
 [Current requirements](../MASTER_DESIGN.md) · [Delivery and acceptance](../ROADMAP.md) · [Planned files and existing counterparts](LAYOUT.md)
 
+## Current renderer
+
+The game, live menus and offscreen tests use [one Vulkan 1.3 renderer](../../src/range/vulkan_renderer.hpp). The dedicated server and simulation tests run without a graphics device. See the [shader build](../RIDGE.md#shader-build), [Linux graphics suite](../RIDGE.md#evidence-and-limits), [consolidation tests](../results/vulkan-only.md) and [Windows diagnostics](../WINDOWS.md#developer-diagnostics).
+
+GR01–GR04 record the measurements made before consolidation. Their OpenGL comparisons describe those revisions. Use matched Vulkan captures for new changes.
+
 ## Earlier proposal · R001
 
 Historical R001 proposal. [Master Design v2](../MASTER_DESIGN.md) governs reviewed topics, including version retention, external code editing and native code restrictions. See the [review sequence](../MASTER_DESIGN.md#review-sequence) and [Phase 12 creator review](CREATOR_REVIEW.md). See the [Phase 14 engine and game audit](AUDIT.md) for measured findings and remaining gaps.
@@ -25,7 +31,7 @@ The latest owner decisions and the master specification govern the product. Appl
 | How should material filtering and texture costs be handled? | [GR02 review](GR02.md) and [results](../results/gr02.md) |
 | How do clouds, exposure and local lights interact? | [GR03 lighting review](GR03.md) and [Kuusela results](../results/gr03.md) |
 | Why do shadows redraw and what grounds an object in shade? | [GR04 shadow and contact review](GR04.md) · [results](../results/gr04.md) |
-| What actually renders today and how reliable are the timings? | [GR01 pipeline audit](GR01.md) and [corrections](../results/gr01.md) |
+| What did the first graphics audit measure? | [GR01 pipeline audit](GR01.md) and [corrections](../results/gr01.md) |
 | How does a client join, recover a character or resume a campaign? | [Sessions, networking and saves](SESSION.md) |
 | How do base content, edited missions and mods use the same API? | [Content, tools and permissions](AUTHORING.md) |
 | Which existing code can stay, what should move and how do we prove it? | [Migration and validation](VALIDATION.md) |

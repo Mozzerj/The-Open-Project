@@ -92,7 +92,7 @@ int main(int argc,char** argv) {
                 SurfaceData render;
                 for(size_t j=0;j<pages.size();++j) {
                     auto& page=pages[j];
-                    // Both renderer backends use this preparation. The new
+                    // Vulkan uses this same preparation. The new
                     // topology must still fit the compact indexed quad path.
                     check(render.preparePage(keys[j],*page,&soil),"Lost indexed terrain format");
                     check(render.staging.size()==page->mesh.size()/6*4,"Incorrect indexed terrain count");

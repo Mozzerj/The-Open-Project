@@ -44,7 +44,7 @@ All rows are RECOMMENDED for investigation. None selects a permanent dependency.
 | Scheduling | Shared bounded jobs with deterministic merge provide one place to measure contention | Compare serial and fixed partition execution including failure and saturation. E004 |
 | Position | Integer cells and local offsets support simultaneous distant origins | Compare global doubles with local extraction under precision, seam, packet size and physics tests. E007–E008 |
 | Physics | Narrow world-query and body adapters allow replacing solver internals | Compare focused custom kernels and reviewed libraries on continuous contact, stacking, constraints, portability and retained state. E007–E009 |
-| Rendering | Owner chose Vulkan 1.3 as primary. Keep OpenGL as a comparison using the same scene and shaders | [Initial checks](../results/ridge-vulkan.md). Compare matching images, CPU submission, GPU time, memory, driver coverage and maintenance cost before claiming gains. E011–E012 |
+| Rendering | The owner selected Vulkan 1.3 for the game, live menus and offscreen checks. Keep simulation independent of the graphics device. | Use [matched Vulkan captures](../RIDGE.md#evidence-and-limits). Compare CPU submission, GPU time, memory and driver coverage on equivalent workloads before claiming gains. E011–E012 |
 | Effects | Data-driven client emitters and independent sound consumers support multiple causes | Compare current shader-specific code against matching single events, overlapping sources, load and disabled devices. E005 and E011 |
 | AI | Event wakes, scheduled decisions and a capability-aware route graph preserve individual agency | Compare exhaustive reference updates and alternative navigation backends under dynamic edits, limited information and active workloads. E003–E006 |
 | Network | Trial a reviewed datagram transport with reliable channels and replaceable messages behind a service interface | Compare independent candidates and a loopback reference for offline support, loss, reorder, queue growth, latency and platform behaviour. E005–E006 |
@@ -115,9 +115,9 @@ Record conflicts with their exact source and affected interface. Keep unresolved
   reliable delivery. Full pose samples normally use replaceable datagrams.
   Large samples use reliable delivery. O25 still needs loss, scale,
   authentication, stale input handling under congestion and prediction tests.
-- The shared shader consumes three vectors per headlight pair. Bound the
-  list at 32 to leave room for other GL uniforms and use the same list in
-  Vulkan. Test both contributions independently with fixed scene geometry.
+- The [Vulkan uniform layout](../../src/range/uniforms.glsl) retains 96
+  vectors for 32 headlight pairs, three per pair. Test both contributions
+  independently with fixed scene geometry.
 
 ## 25 December 2026 · Multiplayer gameplay
 

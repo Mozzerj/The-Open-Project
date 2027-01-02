@@ -93,7 +93,7 @@ before masking and overdraw. Shadows and other passes add separate work.
 In the unzoomed lake view 2,424 of 2,768 tree cards (87.6%) use width
 multipliers from 16/6 to 64/6. Stretching individual crowns this far can
 turn forests into horizontal strips. Check the real indirect path at the
-same poses. In clear weather, the [aerial shader](../../src/range/shaders.hpp)
+same poses. In clear weather, the [aerial shader](https://github.com/Mozzerj/The-Open-Project/blob/ed806edc449072ee4223d2c2ecb4a72ffb5c4968c2e1a139d06c1a7adc94fd99/src/range/shaders.hpp)
 gives a horizontal 3 km ray transmission of
 `exp(−3.912 × 3000 / 7200 × exp(−y / 55))`. At local elevations 0, 240
 and 520 m this retains roughly 20%, 98% and 99.99% of surface contrast.

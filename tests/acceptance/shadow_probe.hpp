@@ -1,4 +1,4 @@
-// range_gl.cpp runs these receiver checks through either offscreen backend.
+// range_vk.cpp runs these receiver checks through offscreen Vulkan.
 // One static mesh keeps the colour, contact and night controls independent
 // of streaming and animation. No readbacks are used by the player.
 #pragma once
@@ -8,8 +8,7 @@
 #include <stdexcept>
 
 namespace top::range {
-template<class Resolver>
-void shadowProbe(Resolver backend) {
+inline void shadowProbe(gpu::Device* backend) {
     constexpr int w=640,h=360;
     Scene set(Scene::Empty{});
     set.box(-12,-4,-24,8,4,.2f,0x808080);

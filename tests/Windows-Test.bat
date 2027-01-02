@@ -2,6 +2,8 @@
 rem Developer checks use a separate diagnostic executable and leave the game untouched.
 rem It locates MSVC and the SDK, then runs the checks and collects results.
 setlocal EnableExtensions DisableDelayedExpansion
+if /i "%~1"=="opengl" goto :retired
+if /i "%~2"=="opengl" goto :retired
 set "TOP_PUSHED="
 set "TOP_ROOT=%~dp0..\"
 set "TOP_SCENE=preview"
@@ -13,17 +15,14 @@ if /i "%~1"=="rescue" (
 if /i "%~1"=="benchmark" set "TOP_SCENE=benchmark"
 set "TOP_LOG=%~dp0..\Windows-Test.log"
 set "TOP_STAGE=initialising log"
-> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 38
+> "%TOP_LOG%" echo The Open Project - Windows test - Ridge 01 - launcher 39
 if errorlevel 1 goto :unwritable
 ver >> "%TOP_LOG%"
 if exist "%~dp0..\.git" git -C "%~dp0..\." rev-parse HEAD >> "%TOP_LOG%" 2>nul
 
 pushd "%TOP_ROOT%" || goto :failed
 set "TOP_PUSHED=1"
-set "TOP_TEST_API=Vulkan"
-if /i "%~1"=="opengl" set "TOP_TEST_API=opengl"
-if /i "%~2"=="opengl" set "TOP_TEST_API=opengl"
-call tools\prepare-windows.bat %TOP_TEST_API%
+call tools\prepare-windows.bat
 if errorlevel 1 goto :failed
 set "TOP_STAGE=building the 3D test"
 echo [2/5] Building and running the movement test...
@@ -35,7 +34,6 @@ set "TOP_STAGE=running the 3D test"
 build\range_test.exe >> "%TOP_LOG%" 2>&1
 if not "%errorlevel%"=="0" goto :failed
 
-:desktop
 set "TOP_STAGE=building the desktop window"
 echo [3/5] Building Ridge 01...
 >> "%TOP_LOG%" echo [3/5] Compiling src\range\windows.cpp
@@ -43,12 +41,6 @@ cl.exe %TOP_FLAGS% src\range\windows.cpp /Fobuild\Ridge.obj /Febuild\Ridge.exe U
 if not "%errorlevel%"=="0" goto :failed
 
 set "TOP_STAGE=staging and running Meridia"
-if not defined TOP_PY (
-    set "TOP_PY=py -3"
-    py -3 -c "import sys; sys.exit(sys.version_info < (3,10))" >nul 2>&1
-    if errorlevel 1 set "TOP_PY=python"
-)
-if /i "%TOP_SCENE%"=="benchmark" if /i "%TOP_RENDERER%"=="OpenGL" goto :failed
 if defined TOP_ROUTE echo [4/5] Meridia Rescue Flight 1080p. Leave the window open. Esc cancels.
 if not defined TOP_ROUTE if /i "%TOP_SCENE%"=="benchmark" echo [4/5] Meridia 1080p benchmark with optics and two drives. Leave the window open. Esc cancels.
 if /i "%TOP_SCENE%"=="preview" echo [4/5] Meridia preview. Alt+Enter switches fullscreen. F3 displays telemetry. Esc exits.
@@ -90,4 +82,9 @@ exit /b 1
 :unwritable
 echo Cannot write the log. Extract the complete project to a writable folder.
 pause
+exit /b 1
+
+:retired
+echo OpenGL support has ended. Windows diagnostics use Vulkan.
+echo Run tests\Windows-Test.bat with no arguments, benchmark or rescue.
 exit /b 1

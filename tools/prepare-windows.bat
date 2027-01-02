@@ -52,12 +52,8 @@ if /i "%~1"=="compiler" exit /b 0
 set "TOP_STAGE=creating build directory"
 if not exist "build\" mkdir "build" >> "%TOP_LOG%" 2>&1
 if not exist "build\" goto :failed
-set "TOP_RENDERER=Vulkan"
-if /i "%~1"=="opengl" set "TOP_RENDERER=OpenGL"
-echo Renderer %TOP_RENDERER%
->> "%TOP_LOG%" echo Renderer %TOP_RENDERER%
-set "TOP_GRAPHICS=OpenGL32.lib"
-if "%TOP_RENDERER%"=="OpenGL" goto :physics
+echo Renderer Vulkan
+>> "%TOP_LOG%" echo Renderer Vulkan
 set "TOP_STAGE=checking Vulkan SDK"
 if not exist "%VULKAN_SDK%\Include\vulkan\vulkan.hpp" (
     for /f "delims=" %%I in ('dir /b /ad /o-n "C:\VulkanSDK" 2^>nul') do if exist "C:\VulkanSDK\%%I\Include\vulkan\vulkan.hpp" (
@@ -81,9 +77,8 @@ set TOP_PY="%TOP_PYTHON_EXE%"
 :shaders
 %TOP_PY% tests\vulkan_shaders.py >> "%TOP_LOG%" 2>&1
 if errorlevel 1 goto :failed
-set TOP_GRAPHICS=/DTOP_VULKAN /Ibuild /I"%VULKAN_SDK%\Include" /bigobj "%VULKAN_SDK%\Lib\vulkan-1.lib"
+set TOP_GRAPHICS=/Ibuild /I"%VULKAN_SDK%\Include" /bigobj "%VULKAN_SDK%\Lib\vulkan-1.lib"
 
-:physics
 set "TOP_STAGE=vehicle physics"
 echo Preparing vehicle physics. Allow several minutes on the first build.
 call tests\build-jolt.bat >> "%TOP_LOG%" 2>&1
@@ -95,7 +90,6 @@ set "TOP_STAGE=model compiler"
 cl.exe /nologo /c /std:c++20 /EHsc /O2 /bigobj src\content\model.cpp /Fobuild\model.obj >> "%TOP_LOG%" 2>&1
 if errorlevel 1 goto :failed
 set "TOP_STAGE=navigation"
-if not defined TOP_PY set "TOP_PY=python"
 %TOP_PY% tests\build_navigation.py >> "%TOP_LOG%" 2>&1
 if errorlevel 1 goto :failed
 set "TOP_FLAGS=build\recast-1.6.0\navigation.lib build\model.obj build\mission_script.obj build\quickjs-ng-0.19.0\qjs.lib build\vehicle.obj build\jolt-5.3.0\Jolt.lib /std:c++20 /EHsc /O2 /W4"

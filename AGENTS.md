@@ -56,7 +56,7 @@ presentation controls. Target 60 FPS without recording or replay caches. Never c
 6. The baseline must work without ray tracing or expensive real-time global illumination.
 7. Bake and cache stable work wherever safe. Invalidate affected data when inputs change and measure the total cost.
 8. Preserve gameplay visibility, concealment, sensor limits and simulation accuracy across presets, views, hardware and distances.
-9. Expose graphical features through the same public data and tools for stock and mod content. Use the shared renderer for gameplay and live menus.
+9. Expose graphical features through the same public data and tools for stock and mod content. Use Vulkan for gameplay, live menus, Creator and all graphics checks. Keep the simulation and dedicated server independent of graphics devices.
 10. Verify changes in matched views and in motion. Report frame times, spikes, memory, workloads and hardware. Keep targets separate from verified results.
 
 ## GPU residency

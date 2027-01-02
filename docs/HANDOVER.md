@@ -1,4 +1,12 @@
-# Development handover · 1 January 2027
+# Development handover · 2 January 2027
+
+**[Vulkan consolidation](results/vulkan-only.md)** · Use the normal
+`Build.bat` for the player and Creator. Launcher 39 and the Linux
+[graphics checks](RIDGE.md#evidence-and-limits) share Vulkan with the
+game. The shader build now reads native GLSL. Package names and formats
+are unchanged. Historical references to the second renderer describe
+earlier revisions. Use the GR04 Vulkan views as the baseline for GR05.
+Native Windows qualification remains on the Meridia schedule.
 
 **[GR04 · Shadows and indirect light](results/gr04.md)** · Rebuild the
 player and shaders together. Fixed and streamed walls use local shelter.
@@ -6,8 +14,8 @@ The sun continues to move every tick. Static views reuse tree placement
 when light alone moves. Vulkan submits 409 draws instead of 431 on the
 first workshop frame. The moon keeps its near map when a flare appears.
 Do not ship the experimental ground footprints. They showed hidden
-actors through walls. Keep OpenGL for reference pending a separate
-decision and replacement coverage. Hardware timing remains open.
+actors through walls. The [renderer decision](results/vulkan-only.md) followed GR04.
+Hardware timing remains open.
 
 **[GR03 · Lighting and exposure](results/gr03.md)** · Rebuild the
 player and all four shader stages together. The uniform byte count

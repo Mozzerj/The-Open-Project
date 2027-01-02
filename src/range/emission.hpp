@@ -1,5 +1,5 @@
 // SessionAssets pins these compiled public emitter values. The mission clock
-// drives flare motion for headless queries and both renderers without integration.
+// drives flare motion for headless queries and the renderer without integration.
 #pragma once
 #include "impact_material.hpp"
 #include "air_profiles.hpp"

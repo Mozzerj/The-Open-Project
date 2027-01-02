@@ -10,7 +10,7 @@
 #include <shellapi.h>
 #include <memory>
 #include <optional>
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
 #include "menu_windows.hpp"
 #endif
 
@@ -46,7 +46,7 @@ struct Menu {
     std::vector<std::wstring> rows;
     int selected=0,scroll=0;
     HWND window{};
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
     // Window lifetime, independent of mission and backdrop lifetimes.
     std::unique_ptr<gpu::Device> device;
     Background background;
@@ -70,7 +70,7 @@ struct Menu {
         auto next=std::make_unique<data::Library>("assets/package.json",options.mods?"Mods":"",true,options.disabled,std::string{},true);
         MissionBrowser choices;
         choices.build(*next);
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
         background.discover(*next,device.get());
 #endif
         bind::profile.load(next->catalog,&next->issues); bind::profile.read();
@@ -111,7 +111,7 @@ struct Menu {
                   std::wstring(L"Landscape     /     ")+(options.landscape==0 ? L"Map default" :
                     Options::distances[options.landscape]==0 ? L"Unlimited" :
                     std::to_wstring(Options::distances[options.landscape]/1000)+L" km")};
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
             {
                 auto rate=[](unsigned fps){return fps?std::to_wstring(fps):std::wstring(L"Unlimited");};
                 rows.push_back(L"Game FPS    /    "+rate(options.fps));
@@ -141,7 +141,7 @@ struct Menu {
             }
             rows.push_back(L"Back"); break;
         case loading:
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
             background.hide(device.get());
 #endif
             break;
@@ -220,7 +220,7 @@ struct Menu {
         else if(page==settings) {
             if(selected+2==int(rows.size())){bind::editor(window);repaint();return;}
             if(!selected) return toggleDisplay();
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
             auto cycle=[](auto& value,const auto& set){
                 auto i=std::find(set.begin(),set.end(),value);
                 value=(i==set.end() || ++i==set.end())?set.front():*i;
@@ -275,7 +275,7 @@ struct Menu {
         auto& lines=s.details;
         if(page==home) {
             s.footer=L"Enter    Select       Esc    Exit";
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
             if(!background.prefs.live) s.footer+=L"       Live scene is off in Settings";
             else if(background.disabled) s.footer+=L"       Live scene failed. Toggle Live scene in Settings to retry.";
             else if(!background.prefs.motion) s.footer+=L"       Motion is off in Settings";
@@ -298,7 +298,7 @@ struct Menu {
             else s.footer+=L"       Esc    Back";
             if(rows.size()>visible)
                 s.footer+=L"       "+std::to_wstring(selected+1)+L" / "+std::to_wstring(rows.size());
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
             if(page==settings && selected==6) {
                 if(options.sync==Options::VSync::automatic) s.footer+=L"       Auto prefers Mailbox and falls back to FIFO.";
                 else if(options.sync==Options::VSync::off)
@@ -345,7 +345,7 @@ struct Menu {
         return {w,h,page==home,page==play || page==contentPage};
     }
     void repaint() {
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
         if(background.visible) { background.dirty=true; return; }
 #endif
         InvalidateRect(window,nullptr,FALSE);
@@ -353,7 +353,7 @@ struct Menu {
     void paint() {
         PAINTSTRUCT ps{};
         auto dc=BeginPaint(window,&ps);
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
         RECT client{}; GetClientRect(window,&client);
         if(!background.visible && client.right>0 && client.bottom>0)
             background.makeSheet(dc,client.right,client.bottom,*this);
@@ -373,7 +373,7 @@ struct Menu {
             return m.sessionEvents(w,msg,key,l);
         }
         try {
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
             if(msg==WM_ACTIVATE || msg==WM_SIZE) InvalidateRect(w,nullptr,FALSE);
 #endif
             if(msg==WM_PAINT) { m.paint(); return 0; }
@@ -485,7 +485,7 @@ struct Menu {
         }
         show(home);
         MSG msg{};
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
         for(;;) {
             DWORD timeout=INFINITE;
             try { timeout=background.pump(*this); }
@@ -511,7 +511,7 @@ struct Menu {
             DispatchMessageW(&msg);
             if(!IsWindow(window)) break;
             if(page!=loading) continue;
-#if defined(TOP_VULKAN) && defined(TOP_PLAYER)
+#ifdef TOP_PLAYER
             UpdateWindow(window);
             if(auto& live=background.scene) {
                 live->loader.request_stop();

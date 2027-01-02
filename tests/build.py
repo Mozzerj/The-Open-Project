@@ -17,8 +17,8 @@ out = root / "build"
 out.mkdir(exist_ok=True)
 
 
-def run(*args):
-    subprocess.run(args, cwd=root, check=True, timeout=120)
+def run(*args, timeout=120):
+    subprocess.run(args, cwd=root, check=True, timeout=timeout)
 
 
 def build(name, source, *libraries):
@@ -26,7 +26,7 @@ def build(name, source, *libraries):
     target = out / (name + (".exe" if windows else ""))
     libraries += (out / "recast-1.6.0" / ("navigation.lib" if windows else "libnavigation.a"),)
     libraries += (out / ("model.obj" if windows else "model.o"),)
-    if name in ("mission_browser","content","weather","track","ground","regions","participants","providers", "rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "range_gl", "range_vk", "characters", "menu_vulkan", "forest", "village", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
+    if name in ("mission_browser","content","weather","track","ground","regions","participants","providers", "rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "scenic", "range_vk", "characters", "menu_vulkan", "forest", "village", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -35,8 +35,11 @@ def build(name, source, *libraries):
         run("cl", "/nologo", "/std:c++20", "/EHsc", "/O2", "/W4", source,
             f"/Fo{out / name}.obj", f"/Fe{target}", "Psapi.lib", *libraries)
     else:
+        # Optimising the full Vulkan client can exceed two minutes on a shared host.
+        # Only extend compilation. Keep the runtime limits on the checks below.
         run(os.environ.get("CXX", "g++"), "-std=c++20", "-O2", "-Wall",
-            "-pthread", "-Wextra", "-Wpedantic", "-Werror", source, "-o", target, *libraries)
+            "-pthread", "-Wextra", "-Wpedantic", "-Werror", source, "-o", target, *libraries,
+            timeout=480 if "-lvulkan" in libraries else 120)
     return target
 
 
@@ -44,10 +47,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--regressions-only", action="store_true",
                         help="skip Ridge when the native Windows launcher already ran it")
-    parser.add_argument("--render", action="store_true",
-                        help="also run the Linux EGL offscreen graphics test")
-    parser.add_argument("--vulkan", action="store_true",
-                        help="compile SPIR-V and run the same Linux graphics checks on Vulkan 1.3")
+    parser.add_argument("--vulkan", "--render", action="store_true",
+                        help="compile SPIR-V and run the Linux Vulkan 1.3 graphics checks")
     parser.add_argument("--island", action="store_true",
                         help="stream survey cells and drive the 622 m Koivu route")
     parser.add_argument("--mobility", action="store_true",
@@ -61,6 +62,8 @@ if __name__ == "__main__":
     parser.add_argument("--m07", action="store_true", help="campaign persistence and regional snow")
     parser.add_argument("--m06", action="store_true", help="ordered spatial contacts and visibility")
     args = parser.parse_args()
+    if args.vulkan and windows:
+        parser.error("Use tests/Windows-Test.bat for the native graphics test")
     run(sys.executable, "tests/build_navigation.py")
     if windows:
         run("cl", "/nologo", "/std:c++20", "/EHsc", "/bigobj", "/O2", "/c", "src/content/model.cpp", f"/Fo{out / 'model.obj'}")
@@ -77,8 +80,6 @@ if __name__ == "__main__":
                           *(("User32.lib", "Gdi32.lib") if windows else ("-l:libcairo.so.2",)))
     with tempfile.TemporaryDirectory() as scratch:
         subprocess.run([incident_test], cwd=scratch, check=True, timeout=120)
-    if (args.render or args.vulkan) and windows:
-        parser.error("Use Windows-Test.bat for the native graphics test")
     regressions_only = args.regressions_only
     if not regressions_only:
         if windows:
@@ -185,30 +186,26 @@ if __name__ == "__main__":
     if windows and not regressions_only:
         sdk = Path(os.environ["VULKAN_SDK"])
         run(sys.executable, "tests/vulkan_shaders.py")
-        build("Ridge", "src/range/windows.cpp", "/DTOP_VULKAN", "/bigobj", "/Ibuild",
+        build("Ridge", "src/range/windows.cpp", "/bigobj", "/Ibuild",
               f"/I{sdk / 'Include'}", sdk / "Lib/vulkan-1.lib", "User32.lib", "Gdi32.lib", "XAudio2.lib", "Ole32.lib", "Shell32.lib")
-    if args.render:
-        gl = build("range_gl", "tests/range_gl.cpp", "-l:libEGL.so.1", "-l:libcairo.so.2")
-        subprocess.run([gl, out / "ridge.ppm"], cwd=root, check=True, timeout=240,
-                       env={**os.environ, "EGL_PLATFORM": "surfaceless"})
     if args.vulkan:
         run(build("menu_layout","tests/acceptance/menu_layout.cpp"))
         run(sys.executable, "tests/vulkan_shaders.py")
-        vk = build("range_vk", "tests/range_gl.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
+        graphics = ("-Ibuild", "-lvulkan", "-l:libcairo.so.2")
+        scenic = build("scenic", "tests/scenic.cpp", *graphics)
+        vk = build("range_vk", "tests/range_vk.cpp", *graphics)
         subprocess.run([vk, out / "ridge-vk.ppm"], cwd=root, check=True, timeout=480)
-        run(build("characters", "tests/characters.cpp", "-DTOP_VULKAN", "-Ibuild", "-lvulkan", "-l:libcairo.so.2"))
+        run(build("characters", "tests/characters.cpp", *graphics))
         # Exercise the Windows SDK empty near and far macros on the Linux Vulkan build.
-        menu = build("menu_vulkan", "tests/menu_vulkan.cpp", "-DTOP_VULKAN", "-Dnear=", "-Dfar=", "-Ibuild", "-lvulkan", "-l:libcairo.so.2")
+        menu = build("menu_vulkan", "tests/menu_vulkan.cpp", "-Dnear=", "-Dfar=", *graphics)
         subprocess.run([menu], cwd=root, check=True, timeout=180)
         if args.island:
-            sweep = build("landscape_vk", "tests/landscape.cpp", "-DTOP_VULKAN", "-Ibuild",
-                          "-lvulkan", "-l:libcairo.so.2")
+            sweep = build("landscape_vk", "tests/landscape.cpp", "-DTOP_LANDSCAPE_GPU", *graphics)
             subprocess.run([sweep], cwd=root, check=True, timeout=480)
             # Cover the shipped regional tree path as well as the source survey.
             sys.path.insert(0, str(root / "tools"))
             from package_game import stage_assets
-            trees = build("forest", "tests/forest.cpp", "-DTOP_VULKAN", "-Ibuild",
-                          "-lvulkan", "-l:libcairo.so.2")
+            trees = build("forest", "tests/forest.cpp", *graphics)
             convoy = build("live_convoy", "tests/live_convoy.cpp")
             village = build("village", "tests/village.cpp")
             seams = build("terrain_seams", "tests/terrain_seams.cpp")
@@ -217,6 +214,11 @@ if __name__ == "__main__":
                 manifest = Path(tmp).relative_to(root) / "assets/package.json"
                 subprocess.run([convoy], cwd=tmp, check=True, timeout=120)
                 subprocess.run([village], cwd=tmp, check=True, timeout=120)
+                # Check the capture tool with an installed mission and no extra packages.
+                mods = Path(tmp) / "Mods"
+                mods.mkdir(exist_ok=True)
+                run(scenic, manifest, mods, "bothnia.explore", Path(tmp) / "yard.ppm", "640",
+                    "-8199", "-41.12", "820", "-2.72", "-0.075", "1")
                 run(seams, manifest)
                 subprocess.run([trees, manifest, out / "forest-"], cwd=root, check=True, timeout=480)
     print("PASS additional tests" if regressions_only else "PASS automated suite", flush=True)

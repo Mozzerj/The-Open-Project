@@ -1,4 +1,4 @@
-// Landscape workers append static detail to each patch for both renderers.
+// Landscape workers append static detail to each patch.
 // Shapes supplies shared primitives. Landmarks owns positions and solid bounds,
 // so switching to a distant silhouette never changes physical obstacles.
 #pragma once

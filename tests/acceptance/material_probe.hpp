@@ -1,4 +1,4 @@
-// range_gl.cpp uses this to check the shared GL and Vulkan material path.
+// range_vk.cpp checks the Vulkan material path used by the player.
 // Send a tiny compiled model through real vertex packing, skinning and shading.
 // The lower panels use the same actor coordinate stream as cloth and paint.
 #pragma once
@@ -24,8 +24,7 @@ inline void checkModelLevels(ModelPixels pixels) {
     };
     check(1,1);check(1,17);check(23,1);check(3,5);check(512,342);check(512,768);
 }
-template<class Resolver>
-void materialProbe(Resolver backend) {
+inline void materialProbe(gpu::Device* backend) {
     constexpr int width=256,height=128;
     Player eye;
     eye.pitch=0;
@@ -140,13 +139,11 @@ void materialProbe(Resolver backend) {
     std::cout<<"Model linear factor swatch "<<r<<" "<<g<<" "<<b<<std::endl;
     if(r<124 || r>136 || g<40 || g>58 || b<163 || b>178)
         throw std::runtime_error("Incorrect linear glTF factors");
-#ifdef TOP_VULKAN
     // Both slots must bind the same immutable images and sampler identities.
     auto before=workStats.deviceCopies;
     Renderer other(backend,Mesh{},{},&draw);
     if(workStats.deviceCopies!=before || render(other)!=image)
         throw std::runtime_error("Shared slot copied textures or changed output");
-#endif
     eye.feet.x+=.003f;
     auto next=render(draw);
     int change=0;

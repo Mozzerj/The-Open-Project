@@ -1,4 +1,4 @@
-// Both renderers decode opaque UV0 base colour once during model upload.
+// Vulkan decodes opaque UV0 base colour once during model upload.
 // Platform codecs are already shipped for UI artwork. Never load a URI here.
 #pragma once
 #include "model_colour.hpp"

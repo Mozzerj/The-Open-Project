@@ -92,7 +92,7 @@ collision, gameplay visibility or simulation state for rendering speed.
 19. Restrict shadow invalidation to affected casters and regions.
 20. Group compatible geometry and bindings by pass and material.
 21. Benchmark Vulkan indirect drawing and keep it only if beneficial.
-22. Check Vulkan, OpenGL and equivalent official and mod packages.
+22. Compare matching Vulkan views from equivalent official and mod packages.
 23. Run memory, visual and performance regressions.
 24. Compare identical routes and document remaining bottlenecks.
 

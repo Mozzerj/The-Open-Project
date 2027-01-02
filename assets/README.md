@@ -35,7 +35,8 @@ Eight existing Poly Haven colour textures under [CC0 1.0](https://creativecommon
 Source WebP copies from [The Lost Storm's asset manifest](https://github.com/marginsystems/the-lost-storm/blob/344d1d54b6f72f489133e92c0fb0547597df1bb8/ASSETS.md)
 at public/textures/half. Only the maps listed below are included.
 terrain.rgb contains these maps resized to 128 × 128, concatenated in
-layer order, unsigned RGB8, with no header. OpenGL builds the mip levels.
+layer order, unsigned RGB8, with no header. The Vulkan renderer generates
+the mip levels when it uploads the texture array.
 
 | Layer | Source | Poly Haven | Artist |
 |---|---|---|---|

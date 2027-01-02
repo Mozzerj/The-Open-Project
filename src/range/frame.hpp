@@ -1,5 +1,5 @@
 // particles.hpp and smoke.hpp use this file to describe a rendered frame independently of the graphics backend.
-// Mesh references and SoilView spans let both renderers borrow geometry without copying it.
+// Mesh references and SoilView spans let the renderer borrow geometry without copying it.
 #pragma once
 #include "player.hpp"
 #include "../content/model.hpp"
@@ -22,8 +22,7 @@ struct ParticleSprite {
     Vec style;  // material, age in seconds, soft depth flag
     bool operator==(const ParticleSprite&) const = default;
 };
-// Keep fragment uniforms within the GL 3.3 minimum alongside target hits.
-// Reserve three vectors per pair in the same order in both graphics backends.
+// Reserve three lampData vectors per pair in uniforms.glsl.
 struct Headlamps {
     static constexpr int capacity=32;
     std::array<std::array<float,4>,3*capacity> vectors{};
@@ -329,8 +328,7 @@ struct RenderFrame {
     Atmosphere atmosphereView() const {
         return atmosphere(lighting.front,animationTick+(marks?marks->environmentTicks:0));
     }
-    // The same packed values feed the GL and Vulkan uniform paths. The
-    // range is a mission property, independent of view distance or zoom.
+    // The range is a mission property, independent of view distance or zoom.
     std::array<std::array<float,4>,4> volumeUniforms() const {
         auto w=atmosphereView();
         if(!w.enabled()) return {};

@@ -1,6 +1,5 @@
-// The graphics suite uses this to verify both rendering backends.
-// It renders controlled scenes and checks pixels and geometry with the chosen backend.
-// Linux offscreen test shared by Vulkan and OpenGL. No display server required.
+// Offscreen Vulkan acceptance checks use the player renderer to compare
+// real pixels and geometry. Only the optional presentation checks need a surface.
 #include "../src/range/client.hpp"
 #include "../src/range/lighting_probe.hpp"
 #include <fstream>
@@ -10,52 +9,27 @@
 #include "acceptance/rigid_panel.hpp"
 #include "acceptance/shadow_probe.hpp"
 #include "acceptance/shelter.hpp"
-#ifndef TOP_VULKAN
-extern "C" {
-void* eglGetDisplay(void*);
-unsigned eglInitialize(void*,int*,int*);
-unsigned eglBindAPI(unsigned);
-unsigned eglChooseConfig(void*,const int*,void**,int,int*);
-void* eglCreatePbufferSurface(void*,void*,const int*);
-void* eglCreateContext(void*,void*,void*,const int*);
-unsigned eglMakeCurrent(void*,void*,void*,void*);
-void (*eglGetProcAddress(const char*))();
-unsigned eglDestroyContext(void*,void*);
-unsigned eglDestroySurface(void*,void*);
-unsigned eglTerminate(void*);
-}
-#endif
 #define CHECK(e) do { if (!(e)) throw std::runtime_error(#e); } while(false)
 using namespace top::range;
-#ifndef TOP_VULKAN
-// Fail after the buffers and textures have been allocated. A second
-// renderer must be able to use the same context after unwinding.
-void checkFailedBake() {
-    using Proc=decltype(eglGetProcAddress(""));
-    static int releases=0;
-    auto resolve=[](std::string_view name) -> Proc {
-        if(name=="glCheckFramebufferStatus")
-            return reinterpret_cast<Proc>(+[](UInt){return 0u;});
-        if(name=="glDeleteProgram")
-            return reinterpret_cast<Proc>(+[](UInt id) {
-                reinterpret_cast<void(*)(UInt)>(eglGetProcAddress("glDeleteProgram"))(id);
-                ++releases;
-            });
-        return eglGetProcAddress(name.data());
-    };
+// Exercise failure after real descriptor, uniform and graphics pipeline
+// allocations. Never pass bad SPIR-V to the driver or alter installed files.
+static void checkFailedBake(gpu::Device& device) {
+    bool rejected=false;
     try {
-        Renderer failed(resolve,Mesh{});
-    } catch(const std::runtime_error& error) {
-        CHECK(std::string_view(error.what())=="Shadow framebuffer incomplete");
-        CHECK(releases==1);
-        return;
+        gpu::Pipelines pipelines(device);
+        CHECK(pipelines.pipeline(gpu::Pass::shadow));
+        pipelines.shader("");
+    } catch(const std::runtime_error& e) {
+        CHECK(std::string_view(e.what())=="Missing or invalid shader ");
+        rejected=true;
     }
-    throw std::runtime_error("Expected framebuffer failure");
+    CHECK(rejected);
+    gpu::Pipelines retry(device);
+    CHECK(retry.pipeline(gpu::Pass::shadow));
+    std::cout<<"PASS Vulkan pipeline recovery after shader load failure"<<std::endl;
 }
-#endif
 int main(int argc,char** argv) try {
     constexpr int w=1280,h=720;
-#ifdef TOP_VULKAN
     bool canPresent=false;
     for(const auto& ext:vk::enumerateInstanceExtensionProperties())
         canPresent|=std::string_view(ext.extensionName.data())==VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME;
@@ -86,23 +60,8 @@ int main(int argc,char** argv) try {
         std::cout<<"PASS Vulkan headless present, resize and scaled 1080p"<<std::endl;
     } else std::cout<<"SKIP VK_EXT_headless_surface unavailable"<<std::endl;
     gpu::Device device;
+    checkFailedBake(device);
     auto backend=&device;
-#else
-    constexpr int end=0x3038;
-    void* d=eglGetDisplay(nullptr);
-    CHECK(d && eglInitialize(d,nullptr,nullptr));
-    CHECK(eglBindAPI(0x30A2));
-    int config[]{0x3033,1,0x3040,8,0x3024,8,0x3023,8,0x3022,8,0x3025,24,end};
-    int count=0;
-    void* cfg=nullptr;
-    CHECK(eglChooseConfig(d,config,&cfg,1,&count) && count);
-    int dims[]{0x3057,w,0x3056,h,end};
-    auto surface=eglCreatePbufferSurface(d,cfg,dims);
-    auto context=eglCreateContext(d,cfg,nullptr,nullptr);
-    CHECK(context && surface && eglMakeCurrent(d,surface,surface,context));
-    checkFailedBake();
-    auto backend=eglGetProcAddress;
-#endif
     CHECK(lightingProbe(backend));
     materialProbe(backend);
     rigidPanelProbe(backend);
@@ -231,7 +190,6 @@ int main(int argc,char** argv) try {
         CHECK(sample(false,false)!=off);
         fx.particles.clear();
         std::cout<<"PASS fixed exposure, moving front, lamp isolation and debris"<<std::endl;
-#ifdef TOP_VULKAN
         // Hold terrain and casters fixed to isolate each cache. The camera
         // moves far enough to change only the near sun projection.
         RenderFrame test{observer,{},score,false,false,0,-1,{},{},1,0,fx,{0}};
@@ -301,7 +259,6 @@ int main(int argc,char** argv) try {
         render();
         CHECK(!workStats.rigidBytes && workStats.shadowLayers==2);
         std::cout<<"PASS independent cascades and partial rigid transfers"<<std::endl;
-#endif
         std::cout<<"PASS two independent headlight pairs "<<leftGain<<" / "<<rightGain<<std::endl;
     }
     {
@@ -444,7 +401,6 @@ int main(int argc,char** argv) try {
         auto generation=detail.generation;
         CHECK(!detail.update(&edited,contact) && detail.generation==generation);
         auto startView=sample(16.5f);
-#ifdef TOP_VULKAN
         workStats={};
         CHECK(sample(16.5f)==startView && !workStats.sections && !workStats.soilBytes);
         demo.draw(sim.player(),640,360,false,{}, {},false,{},false,{},nullptr,nullptr,{},
@@ -452,7 +408,6 @@ int main(int argc,char** argv) try {
         (void)demo.capture(640,360);
         CHECK(workStats.sections==edited.changed.size() && workStats.soilBytes>0);
         CHECK(sample(16.5f)==startView);
-#endif
         auto stats=demo.stats(true);
         CHECK(stats.calls>0 && stats.triangles>0 && stats.trees>0);
         Meter meter;
@@ -1447,11 +1402,5 @@ int main(int argc,char** argv) try {
         covered.draw({},w,h,false,{}, {},false,{},false,blast.view());
         CHECK(opaque==covered.capture(w,h));
     }
-#ifndef TOP_VULKAN
-    eglMakeCurrent(d,nullptr,nullptr,nullptr);
-    eglDestroyContext(d,context);
-    eglDestroySurface(d,surface);
-    eglTerminate(d);
-#endif
     std::cout<<"PASS shader, depth pass, optics, camera turn and repeat frame\n";
 } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }

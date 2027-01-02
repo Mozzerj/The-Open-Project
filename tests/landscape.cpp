@@ -5,7 +5,7 @@
 #include "../src/range/forest.hpp"
 #include <iostream>
 #include "../src/peak_memory.hpp"
-#ifdef TOP_VULKAN
+#ifdef TOP_LANDSCAPE_GPU
 #include "../src/range/vulkan_renderer.hpp"
 #include "../src/range/content.hpp"
 #endif
@@ -98,7 +98,7 @@ int main() {
                 throw std::runtime_error("Interior ground cover moved");
         }
     }
-#ifdef TOP_VULKAN
+#ifdef TOP_LANDSCAPE_GPU
     // Isolated static geometry pass. Settle the hierarchy before uploading,
     // then read back the same view twice to verify its resident buffers.
     data::Library library;
@@ -193,7 +193,7 @@ int main() {
                 for(auto& entry:pages) triangles+=entry.second->mesh.size()/3;
                 std::cout<<"distance="<<distance<<" patches="<<count<<" triangles="<<triangles
                          <<" cold_s="<<elapsed<<std::endl;
-#ifdef TOP_VULKAN
+#ifdef TOP_LANDSCAPE_GPU
                 Player observer;
                 observer.feet=eye;
                 observer.eye=0;

@@ -1,10 +1,6 @@
-// The GL and Vulkan fragment programs append this after smoke_shader.hpp.
-// All distances are in metres. Premultiplied in-scattering and opacity
-// compose over opaque HDR before the local plume and sprite passes.
-#pragma once
-namespace top::range {
-constexpr auto volume_source=R"GLSL(
-uniform sampler3D medium;
+// ridge.frag combines in-scattering and opacity with opaque HDR before
+// local plumes and sprites. Atmosphere distances are in metres.
+layout(binding=5) uniform sampler3D medium;
 vec3 airRay(vec2 pixel){
     vec2 p=(pixel-lens.xy)*(halfFovTan/lens.y);
     return forwardDir+rightDir*p.x+cross(rightDir,forwardDir)*p.y;
@@ -27,8 +23,8 @@ float cellShadow(vec3 point,int layer){
     vec3 coord=projectSun(point,layer);
     return mix(texture(shadowMap,vec4(coord.xy,float(layer),coord.z-.00004)),1.,border(coord));
 }
-// A small camera-aligned 3D grid, packed in twelve vertical strips for
-// GL 3.3. Local lights and near shadow tests are paid once per cell.
+// A small camera-aligned 3D grid, packed in twelve vertical strips.
+// Local lights and near shadow tests are paid once per cell.
 vec4 fogCell(){
     vec2 cells=ceil(lens.xy/12.);
     float layer=floor(gl_FragCoord.y/cells.y);
@@ -197,6 +193,4 @@ vec4 volumePass(){
     }
     if(sum>0.) return total/sum;
     return weatherRay(gl_FragCoord.xy,z);
-}
-)GLSL";
 }

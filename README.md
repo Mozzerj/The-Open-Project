@@ -77,8 +77,9 @@ See [campaign compatibility](docs/PACKAGES.md#campaign-slots) and
 
 The Windows diagnostic preview opens Meridia. The older grid
 walkthrough below documents development fixtures and historical screenshots.
-The simulation runs at 100 Hz independently of rendering. Windows uses
-Vulkan 1.3 by default. OpenGL 3.3 remains available for comparison.
+The simulation runs at 100 Hz independently of rendering. The game, live
+menus and graphics tests use one Vulkan 1.3 renderer. The dedicated
+server runs without a graphics device.
 
 Double-click **Build.bat** from the repository root. [Automatic setup](docs/WINDOWS.md)
 reuses installed tools and downloads missing dependencies, including standalone
@@ -283,11 +284,10 @@ Update the complete project and open **tests/Windows-Test.bat**. You
 need Visual Studio 2022+ or Build Tools with Desktop development with C++,
 a Windows SDK, a Vulkan 1.3 driver, the [x64 Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows)
 and Python 3.10+ for asset staging and shader compilation. Open a new terminal after installation.
-For the OpenGL reference use `.\tests\Windows-Test.bat opengl` without the Vulkan SDK.
-See [Windows setup](docs/WINDOWS.md) and [renderer checks](docs/results/ridge-vulkan.md).
+See [Windows setup and benchmark commands](docs/WINDOWS.md#developer-diagnostics).
 
-Both diagnostics use the packaged Meridia mission.
-Vulkan starts in borderless 1080p. **Alt+Enter** switches window modes,
+The preview and both benchmarks use the packaged Meridia map.
+The preview starts in borderless 1080p. **Alt+Enter** switches window modes,
 **F3** toggles timing and memory readings. On the BTR use **Space** at a
 side door, lower the step, climb in and walk forward to the driver's seat.
 See [vehicle assets](assets/README.md#rigid-vehicles) for rebuilding the model.
@@ -392,10 +392,15 @@ py -3 tests\build.py
 py -3 tests\measure.py build\probe.exe build\run-001.csv
 ```
 
-The first command runs seven C++20 tests, including the earlier top-down
-yard regression. Windows also builds the native Ridge window. On Linux,
-add `--render` to `python3 tests/build.py` for the optional offscreen EGL
-test. It uses libEGL.so.1 and libcairo.so.2. The standard suite has no graphics dependency.
+The first command runs the C++20 regressions, including the earlier top-down
+yard test. Windows also builds the native Ridge window. The standard Linux
+suite uses Cairo for UI checks and needs no Vulkan installation.
+
+For [offscreen graphics checks](docs/RIDGE.md#evidence-and-limits) on Linux,
+run `python3 tests/build.py --vulkan` (`--render` is an alias). Install Vulkan
+headers, the loader, a Vulkan 1.3 driver with dynamic rendering, glslang
+and Cairo. This suite also builds `build/scenic` for mission captures.
+
 Python is only used for tooling. The expected negative test prints a work
 mismatch at tick 3001. Measurement is optional and requires a new output
 filename each time. It alternates steady and stalled runs and rejects missing

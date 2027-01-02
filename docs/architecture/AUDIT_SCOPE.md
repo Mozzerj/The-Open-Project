@@ -2,6 +2,8 @@
 
 [Findings and decisions](AUDIT.md) · Source baseline `1cd735a8`. Grouped inventory of tracked code, content, build, test and policy paths including the map authoring inputs. Inventory is broader than manual line review. Historical documentation, ignored build outputs and external toolchains are outside the inventory. The source groups describe audit scope, not a proposed module hierarchy.
 
+The inventory keeps the original filenames. Links to the retired renderer, embedded shaders and graphics test point to `ed806ed`, their last shared revision. See [the current shader build](../RIDGE.md#shader-build) for the Vulkan implementation.
+
 ## Audio · 4
 
 - [src/range/audio_events.hpp](../../src/range/audio_events.hpp)
@@ -124,11 +126,11 @@
 - [src/range/mesh.hpp](../../src/range/mesh.hpp)
 - [src/range/object_view.hpp](../../src/range/object_view.hpp)
 - [src/range/presentation.hpp](../../src/range/presentation.hpp)
-- [src/range/renderer.hpp](../../src/range/renderer.hpp)
+- [src/range/renderer.hpp](https://github.com/Mozzerj/The-Open-Project/blob/ed806edc449072ee4223d2c2ecb4a72ffb5c4968c2e1a139d06c1a7adc94fd99/src/range/renderer.hpp)
 - [src/range/rigid_asset.hpp](../../src/range/rigid_asset.hpp)
-- [src/range/shaders.hpp](../../src/range/shaders.hpp)
+- [src/range/shaders.hpp](https://github.com/Mozzerj/The-Open-Project/blob/ed806edc449072ee4223d2c2ecb4a72ffb5c4968c2e1a139d06c1a7adc94fd99/src/range/shaders.hpp)
 - [src/range/shapes.hpp](../../src/range/shapes.hpp)
-- [src/range/smoke_shader.hpp](../../src/range/smoke_shader.hpp)
+- [src/range/smoke_shader.hpp](https://github.com/Mozzerj/The-Open-Project/blob/ed806edc449072ee4223d2c2ecb4a72ffb5c4968c2e1a139d06c1a7adc94fd99/src/range/smoke_shader.hpp)
 - [src/range/vehicle_view.hpp](../../src/range/vehicle_view.hpp)
 - [src/range/viewmodel.hpp](../../src/range/viewmodel.hpp)
 - [src/range/vulkan_device.hpp](../../src/range/vulkan_device.hpp)
@@ -224,7 +226,7 @@
 - [tests/package_results.py](../../tests/package_results.py)
 - [tests/participants.cpp](../../tests/participants.cpp)
 - [tests/range.cpp](../../tests/range.cpp)
-- [tests/range_gl.cpp](../../tests/range_gl.cpp)
+- [tests/range_gl.cpp](https://github.com/Mozzerj/The-Open-Project/blob/ed806edc449072ee4223d2c2ecb4a72ffb5c4968c2e1a139d06c1a7adc94fd99/tests/range_gl.cpp)
 - [tests/regions.cpp](../../tests/regions.cpp)
 - [tests/runtime.cpp](../../tests/runtime.cpp)
 - [tests/soil.hpp](../../tests/soil.hpp)

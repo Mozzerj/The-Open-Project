@@ -1,5 +1,5 @@
 // Mission compilation resolves wearable models and appearance records here.
-// Both renderers use the resulting section selectors with the same live pose.
+// Vulkan uses the resulting section selectors with the same live pose.
 // Catalog supplies dependency-checked models. Inventory remains authoritative.
 #pragma once
 #include "../content/catalog.hpp"

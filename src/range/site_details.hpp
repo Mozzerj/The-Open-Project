@@ -147,7 +147,7 @@ struct SiteDetails {
             require((row>>layer>>detail>>repeat) && rgb24(tint) && (row>>roughness) && !(row>>extra)
                 && layer>=0 && layer<8 && detail>=0 && detail<=8 && repeat>=.05f && repeat<=64
                 && roughness>=0 && roughness<=1);
-            // Exact 15-bit payload for the static material path in shaders.hpp.
+            // Exact 15-bit payload for the static material path in ridge.vert.
             int code=layer | (detail<<3) | (int(roughness*255+.5f)<<7);
             finishes.push_back({repeat,float(tint),2.5f+float(code)/65536.f});
         } else if(type=="site_home") {

@@ -1,4 +1,4 @@
-// windows.cpp and range_gl.cpp use this file to coordinate the local session, presentation and sound.
+// windows.cpp and range_vk.cpp use this file to coordinate the local session, presentation and sound.
 // It uses session.hpp to advance local simulation and expose the state needed by presentation.
 #pragma once
 #include "session.hpp"
@@ -26,9 +26,8 @@ public:
     Simulation simulation;
     Presentation presentation;
 
-    template<class Resolver>
-    LocalClient(Resolver resolve,const World& world,const Sight& sight,const Mesh& mesh,Capture capture=Capture::play)
-        : geometry(sight),simulation(world,sight,capture),presentation(resolve,world,sight,mesh) {}
+    LocalClient(gpu::Device* device,const World& world,const Sight& sight,const Mesh& mesh,Capture capture=Capture::play)
+        : geometry(sight),simulation(world,sight,capture),presentation(device,world,sight,mesh) {}
 
     // The status and diagnostic meters share one panel and GPU texture.
     // Windows selects a single owner per frame. Only redraw changed text.

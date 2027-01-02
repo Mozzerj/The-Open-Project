@@ -1,10 +1,7 @@
-// Shared GLSL for Vulkan and GL. Integrate the parabolic density in closed
-// form, then add lit turbulence without punching holes in gameplay cover.
-#pragma once
-namespace top::range {
-constexpr auto smoke_source=R"GLSL(
-uniform sampler3D curlField;
-uniform vec3 flow;
+// ridge.frag uses the curl field to light plumes. Integrate the parabolic
+// density in closed form to preserve the cover defined by the simulation.
+layout(binding=6) uniform sampler3D curlField;
+
 vec4 plume(){
     if(lens.z>0. && length(gl_FragCoord.xy-lens.xy)>lens.z) discard;
     vec3 q=-surfaceNormal/surfaceDetail.xyz;
@@ -51,6 +48,4 @@ vec4 plume(){
         if(r<2500.) lit+=vec3(1.,.91,.75)*smoothstep(right.w,axis.w,dot(delta,axis.xyz)*inversesqrt(.001+r))*left.w/(9.+r);
     }
     return vec4(mix(colour*lit*(1.+eddy),horizon(),particleInfo.y)*opacity,opacity);
-}
-)GLSL";
 }

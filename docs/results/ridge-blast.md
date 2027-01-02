@@ -11,7 +11,7 @@ and other actors to show the plume. The GIF is cropped and downscaled.
 The Linux suite passed with `python3 tests/build.py --render`. The
 [headless tests](../../tests/range.cpp) exercise opposite incident
 directions, independent same-tick seeds, late delivery, overlap, reset
-and expiry. The [graphics tests](../../tests/range_gl.cpp) exercise
+and expiry. The [graphics tests](https://github.com/Mozzerj/The-Open-Project/blob/ed806edc449072ee4223d2c2ecb4a72ffb5c4968c2e1a139d06c1a7adc94fd99/tests/range_gl.cpp) exercise
 repeated rendering, PiP and full-view projection changes, resizing,
 two simultaneous lights and five requests against four slots.
 Both views consume one set of particles. The fifth light increments

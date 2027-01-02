@@ -1,4 +1,4 @@
-// Both renderers consume one instance per local volume. World-space bounds
+// Vulkan consumes one instance per local volume. World-space bounds
 // never stretch with source separation. The opaque depth clips each chord.
 #pragma once
 #include "frame.hpp"

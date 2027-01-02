@@ -1,11 +1,10 @@
 # Ridge 01 · first 3D engine slice
 
-The scene is an original movement fixture. All geometry, colours and GLSL
-are generated from repository code. OpenGL 3.3 was chosen for this build
-because Windows exposes a driver context through WGL, the existing SDK
-can link it, and the same shaders can be tested with EGL on Linux.
-It remains a replaceable backend. No permanent graphics API decision,
-third-party assets or additional Windows packages are required.
+Ridge is the original 3D movement fixture. Its range, depot and grid
+exercises below describe that fixture. The [Windows preview](WINDOWS.md#developer-diagnostics)
+now opens Meridia. The player, diagnostic window and Linux offscreen checks
+use the same Vulkan 1.3 renderer and compiled shaders. Headless simulation
+does not require a graphics device.
 
 ## Ground surfaces
 
@@ -54,23 +53,30 @@ controller for local input and soldier orders. See the
   this tile. Distant peaks are scenery. Thin hardware and foliage are
   visual details. Collision uses tree trunks, boxes and perimeter rails.
 - **client.hpp** runs the local session, audio update and draw in order.
-  **windows.cpp** owns the window, context, devices, input and timing.
-  The renderer releases partial allocations if setup fails while the
-  context is current. The headless session has no graphics dependency.
 - **presentation.hpp** prepares posed geometry, rifle presentation,
   the range reading and effects once for both views. **frame.hpp**
   describes the borrowed draw data. The renderer consumes the frame
   synchronously before any source storage changes.
-- **renderer.hpp** uploads the scene once, renders an orthographic depth
-  map for static sunlight and draws a procedural sky and perspective scene
-  using a depth buffer. **shaders.hpp** implements material shading,
-  atmospheric haze and filtered shadows. The map covers the central area
-  and fades at its edges. Infantry shadows project onto the flat road separately.
+- [vulkan_renderer.hpp](../src/range/vulkan_renderer.hpp) draws the sky,
+  terrain, vegetation, actors and effects. It reuses resident meshes and
+  refreshes shadow maps when their light, coverage or casters change.
+  [vulkan_device.hpp](../src/range/vulkan_device.hpp) selects the device
+  and manages presentation. Offscreen captures need no window.
 - **windows.cpp** owns raw relative mouse input, keyboard focus, the
-  resizable client, WGL context, presentation and telemetry. Losing focus
-  releases the cursor. Click to resume. The test requests 1280 by 720
-  and limits the loop to approximately 120 frames per second. Recorded
+  resizable client and telemetry. Losing focus releases the cursor.
+  Click to resume. The preview starts at 1920 × 1080 in borderless mode.
+  See [display and telemetry](WINDOWS.md#display-and-telemetry). Recorded
   intervals include presentation and pacing, excluding pause gaps.
+
+### Shader build
+
+[The shader compiler](../tests/vulkan_shaders.py) uses glslang to build
+four SPIR-V files from GLSL in [src/range](../src/range). The world shaders
+are `ridge.vert` and `ridge.frag`. They share `uniforms.glsl`. The fragment
+stage includes `smoke.glsl` and `volume.glsl`. The shadow pass uses
+`branches.frag` for foliage cutouts. `crowns.comp` handles distant tree
+projection on compatible devices. The Windows package ships the resulting
+`ridge.vert.spv`, `ridge.frag.spv`, `branches.frag.spv` and `crowns.comp.spv`.
 
 ## Inventory
 
@@ -289,9 +295,8 @@ The renderer selects the four strongest transient lights per frame.
 It counts frames with omitted lights and the mixer counts rejected
 requests in its 32-voice bank. Neither changes simulation behaviour.
 
-The Windows client starts on the flat grid. Pass `ridge` for the outdoor
-range or `depot` to load the
-original fixture. Only the four bullseyes count towards the score. Steel
+The original fixtures include a flat grid, an outdoor range and a depot.
+Only the four bullseyes count towards the score. Steel
 silhouettes ring without scoring. Dirt and steel each emit 27 particles.
 The yellow X emits 284 particles across six groups. Tick and contact
 order seed each burst. The flash leans towards the incoming side.
@@ -304,7 +309,7 @@ The mixer delays the existing two-second blast clip by distance.
 **smoke.hpp** deposits blast smoke, low dust and heavy soil into
 separate channels of a 48³ grid around the active particles. Repeated
 blasts at the plate add density in the same cells. Both views use one
-upload. **smoke_shader.hpp** traces rays through that grid up to the
+upload. [smoke.glsl](../src/range/smoke.glsl) traces rays through that grid up to the
 nearest opaque surface in each view. Wind carries the 3D noise pattern.
 Dense regions attenuate sunlight and the flash lights the cloud briefly.
 The renderer draws remaining particles afterwards, so fine spray can
@@ -363,8 +368,8 @@ overhead fittings have no exact collision surface.
 
 By default, right mouse draws the normal scene, clears depth, then
 draws the sky and world again at 4× inside a circular mask. Both views
-share a camera position, direction, static shadow map and simulation tick.
-The second pass submits the whole mesh again. P swaps to a single
+share a camera position, direction, shadow maps and simulation tick.
+The lens draws its own visible geometry. P swaps to a single
 magnified view with a black surround. P is a display setting only. The fixed-step simulation records the button and
 scales mouse rotation by 1/4. Releasing capture clears the held input.
 North is negative Z. The bearing increases clockwise and wraps at 360°.
@@ -378,8 +383,13 @@ dashes for a miss. Glass, foliage and distant scenery count as opaque.
 The reading uses the nearest scenery or soldier contact. There is no GPU
 readback or change to movement collision. The marks are visual guides.
 
-To reproduce the tower screenshot after the Linux graphics test, run
-`EGL_PLATFORM=surfaceless build/range_gl build/start.ppm build/tower.ppm build/pip.ppm build/shed.ppm build/bench.ppm build/peek.ppm build/hip.ppm build/ads.ppm build/lowered.ppm build/raised.ppm build/flash.ppm build/sparks.ppm build/card.ppm build/depot.ppm build/guard.ppm build/crouch.ppm build/walk.ppm build/feet.ppm build/knees.ppm build/release.ppm build/removed.ppm build/floor.ppm build/step.ppm build/armed.ppm build/change.ppm build/lane.ppm build/fire.ppm build/plume.ppm build/cloud.ppm build/late.ppm`.
+To capture the initial, magnified tower and picture-in-picture views after
+the Linux graphics test, run from the repository root
+
+```sh
+build/range_vk build/start.ppm build/tower.ppm build/pip.ppm
+```
+
 The second and third images use a test camera at yaw 0.296 and pitch 0.237 radians.
 
 ## Player body
@@ -534,11 +544,26 @@ uploads each new pose once and reuses it in the main view and optic.
 Run `python3 tests/build.py` for headless checks. The terrain test samples
 every mesh triangle of the ground at its centroid and checks collision,
 normalised movement, pitch limits, crouch, jump, bounds and replay.
-On a Linux host supporting surfaceless EGL, run
-`python3 tests/build.py --render` for the additional GPU API test. It links
-libEGL.so.1 and libcairo.so.2, loads OpenGL functions at runtime, saves `build/ridge.ppm`
-and compares pixels after movement, rotation and restoration of the
-initial view. The README previews use the additional infantry captures above.
+
+For the optional Linux graphics suite install Vulkan headers, the loader,
+a Vulkan 1.3 driver supporting dynamic rendering, glslang and Cairo.
+Run `python3 tests/build.py --vulkan` from the repository root.
+`--render` is an alias for the same suite. The [range test](../tests/range_vk.cpp)
+saves `build/ridge-vk.ppm` and compares pixels after movement, rotation
+and restoration of the initial view. Add `--island` for landscape, forest
+and staged Kuusela scene checks.
+
+The suite also builds [scenic](../tests/scenic.cpp) for captures of a
+specific mission. Supply the staged package manifest, extra packages
+directory, mission ID, output path and width in pixels (256–4096).
+Set the eye position in metres, yaw and pitch in radians, then the zoom
+factor. With the packaged game under `build/Game`, this command captures
+the Kuusela view on Meridia at 1920 × 1080.
+
+```sh
+build/scenic build/Game/assets/package.json build/Game/Mods bothnia.explore \
+    build/kuusela.ppm 1920 -8199 -41.12 820 -2.72 -0.075 1
+```
 
 The initial implementation renders the entire static mesh and uses a
 linear obstacle scan. The [grid 4×4](results/ridge-vehicle.md) uses Jolt behind the vehicle adapter.

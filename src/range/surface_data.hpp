@@ -1,4 +1,4 @@
-// renderer.hpp and vulkan_resources.hpp use this file to provide material layers and visibility calculations to both backends.
+// vulkan_resources.hpp uses these material layers and visibility calculations to prepare scene resources.
 // It uses session_assets.hpp to hold the selected visual resources and starting object data.
 #pragma once
 #include "session_assets.hpp"
@@ -24,7 +24,7 @@
 namespace top::range {
 using Byte = unsigned char;
 
-// Shared mesh, terrain atlas and sun projection for both renderers.
+// Shared mesh, terrain atlas and sun projection for all views.
 struct RenderStats {
     int calls{},trees{};
     unsigned landscapeTiles{},pendingTiles{},capacityDeferred{};
@@ -231,7 +231,7 @@ struct SurfaceData {
         std::vector<Plant> placements;
     };
     // Vulkan can keep compact, view-independent far crown records.
-    // The reference backend retains the CPU projection and culling path.
+    // Use CPU projection and culling when indirect crowns are unavailable.
     struct Root { Vec point; float scale,angle,width; };
     static_assert(sizeof(Root)==24);
     bool indirectCrowns{};
@@ -578,7 +578,7 @@ struct SurfaceData {
             order(groups[i].placements);
             order(groups[i].lens);
         }
-        // The two backends upload each group only once, in draw order.
+        // The renderer uploads each group only once, in draw order.
         for(int i=0;i<treeGroups;++i) {
             auto& g=groups[i];
             g.visible=int(g.placements.size());
@@ -1510,8 +1510,8 @@ struct SurfaceData {
         auto layers=shadowRegions(at,sun,flare);
         return {layers[0].map,layers[1].map};
     }
-    // One immutable survey per scene for open-water reflections. Both renderers
-    // share this encoding. Never walk live entities or request terrain pages.
+    // One immutable survey per scene for open-water reflections. Never
+    // walk live entities or request terrain pages.
     static constexpr int reliefSide=512;
     std::array<float,4> lakeCoords{},lakeHeights{};
     std::vector<Byte> reflectionPixels() {

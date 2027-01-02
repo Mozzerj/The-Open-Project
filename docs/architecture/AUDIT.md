@@ -2,6 +2,8 @@
 
 26 December 2026 · Implementation baseline `1cd735a8` · [Approved design through §13](../MASTER_DESIGN.md) · [Coverage index](AUDIT_SCOPE.md)
 
+The rendering recommendation and results below describe the audit baseline. The owner subsequently chose [Vulkan 1.3 only](README.md#current-renderer). New offscreen tests use the same renderer as the game.
+
 **Keep the C++ foundation. Fix what grows with session duration or player count before expanding the game.** A functioning Meridia slice exists. It has no demonstrated Standard battle on the minimum machine. The audit recommends targeted changes. It does not authorise them or a rewrite.
 
 ## Scope and method
@@ -98,7 +100,7 @@ Linux sandbox, GCC 14.2, C++20, reported AMD EPYC 9V74. Extracted tracked files 
 - [Regional test](../../tests/regions.cpp) passed 34,816 edge pairs and 16,384 noclip blocks. Four edited tiles added 1,232 bytes in that fixture. The jump from hour 7 to 3,004 cost about 280 ms once. This is an extreme catch-up case, not a normal tick. Repeat cold resume under controlled load before optimising.
 - [Ground](../../tests/ground.cpp) passed using both build/Mods and the staged release assets. The staging check executed the package script's asset and manifest section with a fresh destination. Two earlier incomplete audit harness runs omitted the build variable and failed before manifest conversion. The complete section passed the single free-roam mission and 5,000× multiplier assertion. No Windows EXE or distributable ZIP was built. [Weather](../../tests/weather.cpp) passed 144 cells, seasonal transitions, restore and network checks.
 - Rebuilt [participant](../../tests/participants.cpp) passed guest actions, stale revisions, treatment and soil. Ran the loopback portion of [network tests](../../tests/build_network.py) using existing Server and lan_test binaries of unverified revision. Two guests, reconnect and mismatched mission rejection passed on the applicable fixtures. This is weaker evidence than a fresh transport build.
-- Rebuilt [offscreen OpenGL](../../tests/range_gl.cpp) with Mesa llvmpipe passed lighting, cutouts, two headlight pairs, detached flight, terrain, optics and repeat-frame checks. Vulkan headers and shader tools were unavailable here. No GPU, native Windows, controlled Steam distribution or real internet test.
+- Rebuilt [offscreen OpenGL](https://github.com/Mozzerj/The-Open-Project/blob/ed806edc449072ee4223d2c2ecb4a72ffb5c4968c2e1a139d06c1a7adc94fd99/tests/range_gl.cpp) with Mesa llvmpipe passed lighting, cutouts, two headlight pairs, detached flight, terrain, optics and repeat-frame checks. Vulkan headers and shader tools were unavailable here. No GPU, native Windows, controlled Steam distribution or real internet test.
 - The complete primary Linux automated suite passed. The run of `python3 tests/build.py --island --mobility --render` passed collision, range, content parity, package validation, island streaming, landscape, Yard, runtime, identity, movement, spatial equivalence, capacity and workload checks. Island, ordinary and both mixed mobility routes reached their endpoints with no sustained bog. This does not certify every soil condition. The probe deliberately rejects omitted work and bad arguments.
 - A mechanical opening-comment check covered 176 C++, Python and JavaScript paths in src, tests and tools. Each began with a comment, docstring or interpreter marker. It does not establish that each description is correct. Update headers when ownership changes.
 

@@ -6,11 +6,11 @@ measurements and outstanding checks.
 
 26 December 2026 · Research against `cf110e97`. [Product requirements](../MASTER_DESIGN.md) and [earlier review](PRESENTATION_REVIEW.md). Proposed experiments only.
 
-## Findings from the current renderer
+## Findings from the original renderer
 
-- [SmokeGrid](../../src/range/smoke.hpp) deposits every volumetric particle into one 48³ box. Its dimensions grow with particle separation. [The shader](../../src/range/smoke_shader.hpp) already clips against opaque depth, skips empty samples, stops when nearly opaque and takes at most 40 steps. These are useful. The box is the first problem.
+- [SmokeGrid](../../src/range/smoke.hpp) deposits every volumetric particle into one 48³ box. Its dimensions grow with particle separation. [The shader](../../src/range/smoke.glsl) already clips against opaque depth, skips empty samples, stops when nearly opaque and takes at most 40 steps. These are useful. The box is the first problem.
 - [Vulkan](../../src/range/vulkan_renderer.hpp) converts the active grid into four 32-bit floats per cell and uploads it. At 48³ this is 1.69 MiB per upload, or 101.25 MiB/s at 60 complete uploads per second. This is calculated payload, excluding staging and CPU work. Four 16-bit channels would halve it if precision and device support pass. Multiplying the existing allocation per emitter would scale poorly.
-- [Shadow placement](../../src/range/surface_data.hpp) already snaps two 1536² light maps to whole texels. Their radii are 24 and 160 metres. [The shader](../../src/range/shaders.hpp) blends two filtered regions. The Vulkan sunlight pass can skip both, but a change can redraw both. Measure invalidations and cost separately before adding caches.
+- [Shadow placement](../../src/range/surface_data.hpp) already snaps two 1536² light maps to whole texels. Their radii are 24 and 160 metres. [The shader](../../src/range/ridge.frag) blends two filtered regions. The Vulkan sunlight pass can skip both, but a change can redraw both. Measure invalidations and cost separately before adding caches.
 - The PiP path calls the world pass again with magnification and a lens mask. It shares the main eye. This is insufficient for a camera mounted on a vehicle or a remote building. The smoke shader already discards outside the lens. Measure geometry, shading and depth copies separately.
 
 ### Reproduced density loss

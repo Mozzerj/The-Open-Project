@@ -41,14 +41,12 @@ bool fullscreen=true,metrics=false;
 struct Viewport {
     int w,h,x,y;
     Viewport(int width,int height):w(width),h(height),x(0),y(0) {
-#ifdef TOP_VULKAN
         if(fullscreen) {
             int dw=std::min(width,height*16/9),dh=std::min(height,width*9/16);
             x=(width-dw)/2;
             y=(height-dh)/2;
             w=1920; h=1080;
         }
-#endif
     }
 };
 void display(HWND window) {
@@ -302,17 +300,6 @@ LRESULT CALLBACK events(HWND window,UINT msg,WPARAM key,LPARAM data) {
     return DefWindowProcW(window,msg,key,data);
 }
 
-#ifndef TOP_VULKAN
-PROC resolve(const char* symbol) {
-    auto fn=wglGetProcAddress(symbol);
-    auto address=reinterpret_cast<std::intptr_t>(fn);
-    if (address>=-1 && address<=3)
-        fn=GetProcAddress(GetModuleHandleW(L"opengl32.dll"),symbol);
-    return fn;
-}
-
-#endif
-#ifdef TOP_VULKAN
 void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
     device.measureWorld=true;
     Performance metricsLog(Capture::benchmark);
@@ -474,12 +461,8 @@ void benchmark(HWND window,gpu::Device& device,const data::Mission& mission) {
     device.feedback();
     std::cout<<"Benchmark complete"<<std::endl;
 }
-#endif
-void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const data::Mission& mission,bool test,shell::Menu* menu) {
-#ifndef TOP_VULKAN
-    if(test) throw std::runtime_error("Benchmark requires Vulkan");
-#else
-    (void)dc;
+
+void play(HWND window,[[maybe_unused]] const data::Library& library,const data::Mission& mission,bool test,shell::Menu* menu) {
     DEVMODEW monitor{};
     monitor.dmSize=sizeof(monitor);
     if(EnumDisplaySettingsW(nullptr,ENUM_CURRENT_SETTINGS,&monitor))
@@ -493,10 +476,8 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
 #ifdef TOP_PLAYER
     device.select(menu->playMode());
 #endif
-    auto resolve=&device;
-#endif
     const auto framePeriod=menu?menu->options.framePeriod():shell::Options{}.framePeriod();
-    bool stable=shell::player || lightingProbe(resolve);
+    bool stable=shell::player || lightingProbe(&device);
     std::cout<<"Lighting comparison "<<(stable ? "PASS" : "REVIEW")<<std::endl;
     if(menu && !menu->continueLoading()) return;
     Scene scene(mission.layout);
@@ -515,11 +496,9 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
     MissionProgress progress(!campaign.enabled() && shell::player && !shell::preview &&
         (shell::endpoint.empty() || shell::endpoint=="host") ? mission.script.get() : nullptr);
     if(!progress.saved().empty()) scene.world.initialProgress=std::make_shared<const std::string>(progress.saved());
-#ifdef TOP_VULKAN
     // Explicit desktop diagnostics reuse the benchmark terrain queries.
     device.measureWorld=!shell::player;
-#endif
-    LocalClient local(resolve,scene.world,scene.collision,scene.mesh,interactiveCapture(shell::player,metrics));
+    LocalClient local(&device,scene.world,scene.collision,scene.mesh,interactiveCapture(shell::player,metrics));
     auto& simulation=local.simulation;
     ai::Inspector inspector;
     cycleObserver=false;showScores=false;
@@ -666,11 +645,7 @@ void play(HWND window,HDC dc,[[maybe_unused]] const data::Library& library,const
         if(actors.pending && !pending)
             std::cout<<"Infantry return pending. Step away from their positions."<<std::endl;
         auto beforePresent=profileStart();
-#ifdef TOP_VULKAN
         local.presentation.present(client.right,client.bottom,view.x,view.y);
-#else
-        require(SwapBuffers(dc)!=FALSE,"SwapBuffers");
-#endif
         ++frames;
         if(profiling) performance.frame(local,view.w,view.h,frames,interval,
             std::chrono::duration<double,std::milli>(beforePresent-now).count(),
@@ -717,12 +692,10 @@ void launch(shell::Menu& menu) {
             controls={};
             RAWINPUTDEVICE mouse{1,2,RIDEV_REMOVE,nullptr};
             RegisterRawInputDevices(&mouse,1,sizeof(mouse));
-#ifdef TOP_VULKAN
             if(menu.device) {
                 menu.device->releaseImages();
                 menu.device->select(gpu::Device::Mode::eMailbox);
             }
-#endif
             menu.inGame=false;
             if(fullscreen!=menu.options.full) {
                 fullscreen=menu.options.full;
@@ -730,24 +703,15 @@ void launch(shell::Menu& menu) {
             }
         }
     } cleanup{menu};
-    play(menu.window,nullptr,library,mission,false,&menu);
+    play(menu.window,library,mission,false,&menu);
 }
 #else
 struct DesktopWindow {
     HWND window{};
-    HDC dc{};
-    HGLRC context{};
     DesktopWindow()=default;
     DesktopWindow(const DesktopWindow&)=delete;
     DesktopWindow& operator=(const DesktopWindow&)=delete;
     ~DesktopWindow() {
-#ifndef TOP_VULKAN
-        if(context) {
-            wglMakeCurrent(nullptr,nullptr);
-            wglDeleteContext(context);
-        }
-        if(dc) ReleaseDC(window,dc);
-#endif
         if(window) DestroyWindow(window);
     }
 };
@@ -786,7 +750,6 @@ int main(int argc,char** argv) try {
     auto& mission=library.missions.at(argv[3]);
     BindingScope selected(test ? Snapshot{} : mission.resolve());
     WNDCLASSW wc{};
-    wc.style=CS_OWNDC;
     wc.hInstance=GetModuleHandleW(nullptr);
     wc.lpfnWndProc=events;
     wc.lpszClassName=L"OpenProjectRange";
@@ -795,28 +758,13 @@ int main(int argc,char** argv) try {
     RECT box{0,0,1280,720};
     require(AdjustWindowRect(&box,WS_OVERLAPPEDWINDOW,FALSE)!=FALSE,"AdjustWindowRect");
     DesktopWindow desktop;
-    auto& [window,dc,context]=desktop;
+    auto& window=desktop.window;
     window=CreateWindowExW(0,wc.lpszClassName,L"The Open Project / Ridge 01",
         WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,box.right-box.left,box.bottom-box.top,
         nullptr,nullptr,wc.hInstance,nullptr);
     require(window!=nullptr,"CreateWindow");
     display(window);
-#ifndef TOP_VULKAN
-    dc=GetDC(window);
-    require(dc!=nullptr,"GetDC");
-    PIXELFORMATDESCRIPTOR fmt{};
-    fmt.nSize=sizeof(fmt);
-    fmt.nVersion=1;
-    fmt.dwFlags=PFD_DRAW_TO_WINDOW|PFD_SUPPORT_OPENGL|PFD_DOUBLEBUFFER;
-    fmt.iPixelType=PFD_TYPE_RGBA;
-    fmt.cColorBits=32;
-    fmt.cDepthBits=24;
-    int format=ChoosePixelFormat(dc,&fmt);
-    require(format && SetPixelFormat(dc,format,&fmt),"Pixel format");
-    context=wglCreateContext(dc);
-    require(context && wglMakeCurrent(dc,context),"OpenGL context");
-#endif
-    play(window,dc,library,mission,test,nullptr);
+    play(window,library,mission,test,nullptr);
 #endif
 } catch(const std::exception& error) {
     if(top::range::shell::player) MessageBoxW(nullptr,top::range::shell::wide(error.what()).c_str(),L"Unable to play",MB_ICONERROR);

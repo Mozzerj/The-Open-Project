@@ -287,8 +287,7 @@ struct UtilityModel {
                 draws->push_back(d);
                 return;
             }
-            // OpenGL and dented Vulkan hulls use the same actor stream. Keep
-            // UVs tied to the original vertices as the shell moves or bends.
+            // Dented hulls use the actor stream. Keep UVs tied to the original vertices as the shell moves or bends.
             const auto& mesh=*d.mesh;
             if(d.surface && surfaces) {
                 for(auto run:d.surface->spans)

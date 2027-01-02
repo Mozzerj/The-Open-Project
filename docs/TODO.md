@@ -12,10 +12,12 @@
 - [ ] Keep artificial contacts disabled unless a bounded method can
   identify the visible receiver and pass the thin wall test. Review
   partial roofs and angled mesh shelter separately.
-- [ ] Before retiring OpenGL, agree the reference change in §11,
-  move any remaining scene and failure checks to Vulkan, then verify
-  Windows diagnostics and Linux offscreen testing. The shipping Windows
-  game and Creator preview already use Vulkan.
+- [x] [Consolidate on Vulkan](results/vulkan-only.md) under §11.
+  Transfer scene captures and failure recovery to the offscreen suite.
+- [ ] In the next Windows batch, verify the native MSVC player and
+  launcher 39, Creator preview, fullscreen changes and diagnostic logs.
+  Compare matching Vulkan views and frame times against GR04. Check
+  the higher median seen during software readback.
 
 ## GR03 · Lighting follow-up
 
@@ -172,7 +174,7 @@ and settlements remain open. Compare identical routes as content is added.
 See the [integrated 58-stage Koivu plan](KOIVU.md), [weather design](WEATHER.md) and [menu and content proposal](CONTENT.md).
 
 - [x] Owner confirmed the launcher 25 lighting fix.
-- [ ] Verify Vulkan presentation, resize, ground stability and lighting against OpenGL. Record native CPU and GPU times and memory on target hardware.
+- [ ] Verify Vulkan presentation, resize, ground stability and lighting on Windows against matched Vulkan captures. Record native CPU and GPU times and memory on target hardware.
 - [x] Owner confirmed Vulkan starts on Windows and approved the first Finland scene.
 - [ ] Compare the [Finland drive](WINDOWS.md#finland-winter-drive) with the range
   [noon and dusk checks](WINDOWS.md#lighting-and-motion) on Windows at native resolution.

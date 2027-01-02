@@ -1,4 +1,4 @@
-// Check the exact visual inputs consumed by both renderers. Use the normal
+// Check the exact visual inputs consumed by the renderer. Use the normal
 // vehicle definitions and both authored and fallback display paths.
 #include "../../src/range/scene.hpp"
 #include "../../src/range/vehicle_view.hpp"

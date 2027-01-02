@@ -1,4 +1,4 @@
-// Meridia, Jolt and both renderers share these seeded 64 m stand placements.
+// Meridia, Jolt and the renderer share these seeded 64 m stand placements.
 // The world survey supplies soil, water and alignments. Only derived geometry
 // may be evicted. Nothing here reads the current camera or simulation clock.
 #pragma once

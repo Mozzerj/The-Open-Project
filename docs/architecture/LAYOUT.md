@@ -316,7 +316,7 @@ Choose visible resources independently of gameplay activity. Start with [landsca
 
 ### [src/engine/render/vulkan](../../src/engine/render/vulkan)
 
-Submit primary frames and measure real device costs. Start with [vulkan_device.hpp](../../src/range/vulkan_device.hpp), [vulkan_renderer.hpp](../../src/range/vulkan_renderer.hpp).
+Submit gameplay, live menu and offscreen frames with the same Vulkan 1.3 renderer. Start with [vulkan_device.hpp](../../src/range/vulkan_device.hpp) and [vulkan_renderer.hpp](../../src/range/vulkan_renderer.hpp). Compare matched captures with [range_vk.cpp](../../tests/range_vk.cpp) and [scenic.cpp](../../tests/scenic.cpp). Measure device costs on target hardware.
 
 | First work | File | Responsibility |
 | --- | --- | --- |
@@ -324,17 +324,9 @@ Submit primary frames and measure real device costs. Start with [vulkan_device.h
 | M10 | [resources.cpp](../../src/engine/render/vulkan/resources.cpp) | Manage resident buffers, textures and uploads |
 | M10 | [passes.cpp](../../src/engine/render/vulkan/passes.cpp) | Record and submit visible passes with timestamps |
 
-### [src/engine/render/opengl](../../src/engine/render/opengl)
-
-Preserve an independent visual comparison. Start with [renderer.hpp](../../src/range/renderer.hpp), [range_gl.cpp](../../tests/range_gl.cpp).
-
-| First work | File | Responsibility |
-| --- | --- | --- |
-| M10 | [reference.cpp](../../src/engine/render/opengl/reference.cpp) | Render the common scene for comparison and offline checks |
-
 ### [src/engine/render/shaders](../../src/engine/render/shaders)
 
-Shade fixed-profile views with shared material rules. Start with [shaders.hpp](../../src/range/shaders.hpp), [smoke_shader.hpp](../../src/range/smoke_shader.hpp).
+Shade fixed-profile views with shared material rules. The [shader build](../../tests/vulkan_shaders.py) reads the [uniform layout](../../src/range/uniforms.glsl), [vertex](../../src/range/ridge.vert) and [fragment](../../src/range/ridge.frag) stages, [smoke](../../src/range/smoke.glsl) and [atmosphere](../../src/range/volume.glsl). It also compiles [cutout shadows](../../src/range/branches.frag) and [crown projection](../../src/range/crowns.comp). Generated SPIR-V and the C++ uniform layout stay in the build directory.
 
 | First work | File | Responsibility |
 | --- | --- | --- |

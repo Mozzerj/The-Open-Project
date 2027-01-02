@@ -1,4 +1,4 @@
-// Presentation requests visible patches here for both backends and both lenses.
+// Presentation requests visible patches here for the primary and optic views.
 // The immutable survey supplies heights. Near pages derive wear from Soil
 // without writing traffic history to the reusable terrain cache.
 #pragma once
@@ -491,7 +491,7 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             q.colour.x*=1-.32f*wear;
             if(q.colour.y<0) q.colour.x*=1-std::clamp(5.f*groove,-.09f,.48f);
             // Preserve whole millimetres in the unused integer range.
-            // Both backends unpack this before interpolating brightness.
+            // The vertex shader unpacks this before interpolating brightness.
             if(q.material>=20 && q.material<32 && soil.weather.layout && soil.weather.layout->rutFill>0)
                 q.colour.x+=2*std::clamp(int(std::round(groove*1000))+n.depth,0,255);
             // Encode the authored cut separately from live compression.

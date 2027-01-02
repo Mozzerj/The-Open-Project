@@ -1,5 +1,5 @@
 // The package compiler fills this immutable weather preset. Each active session
-// owns one wind-advected density field shared by sensors and both renderers.
+// owns one wind-advected density field shared by sensors and the renderer.
 #pragma once
 #include <cstdint>
 #include <memory>

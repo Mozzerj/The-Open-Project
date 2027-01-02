@@ -1,5 +1,5 @@
 // The vegetation definition selects the birch leaf phase. TreeBuilder and
-// both renderers share the same branch layout and four-view atlas footprint.
+// the renderer share the same branch layout and four-view atlas footprint.
 #pragma once
 #include "math.hpp"
 #include <algorithm>

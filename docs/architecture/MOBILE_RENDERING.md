@@ -4,7 +4,7 @@
 
 ## Stable exposure
 
-[Presentation](../../src/range/presentation.hpp) uses a package exposure value and local cloud conditions. [The shader](../../src/range/shaders.hpp) maps the resulting radiance to display values. No eye adaptation loop was found here. Keep this distinction. A cloud can dim the ground. Looking up at the sky must not make the same ground darken, then slowly brighten again.
+[Presentation](../../src/range/presentation.hpp) uses a package exposure value and local cloud conditions. [The shader](../../src/range/ridge.frag) maps the resulting radiance to display values. No eye adaptation loop was found here. Keep this distinction. A cloud can dim the ground. Looking up at the sky must not make the same ground darken, then slowly brighten again.
 
 Lock the clock, weather and moving lights. Compare the same surface before and after turning to a bright window, waiting and turning back. Repeat at a doorway, at night with headlights and with a bright PiP feed. Test a stationary patch visible throughout the turn as well as the return frame. Hold view-dependent reflection and shadow changes constant when measuring exposure.
 

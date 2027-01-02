@@ -6,7 +6,7 @@
 
 Use a repeatable route on Meridia. Start inside a dim building at dusk, step into low sunlight, look across a wet road, drive past snow-covered spruce, observe through a magnified optic and return to the same spot. Repeat in rain, fog and darkness. Compare a person on foot, a vehicle occupant and a fast airborne camera. Use an equivalent community package. These are review fixtures, not new playable maps.
 
-At `9c7b0d6a`, [Vulkan](../../src/range/vulkan_renderer.hpp) already renders two sunlight shadow layers, repeats world drawing for the magnified view and selects up to four transient effect lights by intensity. [Shaders](../../src/range/shaders.hpp) already use linear colour, exposure and roughness. [Animation](../../src/range/animation.hpp) shares body dimensions and joint transforms between views. [Sound](../../src/range/sound.hpp) provides stereo direction, filtering and propagation delay. [Windows audio](../../src/range/audio_windows.hpp) delivers the mix through XAudio2. Preserve these working pieces while measuring gaps. None of this certifies the target hardware.
+At `9c7b0d6a`, [Vulkan](../../src/range/vulkan_renderer.hpp) already renders two sunlight shadow layers, repeats world drawing for the magnified view and selects up to four transient effect lights by intensity. [Shaders](../../src/range/ridge.frag) already use linear colour, exposure and roughness. [Animation](../../src/range/animation.hpp) shares body dimensions and joint transforms between views. [Sound](../../src/range/sound.hpp) provides stereo direction, filtering and propagation delay. [Windows audio](../../src/range/audio_windows.hpp) delivers the mix through XAudio2. Preserve these working pieces while measuring gaps. None of this certifies the target hardware.
 
 ## Six recommendations
 
@@ -22,7 +22,7 @@ Compare native-resolution edge smoothing on thin wires, distant tree cutouts and
 
 ### 2. Keep lighting stable in motion
 
-Retain a native-resolution Vulkan raster path, with OpenGL for comparison. Use one daylight and exposure model across terrain, props, vehicles, characters and optics. Preserve dark nights. Use stable exposure across interiors and outdoors. Use buildings, headlights, handheld lights and short-lived effects together. Trial light selection by visible contribution if the current brightest-four approach drops nearby events. Compare local light lists only if needed.
+Use the native-resolution Vulkan raster path for play and [matched offscreen captures](../RIDGE.md#evidence-and-limits). Use one daylight and exposure model across terrain, props, vehicles, characters and optics. Preserve dark nights. Use stable exposure across interiors and outdoors. Use buildings, headlights, handheld lights and short-lived effects together. Trial light selection by visible contribution if the current brightest-four approach drops nearby events. Compare local light lists only if needed.
 
 [Microsoft's shadow guide](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps) explains why moving shadow edges require a camera-motion test. Compare the same world landmarks through a turn and return, and check off-camera shadow casters. Prefer simple sky and local reflection probes for water, glass and metal. Keep ray tracing and upscaling outside the baseline.
 

@@ -1,4 +1,4 @@
-// range_gl.cpp exercises both graphics backends using the same public glTF
+// range_vk.cpp exercises the player renderer using the same public glTF
 // compiler and hinge path as a vehicle package. No shipping art is changed.
 #pragma once
 #include "../../src/range/vehicle_view.hpp"
@@ -8,8 +8,7 @@
 #include <iostream>
 
 namespace top::range {
-template<class Resolver>
-void rigidPanelProbe(Resolver backend) {
+inline void rigidPanelProbe(gpu::Device* backend) {
     namespace fs=std::filesystem;
     auto root=fs::temp_directory_path()/("top-panel-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directory(root);
@@ -99,23 +98,16 @@ void rigidPanelProbe(Resolver backend) {
         std::vector<infantry::BodyVertex> actors;
         std::vector<ActorSurface> paint;
         std::vector<RigidDraw> parts;
-#ifdef TOP_VULKAN
         rig.append(actors,car,false,&parts,&paint);
         if(parts.size()!=(tick<3 ? 2u : 1u) || !parts.back().surface ||
            parts.back().surface->asset!=files->vehicleAsset.get() || paint.size()!=size_t(tick>=3))
             throw std::runtime_error("Unexpected panel binding");
-#else
-        rig.append(actors,car,false,nullptr,&paint);
-        if(paint.size()!=2 || paint[0].first!=6 || paint[1].first!=18)
-            throw std::runtime_error("Unexpected painted actor spans");
-#endif
         RenderFrame frame{eye,{},score,false,false,0,-1,actors,{},tick,0,effects};
         frame.rigid=parts;
         frame.rigidRevision=tick;
         frame.actorSurfaces=paint;
         renderer.draw(frame,width,height);
         auto image=renderer.capture(width,height);
-#ifdef TOP_VULKAN
         if(tick==1) {
             // A mod fleet can exceed the original 320 descriptor slots.
             // Alternate meshes so instancing cannot fold adjacent runs.
@@ -134,7 +126,6 @@ void rigidPanelProbe(Resolver backend) {
                     throw std::runtime_error("Vehicle descriptor reuse changed the visible panel");
             }
         }
-#endif
         for(bool hull:{false,true}) for(int j=0;j<4;++j) {
             auto pose=hull ? car.body.pose.at({1,0,0}) : expected;
             float u=(j%2)*.5f+.25f,v=(j/2)*.5f+.25f;

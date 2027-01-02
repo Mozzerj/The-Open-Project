@@ -77,7 +77,9 @@ Candidate raster sequence on native resolution hardware
 4. Composite transparent particles against scene depth, including soft intersection fades. Bound overdraw by coverage and importance. Apply sensor response to relevant surfaces and effects. Night vision uses available illumination. Thermal views use appropriate emission and occlusion inputs. Neither may bypass sensor limitations.
 5. Render the magnified view with its own projection, depth and visibility. Composite the lens and permitted instruments, then UI. Never advance a particle twice because two cameras saw it.
 
-Use Vulkan 1.3 for Windows and retain OpenGL as the reference. Keep graphics API types out of simulation. Compare alternatives with the same frame contents. Separate resource creation, upload, per-view submission and retirement fences. A lost device rebuilds from immutable assets and the latest permitted snapshot. No ray tracing or reliance on upscaling for targets.
+Use the same [Vulkan 1.3 renderer](../../src/range/vulkan_renderer.hpp) for the game, live menus and [offscreen tests](../../tests/range_vk.cpp). Keep graphics API types out of simulation. For visual comparisons, hold the mission, camera, time, weather, settings and frame contents fixed. Check motion and camera return as well as still frames. Keep target hardware timing separate from software rendering results.
+
+Separate resource creation, upload, per-view submission and retirement fences. A lost device rebuilds from immutable assets and the latest permitted snapshot. No ray tracing or reliance on upscaling for targets.
 
 ## Motion and pose
 

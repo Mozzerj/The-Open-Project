@@ -1,4 +1,4 @@
-// Vehicle presentation and both renderers borrow the same UVs and material
+// Vehicle presentation and the renderer borrow the same UVs and material
 // ranges for a rigid section. Damage changes the positions, never the UVs.
 #pragma once
 #include "../content/model.hpp"

@@ -13,7 +13,7 @@ The trace of selected fields and eight generated PCM clips was identical
 across all 4,535,379 bytes. This comparison covers sample data before
 device playback. It cannot establish speaker localisation on Windows.
 
-All 31 images from the [offscreen test](../../tests/range_gl.cpp) matched
+All 31 images from the [offscreen test](https://github.com/Mozzerj/The-Open-Project/blob/ed806edc449072ee4223d2c2ecb4a72ffb5c4968c2e1a139d06c1a7adc94fd99/tests/range_gl.cpp) matched
 byte for byte at 1280 × 720 on Mesa 25.0.7 llvmpipe. Image 31 covers
 the final cleared view after the demonstration effect. The score fixture
 still returned nine hits and 63 points from ten shots. The test forces an

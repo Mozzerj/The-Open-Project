@@ -71,31 +71,30 @@ Alt+F4. Check the same process and window survive until exit.
 
 Run these from PowerShell at the repository root with the x64 C++ tools,
 Windows SDK and Python 3.10+ installed. `Build.bat` can set up prerequisites.
-For Vulkan use the [x64 SDK](https://vulkan.lunarg.com/sdk/home#windows)
-with glslang and a driver supporting Vulkan 1.3 and dynamic rendering.
+All three diagnostics use the game's Vulkan renderer. Install the
+[x64 Vulkan SDK](https://vulkan.lunarg.com/sdk/home#windows) with glslang
+and a driver supporting Vulkan 1.3 and dynamic rendering.
 The launcher checks `VULKAN_SDK` and the usual `C:\VulkanSDK` folders.
 
 | Command | What runs |
 | --- | --- |
 | `.\tests\Windows-Test.bat` | Interactive Vulkan preview of Meridia / Free Roam |
-| `.\tests\Windows-Test.bat opengl` | Interactive OpenGL 3.3 comparison on the same mission |
 | `.\tests\Windows-Test.bat benchmark` | [Vulkan ground, optics and driving benchmark](#automatic-benchmark) |
 | `.\tests\Windows-Test.bat rescue` | [Vulkan rescue flight benchmark](#rescue-flight-benchmark) |
 
-Check for **Ridge 01 - launcher 38** and the selected renderer in
+Check for **Ridge 01 - launcher 39** and **Renderer Vulkan** in
 `Windows-Test.log`. The launcher builds a separate `build/Ridge.exe` and
 stages the same official assets as the game in a temporary directory.
 It starts the chosen mission directly, bypassing the player menu, network
 and SDL3 joystick paths. A first terrain bake may fetch Python dependencies.
 Use **F2** for the free camera in preview and **F3** for telemetry.
-Both automated workloads require Vulkan.
 
 ## Display and telemetry
 
-The Windows client defaults to borderless on the primary monitor. Vulkan renders
-1920×1080, scales to fit and adds black bars where needed. **Alt+Enter**
-switches to a resizable window. The reference OpenGL path renders at the
-client area's native size. Check the inventory pointer at all four corners
+The Windows client defaults to borderless on the primary monitor. In that
+mode Vulkan renders at 1920 × 1080, scales to fit and adds black bars where
+needed. **Alt+Enter** switches to a resizable window and renders at the
+client area's size. Check the inventory pointer at all four corners
 after switching and after Alt+Tab.
 
 **F3** toggles the overlay. The first sample takes a second. The packaged game samples on demand without opening diagnostic files. Windows-Test.bat records even with F3 hidden and replaces Performance.csv in the project directory. Keep it with
@@ -224,7 +223,6 @@ These walkthroughs preserve earlier test areas and commands for reference. Use t
 ## Finland winter drive
 
 Run `.\tests\Windows-Test.bat island` in PowerShell at the project root.
-For the reference renderer run `.\tests\Windows-Test.bat island opengl`.
 
 1. Approach the left side from behind. Stand about 1.3 metres back from
    the gap between wheels two and three. Look at the upper door. Tap
@@ -834,7 +832,7 @@ After a successful build, `build\Ridge.exe` runs directly. Use the batch
 file for a fresh build and log. If the console disappears early, open
 Command Prompt in the project folder and run `tests\Windows-Test.bat` there.
 If automatic tool discovery fails, try the x64 Native Tools Command Prompt.
-A Vulkan setup failure, missing OpenGL function or shader error is recorded in the log.
+The log records Vulkan setup failures and shader errors.
 
 ## Straight walking and ground check
 
