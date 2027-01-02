@@ -1,5 +1,11 @@
 # Development handover · 2 January 2027
 
+**[GR05 · Terrain materials and transitions](architecture/GR05.md)** ·
+Research only. Review the Kuusela drive endpoints, missing wear signal,
+snow and repeated texture samples with the owner before implementation.
+The proposal separates rendering corrections from optional physical
+access to working entrances. Windows timings remain open.
+
 **[Vulkan consolidation](results/vulkan-only.md)** · Use the normal
 `Build.bat` for the player and Creator. Launcher 39 and the Linux
 [graphics checks](RIDGE.md#evidence-and-limits) share Vulkan with the

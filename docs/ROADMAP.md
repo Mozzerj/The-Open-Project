@@ -24,7 +24,7 @@ the baseline. Each change still needs discussion before implementation.
 | [GR03](architecture/GR03.md) | Lighting, exposure and colour. [Implementation and Kuusela checks](results/gr03.md). Hardware qualification and the separate AI visibility review remain open. |
 | [GR04](architecture/GR04.md) | Stable shadows, contact shading and indirect light. [Implementation and checks](results/gr04.md). Moving contact trial rejected. Hardware qualification remains open. |
 | [Vulkan consolidation](results/vulkan-only.md) | Use the player renderer for diagnostics, capture and regression checks. Native Windows qualification remains open. |
-| GR05 | Terrain materials and transitions |
+| [GR05](architecture/GR05.md) | Terrain materials and transitions. Kuusela baseline recorded. Awaiting owner decisions. |
 | GR06 | Vegetation and foliage lighting |
 | GR07 | Buildings and settlement surfaces |
 | GR08 | Water, wet ground and reflections |
