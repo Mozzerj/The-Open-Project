@@ -8,6 +8,7 @@
 #include "mesh.hpp"
 #include "landmark_mesh.hpp"
 #include "ground_cover.hpp"
+#include "road_paint.hpp"
 #include <bit>
 
 namespace top::range::island {
@@ -206,22 +207,22 @@ inline std::shared_ptr<const Patch> compilePatch(PatchKey key,const Lattice& gri
             if(step<=16 && route.span>=0) {
                 auto& line=ground.routes.spans[route.span];
                 auto& section=ground.routes.sections[line.section];
-                float scale=std::sqrt(line.inv);
-                float offset=((x-line.x)*line.dz-(z-line.z)*line.dx)*scale;
                 float half=section.width*.5f;
-                if(std::abs(offset)<=half+section.shoulder+4+step && (section.trunks>=0 || step<=std::max(2.f,section.width))) {
-                    auto& surface=ground.columns[section.centre];
-                    auto& shoulder=ground.columns[section.edge];
-                    // Negative green tags the road and shoulder atlas entries.
-                    tint.y=-float(1+int(surface.cover)+16*int(shoulder.cover))-std::min(.99f,section.shoulder/half*.1f);
-                    for(auto v:{a,c,b,a,d,c}) {
-                        float distance=offset+((v.x-(a.x+c.x)*.5f)*line.dz-(v.z-(a.z+c.z)*.5f)*line.dx)*scale;
-                        float bank=std::abs(distance)-half-section.shoulder;
-                        float ditch=section.ditch>0 ? route.taper*std::max(0.f,1-std::abs(bank-2)*.5f) : 0;
-                        tint.x=std::lerp(base.brightness(),ground.columns[section.bank].brightness(),ditch);
-                        tint.z=distance/half;
-                        page->mesh.push_back({v,tint,float(base.finish())});
-                    }
+                if(route.distance<=half+section.shoulder+4+step && (section.trunks>=0 || step<=std::max(2.f,section.width))) {
+                    RoadPaint paint(ground.routes,route.span,x,z,float(step),int(ground.columns[section.centre].cover),
+                                    int(ground.columns[section.edge].cover));
+                    auto corner=[&](Vec v) {
+                        float dx=v.x-(a.x+c.x)*.5f,dz=v.z-(a.z+c.z)*.5f;
+                        paint.corner(dx,dz,tint.y,tint.z);
+                        if(section.ditch>0) {
+                            float bank=std::abs(paint.side+dx*paint.nx+dz*paint.nz)-half-section.shoulder;
+                            float ditch=route.taper*std::max(0.f,1-std::abs(bank-2)*.5f);
+                            tint.x=std::lerp(base.brightness(),ground.columns[section.bank].brightness(),ditch);
+                        }
+                        return Vertex{v,tint,float(base.finish())};
+                    };
+                    auto left=corner(a),right=corner(c);
+                    page->mesh.insert(page->mesh.end(),{left,right,corner(b),left,corner(d),right});
                     return;
                 }
                 material=base.finish();
@@ -485,14 +486,17 @@ inline std::shared_ptr<const Patch> rutMesh(PatchKey key,std::shared_ptr<const P
             // nodes. Interpolate their bed rather than rounding to a node.
             float depression=interpolate ? soil.depression(q.pos.x,q.pos.z) : .001f*n.depth;
             q.pos.y-=groove+depression;
-            float wear=n.wear();
-            // Fraction holds compressed snow in millimetres, preserving the integer layer.
-            q.material=a.material+std::clamp(n.snow,0,900)*.001f;
-            q.colour.x*=1-.32f*wear;
-            if(q.colour.y<0) q.colour.x*=1-std::clamp(5.f*groove,-.09f,.48f);
-            // Preserve whole millimetres in the unused integer range.
-            // The vertex shader unpacks this before interpolating brightness.
-            if(q.material>=20 && q.material<32 && soil.weather.layout && soil.weather.layout->rutFill>0)
+            // Multiply the remaining light once. Tint also carries moisture
+            // and may be replaced by geology when preparing the page.
+            float wear=.32f*n.wear();
+            if(q.colour.y<0) wear+=(1-wear)*std::clamp(5.f*groove,-.09f,.48f);
+            if(a.material>=20 && a.material<32) q.material=terrainMaterial(a.material,n.snow,wear);
+            else {
+                q.material=a.material+std::clamp(n.snow,0,900)*.001f;
+                q.colour.x*=1-wear;
+            }
+            // SurfaceData separates water depth from the natural tint before upload.
+            if(a.material>=20 && a.material<32 && soil.weather.layout && soil.weather.layout->rutFill>0)
                 q.colour.x+=2*std::clamp(int(std::round(groove*1000))+n.depth,0,255);
             // Encode the authored cut separately from live compression.
             // Snowfall can cover old traffic without erasing the mineral bed.
@@ -598,7 +602,9 @@ inline std::shared_ptr<const Patch> wornPatch(PatchKey key,std::shared_ptr<const
         for(int k=0;k<6;++k) {
             auto& vertex=copy->mesh[(16*j+i)*6+k];
             if(vertex.material==23 && wear>.5f) vertex.material=24;
-            vertex.colour.x*=1-.32f*wear;
+            if(vertex.material>=20 && vertex.material<32)
+                vertex.material=terrainMaterial(vertex.material,0,.32f*wear);
+            else vertex.colour.x*=1-.32f*wear;
         }
     }
     return copy ? copy : base;

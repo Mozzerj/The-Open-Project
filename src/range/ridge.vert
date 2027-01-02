@@ -315,6 +315,13 @@ void project(){
     surfaceDetail=localPattern ? vec4(attributes,0.) : vec4(0.);
     compressed=vec4(fract(material)/.09,attributes);
     filmDetail=vec4(0.);
+    // terrainMaterial packs independent compressed snow and signed wear.
+    if(kind>=20 && kind<32){
+        float data=fract(material)*1024.;
+        compressed.x=floor(data)/90.;
+        float wear=fract(data);
+        surfaceDetail.w=wear>.75 ? wear-1. : wear;
+    }
     // Fixed walls carry sky obstruction and signed height above a local pad.
     if((kind==0 || kind==2) && attributes.z==-2048.) filmDetail.xy=attributes.xy;
     if(kind>=20 && kind<32 && attributes.z<0. && tint.r>1.05 && tint.r<1.99){
@@ -345,8 +352,21 @@ void project(){
     if(kind==39) surfaceDetail.xyz=tint;
     // Packed terrain carries snow/water/soil, no contact occlusion channel.
     if(material==13.5) surfaceDetail=vec4(tint,0.);
-    if(kind>=20 && kind<32 && tint.g<0.)
-        surfaceDetail.xyz=vec3(tint.z,fract(-tint.g)*10.,floor(-tint.g));
+    if(kind>=20 && kind<32 && tint.g<0.){
+        // RoadPaint uses the two existing channels for finite ends.
+        // Keep signed lateral distance through the centre of a drive.
+        if(tint.g<=-256.){
+            surfaceDetail.xyz=vec3((fract(tint.b)-.5)*256.,floor(tint.b)/256.,(fract(-tint.g)-.5)*256.);
+            float span=floor(-tint.g/256.);
+            colour.g=span*256.-floor(-tint.g);
+            colour.b=(span-2.)/32.;
+            if(span>=2.) surfaceDetail.z*=.125;
+        } else {
+            surfaceDetail.xyz=vec3(tint.z,fract(-tint.g)*10.,0.);
+            colour.g=ceil(tint.g-.0001);
+            colour.b=-1.;
+        }
+    }
     if(kind>=20 && kind<32 && tint.g>=2.)
         surfaceDetail.xy=vec2((fract(tint.g)-.125)*2.,tint.b);
     if(mode==0 && (kind==14 || kind==15 || kind==39)){gl_Position=vec4(2.,2.,2.,1.);return;}

@@ -1463,6 +1463,7 @@ function checkTowns(data){
   if(group==="buildings")checkBindings(id,row,data.finishes);
   if(group==="properties"&&(!Array.isArray(row.buildings)||row.buildings.some(b=>!localId(b?.id)||!Array.isArray(b.offset))))
    throw Error("Check building offsets in "+id);
+  if(group==="properties")checkDrive(id,row);
  }
  const pair=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
  for(const s of data.settlements){
@@ -1496,7 +1497,7 @@ function townFields(box,values,menus={}){
   const menu=menus[key],label=document.createElement("label"),input=document.createElement(menu?"select":"input");
   input.dataset.key=key;
   label.textContent=({turn:"Clockwise turn",east:"Local X (m)",south:"Local Z (m)",grade:"Max drive grade (ratio)",
-   fence_m:"Fence height (m, 0 off)",door_m:"Door width (m)",wall_m:"Wall thickness (m)",drive_m:"Drive width (m)"})[key]
+   fence_m:"Fence height (m, 0 off)",door_m:"Door width (m)",wall_m:"Wall thickness (m)",drive_m:"Drive width (m)",connect:"Connect drive"})[key]
    ||key.replace(/_m$/," (m)").replaceAll("_"," ").replace(/^./,s=>s.toUpperCase());
   if(menu){
    for(const [id,name] of Object.entries(menu))input.add(new Option(name,id));
@@ -1522,10 +1523,11 @@ function townValues(box){
  return result;
 }
 const partsBox=el("townBuildings");
-function addHouse(part){
+function addHouse(part,destination){
  const box=document.createElement("div"),inputs=document.createElement("div"),remove=document.createElement("button");
  const names=Object.keys(villages?.buildings||{});
- townFields(inputs,{id:part?.id||"",preset:part?.preset||names[0]||"",east:part?.offset[0]??0,south:part?.offset[1]??0,turn:part?.turn??0},
+ townFields(inputs,{id:part?.id||"",preset:part?.preset||names[0]||"",east:part?.offset[0]??0,south:part?.offset[1]??0,turn:part?.turn??0,
+  connect:destination!==undefined&&destination===part?.id},
   {preset:Object.fromEntries(names.map(n=>[n,n])),turn:turns});
  inputs.className="row";
  remove.textContent="Remove building";remove.onclick=()=>box.remove();
@@ -1573,12 +1575,12 @@ function loadTown(){
   for(const key of finishRoles){values[key]=record?.[key]??"";menus[key]=names}
  }
  townFields(townInputs,values,menus);
- el("townHint").textContent=property?"Set dimensions and add one or more buildings.":group==="finishes"?
+ el("townHint").textContent=property?"Select Connect drive on one building to reach its door. Leave all clear to stop at the yard entrance.":group==="finishes"?
   "Use the world’s terrain photos. Detail repeats four times per base tile. Assign this finish in Building preset.":
   "Set dimensions, openings, colours and optional finishes. Apply to update every use.";
  if(property){
   if(!Object.keys(villages?.buildings||{}).length)townNotice.textContent="Create a building preset first.";
-  for(const b of record?.buildings||[{id:"main",offset:[0,0]}])addHouse(b);
+  for(const b of record?.buildings||[{id:"main",offset:[0,0]}])addHouse(b,record?.drive_to);
  }
  draw();
 }
@@ -1684,7 +1686,10 @@ function showPlot(){
  const p=selectedPlot(),id=townPlot.value,manual=p&&p.manual!==false;
  const omitted=currentTown()?.omit?.includes(id);
  const parts=p?[p.preset,p.road,"E "+p.point[0]+" km","S "+p.point[1]+" km"]: [];
- if(p?.grade!==undefined)parts.push("Drive "+(p.grade*100).toFixed(1)+"%");
+ if(p?.grade!==undefined){
+  const door=villages.properties[p.preset]?.drive_to;
+  parts.push("Drive to "+(door||"yard entrance")+" · max grade "+(p.grade*100).toFixed(1)+"%");
+ }
  for(const b of p?.buildings||[])parts.push(b.id+" · "+b.width_m+" × "+b.depth_m+" m · relief "+b.relief_m+" m");
  el("townDetail").textContent=parts.join(" · ")||townReport()?.skipped.find(v=>v.id===id)?.reason||
   (omitted?"Excluded until restored.":"");
@@ -1783,6 +1788,10 @@ function updateLayout(group,id,remove,data){
  }
  return {...data,settlements:group==="settlements"?items:data.settlements.map(s=>s===parent?{...s,[group]:items}:s)};
 }
+function checkDrive(name,p){
+ if(p.drive_to!==undefined&&!p.buildings.some(b=>b.id===p.drive_to))
+  throw Error(name+" needs a local building for drive_to. Cannot find "+p.drive_to+".");
+}
 function checkProperty(name,p,buildings){
  const seen=new Set(),bounds=[];
  if(!p.buildings.length||p.buildings.length>32)throw Error(name+" needs 1–32 buildings.");
@@ -1795,6 +1804,7 @@ function checkProperty(name,p,buildings){
   if(bounds.some(a=>Math.abs(x-a.x)<w+a.w+7&&Math.abs(z-a.z)<d+a.d+7))throw Error(name+" · "+id+" needs 7 m between buildings.");
   bounds.push({x,z,w,d});
  }
+ checkDrive(name,p);
 }
 function updateTownPreset(group,id,remove,data){
   const table={...data[group]},next={...data,[group]:table};
@@ -1819,8 +1829,13 @@ function updateTownPreset(group,id,remove,data){
     range("width_m",10,120);range("depth_m",10,120);range("setback_m",0,60);range("drive_m",1,8);
     range("grade",.01,.35);range("max_relief_m",.05,5);if(row.fence_m)range("fence_m",.5,2.5);
     if(!row.surface)delete row.surface;
+    delete row.drive_to;
     row.buildings=Array.from(partsBox.children,box=>{
-     const {id,preset,east,south,turn}=townValues(box.children[0]);
+     const {id,preset,east,south,turn,connect}=townValues(box.children[0]);
+     if(connect){
+      if(row.drive_to!==undefined)throw Error("Connect the drive to only one building.");
+      row.drive_to=id;
+     }
      return {id,preset,offset:[east,south],turn};
     });
    }

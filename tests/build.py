@@ -26,7 +26,7 @@ def build(name, source, *libraries):
     target = out / (name + (".exe" if windows else ""))
     libraries += (out / "recast-1.6.0" / ("navigation.lib" if windows else "libnavigation.a"),)
     libraries += (out / ("model.obj" if windows else "model.o"),)
-    if name in ("mission_browser","content","weather","track","ground","regions","participants","providers", "rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "scenic", "range_vk", "characters", "menu_vulkan", "forest", "village", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
+    if name in ("mission_browser","content","weather","track","ground","regions","participants","providers", "rotorcraft", "deathmatch", "navigation", "decisions", "perception", "atmosphere", "volumetrics", "fleet", "handling", "service", "damage", "components", "campaign", "crowds", "disclosure", "authority", "baseline", "isolation", "range_test", "content_parity", "mobility", "scenic", "gr05_ground", "range_vk", "characters", "menu_vulkan", "forest", "village", "live_convoy", "terrain_seams", "landscape_vk", "Ridge"):
         if windows:
             libraries += (out/"mission_script.obj", out/"quickjs-ng-0.19.0/qjs.lib", out/"vehicle.obj", out/"jolt-5.3.0/Jolt.lib")
         else:
@@ -193,6 +193,8 @@ if __name__ == "__main__":
         run(sys.executable, "tests/vulkan_shaders.py")
         graphics = ("-Ibuild", "-lvulkan", "-l:libcairo.so.2")
         scenic = build("scenic", "tests/scenic.cpp", *graphics)
+        ground = build("gr05_ground", "tests/gr05_ground.cpp", *graphics)
+        run(ground, timeout=480)
         vk = build("range_vk", "tests/range_vk.cpp", *graphics)
         subprocess.run([vk, out / "ridge-vk.ppm"], cwd=root, check=True, timeout=480)
         run(build("characters", "tests/characters.cpp", *graphics))

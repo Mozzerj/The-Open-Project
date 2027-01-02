@@ -683,6 +683,14 @@ geometry for shelter, independent of absolute altitude. Apply it to
 diffuse skylight alone. Never let a contact cue reveal an obscured
 actor. See the [GR04 results](results/gr04.md).
 
+**Terrain transitions.** Use the surveyed road width, shoulder and
+finite ends for the visible surface and physical queries. A property may
+connect its drive to a named entrance through the public settlement tools.
+Otherwise retain its gate approach. Keep surface wear distinct from water,
+underlying material and snow. Anchor textures to the world and fade
+detail continuously across distance changes. Use the existing materials
+first. Roof shelter remains a separate weather decision.
+
 **Shared materials.** Stock and mod authors use the same colour,
 sampler and surface definitions. Treat glTF colour factors as linear.
 Decode colour textures once, keep masks and data channels separate

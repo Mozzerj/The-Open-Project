@@ -31,6 +31,11 @@ const env={document:{getElementById:el,createElement:tag=>Object.assign(new Elem
  Option:class extends Element {constructor(text,value){super();this.text=text;this.value=value}},Blob,setTimeout(){},clearTimeout(){}};
 vm.runInNewContext(script.replace(/\}\)\(\);\s*$/, `
  globalThis.snapshot=()=>JSON.stringify(projectFiles());globalThis.validate=checkLayers;
+ globalThis.driveLines=()=>{
+  const paths=[];
+  drawTown((points,colour)=>{if(colour==="#f1d1a8")paths.push(points)});
+  return JSON.stringify(paths);
+ };
  globalThis.townProfile=report=>{
   if(!report){survey=project=undefined;dirty=false;return}
   survey={settlements:new Map([[report.id,report]])};
@@ -245,6 +250,32 @@ function check(id,on){const field=el(id);field.checked=on;field.onchange({target
  click("mapUndo");assert.deepEqual(save(),withYard);
  await open({...blank,...withYard});assert.deepEqual(save(),withYard);
  console.log("PASS optional settlement presets, copies, nested offsets, spacing, dependencies, import and undo");
+ await open(island);mode("town");
+ value("townType","properties");value("townItem","garage");
+ const connection=i=>houseParts.children[i].querySelectorAll("input").find(e=>e.dataset.key==="connect");
+ assert.equal(connection(0).checked,true);assert.equal(connection(1).checked,false);
+ connection(1).checked=true;click("townApply");
+ assert.match(el("townNotice").textContent,/only one building/);
+ assert.equal(layout().properties.garage.drive_to,"service");
+ connection(0).checked=false;editPart(1,"id","storage");click("townApply");
+ assert.equal(layout().properties.garage.drive_to,"storage");
+ connection(1).checked=false;click("townApply");
+ assert(!("drive_to" in layout().properties.garage));
+ const noDrive=save(),badDrive=layout();
+ badDrive.properties.garage.drive_to="absent";
+ await importTown(badDrive);assert.match(el("townNotice").textContent,/drive_to/);
+ assert.deepEqual(save(),noDrive);
+ click("mapUndo");assert.equal(layout().properties.garage.drive_to,"storage");
+ console.log("PASS destination selection, rename, invalid reference, clear and undo");
+ await open(island);mode("town");
+ const drive=[[8.186,6.926],[8.18,6.961],[8.176,6.973],[8.176,6.978]];
+ env.townProfile({id:"kuusela",plots:[{id:"corner",preset:"garage",road:"local 1",point:[8.18,6.979],turn:0,
+  drive,grade:.01225,buildings:[{id:"service",point:[8.176,6.984],width_m:18,depth_m:12,relief_m:.39}]}],skipped:[]});
+ value("townType","review");value("townPlot","corner");
+ assert.match(el("townDetail").textContent,/Drive to service.*1.2%/);
+ assert.deepEqual(JSON.parse(env.driveLines()),[drive]);
+ env.townProfile(null);
+ console.log("PASS Creator review shows the selected entrance and all drive segments");
  await open(island);mode("town");
  const finishMenu=key=>el("townInputs").querySelectorAll("select").find(e=>e.dataset.key===key);
  value("townType","buildings");value("townItem","workshop");

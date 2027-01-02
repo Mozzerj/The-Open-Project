@@ -1,6 +1,6 @@
 // Fast public survey regression. The native section and span reader handles
 // these fixtures exactly as it handles a compiled map, without a graphics device.
-#include "../src/range/road_network.hpp"
+#include "../src/range/road_paint.hpp"
 #include <iostream>
 #include <sstream>
 
@@ -13,7 +13,60 @@ static void rejects(auto run) {
     throw std::runtime_error("Malformed route record was accepted");
 }
 
+// Decode the same two vertex fields as ridge.vert, then evaluate the
+// centre of a diagonal after interpolation. No signed-distance fold.
+static void checkPaint() {
+    RoadNetwork r;
+    r.sections.push_back({5,.3f,0,3,0,.6f,1,1,0});
+    auto add=[&](const char* line){std::istringstream in(line);r.span(in,16384);};
+    add("0 -8198.167 -9457.841 0 -8204 -9423 0");
+    add("0 10 8 0 10 32 0");
+    add("0 10 32 0 25 42 0");
+    add("0 0 8 0 18 8 0");
+    add("0 17 37 0 31 37 0");
+    auto compare=[&](float x,float z,float step) {
+        auto hit=r.at(x,z);
+        require(hit.span>=0,"Missing fixture span");
+        top::range::RoadPaint paint(r,hit.span,x,z,step,2,4);
+        float side=0,along=0;
+        for(float delta:{-.5f*step,.5f*step}) {
+            float g,b;
+            paint.corner(delta,delta,g,b);
+            bool cap=g<=-256;
+            float span=std::floor(-g/256);
+            require(std::floor(-g)-span*256==67,"Road materials changed");
+            float shoulder=cap ? std::floor(b)/256 : (-g-std::floor(-g))*10;
+            require(std::abs(shoulder-.12f)<.002f,"Incorrect shoulder width");
+            side+=.5f*(cap ? (b-std::floor(b)-.5f)*256 : b);
+            if(cap) along+=.5f*(-g-std::floor(-g)-.5f)*256;
+        }
+        if(paint.both) along=std::abs(along)*.125f-(std::floor(paint.tag/256)-1)/32;
+        float d=paint.half*std::hypot(side,std::max(0.f,along));
+        require(std::abs(d-hit.distance)<.014f,"Road paint continued past the end");
+        require((d<=2.8f)==(hit.column>=0),"Driveway and contact disagree");
+    };
+    add("0 55 100 0 55 105 0");
+    add("0 64 64 0 64 88 0");
+    add("0 64 88 0 88 88 0");
+    // The corner (67,86) is outside the first span, inside the second.
+    float g,b;
+    top::range::RoadPaint turn(r,6,66,85,2,2,4);
+    turn.corner(1,1,g,b);
+    require(std::abs(b*turn.half-r.at(67,86).distance)<.001f,"Inside bend left a grass notch");
+    compare(55,102.5f,16);
+    compare(55,100,16);
+    compare(55,105,16);
+    for(float step:{2.f,4.f,8.f,16.f}) {
+        compare(-8205,-9419,step); // oblique end beyond the shoulder
+        compare(-8204,-9421,step); // still on the cap
+        compare(-8198,-9460,step); // other end
+        compare(10,8,step); compare(10,32,step); compare(17.5f,37,step);
+        compare(10,20,step); compare(8,34,step);
+    }
+}
+
 int main() try {
+    checkPaint();
     RoadNetwork road;
     struct Column {bool defined=false;} columns[26]{};
     for(int i=0;i<3;++i) columns[i].defined=true;

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import airfields
 
-from airfields import _keys, _number, _check, _polygon, _sample, _distance, _sites, _box
+from airfields import _keys, _number, _check, _polygon, _sample, _distance, _sites, _box, _segments
 
 # Public slots in the world's terrain atlas. Only the first eight layers
 # contain photographs. Masks and relief channels have different semantics.
@@ -118,7 +118,7 @@ def _rotate(xz,turn):
 
 
 def _property(name,p,buildings):
-    _keys(p,{'width_m','depth_m','setback_m','drive_m','surface','grade','max_relief_m',
+    _keys(p,{'width_m','depth_m','setback_m','drive_m','drive_to','surface','grade','max_relief_m',
              'fence_m','fence_colour','buildings'},name)
     for k in ('width_m','depth_m'):
         _number(p.get(k),10,120,f'{name} {k}')
@@ -148,6 +148,10 @@ def _property(name,p,buildings):
             if np.all(abs(centre-c)<size+s+7):
                 raise ValueError(f'{what} needs 7 m between buildings')
         bounds.append((centre,size))
+    if 'drive_to' in p:
+        target=_id(p['drive_to'],f'{name} drive_to')
+        if not any(part['id']==target for part in p['buildings']):
+            raise ValueError(f'{name} drive_to needs a local building ID, cannot find {target}')
 
 
 def _outline(s, limit):
@@ -405,6 +409,30 @@ def _place(survey,outline,data,slot):
                 manual=manual,buildings=buildings)
 
 
+def _approach(plot,prop,centre,end,front):
+    # The whole plot has already cleared its neighbours, water, roads and
+    # airfields. Keep the extension inside it and check the buildings here.
+    key=prop['drive_to']
+    home=next(b for b in plot['buildings'] if b['id']==key)
+    face=_rotate([0.,-1.],home['turn'])
+    half=np.array([home['width_m'],home['depth_m']])/2
+    door=np.round(np.array(home['point'])*1000+face*half,3)
+    width=prop.get('drive_m',3.5)
+    # Meet the doorway head on. Give the last drive width the same
+    # elevation as the floor, including when the building faces sideways.
+    apron=np.round(door+face*width,3)
+    reach=width*.5+.3
+    if (end-apron)@front<=0 or np.any(abs(apron-centre)+reach>
+                                      abs(_rotate([prop['width_m'],prop['depth_m']],plot['turn']))/2):
+        raise Rejected(f'{key} driveway needs more space for the approach inside the plot')
+    for b in plot['buildings']:
+        at=np.array(b['point'])*1000
+        size=np.array([b['width_m'],b['depth_m']])/2+reach
+        if _crosses(end,apron,at,size) or (b is not home and _crosses(apron,door,at,size)):
+            raise Rejected(f"{key} driveway blocked by {b['id']}")
+    return apron,door,home['level_m']
+
+
 def _drive(survey,plot,prop,road):
     # Connect the open front edge to the actual nearest road station. Keep
     # the entry through the fence centred, even when the road bends.
@@ -427,26 +455,39 @@ def _drive(survey,plot,prop,road):
         for c,size,key in survey.occupied.get(cell,()):
             if _crosses(entry,gate,c,size+radius):
                 raise Rejected(f'driveway crosses {key}')
-    # Finish on natural ground just inside the yard. No extra physical
-    # road layer is needed. The fitter and the runtime share one elevation.
+    # Preserve the fitted entrance whether or not the author connects a door.
     end=gate-front*min(2.,prop['depth_m']*.1)
     y1=round(float(_sample(survey.bed,[end],survey.step)[0]),3)
     entry=np.round(entry,3)
     y0=round(float(y0),3)
     if not all(math.isfinite(h) and abs(h)<=10000 for h in (y0,y1)):
         raise Rejected('driveway elevation outside supported range')
-    distance=float(np.linalg.norm(entry-end))
-    grade=abs(y1-y0)/distance
-    if grade>prop.get('grade',.14):
-        raise Rejected(f'driveway grade {grade:.1%} exceeds limit')
-    t=np.linspace(0,1,2+int(distance/min(4,survey.step)))
-    xy=entry+(end-entry)*t[:,None]
-    index=np.rint(xy/survey.step).astype(int)
-    if np.any(survey.water[index[:,1],index[:,0]]>-200):
-        raise Rejected('driveway crosses water')
-    if np.max(np.abs(_sample(survey.bed,xy,survey.step)-np.linspace(y0,y1,len(t))))>prop.get('max_relief_m',1):
-        raise Rejected('driveway cut or fill exceeds limit')
-    plot.update(drive=[(entry/1000).tolist(),(end/1000).tolist()],heights=[y0,y1],grade=grade)
+    drive=[entry,end]
+    levels=[y0,y1]
+    name='driveway'
+    if 'drive_to' in prop:
+        apron,door,floor=_approach(plot,prop,centre,end,front)
+        # Preserve the loader's 128 m span limit even across a diagonal lot.
+        leg=list(_segments((end,apron),120))
+        drive.extend(leg[1:]+[door])
+        levels.extend(np.linspace(y1,floor,len(leg))[1:].tolist()+[floor])
+        name=f"{prop['drive_to']} driveway"
+    grade=0
+    for a,b,h,k in zip(drive,drive[1:],levels,levels[1:]):
+        distance=float(np.linalg.norm(b-a))
+        if distance<.04:
+            raise Rejected(f'{name} needs more space at the gate')
+        grade=max(grade,abs(k-h)/distance)
+        if grade>prop.get('grade',.14):
+            raise Rejected(f'{name} grade {grade:.1%} exceeds limit')
+        t=np.linspace(0,1,2+int(distance/min(4,survey.step)))
+        xy=a+(b-a)*t[:,None]
+        index=np.rint(xy/survey.step).astype(int)
+        if np.any(survey.water[index[:,1],index[:,0]]>-200):
+            raise Rejected(f'{name} crosses water')
+        if np.max(np.abs(_sample(survey.bed,xy,survey.step)-np.linspace(h,k,len(t))))>prop.get('max_relief_m',1):
+            raise Rejected(f'{name} cut or fill exceeds limit')
+    plot.update(drive=(np.array(drive)/1000).tolist(),heights=levels,grade=grade)
     for cell in cells:
         survey.drives.setdefault(cell,[]).append((entry,end,radius))
 
@@ -541,15 +582,15 @@ def write(target,folder,design,bed,water,profiles,sites,sections,spans,columns,c
                 sections+=1
                 target.write(f'route_section {width} 0.3 0 3 0 0.6 {surface} {surface} {surface}\n'.encode('ascii'))
                 target.write(b'route_margin 2 1 0 0 1\n')
-            spans+=1
+            spans+=len(plot['drive'])-1
             if spans>150000:
                 raise ValueError('More than 150000 spans across roads, airfields and drives')
             drive=np.array(plot['drive'])*1000-origin
             station=np.column_stack((drive,plot['heights']))
-            values=' '.join(f'{v:.3f}' for v in station.flat)
-            target.write(f'route_span {styles[style]} {values}\n'.encode('ascii'))
+            for i in range(len(station)-1):
+                values=' '.join(f'{v:.3f}' for v in station[i:i+2].flat)
+                target.write(f'route_span {styles[style]} {values}\n'.encode('ascii'))
             if corridors is not None:
-                from airfields import _segments
                 corridors.extend((x,z,width/2+.3) for x,z in _segments(drive,12))
             centre=np.array(plot['point'])*1000-origin
             sizes=abs(_rotate([prop['width_m'],prop['depth_m']],plot['turn']))

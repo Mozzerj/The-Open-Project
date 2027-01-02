@@ -31,6 +31,7 @@ struct SoilView {
         const auto& area=soil.area;
         int ox=k%area.columns*80,oz=k/area.columns*80;
         float material=area.relief ? 13.f : area.classify ? 35.f : float(20+int(area.surfaces[k]));
+        bool mineral=material>=20 && material<32;
         auto append=[&](int x,int z) {
             Base temporary;
             auto& sample=section.samples.empty() ? temporary : section.samples[(z-oz)*81+x-ox];
@@ -49,7 +50,9 @@ struct SoilView {
             auto detail=blend;
             if(soil.weather.layout && area.classify) detail.x=n.snow/90.f;
             if(area.classify) detail.z=std::max(detail.z,n.wear());
-            mesh.push_back({p,{1-.00018f*n.packing-.00022f*n.churn,1,1},material,detail});
+            float wear=.00018f*n.packing+.00022f*n.churn;
+            mesh.push_back({p,{mineral ? 1.f : 1-wear,1,1},
+                            mineral ? terrainMaterial(material,n.snow,wear) : material,detail});
         };
         auto quad=[&](int x,int z,int step) {
             append(x,z); append(x+step,z+step); append(x+step,z);

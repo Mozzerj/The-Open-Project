@@ -348,18 +348,28 @@ vec3 reflectedBank(vec3 world,vec3 ray,vec3 air) {
     }
     return air;
 }
+// Loose and compacted snow share one far colour and one read cutoff.
+vec3 snowColour(vec2 bed,vec2 dx,vec2 dy,float dist){
+    float tone=.98;
+    if(dist<46.) tone+=.28*(groundMap(bed,dx,dy,.68,0.).r-.5)*(1.-smoothstep(32.,46.,dist));
+    return vec3(.82,.88,.94)*tone;
+}
 // All offsets are in fixed world metres. Limit displacement at grazing
 // angles and keep the footprint of the unshifted surface throughout the search.
-vec3 groundRelief(inout vec2 pos,vec2 dx,vec2 dy,vec3 v,float dist,float layer,float scale,float depth){
+vec3 groundRelief(inout vec2 pos,vec2 dx,vec2 dy,vec3 v,float dist,float layer,float scale,float depth,out float bedHeight){
     float strength=1.-smoothstep(5.,15.,dist);
     if(strength>0. && depth>0.){
         int steps=int(mix(3.,10.,(1.-abs(v.y))*strength));
         vec2 stride=v.xz*(strength*depth/max(.28,abs(v.y))/float(steps));
+        // The height search cannot resolve ridges narrower than one step.
+        // Bound only that search footprint. Shade the hit at full detail.
+        vec2 widest=dot(dx,dx)>dot(dy,dy) ? dx : dy;
         float previous=1.;
         for(int i=0;i<=steps;++i){
-            vec3 tap=groundMap(pos,dx,dy,scale,layer);
+            vec3 tap=groundMap(pos,widest,stride,scale,layer);
+            // Keep coverage on the original bed. Only visual grain moves.
+            if(i==0) bedHeight=tap.b;
             float gap=1.-tap.b-float(i)/float(steps);
-            if(i==0 && gap<=0.) return tap;
             if(gap<=0.){
                 if(i>0) pos+=stride*clamp(-gap/max(previous-gap,.0001),0.,1.);
                 break;
@@ -367,8 +377,11 @@ vec3 groundRelief(inout vec2 pos,vec2 dx,vec2 dy,vec3 v,float dist,float layer,f
             previous=gap;
             pos-=stride;
         }
+        return groundMap(pos,dx,dy,scale,layer);
     }
-    return groundMap(pos,dx,dy,scale,layer);
+    vec3 tap=groundMap(pos,dx,dy,scale,layer);
+    bedHeight=tap.b;
+    return tap;
 }
 // Height only shifts the transition. Preserve both endpoints and a
 // complete underlying material even if the two heights are identical.
@@ -703,19 +716,21 @@ void main(){
     vec3 relative=ray/gl_FragCoord.w;
     vec3 world=eye+relative;
     // Track grids (13.5) encode their fractional material in compressed.x.
-    bool terrainFace=((kind>=20 && kind<32) || (kind==13 && compressed.x>5.)) && (surfaceNormal.y>0. || (colour.r>1.875 && stoneRanges.x>0.));
+    bool terrain=kind>=20 && kind<32;
+    bool terrainFace=(terrain || (kind==13 && compressed.x>5.)) && (surfaceNormal.y>0. || (colour.r>1.875 && stoneRanges.x>0.));
     vec3 groundNormal=normalize((terrainFace || kind==5) ? terrainNormal : surfaceNormal);
     vec3 n=groundNormal;
-    vec3 view=eye-world;
+    vec3 view=terrain ? -relative : eye-world;
     if(!terrainFace && dot(n,view)<0.) n=-n;
+    float bedUp=n.y; // Keep the oriented, unperturbed face for snow cover.
     float dist=length(view);
     if(kind==15 || kind==92){outputColour=vec4(colour,1.);return;}
     vec3 albedo=family==0 ? surfaceColour() : colour;
     if(kind==5 && surfaceDetail.z>.5) albedo*=texture(sheet,surfaceDetail.xy).rgb;
     // Bias uses the receiver plane before any normal mapping. Derive it
     // in eye-relative coordinates to keep precision on large maps.
-    vec3 receiver=normalize(cross(dFdx(relative),dFdy(relative)));
-    vec3 worldDx=dFdx(world),worldDy=dFdy(world);
+    vec3 worldDx=dFdx(relative),worldDy=dFdy(relative);
+    vec3 receiver=normalize(cross(worldDx,worldDy));
     vec2 p=world.xz,dx=worldDx.xz,dy=worldDy.xz;
     float puddle=0.;
     // Part-space UVs hold the photographed paint grain and dirt to moving parts.
@@ -772,7 +787,7 @@ void main(){
         puddle=1.-foam;
     }
     // Shared bed signal through colour, snow, and liquid coverage.
-    float clods=0.,hollow=0.,gritHeight=0.;
+    float clods=0.,hollow=0.,gritHeight=0.,bedHeight=.5;
     bool seasonal=weatherMap.z>0.;
     vec4 weatherHere=vec4(0.);
     if(family!=2 && seasonal && (kind==13 || (kind>=20 && kind<32) || kind==34 || kind==35 || kind==38))
@@ -787,7 +802,7 @@ void main(){
         if(micro>0.){
             bool frost=snow>.5;
             grain=groundRelief(p,dx,dy,normalize(view),dist,frost ? 9. : (dry>.5 ? 11. : 10.),
-                               frost ? .68 : (dry>.5 ? .74 : .88),frost ? .009 : .016);
+                               frost ? .68 : (dry>.5 ? .74 : .88),frost ? .009 : .016,bedHeight);
             vec2 slope=(grain.rg-.5)*micro*mix(.88,.34,snow);
             n=normalize(n+vec3(slope.x,0.,slope.y));
         }
@@ -883,15 +898,27 @@ void main(){
             albedo+=.051*max(x,z);
         }
     }
-    bool terrain=kind>=20 && kind<32;
+    // These repeating ground layers all complete whole tiles in 100 m.
+    // Subtract a common period before adding the small camera offset.
+    // Leave survey, noise and non-repeating coordinates in world space.
+    vec2 bed=world.xz;
+    if(terrain){
+        bed=(eye.xz-round(eye.xz*.01)*100.)+relative.xz;
+        p=bed;
+    }
     // Use one filtered, world-anchored break line for snow and gravel.
     float margin=0.,slush=0.,pixel=fwidth(surfaceDetail.x);
+    float roadDistance=abs(surfaceDetail.x);
+    if(terrain && colour.g<0.){
+        float beyond=colour.b>=0. ? abs(surfaceDetail.z)-colour.b : surfaceDetail.z;
+        if(beyond>0.) roadDistance=length(vec2(surfaceDetail.x,beyond));
+    }
     if(family!=2 && terrain){
         if(colour.g<0. && compressed.z<0. && compressed.w>0. && dist<64.)
             margin=(groundMap(p,dx,dy,.27,4.).r-.5)*.34*(1.-smoothstep(32.,64.,dist));
         float hold=1.+compressed.y;
         if(colour.g<0. && compressed.z<0.){
-            float d=abs(surfaceDetail.x)-1.+margin;
+            float d=roadDistance-1.+margin;
             float shoulder=max(.1,surfaceDetail.y);
             if(filmDetail.w>0.) {
                 // Allow snow to cross onto the road independently of gravel.
@@ -913,7 +940,7 @@ void main(){
         // Past the detailed bed use the same filtered wheel centres as
         // the distant mud. Leave the verge and median on the habitat snow.
         if(colour.g<0. && compressed.z>=1. && compressed.w>0. && dist>15.){
-            float lane=1.-smoothstep(.045,.14+pixel*.5,abs(abs(surfaceDetail.x)-compressed.w));
+            float lane=1.-smoothstep(.045,.14+pixel*.5,abs(roadDistance-compressed.w));
             float fade=smoothstep(15.,32.,dist)*(1.-smoothstep(.035,.25,pixel));
             hold=mix(hold,compressed.z-1.,lane*fade);
         }
@@ -925,16 +952,15 @@ void main(){
     float mineralHeight=.5;
     bool blanket=family!=2 && terrain && loose>1.24 && n.y>.92 && (colour.g>=0. || compressed.z>=0.);
     if(blanket){
-        float grain=groundMap(p,dx,dy,.68,0.).r;
-        albedo=vec3(.82,.88,.94)*(.84+.28*grain);
+        albedo=snowColour(bed,dx,dy,dist);
         if(dist<20.){
-            vec3 g=groundRelief(p,dx,dy,normalize(view),dist,9.,1.18,reliefDepth.z);
+            vec3 g=groundRelief(p,dx,dy,normalize(view),dist,9.,1.18,reliefDepth.z,bedHeight);
             if(grainStrength>0. && dist<6.){
                 vec3 chips=groundMap(vec2(-p.y,p.x),vec2(-dx.y,dx.x),vec2(-dy.y,dy.x),3.7,9.);
                 g+=grainStrength*.55*(1.-smoothstep(1.,6.,dist))*(chips-.5);
             }
             n=normalize(n+vec3(g.r-.5,0.,g.g-.5)*(.57*(1.-smoothstep(8.,20.,dist))));
-            albedo*=.90+.18*g.b;
+            albedo*=mix(.90+.18*g.b,1.,smoothstep(8.,20.,dist));
         }
         materialRoughness=.89;
     } else if(family!=2 && terrain) {
@@ -952,7 +978,7 @@ void main(){
         float fine=1.-smoothstep(11.,24.,dist);
         float variation=1.;
         float feather=max(.018+.10*fine*min(1.,grainStrength),.55*pixel);
-        float width=1.+surfaceDetail.y,d=abs(surfaceDetail.x);
+        float width=1.+surfaceDetail.y,d=roadDistance;
         float edgeWeight=1.-smoothstep(width-feather,width+feather,d+margin);
         float roadWeight=1.-smoothstep(1.-feather,1.+feather,d+margin);
         // During a thaw use the habitat beneath undisturbed snow.
@@ -974,7 +1000,7 @@ void main(){
                 w=mix(mix(weights[id%16],weights[(id/16)%16],uv.x),
                       mix(weights[(id/256)%16],weights[(id/4096)%16],uv.x),uv.y);
             } else if(colour.g<0.){
-                int id=int(surfaceDetail.z+.5)-1;
+                int id=int(-colour.g)-1;
                 w=mix(w,weights[id/16],edgeWeight);
                 w=mix(w,weights[id%16],roadWeight);
             }
@@ -986,7 +1012,7 @@ void main(){
             float depth=dot(w,reliefDepth)*(1.-clamp(weatherHere.w,0.,1.));
             if(depth>.0001){
                 float layer=w.z>.5 ? 9. : w.y>.5 ? 10. : 11.;
-                vec3 g=groundRelief(p,dx,dy,normalize(view),dist,layer,1.18,depth);
+                vec3 g=groundRelief(p,dx,dy,normalize(view),dist,layer,1.18,depth,bedHeight);
                 float gain=fine*min(1.,depth*50.);
                 if(dist<6.){
                     vec3 chips=groundMap(vec2(-p.y,p.x),vec2(-dx.y,dx.x),vec2(-dy.y,dy.x),3.7,layer);
@@ -995,20 +1021,23 @@ void main(){
                     variation+=.26*gain*focus*(chips.b-.5);
                 }
                 n=normalize(n+vec3(g.r-.5,0.,g.g-.5)*(.76*gain));
-                clods=gain*(g.b-.5);
-                variation+=.32*clods;
+                clods=gain*(bedHeight-.5);
+                variation+=.32*gain*(g.b-.5);
                 if(grainStrength>0. && colour.g<0. && dist<12.) {
                     float grainFade=grainStrength*(1.-smoothstep(4.,12.,dist));
-                    vec3 grit=groundMap(p,dx,dy,2.23,10.);
+                    vec3 grit=groundMap(bed,dx,dy,2.23,10.);
                     n=normalize(n+vec3(grit.x-.5,0.,grit.y-.5)*grainFade*.55);
                     clods+=grainFade*(grit.b-.5);
                     variation+=grainFade*(grit.b-.5)*.56;
                 }
             }
         }
+        // At most a quarter weight of break-up. This keeps the transition
+        // monotone and the shoulder at least as wide as the road.
+        float breakup=clamp(clods,-.25,.25);
         if(colour.g<0.){
-            roadWeight=bedBlend(roadWeight,-clods);
-            edgeWeight=bedBlend(edgeWeight,-clods);
+            roadWeight=bedBlend(roadWeight,-breakup);
+            edgeWeight=bedBlend(edgeWeight,-breakup);
         }
         if(colour.g<2. && (colour.g>=0. || edgeWeight<1.)) albedo=groundMap(p,dx,dy,.39,float(layers[k]))*tint[k];
         if(colour.g>=2.) {
@@ -1023,15 +1052,14 @@ void main(){
                 if(id==10) paint[i]=mix(paint[i],vec3(.54,.65,.72),.43);
                 ids/=16;
             }
-            uv=vec2(bedBlend(uv.x,clods),bedBlend(uv.y,-clods));
+            uv=vec2(bedBlend(uv.x,breakup),bedBlend(uv.y,-breakup));
             cover=mix(mix(plant.x,plant.y,uv.x),mix(plant.z,plant.w,uv.x),uv.y);
             materialRoughness=mix(mix(finish.x,finish.y,uv.x),mix(finish.z,finish.w,uv.x),uv.y);
             albedo=mix(mix(paint[0],paint[1],uv.x),mix(paint[2],paint[3],uv.x),uv.y);
         } else if(colour.g<0.) {
-            int pairId=int(surfaceDetail.z+.5)-1;
+            int pairId=int(-colour.g)-1;
             int centre=pairId%16, shoulder=pairId/16;
-            // Local compaction and the authored rut share the existing
-            // brightness channel. Weather controls whether it holds water.
+            // Wear is independent of base moisture and packed film depth.
             hollow=roadWeight*smoothstep(.18,.50,surfaceDetail.w);
             if(rutFill>0. && filmDetail.x>0.) hollow=max(hollow,smoothstep(8.,76.,filmDetail.x));
             // Keep the two wheel lanes legible past the detailed rut mesh.
@@ -1045,7 +1073,7 @@ void main(){
             vec3 edge=edgeWeight>0. && roadWeight<1. ? groundMap(p,dx,dy,.39,float(layers[shoulder]))*tint[shoulder] : vec3(0.);
             albedo=mix(mix(albedo,edge,edgeWeight),road,roadWeight);
             if(hollow>0. || (compressed.w>0. && grainStrength>0. && fine>0.)){
-                vec3 mud=groundMap(p,dx,dy,.88,5.);
+                vec3 mud=groundMap(bed,dx,dy,.88,5.);
                 // Vary the exposed gravel across the road without a new sample.
                 float damp=clamp(grainStrength*weatherHere.x*fine*roadWeight*(1.25-mud.r),0.,1.);
                 gritHeight=fine*min(grainStrength,1.)*(mud.r-.28);
@@ -1063,7 +1091,7 @@ void main(){
         if(colour.g<2. && k==9) albedo=mix(albedo,vec3(.9,.94,.99),.72);
         if(colour.g<2. && k==10) albedo=mix(albedo,vec3(.54,.65,.72),.43);
         if(cover>0.){
-            float group=.58*noise(p*.26)+.27*noise(p*1.1)+.15*noise(p*3.2);
+            float group=.58*noise(world.xz*.26)+.27*noise(world.xz*1.1)+.15*noise(world.xz*3.2);
             vec3 mossColour=groundMap(p,dx,dy,.62,3.)*vec3(.89,.93,.52);
             albedo=mix(albedo,mossColour,cover*smoothstep(.22,.62,group));
         }
@@ -1181,7 +1209,7 @@ void main(){
         // Water highlights low, level patches. A dry regional budget cannot
         // reveal the old fixed wet-road mask after a summer dry spell.
         float basin=(kind==13 || kind==35) ? surfaceDetail.y : 0.;
-        float relief=w.z>0. || w.y>0. ? groundMap(p,dx,dy,.27,4.).r : 0.;
+        float relief=w.z>0. || w.y>0. ? groundMap(bed,dx,dy,.27,4.).r : 0.;
         float pooled=level*w.z*smoothstep(.26,.68,.67-relief+basin*.57);
         if(terrain && rutFill>0. && w.z+w.w>0.) {
             float supply=(w.z+w.w)*12.;
@@ -1210,7 +1238,7 @@ void main(){
         // Reuse the sampled relief and mud grain to interrupt the
         // wet line. Covered banks and compacted prints retain their shapes.
         exposed+=slush*(.85*(.44-relief)-.7*gritHeight);
-        float snow=smoothstep(.04,.81+.78*slush,exposed)*smoothstep(.42,.9,n.y);
+        float snow=smoothstep(.04,.81+.78*slush,exposed)*smoothstep(.42,.9,terrain ? bedUp : n.y);
         if(terrain && stoneRanges.x>0. && colour.r>1.875){
             // Retention already accounts for grade. Use the unperturbed
             // orientation for shelf coverage. Fine grains only break edges.
@@ -1248,8 +1276,11 @@ void main(){
             n=normalize(mix(n,vec3(0,1,0),film*(.63+.27*film)));
         }
         albedo=mix(albedo,vec3(.50,.62,.72),level*w.w*.72*(1.-pooled));
-        vec3 frost=vec3(.82,.88,.94)*(.88+.17*albedo.r);
-        if(snow>0. && dist<46.) frost*=.86+.28*groundMap(p,dx,dy,.68,0.).r;
+        vec3 frost=vec3(0.);
+        if(snow>0.){
+            frost=snowColour(bed,dx,dy,dist);
+            frost*=mix((.88+.17*albedo.r)/.98,1.,smoothstep(.7,1.24,w.y-printDepth));
+        }
         // Mud stains the fringe of melting or compressed snow. Deep
         // undisturbed cover stays clean and bare soil gets no white film.
         float stain=slush*min(1.,w.x+printDepth)*4.*snow*(1.-snow);

@@ -9,6 +9,24 @@ using namespace top::range;
 using namespace top::range::island;
 using top::content::check;
 
+// Decode the uploaded stream as ridge.vert does. Check independently against
+// the physical groove and persistent snow after walking, wheels and restore.
+static void checkMark(const infantry::BodyVertex& v,const Soil& soil) {
+    if(v.material<20 || v.material>=32) return;
+    auto n=soil.sample(v.pos);
+    float groove=v.colour.y<0 ? soil.area.map->initialWear(v.pos.x,v.pos.z) : 0.f;
+    float expected=1-(1-.32f*n.wear())*(1-std::clamp(5*groove,-.09f,.48f));
+    float combined=(v.material-int(v.material))*1024;
+    float wear=combined-int(combined);
+    if(wear>.75f) wear-=1;
+    check(int(combined)==std::clamp(n.snow,0,900) && std::abs(wear-expected)<.001f,
+          "Terrain wear or compressed snow lost during upload");
+    if(v.colour.y<0 && soil.weather.layout && soil.weather.layout->rutFill>0) {
+        int mm=std::clamp(int(std::round(groove*1000))+n.depth,0,255);
+        check((int(v.pattern.z)/2)%256==mm,"Terrain wear changed the film depth");
+    }
+}
+
 struct Edge { int low,high; float a,b; };
 using EdgeLines=std::map<std::pair<int,int>,std::array<std::vector<Edge>,2>>;
 
@@ -108,6 +126,7 @@ int main(int argc,char** argv) {
                     for(size_t i=0;i+5<page->mesh.size();i+=6) {
                         auto a=page->mesh[i].pos,c=page->mesh[i+1].pos;
                         if(a.x>=c.x || a.z>=c.z || page->mesh[i].material==39) continue;
+                        for(size_t k=0;k<4;++k) checkMark(render.staging[i/6*4+k].source,soil);
                         for(size_t k=i;k<i+6;++k) {
                             auto p=page->mesh[k].pos;
                             heights[{int(std::round(p.x*200)),int(std::round(p.z*200))}]=p.y;

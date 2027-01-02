@@ -16,9 +16,9 @@
   "properties":{
     "farm":{"width_m":56,"depth_m":52,"setback_m":4,"max_relief_m":1.65,"grade":0.125,"surface":"L","drive_m":4.5,
       "buildings":[{"id":"farmhouse","preset":"red_house","offset":[-12,6]},{"id":"barn","preset":"barn","offset":[12,0],"turn":3}]},
-    "croft":{"width_m":56,"depth_m":48,"setback_m":6,"max_relief_m":1.4,"grade":0.125,"surface":"L","drive_m":4.5,
+    "croft":{"drive_to":"barn","width_m":56,"depth_m":48,"setback_m":6,"max_relief_m":1.4,"grade":0.125,"surface":"L","drive_m":4.5,
       "buildings":[{"id":"farmhouse","preset":"cream_house","offset":[12,7]},{"id":"barn","preset":"barn","offset":[-11,-3],"turn":1}]},
-    "garage":{"width_m":54,"depth_m":40,"setback_m":3,"max_relief_m":1.2,"grade":0.13,"surface":"K","drive_m":5,
+    "garage":{"drive_to":"service","width_m":54,"depth_m":40,"setback_m":3,"max_relief_m":1.2,"grade":0.13,"surface":"K","drive_m":5,
       "buildings":[{"id":"service","preset":"workshop","offset":[-4,5]},{"id":"store","preset":"shed","offset":[17,-4],"turn":3}]},
     "homestead":{"width_m":42,"depth_m":34,"setback_m":6,"grade":0.15,"surface":"K","fence_m":1.05,"fence_colour":8877411,
       "buildings":[{"id":"house","preset":"cream_house","offset":[-6,3]},{"id":"store","preset":"shed","offset":[11,-5],"turn":3}]},

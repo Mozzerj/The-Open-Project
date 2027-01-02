@@ -1536,6 +1536,23 @@ and rejection reports belong in the build cache.
    driveway width, optional surface, maximum driveway grade as a ratio
    and maximum foundation relief in metres. A positive `fence_m` closes
    the back and sides. The road-facing edge stays open.
+
+   Select **Connect drive** on one building to carry the drive through
+   the yard to its door. In source, set `drive_to` to that building's
+   local ID on the property. For example, the Kuusela garage uses
+   `"drive_to":"service"` and the croft uses `"drive_to":"barn"`.
+   Leave it unset to stop just inside the gate.
+
+   The compiler draws a straight segment from the gate to a level
+   approach one driveway width long, aligned with the door. Keep that
+   route clear of other buildings, fences and water. The compiler checks
+   grades and cut or fill along the route. A blocked manual lot fails
+   with a reason. For generated lots, check **Review plots** for skipped
+   IDs. The drive uses the property's surface or inherits the linked
+   road's surface. The same route spans supply traction, foot contacts,
+   vegetation clearance and the visible surface. The map author still
+   needs to choose suitable door dimensions for the intended vehicles.
+
 3. **Settlement boundary** takes a simple polygon of 3–512 points in
    kilometres [east, south] from the north-west corner. A seed selects
    property types independently by settlement and slot.
@@ -1556,7 +1573,7 @@ and rejection reports belong in the build cache.
 
 Check the result in both seasons. These are unfurnished single-storey
 placeholders with open entrances. The floor is graded ground and can
-carry snow. Driveways reach the front of the yard. Footpaths, interior
+carry snow. Frontage-only drives remain the default. Footpaths, interior
 floor materials and operable doors remain future work. Airfield solid
 shelters follow the separate airfield layout. See the
 [Kuusela measurements](results/me03.md) for tested limits and cameras.

@@ -77,6 +77,97 @@ class SettlementTests(unittest.TestCase):
         self.assertEqual(self.compile(),a)
         self.assertEqual(self.rows,rows)
 
+    def test_door_destination_and_unselected_neighbour(self):
+        baseline=self.compile()
+        original=self.rows
+        self.data['properties']['garage']={**self.prop,'drive_to':'main'}
+        self.region['lots']=[dict(id='manual',road='lane',point=[.15,.195],
+                                  preset='garage',turn=2)]
+        result=self.compile()
+        garage,*others=result['plots']
+        self.assertEqual(others,baseline['plots'])
+        self.assertEqual(garage['drive'][-1],[.15,.196])
+        self.assertEqual(garage['drive'][-2],[.15,.1995])
+        self.assertEqual(garage['heights'][-2:],[0.,0.])
+        spans=[r.split() for r in self.rows if r.startswith('route_span')]
+        self.assertEqual(len(spans),6)
+        for a,b in zip(spans[:2],spans[1:3]):
+            self.assertEqual(a[5:],b[2:5])
+        self.assertEqual([s for s in self.rows if s.startswith('route_span')][3:],
+                         [s for s in original if s.startswith('route_span')])
+        with self.assertRaisesRegex(ValueError,'150000 spans'):
+            self.compile(spans=149995)
+
+    def test_side_door_obstacles_and_grading(self):
+        self.region.update(frontages=[],lots=[dict(id='manual',road='lane',
+            point=[.15,.30],preset='yard',turn=0)])
+        self.prop.update(width_m=48,depth_m=50,drive_to='missing')
+        with self.assertRaisesRegex(ValueError,'drive_to.*missing'):
+            self.compile()
+        self.prop['drive_to']='main'
+        self.prop['buildings'][0].update(offset=[-10,3],turn=1)
+        path=self.compile()['plots'][0]['drive']
+        self.assertEqual(path[-2:],[[.1475,.303],[.144,.303]])
+        self.prop['buildings'][0].update(offset=[0,8],turn=0)
+        self.prop['buildings'].append(dict(id='shed',preset='home',offset=[0,-10]))
+        with self.assertRaisesRegex(ValueError,'example.manual: main driveway blocked by shed'):
+            self.compile()
+        self.prop['buildings'].pop()
+        self.bed[75:,32:45]=4
+        with self.assertRaisesRegex(ValueError,'example.manual: main driveway grade'):
+            self.compile()
+        self.bed[:]=0
+        self.bed[72,37:39]=3
+        with self.assertRaisesRegex(ValueError,'main driveway cut or fill'):
+            self.compile()
+        self.water[72,37]=0
+        with self.assertRaisesRegex(ValueError,'wet'):
+            self.compile()
+
+    def test_entrance_behind_building_is_rejected(self):
+        self.prop['drive_to']='main'
+        self.prop['buildings'][0]['turn']=2
+        report=self.compile()
+        self.assertFalse(report['plots'])
+        self.assertIn('main driveway blocked by main',report['skipped'][0]['reason'])
+        self.prop['buildings'][0].update(offset=[0,7])
+        self.assertIn('inside the plot',self.compile()['skipped'][0]['reason'])
+
+    def test_maximum_grade_width_and_shoulder_clearance(self):
+        self.region.update(frontages=[],lots=[dict(id='manual',road='lane',
+            point=[.25,.301],preset='yard')])
+        self.prop.update(drive_to='main',drive_m=8,grade=.35)
+        self.bed[73:]=1.4
+        self.assertAlmostEqual(self.compile()['plots'][0]['grade'],.35)
+        for key,value in [('drive_m',8.01),('grade',.351)]:
+            old=self.prop[key]
+            self.prop[key]=value
+            with self.assertRaisesRegex(ValueError,key):
+                self.compile()
+            self.prop[key]=old
+        self.prop['grade']=.349
+        with self.assertRaisesRegex(ValueError,'main driveway grade'):
+            self.compile()
+        # The side-facing apron fits the 30 m plot until its 30 cm
+        # shoulder is included. The right fence must remain clear.
+        self.bed[:]=0
+        self.home.update(width_m=5,depth_m=5)
+        self.prop['buildings'][0].update(offset=[.3,3],turn=1)
+        with self.assertRaisesRegex(ValueError,'inside the plot'):
+            self.compile()
+
+    def test_long_diagonal_preserves_all_stations_under_loader_limit(self):
+        self.region.update(frontages=[],lots=[dict(id='manual',road='lane',
+            point=[.25,.329],preset='yard')])
+        self.home.update(width_m=5,depth_m=5)
+        self.prop.update(width_m=120,depth_m=120,drive_m=1,drive_to='main')
+        self.prop['buildings'][0].update(offset=[53.5,53.5])
+        path=np.array(self.compile()['plots'][0]['drive'])*1000
+        self.assertGreater(np.linalg.norm(path[1]-path[-2]),120)
+        self.assertEqual(len(path),5)
+        self.assertTrue(np.all(np.linalg.norm(np.diff(path,axis=0),axis=1)<=128))
+        self.assertEqual(sum(r.startswith('route_span ') for r in self.rows),4)
+
     def test_pin_omit_rotation_and_stable_unaffected_slot(self):
         before=self.compile()
         self.region.update(lots=[dict(id='lane_0',road='lane',point=[.15,.2],preset='yard',turn=2)],omit=['lane_1'])

@@ -1,10 +1,15 @@
 # Development handover · 2 January 2027
 
-**[GR05 · Terrain materials and transitions](architecture/GR05.md)** ·
-Research only. Review the Kuusela drive endpoints, missing wear signal,
-snow and repeated texture samples with the owner before implementation.
-The proposal separates rendering corrections from optional physical
-access to working entrances. Windows timings remain open.
+**[GR05 · Terrain materials and transitions](results/gr05.md)** ·
+Rebuild the client and both terrain shaders together with the regular
+build. Use bothnia 18 and the matching NightSignals example. Keep old
+saves and locks with the corresponding package versions. In Creator,
+use **Connect drive** on a property building. Check the workshop and
+croft barn in Kuusela, including the inside of the bend. The other ten
+yards keep the gate approach. Windows timings and the small 4× tracking
+regression need review in the next Meridia batch. A separate LAN test
+loses the last traffic time during soil replication. See [TODO](TODO.md).
+GR06 is vegetation and foliage lighting, pending review.
 
 **[Vulkan consolidation](results/vulkan-only.md)** · Use the normal
 `Build.bat` for the player and Creator. Launcher 39 and the Linux
@@ -50,7 +55,7 @@ and cold forest generation on hardware at the next Windows batch.
 The [original audit](architecture/GR01.md) preserves the prior baseline.
 The [graphics sequence](ROADMAP.md#graphics) continues with materials.
 
-**[ME03 · Kuusela village](results/me03.md)** · Use bothnia 17 with
+**[ME03 · Kuusela village](results/me03.md)** · The ME03 baseline used bothnia 17 with
 the matching NightSignals example, client and server. In Creator copy
 Meridia, save and build, then use **Settlement layout → Review plots →
 Frame settlement**. The [settlement guide](PACKAGES.md#settlements-in-creator)
@@ -954,9 +959,9 @@ or combat mission in C01.
 C01 checks passed for distribution, mod overrides, headless geometry, movement,
 collision and offscreen Vulkan. At 960×540 on llvmpipe the five redraws from
 spawn measured 30–35 ms including readback. Windows hardware is unmeasured.
-TODO investigate the separate Meridia ground regression "Trail lost on mesh".
-Reproduced with the same staged Bothnia survey on the pre-C01 7cd2ce1 sources
-without Sandbox. The original wear assertion remains in tests/ground.cpp.
+GR05 resolved the earlier "Trail lost on mesh" check by testing actual
+wear independently of the regional material ID. The next failure in
+tests/ground.cpp is the separate LAN baseline issue in TODO.
 
 **Lunar lighting.** Both renderers and live missions use the same lunar
 sample. The mission calendar and coordinates drive direction and phase.

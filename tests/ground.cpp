@@ -78,9 +78,17 @@ int main(int argc,char** argv) {
     ContactPatch tread{at,{0,0,1},belt.trackPitch,.5f,42000,1,.12f};
     check(std::abs(tread.pressure()-70)<.01f,"Belt pressure");
     for(int i=0;i<40;++i) { soil.submit(tread); soil.commit(); }
-    check(soil.sample(at).wear()>.5f,"Repeated traffic did not wear a trail");
+    auto mark=soil.sample(at);
+    check(mark.wear()>.5f,"Repeated traffic did not wear a trail");
     auto changed=island::wornPatch({int(at.x),int(at.z),32},patch,soil);
-    check(changed!=patch && changed->mesh.front().material==24,"Trail lost on mesh");
+    // Regional cells keep their original blend, with per-vertex traffic
+    // instead of a single replacement material for the entire 2 m quad.
+    float expected=soil.regional() ? patch->mesh.front().material : 24.f;
+    check(changed!=patch && changed->mesh.front().material==
+          terrainMaterial(expected,soil.regional() ? mark.snow : 0,.32f*mark.wear()),"Trail lost on mesh");
+    Soil::Layers layers;
+    soil.profile(at,80,nullptr,nullptr,&layers);
+    if(mark.wear()>.6f) check(layers.exposed==SurfaceType::dirt,"Worn grass did not expose dirt");
     Soil restored;
     restored.start(soil.area);
     check(restored.restore(soil.save()) && restored.sample(at)==soil.sample(at),"Trail lost on reload");

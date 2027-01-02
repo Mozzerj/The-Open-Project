@@ -1,5 +1,20 @@
 # Open Project follow-ups
 
+## GR05 · Ground follow-up
+
+- [ ] In the next Windows Meridia driving and rescue batch check 1080p
+  slow pans at 1× and 4×, the inside of the barn bend, 20 m and 46 m
+  snow fades, contact across both drives and streamed page changes.
+  Record workloads, CPU/GPU P95/P99, stalls, transfers and peak memory.
+  Check the small 4× drift regression on real hardware.
+- [ ] Resolve the separate `tests/ground.cpp` failure at `Remote baseline`.
+  A local terrain packet round trip took `SoilNode.lastPass` from 42 to
+  zero. Check vegetation recovery and save/restore against authority.
+  Review compatibility before changing any wire format.
+- [ ] Keep the full Vulkan range check on assembled content. The raw
+  source index lacks the compiled aircraft study. Check staging before
+  interpreting a missing `a10study` as a renderer failure.
+
 ## GR04 · Shadow follow-up
 
 - [ ] During the next Windows Meridia driving and rescue batch compare
@@ -37,9 +52,8 @@
   Measure frame percentiles, maximum contiguous misses, uploads, memory,
   driver stalls and the first-load cost of image levels. Keep the
   1.8× terrain footprint unless matched hardware captures justify a change.
-- Investigate the native material 26 boundary probe before GR05. Both
-  shader revisions flagged 891 pixels across Z = 16 m, above the
-  area-scaled threshold of 540. Keep the 640×360 regression intact.
+- Retain both material 26 boundary probes. GR05 measured 199 changed
+  pixels at 1080p against the original limit of 540 and one at 640×360.
 - Check the brighter close snow and softer exposed rock on the atlas
   fallback against the scanned material. Keep the shared distant fade.
 - Review North's collapsed boot, carrier and helmet UVs with the artist.
